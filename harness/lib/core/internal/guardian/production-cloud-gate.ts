@@ -92,6 +92,11 @@ export interface CloudJudgement {
 	 * with no variable followed: for a file whose fuller reading ran out.
 	 */
 	readonly asMain?: boolean;
+	/**
+	 * Whether the command feeds what its programs print to another, by
+	 * a pipe or a substitution: a string a program only prints may be run.
+	 */
+	readonly fed?: boolean;
 }
 
 /**

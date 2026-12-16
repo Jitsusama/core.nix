@@ -129,9 +129,7 @@ describe("a python program that names a grave call where it may be run", () => {
 		],
 		[
 			"in a call whose answer it prints",
-			[
-				"print(subprocess.run(['gcloud', 'projects', 'delete', 'acme-prod']))",
-			],
+			["print(subprocess.run(['gcloud', 'projects', 'delete', 'acme-prod']))"],
 		],
 		[
 			"in a printed string that fills itself in",
@@ -327,8 +325,6 @@ describe("what a reading by text still gets wrong", () => {
 
 	it("reads no name a written line's end stands before, as it never did", () => {
 		expect(python(`os.system("set -e\\n${DELETE}")`)).toBeNull();
-		expect(
-			judged("ruby sweep.rb", `system("set -e\\n${DELETE}")`),
-		).toBeNull();
+		expect(judged("ruby sweep.rb", `system("set -e\\n${DELETE}")`)).toBeNull();
 	});
 });

@@ -27,6 +27,7 @@ import {
 	type Within,
 } from "../../lib/core/internal/guardian/cloud-read-budget.ts";
 import {
+	feedsOn,
 	type GraveWritten,
 	graveWrittenAt,
 	ofProgramScript,
@@ -146,7 +147,7 @@ function trippedIn(
 	const text = read(path);
 	if (text === undefined) return undefined;
 	const at = readWithin(MOST_OWN_READING, (budget) =>
-		graveWrittenAt(path, text, budget),
+		graveWrittenAt(path, text, budget, feedsOn(findings.command)),
 	);
 	return "found" in at && at.found !== undefined
 		? { path, ...at.found }
@@ -245,9 +246,9 @@ function heldGrave(command: string, now: CloudJudgement): ScriptedFindings {
  * command's isn't read for sure, the line ends by saying which. Given
  * what `tripped` it in a program's script, the line ends with how many
  * places there read as a grave call, the line and the words of the
- * first, and why a call such a file only builds is held too: by
- * where it may run a name where its text was read so, and by every
- * word it writes out where not. It
+ * first, and why words such a file only keeps are held too: all
+ * but a comment's, a docstring's and a plain print's where its text
+ * was read so, and every word it writes out where not. It
  * names no way to have the file read otherwise, and says nothing of
  * what the person is shown, since on some roads nobody is: which it
  * is, is the person's to tell.
@@ -275,9 +276,9 @@ function trippedSaid(tripped: Tripped): string {
 	const places =
 		tripped.places === 1 ? "1 place reads" : `${tripped.places} places read`;
 	const held = tripped.byPlace
-		? "a call it builds as a command's first words is held as one it runs is, and words in a comment, a docstring, a printed string or the middle of a sentence are not"
-		: "so words it only writes out are held as a call it runs is";
-	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text${tripped.byPlace ? ":" : ","} ${held}; which of the two this is, is the person's to tell.`;
+		? "words it only keeps or builds are held as a call it runs is, though not a comment's, a docstring's or a plain print's"
+		: "words it only writes out are held as a call it runs is";
+	return `In ${plain(tripped.path)}, ${places} as such a call, the first on line ${tripped.line}, as \`${tripped.words}\`. A program's file is read by its text, so ${held}; which of the two this is, is the person's to tell.`;
 }
 
 /**
@@ -446,7 +447,8 @@ export function createProductionCloudGuardian(
 			const now = judgement();
 			if ("unread" in ownWords(command, now)) return heldGrave(command, now);
 			const read = ctx?.cwd ? scriptReader(ctx.cwd) : () => undefined;
-			return judgeWithScripts(command, now, read);
+			const fed = feedsOn(command);
+			return judgeWithScripts(command, { ...now, fed }, read);
 		},
 
 		async review(

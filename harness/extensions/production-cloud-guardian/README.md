@@ -155,25 +155,32 @@ back ask first, and records the rest without stopping the work.
   or javascript file, known by its name's ending (`.py`; `.js`,
   `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`) or with
   none by its first line, is first read into code, comments and
-  strings, and a cloud program's name counts only where the file
-  may run it: as a word of its code, or as the command word of a
-  string, which is its first word or the first past a `;`, `&`,
-  `|`, a line's start, a `$(`, a backtick or a quote inside it,
-  with nothing before it there but `NAME=value`, flags and
-  wrappers such as `sudo`, `env` and `timeout`. The first word
-  of an argument list is the first of its own string, so a list
-  counts whether it is written in the runner's brackets or kept
-  in a variable first. A name in a comment, a docstring, a
-  string handed straight to `print`, `sys.stdout.write`,
-  `logging`, `console` or `process.stdout.write`, or in the
-  middle of a sentence counts for nothing, and a file that names
-  a cloud program nowhere else runs unasked and unrecorded: a
-  program that only writes out a page naming a delete was held
-  on 14 December, and is not now. The words after a name that
-  counts are read with comments and printed strings blanked.
-  Any other language's file, and one not read for sure, as
-  where a quote is left open at a line's end, counts every
-  name wherever it stands, as before. The panel
+  strings, and a cloud program's name counts for nothing in the
+  three kinds of place whose text can't be run: a comment; a
+  python docstring, a string that is a statement alone; and a
+  string whose only use is to be written to the standard
+  streams or a logger. That is a plain string among the words
+  of `print`, `sys.stdout.write`, `sys.stderr.write`,
+  `logging`, `logger` or `log`, or of `console` or
+  `process.stdout.write` in javascript, where the call holds
+  no other call but one that only makes text (`json.dumps`,
+  `str`, `repr`; `JSON.stringify`, `String`), no string filled
+  in or tagged, no value given a name, and no `file=` but
+  `sys.stdout` or `sys.stderr`; and in python a plain string
+  kept as `NAME = "..."` where every other mention of the name
+  in the file stands in such a call. A file that names a cloud
+  program nowhere else runs unasked and unrecorded: a program
+  that only printed a page naming a delete was held on 14
+  December, and is not now. Where the command's own words
+  hold a `|`, a `$(`, a backtick or a `<(`, what a file
+  prints may be fed to a shell, as in `python3 gen.py | sh`,
+  and no string is taken to be only printed. Everywhere else a name counts
+  wherever it stands, in the middle of a string too, and the
+  words after it are read with those places blanked. Any other
+  language's file, one not read for sure, as where a quote is
+  left open at a line's end, and one that gives `print`, a
+  standard stream or `console` to something else count every
+  name, as before. The panel
   and the refusal name the files read, those that hold what is
   asked about first, and the panel those left unread past a limit.
   Where files went unread and nothing read reaches production, the
@@ -1053,29 +1060,30 @@ gets past. It also misses:
 - **A program's script that keeps a grave word apart** from its
   cloud program's name, as in a list built over several
   statements, is recorded and not asked about.
-- **A program's script that only builds a call** is asked about
-  as one that runs it, since text can't tell the two apart: a
-  string that opens with a cloud program, a list that does, a
-  line of a page kept in a string that does, a call quoted
-  inside a sentence, a string printed by a call inside
-  `print`'s own, as `print(json.dumps(...))`, or past a word of
-  code there, and a printed string that opens with the call
-  where a python `f` string or a javascript template fills it
-  in.
-- **A python or javascript script that runs a cloud program
-  where its name isn't counted** runs unasked: in one string
-  behind a program not known as a wrapper, as
-  `"ssh host gcloud ... delete"` or
-  `"docker run image gcloud ..."`, though the same call as a
-  list of words counts; in a string printed and run both, or
-  handed to a runner of the script's own named as what prints
-  is; in a string that stands alone as a statement and is run
-  all the same, as a file that reads its own text does; behind
-  a javascript pattern or a template inside a template whose
-  `//` is taken for a comment's; and in a file whose name says
-  python or javascript and whose text is another language's.
-  A line's end written `\n` before the name hid it before this
-  and still does.
+- **A program's script that only keeps or builds a call** is
+  asked about as one that runs it, since text can't tell the
+  two apart: a string kept and never printed, a list of
+  words, a string printed through a call that is not known
+  to only make text, as `" ".join(...)`, one a function
+  returns, one a python `f` string or a javascript template
+  fills in, and any string a javascript file keeps under a
+  name.
+- **A python or javascript script whose printed words are run
+  all the same** runs unasked where they name a cloud program
+  nowhere else: a script the command runs, and not its own
+  words, pipes what the file prints into a shell; the
+  command writes it to a file and runs that after; a
+  standard stream or a logger is pointed at a shell
+  by other means than `sys.stdout =`, `redirect_stdout` or
+  `dup2`, a logger's handler among them; `log` or `logger` is
+  the script's name for something that runs what it is
+  handed; or another file takes the kept string from this
+  one. So does one whose javascript pattern or template
+  inside a template holds a quote or a `//` that is taken
+  for the text's own, which may blank the rest of that line,
+  and a file whose name says python or javascript and whose
+  text is another language's. A line's end written `\n`
+  before the name hid it before this and still does.
 - **Client libraries:** a program that reaches the cloud without
   running a cloud program, as python's `google.cloud` does.
 - **A program's script that only reads** is still recorded where

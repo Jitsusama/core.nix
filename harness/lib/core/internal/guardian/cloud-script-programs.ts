@@ -1,28 +1,26 @@
 /**
  * A script file the production cloud gate can't read as calls: a
  * program's, or a shell's too long to read within the budget. It is
- * judged by what its text names where it may run it.
+ * judged by what its text names, but where the text can't be run.
  *
- * A text names a cloud program in places that run nothing: a
- * comment, a docstring, a string handed to `print`, the middle of a
- * sentence. A command that ran a program which only wrote out a page
- * naming a grave call was held for it. So python and javascript are
- * read in one pass into code, comments and strings, and a name counts
- * where it may be run: any word of the code, and in a string the
- * first word of a command, which the first word of an argument
- * list's own string is.
+ * A text names a cloud program in places that run nothing, and a
+ * command that ran a program which only wrote out a page naming a
+ * grave call was held for it. So python and javascript are read in
+ * one pass into code, comments and strings, and three kinds of place
+ * are blanked before the names are looked for: a comment, a
+ * docstring, and a string whose only use is to be written to the
+ * standard streams or a logger. Everywhere else a name counts
+ * wherever it stands, in a string's middle too, as it did.
  *
  * It is a reader for a slip, and reads less than each language does.
  * Where it isn't sure of a text (a quote left open at a line's end, a
- * string or a comment never closed, another language) every name
- * counts wherever it stands, as it did. It takes a call a program
- * only builds for one it runs: a string that opens with the program,
- * a list that does, a line of a page that does. It does not see a
- * program run in one string behind a program it knows no wrapper by
- * (`ssh host gcloud ...`, `docker run image gcloud ...`), a string
- * printed and run both, a javascript pattern or a template inside a
- * template whose quote or `//` it takes for the text's own, or a file
- * whose name says one language and whose text is another's.
+ * string or a comment never closed, a name of what prints given to
+ * something else, another language) nothing is blanked. It does not
+ * see a standard stream or a logger pointed at a shell some other
+ * way, the command itself piping what is printed into one, a
+ * javascript pattern or a template inside a template whose quote or
+ * `//` it takes for the text's own, or a file whose name says one
+ * language and whose text is another's.
  */
 
 import { programName, type ReadBudget, withinBudget } from "./cloud-shell.ts";
@@ -90,50 +88,67 @@ const PYTHON_PRINTS =
 /** What javascript calls with a string only to show it. */
 const JAVASCRIPT_PRINTS = /^(console\.\w+|process\.(stdout|stderr)\.write)$/;
 
-/** Words before a command's own program that only set its run up. */
-const SETS_UP =
-	/^([A-Za-z_]\w*=.*|-.*|\d+(\.\d+)?[smhd]?|sudo|doas|env|timeout|stdbuf|time|nice|ionice|nohup|exec|command|setsid|xargs|watch|if|then|elif|else|do|while|until)$/;
+/** Calls that only make text of what they are handed, in python. */
+const PYTHON_FORMATS = /^(json\.dumps|str|repr)$/;
 
-/** Marks in a string past which a command starts. */
-const STARTS_COMMAND = "\n\r;&|`'\"";
+/** Calls that only make text of what they are handed, in javascript. */
+const JAVASCRIPT_FORMATS = /^(JSON\.stringify|String)$/;
 
-/** Marks that end a word of a command in a string. */
-const ENDS_WORD = /[\s;&|`'"(){}]/;
+/** A python text that gives a name of what prints to something else. */
+const PYTHON_REBINDS =
+	/\b(def|as|class)\s+print\b|(?<![\w.])print\s*=(?!=)|\bsys\.(stdout|stderr)\s*=(?!=)|\bredirect_std|\bdup2\b/;
 
-/** How many words before a name are read back for a command's start. */
-const MOST_BEFORE = 32;
+/** A javascript text that gives a name of what prints to something else. */
+const JAVASCRIPT_REBINDS =
+	/\b(console|process\.(stdout|stderr))(\.\w+)?\s*=(?!=)|\b(function|class)\s+console\b/;
 
-/** How many characters before a name are read back for it. */
-const MOST_BACK = 400;
+/** A print's `file=` that names no standard stream. */
+const PRINTS_ELSEWHERE = /^file\s*=\s*(?!sys\.(stdout|stderr)\b)/;
+
+/** Words by which a python text reaches a name without writing it. */
+const REACHES_NAMES =
+	/\b(globals|locals|vars|eval|exec|getattr|compile|__dict__|__import__)\b/;
+
+/** A command that feeds what its programs print to another: a pipe or a substitution. */
+const FEEDS_ON = /[|`]|\$\(|<\(/;
+
+/** Matches no call: nothing is taken to print. */
+const PRINTS_NOTHING = /(?!)/;
+
+/** How many strings kept under a name are looked at for their uses. */
+const MOST_KEPT = 64;
 
 /** A program's text as its calls are read, and where it names a cloud program to run. */
 interface Namings {
-	/** The text calls are read from: its comments and printed strings blanked, where read. */
+	/** The text calls are read from: what can't be run blanked, where read. */
 	readonly text: string;
 	/** Whether the text was read into places, so that not every naming counts. */
 	readonly byPlace: boolean;
-	/** Each cloud program named where it may be run, by where its name starts. */
+	/** Each cloud program named in that text, by where its name starts. */
 	readonly at: readonly (readonly [string, number])[];
 }
 
 /**
- * Where the text of the file at `path` names a cloud program it may
- * run ({@link mayRun}), and the text its calls are read from. A text
- * not read into places counts every naming, as it stands.
+ * Where the text of the file at `path` names a cloud program, the
+ * places that can't be run blanked first ({@link runnableIn}), and
+ * the text its calls are read from. A text not read into places
+ * counts every naming, as it stands. Where what the file prints is
+ * `fed` to another, a printed string may be run and is not blanked.
  */
-function namingsIn(path: string, text: string): Namings {
-	const places = placesOf(path, text);
-	const from = places?.text ?? text;
-	const at = Array.from(from.matchAll(NAMES_CLOUD_PROGRAM))
-		.filter((naming) => places === undefined || mayRun(places, naming.index))
-		.map((naming): [string, number] => [naming[1] ?? "", naming.index]);
-	return { text: from, byPlace: places !== undefined, at };
+function namingsIn(path: string, text: string, fed: boolean): Namings {
+	const runnable = runnableIn(path, text, fed);
+	const from = runnable ?? text;
+	const at = Array.from(
+		from.matchAll(NAMES_CLOUD_PROGRAM),
+		(naming): [string, number] => [naming[1] ?? "", naming.index],
+	);
+	return { text: from, byPlace: runnable !== undefined, at };
 }
 
 /**
  * What a program's script does to production, as far as its text
- * says: nothing unless it names a cloud program where it may run it
- * ({@link namingsIn}) and a production project is named anywhere in
+ * says: nothing unless it names a cloud program where it could run
+ * it ({@link namingsIn}) and a production project is named anywhere in
  * it, beside it or pointed at; then one change, grave
  * where a call it writes is ({@link writesGraveCall}). The change is
  * worded so that its first five words, which the record keeps, say
@@ -146,7 +161,7 @@ export function programFindings(
 	judgement: CloudJudgement,
 	budget: ReadBudget,
 ): ProductionFindings[] {
-	const namings = namingsIn(run.path, text);
+	const namings = namingsIn(run.path, text, judgement.fed === true);
 	const runs = [...new Set(namings.at.map(([name]) => name))];
 	if (runs.length === 0) return [];
 	const named = [
@@ -198,7 +213,7 @@ function leftToAmbient(
 
 /**
  * Whether a program's text writes a grave call: at each place it
- * names a cloud program to run, the words from the name to the end of what
+ * names a cloud program so, the words from the name to the end of what
  * it writes there, over the lines a list or a joined string runs on,
  * are read as that program's call and judged as the gate judges one.
  * So `delete` counts where it follows `gcloud` in a call, and not as a
@@ -244,8 +259,8 @@ export interface GraveWritten {
 	/** The bare words read there as the call. */
 	readonly words: string;
 	/**
-	 * Whether a name counted only where the file may run it, and not
-	 * in a comment, a docstring, a printed string or mid-sentence.
+	 * Whether a name went uncounted in a comment, a docstring and a
+	 * string only printed, as it does where the text was read so.
 	 */
 	readonly byPlace: boolean;
 }
@@ -253,11 +268,11 @@ export interface GraveWritten {
 /**
  * The grave calls the text of the file at `path` writes, as {@link
  * programFindings}
- * reads them: how many places read as one, the line the first names
+ * reads them for a command that feeds what it prints on, or not (`fed`): how many places read as one, the line the first names
  * its cloud program on, and the bare words read there as the call,
  * without the marks a sentence ends on, {@link MOST_SAID} characters
  * of them at most and marked where they are cut, and whether the
- * text was read by where it may run a name. Nothing where it
+ * text was read by where it can't run a name. Nothing where it
  * writes none, and where the text wasn't read, which counts as grave
  * and stands on no line.
  */
@@ -265,8 +280,9 @@ export function graveWrittenAt(
 	path: string,
 	text: string,
 	budget: ReadBudget,
+	fed: boolean,
 ): GraveWritten | undefined {
-	const namings = namingsIn(path, text);
+	const namings = namingsIn(path, text, fed);
 	const at = graveAt(namings, budget, MOST_NAMINGS);
 	const first = at === "unread" ? undefined : at[0];
 	if (at === "unread" || first === undefined) return undefined;
@@ -314,15 +330,12 @@ function callWritten(text: string, at: number): string {
 		.replace(/[^A-Za-z0-9_.:/=@%~-]+/g, " ");
 }
 
-/** A program's text read into the places where a word may be run. */
-interface Places {
-	/**
-	 * The text with each comment, docstring and printed string blanked,
-	 * its lines and their lengths kept.
-	 */
-	readonly text: string;
-	/** Each string kept, from its first character to past its last, in order. */
-	readonly strings: readonly (readonly [number, number])[];
+/**
+ * Whether `command` feeds what its programs print to another, by a
+ * pipe or a substitution, so that a string one only prints may be run.
+ */
+export function feedsOn(command: string): boolean {
+	return FEEDS_ON.test(command);
 }
 
 /**
@@ -345,22 +358,19 @@ export function firstLineProgram(text: string): string | undefined {
 }
 
 /**
- * The places of the file at `path` whose text is `text`, by the
- * language its name's ending says, or with no ending its first line.
- * Nothing for another language's, and for a text not read for sure.
+ * The text of the file at `path` with each place that can't be run
+ * blanked, its lines and their lengths kept, by the language its
+ * name's ending says, or with no ending its first line. Nothing for
+ * another language's, and for a text not read for sure. Where what
+ * it prints is `fed` to another, no string is taken to be only shown.
  */
-function placesOf(path: string, text: string): Places | undefined {
+function runnableIn(
+	path: string,
+	text: string,
+	fed: boolean,
+): string | undefined {
 	const tongue = tongueOf(path, text);
-	return tongue === undefined ? undefined : placesRead(text, tongue);
-}
-
-/**
- * Whether a word that starts at `at` in `places`' text may be run
- * there: it stands in the code, or is the command word of its string.
- */
-function mayRun(places: Places, at: number): boolean {
-	const within = stringAt(places.strings, at);
-	return within === undefined || startsCommand(places.text, within[0], at);
+	return tongue === undefined ? undefined : runnableRead(text, tongue, fed);
 }
 
 /** The language of the file at `path`, by its ending or its first line. */
@@ -373,92 +383,56 @@ function tongueOf(path: string, text: string): Tongue | undefined {
 	return BY_PROGRAM.find(([named]) => named.test(program))?.[1];
 }
 
-/** The string among `strings` that holds `at`, found by halving. */
-function stringAt(
-	strings: Places["strings"],
-	at: number,
-): readonly [number, number] | undefined {
-	let low = 0;
-	let high = strings.length - 1;
-	while (low <= high) {
-		const middle = (low + high) >> 1;
-		const one = strings[middle];
-		if (one === undefined) return undefined;
-		if (at < one[0]) high = middle - 1;
-		else if (at >= one[1]) low = middle + 1;
-		else return one;
-	}
-	return undefined;
-}
+/** A span of a text, from its first character to past its last. */
+type Span = readonly [number, number];
 
 /**
- * Whether the word at `at` is where a command's program stands in the
- * string that opens at `opens`: the string's first word, or the first
- * past a mark that starts a command, with nothing before it there but
- * words that set a run up, a flag's own word among them. A bracket or
- * a brace that opens before it counts where it stands so itself, and
- * one that closes there is taken to end a word that sets up. Past
- * {@link MOST_BEFORE} words or {@link MOST_BACK} characters read
- * back it is taken to, since the text is a stranger's.
+ * A call of what prints: where its bracket opens, the plain strings
+ * in it, and whether it is plain, so that all it is handed is only
+ * shown. It is not once it holds a call that may do more than make
+ * text, a string filled in or tagged, a value given a name, or a
+ * `file=` that is no standard stream.
  */
-function startsCommand(text: string, opens: number, at: number): boolean {
-	const from = Math.max(opens, at - MOST_BACK);
-	let end = at;
-	// The name's own word: a path may stand before it.
-	while (end > from && /[\w./~+-]/.test(text[end - 1] ?? "")) end -= 1;
-	const blanks = (): void => {
-		while (end > from && (text[end - 1] === " " || text[end - 1] === "\t"))
-			end -= 1;
-	};
-	const word = (): string => {
-		const last = end;
-		while (end > from && !ENDS_WORD.test(text[end - 1] ?? "")) end -= 1;
-		return text.slice(end, last);
-	};
-	for (let read = 0; read < MOST_BEFORE; read += 1) {
-		blanks();
-		if (end === from) return true;
-		const mark = text[end - 1] ?? "";
-		if (STARTS_COMMAND.includes(mark)) return true;
-		if (mark === "(" || mark === "{") {
-			end -= 1;
-			// What a `$(`, `<(` or `>(` holds is a command of its own.
-			if (mark === "(" && /[$<>]/.test(text[end - 1] ?? "")) return true;
-			if (text[end - 1] === "$") end -= 1;
-			continue;
-		}
-		const before = word();
-		// No word of letters: what a bracket closed, or a blank of another kind.
-		if (before === "") return true;
-		if (SETS_UP.test(before)) continue;
-		// A plain word a flag holds sets the run up as the flag does.
-		blanks();
-		if (!word().startsWith("-")) return false;
-	}
-	return true;
+interface Print {
+	readonly from: number;
+	readonly strings: Span[];
+	plain: boolean;
+}
+
+/** A plain string python keeps under a name, and where the name stands. */
+interface Kept {
+	readonly name: string;
+	readonly at: number;
+	readonly span: Span;
 }
 
 /**
- * An open bracket of the code, and whether a string in it is only
- * shown: the bracket is a call's of what prints, and nothing stands
- * in it yet but strings, commas and what joins two strings.
- */
-interface Open {
-	shows: boolean;
-}
-
-/**
- * `text` read as `tongue`'s into its places, or nothing where a
- * string or a comment isn't closed where the language ends it. A
+ * `text` read as `tongue`'s with what can't be run blanked, or
+ * nothing where a string or a comment isn't closed where the language
+ * ends it, or a name of what prints is given to something else. A
  * docstring is a string that is a statement alone at a line's start
- * outside brackets, which runs nothing.
+ * outside brackets, which runs nothing. A string is only shown where
+ * it stands in a plain call of what prints ({@link Print}), or is
+ * kept under a name whose every other mention does ({@link
+ * onlyShown}).
  */
-function placesRead(text: string, tongue: Tongue): Places | undefined {
+function runnableRead(
+	text: string,
+	tongue: Tongue,
+	fed: boolean,
+): string | undefined {
 	const python = tongue === "python";
-	const prints = python ? PYTHON_PRINTS : JAVASCRIPT_PRINTS;
-	const kept: [number, number][] = [];
-	const blanked: [number, number][] = [];
-	const open: Open[] = [];
+	if ((python ? PYTHON_REBINDS : JAVASCRIPT_REBINDS).test(text))
+		return undefined;
+	const shows = python ? PYTHON_PRINTS : JAVASCRIPT_PRINTS;
+	const prints = fed ? PRINTS_NOTHING : shows;
+	const formats = python ? PYTHON_FORMATS : JAVASCRIPT_FORMATS;
+	const kept: Kept[] = [];
+	const shown: Span[] = [];
+	const blanked: Span[] = [];
+	// Each open bracket: the call of what prints it stands in, and whether it opens it.
+	const open: { readonly print?: Print; readonly own: boolean }[] = [];
+	const printing = (): Print | undefined => open[open.length - 1]?.print;
 	// Where the statement in hand began, or -1 on a fresh line.
 	let began = -1;
 	let at = 0;
@@ -493,29 +467,109 @@ function placesRead(text: string, tongue: Tongue): Places | undefined {
 				? /f/i.test(letters) && inside.includes("{")
 				: mark === "`" && inside.includes("${");
 			const first = at - letters.length;
-			const alone =
-				python &&
-				open.length === 0 &&
-				(began === -1 || began === first) &&
-				endsStatement(text, end);
-			const shown = open[open.length - 1]?.shows === true;
-			if (!fills && (alone || shown)) blanked.push([first, end]);
-			else kept.push([at + quotes, end - quotes]);
+			// A template a name stands hard before is a call of that name.
+			const plain =
+				!fills && !(mark === "`" && /[\w$)\]]/.test(text[at - 1] ?? ""));
+			const starts = began === -1 || began === first;
+			const ends = open.length === 0 && endsStatement(text, end);
+			const within = printing();
+			if (python && plain && starts && ends) blanked.push([first, end]);
+			else if (within !== undefined && plain) within.strings.push([first, end]);
+			else if (within !== undefined) within.plain = false;
+			else if (python && plain && ends && began !== -1) {
+				const named = /^([A-Za-z_]\w*)\s*=\s*$/.exec(text.slice(began, first));
+				if (named?.[1] !== undefined)
+					kept.push({ name: named[1], at: began, span: [first, end] });
+			}
 			if (began === -1) began = first;
 			at = end;
 		} else {
-			const inner = open[open.length - 1];
-			// Code among a call's words: a string past it may be run there.
-			const words = /[\s,+]/.test(mark) || (python && lettersAt(text, at));
-			if (inner !== undefined && !words) inner.shows = false;
-			if ("([{".includes(mark))
-				open.push({ shows: mark === "(" && prints.test(called(text, at)) });
-			else if (")]}".includes(mark)) open.pop();
+			const within = printing();
+			if (mark === "(") {
+				const name = called(text, at);
+				// A bracket that groups, or a call that only makes text, shows still.
+				const makes = name === "" ? groups(text, at) : formats.test(name);
+				if (within !== undefined && !makes) within.plain = false;
+				open.push(
+					prints.test(name)
+						? { print: { from: at, strings: [], plain: true }, own: true }
+						: { print: within, own: false },
+				);
+			} else if (mark === "[" || mark === "{")
+				open.push({ print: within, own: false });
+			else if (")]}".includes(mark)) {
+				const closed = open.pop();
+				if (closed?.own && closed.print?.plain) {
+					for (const one of closed.print.strings) blanked.push(one);
+					shown.push([closed.print.from, at]);
+				}
+			} else if (within !== undefined && namesAgain(text, at, python))
+				within.plain = false;
 			if (began === -1 && !/\s/.test(mark)) began = at;
 			at += 1;
 		}
 	}
-	return { text: blankedIn(text, blanked), strings: kept };
+	const once = blankedIn(text, blanked);
+	const only = python ? onlyShown(once, kept, shown) : [];
+	return only.length === 0 ? once : blankedIn(text, [...blanked, ...only]);
+}
+
+/**
+ * Whether the bracket at `at` only groups what it holds: nothing
+ * stands before it that it could be a call of.
+ */
+function groups(text: string, at: number): boolean {
+	let before = at;
+	while (before > 0 && /[ \t]/.test(text[before - 1] ?? "")) before -= 1;
+	return !/[\w$.)\]'"`]/.test(text[before - 1] ?? "(");
+}
+
+/**
+ * Whether the mark at `at`, among a print's words, gives what is
+ * printed a second use: in python a `:=`, or a `file=` that names no
+ * standard stream; in javascript any `=`, which may name a value.
+ */
+function namesAgain(text: string, at: number, python: boolean): boolean {
+	if (!python) return text[at] === "=";
+	if (text.startsWith(":=", at)) return true;
+	return (
+		text[at] === "f" &&
+		!/[\w.]/.test(text[at - 1] ?? "") &&
+		PRINTS_ELSEWHERE.test(text.slice(at, at + 40))
+	);
+}
+
+/**
+ * The strings among `kept` that are only shown: one that names a
+ * cloud program, kept under a name the text mentions nowhere but
+ * where it is set to a plain string and inside `shown`, the plain
+ * calls of what prints, at least once there. None where the text
+ * reaches names without writing them, and none past {@link
+ * MOST_KEPT}, since the text is a stranger's. `text` has its
+ * comments and docstrings blanked, so a mention there is none.
+ */
+function onlyShown(
+	text: string,
+	kept: readonly Kept[],
+	shown: readonly Span[],
+): Span[] {
+	const naming = kept.filter(
+		({ span }) => text.slice(...span).search(NAMES_CLOUD_PROGRAM) >= 0,
+	);
+	if (naming.length === 0 || naming.length > MOST_KEPT) return [];
+	if (REACHES_NAMES.test(text)) return [];
+	const sets = new Set(kept.map(({ name, at }) => `${name} ${at}`));
+	const printed = new Uint8Array(text.length);
+	for (const [from, to] of shown) printed.fill(1, from, to);
+	return naming
+		.filter(({ name }) => {
+			const mentions = Array.from(
+				text.matchAll(new RegExp(`(?<!\\w)${name}(?!\\w)`, "g")),
+				(mention) => mention.index,
+			).filter((at) => !sets.has(`${name} ${at}`));
+			return mentions.length > 0 && mentions.every((at) => printed[at] === 1);
+		})
+		.map(({ span }) => span);
 }
 
 /** Whether nothing but a comment follows `at` in its statement. */
@@ -546,14 +600,6 @@ function lettersBefore(text: string, at: number): string {
 		text.slice(Math.max(0, at - 3), at),
 	);
 	return letters?.[0] ?? "";
-}
-
-/** Whether the letter at `at` is one python reads the string after it by. */
-function lettersAt(text: string, at: number): boolean {
-	let quote = at;
-	while (quote < at + 2 && /[rbuf]/i.test(text[quote] ?? "")) quote += 1;
-	const opens = text[quote] === '"' || text[quote] === "'";
-	return opens && lettersBefore(text, quote).length >= quote - at;
 }
 
 /** The name called by the bracket at `at`, with the names it is reached through. */
@@ -588,10 +634,10 @@ function stringEnd(
 }
 
 /** `text` with each of `spans` blanked, its line feeds kept. */
-function blankedIn(text: string, spans: readonly [number, number][]): string {
+function blankedIn(text: string, spans: readonly Span[]): string {
 	let made = "";
 	let from = 0;
-	for (const [start, end] of spans) {
+	for (const [start, end] of [...spans].sort((one, next) => one[0] - next[0])) {
 		made += text.slice(from, start);
 		made += text.slice(start, end).replace(/[^\n]/g, " ");
 		from = end;
