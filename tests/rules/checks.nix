@@ -489,6 +489,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
+        rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
