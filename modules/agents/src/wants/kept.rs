@@ -467,7 +467,17 @@ fn raised(record: &Value) -> &Value {
 /// Whether two records of one session are one raising of one ask:
 /// the same id, saying the same, raised the same time.
 fn same(kept: &Value, made: &Value) -> bool {
-    id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
+    id(kept) == id(made) && sums_alike(kept, made) && raised(kept) == raised(made)
+}
+
+/// Whether the record `made` now sums as `kept` did: by the sum it
+/// has, or by the one it says it had (`sumWas`, wants/summed.rs),
+/// which is what was kept of an ask before the daemon summed it
+/// otherwise. Held to the sum it has alone, such an ask read as
+/// worded anew at the update that changed the summing, and an answer
+/// of his still owed it was let go.
+fn sums_alike(kept: &Value, made: &Value) -> bool {
+    kept["sum"] == made["sum"] || (made["sumWas"].is_string() && kept["sum"] == made["sumWas"])
 }
 
 /// Whether two records of one ask show him the same: its kind, its
@@ -557,7 +567,7 @@ impl Stood {
     /// answer is let go unsaid.
     fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
         let id = id(record);
-        let reworded = self.record["sum"] != record["sum"] || !shows_alike(&self.record, record);
+        let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
         if reworded {
             self.lost_at = None;
         }
@@ -623,8 +633,9 @@ impl Stood {
     /// stands on, with the journal's line where his answer is let go.
     ///
     /// Where the record says its thing beside its first, found under
-    /// its id saying the same, else by what it says (its `sum`), since
-    /// a session moved or started again names what it asks anew, else
+    /// its id saying the same, else by what it says (its `sum`, or the
+    /// one it says it had, `sums_alike`), since a session moved or
+    /// started again names what it asks anew, else
     /// under its id saying otherwise, it is kept as that thing
     /// (`beside_of`) and ends as an answer to a first does
     /// (`said_again`): it stands while an answer of his is owed it,
@@ -639,7 +650,7 @@ impl Stood {
         now_ms: i64,
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
-        let alike = |thing: &&Value| thing["sum"] == self.record["sum"];
+        let alike = |thing: &&Value| sums_alike(&self.record, thing);
         let named = things.iter().find(|thing| id(thing) == id(&self.record));
         let found = named
             .filter(alike)
@@ -1008,7 +1019,7 @@ impl Kept {
         let owed = self.asks.iter().find(|one| {
             one.address == address
                 && (one.owed() || one.lost_at.is_some())
-                && one.record["sum"] == record["sum"]
+                && sums_alike(&one.record, record)
         });
         let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
         let mut busy = self
@@ -2380,6 +2391,40 @@ mod tests {
         );
     }
 
+    /// A thing beside the first whose sum moved with the daemon's own
+    /// summing says the sum it had (`sumWas`), as a first does, and
+    /// his answer kept under that sum is its answer still: under the
+    /// name it was kept by, and under a name its session gives it
+    /// anew, where it is found by the sum it had. Each is handed after
+    /// the first's, with no line of a loss.
+    #[test]
+    fn an_answer_kept_under_the_sum_a_thing_beside_had_is_given_to_it() {
+        let (kept, second, third) = two_of_three_answered();
+        let mut moved = second.clone();
+        moved["sum"] = json!("zz");
+        moved["sumWas"] = second["sum"].clone();
+        let mut named_anew = moved.clone();
+        named_anew["since"] = json!("2026-12-15T12:00:06.000Z");
+        for (how, thing) in [("the name it had", &moved), ("a name anew", &named_anew)] {
+            let mut kept = kept.clone();
+            let asked = skiff_back(&[thing, &third]);
+            let mut lines = Vec::new();
+            let mut handed = Vec::new();
+            for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+                lines.extend(kept.heard(&asked, |_| Heard::Unheard, at));
+                handed.push(kept.to_give(at).len());
+                let _ = kept.given("SKIFF", &Gave::Took);
+            }
+            assert_eq!(
+                (lines.len(), handed),
+                (0, vec![1, 1, 0]),
+                "a thing beside the first that sums anew under {how} and says the sum it \
+                 had, his answer kept under that sum, over three makings, as (the lines \
+                 said of an answer let go, how many answers are handed at each): {lines:?}"
+            );
+        }
+    }
+
     /// A daemon started again holds no answer: each one he gave an
     /// unheard session is said lost once, and the record is served
     /// whole as one, its first saying when he answered it; answered
@@ -2825,6 +2870,41 @@ mod tests {
             reworded.standing(other.to_vec()),
             other.to_vec(),
             "the ask worded anew was hidden"
+        );
+    }
+
+    /// An ask whose sum moved with the daemon's own summing, and not
+    /// with what it says, is served the sum it had beside the one it
+    /// has (`sumWas`, wants/summed.rs). His answer kept under the sum
+    /// it had is its answer still: given as its session says it again,
+    /// with no line of a loss, and the ask stays off his list. One that
+    /// had another sum than the one kept is worded anew, as ever.
+    #[test]
+    fn an_answer_kept_under_the_sum_an_ask_had_is_given_to_it() {
+        let anew = |was: &str| {
+            let mut made = asks("SKIFF", AT, "bb");
+            made["sumWas"] = json!(was);
+            [made]
+        };
+        let mut kept = answered_unheard("aa");
+        let lines = kept.heard(&anew("aa"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), kept.to_give(NOON + 3).len()),
+            (0, 1),
+            "the lines said of an answer let go, and the answers to give, once the ask it \
+             was kept for sums anew and says the sum it had: {lines:?}"
+        );
+        assert!(
+            kept.standing(anew("aa").to_vec()).is_empty(),
+            "an ask he answered stood on his list again once it summed anew"
+        );
+        let mut other = answered_unheard("aa");
+        let lines = other.heard(&anew("cc"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), other.to_give(NOON + 3).len()),
+            (1, 0),
+            "the lines said of an answer let go, and the answers to give, once its ask \
+             sums anew and had another sum than the one kept: {lines:?}"
         );
     }
 

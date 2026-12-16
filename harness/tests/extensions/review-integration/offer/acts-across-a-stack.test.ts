@@ -250,9 +250,13 @@ describe("a host with no way to say who is signed in", () => {
 			{ mute: true },
 		);
 
-		expect(await retarget()).toMatch(
+		const refused = await retarget();
+
+		expect(refused).toMatch(
 			/^⊘ This change's host didn't say who is signed in \(the stacked provider has no way to say who is signed in\)/,
 		);
+		// Asking again mends no such host, so the session is not told to.
+		expect(refused).not.toContain("make the same call again");
 		expect(did).toEqual([]);
 	});
 });
