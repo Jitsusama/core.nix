@@ -5960,9 +5960,14 @@ ShellRoot {
                 actsOf(parkedGone ?? { verbs: () => [] })]));
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
         const wakingGone = goneRow();
-        expect("one held by a session on its way back says it is waking, his answer taken there",
+        // Its side says what an answer meets, and nothing of one given: it read
+        // "your answer waits for it" on a row he had not answered (DM2UB0's
+        // reading, 2026-12-16).
+        expect("one held by a session on its way back says it is waking and what an answer "
+            + "meets there, with no word of one given",
             wakingGone !== parkedGone
-                && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
+                && wakingGone?.side
+                    === "its session is waking \u00b7 it takes an answer as it wakes"
                 && wakingGone?.verbs()[2]?.ask
                     === "your answer \u00b7 its session wakes to take it",
             JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
