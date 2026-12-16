@@ -165,7 +165,7 @@ pub fn report(text: &str) -> Option<Report> {
 /// What a reporter says in a datagram: what its uplink has sent, or
 /// whether a call is on there.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Said {
+pub enum Word {
     Sent(Report),
     Call(bool),
 }
@@ -181,18 +181,18 @@ fn call(text: &str) -> Option<bool> {
 }
 
 /// Reads what `text` says, a report or a call, or nothing.
-fn said(text: &str) -> Option<Said> {
+fn word(text: &str) -> Option<Word> {
     report(text)
-        .map(Said::Sent)
-        .or_else(|| call(text).map(Said::Call))
+        .map(Word::Sent)
+        .or_else(|| call(text).map(Word::Call))
 }
 
 /// Reads what a reporter says where its house names no key: the old
 /// shape, or a signed one's first two words, its mac unread.
-fn unkeyed(text: &str) -> Option<Said> {
-    said(text).or_else(
+fn unkeyed(text: &str) -> Option<Word> {
+    word(text).or_else(
         || match text.split_whitespace().collect::<Vec<_>>().as_slice() {
-            [first, second, _, _] => said(&format!("{first} {second}")),
+            [first, second, _, _] => word(&format!("{first} {second}")),
             _ => None,
         },
     )
@@ -231,7 +231,7 @@ fn hex(text: &str) -> Option<Vec<u8>> {
 /// is said of a stamp a forger chose. The ear reads the parts before the
 /// key (`Ear::heard`), and the tests read the two together.
 #[cfg(test)]
-fn signed(text: &str, key: &[u8], now_ms: u64, last: Option<u64>) -> Result<(Said, u64), Refused> {
+fn signed(text: &str, key: &[u8], now_ms: u64, last: Option<u64>) -> Result<(Word, u64), Refused> {
     verified(&Signed::of(text)?, key, now_ms, last)
 }
 
@@ -239,7 +239,7 @@ fn signed(text: &str, key: &[u8], now_ms: u64, last: Option<u64>) -> Result<(Sai
 /// over, what it says, its stamp and its mac.
 struct Signed<'a> {
     stamped: &'a str,
-    report: Said,
+    report: Word,
     stamp: u64,
     mac: Vec<u8>,
 }
@@ -251,7 +251,7 @@ impl Signed<'_> {
     fn of(text: &str) -> Result<Signed<'_>, Refused> {
         let (stamped, mac) = text.rsplit_once(' ').ok_or(Refused::Unsigned)?;
         let (plain, stamp) = stamped.rsplit_once(' ').ok_or(Refused::Unsigned)?;
-        let report = said(plain).ok_or(Refused::Unsigned)?;
+        let report = word(plain).ok_or(Refused::Unsigned)?;
         let stamp: u64 = stamp.parse().map_err(|_| Refused::Unsigned)?;
         let mac = hex(mac)
             .filter(|mac| mac.len() == MAC_BYTES)
@@ -271,7 +271,7 @@ fn verified(
     key: &[u8],
     now_ms: u64,
     last: Option<u64>,
-) -> Result<(Said, u64), Refused> {
+) -> Result<(Word, u64), Refused> {
     let &Signed {
         stamped,
         report,
@@ -398,13 +398,13 @@ type Verdict = Result<Source, Refusal>;
 #[derive(Debug, Default)]
 struct Verdicts {
     taken: Vec<Source>,
-    report: Option<Said>,
+    report: Option<Word>,
     refused: Vec<Refusal>,
 }
 
 impl Verdicts {
     /// `report`, taken for `source`.
-    fn heard(source: Source, report: Said) -> Self {
+    fn heard(source: Source, report: Word) -> Self {
         Verdicts {
             taken: vec![source],
             report: Some(report),
@@ -831,11 +831,11 @@ impl Ear {
                 }
             },
         };
-        if let Some(said) = verdicts.report {
+        if let Some(word) = verdicts.report {
             for source in &verdicts.taken {
-                match said {
-                    Said::Sent(report) => self.hear(source.clone(), report, at),
-                    Said::Call(on) => self.called(source.clone(), on, at),
+                match word {
+                    Word::Sent(report) => self.hear(source.clone(), report, at),
+                    Word::Call(on) => self.called(source.clone(), on, at),
                 }
             }
         }
@@ -906,7 +906,7 @@ impl Ear {
             Err(refused @ Refused::Forged) => {
                 return Verdicts::refused((None, Unheard::Refused(refused)));
             }
-            Err(_) if said(text).is_some() => {
+            Err(_) if word(text).is_some() => {
                 return Verdicts::refused((None, Unheard::Refused(Refused::Unsigned)));
             }
             Err(_) => return Verdicts::refused((None, Unheard::Ignored)),
@@ -1341,7 +1341,7 @@ mod tests {
         assert_eq!(
             signed(VECTOR, &vector_key(), STAMP + 500, None),
             Ok((
-                Said::Sent(Report {
+                Word::Sent(Report {
                     bytes: 1_500,
                     ms: 2_000
                 }),
@@ -1428,17 +1428,17 @@ mod tests {
 
     #[test]
     fn a_house_with_no_key_takes_either_shape() {
-        let plain = Said::Sent(Report {
+        let plain = Word::Sent(Report {
             bytes: 1_500,
             ms: 2_000,
         });
         assert_eq!(unkeyed("1500 2000"), Some(plain), "the old shape");
         assert_eq!(unkeyed(VECTOR), Some(plain), "a signed one, its mac unread");
         assert_eq!(unkeyed("1500 2000 1763920000000"), None, "three words");
-        assert_eq!(unkeyed("call on"), Some(Said::Call(true)), "a call");
+        assert_eq!(unkeyed("call on"), Some(Word::Call(true)), "a call");
         assert_eq!(
             unkeyed(&sign("call off", STAMP, &vector_key())),
-            Some(Said::Call(false)),
+            Some(Word::Call(false)),
             "a signed call's end, its mac unread"
         );
         assert_eq!(unkeyed("call maybe"), None, "a call neither on nor off");
