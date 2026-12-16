@@ -422,9 +422,12 @@ told by as long as the card was up. With them go that seat's tile
 (`bound.tops`, from `tops()`), her own first and her seat's last: null
 where her way is anything but walks along level tops and leaps over the
 gaps between, so a climb, a fall, a top at another height or a floating
-window says none, and so does a workspace's move. They're as her plan
-had them, the tiles where niri will bring them to rest. What the puppy
-makes of them is the ledge's.
+window says none, and so does a workspace's move. With those goes
+every tile of her workspace that's whole on the glass (`bound.tiles`,
+from `glass()`), from the left and down each stack, so where her way is
+a climb the puppy can still go by other tops, leap by leap. All are as
+her plan had them, the tiles where niri will bring them to rest. What
+the puppy makes of them is the ledge's.
 
 ## Her Yarn
 
