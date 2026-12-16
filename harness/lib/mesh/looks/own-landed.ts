@@ -44,6 +44,7 @@ import { writeWhole } from "../../internal/write-whole.ts";
 import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
 import { changeKeptIn, proposedFiles } from "./own-changes.ts";
+import { type WrittenBy, writtenBy, writtenByIn } from "./written-by.ts";
 
 /** The version of a kept standing's shape. */
 const STANDS_VERSION = 1;
@@ -69,8 +70,8 @@ const MOST_WHY = 160;
 /** What a host with no word of its trunk is taken to call one. */
 const TRUNKS: ReadonlySet<string> = new Set(["main", "master", "trunk"]);
 
-/** How a change stands on its host, as last read. */
-export interface Stands {
+/** How a change stands on its host, as last read, and who wrote it. */
+export interface Stands extends WrittenBy {
 	readonly state: "open" | "merged" | "closed";
 	/** When the ask that read it began, in milliseconds. */
 	readonly readAt: number;
@@ -181,10 +182,11 @@ function commitId(value: unknown): string | undefined {
 }
 
 /** What is kept of the commit a change merged as, and of what it is called. */
-type LandedAs = Pick<
-	Stands,
-	"title" | "commit" | "mergeCommit" | "byTool" | "byLoop" | "mergeRead"
->;
+type LandedAs = WrittenBy &
+	Pick<
+		Stands,
+		"title" | "commit" | "mergeCommit" | "byTool" | "byLoop" | "mergeRead"
+	>;
 
 /** The title and the merge among what a file keeps. */
 function landedAsIn(parsed: Record<string, unknown>): LandedAs {
@@ -192,6 +194,7 @@ function landedAsIn(parsed: Record<string, unknown>): LandedAs {
 	const commit = commitId(parsed.commit);
 	return {
 		...(title === undefined ? {} : { title }),
+		...writtenByIn(parsed),
 		...(commit === undefined ? {} : { commit }),
 		...(parsed.mergeCommit === true ? { mergeCommit: true } : {}),
 		...(parsed.byTool === true ? { byTool: true } : {}),
@@ -569,6 +572,7 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
+			...writtenBy(loginOf(pull.author), signedIn),
 			...landedAsSaid(
 				pull,
 				signedIn !== undefined &&
