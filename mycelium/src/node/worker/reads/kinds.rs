@@ -2,7 +2,7 @@
 //! its hold reads it for, and which of them the log says a hold read. A
 //! module of `../reads.rs`.
 
-use super::super::super::{BUILDER, cell, formed, hub, team, tie, woven};
+use super::super::super::{BUILDER, arrangements, bidding, cell, formed, hub, team, tie, woven};
 use crate::{forage, receptor, unanswered};
 
 /// The kinds a read of the cells lists, as `mycelium cells` asks them of
@@ -45,13 +45,22 @@ pub(super) const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// elsewhere is seldom here.
 pub(super) const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
 
+/// The kinds that hold the person's say on a post in their name, listed
+/// beside those: what they bid of a change and what they arranged with
+/// an author, as a review asks them of a node's own socket before it
+/// posts. A fenced session on a room has no other socket to ask (16
+/// December 2026), so its review was held for the person whatever they
+/// bid. Each record is the person's own words and the node's, none a
+/// stranger's, and nothing is bid or arranged through this socket.
+pub(super) const SAID: [&str; 2] = [bidding::KIND, arrangements::KIND];
+
 /// Whether a read through this socket lists `kind`.
 pub(super) fn listed(kind: &str) -> bool {
-    LISTED.contains(&kind) || WORDS.contains(&kind) || NEEDS.contains(&kind)
+    LISTED.contains(&kind) || logged(kind)
 }
 
 /// Whether the log says which hold read `kind`: each kind beyond those
 /// a read of the cells lists.
 pub(super) fn logged(kind: &str) -> bool {
-    WORDS.contains(&kind) || NEEDS.contains(&kind)
+    WORDS.contains(&kind) || NEEDS.contains(&kind) || SAID.contains(&kind)
 }
