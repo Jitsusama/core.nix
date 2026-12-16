@@ -193,6 +193,41 @@ fn an_answer_he_gave_an_unheard_session_outlasts_a_start_of_the_daemon() {
     );
 }
 
+/// An ask whose sum moved with the daemon's own summing says the sum
+/// it had beside the one it has (`sumWas`, wants/summed.rs). An answer
+/// is kept past a start under the sum its ask was kept with, so the
+/// ask said again under its other sum gets it still: no line says a
+/// loss, the answer is handed and the ask stays off his list. One that
+/// says it had another sum is worded anew: its answer is let go and
+/// said, and the ask stands.
+#[test]
+fn an_answer_kept_past_a_start_goes_to_its_ask_said_under_its_other_sum() {
+    let mut kept = answered_unheard("aa");
+    let said = kept.answers_said();
+    let path = scratch("other-sum").join(FILE);
+    kept.write(&path).expect("the asks written");
+    let after = |was: &str| {
+        let mut made = asks("SKIFF", AT, "bb");
+        made["sumWas"] = json!(was);
+        let (mut read, started) = Kept::read_with(&path, Some(&said));
+        let lines = read.heard(&[made.clone()], |_| Heard::Unheard, NOON + 5);
+        (
+            started.len(),
+            lines.len(),
+            read.to_give(NOON + 5).len(),
+            read.standing(vec![made]).len(),
+        )
+    };
+    assert_eq!(
+        (after("aa"), after("cc")),
+        ((0, 0, 1, 0), (0, 1, 0, 1)),
+        "a daemon started again and handed his answer back, its ask then said under \
+         another sum that says it had the one kept, and that says it had another, each \
+         as (the start's lines, the lines said of an answer let go, how many answers \
+         are handed, how many asks stand on his list)"
+    );
+}
+
 /// An answer handed back is given only to the ask it answered: one
 /// kept for another session, want, sum or raising, or for a thing
 /// beside a first, is dropped and said, and its ask stands again as
