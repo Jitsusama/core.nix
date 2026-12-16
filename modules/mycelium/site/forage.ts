@@ -128,4 +128,4 @@ function foragesOf(held: Held): Told[] {
 }
 
 export type { Document, Forage, Told };
-export { foragesOf };
+export { foragesOf, purposeOf };

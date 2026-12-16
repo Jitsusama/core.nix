@@ -13,10 +13,10 @@
 //! tool it called, so an entry is its parts. What a tool printed
 //! and the summary the model was given are held as far as the
 //! line says them: a node says another machine's entries lean,
-//! and those come short of both. Of what a tool printed an entry
-//! says which it holds (`Printed`), so whoever draws a call never
-//! shows one a node said lean as one that printed nothing. What
-//! the model thought is held
+//! and those come short of both. An entry says which it came as
+//! (`Came`), so whoever draws a call never shows one a node said
+//! lean as one that printed nothing, and knows which entry gains
+//! by being asked for whole. What the model thought is held
 //! whole from a log here, and from a node as far as the far
 //! machine's harness keeps it in a lean entry, which one from
 //! before 2026-12-14 doesn't. A picture is held as that it was
@@ -45,6 +45,8 @@ pub struct Entry {
     /// When it was written, in milliseconds since 1970 began, where
     /// the log kept that.
     pub at: Option<i64>,
+    /// How much of what its log holds of it this is.
+    pub came: Came,
     /// What it holds, in the order it does: none for most, which
     /// are the harness's own notes of a session.
     pub parts: Vec<Part>,
@@ -99,32 +101,76 @@ pub enum Part {
     Halted { failed: bool, said: String },
 }
 
+/// What the far machine's harness says on a lean entry it left
+/// nothing out of and cut nothing of, of what an entry here holds:
+/// a key of its own beside pi's, said true or not at all.
+const LEAN_WHOLE: &str = "leanWhole";
+
+/// A way to read a record's line as an entry, given the entry
+/// before it: as a log's own ([`Entry::of`]) or as a node's reader
+/// says one lean.
+pub(in crate::record) type Reads = fn(&str, Option<&str>) -> Option<Entry>;
+
+/// How much of what its log holds of it an entry came with: the
+/// one place that says an entry is short, whichever part of it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    /// All a record holds of an entry.
+    Whole,
+    /// As a node says another machine's entries, where the far
+    /// machine's harness left something out of this one or does
+    /// not say: what a tool printed (none of a call that passed,
+    /// and of one that failed its start), all but the start of
+    /// each long thing a call was given and what it was given
+    /// that is no text, a summary's words. The log on the
+    /// session's machine holds the rest, and the entry asked for
+    /// whole comes with it.
+    Lean,
+}
+
 /// What a tool printed for a call, as far as an entry holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Printed {
-    /// All of it, which is nothing where the tool printed none.
+    /// All the entry's line says of it, which is nothing where
+    /// the tool printed none: of an entry that came lean, as
+    /// little as such a line says.
     Whole(String),
-    /// What a node's lean entry says of it: none of a call that
-    /// passed, and of one that failed its start. The log on the
-    /// session's machine holds the rest.
-    Lean(String),
+    /// Its start, where an entry asked for whole printed more
+    /// than one is held to ([`PRINT`]): `more` bytes of it follow
+    /// in the log on the session's machine.
+    Cut { held: String, more: usize },
 }
+
+/// The most an entry asked for whole holds of what one tool
+/// printed, in bytes: some five times what pi itself gives a model of
+/// a command's print, so that what a tool of another make
+/// printed by the megabyte is no megabyte in a buffer.
+pub const PRINT: usize = 256 * 1024;
 
 impl Printed {
     /// What is held of it.
     pub fn held(&self) -> &str {
-        let (Self::Whole(held) | Self::Lean(held)) = self;
+        let (Self::Whole(held) | Self::Cut { held, .. }) = self;
         held
     }
 }
 
 impl Entry {
-    /// This entry as one a node said lean: what a tool printed in
-    /// it is held as far as such an entry says it.
-    pub(in crate::record) fn lean(mut self) -> Self {
+    /// This entry with what each tool printed in it held to
+    /// [`PRINT`], cut where a character ends.
+    pub(in crate::record) fn bounded(mut self) -> Self {
         for part in &mut self.parts {
-            if let Part::Result { printed, .. } = part {
-                *printed = Printed::Lean(printed.held().to_owned());
+            let Part::Result { printed, .. } = part else {
+                continue;
+            };
+            let whole = printed.held();
+            let mut kept = PRINT.min(whole.len());
+            while !whole.is_char_boundary(kept) {
+                kept -= 1;
+            }
+            if kept < whole.len() {
+                let (held, more) = (whole[..kept].to_owned(), whole.len() - kept);
+                *printed = Printed::Cut { held, more };
             }
         }
         self
@@ -134,6 +180,21 @@ impl Entry {
     /// entry `before`: none for a line that is no entry, as a log's
     /// first is, which names its session.
     pub fn of(line: &str, before: Option<&str>) -> Option<Self> {
+        Self::read(line, before).map(|(entry, _)| entry)
+    }
+
+    /// The entry `line` is, as a node's reader says one lean: it
+    /// came whole only where the reader says it left nothing out
+    /// of it, and one from a reader before that word says none.
+    pub(in crate::record) fn lean(line: &str, before: Option<&str>) -> Option<Self> {
+        let (entry, whole) = Self::read(line, before)?;
+        let came = if whole { Came::Whole } else { Came::Lean };
+        Some(Self { came, ..entry })
+    }
+
+    /// The entry `line` is, read as a log's own, and whether a
+    /// lean reader says on it that it left nothing out of it.
+    fn read(line: &str, before: Option<&str>) -> Option<(Self, bool)> {
         let entry: Value = serde_json::from_str(line).ok()?;
         let id = entry["id"]
             .as_str()
@@ -145,12 +206,14 @@ impl Entry {
             None => before,
         };
         let stamps = [&entry["message"]["timestamp"], &entry["timestamp"]];
-        Some(Self {
+        let read = Self {
             id: id.to_owned(),
             follows: follows.map(str::to_owned),
             at: stamps.into_iter().find_map(moment),
+            came: Came::Whole,
             parts: held(&entry),
-        })
+        };
+        Some((read, entry[LEAN_WHOLE] == true))
     }
 }
 
@@ -366,6 +429,7 @@ mod tests {
             id: "e2".to_owned(),
             follows: Some("e1".to_owned()),
             at: Some(1_796_938_819_568),
+            came: Came::Whole,
             parts: vec![
                 Part::Thought("He wants the gate run.".to_owned()),
                 Part::Model("I run it.\n\nThen I read it.".to_owned()),
@@ -476,19 +540,33 @@ mod tests {
             }]
         };
         let whole = |held: &str| Printed::Whole(held.to_owned());
-        let short = |held: &str| Printed::Lean(held.to_owned());
         let said = json!([{"type": "text", "text": "one"}, {"type": "text", "text": "two"}]);
         let failed = printed(json!(true), said);
         assert_eq!(parts(failed.clone()), result(true, whole("one\ntwo")));
-        let lean = |line: Value| entry(&line).lean().parts;
-        assert_eq!(lean(failed), result(true, short("one\ntwo")), "its start");
         let passed = printed(Value::Null, Value::Null);
         let none = result(false, whole(""));
         assert_eq!(parts(passed.clone()), none, "one that printed nothing");
-        let unsaid = result(false, short(""));
-        assert_eq!(lean(passed), unsaid, "one a node said short");
-        let typed = entry(&typed("e1", "Run the gate"));
-        assert_eq!(typed.clone().lean(), typed, "no other part is short");
+        // One a node said lean holds what its line says, and came
+        // short unless the far reader says it left nothing out.
+        let read = entry(&passed);
+        assert_eq!(read.came, Came::Whole, "a log's own line");
+        let lean = |says: Value| {
+            let mut line = passed.clone();
+            line["leanWhole"] = says;
+            Entry::lean(&line.to_string(), Some("e0")).expect("an entry said lean")
+        };
+        let short = Entry {
+            came: Came::Lean,
+            ..read.clone()
+        };
+        assert_eq!(lean(Value::Null), short, "one the reader says nothing of");
+        assert_eq!(lean(json!(false)), short, "one it says is not whole");
+        assert_eq!(lean(json!("true")), short, "one that says so as text");
+        assert_eq!(lean(json!(true)), read, "one it left nothing out of");
+        let mut own = passed.clone();
+        own["leanWhole"] = json!(false);
+        assert_eq!(entry(&own), read, "a log's own line, whatever it says");
+        assert_eq!(Entry::lean("half a li", None), None, "no line of a log's");
         let summed = |tokens: Value, summary: Value| {
             json!({"type": "compaction", "id": "e1", "tokensBefore": tokens,
                 "summary": summary})
@@ -503,6 +581,43 @@ mod tests {
         assert_eq!(parts(whole), summary(Some(398_013), "## Goal"));
         let short = summed(Value::Null, Value::Null);
         assert_eq!(parts(short), summary(None, ""), "one said short");
+    }
+
+    #[test]
+    fn what_a_tool_printed_past_what_an_entry_holds_is_cut_where_a_character_ends() {
+        let bounded = |print: &str| {
+            let said = json!({"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+                "content": [{"type": "text", "text": print}]});
+            let line = json!({"type": "message", "id": "e1", "message": said});
+            match entry(&line).bounded().parts.pop() {
+                Some(Part::Result { printed, .. }) => printed,
+                other => panic!("what a tool printed is one part, not {other:?}"),
+            }
+        };
+        let most = "a".repeat(PRINT);
+        assert_eq!(
+            bounded(&most),
+            Printed::Whole(most.clone()),
+            "the most held"
+        );
+        let (held, more) = (most.clone(), 3);
+        let longer = bounded(&format!("{most}bcd"));
+        assert_eq!(
+            longer,
+            Printed::Cut { held, more },
+            "and three bytes past it"
+        );
+        // A character of two bytes that the bound falls within is
+        // none of what is held.
+        let wide = format!("a{}", "é".repeat(PRINT / 2));
+        let (held, more) = (wide[..PRINT - 1].to_owned(), 2);
+        assert_eq!(
+            bounded(&wide),
+            Printed::Cut { held, more },
+            "no half character"
+        );
+        let typed = entry(&typed("e1", &format!("{most}bcd")));
+        assert_eq!(typed.clone().bounded(), typed, "no other part is cut");
     }
 
     #[test]

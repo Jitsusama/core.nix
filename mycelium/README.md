@@ -506,20 +506,31 @@ The harness mesh's messages and presence, carried between machines:
   (`stayed-needed.tsv` in its state folder) holds a path of that
   machine that may be needed and no later row ends, nor while
   that file doesn't read: such a machine is kept by `stayed`. An
-  emptying's end is a line of the day's file too, as `{"at":
+  emptying is a line of the day's file as its program is begun,
+  with `"began": true` where its end has `ended`, since the
+  program may run for hours; and its end is a line too, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
   program ended at and its last words.
   Where its watch would start one more machine, the node starts
-  one it stopped itself by a look: each machine an asking of its
+  one the arming file names that is stopped, first one it
+  stopped itself by a look: each machine an asking of its
   stopped is kept, a name a line, in the file `stopped` of the
   folder its looks are kept in, and the last stopped that the
   arming file names still and that doesn't say itself now is
   asked started, by the make its book holds standing, for whom
   it was made, or, for one made beside the book, at the place
-  and for the asker the arming file says. A start is one of its
+  and for the asker the arming file says. Where none of those
+  may be asked it starts one another stopped: a machine the
+  arming file names whose record reads stopped on its
+  provider's word, as the node's own way in to it said since
+  the node began, for twenty minutes or more, the last stopped
+  first; one made beside the book only where the record the
+  node keeps of it says this node made it, as for a stop. One
+  that reads stopped and runs still, its link at rest or
+  holding the node off, is none to start. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
@@ -529,12 +540,18 @@ The harness mesh's messages and presence, carried between machines:
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
   `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
   machine it stopped that says itself now was started by another
-  and is kept as stopped no longer. It starts nothing it didn't
-  stop: where it stopped none, or none the arming file names
-  still, a watch that would start one is only said, and a new
-  machine is made by whoever asks one. Known of the start: its
+  and is kept as stopped no longer. It makes no machine: where
+  none the arming file names is stopped, a watch that would
+  start one is only said, and a new machine is made by whoever
+  asks one. Known of the start: its
   watch names no machine to start, so the last stopped is
-  started whatever its size; a machine a person started and
+  started whatever its size; a machine a person stopped by hand
+  and means to keep stopped is started all the same while the
+  arming file names it, twenty minutes on at the soonest, so
+  its line is taken out of that file first; a machine whose way
+  in says nothing of its provider reads out of reach, not
+  stopped, and is started only if the node stopped it itself;
+  a machine a person started and
   stopped again since stays the node's to start until it is seen
   up; a machine made beside the book is asked started and not
   waited for, and what its maker lays on a machine once it

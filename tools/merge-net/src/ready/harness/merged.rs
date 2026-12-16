@@ -24,7 +24,9 @@
 //! it, is asked of git here as well, though the run refuses such a
 //! pair: the file is all that is read of the run. A path git follows
 //! across the folder's edge, moved by one and changed by the other, is
-//! so found though neither moved it under the folder both.
+//! so found though neither moved it under the folder both. A path
+//! main's own list gives to the rules alone (`by_rules.rs`) is left
+//! out of both askings, and counted in what a head let by is told.
 //!
 //! It stands beside the head's own pass and never in its place: that
 //! is read from `HARNESS_GATE_OUT` as ever, over a base main holds,
@@ -42,7 +44,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
-use super::{JUDGED, folder_at};
+use super::{JUDGED, by_rules, folder_at};
 use crate::state::short;
 
 /// The word naming the `out` folder a merged run left.
@@ -135,12 +137,13 @@ pub(super) fn kept_at(repo: &Path, main: &str, path: &str) -> Result<Option<Stri
 
 /// The paths of the harness's folder that `from` and `to` hold
 /// otherwise, in the repository at `repo`, a move read as a path gone
-/// and a path come. The folder is named from the top of the tree:
-/// named plainly, git asked from a folder under the top would read
-/// none of it and call any two the same.
-fn moved(repo: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
+/// and a path come, but those the pathspecs `given` leave out. The
+/// folder is named from the top of the tree: named plainly, git asked
+/// from a folder under the top would read none of it and call any two
+/// the same.
+fn moved(repo: &Path, from: &str, to: &str, given: &[String]) -> Result<HashSet<String>, String> {
     let whole = format!(":(top){JUDGED}");
-    let asked = [
+    let mut asked = vec![
         "diff",
         "--name-only",
         "--no-renames",
@@ -150,6 +153,7 @@ fn moved(repo: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
         "--",
         &whole,
     ];
+    asked.extend(given.iter().map(String::as_str));
     crate::gits::names(repo, &asked)
 }
 
@@ -161,22 +165,43 @@ fn shared(one: &HashSet<String>, other: &HashSet<String>) -> Vec<String> {
 }
 
 /// The paths of the harness's folder that `main` and `commit` both
-/// moved since `commit` left main, in the repository at `repo`.
-fn both_moved(repo: &Path, commit: &str, main: &str) -> Result<Vec<String>, String> {
+/// moved since `commit` left main, in the repository at `repo`, but
+/// those the pathspecs `given` leave out, and how many those are.
+fn both_moved(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    given: &[String],
+) -> Result<(Vec<String>, usize), String> {
     let left = crate::git_at(repo, &["merge-base", main, commit])?;
-    Ok(shared(
-        &moved(repo, &left, main)?,
-        &moved(repo, &left, commit)?,
-    ))
+    let both = |given: &[String]| -> Result<Vec<String>, String> {
+        Ok(shared(
+            &moved(repo, &left, main, given)?,
+            &moved(repo, &left, commit, given)?,
+        ))
+    };
+    let judged = both(given)?;
+    let by_rules = if given.is_empty() {
+        0
+    } else {
+        both(&[])?.len().saturating_sub(judged.len())
+    };
+    Ok((judged, by_rules))
 }
 
 /// The paths of the harness's folder that `tree`, what git makes of
 /// `main` and `commit`, holds as neither of them left it, in the
-/// repository at `repo`: a file no gate ran, on either side.
-fn as_neither(repo: &Path, tree: &str, commit: &str, main: &str) -> Result<Vec<String>, String> {
+/// repository at `repo`, but those the pathspecs `given` leave out: a
+/// file no gate ran, on either side.
+fn as_neither(
+    repo: &Path,
+    tree: &str,
+    (commit, main): (&str, &str),
+    given: &[String],
+) -> Result<Vec<String>, String> {
     Ok(shared(
-        &moved(repo, main, tree)?,
-        &moved(repo, commit, tree)?,
+        &moved(repo, main, tree, given)?,
+        &moved(repo, commit, tree, given)?,
     ))
 }
 
@@ -261,7 +286,8 @@ pub fn lets(
             ))
         }));
     };
-    let both = both_moved(repo, commit, main).map_err(unread)?;
+    let given = by_rules::given(repo, main).map_err(Unweighed::Never)?;
+    let (both, by_rules) = both_moved(repo, commit, main, &given).map_err(unread)?;
     if let Some(such) = both.first() {
         return Err(Unweighed::Never(format!(
             "both moved {} path(s) of {JUDGED}/ since the head left main, such as {}",
@@ -274,7 +300,7 @@ pub fn lets(
             "git makes no one tree of origin's main and the head".to_owned(),
         ));
     };
-    let neither = as_neither(repo, &tree, commit, main).map_err(unread)?;
+    let neither = as_neither(repo, &tree, (commit, main), &given).map_err(unread)?;
     if let Some(such) = neither.first() {
         return Err(Unweighed::Never(format!(
             "what git makes of the two holds {} path(s) of {JUDGED}/ as neither origin's \
@@ -302,9 +328,18 @@ pub fn lets(
         ))
     })?;
     stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
+    let too = if by_rules == 0 {
+        "no path of it the head moved too".to_owned()
+    } else {
+        format!(
+            "{by_rules} path(s) of it the head moved too, each given to the rules alone by \
+             main's {}, and no other",
+            by_rules::LIST
+        )
+    };
     Ok(format!(
-        "origin's main has moved {JUDGED}/ since the head left it, no path of it the head \
-         moved too, and main's rules passed over the folder git makes of the two, {} \
+        "origin's main has moved {JUDGED}/ since the head left it, {too}, and main's rules \
+         passed over the folder git makes of the two, {} \
          ({shown}); that main's copies ran, of the gate and of the rules, is its writer's \
          word, and the tests one side's change reaches through a file the other moved are \
          the net's to run after the merge",

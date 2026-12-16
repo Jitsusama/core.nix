@@ -41,6 +41,7 @@ import {
 	mergedByLoop,
 } from "../../internal/session/handed-landing.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
+import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
 import { changeKeptIn, proposedFiles } from "./own-changes.ts";
 
@@ -249,6 +250,22 @@ function readKept(file: string): Kept {
 	};
 }
 
+/**
+ * `kept` of the change `file` keeps, with when it merged as the mark
+ * of the carry that brought it says, where it stands merged and its
+ * host gave no time: such a host is otherwise read as having merged it
+ * when it was first read merged, which after a carry is a time on
+ * this machine, so a landing weeks old would count as today's. That
+ * it merged is still only its host's to say.
+ */
+function mergedAsCarried(file: string, kept: Kept): Kept {
+	const { stands } = kept;
+	if (stands?.state !== "merged" || stands.mergedAt !== undefined) return kept;
+	const merged = carriedOf(file)?.merged;
+	if (merged === undefined) return kept;
+	return { ...kept, stands: { ...stands, mergedAt: merged } };
+}
+
 /** Whether a change's host need never be asked of it again. */
 function settled(stands: Stands | undefined): boolean {
 	return stands?.state === "merged" && stands.onTrunk === true;
@@ -274,7 +291,11 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 		if (remembered) return [remembered];
 		const url = changeKeptIn(file);
 		if (url === undefined) return [];
-		const change: OwnChange = { url, file, ...readKept(file) };
+		const change: OwnChange = {
+			url,
+			file,
+			...mergedAsCarried(file, readKept(file)),
+		};
 		if (settled(change.stands)) {
 			if (SETTLED.size >= MOST_REMEMBERED) SETTLED.clear();
 			SETTLED.set(file, change);

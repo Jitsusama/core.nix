@@ -99,6 +99,7 @@ import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
+import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
@@ -394,6 +395,16 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * none, one from before this among them, and from one that ended.
 	 */
 	readonly footer?: Footer;
+	/**
+	 * Its last telling that its work has outgrown one cell: when, and
+	 * by which signs (presence-outgrown.ts), for the harness of a cell
+	 * it starts to read as that cell makes its hypha. Its harness's
+	 * word about itself, which grants nothing. Kept through a start
+	 * and once it ends, since a cell it started may make its hypha
+	 * after; missing from a session never told, and from an older
+	 * presence.
+	 */
+	readonly outgrown?: Outgrown;
 	/**
 	 * What the person said in it of themselves: that they left, or are
 	 * back, and since when (presence-person.ts). A dated state, kept
@@ -1376,6 +1387,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...waitsSaid(one.waits),
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),
+		...outgrownSaid(one.outgrown),
 		...saidOfPerson(one),
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
