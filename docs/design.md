@@ -3786,6 +3786,47 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **What Joel set in Slack is read from Slack, so nobody types his
+  names or his channels** (2026-12-15, Joel asking why channel names
+  were typed into a list at all, under the same word of his as the
+  entries below: "let's build it and iterate as we go along"). Those
+  entries judge Slack's notices by lists a machine typed: his names,
+  and the channels he set to tell him every message. A typed list is
+  wrong the day he changes a setting in Slack, and since a post in a
+  channel off the list knocks, a channel he reads every message of
+  that the list lacked knocked at its every post. Slack's daemon now
+  says what he set, `addressed` on its socket: the names of his
+  profile, the one he shows, his handle and his whole name, and by
+  name each channel whose own setting is every message and that isn't
+  muted, read from Slack's preferences at each ask; where his setting
+  for all channels is every message, every channel but those he set
+  to less. The notices daemon asks as it starts and every ten minutes
+  after, and judges by what was read together with what the machine
+  gives, so a setting changed in Slack holds within ten minutes with
+  nothing typed. Both are held to for now: the typed lists go once
+  the read has held a day where he works. Slack's module turns the
+  judging on by itself, so a machine that gives nothing has Slack's
+  notices judged by who he is in it. A read that fails changes
+  nothing: what was last read stands, it's tried again in a minute,
+  and the journal says so once as it fails and once as it's back, by
+  how many it read and never a name. A channel that can't be named
+  now fails the whole read, since a list short of a channel he reads
+  every message of would knock at its every post; one Slack says is
+  gone is left out, and so is a group's direct message, which is to
+  him whatever he set for it. Two things ride with it that the
+  entries below left: a notice of fewer than 40 letters is a post
+  only where it's the whole of one, so a reply that opens as a nearby
+  post does no longer knocks; and what the notices daemon asks of
+  Slack keeps one wait together when Slack asks for one, said once,
+  where each ask went on through it. Known wrong: a bot's direct
+  message is still told by the machine's list; a group's handle in a
+  thread's reply, or in a channel he reads every message of, still
+  isn't told, and Slack hands this sign-in no group's handle, so
+  it's to be told by the group's id in the post's own text; until
+  the first read after a start only the machine's lists hold; and a
+  channel renamed is known by its old name until the daemon starts
+  again.
+
 - **Each notice says which of his four kinds it is** (2026-12-15, so
   For You can open on four menus, Needs You, Important, Might
   Interest You and History, under the same word of Joel's as the two
