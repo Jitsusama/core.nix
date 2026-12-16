@@ -449,9 +449,10 @@ export interface Surroundings {
 	 */
 	readonly onSetAside?: (groups: readonly string[]) => void;
 	/**
-	 * The senses its log kept on another machine, which it was carried
-	 * from (senses-kept.ts): they stand in place of any its presence here
-	 * last held, which is older than its time there.
+	 * The senses its log kept that it takes up (senses-kept.ts): on
+	 * another machine, which it was carried from, or here, where no
+	 * presence of it is left. They stand in place of any its presence
+	 * here last held, which is older than its time there.
 	 */
 	readonly carriedSenses?: readonly Sense[];
 	/**
