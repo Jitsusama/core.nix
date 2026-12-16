@@ -160,6 +160,10 @@ export type Going = {
 	readonly bulk?: true;
 };
 
+/** `going` as a machine and its word, where only its name was given. */
+export const goingTo = (going: string | Going): Going =>
+	typeof going === "string" ? { to: going } : going;
+
 /**
  * As {@link roomRefusesCarry}, for a carry whose order may hold the
  * room's own word on what its pi-carry takes (`going.takes`,

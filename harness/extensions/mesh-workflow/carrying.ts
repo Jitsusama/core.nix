@@ -105,6 +105,7 @@ import {
 import { roomLeftFor } from "../../lib/internal/carry/room-git.ts";
 import {
 	type Going,
+	goingTo,
 	type LeavingFrom,
 	roomRefusesOrdered,
 } from "../../lib/internal/carry/room-takes.ts";
@@ -218,10 +219,6 @@ export interface CarryingPlaces extends StandsFrom {
 	/** The time each look at its carries reads; this machine's clock by default. */
 	readonly now?: () => number;
 }
-
-/** `going` as a machine and its word, where only its name was given. */
-const goingTo = (going: string | Going): Going =>
-	typeof going === "string" ? { to: going } : going;
 
 /**
  * What the session `id` holds that the machine `going` names wouldn't
