@@ -206,8 +206,9 @@ export function onBus(m: MeshState, f: Handing) {
 				if (m.peer) askAboutThisQuests(m, m.peer.session, true);
 			}
 		});
-		// A merge let through in the shell after the tool's failed is said
-		// untold by the net, and marked so it counts as the tool's fault.
+		// A merge let through in the shell after the tool's failed, whose
+		// command ended clean, is said untold by the net, and marked so it
+		// counts as the tool's fault.
 		onFaultRoadTaken(m.pi.events, (fault) => keepFaultRoad(m, fault));
 		// What it proposes is kept per quest, so show_person keeps it off
 		// the person's look list past a rollover (lib/mesh/looks/own-changes.ts).

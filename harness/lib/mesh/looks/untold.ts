@@ -40,8 +40,8 @@
  * One road that tells nothing is no session's choice: a merge typed
  * in the shell after `review_offer merge` failed of it
  * (lib/internal/session/merge-faults.ts). It is marked beside the
- * change as it goes through and said untold `byFault`, so a tool
- * that fails often shows as the tool's to mend.
+ * change as its command ends clean and said untold `byFault`, so a
+ * tool that fails often shows as the tool's to mend.
  */
 
 import { existsSync, writeFileSync } from "node:fs";
@@ -131,7 +131,7 @@ function faultFile(file: string): string {
 }
 
 /**
- * Keep, at `now`, that the one among `changes` at `url` is being
+ * Keep, at `now`, that the one among `changes` at `url` was
  * merged in the shell after the tool's merge of it failed. Nothing
  * where none is at `url` or the mark can't be written: the merge is
  * then said untold without it.
