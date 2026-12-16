@@ -191,7 +191,9 @@ describe("a post not let go, in a session with no line of the person's", () => {
 		const at = await nodeSaying(() => GOING);
 		const { sessionManager } = windowHolding();
 
-		expect(await seatOf({ sessionManager })).not.toHaveProperty("behind");
+		expect(await seatOf({ sessionManager }, "call-1")).not.toHaveProperty(
+			"behind",
+		);
 		expect(asks(at), "asks of its node").toBe(1);
 	});
 

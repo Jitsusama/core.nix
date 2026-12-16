@@ -61,7 +61,7 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * from its park, and not once its quest is concluded or retired:
  * through its record, and through the mesh, which shows a park by a
  * marker that stands until the next boot, and for good on a machine
- * that won't say when it booted, as a Mac. On 16 December a Mac's mesh
+ * that won't say when it booted. On 16 December a Mac's mesh
  * showed 47 sessions parked more than seven days. A park the mesh
  * shows is timed by its marker, so one whose marker isn't read here,
  * as another machine's, is never aged. One a host's roster keeps

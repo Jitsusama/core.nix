@@ -10,7 +10,9 @@
 #
 # jitsusama.disk-guard.settings is the guard's own config, rendered as it is,
 # and the build refuses one check-config refuses. Each source core gives is a
-# default, replaced whole by a machine's own, or dropped by setting it null.
+# default, replaced whole by a machine's own, or dropped by setting it null;
+# the quests' source, `workspaces`, is a default a key, so a machine's own
+# keys are laid over it, and it is replaced or dropped whole with mkForce.
 # jitsusama.disk-guard.path puts the programs a machine's own sources run
 # ahead of the guard's, under systemd and launchd alike.
 {
@@ -131,7 +133,9 @@ in
     default = { };
     description = ''
       The account's guard's config: its bands, its sources and how it treats
-      the account's Nix generations. A source set to null is dropped. `keep`
+      the account's Nix generations. A source set to null is dropped, the
+      quests' source (`workspaces`) by `lib.mkForce null`, since a
+      machine's own keys are laid over core's for that one. `keep`
       names what the machine keeps, a reason by path, which the guard never
       offers to clear or asks about.
     '';
@@ -212,7 +216,10 @@ in
           kind = "installs";
           roots = checkouts;
         };
-        workspaces = lib.mkDefault {
+        # Each key is a default of its own, so a machine says one more,
+        # as how long a quest keeps its tmp/ (`temp_keeps`), without
+        # saying the source again.
+        workspaces = lib.mapAttrs (_: lib.mkDefault) {
           kind = "workspaces";
           path = harness.workspaces;
           inherit (harness) quests;

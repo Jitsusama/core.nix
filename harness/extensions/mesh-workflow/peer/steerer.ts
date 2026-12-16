@@ -69,6 +69,7 @@ import {
 	TO_DO_UNWRITTEN,
 	toDoGone,
 } from "../wait.ts";
+import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
@@ -246,9 +247,34 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Hand the session the `words` its person answered an ask of no
+	 * choices with, as their talk from the launcher is handed over: said
+	 * on the bus as their talk, with when they answered, so what the
+	 * session asked of them ends and the turn is one they wait on, and
+	 * read under the frame their talk comes under, so whatever asks
+	 * whose line it is knows it for theirs.
+	 */
+	const talkedInAnswer = (one: Steer, words: string, idle: boolean) => {
+		const talk = { text: words, from: one.from, now: one.now };
+		m.pausing.talked(one.at, one.from);
+		const at = steerWrittenAt(one);
+		m.pi.events?.emit(PERSON_TALKED, {
+			intoRun: !idle,
+			...(at === undefined ? {} : { at }),
+		});
+		const busy = steerDelivery(talk, idle) === "steer";
+		steered(
+			steerText({ ...one, ...talk, act: undefined }, { busy }),
+			idle,
+			talk,
+		);
+	};
+
+	/**
 	 * An answer the person gave from the launcher: an open ask takes it
-	 * as typed, a look resolves and its answer goes to the agent, or,
-	 * when either has moved on, the window says so.
+	 * as typed, a look resolves and its answer goes to the agent, their
+	 * own words to an ask of no choices reach the session as their line,
+	 * or, when what it answers has moved on, the window says so.
 	 */
 	const answerFromAway = (one: Steer, inbox: string) => {
 		// What his list says of an answer nothing took, where what it
@@ -341,7 +367,11 @@ export function createSteerer(m: MeshState) {
 			return askWithdrawn(m.pi.events, said) || untaken(APPROVAL_UNHEARD);
 		}
 		if (one.look === undefined) {
-			return answerSteered(one, sessionKeyOf(at), tell);
+			// Their own words to an ask that offers no answer are a line of
+			// theirs to the session, which no open ask is there to take.
+			return answerSteered(one, sessionKeyOf(at), tell, (words) =>
+				talkedInAnswer(one, words, at.isIdle?.() ?? true),
+			);
 		}
 		if (!(m.paths.looks && m.peer)) {
 			tell(LOOK_GONE);
@@ -511,6 +541,12 @@ export function createSteerer(m: MeshState) {
 				}
 				if (one.act === "answer") {
 					answerFromAway(one, inbox);
+					return;
+				}
+				// An ask to begin again is its seat's follower's to weigh, and
+				// says nothing of whether the person is at the desk.
+				if (one.act === "again") {
+					takeAgain(m, one);
 					return;
 				}
 				// A resume, a talk or typing says the person is at the desk; a

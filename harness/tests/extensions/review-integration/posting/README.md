@@ -20,3 +20,7 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `no-loose-comment.test.ts`: a top-level comment on a change the
   person did not write is refused with the review named as the way,
   while an answer in a thread and a comment on their own change go.
+- `no-shell-post.test.ts`: a `gh pr comment` or `gh pr review`
+  typed as a bash command is refused before it runs on a change not
+  known to be the person's own, with the review tools named as the
+  way, while one on their own change and the merge's command run.

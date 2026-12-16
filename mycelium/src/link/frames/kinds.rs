@@ -5,6 +5,7 @@
 use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
+use crate::link::asks::chemosense::Sought;
 use crate::link::asks::senses::Senses;
 use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
@@ -592,6 +593,25 @@ pub enum Frame {
     ///
     /// [`End::senses_here`]: crate::link::End::senses_here
     Senses(Senses),
+    /// Say which of this end's machine's quests say a need's words,
+    /// as a `"Chemosense"` request says it of its node's own
+    /// records ([`crate::wire::Chemosense`]). Sent only to an end
+    /// that said it `chemosense`. Answered by [`Frame::Started`]
+    /// with that node's own answer, and only where the asking end is
+    /// a worker of this machine or a machine its node made, for a
+    /// session this machine's book of starts reads as one of its own
+    /// ([`End::chemosense_here`]): any other is refused before the
+    /// node hears of it.
+    ///
+    /// [`End::chemosense_here`]: crate::link::End::chemosense_here
+    Chemosense {
+        /// Which ask, so what it answers finds it.
+        ask: u64,
+        /// The words asked, who asked them and where its session
+        /// runs.
+        #[serde(flatten)]
+        sought: Sought,
+    },
     /// The other end's machine's answer to an ask, a start's or a steer's.
     Started {
         /// Which ask.

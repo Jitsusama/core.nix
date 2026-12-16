@@ -4889,6 +4889,12 @@
           "said": "thinking"
         },
         {
+          "as": "moment",
+          "at": 1797248400000,
+          "name": "Last Spoke",
+          "said": "{time}"
+        },
+        {
           "figure": {
             "shape": "spark",
             "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
