@@ -1614,8 +1614,7 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   three beats, then lets go"
 - Held by `margin-cat-chases.qml`: "the butterfly flies in over the screen's edge, not her
   window's, and off over it"
-- Owed since 2026-12-16: the puppy and the mail on their window as a workspace slides; the
-  puppy cut off at her top's end; the butterfly never a beetle; and the puppy's flow, which
-  The Puppy Brings the Letters holds with these words.
+- Owed since 2026-12-16: the puppy cut off at her top's end; the butterfly never a beetle;
+  and the puppy's flow, which The Puppy Brings the Letters holds with these words.
 
 [design]: ../../docs/design.md
