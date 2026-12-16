@@ -71,7 +71,8 @@ fn long_held(hold: &Path) {
 // each judgement had the parks read again: every marker opened and
 // the holds they name listed, to find what the reading before found.
 // A judgement that finds each folder of holds the parks were read of
-// standing as it was listed leaves them as read.
+// standing as it was listed, and the markers as they were looked at,
+// leaves them as read.
 #[tokio::test]
 async fn a_judgement_that_finds_the_holds_as_listed_leaves_the_parks_as_read() {
     let (_dir, shared) = machine();
@@ -79,6 +80,7 @@ async fn a_judgement_that_finds_the_holds_as_listed_leaves_the_parks_as_read() {
     let hold = parked_in_a_hold(&shared);
     let folder = hold.parent().expect("the folder of holds");
     long_held(&hold);
+    stood_an_hour(&shared.parked);
     shared.read_sessions();
     let first = listed_to_build(&shared, folder);
     assert_eq!(first, 1, "eight builds share one reading of the parks");
