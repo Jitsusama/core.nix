@@ -217,10 +217,10 @@ async fn a_trim_keeps_each_line_of_a_carry_ordered_within_the_week_whole_and_in_
         kept::started_there(&newer, "h-tern", said).to_string(),
     ];
 
-    let (said, stands) = started_over(after_the_mark(&lines)).await;
+    let (logged, stands) = started_over(after_the_mark(&lines)).await;
 
     assert_eq!(
-        of_a_trim(said),
+        of_a_trim(logged),
         [trimmed_to(10_010, 5)],
         "wanted the torn line counted among the lines the record held"
     );
