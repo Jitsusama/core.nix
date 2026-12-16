@@ -510,3 +510,87 @@ fn an_empty_word_names_no_folder() {
         "an empty HARNESS_GATE_OUT was read as a folder: {said:?}"
     );
 }
+
+#[test]
+fn a_pass_at_a_join_is_read_in_the_place_of_a_head_main_moved_past() {
+    let repo = scratch("harness-joined");
+    let lay = |file: &str, text: &str| {
+        fs::write(repo.join(file), text).unwrap();
+        git_in(&repo, &["add", file]);
+        git_in(&repo, &["commit", "-qm", "w"]);
+        git_in(&repo, &["rev-parse", "HEAD"])
+    };
+    fs::create_dir_all(repo.join("harness")).unwrap();
+    lay("harness/mains.ts", "a\n");
+    lay("harness/heads.ts", "a\n");
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let head = lay("harness/heads.ts", "b\n");
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = lay("harness/mains.ts", "b\n");
+    let files = change(&["harness/heads.ts"]);
+    let made = git_in(&repo, &["merge-tree", "--write-tree", &main, &head]);
+    let word = format!("main {main}\nhead {head}\ntree {made}\n");
+    let folder = folder("by-a-join", &Left { log: None });
+    let ask = |main: &str| {
+        here(&repo, &head, main, &files, &|word| {
+            (word == FOLDER).then(|| folder.clone().into_os_string())
+        })
+    };
+    // With no word of a join the head is read as itself, and main
+    // has moved the folder since it left.
+    let alone = ask(&main);
+    fs::write(folder.join(join::FILE), "rc=0\n").unwrap();
+    let misshapen = ask(&main);
+    fs::write(folder.join(join::FILE), &word).unwrap();
+    let join = join::left_in(&repo, &folder, &head, &main)
+        .unwrap()
+        .unwrap();
+    let unrun = ask(&main);
+    let log = format!(
+        "head {} base {main} tip none\n{JUDGES} as 9c1e against 9c1e\nrc=0\n",
+        join.commit
+    );
+    let named = format!("gate-{}.log", join.commit.get(..8).unwrap());
+    fs::write(folder.join(named), log).unwrap();
+    let told = ask(&main);
+    let moved = lay("harness/mains.ts", "c\n");
+    let since = ask(&moved);
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&repo).unwrap();
+    let whose = format!(
+        "{} is the commit of what git makes of main {} and the head {}",
+        short(&join.commit),
+        short(&main),
+        short(&head)
+    );
+    assert!(
+        told.as_ref()
+            .is_ok_and(|told| told.as_ref().is_some_and(|told| told
+                .contains(&format!("passed at {}", short(&join.commit)))
+                && told.contains(&whose))),
+        "a pass at the join of main and a head main moved past wasn't told as the \
+         join's: {told:?}"
+    );
+    for (said, of) in [
+        (
+            &alone,
+            "origin's main has moved harness/ since the head left it at",
+        ),
+        (
+            &misshapen,
+            "is no pass of it: its join.txt isn't the three lines",
+        ),
+        (&unrun, "is no pass of it: it holds no gate-"),
+        (&unrun, whose.as_str()),
+        (
+            &since,
+            "origin's main has moved harness/ since the head left it at",
+        ),
+        (&since, "a kept run told `MAIN_SHA` origin's main"),
+    ] {
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a head main moved past should hear «{of}», and heard: {said:?}"
+        );
+    }
+}

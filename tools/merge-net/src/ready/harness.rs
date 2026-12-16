@@ -51,6 +51,11 @@
 //! whichever base it named that main holds. With no such run it is refused before
 //! any folder of a pass is read, and told to be made again on main.
 //!
+//! A kept run told a main to join the head with gates what git makes
+//! of the two instead, and a folder holding its `join.txt` is read as
+//! that join's pass in the head's place, with nothing pushed by the
+//! head's writer (`harness/join.rs`).
+//!
 //! The two gates leave files of the same names, so the log is held to
 //! the line the harness's gate alone writes of what it judged. A
 //! folder the writers' gate left, or one both gates were pointed at,
@@ -90,6 +95,7 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
+mod join;
 pub mod merged;
 mod stacked;
 
@@ -254,7 +260,9 @@ fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
         return Err(format!(
             "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
              land is a folder git makes of the two, which no gate ran: make the head again \
-             on origin's main, and run the harness's gate at the head that makes",
+             on origin's main, and run the harness's gate at the head that makes, or lay \
+             a kept run told `MAIN_SHA` origin's main, which gates what git makes of the \
+             two with nothing pushed",
             short(left)
         ));
     }
@@ -363,6 +371,8 @@ pub fn judged(
 /// [`judged`], of the folders this ask's environment, `named`, names
 /// by the pass's word and the merged run's, and what git reads of
 /// `main` in the repository at `repo`. An empty word names no folder.
+/// Where the pass's folder holds a join's word, the pass is read at
+/// the commit of that join in the head's place (`join.rs`).
 pub fn here(
     repo: &Path,
     commit: &str,
@@ -375,23 +385,42 @@ pub fn here(
             .filter(|folder| !folder.is_empty())
             .map(PathBuf::from)
     };
-    judged(
-        commit,
-        files,
-        folder(FOLDER).as_deref(),
-        (&|| uncut(repo, commit, main), &|| {
-            merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref())
-        }),
-        &|based, weighed| {
-            if weighed {
-                on_main(repo, based.name, main)
-                    .and_then(|()| stacked::judged_alike(repo, based.name, main))
-                    .map(|()| String::new())
-            } else {
-                unmoved(repo, based, (main, commit))
-            }
-        },
-    )
+    let gate = folder(FOLDER);
+    let at = |commit: &str| {
+        judged(
+            commit,
+            files,
+            gate.as_deref(),
+            (&|| uncut(repo, commit, main), &|| {
+                merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref())
+            }),
+            &|based, weighed| {
+                if weighed {
+                    on_main(repo, based.name, main)
+                        .and_then(|()| stacked::judged_alike(repo, based.name, main))
+                        .map(|()| String::new())
+                } else {
+                    unmoved(repo, based, (main, commit))
+                }
+            },
+        )
+    };
+    let joined = match (barred(commit, files), asked_of(files), &gate) {
+        (None, Some(moved), Some(gate)) => {
+            join::left_in(repo, gate, commit, main).map_err(|why| {
+                let shown = super::plainly(&gate.display().to_string());
+                let why = format!("the folder {FOLDER} names, {shown}, is no pass of it: {why}");
+                refusal(commit, moved, &why)
+            })?
+        }
+        _ => None,
+    };
+    match joined {
+        None => at(commit),
+        Some(join) => at(&join.commit)
+            .map(|told| told.map(|told| join.told(commit, &told)))
+            .map_err(|why| join.refused(commit, &why)),
+    }
 }
 
 #[cfg(test)]
