@@ -63,17 +63,17 @@ const WORDS: [(Stands, &str); 12] = [
     ),
     (
         Stands::Stepless,
-        "idle naming no step, on a quest not benched",
+        "idle naming no step, on a hypha not benched",
     ),
     (
         Stands::Stale,
-        "with no turn in a day, on a quest not benched",
+        "with no turn in a day, on a hypha not benched",
     ),
-    (Stands::Parked, "parked, on a quest not benched"),
-    (Stands::Benched, "on a quest queued, benched or put off"),
+    (Stands::Parked, "parked, on a hypha not benched"),
+    (Stands::Benched, "on a hypha queued, benched or put off"),
     (Stands::Routing, "routing, idle by design"),
-    (Stands::Done, "on a quest concluded or retired"),
-    (Stands::Unquested, "on no quest the store holds"),
+    (Stands::Done, "on a hypha concluded or retired"),
+    (Stands::Unquested, "on no hypha the store holds"),
     (Stands::Unreachable, "on a machine the node can't reach"),
 ];
 
@@ -206,8 +206,8 @@ pub(super) fn by_class(
             near.1, near.0, far.1, far.0
         ));
     }
-    let says = "sessions by how they stand, an idle one's work read from its step and its \
-                quest's priority";
+    let says = "sessions by how they stand, an idle one's work read from its step and its hypha's \
+                growth";
     Measure {
         key: BY_CLASS.to_owned(),
         class: Class::Cells,
@@ -344,13 +344,13 @@ mod tests {
                 "2 waiting on something they named, or on a step that is Joel's",
                 "5 idle with a step of their own and no wait: \
                  ORCH1 2, no orchestrator 2, ORCH2 1",
-                "1 idle naming no step, on a quest not benched",
-                "1 with no turn in a day, on a quest not benched",
-                "2 parked, on a quest not benched",
-                "1 on a quest queued, benched or put off",
+                "1 idle naming no step, on a hypha not benched",
+                "1 with no turn in a day, on a hypha not benched",
+                "2 parked, on a hypha not benched",
+                "1 on a hypha queued, benched or put off",
                 "1 routing, idle by design",
-                "1 on a quest concluded or retired",
-                "1 on no quest the store holds",
+                "1 on a hypha concluded or retired",
+                "1 on no hypha the store holds",
                 "1 on a machine the node can't reach",
                 "at work: 0 of 17 on this machine, 1 of 1 on others",
             ],
@@ -367,10 +367,10 @@ mod tests {
         let read = counted(&every_class(), None);
         assert!(
             read.says
-                .ends_with("(the quests' READMEs couldn't be read)")
+                .ends_with("(the hyphae' READMEs couldn't be read)")
                 && read
                     .behind
-                    .contains(&"13 on no quest the store holds".to_owned()),
+                    .contains(&"13 on no hypha the store holds".to_owned()),
             "with no README read, the count didn't say so: {read:?}"
         );
         let none = counted(&[], Some(&[]));

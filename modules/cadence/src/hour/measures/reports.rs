@@ -72,7 +72,7 @@ pub fn unasked(
         return unread("the look list couldn't be read");
     };
     let Some(quests) = quests else {
-        return unread("the quests' READMEs couldn't be read");
+        return unread("the hyphae' READMEs couldn't be read");
     };
     let readme: BTreeMap<&str, &Quest> = quests.iter().map(|q| (q.id.as_str(), q)).collect();
     // A look that asks something, or still waits on the list unexpired,
@@ -218,7 +218,7 @@ mod tests {
                 "JJJJJJ's RPRT-JJJJJJ, drafted 9 h ago, asked nothing · FALLBACK"
             ],
             "a report no look asks about was missed, or one asked, waiting, too new, \
-             concluded, of a done quest or too old counted"
+             concluded, of a done hypha or too old counted"
         );
         assert_eq!(unasked.target, Some(0.0), "a read list went unjudged");
         assert_eq!(
@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(
             super::unasked(&reports, Some(&looks), None, NOW, "F").target,
             None,
-            "with no quest store the reports read a judged 0"
+            "with no hypha store the reports read a judged 0"
         );
     }
 }
