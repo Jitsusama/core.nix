@@ -1719,19 +1719,6 @@ fn forked_by(by: By, kind: crate::declared::Kind) -> By {
     }
 }
 
-/// The address of the session that `is`, where `event` says it is
-/// present.
-fn present_as(event: &Event, is: &(dyn Fn(&Session) -> bool + Sync)) -> Option<String> {
-    match event {
-        Event::SessionsChanged { sessions } => sessions
-            .iter()
-            .find(|one| is(one))
-            .map(|one| one.address.clone()),
-        Event::SessionChanged { session } if is(session) => Some(session.address.clone()),
-        _ => None,
-    }
-}
-
 /// A fork's steps as they finish, for its timings line.
 struct Forking {
     /// When the fork was asked.
@@ -19989,37 +19976,6 @@ impl<S: Store> Shared<S> {
             (_, _) => Err(format!(
                 "several sessions here go by {shown}: name one by its id"
             )),
-        }
-    }
-
-    /// The address the session `id` is present as here once it is, within
-    /// `patience`; none where it isn't by then. A watch's first event is
-    /// every session as it stands, so a presence that came before it is
-    /// seen; one that fell too far behind is dropped, so it is watched
-    /// again, from the sessions as they stand then.
-    async fn present_within(
-        &self,
-        is: &(dyn Fn(&Session) -> bool + Sync),
-        patience: Duration,
-    ) -> Option<String> {
-        let until = tokio::time::Instant::now() + patience;
-        loop {
-            let (watching, mut events) = self.watch(None, 0);
-            let present = loop {
-                match tokio::time::timeout_at(until, events.recv()).await {
-                    Ok(Some(event)) => {
-                        if let Some(address) = present_as(&event, is) {
-                            break Some(Some(address));
-                        }
-                    }
-                    Ok(None) => break None,
-                    Err(_) => break Some(None),
-                }
-            };
-            self.unwatch(watching);
-            if let Some(present) = present {
-                return present;
-            }
         }
     }
 

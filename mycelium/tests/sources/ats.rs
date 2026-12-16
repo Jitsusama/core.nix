@@ -314,6 +314,7 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/document/open.rs",
     "node/ended/gone.rs",
     "node/joins.rs",
+    "node/proved.rs",
     "node/secret_asks.rs",
     "node/sensing.rs",
     "node/starts.rs",
