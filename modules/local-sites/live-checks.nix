@@ -294,7 +294,9 @@ onLinux {
   # the acting name: the map opened under a plain name gone there once
   # with its cell, none drawn or asked in a browser not proven, a key
   # pausing the open cell as a steer from him, a stop and a close each
-  # asked at its second press, a press with the pointer, the node's
+  # asked at its second press, a press with the pointer, a line typed to
+  # a cell at work said as a talk from him and shown back as the agents
+  # daemon tells it, Escape on that line saying nothing, the node's
   # refusal in its own words, and no act drawn or asked where none may be.
   # And his looks (looks-live-test.py), beside a stand-in to-do daemon:
   # the foot counting one that waits and leading to its cell, the cell
@@ -328,6 +330,7 @@ onLinux {
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
         NODE_ACTS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.acts;
         TO_DO_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.to-do.kinds;
+        AGENTS_KINDS = builtins.toJSON (inRealm.jitsusama.local-sites.feeds.agents.kinds or { });
         FLEET = "${fleet}";
         # What stands the page up, map_live.py, is beside the test, which
         # imports it by name and takes its fixtures from it as a plugin,

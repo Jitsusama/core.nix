@@ -321,11 +321,21 @@ def looks(folder: Path) -> dict[str, object]:
     return {"socket": str(folder / TO_DO), "kinds": json.loads(os.environ["TO_DO_KINDS"])}
 
 
+# The agents daemon's socket in a case's folder: there only where a case stands one in.
+AGENTS = "agents.sock"
+
+
+def talks(folder: Path) -> dict[str, object]:
+    """Give the agents daemon's feed as home.nix declares it, its socket in `folder` or away."""
+    return {"socket": str(folder / AGENTS), "kinds": json.loads(os.environ["AGENTS_KINDS"])}
+
+
 def serve(folder: Path, node: StandIn) -> Iterator[Served]:
     """Serve the map through the real server beside `node`, its feeds as home.nix declares."""
     feeds = {
         "node": {"socket": str(node.path), "kinds": json.loads(os.environ["NODE_KINDS"])},
         "to-do": looks(folder),
+        "agents": talks(folder),
     }
     with serving(folder, {"mycelium": os.environ["MYCELIUM_SITE"]}, feeds) as served:
         yield served
@@ -377,7 +387,7 @@ def serve_acting(folder: Path, node: StandIn) -> Iterator[Served]:
     opener.write_text(OPENER)
     opener.chmod(0o755)
     proving = {"proof": str(folder / "proof"), "opener": str(opener)}
-    feeds = {"node": feed, "to-do": looks(folder)}
+    feeds = {"node": feed, "to-do": looks(folder), "agents": talks(folder)}
     with serving(folder, mounts, feeds, acting=ACTING, proving=proving) as served:
         yield served
 

@@ -12,7 +12,10 @@ prover has proven the browser the map draws what he can do to the cell by itself
 the node to pause the session the open cell is, as a steer from him for its address and
 nothing more, and the foot says it was done and where; that x and w each ask nothing at a
 first press but a second, and stop it and close it at the second; that a press with the
-pointer acts as its key does; that what the node
+pointer acts as its key does; that a cell at work is offered a talk first, whose line names
+it, says what he types to its session at Return as a talk from him, and is shown back on the
+cell as the agents daemon tells how it stands; that Escape on the line says nothing and its
+letters press no key; that what the node
 refuses is said in the node's own words; and that on a server that lets no page act the map
 stays where it is, draws no act and asks none at a key.
 """
@@ -22,6 +25,7 @@ from typing import TYPE_CHECKING
 import pytest
 from map_live import (
     ACTING,
+    AGENTS,
     PROVE,
     at_rest,
     follows_the_proving_link,
@@ -31,19 +35,24 @@ from map_live import (
     visiting,
 )
 from playwright.sync_api import Browser, Page, expect
+from stand_in_daemon import StandIn
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
     from live_page import Served
-    from stand_in_daemon import StandIn
 
 # A session of node.json's realm, on kestrel, which asks something of him.
 CELL = "TERN02"
 
-# The acts drawn on a cell that runs, each with its key, as the page reads to him.
+# The acts drawn on a cell that runs, each with its key, as the page reads to him. It asks
+# him something, so it is offered no talk.
 OFFERED = ["Pause p", "Park z", "Stop x", "Close w"]
+
+# A session of the same realm at work on kestrel, which asks nothing, and what he says to it.
+WORKING = "TERN01"
+WORDS = "Is the jib stitched?"
 
 
 def steer(act: str) -> dict[str, object]:
@@ -135,6 +144,82 @@ def test_a_press_with_the_pointer_acts_as_its_key_does(acting: Page, node: Stand
     # A park says when it was asked too, which is the page's own clock: any time is taken.
     said = [dict(each["steer"], at="") for each in node.steers if isinstance(each["steer"], dict)]
     assert said == [{"act": "park", "from": "joel", "at": ""}], f"a press asked {node.steers}"
+
+
+@pytest.fixture
+def agents(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for the agents daemon, which has told no talk yet, where the feed reads it."""
+    stand_in = StandIn(tmp_path / AGENTS, "agents", {"talks": []}).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def working(agents: StandIn, acting: Page) -> Page:
+    """Hand over the proven map opened on the cell at work, beside the agents daemon."""
+    assert agents.path.exists(), "the agents daemon never stood"
+    acting.evaluate(f"location.hash = '#cell={WORKING}'")
+    expect(
+        acting.locator('#opened button[data-act="talk"]'), "a cell at work is offered no talk"
+    ).to_be_visible()
+    return acting
+
+
+def talked(stage: str, reply: str = "") -> dict[str, object]:
+    """Give what the agents daemon says of his one talk with the cell at work, at `stage`."""
+    talk = {"id": "talk-1", "at": "2026-11-16T12:00:00Z", "words": WORDS, "stage": stage}
+    talks = [{**talk, "after": "", "reply": reply, "why": "", "came": ""}]
+    return {"key": f"talks:agents:{WORKING}", "kind": "talks", "address": WORKING, "talks": talks}
+
+
+def test_a_line_he_types_is_said_to_the_open_cell_and_shown_back_as_it_stands(
+    working: Page, node: StandIn, agents: StandIn
+) -> None:
+    acts = working.locator("#opened .ways .acts button")
+    expect(acts, "a cell at work isn't offered a talk first").to_have_text(["Talk t", *OFFERED])
+    working.keyboard.press("t")
+    line = working.locator("#talking")
+    expect(line, "t opened no line to type on").to_be_visible()
+    name = working.locator("#opened .name").inner_text()
+    expect(line.locator("button"), "the line doesn't say whom it is for").to_contain_text(
+        f"Say it to {name}"
+    )
+    working.keyboard.type(WORDS)
+    working.keyboard.press("Enter")
+    expect(foot(working), "the foot never said the words were said").to_contain_text(
+        "Said on kestrel."
+    )
+    expect(line, "the line stayed open once its words were said").to_be_hidden()
+    # A talk goes under an id the server mints from its clock: any id is taken.
+    said = [dict(each["steer"], id="") for each in node.steers if isinstance(each["steer"], dict)]
+    assert said == [{"text": WORDS, "id": "", "from": "joel"}], f"the node was asked {node.steers}"
+    assert [each["address"] for each in node.steers] == [WORKING]
+    row = working.locator("#opened .kid.talk")
+    agents.tell("talks", changed=[talked("delivered")])
+    expect(row.locator(".what"), "his words aren't shown on the cell").to_have_text(WORDS)
+    expect(row.locator(".says"), "his words aren't said to have arrived").to_have_text("Delivered")
+    agents.tell("talks", changed=[talked("replied", "It is, twice over.")])
+    expect(row.locator(".says"), "what the session said back isn't shown").to_have_text(
+        "It is, twice over."
+    )
+
+
+def test_escape_on_the_line_says_nothing_and_its_letters_press_no_key(
+    working: Page, node: StandIn
+) -> None:
+    working.keyboard.press("t")
+    line = working.locator("#talking")
+    expect(line, "t opened no line to type on").to_be_visible()
+    working.keyboard.type("x x w w p")
+    working.keyboard.press("Escape")
+    expect(line, "Escape left the line open").to_be_hidden()
+    working.keyboard.press("t")
+    working.keyboard.press("Enter")
+    expect(foot(working), "words left on the line weren't said at the next Return").to_contain_text(
+        "Said on kestrel."
+    )
+    said = [each["steer"] for each in node.steers]
+    assert [isinstance(each, dict) and each.get("text") for each in said] == ["x x w w p"]
 
 
 def test_what_the_node_refuses_is_said_in_its_own_words(acting: Page, node: StandIn) -> None:
