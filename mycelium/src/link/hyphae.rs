@@ -370,7 +370,7 @@ impl Answering {
             Went::Refused | Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) => {
                 (&mut told.refused, REFUSED_A_MINUTE, None)
             }
-            Went::Answered | Went::Kept | Went::Long | Went::Gone(_) | Went::Late => {
+            Went::Answered | Went::Kept(_) | Went::Long | Went::Gone(_) | Went::Late => {
                 (&mut told.heard, SAID_A_MINUTE, None)
             }
         };
@@ -451,8 +451,8 @@ enum Went {
     Unread(String),
     /// This machine's node answered it.
     Answered,
-    /// This machine's node refused it, in words of its own.
-    Kept,
+    /// This machine's node refused it, and the words it refused in.
+    Kept(String),
     /// This machine's node answered it past what a link writes.
     Long,
     /// This machine's node gave no answer, and why.
@@ -490,7 +490,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
         ),
         Went::Unread(why) => format!("which it can't say it reaches ({why}), and was refused"),
         Went::Answered => "which its node answered".to_owned(),
-        Went::Kept => "which its node refused".to_owned(),
+        Went::Kept(why) => format!("which its node refused: {}", forage::one_line(why)),
         Went::Long => "which its node answered past what a link writes".to_owned(),
         Went::Gone(why) => format!("which its node didn't answer: {}", forage::one_line(why)),
         Went::Late => "which its node didn't answer in time".to_owned(),
@@ -523,7 +523,7 @@ fn answered(
             )),
             Went::Gone("what it said is no answer to a quest's ask".to_owned()),
         ),
-        Ok(Ok(Ok(Err(why)))) => (Err(why), Went::Kept),
+        Ok(Ok(Ok(Err(why)))) => (Err(why.clone()), Went::Kept(why)),
         Ok(Ok(Err(unreached))) => reach.refused(unreached, between, quest),
         Ok(Err(error)) => (
             Err(format!(

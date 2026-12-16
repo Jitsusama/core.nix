@@ -201,11 +201,12 @@ async fn a_session_sprouts_a_strict_lane_below_its_hold_counted_as_its_own() {
         .expect("it names its hold")
         .to_owned();
     // Answered as it begins, before any session of it is present, a
-    // lane below says the machine and the hold and no address.
+    // lane below says the machine, the hold and the fence this node
+    // declared for its start, and no address.
     assert_eq!(
         sprouted,
-        json!({"Ok": {"Sprouted": {"machine": "skiff", "held": held}}}),
-        "no word but those two"
+        json!({"Ok": {"Sprouted": {"machine": "skiff", "held": held, "fence": "strict"}}}),
+        "the machine, the hold and the strict fence declared for it, and no address"
     );
     let ran = fs::read_to_string(&given).expect("the holder was started");
     assert!(
