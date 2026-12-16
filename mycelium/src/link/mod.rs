@@ -8001,6 +8001,7 @@ mod tests {
     mod catch_up_week;
     mod entries;
     mod fed_runs;
+    mod chemosense;
     mod guards_again;
     mod have_living;
     mod held_a_minute;
