@@ -4444,6 +4444,30 @@ What each studio round settled, newest first, with the reason.
   drawing or three longer so its gallop comes out whole, or trots
   through where there's no ground for all four.
 
+- **The puppy's bag is bigger than a letter, and its round flows**
+  (2026-12-16, of Joel's words that day at 06:17Z, with the first round
+  on his laptop: "the mailbag is smaller than the letters. the puppy
+  needs more attention on the quality of its animations and natural flow
+  of what it does"). The bag was a pouch 14 by 8 beside letters 18 by
+  11. It's a satchel 22 by 16 now, worn on its back where it hides none
+  of the puppy, so it comes down the puppy's far side and lies behind
+  it: the puppy stands over the bag's place to put it on and take it
+  off, and no layer changes as it goes by. That costs sight of the bag
+  while it packs and unpacks, and a longer way between its seat and its
+  bag, the bag being 8 wider: holding out the letter somebody waits on
+  takes it 4.8 seconds where it took 3.9. The round was rebuilt for how
+  it moves. It sits side on, turned to her, where it sat square on to
+  him, and is square on for the one drawing of a turn. A letter goes
+  home in two or three shoves of unequal length its nose glides through,
+  a breath between, where it had up to seven equal taps. A letter that
+  goes under a pile is no longer lifted only to be set down where it
+  lies. Letters that move with no nose on them, as it holds another in
+  its jaws, do it all together inside a third of a second of a movement
+  of its own, where they slid one after another for over a second
+  while it stood. Each stop on its feet has a drawing of follow-through,
+  and once sat it wags and looks up at her. Nine drawings between are
+  played under the nearest ones the theme has until they're drawn.
+
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
   really don't want my typing stopping anything"). For an afternoon the

@@ -35,16 +35,20 @@ const MOST = 4;
 // a full pile from the bag's mouth, and the bag from the puppy as it sits.
 const AIR = 2;
 // Where the mailbag's ink lies in its drawing (modules/theme/animals.nix),
-// its mouth on her side: a body 12 across and 8 tall on the ground line,
-// and its strap slack over the far end, two more.
-const BAG_INK = { left: 10, right: 23, tall: 8 };
+// its mouth on her side: a satchel 22 across, its body 13 tall on the
+// ground line and its carrying loop three more, wider and taller than a
+// letter (Joel, 2026-12-16: "the mailbag is smaller than the letters").
+const BAG_INK = { left: 5, right: 26, tall: 16 };
 // The lip of the bag's mouth, its first ink on her side: AIR past a full
 // pile's last ink, fixed there however many lie, so nothing shifts as
 // letters come. A letter is drawn only on her side of it, so one going
-// in under it is hidden a column at a time though the bag is narrower
-// than a letter. The bag's drawing begins BAG out.
+// in under it is hidden a column at a time. The bag's drawing begins BAG
+// out. And where a letter begins as its ink meets the lip (MEETS), and
+// where it's wholly under it (UNDER).
 const LIP = FIRST + (MOST - 1) * FAN + INK.right + 1 + AIR;
 const BAG = LIP - BAG_INK.left;
+const MEETS = LIP - INK.right - 1;
+const UNDER = LIP - INK.left;
 // The first and last column a sitting puppy is inked in: side on and
 // turned to her (Mail.DRAWN.sits), its chest two columns nearer the bag
 // than when it sat square on.

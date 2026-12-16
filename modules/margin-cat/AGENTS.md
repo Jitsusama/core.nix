@@ -1296,7 +1296,7 @@ the letters lie for among them (docs/design.md, The Next Letter).
   letter lies"
 - Held by `margin-cat-letters.qml`: "he fetches the pile's outermost letter, takes it up, and
   sits up holding it out"
-- Held by `margin-cat-letters.qml`: "sat, he wags or pricks his ears now and then; holding a
+- Held by `margin-cat-letters.qml`: "sat, he wags or looks up at her now and then; holding a
   letter out, he wags"
 - Held by `margin-cat-letters.qml`: "or he looks up at her, or scratches behind his ear, his
   paw's three strokes"
@@ -1362,9 +1362,10 @@ every drawing holds a whole number of the display's frames at the theme's
 pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
 pixels from one frame to the next, its trot's drawing turning every three
-or four frames, and a letter moves only in its jaws, by its nose, or as its nose
-holds the bag's flap up, but for those that go into the bag or come out of
-it while it holds another out.
+or four frames, and a letter moves only in its jaws, by its nose, or under
+its lowered head at its bag, but for those that go into the bag or come
+out of it while it holds another, inside a third of a second of a
+movement of its own.
 
 No words are drawn on the ledge. Her plays go on beside it: it keeps its
 place whatever she plays from her seat, what she plays with stops short of
@@ -1377,7 +1378,13 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws, seen
   nowhere before"
 - Held by `margin-cat-letters.qml`: "an empty ledge's letter is carried to her side and
-  seated with three short nudges"
+  seated with two shoves"
+- Held by `margin-cat-letters.qml`: "to his seat he turns about, trots out past it, and
+  turns to her as he sits"
+- Held by `margin-cat-letters.qml`: "stopped at the bag's place his tail follows through, a
+  fifth of a second in all"
+- Held by `margin-cat-letters.qml`: "the rest spill out of his bag as it lands, in under a
+  third of a second"
 - Held by `margin-cat-letters.qml`: "the last is set down clear of the bag's mouth and nudged
   under the pile's edge"
 - Held by `margin-cat-letters.qml`: "of several he lays all but the last out of the bag in
@@ -1392,8 +1399,8 @@ it, and her yarn lying where it comes to lie fades.
   bag and trots out"
 - Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag, and he
   takes it up and stands"
-- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: he's at the bag with
-  it before the pile goes in"
+- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: the pile goes in as he
+  reaches the bag with it"
 - Held by `margin-cat-rounds.qml`: "he shrugs his bag on with that letter in his jaws, and
   stands with both"
 - Held by `margin-cat-rounds.qml`: "he goes after her with it in his jaws, by either end,
@@ -1418,8 +1425,8 @@ it, and her yarn lying where it comes to lie fades.
   it lay on, not her new one"
 - Held by `margin-cat-letters.qml`: "and it ends: read at its end it's done, and stands as it
   was planned to"
-- Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose, or as it
-  holds the flap"
+- Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose, under it
+  at his bag"
 - Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
 - Held by `margin-cat-rounds.qml`: "his trot keeps its beat where two paces meet: three
   frames a drawing, then four"
@@ -1450,9 +1457,6 @@ it, and her yarn lying where it comes to lie fades.
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
-- Owed since 2026-12-15: "i want more attention on the dog" past its wag and its pricked
-  ears as it sits: its look up, its scratch and its lying down, drawn and not played yet
-  (below).
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
   crosses; it goes and comes by the ends of her tops, behind the one read its way is
   given through (`MarginCatRounds.js`'s `way`).
@@ -1468,26 +1472,23 @@ it, and her yarn lying where it comes to lie fades.
   under two frames or over five"
 - Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his
   jaws already as he comes in"
-- Held by `margin-cat-letters.qml`: "he shrugs the bag off before him where it lies, the
+- Held by `margin-cat-letters.qml`: "he shrugs the bag off behind him where it lies, the
   letter in his jaws throughout"
-- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside two seconds, however
+- Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds, however
   many more are in his bag"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
-  the ledge while it packs, goes out, comes in and lays out again, some ten seconds. The
-  letter somebody waits on is in its jaws all that time, and out of his sight only while
-  the puppy is, between her old top's end and her new one's.
+  the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
+- Owed since 2026-12-16: "natural flow of what it does" is not whole. Laying letters out
+  of the bag it holds one drawing, head down, while they slide past its nose; the spill
+  and the whisk-in have no paw or tug on them; it backs four drawings before a shove;
+  nine drawings between are stood in for (`Mail.DRAWN`); it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
-  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell. Where it's
-  drawn is a rule with a case now (`Letters.draws`), since a slip in the view's own lines
-  left every ledge undrawn on 2026-12-16 and only the desktop's tests said so; that the
-  view sets it and the puppy's stand in one turn is what's left.
+  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.
-- Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation
-  speeds feel right" and "insanely polished and joyous"; the round has been judged only
-  as strips of every drawing in order, drawn from the scripts and the theme's rows.
+- Owed since 2026-12-16: his own eye on this round on his own screen.
 
 ### She Stays on Her Window Under His Fingers
 

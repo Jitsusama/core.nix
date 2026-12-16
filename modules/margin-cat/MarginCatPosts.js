@@ -43,16 +43,19 @@ function packs(to, seen, keeps) {
     if (to.now.lie.length > 0 && kept) {
         Mail.rises(to, "packs");
         const risen = to.steps.length;
-        Mail.walks(to, Mail.NOSES, "packs");
+        Mail.walks(to, Mail.OVER, "packs");
         const whisked = spills(to.now.lie).slice(0, -1).reverse().concat([[]]);
         let from = to.steps.length;
-        for (let frames = 0; from > risen && frames < whisked.length; from -= 1) {
+        let frames = 0;
+        for (; from > risen && frames < whisked.length; from -= 1) {
             frames += Math.round(to.steps[from - 1].ms / (Trots.TICK * to.slow));
         }
-        amid(to, from, whisked);
+        // The last goes under the lip on the drawing it arrives on,
+        // never after it has stopped: the pile lies as it lay until then.
+        const lay = Array.from({ length: Math.max(0, frames - whisked.length) },
+            () => to.now.lie.slice());
+        amid(to, from, lay.concat(whisked));
     } else if (to.now.lie.length > 0) {
-        Mail.rises(to, "packs");
-        Mail.walks(to, Mail.NOSES, "packs");
         Rounds.slides(to, Rounds.stows(to.now.lie), "packs");
     }
     Rounds.loads(to, seen - Mail.count(to.now));
@@ -95,8 +98,6 @@ function unpacks(to, more) {
     const lain = to.now.lie;
     const places = Letters.places(lain.length + more).slice(lain.length);
     const out = Rounds.stows(places).slice(0, -1).reverse().concat([places]);
-    Mail.rises(to, "unpacks");
-    Mail.walks(to, Mail.NOSES, "unpacks");
     Rounds.slides(to, out.map(lie => lain.concat(lie)), "unpacks");
     to.steps[to.steps.length - 1].rest = true;
 }
@@ -159,9 +160,9 @@ function slips(to, more, from) {
 // pixels a frame, each stopping where it lies: the pile as it lies in
 // each frame, the last with all of them home. Backwards, into the bag.
 function spills(places) {
-    const frames = Math.ceil((Rounds.UNDER - places[0]) / Mail.PUSH);
+    const frames = Math.ceil((Letters.UNDER - places[0]) / Mail.PUSH);
     return Array.from({ length: frames }, (_, at) => places
-        .map(place => Math.max(place, Rounds.UNDER - Mail.PUSH * (at + 1))));
+        .map(place => Math.max(place, Letters.UNDER - Mail.PUSH * (at + 1))));
 }
 
 // The ledge brought to `letters` on it, one held out where somebody is
@@ -201,7 +202,9 @@ function tends(to, letters, waited) {
         slips(to, more - singly, taken);
     } else {
         unpacks(to, more - singly);
-        if (singly > 0) {
+        if (singly > 0 && now.lie.length > 0) {
+            Rounds.brings(to);
+        } else if (singly > 0) {
             Mail.takes(to);
             Mail.lays(to);
         }
@@ -354,11 +357,16 @@ function sits(to) {
         // it sits, the one turn where a turn and then a sit were two.
         Mail.turns(to, "sits");
         Mail.steps(to, Mail.SETTLES - (Mail.TURNS - 1), "sits");
+        // Three quarters round, square on for one drawing, three quarters
+        // the other way, and down: the sit is shown once.
         const { x, faces } = to.now.puppy;
-        Mail.show(to, Mail.HELD.turns, "sits",
-            { puppy: Mail.posed(Mail.DRAWN.settles, x + faces, "afoot", faces) });
+        const veers = Mail.DRAWN.veers.none;
+        Mail.show(to, Mail.HELD.veers, "sits",
+            { puppy: Mail.posed(veers, x + faces, "afoot", faces) });
         Mail.show(to, Mail.HELD.turns, "sits",
             { puppy: Mail.posed(Mail.DRAWN.turned, x + 2 * faces) });
+        Mail.show(to, Mail.HELD.veers, "sits",
+            { puppy: Mail.posed(veers, x + 3 * faces, "afoot", -faces) });
         seats(to);
         return;
     }

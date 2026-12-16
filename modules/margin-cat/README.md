@@ -61,39 +61,67 @@ The walk he said the first of was four drawings on legs a pixel thick, so
 for a day the puppy never walked: it and the letters came up from behind
 the windows' edge where they would lie. He saw that too, and it's gone:
 nothing on the ledge appears. The puppy trots in along her window's top
-from behind an end of it with its mailbag on, stops over two shorter
-steps, and sets the bag down. It noses into the bag and comes up with a
-letter in its jaws, carries it to the pile, lowers it, lets go, backs off
-it, crouches and nudges it home with its nose, two pixels a push: to her
-side where none lies, and else under the outer edge of the pile, from as
-far out as lies clear of the bag's mouth, so the nudge is seen and the pile
-never looks like toppling. Of several letters to lay at once it lays all
-but the last out of the bag in one go, each sliding out from under the
-bag's lip after the one before as its nose holds the flap up, and brings
-only the last with the whole ceremony, so once it's in no laying takes
-over seven seconds. With somebody waiting it comes in with that letter in
-its jaws already, its bag on, shrugs the bag off its shoulder to the ground
-before it with its jaws never letting go, and sits up holding the letter
-out inside two seconds of getting there; the others come out of the bag by
-themselves as it holds it. Come by her other side, it turns to her at the
-bag's place with both, square on to him a moment, the letter laid over it.
-Where it has no way in, her top ending short of the bag's place, or its bag
-is on beside her with no letter held, that letter is the first thing out of
-the bag. It backs no more than eight pixels: for a longer way it turns about
-through its sit and trots forwards. A letter he reads or answers is gone
-at once, the one in the puppy's jaws back into the bag, and one gesture of
-its nose closes the pile up to her side, once its jaws are free. With no
-letter left it takes its bag up and trots out by the pile's end.
+from behind an end of it with its mailbag on its back, stops over two
+shorter steps where the bag goes, its tail going on a drawing as it
+stops, and sets the bag down.
+
+The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
+"the mailbag is smaller than the letters"). Worn, it hides none of the
+puppy; it comes down the puppy's far side as its head goes down, and
+lies behind the puppy and the letter in its jaws from then on, over the
+pile, so no layer changes as it goes by. The puppy stands over the bag's
+place to put it on and take it off, and a step nearer her for what goes
+in and comes out, its head down at the bag's mouth: a letter slides out
+from under the lip to the ground under its nose, two pixels a drawing.
+The cost is that it hides most of the bag while it packs and unpacks.
+
+The first letter on an empty ledge it takes up in its jaws, carries to
+her side, lowers, lets go, backs off, crouches and shoves home with its
+nose: two or three shoves of unequal length, the longest first, its nose
+gliding with the letter, a breath between (Joel, 2026-12-16: "the puppy
+needs more attention on the quality of its animations and natural flow
+of what it does"). A letter that goes under a pile is never lifted only
+to be set down where it lies: it comes out clear of the bag's mouth, the
+puppy backs off it, four drawings at the most, crouches and shoves it
+under the pile's outer edge until a sliver shows, so the pile never looks
+like toppling. Of several letters to lay at once all but the last slide
+out to their places under its lowered head, and only the last is shoved
+home, so once it's in no laying takes over seven seconds.
+
+Then it goes to its seat in one arc: turned about, out past its seat,
+and turned to her as it sits, square on to him for one drawing of each
+turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
+sits side on, turned to her and the pile, wags, and looks up at her.
+
+With somebody waiting it comes in with that letter in its jaws already,
+its bag on, shrugs the bag off its back with its jaws never letting go,
+and sits up holding the letter out inside two and a half seconds of
+getting there; the others spill out of the bag as it lands, all
+together and inside a third of a second, and those that come later
+slide out as it wags. Come by her other side, it turns to her where the
+bag goes with both, the letter laid over it for the one drawing square
+on. Where it has no way in, her top ending short of the bag's place, or
+its bag is on beside her with no letter held, that letter is the first
+thing out of the bag. It backs no more than eight pixels: for a longer
+way it turns about and trots forwards. A letter he reads or answers is
+gone at once, the one in the puppy's jaws back into the bag, and one
+gesture of its nose closes the pile up to her side, once its jaws are
+free. With no letter left it takes its bag up and trots out by the
+pile's end.
 
 When she leaves her seat for another window it packs up: the pile slid in
-under the lip one letter after another, the bag taken up by its strap. The
-letter somebody waits on stays in its jaws (Joel, 2026-12-14: "i need to
-have some indication that something needs me"): it gets up and goes to the
-bag with it, and only then, as it stands over the bag, does the pile go in
-by itself, so the pile is gathered up by a puppy that came for it and never
-by one sat still; it shrugs the bag on over its shoulder with its jaws
-never letting go, and it goes, comes and walks along her top with both, so
-that letter is out of his sight only for as long as the puppy is. It stands with the bag on until
+under the lip one letter after another under its lowered head, the bag
+taken up onto its back. The letter somebody waits on stays in its jaws
+(Joel, 2026-12-14: "i need to have some indication that something needs
+me"): it gets up and goes to the bag with it, and the pile goes in by
+itself over its last strides there, the last letter under the lip on the
+drawing it arrives on, so the pile is gathered up by a puppy that came
+for it and never by one sat still; it shrugs the bag on with its jaws
+never letting go, and it goes, comes and walks along her top with both,
+so that letter is out of his sight only for as long as the puppy is. A
+change to another window still takes the pile off the ledge for some ten
+seconds while it packs, goes out, comes in and lays out again. It stands
+with the bag on until
 she's off its top, so it never passes her, and goes out by the end on the
 side she left by. At her new top it comes in by the end on the side she
 came from, once she has sat, passing behind her where the pile lies on her
