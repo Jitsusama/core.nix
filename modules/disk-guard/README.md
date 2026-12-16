@@ -4038,9 +4038,8 @@ a folder at a time and lays every file's bytes to the class whose root is neares
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
 `src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Such a disk is counted
-only when asked: no guard counts one by night. A walk holds no lock, so two asked at once both
-run and the later is kept; and where the night counts a Btrfs disk beside it, a walked count is
-let go thirty days on, as any disk's not counted since is.
+only when asked: no guard counts one by night. Where the night counts a Btrfs disk beside it,
+a walked count is let go thirty days on, as any disk's not counted since is.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
@@ -4114,7 +4113,9 @@ let go thirty days on, as any disk's not counted since is.
   held open.
 - **One count of a disk at a time.** A walk holds its disk by the lock a count of a disk's
   trees holds its own by, a file beneath the state folder's `account`, so a second count of
-  the disk is answered that one is under way and walks nothing.
+  the disk is answered that one is under way and walks nothing. The lock lies in a folder of
+  the disk's own there, which a walk keeps nothing else in and which stays once asked of,
+  whether or not a class had a root to walk: a lock taken away could be held twice.
 - **What it keeps at once.** So that no tree an account makes beneath a root grows the guard
   without end, a walk keeps eight million files of several names, clones and folders in mind
   and holds two million entries of folders listed: those of the root it walks and of each
