@@ -27,7 +27,6 @@ import {
 	judgedProviders,
 	registerTreeSweeps,
 	sweepAndLog,
-	sweepLockPath,
 } from "../../../extensions/work-integration/sweep.ts";
 import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import type { Exec } from "../../../lib/core/exec/index.ts";
@@ -48,7 +47,6 @@ import {
 	registerTreeProvider,
 } from "../../../lib/core/work/register.ts";
 import type { SweepClaims } from "../../../lib/core/work/sweep.ts";
-import { markSweeperHere } from "../../../lib/core/work/sweep-rest.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** The claims each sweep was given. */
@@ -69,8 +67,6 @@ const idleAsks: {
 	within?: number;
 	paused: boolean;
 	finishes: boolean;
-	/** The most trees it takes by the rules only a paced run has. */
-	most?: number;
 }[] = [];
 
 /**
@@ -108,7 +104,6 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 		idleTakes?: number;
 		idleWithinMs?: number;
 		betweenIdleTakes?: () => Promise<void>;
-		pacedTakes?: number;
 		treesDir?: string;
 		exec: Exec;
 	}) => {
@@ -118,7 +113,6 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 			within: deps.idleWithinMs,
 			paused: deps.betweenIdleTakes !== undefined,
 			finishes: deps.treesDir !== undefined,
-			...(deps.pacedTakes === undefined ? {} : { most: deps.pacedTakes }),
 		});
 		execs.push(deps.exec);
 		if (idle.failed !== undefined) throw new Error(idle.failed);
@@ -412,41 +406,8 @@ it("asks every sweep to rest 90 minutes after any sweep ends", async () => {
 	expect(rests, "the rest each sweep was asked for").toEqual([90 * 60 * 1000]);
 	expect(
 		idleAsks,
-		"a host's sweep, on its thread, keeps the library's few idle takes and finishes no stopped removals",
+		"a host's sweep keeps the library's few idle takes, and paces where no sweeper outside starts (sweep-host-paced.test.ts)",
 	).toEqual([
-		{
-			takes: undefined,
-			within: undefined,
-			// It reaches here only where no sweeper outside the hosts has said
-			// it starts on this machine, so it paces its own takes, five a run.
-			paused: true,
-			finishes: false,
-			most: 5,
-		},
-	]);
-});
-
-it("leaves a host's sweep unpaced where a sweeper outside has said it starts here", async () => {
-	// One loading none of this host's providers, so the host still sweeps.
-	markSweeperHere(sweepLockPath(), Date.now() - 60 * 1000, [
-		"another-provider",
-	]);
-
-	await sweepOn(createEventBus());
-
-	expect(idleAsks).toEqual([
-		{ takes: undefined, within: undefined, paused: false, finishes: false },
-	]);
-});
-
-it("leaves a runner outside the hosts unbounded, finishing stopped removals", async () => {
-	await sweepAndLog({
-		claimed: () => ({ held: [], untilSpent: [] }),
-		swept() {},
-		betweenIdleTakes: async () => {},
-	});
-
-	expect(idleAsks).toEqual([
 		{ takes: undefined, within: undefined, paused: true, finishes: true },
 	]);
 });

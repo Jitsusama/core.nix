@@ -9,7 +9,7 @@
  * Against a real repository and remote, as the other sweep cases are.
  */
 
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -20,13 +20,12 @@ import {
 } from "../../../../lib/core/work/sweep-why.ts";
 import { KEPT_UNCOMMITTED } from "../../../../lib/core/work/tidy.ts";
 import { git } from "../../../support/git-fixture.ts";
-import { snapshotAt } from "../support/emptied-snapshot.ts";
 import {
-	IDLE,
-	leaveAlone,
-	type Setup,
-	sweepWhileOpen,
-} from "../support/idle-worktree.ts";
+	emptied,
+	INSTALL,
+	snapshotHolding,
+} from "../support/emptied-snapshot.ts";
+import { IDLE, leaveAlone, sweepWhileOpen } from "../support/idle-worktree.ts";
 import {
 	disposeAll,
 	ENDED,
@@ -37,39 +36,6 @@ import {
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
-
-/** The folder a commit of {@link snapshotHolding} keeps its file in. */
-const INSTALL = join("fixture", "node_modules");
-
-/**
- * A snapshot named `name`, held by `owner`, pinned at a commit of its
- * own on main that holds one file under a folder named `node_modules`.
- */
-async function snapshotHolding(
-	setup: Setup,
-	name: string,
-	owner: typeof ENDED,
-): Promise<{ tree: string; commit: string }> {
-	mkdirSync(join(setup.main, INSTALL), { recursive: true });
-	writeFileSync(join(setup.main, INSTALL, "test_module.js"), `// ${name}\n`);
-	await git(setup.main, "add", "-f", join(INSTALL, "test_module.js"));
-	await git(setup.main, "commit", "-q", "-m", `a fixture for ${name}`);
-	const commit = (await git(setup.main, "rev-parse", "HEAD")).trim();
-	const tree = join(setup.state, name);
-	await git(setup.main, "worktree", "add", "-q", "--detach", tree, commit);
-	setup.memory.remember({
-		identity: snapshotAt(commit),
-		path: tree,
-		providerId: "git-worktree",
-		owners: [owner],
-	});
-	return { tree, commit };
-}
-
-/** Empty the folder a tree's commit keeps a file in, as the guard does. */
-function emptied(tree: string): void {
-	rmSync(join(tree, INSTALL), { recursive: true });
-}
 
 describe("a snapshot whose only changes are files deleted and not staged", () => {
 	it("goes by the idle rule, saying so, and one with any other change or on a branch stays", async () => {

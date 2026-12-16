@@ -4,7 +4,7 @@
  * on the machine.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -45,6 +45,18 @@ describe("a host's own sweep", () => {
 		// One that loads none of this host's providers still paces its
 		// own takes on this machine.
 		markSweeperHere(lock, NOW - 60 * 1000, ["another-provider"]);
+
+		expect(hostPaced(lock, NOW)).toEqual({});
+	});
+
+	it.each([
+		["won't read", NOW - 60 * 1000],
+		["is dated a moment ahead", NOW + 5 * 1000],
+	])("stays as it was where a sweeper's word %s", (_how, written) => {
+		// Half written, or stamped by a clock a moment on: a sweeper's all
+		// the same, never a reason for a host to take on its work.
+		writeFileSync(`${lock}.sweeper`, '{"loads": ["git-wor');
+		utimesSync(`${lock}.sweeper`, new Date(written), new Date(written));
 
 		expect(hostPaced(lock, NOW)).toEqual({});
 	});

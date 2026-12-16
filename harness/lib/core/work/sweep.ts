@@ -140,9 +140,10 @@ import {
 	takeOrphan,
 } from "./sweep-orphan.ts";
 import {
+	blindEndsBounded,
 	leftForTheNextRun,
-	type PacedTakes,
-	pacedTakes,
+	type Pacing,
+	pacing,
 } from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
 import type { GitRefusal } from "./sweep-refused.ts";
@@ -390,9 +391,10 @@ export interface SweepDeps extends UseSigns {
 	 */
 	betweenIdleTakes?: () => Promise<void>;
 	/**
-	 * The most takes a run tries of those it pauses between
-	 * (`sweep-paced.ts`), each tree past it kept for the next run; no
-	 * bound by default.
+	 * The most takes a run tries of those only a paced run makes, work
+	 * put aside first or a branch no remote holds (`sweep-paced.ts`),
+	 * each tree past it kept for the next run; no bound by default. A
+	 * run given one tells another provider nothing of a tree's sessions.
 	 */
 	pacedTakes?: number;
 	/**
@@ -510,6 +512,8 @@ export type SweepClaims =
 			idleMayTake?: readonly string[];
 			/** The ids of the quests that list each tree held until spent. */
 			claimedBy?: ReadonlyMap<string, readonly string[]>;
+			/** Why the quests' claims couldn't all be read, where they couldn't. */
+			unread?: string;
 	  };
 
 /** A tree the sweep took back, with the branch it leaves behind. */
@@ -709,8 +713,10 @@ export interface SweepOutcome {
 	 * of them where another sweep took the lock in a share before theirs.
 	 */
 	endedLeft?: number;
-	/** How many trees it kept past its bound on paced takes, `pacedTakes`. */
+	/** How many trees it kept untried of those only a paced run takes. */
 	pacedLeft?: number;
+	/** Why it tried none of them, where its quests' claims weren't all read. */
+	pacedUnread?: string;
 	/**
 	 * How many folders of other providers' trees it left unjudged, when
 	 * `stopsJudgingAt` came with some left.
@@ -1249,8 +1255,10 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		// What another provider is told of a tree's sessions is held to
 		// the same word, by the same runs: on it a provider frees a tree
 		// holding work nobody committed, which comes back only by hand.
+		// A run given a bound tells nothing either: such a release runs in
+		// the provider's own time, which the bound couldn't count.
 		const othersUnended = (path: string): string | undefined =>
-			deps.betweenIdleTakes === undefined
+			deps.betweenIdleTakes === undefined || deps.pacedTakes !== undefined
 				? ASIDE_UNPACED
 				: asideUnspentNow(path);
 		const waiting = ended.filter((tree) =>
@@ -1475,11 +1483,12 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			string,
 			ReturnType<NonNullable<SweepDeps["mergedHeads"]>>
 		>();
+		const walking = blindEndsBounded(deps);
 		const sliced: SweepDeps =
 			mergedHeads === undefined
-				? deps
+				? walking
 				: {
-						...deps,
+						...walking,
 						mergedHeads: (main, base) => {
 							const key = `${main}\n${base}`;
 							const listing = listings.get(key) ?? mergedHeads(main, base);
@@ -1488,7 +1497,10 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 						},
 					};
 		/** The takes the runner pauses between, held to the run's bound. */
-		const paced = pacedTakes(deps, outcome, left);
+		const paced = pacing(deps, outcome, left, {
+			unread: "held" in asked ? asked.unread : undefined,
+			ours: () => release.ours(),
+		});
 		const keptDir = join(dirname(deps.lockPath), KEPT_BRANCHES);
 		/** Judge the ended worktrees, then drop the branches they settled. */
 		const walkEnded = async () => {
@@ -2830,7 +2842,7 @@ async function sweepRepository(
 		/** Where a tree stands in the run's order, the lowest asked first. */
 		rank: (path: string) => number;
 		/** The run's takes it pauses between, across every repository. */
-		paced: PacedTakes;
+		paced: Pacing;
 		/** Hears each claimed tree a stash was made on, where it truly lies. */
 		stashed: Set<string>;
 	},
@@ -3071,7 +3083,7 @@ async function sweepRepository(
 			return;
 		}
 		// Paced as every take of a backlog is, the first alone unpaused.
-		if (known.paused !== true && (await held.paced.spentBefore(tree))) return;
+		if (known.paused !== true && !(await held.paced.mayTry(tree))) return;
 		if (held.past()) return leftForTheNextRun(tree, outcome, held.left);
 		let unread = false;
 		await takeBack(
@@ -3240,7 +3252,9 @@ async function sweepRepository(
 		// files: each but the first waits the runner's pause between
 		// removals, which hold the directory locks Joel's windows stalled on.
 		const backlog = landed || offer.unpushed || offer.deletedAt !== undefined;
-		if (backlog && (await held.paced.spentBefore(tree))) continue;
+		// Only the take a paced run alone makes counts against its bound.
+		if (offer.unpushed && !(await held.paced.mayTry(tree))) continue;
+		if (backlog && !offer.unpushed) await held.paced.between();
 		// After the pause, which may itself pass the moment.
 		if (held.past()) {
 			leftForTheNextRun(tree, outcome, held.left);

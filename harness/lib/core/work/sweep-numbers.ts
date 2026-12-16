@@ -13,16 +13,18 @@ export const SWEEP_NUMBERS = {
 	 */
 	parkedFolderDays: 7,
 	/**
-	 * How many takes one run of a host's own sweep tries of those a run
-	 * pauses between (work put aside first, a branch no remote holds),
-	 * where no sweeper outside the hosts starts: a backlog of hundreds
-	 * goes a few a run, on a thread the host's sessions share.
+	 * How many takes one run of a host's own sweep tries of those only
+	 * a paced run makes (work put aside first, a branch no remote
+	 * holds), where no sweeper outside the hosts starts: a backlog of
+	 * hundreds goes a few a run, on a thread the host's sessions share.
+	 * A try counts whether or not its tree goes.
 	 */
 	hostPacedTakes: 5,
 	/**
-	 * How many seconds a host's own sweep waits between two such takes,
-	 * as the sweeper outside waits two before each idle take, so the
-	 * disk's directory locks are free between its removals.
+	 * How many seconds a host's own sweep waits between two takes it
+	 * paces, those and its idle ones, as the sweeper outside waits two
+	 * before each idle take, so the disk's directory locks are free
+	 * between its removals.
 	 */
 	hostPacedPauseSeconds: 2,
 } as const;
