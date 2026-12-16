@@ -59,6 +59,7 @@ import {
 import { LINE_ASK } from "../../lib/internal/session/line-ask.ts";
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
+import { sameAsk } from "../../lib/internal/session/same-ask.ts";
 import {
 	partsOf,
 	sameParts,
@@ -298,22 +299,6 @@ export interface KeptWants extends OwnWants {
 }
 
 /**
- * How much of two asks' openings must be the same for them to be one
- * ask: a session asking again rewords its ask's end and keeps its
- * start. On 12 December the two shared their first thirteen words,
- * sixty characters, and differed after.
- */
-const SAME_OPENING_CHARS = 40;
-
-/**
- * The least two asks must share where the shorter is the whole of the
- * other's opening and is under {@link SAME_OPENING_CHARS}: two that
- * only begin with the same word or two are two asks, and reach their
- * person as two.
- */
-const LEAST_OPENING_CHARS = 16;
-
-/**
  * How long after a question ended, taken back by its session or
  * answered by its person, the same ask said again is still that one.
  * A session asks again at its next run, which
@@ -329,58 +314,6 @@ export const SAME_ASK_WITHIN_MS = 60 * 60 * 1000;
  * one a session keeps unsaying and saying is heard of again each day.
  */
 export const SAME_ASK_FOR_MS = 24 * 60 * 60 * 1000;
-
-/**
- * An ask's words: its letters and digits, case and marks aside. Of
- * the whole line, not of the line as it is shown, cut: two long asks
- * cut alike would share more of what is left than of what they ask.
- */
-function wordsOf(line: string): string[] {
-	return line
-		.toLowerCase()
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter((word) => word !== "");
-}
-
-/** How many of `short`'s words are in `long`, a word used twice counted as two. */
-function wordsShared(
-	short: readonly string[],
-	long: readonly string[],
-): number {
-	const left = new Map<string, number>();
-	for (const word of long) left.set(word, (left.get(word) ?? 0) + 1);
-	let shared = 0;
-	for (const word of short) {
-		const count = left.get(word) ?? 0;
-		if (count === 0) continue;
-		left.set(word, count - 1);
-		shared += 1;
-	}
-	return shared;
-}
-
-/**
- * Whether two asks are one: the same words; or the same opening of
- * whole words, through {@link SAME_OPENING_CHARS} characters or the
- * whole of the shorter where that is {@link LEAST_OPENING_CHARS} at
- * least, with half the longer's words at least in the shorter. The
- * opening alone would join two asks that begin with one formula and
- * go on to ask different things, and a second ask silenced costs its
- * person more than one ask heard of twice.
- */
-function sameAsk(one: string, other: string): boolean {
-	const [a, b] = [wordsOf(one), wordsOf(other)];
-	const [short, long] = a.length <= b.length ? [a, b] : [b, a];
-	if (short.length === 0) return false;
-	let same = 0;
-	while (same < short.length && short[same] === long[same]) same += 1;
-	if (same === long.length) return true;
-	const opening = short.slice(0, same).join(" ").length;
-	const opensAlike =
-		opening >= SAME_OPENING_CHARS ||
-		(same === short.length && opening >= LEAST_OPENING_CHARS);
-	return opensAlike && wordsShared(short, long) * 2 >= long.length;
-}
 
 /** The log entry that says an ask was taken for the one its session took back. */
 export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
