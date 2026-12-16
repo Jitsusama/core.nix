@@ -3,10 +3,13 @@
 The page built by Nix, live in headless Chromium beside a stand-in node, as
 map-reads-live-test.py reads it, on node.json's small realm, through a server that answers
 the acting name and whose node feed takes the acts home.nix names for a machine (NODE_ACTS):
-a pause, a resume and a wake.
+a pause, a resume and a wake, from a browser proven as his alone.
 
 Held here: that the map opened under a plain name goes to the acting name once, to the same
-cell, and draws there what he can do to it, and nothing the feed doesn't name; that p asks
+cell; that in a browser not proven it draws no act and asks none at a key, says it is
+proving the browser and follows the server's link for that once; that once the server's
+prover has proven the browser the map draws what he can do to the cell by itself, and
+nothing the feed doesn't name; that p asks
 the node to pause the session the open cell is, as a steer from him for its address and
 nothing more, and the foot says it was done and where; that a press with the pointer acts as
 its key does; that the key of an act the feed doesn't name asks nothing; that what the node
@@ -17,11 +20,21 @@ stays where it is, draws no act and asks none at a key.
 from typing import TYPE_CHECKING
 
 import pytest
-from map_live import ACTING, at_rest, foot, home, visiting
+from map_live import (
+    ACTING,
+    PROVE,
+    at_rest,
+    follows_the_proving_link,
+    foot,
+    home,
+    proves,
+    visiting,
+)
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
     from live_page import Served
     from stand_in_daemon import StandIn
@@ -40,14 +53,42 @@ def steer(act: str) -> dict[str, object]:
 
 
 @pytest.fixture
-def acting(browser: Browser, acting_served: Served) -> Iterator[Page]:
-    """Open the map on its cell under a plain name, and hand it over once it is where it acts."""
-    with visiting(browser, home(acting_served, f"#cell={CELL}")) as tab:
-        expect(
-            tab.page.locator("#opened .acts button").first, "the map never drew its acts"
-        ).to_be_visible()
-        at_rest(tab.page)
+def unproven(browser: Browser, acting_served: Served) -> Iterator[Page]:
+    """Open the map on its cell under a plain name, in a browser nothing has proven as his."""
+    address = home(acting_served, f"#cell={CELL}")
+    with visiting(browser, address, before=follows_the_proving_link) as tab:
         yield tab.page
+
+
+@pytest.fixture
+def acting(unproven: Page, tmp_path: Path) -> Page:
+    """Hand over the map once its browser is proven and it has drawn its acts where it acts."""
+    proves(tmp_path, unproven)
+    expect(
+        unproven.locator("#opened .acts button").first, "the map never drew its acts"
+    ).to_be_visible()
+    at_rest(unproven)
+    return unproven
+
+
+def test_a_map_in_a_browser_not_proven_draws_no_act_and_has_it_proven(
+    unproven: Page, node: StandIn, tmp_path: Path
+) -> None:
+    expect(foot(unproven), "the foot never said the browser is being proven").to_contain_text(
+        "Proving this browser is yours"
+    )
+    assert unproven.evaluate("globalThis.followed") == [PROVE], "the link wasn't followed once"
+    expect(unproven.locator("#opened .acts"), "an act is drawn it can't ask").to_have_count(0)
+    unproven.keyboard.press("p")
+    proves(tmp_path, unproven)
+    expect(foot(unproven), "the foot never said the browser is proven").to_contain_text(
+        "This browser is proven as yours."
+    )
+    expect(
+        unproven.locator("#opened .ways .acts button"), "a proven browser's map drew no act"
+    ).to_have_text(OFFERED)
+    assert unproven.evaluate("globalThis.followed") == [PROVE], "the link was followed again"
+    assert node.steers == [], "a key asked an act of a browser not proven"
 
 
 def test_a_map_on_a_plain_name_goes_where_it_acts_and_keeps_its_cell(

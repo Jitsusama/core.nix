@@ -36,6 +36,8 @@ use stand_in::{Does, NOT_READY, StandIn};
 mod acting;
 #[path = "serve/acts.rs"]
 mod acts;
+#[path = "serve/proving.rs"]
+mod proving;
 #[path = "serve/relapses.rs"]
 mod relapses;
 #[path = "serve/starts.rs"]
@@ -110,8 +112,17 @@ impl Drop for Served {
 }
 
 fn served(name: &str) -> Served {
+    serving(name, |_| {})
+}
+
+/// The server started on a folder of its own, which `laid` is given
+/// first: what it lays at `proving::WORD` there is where the server is
+/// told to keep its word, and nothing laid has it ask no proof.
+fn serving(name: &str, laid: impl FnOnce(&Path)) -> Served {
     let folder = std::env::temp_dir().join(format!("local-sites-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the server's folder");
+    laid(&folder);
     let (documents, kit) = (folder.join("sites"), folder.join("kit"));
     std::fs::create_dir_all(documents.join("mycelium")).expect("the documents");
     std::fs::create_dir_all(&kit).expect("the kit");
@@ -172,7 +183,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
     let every = json!(acts::EVERY);
+    let word = Some(folder.join(proving::WORD)).filter(|word| word.symlink_metadata().is_ok());
+    let opener = word.as_ref().map(|_| folder.join(proving::OPENER));
     let config = json!({
+        "proof": word,
+        "opener": opener,
         "listen": format!("127.0.0.1:{port}"),
         "names": ["localhost"],
         "acting": acting::LIVE,
@@ -285,12 +300,24 @@ fn opened(
     feed: &str,
     origin: &str,
 ) -> Result<(WebSocket<TcpStream>, String), String> {
+    sent(port, host, feed, &[("origin", origin)])
+}
+
+/// A feed opened by a handshake naming the server `host` and saying
+/// `headers`, and the header lines it was answered with, or why not.
+fn sent(
+    port: u16,
+    host: &str,
+    feed: &str,
+    headers: &[(&'static str, &str)],
+) -> Result<(WebSocket<TcpStream>, String), String> {
     let mut request = format!("ws://{host}:{port}/feed/{feed}")
         .into_client_request()
         .expect("a request");
-    request
-        .headers_mut()
-        .insert("origin", origin.parse().expect("an origin"));
+    for (name, value) in headers {
+        let value = value.parse().expect("a header's value");
+        request.headers_mut().insert(*name, value);
+    }
     let stream = TcpStream::connect(("127.0.0.1", port)).expect("it connects");
     stream.set_read_timeout(Some(PATIENCE)).expect("a timeout");
     let (socket, answer) = tungstenite::client(request, stream).map_err(|why| why.to_string())?;

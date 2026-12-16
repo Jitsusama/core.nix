@@ -444,11 +444,14 @@ def serving(
     mounts: Mapping[str, str],
     feeds: Mapping[str, object],
     acting: str | None = None,
+    proving: Mapping[str, str] | None = None,
 ) -> Iterator[Served]:
     """Run the sites' server on `mounts` and `feeds`, giving its root and its process.
 
     It answers the acting name `acting` too where one is given, as a machine's does, so a
-    feed that names acts takes them from a page served there.
+    feed that names acts takes them from a page served there; and only in a browser proven
+    as the person's where `proving` names the word's folder (`proof`) and what opens an
+    address in a browser (`opener`), as its config does.
     """
     port = a_free_port()
     documents = folder / "documents"
@@ -464,6 +467,7 @@ def serving(
         "mounts": {**mounts, "local-sites": os.environ["LOCAL_SITES_SHARED"]},
         "feeds": feeds,
         **({} if acting is None else {"acting": acting}),
+        **(proving or {}),
     }
     (folder / "config.json").write_text(json.dumps(config))
     server = _listening(folder, port)

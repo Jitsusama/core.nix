@@ -27,6 +27,12 @@ each as a module.
   sent told from one sent and unanswered, the node's refusal told, and
   the line kept of each act asked, which holds none of a talk's words
   and no line a page made.
+- `proving.rs`: a browser proven as the person's, where the server keeps
+  a word: a page in one that isn't is told no act and the link that
+  proves it, and its act is refused and kept; the prover's ticket proves
+  a browser once, on the acting name alone; a ticket nobody laid proves
+  nothing; a server told no folder asks for no proof; and a word is kept
+  in nothing but a folder of the account's alone.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
 - `relapses.rs`: a daemon that answers and then fails, try after try,

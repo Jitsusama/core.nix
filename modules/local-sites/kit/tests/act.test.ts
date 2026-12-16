@@ -46,7 +46,7 @@ it("a page is told the acts its feed takes, and nowhere else to ask them", () =>
   assert.equal(socket().url, "ws://live.localhost:8484/feed/node");
   assert.deepEqual(socket().sent, [{ id: 1, ask: "hello" }]);
   socket().tell({ id: 1, version: 1, domain: "local-sites", acts: ["pause", "stop"] });
-  assert.deepEqual(told, [{ acts: ["pause", "stop"], acting: null }]);
+  assert.deepEqual(told, [{ acts: ["pause", "stop"], acting: null, prove: null }]);
   assert.ok(socket().closed, "the socket stayed open after its answer");
 });
 
@@ -56,7 +56,7 @@ it("a barred page is told no act and the origin that may ask one", () => {
   offered("node", (heard) => told.push(heard), reaching);
   socket().onopen?.();
   socket().tell({ id: 1, acts: [], acting: "http://live.localhost:8484" });
-  assert.deepEqual(told, [{ acts: [], acting: "http://live.localhost:8484" }]);
+  assert.deepEqual(told, [{ acts: [], acting: "http://live.localhost:8484", prove: null }]);
 });
 
 it("a server that names no acts, as an older one does, offers none", () => {
@@ -65,7 +65,7 @@ it("a server that names no acts, as an older one does, offers none", () => {
   offered("node", (heard) => told.push(heard), reaching);
   socket().onopen?.();
   socket().tell({ id: 1, version: 1, domain: "local-sites", acts: "pause", acting: 7 });
-  assert.deepEqual(told, [{ acts: [], acting: null }]);
+  assert.deepEqual(told, [{ acts: [], acting: null, prove: null }]);
 });
 
 it("an act is asked by its name and its address, and nothing else", () => {

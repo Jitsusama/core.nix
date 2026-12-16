@@ -49,7 +49,7 @@ fn error(id: u64, code: &str, message: &str) -> Value {
 }
 
 /// What `page` is answered when it says hello.
-fn hello(page: &mut WebSocket<TcpStream>) -> Value {
+pub fn hello(page: &mut WebSocket<TcpStream>) -> Value {
     ask(page, &json!({"id": 1, "ask": "hello"}));
     told(page)
 }
