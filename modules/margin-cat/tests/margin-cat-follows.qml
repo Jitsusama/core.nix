@@ -209,8 +209,14 @@ QtObject {
             [air.map(shape).filter((pose, at, all) => pose !== all[at - 1]),
                 air.filter(on => shape(on) === "Tucked").length],
             [["Leaping", "Tucked", "Reaching"], 3]);
+        // The tucked drawings stand three rows down in their square.
+        const body = on => on.y - (/Tucked/.test(on.pose) ? 3 : 0);
+        expect("tucked he's played three rows higher, his body level with rising and reaching",
+            [air.filter(on => shape(on) === "Tucked").map(on => on.y),
+                air.map(body).every((y, at, all) => at === 0 || Math.abs(y - all[at - 1]) <= 2)],
+            [[13, 13, 13], true]);
         expect("64 pixels over the ground in 19 frames, ten up at its top, no slower than he came",
-            [way[first - 1].x - down.x, air.length, Math.max(...air.map(on => on.y)),
+            [way[first - 1].x - down.x, air.length, Math.max(...air.map(body)),
                 Math.min(...air.map(on => on.came)) >= way[first - 1].came],
             [64, 19, 10, true]);
         // She has sat by the time he's packed, and he gallops over the gap.
@@ -219,7 +225,7 @@ QtObject {
         const from = fast.indexOf(flat[0]);
         const gallop = Mail.DRAWN.gallops;
         expect("at his gallop he jumps flatter and sooner, never slower than he ran",
-            [flat.length, Math.max(...flat.map(on => on.y)),
+            [flat.length, Math.max(...flat.map(body)),
                 Math.min(...flat.map(on => on.came)) >= fast[from - 1].came - 1],
             [17, 8, true]);
         expect("no drawing is skipped: he takes off from his push or gather, down into his gather",
@@ -232,8 +238,9 @@ QtObject {
         const lifted = Ledge.drawn(bears).filter(on => (on.stands.puppy.lifted ?? 0) > 0);
         const top = lifted.find(on => on.stands.puppy.pose === "puppyBearingTucked");
         expect("the letter rides his head through it: a row up rising, a row down reaching",
-            [lifted.map(on => on.stands.held.y + on.stands.puppy.lifted)
-                .filter((y, at, all) => y !== all[at - 1]), top.stands.held.y],
+            [lifted.map(on => on.stands.held.y + body({ y: on.stands.puppy.lifted,
+                pose: on.stands.puppy.pose })).filter((y, at, all) => y !== all[at - 1]),
+                top.stands.held.y],
             [[-4, Mail.CARRIED, Mail.DIPS], Mail.CARRIED - 10]);
     }
 }

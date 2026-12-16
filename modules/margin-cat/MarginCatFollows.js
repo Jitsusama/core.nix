@@ -39,7 +39,11 @@ const UPS = [4, 3, 3];
 // most and the least, in its pixels, which are half her cells, the
 // gravity it comes down by, in pixels a second each second, as hers is
 // (Ways.GRAVITY), and the fewest frames it's in the air, two for each
-// drawing.
+// drawing. The tucked ones stand TUCKS rows down in their square, on
+// its ground row as every drawing of the theme's must, so they're played
+// that much higher, its body level through the three, and the letter
+// that much lower in the square, where it was against the arc.
+const TUCKS = 3;
 const JUMPS = {
     bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
         reaches: "puppyPostingReaching", jaws: {} },
@@ -254,9 +258,11 @@ function jumps(to, steps, gaps, bears) {
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
             const part = share < 0.4 ? "rises" : share < 0.6 ? "tucks" : "reaches";
-            return Rounds.held(to, 1, { pose: drawn[part], facing, jaws: drawn.jaws[part],
+            const set = part === "tucks" ? TUCKS : 0;
+            return Rounds.held(to, 1, { pose: drawn[part], facing,
+                jaws: bears ? drawn.jaws[part] + set : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),
-                y: Math.round(4 * high * share * (1 - share)) });
+                y: Math.round(4 * high * share * (1 - share)) + set });
         });
         const down = Rounds.held(to, Rounds.AIRS.lands,
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
