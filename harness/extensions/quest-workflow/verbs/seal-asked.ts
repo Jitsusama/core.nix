@@ -501,7 +501,10 @@ export function saidWithSeal(
  * told, lower each row of the hypha's that stood from before, but a
  * conclude so told leaves one they answered by keeping it open.
  * `startTheirs` says the hypha may be theirs by its session's start,
- * where the caller asked ({@link startTheirsAtSeal}).
+ * where the caller asked ({@link startTheirsAtSeal}). `onIt` says
+ * the session is one of the hypha's own, as one that has it loaded
+ * is: a line of theirs in the log of a session that only names the
+ * hypha by id (../endings/held-by-id.ts) is no line in its session.
  */
 export function sealHeld(
 	state: QuestState,
@@ -511,6 +514,7 @@ export function sealHeld(
 	undelivered?: Undelivered,
 	askedAt?: number,
 	startTheirs = false,
+	onIt = true,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -555,7 +559,7 @@ export function sealHeld(
 		? HELD_AS_THEIRS.asked
 		: startTheirs
 			? HELD_AS_THEIRS.start
-			: personSpokeIn(logOf(session))
+			: onIt && personSpokeIn(logOf(session))
 				? HELD_AS_THEIRS.wrote
 				: undefined;
 	if (why === undefined) return goesOn();

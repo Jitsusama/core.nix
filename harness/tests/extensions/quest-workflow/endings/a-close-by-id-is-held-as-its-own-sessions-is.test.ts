@@ -184,6 +184,7 @@ describe("a quest of the person's, closed by id from a session that put it down"
 		);
 		expect(swept).toContain(`${id}: `);
 		expect(swept).toContain("1 item of its plan unchecked");
+		expect(swept).toContain("This call raised 1 row for the person's word.");
 		expect(status()).toBe("active");
 		expect(readFileSync(path, "utf8")).toMatch(/^status: "?concluded"?$/mu);
 	});
@@ -213,6 +214,10 @@ describe("a quest of the person's, closed by id from a session that put it down"
 			expect(held).toContain("the hypha Calm Water");
 			expect(held).toContain("another session");
 			expect(held).toContain(says);
+			expect(
+				held.includes("extend the hypha and close it there"),
+				"only a row that waits may be one an ended session left",
+			).toBe(!left);
 			expect(status()).toBe("active");
 			expect(
 				row(),
@@ -220,6 +225,47 @@ describe("a quest of the person's, closed by id from a session that put it down"
 			).toBeUndefined();
 		},
 	);
+});
+
+describe("a cell's quest, closed by id from a session the person wrote in", () => {
+	/** A cell's quest with an item of its plan unchecked, made in a session of its own. */
+	const aCells = async () => {
+		const { state, act } = theirSession(root, [], true);
+		succeeded(await act({ action: "create", title: "A Cell's" }));
+		const id = state.questId ?? "";
+		const readme = join(state.questDir ?? "", "README.md");
+		await act({ action: "think", kind: "plan", note: "scope" });
+		await act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+		const was = readFileSync(readme, "utf8");
+		writeFileSync(
+			readme,
+			was.replace(
+				/^---\n/u,
+				`---\nasker: "${questAddress("QEST-20260101-ABOVE1")}"\n`,
+			),
+		);
+		const status = () =>
+			/^status: "?(\w+)"?$/mu.exec(readFileSync(readme, "utf8"))?.[1];
+		return { id, status };
+	};
+
+	// Their line in a session that only names the quest is no line in
+	// the quest's session: a sweep from their own window would else hold
+	// every cell's quest it names.
+	it("closes on the session's word where that session was never on it", async () => {
+		const { id, status } = await aCells();
+		const { act, row } = theirSession(root, ["sweep what is done"], true);
+
+		const swept = await act({ action: "conclude", id, reason: WHY });
+
+		expect(swept).toMatchObject({ ok: true });
+		expect(status()).toBe("concluded");
+		expect(row(), "a row rose for a cell's quest").toBeUndefined();
+	});
 });
 
 describe("a session that puts down a quest whose close it held for their word", () => {

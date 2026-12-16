@@ -205,7 +205,12 @@ export async function sweepQuests(
 		.split(",")
 		.map((t) => t.trim())
 		.filter((t) => t.length > 0 && !waiting.has(t));
-	const each = waits.map(({ id, why }) => `- ${id}: ${why}`).join("\n");
+	const raised = waits.filter((one) => one.raised).length;
+	const each =
+		waits.map(({ id, why }) => `- ${id}: ${why}`).join("\n") +
+		(raised === 0
+			? ""
+			: `\nThis call raised ${count(raised, "row")} for the person's word.`);
 	const closed = action === "conclude" ? "concluded" : "retired";
 	if (free.length === 0) {
 		return refuse(

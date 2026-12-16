@@ -15,7 +15,17 @@
  * An act is held by the session that raised its row. A quest whose
  * close another session holds is not closed from here, and no second
  * row is raised for it: their answer there is the word for it, and
- * where they left it open, it stays open.
+ * where they left it open, it stays open. Only this machine's
+ * sessions are read, so a row a session on another machine holds is
+ * not seen, and the file of a session that has ended bars the close
+ * by id until it is swept, thirty days on at the longest
+ * (lib/guardian/wanted.ts): the session is told to extend the quest
+ * and close it there, which reads its own rows alone.
+ *
+ * A line of the person's in the log of the session that closes holds
+ * a cell's quest as theirs only where that session is one of the
+ * quest's own, as its record lists it: one that put the quest down
+ * is, and one that only names it in a list is not.
  *
  * The quest the session has loaded is read before the sweep, with
  * the rest of what its own close reads (../transitions.ts). What
@@ -28,7 +38,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { heldElsewhere } from "../../../lib/guardian/wanted.ts";
+import { heldElsewhere, heldOnRow } from "../../../lib/guardian/wanted.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
@@ -38,14 +48,17 @@ import {
 	changesAskedAtSeal,
 	KEEP_IT_OPEN,
 	sealHeld,
+	startTheirsAtSeal,
 	undeliveredAtSeal,
 } from "../verbs/seal-asked.ts";
-import type { QuestToolParams } from "../verbs/shared.ts";
+import { currentSessionId, type QuestToolParams } from "../verbs/shared.ts";
 
 /** A quest a sweep leaves open for the person's word, and what its session is told. */
 export interface HeldForWord {
 	readonly id: string;
 	readonly why: string;
+	/** Set where the call that read it raised a row for it. */
+	readonly raised?: true;
 }
 
 /**
@@ -56,7 +69,8 @@ export interface HeldForWord {
  * has loaded is left out, as are one already closed that way, one
  * nothing is known of, which the sweep answers for, and every quest
  * of a dry run, which holds and lowers nothing. Their hosts and their
- * machines are asked through `pi` only where a row could be raised.
+ * machines are asked through `pi` only where a row could be raised,
+ * and each one held says whether this call raised its row.
  */
 export async function heldAtSweep(
 	state: QuestState,
@@ -70,6 +84,7 @@ export async function heldAtSweep(
 	const { index } = discoverQuests(state.questsRoot);
 	const closed = action === "conclude" ? "concluded" : "retired";
 	const asks = !noPersonHere() && wantsShown();
+	const here = currentSessionId(session, undefined);
 	const held: HeldForWord[] = [];
 	for (const id of new Set((params.id ?? "").split(",").map((t) => t.trim()))) {
 		const entry = index.quests.get(id);
@@ -102,6 +117,12 @@ export async function heldAtSweep(
 		const undelivered = asks
 			? await undeliveredAtSeal(loaded, pi, action, one, signal)
 			: undefined;
+		const onIt = entry.doc.frontMatter.sessions.some(
+			(attached) => attached.id === here,
+		);
+		const startTheirs = onIt && (await startTheirsAtSeal(loaded, one));
+		const key = sealActKey(action, id);
+		const stood = heldOnRow(session, key);
 		const refused = sealHeld(
 			loaded,
 			session,
@@ -109,8 +130,16 @@ export async function heldAtSweep(
 			one,
 			undelivered,
 			askedAt,
+			startTheirs,
+			onIt,
 		);
-		if (refused && !refused.ok) held.push({ id, why: refused.guidance });
+		if (!refused || refused.ok) continue;
+		const raised = !stood && heldOnRow(session, key);
+		held.push({
+			id,
+			why: refused.guidance,
+			...(raised ? { raised: true as const } : {}),
+		});
 	}
 	return held;
 }
@@ -119,5 +148,5 @@ export async function heldAtSweep(
 function heldThere(how: "left" | "waits", named: string): string {
 	return how === "left"
 		? `The person answered "${KEEP_IT_OPEN}" on a row another session raised for a close of ${named}, so it stays open: don't close it from here or ask them another way.`
-		: `A close of ${named} waits on a row another session raised for the person's word, so it isn't closed from here and no second row is raised: their answer there closes it or keeps it open. Don't ask them another way.`;
+		: `A close of ${named} waits on a row another session raised for the person's word, so it isn't closed from here and no second row is raised: their answer there closes it or keeps it open. Don't ask them another way. Where that session has ended, extend the hypha and close it there.`;
 }
