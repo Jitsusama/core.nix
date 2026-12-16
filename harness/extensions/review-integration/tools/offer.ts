@@ -53,6 +53,7 @@ import { isOwnRepository, withOwnListUnread } from "../own.ts";
 import { actingFor } from "../posting.ts";
 import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
+import { awaitingAsk } from "../runs-yet.ts";
 import { toldOfLine } from "../typed.ts";
 import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
 import {
@@ -585,12 +586,21 @@ export async function runOffer(
 				return retargetStack(ctx, bound, change, authoring);
 			case "merge": {
 				const sandbox = askedSandbox(process.env, SANDBOX_NAMES).name;
-				return merge(ctx, bound, change, authoring, params, pi.events, {
-					...(await reviewSection()),
-					cwd: checkoutOf(ctx, change, params),
-					run: gateRunner(),
-					...(sandbox === undefined ? {} : { sandbox }),
-				});
+				return merge(
+					ctx,
+					bound,
+					change,
+					authoring,
+					params,
+					pi.events,
+					{
+						...(await reviewSection()),
+						cwd: checkoutOf(ctx, change, params),
+						run: gateRunner(),
+						...(sandbox === undefined ? {} : { sandbox }),
+					},
+					awaitingAsk(pi),
+				);
 			}
 			case "reviewers": {
 				const waits = await heldForCouncil(

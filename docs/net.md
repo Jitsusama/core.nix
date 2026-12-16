@@ -372,8 +372,11 @@ run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
 over the folder git makes of the two, its `out` named by
 `HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of
 `harness/` both, every path of the folder git makes is as one of them left
-it, and the run's `merged-HEAD8.log` names the head, a main whose `harness`
-is main's still, that folder, and main's copy of the rules
+it, apart from the paths main's own list gives to the rules alone (the
+file both-moved-by-rules.txt among the harness's scripts, which the gate's
+desk lays: one pattern a line, a path under `harness/` read by git's glob;
+`ready/harness/by_rules.rs`), and the run's `merged-HEAD8.log` names the
+head, a main whose `harness` is main's still, that folder, and main's copy of the rules
 (`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
 held to a base that main holds, since which main has moved none of the
 paths its list names. With no such run it is

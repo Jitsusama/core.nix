@@ -23,7 +23,7 @@ tests/extensions/work-integration/publish-objection.test.ts 7
 tests/host/end-to-end/keys.test.ts 1
 tests/host/end-to-end/screens.test.ts 1
 tests/lib/internal/fence/fence-args-file.test.ts 1
-tests/lib/internal/fence/fence-cloud.test.ts 4
+tests/lib/internal/fence/fence-cloud.test.ts 2
 tests/lib/internal/fence/fence-text-arguments.test.ts 1
 tests/lib/internal/fence/fence.test.ts 3
 tests/lib/internal/pineapple/writes.test.ts 1

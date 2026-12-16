@@ -420,6 +420,11 @@ removing the tree ends it. A tree whose branch trunk does not
 contain gets both readings named, the same squash-or-lost-work
 call the branch path leaves you.
 
+The repository's main checkout is never offered and never taken,
+whichever tree you ask from. Asked from a worktree beside it,
+`tidy` lists it as kept, since the others hang off it, and the
+tree you asked from stays as well.
+
 One tree git will not give up does not strand the ones behind
 it. Each is reported on its own line, in git's words, and the
 sweep carries on.

@@ -110,10 +110,10 @@ fn nowhere() -> mycelium::facts::Sources {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
             harness: "/nowhere/node-harness".into(),
-            harness_within: Duration::from_secs(30),
         },
         busy: false,
         reads_within: Duration::from_secs(30),
+        takes_hyph: mycelium::facts::TakesHyph::Unread,
     }
 }
 

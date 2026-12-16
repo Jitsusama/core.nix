@@ -45,7 +45,11 @@ ends and daily passes, beside whatever works there, and never in one. Machines a
 one at a time, `--pause` seconds apart, twenty unless said, and never together. What one
 ask answers is taken to two megabytes and twenty thousand lines, and a line of it to 128
 KiB: past any of those the rest is left unread, the machine is out of reach for that pass,
-and how much was taken is said.
+and how much was taken is said. A run that said its answer whole is left two seconds to end
+by itself, so its node keeps it as a run that ended and never as one its asker let go; any
+other is stopped at once, with whatever it started. And an answer is read for no longer
+than its ask was given and two seconds over, whoever still holds it open: what a run
+started may outlive the run, and a read that waited on that would never end, nor say so.
 
 What a machine answers is a stranger's text, and which machine made it is its own word
 too. A log is taken only by a name pi gives one, a size and a time only as digits, a record
@@ -123,6 +127,12 @@ which is said where a pass had named that machine as this one's. An end the watc
 is judged by its own machine's logs alone, so a cell a log on another machine carries on is
 said to have ended as its record says, not as a septum. Nothing here starts a session or
 asks anything of a person.
+
+It greets the node before it asks for the watch, since a node speaks the interface a watch
+is asked in only on a connection that opens so, and takes any other for one in its own
+words, which it refuses and then holds open, silent. So silence is never taken for a watch:
+a node that answers the watch nothing within two of the waits before a dial, or in words
+that aren't a watch's, is said not to be watched, with what it said, and dialled again.
 
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
@@ -362,6 +372,11 @@ FIELDS = frozenset(
 # it is waited for once the run has ended.
 COMPLAINT_AT_MOST = 4096
 COMPLAINED_WITHIN = 5.0
+# How long a run that said its answer whole is left to end by itself, before it is stopped
+# as any other is. And how long past the time its ask was given an answer is still read:
+# long enough that a run stopped for its time is found ended, and no longer.
+ENDS_WITHIN = 2.0
+HELD_OPEN = 2.0
 # The most logs a machine's listing may name, far past what one has held, and the most
 # sessions one ask is about, so what a machine kept of them is a small answer.
 LISTED_AT_MOST = 5_000
@@ -389,6 +404,9 @@ MINDS_AT_MOST = 8
 RUN_AT_MOST = 8192
 # How long the watch waits before it dials a node that hung up or wasn't there again.
 DIALS_AGAIN = 30.0
+# How many of those waits a node dialled has to answer the watch with what it holds, before
+# it is said not to be watched and dialled again: a node answers in the second it is asked.
+GREETED_WITHIN = 2
 # What begins a pass of every machine, as the watch says it.
 AS_IT_STARTS = "as the watch starts"
 A_DAY_ON = "a day after the last"
@@ -835,13 +853,52 @@ def far(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator
         yield from answers(ask, machine, within_seconds, *asked)
 
 
+def heard(answer: IO[bytes], until: float) -> Generator[bytes]:
+    """Give a run's answer a line at a time, as it comes, and none of it after `until`.
+
+    A line longer than one may be is given cut there, and what is left where the answer
+    ends is given without its end. It is read from the pipe itself and never waited on
+    past its time: whatever the run started may hold the pipe open once the run is
+    stopped, and would hold a read that waited for its end as long.
+    """
+    unread = b""
+    while True:
+        while b"\n" not in unread and len(unread) < LINE_AT_MOST:
+            left = until - time.monotonic()
+            ready = left > 0 and select.select([answer], [], [], left)[0]
+            more = os.read(answer.fileno(), 1 << 16) if ready else b""
+            if not more:
+                if unread:
+                    yield unread
+                return
+            unread += more
+        end = unread.find(b"\n", 0, LINE_AT_MOST) + 1 or LINE_AT_MOST
+        line, unread = unread[:end], unread[end:]
+        yield line
+
+
+def stopped_whole(run: subprocess.Popen[bytes], left: float = 0.0) -> None:
+    """Stop a run and whatever it started beside it, which it began as a group of its own.
+
+    Once it has been left so long to end by itself, where it is left any.
+    """
+    if left:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            run.wait(left)
+    # One that has ended and left nothing behind has no group to stop.
+    with contextlib.suppress(OSError):
+        os.killpg(run.pid, signal.SIGKILL)
+    run.kill()
+
+
 def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Generator[str]:
     """Run one ask of a machine, and give each line it answers before its `end`.
 
     Each ask, the bytes it answered and the seconds it took are counted against the
     machine, and a run refused ends the watch. What the run complains of is
     read as it comes and only the last of it kept, so one that complains at length is never
-    held waiting to be read, and fills nothing here.
+    held waiting to be read, and fills nothing here. One that said its `end` is left a
+    moment to end by itself, which its seconds count, and any other is stopped at once.
     """
     minds = [word for key in ask.tolerates.get(machine, ()) for word in ("--tolerate", key)]
     words_sent = [ask.mycelium, "run", *minds, "--need", f"machine={machine}"]
@@ -851,7 +908,12 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     began = tally.asked()
     try:
         run = subprocess.Popen(  # noqa: S603 the node's own command, with words checked here
-            words_sent, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            words_sent,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            # A group of its own, so what it starts is stopped with it.
+            start_new_session=True,
         )
     except OSError as why:
         fail(FAILED, "the node's command couldn't be run", f"{ask.mycelium}: {why}")
@@ -860,10 +922,11 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     def stop() -> None:
         """End the run for its time, and keep that it was this that did."""
         over.set()
-        run.kill()
+        stopped_whole(run)
 
     late = threading.Timer(within_seconds, stop)
     late.start()
+    until = time.monotonic() + within_seconds + HELD_OPEN
     complained = bytearray()
     hears = threading.Thread(target=last_of, args=(run.stderr, complained), daemon=True)
     hears.start()
@@ -872,7 +935,7 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
     try:
         if run.stdout is None:
             raise UnreachedError(SILENT)
-        while line := run.stdout.readline(LINE_AT_MOST):
+        for line in heard(run.stdout, until):
             tally.bytes += len(line)
             lines_took += 1
             if past := overlong(tally.bytes - before, lines_took):
@@ -884,8 +947,8 @@ def answers(ask: Ask, machine: str, within_seconds: float, *asked: str) -> Gener
                 break
             yield said
     finally:
-        run.kill()
         late.cancel()
+        stopped_whole(run, ENDS_WITHIN if ended else 0.0)
         run.wait()
         tally.seconds += time.monotonic() - began
     if ended:
@@ -1607,6 +1670,23 @@ class RefusedError(ConnectionError):
         super().__init__(f"the node refused the watch: {plain(code)}")
 
 
+class UnansweredError(ConnectionError):
+    """A node that answered the watch nothing in the time one has."""
+
+    def __init__(self, seconds: float) -> None:
+        """Say it as why the node isn't watched."""
+        super().__init__(f"the node answered the watch nothing in {seconds:g} seconds")
+
+
+class OtherWordsError(ConnectionError):
+    """A node that answered the watch in words that aren't a watch's, and what it said."""
+
+    def __init__(self, line: bytes) -> None:
+        """Say it as why the node isn't watched."""
+        said = plain(line.decode(errors="replace"))
+        super().__init__(f"the node took the watch for another ask: {said}")
+
+
 @dataclass(frozen=True)
 class End:
     """An end the node told of: when its pass is due, where it was, and whose.
@@ -1654,13 +1734,21 @@ def begun_by(names: list[str], ripe: list[End]) -> str | None:
 class Node:
     """The node's interface, watched for sessions that end on other machines."""
 
-    def __init__(self, path: Path) -> None:
-        """Dial the node and ask it to tell each session's state and machine as they move."""
+    def __init__(self, path: Path, answers_within: float) -> None:
+        """Dial the node and ask it to tell each session's state and machine as they move.
+
+        It is greeted first: a node takes a connection that opens with any other ask for
+        one in its own words, refuses the watch in those and keeps the line open, saying
+        nothing after.
+        """
         self.where: dict[str, str] = {}
         # The sessions told as ended, so one that then goes is told once.
         self.told: set[str] = set()
         # Whether the node has answered the watch with what it holds.
         self.watched = False
+        # How long its first answer is waited for, and until when.
+        self.answers_within = answers_within
+        self.answers_by = time.monotonic() + answers_within
         self.unread = b""
         self.link = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         # A node that is there and takes no call is one that isn't there.
@@ -1668,7 +1756,8 @@ class Node:
         try:
             self.link.connect(str(path))
             watch = {"id": 1, "ask": "watch", "kind": "session", "when": ["state", "machine"]}
-            self.link.sendall(json.dumps(watch).encode() + b"\n")
+            asks = [{"id": 0, "ask": "hello"}, watch]
+            self.link.sendall(b"".join(json.dumps(ask).encode() + b"\n" for ask in asks))
         except OSError:
             self.link.close()
             raise
@@ -1680,10 +1769,17 @@ class Node:
     def ended_on(self, wait: float) -> set[tuple[str, str, bool]]:
         """Wait at most this long, and give each session that ended or went, by its machine.
 
-        It raises where the node hung up or refused the watch, so whoever watches dials again.
+        It raises where the node hung up or refused the watch, so whoever watches dials again,
+        and where it answered the watch nothing in the time one has, or in no words of a
+        watch's: a watch that hears nothing is told from one with nothing to hear.
         """
+        left = self.answers_by - time.monotonic()
+        if not self.watched:
+            wait = min(wait, max(left, 0.0))
         readable, _, _ = select.select([self.link], [], [], max(wait, 0.0))
         if not readable:
+            if not self.watched and left <= wait:
+                raise UnansweredError(self.answers_within)
             return set()
         heard = self.link.recv(1 << 16)
         if not heard:
@@ -1705,6 +1801,10 @@ class Node:
             return set()
         if (refused := within(answer, "error")) is not None:
             raise RefusedError(words(within(refused, "code")) or "with no code")
+        # Every answer of the interface bears the id it was asked with; one that bears none
+        # is the node's own protocol's, which took the ask for one of its own.
+        if isinstance(answer, dict) and "id" not in answer:
+            raise OtherWordsError(line)
         # The first answer holds every session as it stands, and each after it only what
         # moved: a session's machine is said once and when it moves.
         first = isinstance(within(answer, "records"), list)
@@ -1949,7 +2049,8 @@ class Watch:
     def hear(self, wait: float) -> None:
         """Wait at most this long for the node to tell of ends, dialling it where it's gone."""
         try:
-            self.node = self.node or Node(self.socket)
+            greeted = GREETED_WITHIN * self.ask.paces.dials
+            self.node = self.node or Node(self.socket, greeted)
             heard = self.node.ended_on(wait)
             if self.node.watched:
                 self.unwatched = None

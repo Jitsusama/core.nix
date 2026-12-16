@@ -114,12 +114,11 @@ impl<'a> Trust<'a> {
         if spend["sessionsOverNames"] != NAMED {
             return Err(UNNAMED);
         }
-        // The status says it since the collection's made the watch write
-        // that again at every pass; a watch of before says it there.
-        let status = inputs.spend_watch.logs_read_at();
-        let stamp = status.unwrap_or(&spend["logsReadAt"]);
-        let read_at = stamp.is_string().then(|| clock::ms_of(stamp)).flatten();
-        let read_at = read_at.ok_or(UNSTAMPED)?;
+        // The watch's status alone says it. Its collection said it too
+        // until 15 December, and a watch that still does is of a build
+        // older than this reader, which that build doesn't run beside.
+        let stamp = inputs.spend_watch.logs_read_at();
+        let read_at = stamp.and_then(clock::ms_of).ok_or(UNSTAMPED)?;
         let age = realm.now_ms.checked_sub(read_at);
         if age.is_some_and(|age| (0..=STALE_MS).contains(&age)) {
             Ok(Self { here, read_at })
