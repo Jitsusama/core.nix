@@ -188,6 +188,8 @@ pub fn awaited(root: &str, base: &str, system: &str, noted: &mut Run) -> Coming 
         return Coming::Kept;
     }
     let cache = crate::cache();
+    // No mark is the usual case, a base no machine is keeping, and one
+    // that can't be read promises as little: the base is evaluated here.
     let said = std::fs::read_to_string(mark(&cache, base, system)).ok();
     let Some(began) = said.and_then(|said| said.trim().parse::<u64>().ok()) else {
         return Coming::Unmarked;
