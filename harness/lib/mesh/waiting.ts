@@ -385,11 +385,18 @@ export interface SweepJudge {
 	gone(owner: Owner, raisedAt: string | undefined): boolean;
 	/** Whether any session runs on the quest now. */
 	readonly carried: boolean;
+	/**
+	 * Whether the session that raised an item runs on another machine
+	 * now and took the item there with it, so the copy here is spent;
+	 * none is where this is left out.
+	 */
+	spent?(one: WaitingItem): boolean;
 }
 
 /**
  * What `held`, a quest's items, becomes once swept, writing nothing: an
- * ended quest's go, as do what the daemon found done; what it found
+ * ended quest's go, as do what the daemon found done and what its
+ * session took to another machine; what it found
  * ready is marked so; an item whose session is gone says so; and one
  * only the person settles waits later rather than now while no session
  * runs on its quest, since his doing it would reach nobody (Joel, 2
@@ -403,9 +410,9 @@ export function sweptItems(
 	judge: SweepJudge,
 ): { items: WaitingItem[]; changed: boolean } {
 	if (judge.ended) return { items: [], changed: held.length > 0 };
-	const items = withVerdicts(quest, held, verdicts).items.map((one) =>
-		sweptItem(one, judge),
-	);
+	const items = withVerdicts(quest, held, verdicts)
+		.items.filter((one) => !judge.spent?.(one))
+		.map((one) => sweptItem(one, judge));
 	// Judged by what is left rather than by each step, since a verdict
 	// may ready an item the sweep then puts off again as it was stored
 	// (council 000016, B): a file nothing changes is never written.

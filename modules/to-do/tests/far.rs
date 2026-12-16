@@ -411,6 +411,49 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
 // listed (far.rs's own cases), and what the daemon makes of that is said
 // to its journal, at warning.
 #[test]
+fn a_signal_of_the_folders_is_judged_only_for_the_machine_it_names() {
+    let dir = tempfile::tempdir().unwrap().keep();
+    let says = node(&dir.join("node.sock"));
+    says.send(elsewhere(&json!([])))
+        .expect("the stand-in node runs");
+    // The stand-in machine booted at 04:53:20Z on 9 November, and the
+    // stand-in node names it laptop.
+    let booted = |machine: &str| {
+        json!({"raisedAt": "2026-11-09T04:00:00Z", "doneWhen": {"signal": "boot"},
+            "where": {"machine": machine}})
+    };
+    let items = json!([
+        said("here", &booted("Laptop")),
+        said("away", &booted("harbour")),
+        said("loose", &booted("the desk")),
+    ]);
+    let daemon = following(dir, &items);
+    let mut client = daemon.client();
+    let mut held = BTreeMap::new();
+    take(&mut held, &client.ask(&json!({"id": 1, "ask": "watch"})));
+    let state = |held: &BTreeMap<String, Value>, id: &str| {
+        let one = held.get(&format!("to-do:QEST-F:{id}"));
+        one.map_or(Value::Null, |one| one["verdict"]["state"].clone())
+    };
+    // One pass judges all three, so once this machine's own are found
+    // done the other's has been judged as it will be.
+    told(&mut client, &mut held, |held| {
+        state(held, "here") == "done" && state(held, "loose") == "done"
+    });
+    assert_eq!(
+        state(&held, "away"),
+        Value::Null,
+        "this machine's boot was taken for the boot of the machine an item names"
+    );
+    let kept = fs::read_to_string(daemon.folder().join("verdicts.json"));
+    let kept = kept.expect("the verdicts are written");
+    assert!(
+        kept.contains("QEST-F:here") && !kept.contains("QEST-F:away"),
+        "a verdict was written of an item that names another machine: {kept}"
+    );
+}
+
+#[test]
 fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
     let dir = tempfile::tempdir().unwrap().keep();
     let says = node(&dir.join("node.sock"));

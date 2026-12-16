@@ -460,26 +460,41 @@ copy (`scripts/judged-by-main.txt`). The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate
-asked alone writes none, since it judged less than the whole; a run
-during which main moved the package ends 1 and writes none, since
-each gate asks for main anew and no one main is what the head passed
-against, while a main that moved only outside the folder is the same
-main to every gate, and the pass names the newest. One such run
-writes its pass: that of a head cut on another, gated while that one
-lands. Main then moved the package only to what the head holds: the
-folder on main was the folder where the head left it as the whole
-gate began and is so again, main holds neither the head itself nor
-all of its package, the check held nothing against the base, and
-what landed moved nothing the gate judges by main's own copy. The
+asked alone writes none, since it judged less than the whole; a main
+that moved only outside the folder is the same main to every gate,
+and the pass names the newest. A run during which main moved the
+package writes its pass all the same, where the gates ended clean,
+on four conditions more. Main moved nothing the gate judges by
+main's own copy, and no path the head moved. Main doesn't hold the
+head, and the head still moves a path of the package past where it
+now leaves main. Where main now holds the package as the head left
+it, the whole gate began on a main that held it so too. And the
+check said it held nothing against the base. Until 16 December only a head cut on
+another, gated while that one landed, was left one; over the day
+before, seven clean gates were left none by other heads' landings,
+and none of the six run again showed anything the first hadn't. The
 pass names the main the whole gate began on, and its second line
 says the folder's commits the first gate judged, then those the
-last gate did, which began after main moved and judged the narrower
-change the head then makes; a gate between the two judged one or
-the other, or a change between them. The repository's own gate
-reads it as it reads any pass made early, so it stands only while
-main goes on moving nothing the gate judges by. On a main put back
-behind what landed, which nothing here refuses, the later gates
-judged less than the pass's first line says. And
+last gate did, which began after main moved; a gate between the two
+judged one or the other, or a change between them. Whether
+`test:host` is owed the last gate asks of both mains, so a landing
+that had the host load a module no longer, undone after, leaves no
+pass over a module no host case ran. What the head makes with a
+main that has moved the package beside it no gate judged past its
+own merge, and the gate says so: that is a merged run's to weigh,
+below, at each landing after that moves the package. The
+repository's own gate reads the pass as it reads any made early,
+so it stands only while main goes on moving nothing the gate judges
+by. A run that misses one of the four ends 1 and writes none, since
+no one main is what the head passed against; for a path both moved,
+and for a whole gate begun on a main that had moved the package
+past the head where main has since put it back, the repository's
+own gate would refuse the pass, and the head is made again on main.
+A head behind main as its gates began keeps its pass where main
+then moves the package further beside it: a merged run is weighed
+there, and the pass's main need only be one main holds. For a head cut on another, on a
+main put back behind what landed, which nothing here refuses, the
+later gates judged less than the pass's first line says. And
 off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass

@@ -604,6 +604,8 @@
         "machines:step",
         "machines:reboot",
         "machines:measured",
+        "machines:link-drops",
+        "machines:link-refused",
         "machines:processor",
         "machines:accelerators",
         "machines:system",

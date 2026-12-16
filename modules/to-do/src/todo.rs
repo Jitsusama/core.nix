@@ -93,6 +93,25 @@ impl ToDo {
         };
         judged(&self.done_when) || (!self.ready && judged(&self.ready_when))
     }
+
+    /// This to-do as this machine may judge it, `ours` saying whether a
+    /// signal of an item that names a machine is this machine's to hear
+    /// (far.rs's `judges`): one whose isn't waits on no signal here, since
+    /// a boot, a switch, a sign-in, a device or a file of this machine
+    /// says nothing of the machine it names. Such a to-do is in this
+    /// folder where a session here raised it for another machine, or
+    /// was carried here with what it had raised. The item is kept as its
+    /// owner wrote it, so what is shown still says what it waits on.
+    #[must_use]
+    pub fn judged_at(mut self, ours: impl Fn(&str) -> bool) -> Self {
+        let named = self.item.pointer("/where/machine").and_then(Value::as_str);
+        if named.is_some_and(|named| !named.is_empty() && !ours(named)) {
+            let heard = |knowing: &Knowing| !matches!(knowing, Knowing::Signal(_));
+            self.done_when = self.done_when.filter(heard);
+            self.ready_when = self.ready_when.filter(heard);
+        }
+        self
+    }
 }
 
 /// How `value` says a thing will be known, or none where it says nothing
@@ -305,6 +324,37 @@ mod tests {
             {"id":"d","doneWhen":{"check":"true"}}]}"#;
         let judged: Vec<bool> = in_file(file).iter().map(ToDo::judged).collect();
         assert_eq!(judged, [false, true, false, true]);
+    }
+
+    #[test]
+    fn a_signal_is_judged_only_on_the_machine_its_to_do_names() {
+        let file = r#"{"quest":"Q","items":[
+            {"id":"a","doneWhen":{"signal":"switch"},"where":{"machine":"skiff"}},
+            {"id":"b","doneWhen":{"by":"person"},"readyWhen":{"signal":"boot"},
+             "where":{"machine":"Desk"}},
+            {"id":"c","doneWhen":{"signal":"boot"},"where":{"window":"A window"}},
+            {"id":"d","doneWhen":{"check":"true"},"where":{"machine":"skiff"}},
+            {"id":"e","doneWhen":{"signal":"file:/run/x"},"where":{"machine":""}}]}"#;
+        let judged = |ours: fn(&str) -> bool| -> Vec<bool> {
+            let here = in_file(file).into_iter().map(|todo| todo.judged_at(ours));
+            here.map(|todo| todo.judged()).collect()
+        };
+        assert_eq!(
+            judged(|named| named == "Desk"),
+            [false, true, true, true, true],
+            "a signal of an item naming a machine that isn't this one's to hear was judged, \
+             or one naming this machine, no machine or a check was not"
+        );
+        assert_eq!(
+            judged(|_| false),
+            [false, false, true, true, true],
+            "a machine that hears for no name judged a signal of an item naming one"
+        );
+        let kept = in_file(file).remove(0).judged_at(|_| false);
+        assert_eq!(
+            kept.item["doneWhen"]["signal"], "switch",
+            "the item shown lost what its owner wrote of how it is known done"
+        );
     }
 
     #[test]
