@@ -163,13 +163,18 @@ gate_store_drops() {
 # gate_store_collects GATE: has git collect the store of what no commit
 # it names holds and nothing wrote in GATE_STORE_COLLECTED_AFTER_HOURS,
 # where that long has passed since it last did and no gate is between
-# naming a commit and holding it.
+# naming a commit and holding it. A store never collected counts from
+# when it was made, by the HEAD git wrote then and nothing writes
+# since: a new store holds only what its first fetch brought, packed
+# already, and packing a repository's whole history over again as
+# every first run ends would buy nothing.
 gate_store_collects() {
   local gate=$1 names young id said hours=$GATE_STORE_COLLECTED_AFTER_HOURS
-  if [[ -e $gate_store_collected ]]; then
-    said=$(find "$gate_store_collected" -mmin "+$((hours * 60))") || return 0
-    [[ -n $said ]] || return 0
+  if [[ ! -e $gate_store_collected ]]; then
+    touch -r "$gate_store/HEAD" "$gate_store_collected" 2> /dev/null || return 0
   fi
+  said=$(find "$gate_store_collected" -mmin "+$((hours * 60))") || return 0
+  [[ -n $said ]] || return 0
   names=$(gate_store_names) || return 0
   young=$(cd "$gate_named_in" &&
     find . -maxdepth 1 -type f -mmin "-$GATE_STORE_FETCHING_MINUTES") || return 0
