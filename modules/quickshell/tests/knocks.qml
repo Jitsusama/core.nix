@@ -4,8 +4,8 @@
 // the shell's own clocks, the two a desktop runs, and the rest at a time
 // the cases say (`time`, and `ahead` for the wall's clock), so a burst
 // is the cases' two seconds and never the builder's: it sounds where
-// nothing holds, the calls program unasked; held notices, his away mark, his locked screen and his keys an
-// hour still each hold it, as they hold the want bell, where held
+// nothing holds, the calls program unasked; held notices, his away
+// mark, his locked screen and his keys an hour still each hold it, as they hold the want bell, where held
 // notices alone did and it sounded at his desk with him away
 // (2026-12-12); the safe word knocks at a locked screen; a burst
 // knocks once, two at one moment too, and one
@@ -383,7 +383,7 @@ ShellRoot {
         const knock = root.knock;
         const alarm = root.alarm;
         const began = chimed(true, false);
-        Expect.same("a message whose read throws knocks, the calls program asked, and one "
+        Expect.same("a message whose read throws knocks as any does, and one "
             + "a moment behind it is inside the burst the message before both began",
             [began, on(root.failing, 1, true), chimed(true, false, 1)], [[knock], [knock], []]);
         Knocks.last = ({});
@@ -412,7 +412,7 @@ ShellRoot {
     function cases() {
         const knock = root.knock;
         const alarm = root.alarm;
-        Expect.same("a message to him knocks, unless the calls program says a call",
+        Expect.same("a message to him knocks where no call is heard here",
             chimed(true, false), [knock]);
         Expect.same("one at the very moment of it and one inside two seconds of it make no "
             + "sound, and one two seconds on from the first knocks again, those between "
@@ -434,8 +434,8 @@ ShellRoot {
         // (knocks-said.sh) tells it from one that waited on the sound's
         // burst and said nothing.
         Sessions.behindTheLock = true;
-        Expect.same("behind a message held at a locked screen, his safe word knocks, the "
-            + "calls program unasked, a burst of either makes one, and a message behind "
+        Expect.same("behind a message held at a locked screen, his safe word knocks, a "
+            + "burst of either makes one, and a message behind "
             + "that knock is held as any is",
             [chimed(true, false), chimed(true, false, 1), chimed(false, true, 1),
                 chimed(false, true, 1), chimed(true, false, 1998)],

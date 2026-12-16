@@ -12,12 +12,11 @@ pragma Singleton
 // Never while a call is heard on this machine (CallHeard.qml), which
 // holds it as it holds a card (Joel, 2026-12-15: "silence the bell in
 // calls for sure"). As the call ends one knock is made for all that came
-// in it and still lies unread: nothing told him of those, since the
-// notices daemon keeps a conversation to one knock while its letter
-// lies unread, and took the first, held, as sounded. The shell holds
-// the knock itself, where it asked the calls program as the sound
-// played and never knew whether one was made; so a call on another
-// machine holds none here.
+// in it and still lies unread: nothing told him of those, since a
+// knock held is never made later. The shell holds the knock itself,
+// where it asked the calls program as the sound played, never knew
+// whether one was made and so told the notices daemon of some that
+// program swallowed; so a call on another machine holds none here.
 //
 // It is held by what holds the want bell, read where the bell reads it
 // (Sessions.qml's sounds): held notices, his away mark, his locked screen
