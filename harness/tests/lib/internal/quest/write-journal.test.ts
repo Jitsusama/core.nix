@@ -76,6 +76,13 @@ describe("the journal of quest writes", () => {
 		expect(dirsSince(mark)).toEqual(["/q/QEST-B", "/q/QEST-C"]);
 	});
 
+	it("notes nothing for a folder whose path holds a line's end, which would read as other folders", () => {
+		noteQuestWrite(file, "/q/QEST-A");
+		const mark = journalNow(file);
+		noteQuestWrite(file, "/q/QEST-A/x\n/q/QEST-B\n/q/QEST-C");
+		expect(dirsSince(mark)).toEqual([]);
+	});
+
 	it("opens each fresh journal with a line of its own, which is no folder noted", () => {
 		noteQuestWrite(file, "/q/QEST-A");
 		const [first] = readFileSync(file, "utf8").split("\n");

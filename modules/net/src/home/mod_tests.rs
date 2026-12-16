@@ -1,6 +1,9 @@
 //! The tests of Home: which devices are in the house, the controls each is
 //! declared with and where they stand, the answers, and the views at every
 //! width, all over the golden record.
+//!
+//! Long because every device's place, its controls and its views share the
+//! golden house, and a split would only copy it into each part.
 
 use terminal_kit::Pen;
 use terminal_kit::failure::shell_word;
@@ -42,11 +45,14 @@ fn set(view: impl Fn(Room) -> String) -> Vec<(String, String)> {
 }
 
 /// Where the golden record's TV stands among the house's places, after
-/// its thermostat and its game console on the network.
-const TV_AT: usize = 2;
+/// its thermostat, its game console on the network and its printer.
+const TV_AT: usize = 3;
+
+/// Where the golden record's printer stands among the house's places.
+const PRINTER_AT: usize = 2;
 
 #[test]
-fn the_house_holds_its_thermostats_tvs_and_consoles_and_nothing_only_on_the_network() {
+fn the_house_holds_its_thermostats_tvs_consoles_and_printers_and_nothing_only_on_the_network() {
     let network = network();
     let house = places(&network);
     let kinds: Vec<(&str, Kind)> = house
@@ -58,9 +64,11 @@ fn the_house_holds_its_thermostats_tvs_and_consoles_and_nothing_only_on_the_netw
         vec![
             ("thermostat 1", Kind::Thermostat),
             ("game console 1", Kind::GameConsole),
+            ("Printer", Kind::Printer),
             ("Living Room", Kind::Television)
         ],
-        "the house isn't its thermostat, its console and its TV, in the record's order"
+        "the house isn't its thermostat, its console, its printer and its TV, in the record's \
+         order"
     );
     let gone: Vec<(&str, Kind)> = away(&network)
         .iter()
@@ -283,6 +291,14 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         (plain.as_str(), plain.as_str()),
         ("Café", "Café"),
         ("Łódź", "Łódź"),
+        ("Ångström", "Ångström"),
+        ("Øre ÿ", "Øre ÿ"),
+        ("Āra đ", "Āra đ"),
+        ("Ĵo", "Ĵo"),
+        ("Ŀ Ő Ŕ Ŧ ž", "Ŀ Ő Ŕ Ŧ ž"),
+        ("いま", "いま"),
+        ("コーヒー", "コーヒー"),
+        ("\u{3400}", "\u{3400}"),
         ("テレビ", "テレビ"),
         ("거실", "거실"),
         (wide.as_str(), wide.as_str()),
@@ -310,6 +326,28 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         ("\u{212a}itchen", TELEVISION),
         ("Joel\u{2019}s TV", TELEVISION),
         ("\u{132}ssel", TELEVISION),
+        ("Liv\u{131}ng", TELEVISION),
+        ("\u{138}itchen", TELEVISION),
+        ("\u{149}", TELEVISION),
+        ("\u{17f}oo", TELEVISION),
+        ("2\u{d7}4", TELEVISION),
+        ("\u{f7}", TELEVISION),
+        ("\u{ff34}\u{ff36}", TELEVISION),
+        ("Joe\u{13e}s TV", TELEVISION),
+        ("\u{13d}", TELEVISION),
+        ("\u{10f}", TELEVISION),
+        ("\u{110}en", TELEVISION),
+        ("S\u{153}ur", TELEVISION),
+        ("\u{152}", TELEVISION),
+        ("T\u{165}", TELEVISION),
+        ("か\u{3099}", TELEVISION),
+        ("EERO:2003", TELEVISION),
+        ("MODEM", TELEVISION),
+        ("10.0.0.90", TELEVISION),
+        ("10.0.0.250", TELEVISION),
+        ("FE80::99", TELEVISION),
+        ("mac:02:00:00:00:00:ee", TELEVISION),
+        ("02:00:00:00:00:EE", TELEVISION),
         (" Living Room", TELEVISION),
         ("Living Room ", TELEVISION),
         ("Cafe\u{301}", TELEVISION),
@@ -506,6 +544,76 @@ fn a_tvs_page_names_it_in_every_line_by_the_word_that_finds_it_again() {
             }
         }
     }
+}
+
+#[test]
+fn a_printer_says_what_its_doing_its_ink_and_pages_and_holds_no_control() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[PRINTER_AT];
+    assert_eq!(
+        (place.kind, place.answering, place.controls.len()),
+        (Kind::Printer, true, 0),
+        "the printer isn't a printer that answers with no control"
+    );
+    for (text, words) in
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+    {
+        for shown in [
+            "doing out of paper, saving power",
+            "colour ink 60% left, ok",
+            "black ink 50% left, ok",
+            "pages printed 1900",
+            "model OfficeJet 3830",
+            "its entry net devices Printer",
+        ] {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
+        assert!(
+            !words.contains("CONTROLS"),
+            "a printer showed controls: {text}"
+        );
+    }
+    let one = device_json(&network, place, device);
+    assert_eq!(
+        (&one["device"]["kind"], &one["device"]["figures"]),
+        (&json!("printer"), &json!(device.printer)),
+        "a printer's answer isn't a printer with its block in the record's shape"
+    );
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("Printer printer out of paper, saving power"),
+        "the printer's line doesn't say what it's doing: {wide}"
+    );
+}
+
+#[test]
+fn a_printer_says_a_low_cartridge_and_one_that_didnt_answer_says_so() {
+    let mut network = network();
+    let printer = network
+        .devices
+        .iter_mut()
+        .find_map(|device| device.printer.as_mut())
+        .expect("the record's printer");
+    printer.state = vec!["ready".to_owned()];
+    printer.ink[1].state = Some("very low".to_owned());
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("Printer printer ready, black ink low"),
+        "a low cartridge isn't said on the printer's line: {wide}"
+    );
+    for device in &mut network.devices {
+        device.printer = None;
+    }
+    let house = places(&network);
+    let (place, _) = &house[PRINTER_AT];
+    assert_eq!(
+        (place.kind, place.answering),
+        (Kind::Printer, false),
+        "a printer whose pages didn't answer this minute was said to answer"
+    );
 }
 
 #[test]

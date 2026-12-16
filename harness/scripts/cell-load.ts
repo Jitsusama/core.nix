@@ -38,6 +38,10 @@
  * a load says none, which is counted and said. So it is read for
  * yesterday while yesterday's cells still stand, and the logs are the
  * record.
+ *
+ * A daily measure holds the last whole day both ways as a section
+ * ({@link loadSection}), so the counts are read each day with no cell
+ * asking.
  */
 
 import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
@@ -55,6 +59,8 @@ import {
 	type HourLoad,
 	isSaidLoad,
 	type LoadMark,
+	MOST_RUNS_FOR_OTHERS_AN_HOUR,
+	MOST_UNASKED_AN_HOUR,
 	overBar,
 	type DayLoad as SaidDay,
 	unasked,
@@ -492,6 +498,65 @@ export function messagesOf(
 	read(join(folder, day));
 	read(folder);
 	return [...found.values()];
+}
+
+/** How many of a day's worst a measure's section lists. */
+const SECTION_WORST = 3;
+
+/**
+ * The last whole UTC day before `now` as the section a daily measure
+ * ends on: the four counts by this machine's logs, then by what the
+ * presences it holds say, so a day is read with no cell asking. A
+ * sessions folder that can't be listed is said in the logs' place, and
+ * the presences are read all the same.
+ */
+export async function loadSection(
+	now: number,
+	at: { readonly sessions: string; readonly mesh: string } = {
+		sessions: sessionsDir(),
+		mesh: stateDir("mesh-workflow"),
+	},
+): Promise<string> {
+	const until = Math.floor(now / DAY_MS) * DAY_MS;
+	const since = until - DAY_MS;
+	const day = new Date(since).toISOString().slice(0, "2026-12-16".length);
+	const talk = talkShare(messagesOf(join(at.mesh, "messages"), day));
+	let logs: string;
+	try {
+		const marks = await marksOf(
+			logsBetween(at.sessions, since, until),
+			since,
+			until,
+		);
+		logs = formatDay(
+			dayLoad(day, cellHours(marks, day), talk),
+			hostname(),
+			SECTION_WORST,
+		);
+	} catch (error) {
+		logs = `This machine's session logs could not be read: ${error instanceof Error ? error.message : String(error)}`;
+	}
+	const said = formatRealm(
+		day,
+		saidCells(presencesIn(join(at.mesh, "presence")), day),
+		talk,
+		hostname(),
+		SECTION_WORST,
+	);
+	return [
+		`## Cell Load, ${day}`,
+		"",
+		`What the mesh took of each cell's hours (\`scripts/cell-load.ts\`): a cell is over a bar past ${MOST_UNASKED_AN_HOUR} unasked messages, or ${MOST_RUNS_FOR_OTHERS_AN_HOUR} runs others started, in a clock hour.`,
+		"",
+		"```text",
+		logs.trimEnd(),
+		"",
+		said.trimEnd(),
+		"```",
+		"",
+		"Known wrong: a presence counts only from when its session took a harness that says a load, and a cell that ended is in the logs alone, on the machine it ran on.",
+		"",
+	].join("\n");
 }
 
 /** What was asked, or why it can't be answered. */

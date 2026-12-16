@@ -183,7 +183,8 @@ esac
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
 /// leaving `builds-met` once one is, and fails if none comes within ten
-/// seconds. Once a test writes `collected`, a build removes each file
+/// seconds. Once a test writes `build-holds`, a build it has recorded
+/// waits for `let-build-go`. Once a test writes `collected`, a build removes each file
 /// it lists, as a store that collects beside a build does. Once a test
 /// writes `clean-once-built`, a build leaves the tree its commit, and
 /// that commit on origin, as a tree committed and pushed under a run. A build
@@ -231,6 +232,10 @@ case " $* " in
   *" --option pure-eval true --option accept-flake-config false"*) ;;
   *) echo "not kept pure, or a flake's config taken: $*" >&2; exit 1 ;;
 esac
+awaited() {
+  tries=0
+  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
 case "$1" in
   store) echo "$STAND_IN/copy"; exit 0 ;;
   build)
@@ -246,6 +251,7 @@ case "$1" in
     fi
     echo "$@" | sed 's/ --option pure-eval true --option accept-flake-config false//' \
       >> "$STAND_IN/built"
+    [ ! -e "$STAND_IN/build-holds" ] || awaited let-build-go
     if [ -e "$STAND_IN/collected" ]; then
       while read -r gone; do rm -f "$gone"; done < "$STAND_IN/collected"
     fi
@@ -349,10 +355,6 @@ case "$3" in
   *'?rev='*|path:*) side=base ;;
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
-awaited() {
-  tries=0
-  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
-}
 case "$5" in
   builtins.attrNames)
     if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then

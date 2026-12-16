@@ -181,10 +181,12 @@ fail() {
 # on serde's own line or one an attribute is wrapped onto, are the
 # two its lists here stand under, each whole. That fails an edit to
 # either line that renames nothing, which is said apart from a switch
-# no longer written, with the lines it found.
+# no longer written, with the lines it found. A comment's line tells
+# serde nothing, so one that says either word is passed over.
 allowed='#\[serde\((tag = "step", rename_all = "kebab-case", deny_unknown_fields|'
 allowed+='rename_all = "kebab-case")\)\]'
-renames=$(grep -nE 'rename|alias' "${lines}" | grep -vE "^[0-9]+:(${allowed})\$") || true
+renames=$(grep -nE 'rename|alias' "${lines}" |
+  grep -vE "^[0-9]+:((${allowed})| *//.*)\$") || true
 if ! grep -qF '#[serde(tag = "step", rename_all = "kebab-case"' "${lines}" ||
   ! grep -qE '^ +Switching \{ commit: String \},$' "${lines}"; then
   fail "${lines} no longer writes a switch as {\"step\":\"switching\",\"commit\":...}"
@@ -291,12 +293,15 @@ put_off_ago() {
   echo "$1 $2 $((EPOCHSECONDS - ${3:-0}))" >"${state}/put-off"
 }
 # Holds the seconds a put-off has counted to these and at most a
-# minute more, which is a look's own time.
+# minute more, which is a look's own time, or to these alone where the
+# case says no more may be counted: one whose last refusal lies
+# further back than a sixth of the pace counts that sixth whatever the
+# look took.
 put_off_for() {
-  local case=$1 want=$2 counted last
+  local case=$1 want=$2 over=${3:-60} counted last
   read -r _ counted last <"${state}/put-off" || true
   [[ ${counted:-} =~ ^[0-9]+$ ]] && [ "${counted}" -ge "${want}" ] &&
-    [ "${counted}" -lt $((want + 60)) ] ||
+    [ "${counted}" -lt $((want + over)) ] ||
     fail "${case}: its put-off counted ${counted:-nothing}, wanted ${want}"
   [[ ${last:-} =~ ^[0-9]+$ ]] && [ $((EPOCHSECONDS - last)) -lt 600 ] ||
     fail "${case}: when it was last refused wasn't kept: ${last:-nothing}"
@@ -339,6 +344,13 @@ recorded "its end is recorded as passed" \
   "\"rc\":0,\"minutes\":0,\"passed\":true,${had},\"failed\":[]}" 1
 recorded "its ask is recorded" \
   "\"sha\":\"${one}\",\"input\":\"node-core\"}" 1
+recorded "no read of the node is kept where no command reads it" "\"step\":\"read\"" 0
+# The ask may take as long as a system's build, so the look says it
+# asks before it does: a log that ends on that line is a look still
+# asking.
+asking="asking update-to-main for node-core at ${one}; this look ends once it has answered"
+[[ $(<"${world}/said") == *"${asking}"*"asked for node-core at ${one}"* ]] ||
+  fail "the look didn't say it asks before it asked: $(<"${world}/said")"
 [ ! -L "${lock}" ] || fail "a build that ended left its lock"
 [ ! -e "${state}/building" ] || fail "the lock was made among what it keeps"
 [ -s "${state}/logs/${one}.1.log" ] || [ -e "${state}/logs/${one}.1.log" ] ||
@@ -654,8 +666,8 @@ look "a green set back behind what passed" 0 \
 set_back="the green, ${two}, is behind ${one}, which passed here and whose ask hadn't gone"
 set_back+=" through: the ref was taken back or set out of order, so that pass is given up and"
 set_back+=" asked for no more, and the green is weighed here as any other"
-[[ $(<"${world}/told") == *"${set_back}" ]] ||
-  fail "a pass given up wasn't told: $(<"${world}/told")"
+[[ $(<"${world}/told") == "${set_back}" ]] ||
+  fail "a pass given up wasn't told in these words alone: $(<"${world}/told")"
 rm "${world}/told"
 look "and the green it was set back to" 0 "builds again once in 21600 s" "${bin}/tell"
 [ ! -e "${world}/told" ] || fail "a pass given up was told twice"
@@ -767,7 +779,7 @@ for rounds in "5 1" "7 2" "12 2"; do
   pace_is=${rounds% *}
   look "refused at a pace of ${rounds% *} s" 0 \
     "${rounds#* } s of the ${rounds% *} that give it up" "${bin}/tell"
-  put_off_for "a refusal at a pace of ${rounds% *} s" "${rounds#* }"
+  put_off_for "a refusal at a pace of ${rounds% *} s" "${rounds#* }" 1
 done
 # Nor is one whose counts can't be read, either of them, taken as put
 # off since 1970, nor one with a time where its count is, as an
@@ -896,6 +908,85 @@ look "then a switch that failed" 0 \
 recorded "is kept as begun" "\"input\":\"node-core\",\"rc\":1,\"switch_began\":true}" 1
 [[ $(<"${world}/told") == *"the last of them: ${went_back}" ]] ||
   fail "a switch that failed twice wasn't told with its why: $(<"${world}/told")"
+
+# A person takes an ask that failed twice back as one given up, by
+# removing what was kept of it: the commit is asked for again with its
+# count at nothing, so a failure after it is a first, and its words
+# are kept over the first ask's.
+fresh "${one}"
+echo 1 >"${world}/asks"
+look "an ask that failed, to be taken back" 0 "and is asked once more" "${bin}/tell"
+look "and failed twice" 0 "at its second ask for node-core at ${one}" "${bin}/tell"
+rm "${state}/refused" "${world}/told"
+look "a failing twice taken back" 0 \
+  "update-to-main ended 1 asked for node-core at what passed here, and is asked once more" \
+  "${bin}/tell"
+calls "is asked for a third time" "update-to-main ask" 3
+[ ! -e "${world}/told" ] || fail "a failure after a failing twice taken back was told as a second"
+read -r _ counted _ <"${state}/refused" || true
+holds "its count starts at nothing" "${counted:-none}" 1
+
+# An ask that went through started the node again, and what is told
+# goes through that node: so where a command follows a word of two
+# dashes past the telling's, it reads whether the node answers, and
+# what it found is kept in the record beside the ask.
+stand_in answers "
+echo read >>${world}/reads
+[ \"\$(wc -l <${world}/reads)\" -ge \"\$(cat ${world}/answers-at)\" ] || {
+  echo 'no node answers' >&2
+  exit 4
+}"
+fresh "${one}"
+rm -f "${world}/reads"
+echo 1 >"${world}/answers-at"
+look "a node that answers after its move" 0 "the node answers after its move to ${one}" \
+  "${bin}/tell" -- "${bin}/answers" --realm work machines
+calls "the node is read once, with the words given" "answers --realm work machines" 1
+limits "the read is given a minute" "60 ${bin}/answers --realm" 1
+recorded "the read is kept beside the ask" \
+  "\"sha\":\"${one}\",\"answers\":true,\"rc\":0,\"reads\":1}" 1
+[ ! -e "${world}/told" ] || fail "a node that answers was told: $(<"${world}/told")"
+# A node the switch started takes some seconds to answer, so it is
+# read again, ten seconds apart.
+fresh "${one}"
+rm -f "${world}/reads"
+echo 3 >"${world}/answers-at"
+look "a node that answers at the third read" 0 "the node answers after its move to ${one}" \
+  "${bin}/tell" -- "${bin}/answers"
+calls "it waited ten seconds twice" "sleep 10" 2
+recorded "the read says how many it took" "\"answers\":true,\"rc\":0,\"reads\":3}" 1
+[ ! -e "${world}/told" ] || fail "a node that answers late was told: $(<"${world}/told")"
+# One that doesn't answer for a minute is kept as one that doesn't,
+# said and told; the ask went through all the same, so the commit is
+# asked for no more.
+fresh "${one}"
+rm -f "${world}/reads"
+echo 99 >"${world}/answers-at"
+silent="the node doesn't answer after its move to ${one}: the command that reads it ended 4"
+silent+=" at the last of 7 reads, 10 s apart; its words are kept in"
+silent+=" ${state}/logs/${one}.read.log"
+look "a node that doesn't answer" 0 "${silent}" "${bin}/tell" -- "${bin}/answers"
+calls "it waited ten seconds six times" "sleep 10" 6
+recorded "is kept as one that doesn't" \
+  "\"sha\":\"${one}\",\"answers\":false,\"rc\":4,\"reads\":7}" 1
+[[ $(<"${world}/told") == "${silent}" ]] ||
+  fail "a node that doesn't answer wasn't told: $(<"${world}/told")"
+grep -qxF "no node answers" "${state}/logs/${one}.read.log" 2>/dev/null ||
+  fail "what the last read said wasn't kept with the commit's words"
+look "and its commit" 0 "" "${bin}/tell" -- "${bin}/answers"
+calls "is asked for no more" "update-to-main ask" 1
+# The read needs no telling before it, and an ask that didn't go
+# through moved no node, so none is read.
+fresh "${one}"
+rm -f "${world}/reads"
+look "a read with nobody to tell" 0 "the node doesn't answer after its move to ${one}" \
+  -- "${bin}/answers"
+[ ! -e "${world}/told" ] || fail "a telling was made of the read's own words"
+fresh "${one}"
+echo 77 >"${world}/asks"
+look "an ask refused, with a read given" 0 "update-to-main ended 77 ${no_switch}" \
+  "${bin}/tell" -- "${bin}/answers"
+calls "reads no node" "answers" 0
 
 # A green behind the commit it asked for is the ref set back.
 fresh "${one}"
