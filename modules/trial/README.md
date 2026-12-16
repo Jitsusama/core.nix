@@ -68,8 +68,14 @@ what an arm holds before the person's line, its `ask` that line. Items of one
 `scenario` are tabled together, and a `rung` names one of several asks of the
 same context. `[real]` names a piece really written at the time, with its
 maker, which is read beside the arms' as the arm `real`. An item is private
-unless it says `private = false`; nothing acts on that yet, and it marks what
-a step that copies results out must leave behind.
+unless it says `private = false`: `trial publish` copies out the `item.toml`
+only of an item that says so.
+
+`trial.toml` may say two things of its report. `[good_enough]` names a
+`measure` and the least a piece's figure by it has to be, `at_least`: a
+panel's overall mark, a quiz's share of its key answered right from 0 to 1,
+or tests' 1 for an item solved. `public` lists files of the trial's that hold
+nothing private, which publishing copies out with the report.
 
 ## The Measures
 
@@ -140,6 +146,8 @@ records/readings/<measure>/<item>/<arm>.<repeat>.json                    trial.t
 records/runs/<item>/<arm>/<repeat>.<when>.events.jsonl      a session's events, each try's
 records/set-aside/<the same path>.<when>.json               a failed call, with why
 records/declared.json                                       trial.declared/1
+records/person/<measure>/set.json                           trial.person-set/1
+records/person/<measure>/picks.json                         trial.person-picks/1
 ```
 
 Every record of a call holds its `usage` (`input`, `output`, `cache_read`,
@@ -260,6 +268,45 @@ why it is thin. The readers' table says how often each put the first piece
 shown first, flipped, and put its own maker's piece first against how often
 the others did. `--format markdown` quotes; `--json` gives each row as facts
 under `trial.report/1`.
+
+Where the trial says what is good enough, a table says how many of each arm's
+pieces met it and what one that did costs, the pieces that didn't counted in.
+One row for each scenario and group then says which arm leads on the primary
+measure, which is next, how their pair went by items, whether that is settled
+and why not, and the cheapest arm for a good-enough piece.
+
+## The Person
+
+A panel of models stands in for a reader, and is trusted as far as it agrees
+with them. `trial export DIR --into OUT` draws a blind set of pairs, 24 unless
+`--pairs` says, and lays it in `OUT`: a page for each pair with the person's
+line and the two pieces under A and B, the same as `set.json`, and a
+`picks.json` to fill in. Half the pairs are drawn evenly from every pair of
+pieces that stands; the rest from the pairs the model readers split on or
+flipped over. Which arm is under which letter is kept in
+`records/person/<measure>/set.json` and nowhere in `OUT`, and a set once drawn
+is the one kept.
+
+`trial pick DIR` asks for each pair at the terminal, `a`, `b`, `=` for neither
+or `q` to stop for now; `trial pick DIR --from FILE` reads picks filled in by
+hand, each pair's number against `A`, `B` or `=`. The report then says, for
+each model reader, on how many pairs it chose as the person did, the chance a
+coin does as well, how many agreements would clear a coin, how often it
+flipped, and the same count over the evenly drawn pairs alone, which is the
+one that says how often it agrees overall. A second table says how often the
+person picked each arm's piece. A pick is counted only while both its pieces
+stand as they were shown.
+
+## Publishing
+
+`trial publish DIR --into OUT` lays in `OUT` the report as text, Markdown and
+JSON, `trial.toml`, the arms, the `item.toml` of each item that isn't private
+and the files under `public`. Contexts, texts, pieces, records and the models
+file stay behind. Before anything is laid, every line of the trial's named
+files and pieces that is a sentence, forty characters and five words or more,
+is looked for in what would be published, and one found refuses it all. That
+is a check, not a proof: a sentence reworded passes it. `--dry-run` says what
+would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
 [skill]: SKILL.md

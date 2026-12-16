@@ -373,7 +373,7 @@ def the_command_answers_help_and_refuses_a_wrong_word(program: str, here: Path) 
     refused = trial(program, "--json")
     assert (refused.returncode, refused.stdout) == (USAGE, ""), refused
     assert json.loads(refused.stderr)["schema"] == "error/1", refused
-    for word in ("new", "check", "run", "status", "report"):
+    for word in ("new", "check", "run", "status", "report", "export", "pick", "publish"):
         helped = trial(program, word, "--help")
         assert helped.returncode == 0, helped
         assert helped.stdout.startswith(f"Usage:  trial {word}"), helped
@@ -1101,6 +1101,122 @@ def a_run_told_to_stop_ends_its_sessions(program: str, here: Path) -> None:
         raise AssertionError(said)
 
 
+def the_person_picks_blind_and_each_reader_is_held_to_them(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        assert trial(program, "pick", str(folder), "--from", "x").returncode == NOT_FOUND
+        assert trial(program, "run", str(folder)).returncode == 0
+    out = here / "set"
+    exported = trial(program, "export", str(folder), "--into", str(out), "--pairs", "2")
+    assert exported.returncode == 0, exported
+    # What is laid out names no arm: which one is under which letter stays in the records.
+    shown = "".join(path.read_text() for path in sorted(out.iterdir()))
+    assert [arm for arm in ("alder-high", "birch-high") if arm in shown] == [], shown
+    kept = held_in(folder / "records" / "person" / "read-cold" / "set.json")
+    pairs = kept["pairs"]
+    assert isinstance(pairs, list), kept
+    # Dogwood flips on both items, so both pairs are split ones: one is drawn evenly, one not.
+    assert sorted(pair["drawn"] for pair in pairs) == ["evenly", "split"], kept
+    # The person picks alder's piece in the first pair and birch's in the second.
+    picks = {
+        str(pair["number"]): next(
+            side
+            for side, arm in pair["sides"].items()
+            if arm == ("alder-high" if pair["number"] == 1 else "birch-high")
+        )
+        for pair in pairs
+    }
+    (out / "picks.json").write_text(json.dumps({**picks, "7": "A"}))
+    stray = trial(program, "pick", str(folder), "--from", str(out / "picks.json"))
+    assert stray.returncode == BAD_INPUT, stray
+    (out / "picks.json").write_text(json.dumps(picks))
+    picked = answered(program, "pick", str(folder), "--from", str(out / "picks.json"))
+    assert (picked["picked"], picked["of"]) == (2, 2), picked
+    assert trial(program, "pick", str(folder)).returncode == USAGE, "no terminal to ask at"
+    report = answered(program, "report", str(folder))
+    readers = rows(table(report, "read-cold", "the person's picks"), "reader")
+    # Cedar put alder first both ways round on both items, so it chose as the person did on
+    # one pick of the two; dogwood's verdict flipped on both, which agrees with nobody.
+    assert (readers["cedar"]["agreed"], readers["cedar"]["flipped"]) == ("1 of 2", 0), readers
+    assert (readers["dogwood"]["agreed"], readers["dogwood"]["flipped"]) == ("0 of 0", 2), readers
+    evenly = next(pair["number"] for pair in pairs if pair["drawn"] == "evenly")
+    assert readers["cedar"]["evenly"] == ("1 of 1" if evenly == 1 else "0 of 1"), readers
+    assert readers["cedar"]["clears"] == "more pairs", readers
+    chose = rows(table(report, "read-cold", "the person's choice"), "arm")
+    assert (chose["alder-high"]["picked"], chose["birch-high"]["picked"]) == ("1 of 2",) * 2, chose
+    # A piece made again is another piece: a pick between the old two is no longer counted.
+    piece = folder / "records" / "pieces" / str(pairs[0]["item"]) / "alder-high" / "1.json"
+    piece.write_text(json.dumps({**held_in(piece), "text": "Another reply altogether."}))
+    report = answered(program, "report", str(folder))
+    counted = table(report, "read-cold", "the person's picks")
+    assert counted["rests_on"] == "1 picks on 1 items, of 2 declared", counted
+
+
+def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        # The laid trial says 7 overall by its panel will do; counts judge no piece.
+        changed(folder / "trial.toml", 'measure = "read-cold"', 'measure = "counts"')
+        unsound = trial(program, "check", str(folder))
+        assert unsound.returncode == BAD_INPUT, unsound
+        assert "[good_enough] names counts" in unsound.stdout, unsound
+        changed(folder / "trial.toml", 'measure = "counts"', 'measure = "read-cold"')
+        assert trial(program, "run", str(folder)).returncode == 0
+    report = answered(program, "report", str(folder))
+    good = rows(table(report, "read-cold", "good enough"), "arm")
+    # The readers mark alder's pieces 8 overall and birch's 5, and 7 is what will do.
+    assert (good["alder-high"]["good"], good["birch-high"]["good"]) == ("2 of 2", "0 of 2"), good
+    assert [good["alder-high"]["usd_a_good"], good["birch-high"]["usd_a_good"]] == [CALL, None]
+    led = table(report, "read-cold", "best in each scenario")["rows"]
+    assert isinstance(led, list), led
+    assert (led[0]["leads"], led[0]["next"], led[0]["sure"]) == (
+        "alder-high",
+        "birch-high",
+        "2 items to 0, p 0.500",
+    ), led
+    # Two items settle nothing, and the row says why beside who leads.
+    assert (led[0]["settled"], led[0]["cheapest"]) == ("no", "alder-high"), led
+    assert "under 12 items" in led[0]["because"], led
+
+
+def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path) -> None:
+    with Models() as models:
+        folder = laid(program, here, models)
+        assert trial(program, "run", str(folder)).returncode == 0
+    assert trial(program, "publish", str(folder)).returncode == USAGE, "it has to say where"
+    out = here / "out"
+    dry = answered(program, "publish", str(folder), "--into", str(out), "--dry-run")
+    assert (dry["dry_run"], out.exists()) == (True, False), dry
+    said = answered(program, "publish", str(folder), "--into", str(out))
+    # The report three ways and the declaration; the laid items say they aren't private.
+    assert said["files"] == [
+        "arms/alder-high.toml",
+        "arms/birch-high.toml",
+        "items/first/item.toml",
+        "items/second/item.toml",
+        "report.json",
+        "report.md",
+        "report.txt",
+        "trial.toml",
+    ], said
+    assert sorted(str(p.relative_to(out)) for p in out.rglob("*") if p.is_file()) == said["files"]
+    assert json.loads((out / "report.json").read_text())["schema"] == "trial.report/1"
+    # A line of an item's context that reached the question, and so the report, stops it all.
+    line = "The copy to the second disk ran out of room on both nights."
+    with (folder / "items" / "first" / "context.txt").open("a") as context:
+        context.write(f"\n{line}\n")
+    changed(folder / "trial.toml", 'question = "', f'question = "{line} ')
+    again = here / "again"
+    refused = trial(program, "publish", str(folder), "--into", str(again))
+    assert (refused.returncode, again.exists()) == (1, False), refused
+    assert "report.txt holds a line of items/first/context.txt" in refused.stderr, refused
+    # A file the trial says holds nothing private goes out with the rest.
+    changed(folder / "trial.toml", f"{line} ", "")
+    changed(folder / "trial.toml", "public = []", 'public = ["texts/standard.txt"]')
+    said = answered(program, "publish", str(folder), "--into", str(again))
+    assert "texts/standard.txt" in str(said["files"]), said
+
+
 def main() -> None:
     """Run each case in a folder of its own."""
     cases = [
@@ -1125,6 +1241,9 @@ def main() -> None:
         heavy_work_is_left_unmade_while_the_machine_is_loaded,
         a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept,
         a_run_told_to_stop_ends_its_sessions,
+        the_person_picks_blind_and_each_reader_is_held_to_them,
+        a_report_says_what_good_enough_costs_and_who_leads,
+        publishing_lays_no_piece_and_refuses_a_private_line,
     ]
     program = str(Path(sys.argv[1]).resolve())
     for case in cases:

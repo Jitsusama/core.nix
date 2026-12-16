@@ -160,7 +160,7 @@ class Where:
         )
 
 
-def _pieces(
+def pieces(
     trial: Trial, where: Where, arm: str, *, worded: bool = True
 ) -> list[tuple[str, dict[str, object]]]:
     """Give an arm's pieces of a cell's items as made: each item's name and the piece's record.
@@ -196,7 +196,7 @@ def counts(trial: Trial, where: Where, measure: Measure) -> Drawn:
     total = 0
     read: set[str] = set()
     for arm in where.arms:
-        found = _pieces(trial, where, arm)
+        found = pieces(trial, where, arm)
         made = [held for _, held in found]
         read |= {item for item, _ in found}
         total += len(made)
@@ -220,7 +220,7 @@ def counts(trial: Trial, where: Where, measure: Measure) -> Drawn:
     return drawn
 
 
-def _alone(trial: Trial, where: Where, measure: Measure, arm: str) -> list[dict[str, object]]:
+def alone(trial: Trial, where: Where, measure: Measure, arm: str) -> list[dict[str, object]]:
     """Give the readings a quiz or a truth measure made of an arm's pieces, each read alone."""
     found = []
     for item in where.items:
@@ -263,7 +263,7 @@ def quiz(trial: Trial, where: Where, measure: Measure) -> Drawn:
         grades: list[str] = []
         by_item: dict[str, list[float]] = {}
         words = 0
-        for held in _alone(trial, where, measure, arm):
+        for held in alone(trial, where, measure, arm):
             said = [str(grade) for grade in records.list_in(held, "grades")]
             grades.extend(said)
             item = records.text_in(held, "item")
@@ -306,7 +306,7 @@ def truth(trial: Trial, where: Where, measure: Measure) -> Drawn:
     total = 0
     read: set[str] = set()
     for arm in _arms_read(trial, where):
-        found = _alone(trial, where, measure, arm)
+        found = alone(trial, where, measure, arm)
         total += len(found)
         read |= {records.text_in(held, "item") for held in found}
         if not found:
@@ -419,7 +419,7 @@ def runs(trial: Trial, where: Where, measure: Measure) -> Drawn:
     for arm in where.arms:
         if not trial.arms[arm].session:
             continue
-        found = _pieces(trial, where, arm, worded=False)
+        found = pieces(trial, where, arm, worded=False)
         made = [held for _, held in found]
         read |= {item for item, _ in found}
         total += len(made)
@@ -474,7 +474,7 @@ def tests(trial: Trial, where: Where, measure: Measure) -> Drawn:
         if not trial.arms[arm].session:
             continue
         scored: list[tuple[str, dict[str, object], float]] = []
-        for item, piece in _pieces(trial, where, arm, worded=False):
+        for item, piece in pieces(trial, where, arm, worded=False):
             repeat = int(records.number_in(piece, "repeat") or 1)
             path = records.tests(trial.records, measure.name, item, (arm, repeat))
             held = records.read(path) if path in where.sound else None
