@@ -57,8 +57,7 @@ pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
-/// runs in, while it is still the one that connected
-/// ([`own::asker_hold`]),
+/// runs in, while it is still the one that connected ([`own::asker_hold`]),
 /// as a bare `pi` in the strict fence on this machine, or the agent
 /// fence where it is a room and the hold is one the node says is
 /// looser than strict ([`fenced_as`]), through the
@@ -79,11 +78,12 @@ use within::{asks_none, folder_within};
 /// present there, or refused naming it, ended by nothing
 /// ([`beside::present`]). One that names the machine that made this
 /// one is asked of it so too, strict and with no repository ([`maker`]).
+/// With the lane it says the fence it declared for the lane's start.
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: &Sprouting,
-) -> Result<Started, String> {
+) -> Result<(Started, crate::placement::FenceKind), String> {
     let taken_up = tokio::time::Instant::now();
     // Held to what a sprout may say before its asker's hold is read.
     let (words, from, quest) = early::judged(asked, &shared.realm)?;
@@ -157,21 +157,23 @@ pub(super) async fn sprout<S: Store>(
         unfenced: None,
         sprouted_from: Some(hold.clone()),
     }));
-    match node.started(start, 0).await {
+    let began = match node.started(start, 0).await {
         Ok(Response::Started(started)) => {
             said_of(&session.address, &hold, &asked.tolerates, Ok(&started));
             if started.machine == shared.machine {
                 keep_off_thread(&shared.runs.journal, &started.held, &hold).await;
-                return Ok(below::present(shared, &session.address, *started, taken_up).await);
+                Ok(below::present(shared, &session.address, *started, taken_up).await)
+            } else {
+                beside::present(shared, &session.address, *started).await
             }
-            beside::present(shared, &session.address, *started).await
         }
         Ok(_) => Err("its start answered with no session".to_owned()),
         Err(why) => {
             said_of(&session.address, &hold, &asked.tolerates, Err(&why));
             Err(why)
         }
-    }
+    };
+    began.map(|lane| (lane, fence))
 }
 
 /// Answers the sprout `asked` on the connection it was asked on:
@@ -184,7 +186,7 @@ pub(super) async fn tell<S: Store>(
 ) {
     let reply = sprout(shared, client, asked)
         .await
-        .map(|started| super::Said::Sprouted(started.into()));
+        .map(|began| super::Said::Sprouted(began.into()));
     // An asker that hung up hears nothing.
     let _ = super::super::write(&mut writing, &reply).await;
 }
