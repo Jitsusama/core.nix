@@ -597,7 +597,7 @@ fn weigh<'a>(
 
 /// How many of `cores` work may take: the share of its own cores
 /// that a machine may spend.
-fn may_fill(cores: u32) -> f64 {
+pub(super) fn may_fill(cores: u32) -> f64 {
     ROOM_PROCESSOR * f64::from(cores)
 }
 
