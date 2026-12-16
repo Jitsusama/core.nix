@@ -29,7 +29,7 @@ pub use arrange::Arrange;
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
-pub use asked::{Asked, Asker, Behind};
+pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod business;
@@ -1122,25 +1122,25 @@ pub struct Start {
     /// The cell the book of the machine it left names the starter of
     /// the session this start carries in, where it is a carry's
     /// arrival: `{"cell": ADDRESS}`, as the node that carries the
-    /// session read its own book of starts of the hold the session
-    /// left, which of a session a carry brought to it is the word it
-    /// kept of the node before. Never the asker's word: a node drops
-    /// whatever a client or a worker's session hands it here and
-    /// says its own, or none, and a node it is relayed to keeps it
-    /// only of a carry's arrival from the machine that relayed it,
-    /// asked by the end holding its claim on that machine over a
-    /// link whose key proved that one, or where its own carry of
-    /// that session there kept the same cell. One left out says
-    /// nothing, as
-    /// a node from before it says nothing, and anything but a cell
-    /// that could be an address is read as none, costing the start
-    /// this word alone.
+    /// session read its own book of the hold the session left, which
+    /// of a session carried to it is the word it kept of the node
+    /// before. Never the asker's word: a node drops whatever a client
+    /// or a worker's session hands it here and says its own, or none,
+    /// and a node it is relayed to keeps it only of a carry's arrival
+    /// from the machine that relayed it, asked by the end holding its
+    /// claim on that machine over a link whose key proved that one, or
+    /// where its own carry of that session there kept the same cell.
+    /// One left out says nothing, and anything but a cell that could
+    /// be an address is read as none, costing the start this word alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "Maker::a_cell_or_none"
     )]
     pub starter: Option<Maker>,
+    /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
+    #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
+    pub arrival_kept: ArrivalKept,
     /// Asked of the node that keeps the session, not of the machine
     /// it starts on: that nobody attends the session this starts, so
     /// whatever it would put to the person it holds back. The node

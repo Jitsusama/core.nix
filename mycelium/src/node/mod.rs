@@ -20183,6 +20183,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            arrival_kept: false.into(),
             unattended: self.runs_unattended(source).into(),
             behind: false.into(),
         };
@@ -20808,6 +20809,7 @@ impl<S: Store> Shared<S> {
         // name, which keeps no line of its own, reads no carry to
         // name a starter and says nothing of one it missed.
         let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
+        let arrival_kept = self.arrival_kept_said(by, &mut asked, relayed);
         // Apart from this future, which every start's holds.
         asked.none_joined = Box::pin(self.none_joined_carried(&asked, relayed)).await;
         if relayed.is_none() {
@@ -20829,6 +20831,7 @@ impl<S: Store> Shared<S> {
             left_started_by,
             left_with_no_starter: unstarted,
             arrival_matched_no_carry: unmatched,
+            arrival: arrival_kept,
             once,
             again: again.is_some(),
             relayed_from: relayed.map(|(from, _)| from.to_owned()),
@@ -21850,24 +21853,21 @@ impl<S: Store> Shared<S> {
 
     /// The starter `asked`, relayed from `from` and taken as the
     /// person's, says its session left with, taken off it and kept
-    /// as [`Self::starter_relayed`] keeps one: of a relay a link's
-    /// key `proven` proved, asked by the end holding this node's
-    /// claim on `from`, as an agent's relay is held to
-    /// ([`Self::relayed_as_an_agents`]). The claim is read only
-    /// where the start says a starter. One said with no such proof
+    /// as [`Self::starter_relayed`] keeps one, by the proof of a
+    /// relay so taken ([`Self::persons_relay_ends`]). The claim is
+    /// read only where the start says a starter. One said with no
+    /// such proof
     /// is kept where this node's own carry of that session says the
     /// same ([`Self::left_here_as_said`]).
     async fn persons_relay_left_with(
         &self,
-        (from, proven): (&str, bool),
+        relay: (&str, bool),
         claims: &[String],
         asked: &mut Start,
     ) -> Option<String> {
         let said = asked.starter.take()?;
-        let (client, began) = (self.client, self.client_started);
-        let speaks =
-            link_end::no_links_end_because(client, began, claims, &self.processes).is_none();
-        if proven && speaks && self.relays_as_end_of(from, claims).await {
+        let from = relay.0;
+        if self.persons_relay_ends(relay, claims).await {
             return Self::starter_relayed((from, true), Some(said), asked);
         }
         self.left_here_as_said(from, &said, asked)
@@ -23297,6 +23297,9 @@ impl<S: Store> Shared<S> {
         let left_started_by = self
             .persons_relay_left_with(relay, &claims, &mut asked)
             .await;
+        let arrival_kept = self
+            .persons_relay_arrival_kept(relay, &claims, &mut asked)
+            .await;
         let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
         asked.none_joined = Box::pin(none_joined).await.into();
         // Booked as relayed from `from` only where its end says it proven,
@@ -23317,6 +23320,7 @@ impl<S: Store> Shared<S> {
                 asked: said_asked
                     .filter(|_| taken == Taken::ItsMakers && self.keeps_who_asked(from, &claims)),
                 left_started_by,
+                arrival: arrival_kept,
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
@@ -27352,6 +27356,7 @@ mod tests {
             made_by: None,
             asked: None,
             starter: None,
+            arrival_kept: false.into(),
             unattended: crate::wire::Unattended::Unsaid,
         }
     }
