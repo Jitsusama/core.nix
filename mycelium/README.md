@@ -300,6 +300,8 @@ The harness mesh's messages and presence, carried between machines:
   count whole beside the cores taken wherever `one_fewer` is
   weighed, and toward `one_more` only once the longest has waited
   900 seconds: a burst the next pass places asks for no machine.
+  Nor do they where the lists said are short of no machine, however
+  long a run has waited: it waits on what a machine more won't give.
   `cores_taken` stays what the machines weighed carry. No
   `one_fewer` is said while the longest has waited 900 seconds or
   more, or while a machine said it more than 600 seconds from now,
