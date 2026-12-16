@@ -1120,9 +1120,11 @@ LED = (
     "Eleven of the March receipts name two trips, and the totals are filed by trip.\n\n"
     f"{ASKED}\n\nI stopped at the first of them, so the other 140 wait."
 )
+# What follows the second answer is more than a row says after a name, so it's said at its side.
+BOTH = "it counts in both totals, so the month's spend reads double until the split is mended"
 TRIPS = [
     {"value": "first", "label": "The First Trip", "description": "it counts in that trip alone"},
-    {"value": "both", "label": "Both Trips", "description": "it counts in both totals"},
+    {"value": "both", "label": "Both Trips", "description": BOTH},
 ]
 
 
@@ -1177,15 +1179,29 @@ def context_stands(shown: Json) -> str:
     assert not head["cut"], head
     assert head["stands"].startswith("holds up "), head
     assert not shown["drawer"]["out"], shown["drawer"]
+    # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
+    assert shown["inView"] == {"top": 0, "bottom": 4}, shown
     assert "Super+N next" in shown["hints"], shown["hints"]
     assert shown["gutter"]["numbers"][:2] == ["1", "2"], shown["gutter"]
     return str(head["led"])
 
 
 def a_count_goes_by_the_numbers_drawn(desktop: Desktop) -> None:
-    """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is."""
+    """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is.
+
+    That row's answer says what follows it at its side, whole, being too long for its row.
+    """
+
+    def aside(shown: Json) -> bool:
+        on = shown["selected"] or {}
+        said = shown["drawer"]["out"] and shown["drawer"]["body"] == BOTH
+        return on.get("name") == "Both Trips" and on.get("note") == "" and said
+
     desktop.machine.send_chars("2G")
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Both Trips")
+    desktop.launcher_until(aside)
+    if desktop.values["shots"]:
+        shot = "letter-session-asks-where-an-answer-leads"
+        shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(aside))
     desktop.machine.send_chars("gg")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKED)
 
