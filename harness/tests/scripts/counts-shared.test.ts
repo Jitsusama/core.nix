@@ -1,14 +1,6 @@
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COUNTS_IN_HOME, countsDir } from "../../lib/internal/counts-folder.ts";
 import {
@@ -21,16 +13,16 @@ const DAY = "2026-12-15";
 
 /** The files `into` holds for the day, none where it holds no folder for it. */
 const writtenFor = (into: string): string[] =>
-	existsSync(join(into, DAY)) ? readdirSync(join(into, DAY)) : [];
+	readdirSync(into).includes(DAY) ? readdirSync(join(into, DAY)) : [];
 const MACHINES = new Set(["skiff", "tern"]);
 const WORDS = ["kind", "pair", "from", "on", "began", "a made machine"];
 
-/** A section of the name `name` whose rows are `rows`. */
-const section = (rows: Counted["rows"], name = "runs-by-pair"): Counted => ({
-	name,
-	day: DAY,
-	rows,
-});
+/** A section of the name `name` whose rows are `rows`, for `day`. */
+const section = (
+	rows: Counted["rows"],
+	name = "runs-by-pair",
+	day = DAY,
+): Counted => ({ name, day, rows });
 
 const folders: string[] = [];
 const folder = () => {
@@ -179,27 +171,21 @@ describe("the counts written for a run from another machine", () => {
 
 	it("removes the days past thirty back, and nothing that is no day's folder", () => {
 		const into = folder();
-		mkdirSync(join(into, "2026-11-14"), { recursive: true });
-		mkdirSync(join(into, "2026-11-16"), { recursive: true });
-		mkdirSync(join(into, "kept-by-hand"), { recursive: true });
-		writeFileSync(join(into, "2026-11-14", "runs-by-pair.json"), "{}");
+		for (const day of ["2026-11-14", "2026-11-16"]) {
+			const counted = section([{ began: 1 }], "runs-by-pair", day);
+			shareCounts(day, [counted], MACHINES, into);
+		}
+		const byHand = basename(mkdtempSync(join(into, "kept-by-hand-")));
 		shareCounts(DAY, [section([{ began: 1 }])], MACHINES, into);
-		expect(readdirSync(into).sort()).toEqual([
-			"2026-11-16",
-			DAY,
-			"kept-by-hand",
-		]);
+		expect(readdirSync(into).sort()).toEqual(["2026-11-16", DAY, byHand]);
 	});
 
 	it("says a folder it can't write in the section's place, and throws nothing", () => {
 		const into = folder();
-		writeFileSync(join(into, "a-file"), "");
-		const said = shareCounts(
-			DAY,
-			[section([{ began: 1 }])],
-			MACHINES,
-			join(into, "a-file"),
-		);
+		shareCounts(DAY, [section([{ began: 1 }])], MACHINES, into);
+		// A file where the folder should be: the count just written.
+		const aFile = join(into, DAY, "runs-by-pair.json");
+		const said = shareCounts(DAY, [section([{ began: 1 }])], MACHINES, aFile);
 		expect(said).toContain("- runs-by-pair: left out: it couldn't be written");
 	});
 });
@@ -207,6 +193,7 @@ describe("the counts written for a run from another machine", () => {
 describe("the folder the counts are written in", () => {
 	it("is the one the strict profile names under the home", () => {
 		vi.stubEnv("XDG_STATE_HOME", "");
-		expect(countsDir()).toBe(join(homedir(), COUNTS_IN_HOME));
+		vi.stubEnv("HOME", "/home/someone");
+		expect(countsDir()).toBe(join("/home/someone", COUNTS_IN_HOME));
 	});
 });

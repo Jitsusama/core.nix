@@ -101,6 +101,24 @@ export interface PairRow {
 	open: number;
 }
 
+/** A pair's row before any run of it is counted. */
+export function noRuns(from: string, on: string, through: string): PairRow {
+	return {
+		from,
+		on,
+		through,
+		began: 0,
+		acts: 0,
+		ok: 0,
+		letGo: 0,
+		fenced: 0,
+		exited: 0,
+		stopped: 0,
+		failed: 0,
+		open: 0,
+	};
+}
+
 /** A day's runs by pair, and why those that didn't run didn't. */
 export interface RunsReport {
 	readonly rows: readonly PairRow[];
@@ -180,20 +198,7 @@ export function runsByPair(
 		const on = named(String(said.on));
 		const through = wentThrough(run, said);
 		const key = `${from}\n${on}\n${through}`;
-		const row = rows.get(key) ?? {
-			from,
-			on,
-			through,
-			began: 0,
-			acts: 0,
-			ok: 0,
-			letGo: 0,
-			fenced: 0,
-			exited: 0,
-			stopped: 0,
-			failed: 0,
-			open: 0,
-		};
+		const row = rows.get(key) ?? noRuns(from, on, through);
 		rows.set(key, row);
 		row.began++;
 		row.open++;

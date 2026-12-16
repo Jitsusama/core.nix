@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { notHeld, wordsOf } from "../../scripts/counts-shared.ts";
 import {
+	noRuns,
 	type PairRow,
 	type RunsReport,
 	runsOfDay,
@@ -16,21 +17,7 @@ const pair = (
 	from: string,
 	on: string,
 	more: Partial<PairRow> = {},
-): PairRow => ({
-	from,
-	on,
-	through: "",
-	began: 0,
-	acts: 0,
-	ok: 0,
-	letGo: 0,
-	fenced: 0,
-	exited: 0,
-	stopped: 0,
-	failed: 0,
-	open: 0,
-	...more,
-});
+): PairRow => ({ ...noRuns(from, on, ""), ...more });
 
 /** A day's report holding `more` and nothing else. */
 const report = (more: Partial<RunsReport> = {}): RunsReport => ({
