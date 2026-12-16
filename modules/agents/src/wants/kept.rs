@@ -54,7 +54,9 @@
 //! That is no silent loss: the file says that he answered and when,
 //! never what, so the ask comes back saying when he answered it, and
 //! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! makes a row say he answered before, and grants nothing. The page
+//! an answer in his words was pressed on is held with it, in memory
+//! too, and the answer is handed as a page's (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one

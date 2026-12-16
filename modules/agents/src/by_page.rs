@@ -6,14 +6,30 @@
 //! session: the words start its turn and read as the person's, and by
 //! themselves let nothing be posted, approved or merged in their name.
 //!
-//! The surface is never read from the ask. Who sent it is asked of its
-//! connection (asker.rs's `the_sites`), whatever the ask says of a key,
-//! so no other program of the account's says `page`. Only words are
-//! marked: a pick of a choice a session offers goes from that server as
-//! from any program, naming no surface, and one that bids on a post in
-//! the person's name is refused for want of their key (wants/bid.rs).
-//! Nothing is refused here: words whose sender isn't shown to be the
-//! sites' server are steered as every such ask was, naming no surface.
+//! Words are a page's on either of two grounds. Who sent them is asked
+//! of their connection (asker.rs's `the_sites`), whatever the ask says
+//! of a key, and the sites' server's are a page's. And an ask that
+//! says `page: true` is taken at its word whoever sent it: the mark
+//! only takes away what the words may do, so a sender's own say is
+//! enough to lower them, and the sites' server says it on every word
+//! it sends. A steer naming no surface reads at a session as the
+//! person's own line, so a page's words must never go so, as they
+//! would where the account's manager was a moment silent. The journal
+//! says each one taken on its word alone.
+//!
+//! Only words are marked: a pick of a choice a session offers goes from
+//! that server as from any program, naming no surface, and one that
+//! bids on a post in the person's name is refused for want of their
+//! key (wants/bid.rs). Nothing is refused here: words that say nothing
+//! of a page, from a sender not shown to be the sites' server, are
+//! steered as every such ask was, naming no surface.
+//!
+//! An answer kept for a session nothing hears keeps the page beside it
+//! ([`kept_as`]), in the daemon's memory with the answer and never in
+//! its file, and is handed that session later as a page's
+//! ([`kept_on`]). Only the page is so kept, the mark that takes away:
+//! an answer pressed on the launcher is handed later naming none, as
+//! it was.
 
 use serde_json::{Value, json};
 
@@ -38,16 +54,20 @@ pub fn words(said: &Value) -> bool {
 }
 
 /// The surface a page's words are said to the node as pressed on: a
-/// page's where the ask `said` says words ([`words`]) and `sites`, what
-/// asker.rs makes of its connection, takes it for the sites' server's;
-/// none otherwise, for the launcher's own rule to say (peered.rs's
+/// page's where the ask `said` says words ([`words`]) and either
+/// `sites`, what asker.rs makes of its connection, takes it for the
+/// sites' server's, or the ask says `page: true` itself; none
+/// otherwise, for the launcher's own rule to say (peered.rs's
 /// `pressed_on`). Who sent it is asked only of an ask that says words.
-/// One whose sender couldn't be told, as where the account's manager
-/// gave no answer, is handed to `journal`, to say in one line
-/// ([`unmarked`]): which of the two it is and why, with no word of its
-/// sender's. One from another program says nothing, since any program
-/// sends those, and one that says `keyed` is the launcher's rule's to
-/// say.
+///
+/// `journal` is handed a line and the reason it is paced by. Words
+/// taken for a page's on their sender's word alone say so
+/// ([`on_its_word`]), whyever the sender wasn't shown. Words that say
+/// nothing of a page, whose sender couldn't be told, as where the
+/// account's manager gave no answer, say they go unmarked
+/// ([`unmarked`]); from another program they say nothing, since any
+/// program sends those, and one that says `keyed` is the launcher's
+/// rule's to say. No line holds a word of its sender's.
 pub fn on(
     said: &Value,
     sites: impl FnOnce() -> Result<(), String>,
@@ -63,6 +83,10 @@ pub fn on(
     };
     match sites() {
         Ok(()) => Some(asker::PAGE),
+        Err(why) if said["page"] == Value::Bool(true) => {
+            journal(on_its_word(which, &why), &format!("{SAID_SO}{why}"));
+            Some(asker::PAGE)
+        }
         Err(why) => {
             if why != asker::NOT_THE_SITES && said["keyed"] != Value::Bool(true) {
                 journal(unmarked(which, &why), &why);
@@ -86,17 +110,25 @@ pub fn on_its_word(which: &str, why: &str) -> String {
 }
 
 /// The person's `answer` as it is kept for a session nothing hears,
-/// pressed on `surface`.
+/// pressed on `surface`: with the page beside it where a page's words
+/// are kept, and as it was for any other, the launcher's too. What is
+/// kept so is held in the daemon's memory with the answer (kept.rs),
+/// never in its file, which a program the person runs may write.
 #[must_use]
-pub fn kept_as(answer: Value, _surface: Option<&str>) -> Value {
+pub fn kept_as(mut answer: Value, surface: Option<&str>) -> Value {
+    if surface == Some(asker::PAGE) {
+        answer["surface"] = json!(asker::PAGE);
+    }
     answer
 }
 
 /// The surface an `answer` kept is handed its session later as
-/// pressed on.
+/// pressed on: a page's where the page was kept beside it
+/// ([`kept_as`]), and none for any other, so nothing kept is handed
+/// as pressed on a surface that says more than a page does.
 #[must_use]
-pub fn kept_on(_answer: &Value) -> Option<&'static str> {
-    None
+pub fn kept_on(answer: &Value) -> Option<&'static str> {
+    (answer["surface"] == asker::PAGE).then_some(asker::PAGE)
 }
 
 /// What the journal says of words, `which` of a talk and an answer,
@@ -113,12 +145,9 @@ pub fn unmarked(which: &str, why: &str) -> String {
 /// The daemon's `answer` to an ask said on `surface`, as its asker reads
 /// it: one that says the person's answer was `kept`, for a session
 /// nothing hears, says the page beside it where a page's words were
-/// kept, so the sites' server can tell that from an answer kept for a
-/// sender nothing proved. An answer steered says its surface as the
-/// node laid it (acts.rs's `done_by`), and the launcher's are as they
-/// were. What is kept holds no surface, a file proving nothing of who
-/// asked: it is handed its session later naming none, as the launcher's
-/// kept answers are.
+/// kept, so the sites' server can tell that from an answer kept
+/// naming none. An answer steered says its surface as the node laid
+/// it (acts.rs's `done_by`), and the launcher's are as they were.
 #[must_use]
 pub fn answered(mut answer: Value, surface: Option<&str>) -> Value {
     if surface == Some(asker::PAGE) && answer.get("kept").is_some() {
