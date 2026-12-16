@@ -70,9 +70,17 @@ async fn a_dialled_workers_run_goes_to_the_node_as_a_strictly_fenced_agents() {
     let linux = crate::placement::Need::System("linux".to_owned());
     assert_eq!(
         (&handed[2].work.needs, handed[2].quest.as_deref()),
-        (&vec![named, linux], Some(GIVEN)),
-        "the machine it names and its quest go on to the node, on a machine that says \
-         it runs Linux alone"
+        (&vec![named, linux.clone()], Some(GIVEN)),
+        "the machine it names and its quest go on to the node, which places it, on a \
+         machine that says it runs Linux alone"
+    );
+    let here = crate::placement::Need::Machine("skiff".to_owned());
+    let pinned = vec![linux, here];
+    assert_eq!(
+        (&handed[0].work.needs, &handed[1].work.needs),
+        (&pinned, &pinned),
+        "and one naming no machine is pinned to skiff, as any run asked over a link, \
+         held to Linux as well"
     );
     let said = crate::lines::said();
     let let_run = "run: let tern, a worker this machine dialled, run as a strictly fenced \
@@ -80,6 +88,26 @@ async fn a_dialled_workers_run_goes_to_the_node_as_a_strictly_fenced_agents() {
     assert!(
         said[before..].iter().any(|line| line.contains(let_run)),
         "the log says it was let, and how its command begins"
+    );
+}
+
+// An act is a run that names what its machine declares and no
+// command, so it reaches the node by the same road, where the act's
+// own judging takes it.
+#[tokio::test]
+async fn a_dialled_workers_act_goes_to_the_node_as_its_run_does() {
+    let act = json!({"name": "restarts-file-events", "asker": "tern/lane01"});
+    let asked = vec![asked_saying(json!({"command": [], "act": act}))];
+    let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, asked).await;
+    assert_eq!(failed, [HANDED], "answered by skiff's node");
+    let [run] = &handed[..] else {
+        panic!("one run was handed to it: {handed:?}");
+    };
+    let named = run.act.as_deref().map(|act| act.name.as_str());
+    assert_eq!(
+        (run.by, run.asked_by, named),
+        (Some(STRICT), None, Some("restarts-file-events")),
+        "the act it names, as a strictly fenced agent's"
     );
 }
 
