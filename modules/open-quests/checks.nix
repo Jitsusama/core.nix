@@ -37,6 +37,20 @@ let
     { home-manager.users.someone.imports = [ self.homeModules.local-sites ]; }
   ]);
   carries = home: lib.any (package: lib.getName package == "open-work") home.home.packages;
+  # One whose machine runs a node, in a realm of its own and a further
+  # one, so the record of open work is written there.
+  noded = account (bareNixos [
+    self.nixosModules.workstation
+    {
+      home-manager.users.someone.jitsusama = {
+        open-quests.into = "/kept/ledger";
+        mycelium = {
+          realm = "harbour";
+          alsoJoins.strand = { };
+        };
+      };
+    }
+  ]);
 in
 onLinux {
   # A pass lists each open quest with its unticked lines, each under its
@@ -206,6 +220,82 @@ onLinux {
         && timers.open-quests.Install.WantedBy == [ "timers.target" ]
         && !(unnamed.services ? open-quests)
         && !(unnamed.timers ? open-quests)
+      );
+
+  # A pass lists each open quest that leaves lines open with no cell on it
+  # that is up to take a turn, under how it is marked and the last
+  # touched first, with three of its lines and a count of the rest, and
+  # says what cell is on it dormant or out of reach and where; holds a
+  # quest a live cell is on, or is kept as carrying while that cell
+  # lives; lists apart one its owner put down and counts by its id one
+  # whose documents stay home; lists what a quest that ended left until a
+  # word settles it, and shows a word that settles nothing; lists a quest
+  # marked open that leaves nothing and has no live cell on it or under
+  # it; opens with the two lines the page reads and ends as a whole
+  # record does, a hundred columns wide, with no character that steers a
+  # terminal or turns a line; writes the figures beside it for a program;
+  # asks every realm named and takes their cells together; writes
+  # nothing, and leaves the record as it stood, where a node can't be
+  # asked or lists no session, where the list's index or a part is torn,
+  # miscounted, misnamed, a link or no plain file; says words that can't
+  # be read and writes the record without them; replaces a link laid
+  # where the record goes; and refuses a realm named in no shape one has
+  # before any node is asked (tests/open-work-record-test.py), as the
+  # command itself, built.
+  open-work-record-says-what-no-live-cell-holds =
+    pkgs.runCommandLocal "open-work-record-says-what-no-live-cell-holds"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/open-work-record-test.py} \
+          ${pkgs.callPackage ./record.nix { }}/bin/open-work-record
+        touch $out
+      '';
+
+  # An account that names the folder, on a machine that runs a node,
+  # writes the record of open work into it each hour, twenty past, after
+  # the list, from the list and what the node of each realm it runs says,
+  # with its figures and the words kept of quests beside it, in the
+  # background, under a bound on its memory and its time, and in no
+  # fence of its own, which the node would take for an agent's, catching
+  # up on an hour slept through, by a timer that starts with the
+  # account's others; one whose machine runs no node, or that names no
+  # folder, lays neither the unit nor the timer.
+  open-work-is-recorded-where-a-node-runs =
+    let
+      inherit (noded.systemd.user) services timers;
+      unit = services.open-work-record;
+      line = toString unit.Service.ExecStart;
+      fences = [
+        "NoNewPrivileges"
+        "PrivateTmp"
+        "PrivateMounts"
+        "PrivateNetwork"
+        "PrivateUsers"
+        "ProtectSystem"
+        "ProtectHome"
+        "ReadWritePaths"
+        "BindPaths"
+        "BindReadOnlyPaths"
+      ];
+      none =
+        home:
+        !(home.systemd.user.services ? open-work-record) && !(home.systemd.user.timers ? open-work-record);
+    in
+    holds "open-work-is-recorded-where-a-node-runs"
+      "An account that names a folder for the list of open quests, on a machine that runs a node, doesn't write the record of open work into it each hour after the list, from the list and what the node of each realm it runs says of its cells, with its figures and the words kept of quests beside it, writes it outside background.slice, with no bound on its memory or its time or in a fence of its own, which the node takes for an agent's, misses an hour slept through or has a timer nothing starts; or an account whose machine runs no node, or that names no folder, lays the unit or its timer."
+      (
+        lib.hasInfix "/bin/open-work-record write --list /kept/ledger --into /kept/ledger/open-work.txt --counts /kept/ledger/open-work-counts.json --words /kept/ledger/open-work-words.json --node /nix/store/" line
+        && lib.hasSuffix "/bin/mycelium --realm harbour --realm strand" line
+        && unit.Unit.After == [ "open-quests.service" ]
+        && unit.Service.Slice == "background.slice"
+        && unit.Service.MemoryHigh == "128M"
+        && unit.Service.RuntimeMaxSec == "2min"
+        && lib.all (fence: !(unit.Service ? ${fence})) fences
+        && timers.open-work-record.Timer.OnCalendar == "*:20"
+        && timers.open-work-record.Timer.Persistent
+        && timers.open-work-record.Install.WantedBy == [ "timers.target" ]
+        && none named
+        && none (account workstation)
       );
 
   # A record lays as a page that shows its words as text, each character

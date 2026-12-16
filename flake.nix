@@ -273,7 +273,7 @@
         notices = ./modules/notices/home.nix;
         omni = ./modules/omni/home.nix;
         onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
-        open-quests = ./modules/open-quests/home.nix;
+        open-quests = moduleFrom ./modules/open-quests/home.nix { inherit mycelium; };
         open-with = ./modules/open-with/home.nix;
         opencode = ./modules/opencode/home.nix;
         openssl = ./modules/openssl/home.nix;
