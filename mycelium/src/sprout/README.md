@@ -21,4 +21,7 @@ What `../sprout.rs` keeps apart from itself for its length:
   those words where it names none, which of the two a session is
   told first, the clause that names the cell
   its work comes from, and the shape of the seed that names it.
+- `runs.rs`: the command a sprout runs. How it is made, the model it
+  may end with, what its first words must read as, and how a
+  command is told to be a sprout's own, word for word.
 - `tests/`: its tests kept out of that file, one file to an area.

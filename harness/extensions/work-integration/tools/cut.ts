@@ -4,13 +4,17 @@
  * with a warm `target/` and the repo's rules when they apply.
  */
 
+import { join } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Exec } from "../../../lib/core/exec/index.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { treeRequestFrom } from "../../../lib/core/work/ask.ts";
+import { besideHeld } from "../../../lib/core/work/beside-held.ts";
 import type { TreeBroker } from "../../../lib/core/work/broker.ts";
+import { satisfies, treeIdentity } from "../../../lib/core/work/tree.ts";
 import { repoRulesNote } from "../../../lib/internal/session/repo-rules.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
+import { treeDir } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { candidatesFor, machineSeams, warmStart } from "../warm-start.ts";
 import { type Answer, refuse, say } from "./shared.ts";
@@ -22,6 +26,7 @@ export interface CutAsk {
 	remote?: string;
 	purpose?: string;
 	branch?: string;
+	from?: string;
 	commit?: string;
 	paths?: string[];
 }
@@ -49,13 +54,32 @@ export async function cutTree(
 		},
 		purpose: args.purpose ?? "",
 		...(args.branch ? { branch: args.branch } : {}),
+		...(action === "tree" && args.from ? { from: args.from } : {}),
 		...(args.commit ? { commit: args.commit } : {}),
 		...(args.paths ? { paths: args.paths } : {}),
 	});
 	if ("refusal" in outcome) {
 		return refuse(`${GLYPH.refused} ${outcome.refusal}`);
 	}
-	const held = await broker.ensure(outcome.request, signal ? { signal } : {});
+	// A branch another checkout holds can't be checked out twice, so the
+	// tree goes on a new branch of its own from it, said first in the
+	// answer, rather than to git to be refused (beside-held.ts).
+	const asked = outcome.request;
+	const beside =
+		asked.intent === "worktree"
+			? await besideHeld(exec, asked, (one) => [
+					join(treeDir(), treeIdentity(one).key),
+					...broker
+						.held()
+						.filter((tree) => satisfies(tree.identity, one))
+						.map((tree) => tree.path),
+				])
+			: undefined;
+	if (beside !== undefined && "refusal" in beside) {
+		return refuse(`${GLYPH.refused} ${beside.refusal}`);
+	}
+	const request = beside?.request ?? outcome.request;
+	const held = await broker.ensure(request, signal ? { signal } : {});
 	const glyph = action === "snapshot" ? GLYPH.snapshot : GLYPH.tree;
 	// A worktree is where a build happens, so a Rust one starts from a
 	// sibling's target/ rather than compiling every dependency again.
@@ -92,10 +116,15 @@ export async function cutTree(
 			? ` · at ${head.stdout.trim()}`
 			: "";
 	return say(
-		`${glyph} ${held.identity.key}\n   ${displayPath(held.path)} · ${held.providerId}${at}${warmed}${rules ? `\n\n${rules}` : ""}`,
+		`${beside ? `${beside.said}\n` : ""}${glyph} ${held.identity.key}\n   ${displayPath(held.path)} · ${held.providerId}${at}${warmed}${rules ? `\n\n${rules}` : ""}`,
 		// The details keep the absolute path on purpose. A tilde is a
 		// courtesy for a reader, not something a caller can open, and
 		// this is the value another call gets fed.
-		{ ok: true, path: held.path, key: held.identity.key },
+		{
+			ok: true,
+			path: held.path,
+			key: held.identity.key,
+			...(beside ? { branch: beside.request.branch, from: beside.from } : {}),
+		},
 	);
 }

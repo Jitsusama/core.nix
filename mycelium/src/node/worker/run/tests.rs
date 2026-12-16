@@ -4,6 +4,7 @@
 //! counted by the room asked alone, never by the hold that asks.
 
 use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -101,6 +102,15 @@ fn asked_of(runs: &Mutex<Vec<(Run, mpsc::Sender<Ran>)>>) -> Vec<Run> {
     runs.iter().map(|(run, _)| run.clone()).collect()
 }
 
+/// Skiff beside its machines ([`skiff_beside_machines`]), declaring
+/// itself a worker as a machine made to work does, so its node asks
+/// no judge of what leaves it before it sends a run on.
+fn skiff_made_to_work(dir: &Path) -> (Shared<Memory>, PathBuf, PathBuf) {
+    let made = skiff_beside_machines(dir);
+    declares_a_worker(&made.0);
+    made
+}
+
 // Joel, 5 December 2026 (b4b38cff): "a mycelial network that is self
 // supporting and growing". A room ran a command for the room beside
 // it (#1168, #1222) and no seat could ask one: a room's session has
@@ -111,7 +121,7 @@ fn asked_of(runs: &Mutex<Vec<(Run, mpsc::Sender<Ran>)>>) -> Vec<Run> {
 #[tokio::test]
 async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_presence_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let said = vec![Ran::Out("cmFuCg==".to_owned()), Ran::Exited(3)];
     let tern = machine.asks.running_as("tern", said);
     let kestrel = machine.asks.running_as("kestrel", Vec::new());
@@ -443,7 +453,7 @@ async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
 async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_looser_than_strict() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
     let said = machine.held.join("5e551011.fenced");
     let none = "so 5e551011 asks no run on a room beside skiff: only a hold its node says it \
@@ -497,7 +507,7 @@ async fn a_run_is_asked_only_from_a_hold_its_machines_node_says_it_started_loose
 #[tokio::test]
 async fn a_run_that_ends_by_itself_ends_its_askers_connection() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
     for nth in 1..=5 {
         let mut asking = asks(&machine, on("tern"));
@@ -515,7 +525,7 @@ async fn a_run_that_ends_by_itself_ends_its_askers_connection() {
 #[tokio::test]
 async fn a_run_takes_a_command_of_eight_kibibytes_at_most_and_not_of_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let tern = machine.asks.running_as("tern", vec![Ran::Exited(0)]);
     let long = |bytes: usize| json!({"on": "tern", "command": ["echo", "x".repeat(bytes - 5)]});
     let too_long = "a run's command may be 8192 bytes at most, its words joined by spaces, so nothing \
@@ -544,7 +554,7 @@ async fn a_run_takes_a_command_of_eight_kibibytes_at_most_and_not_of_none() {
 #[tokio::test]
 async fn an_asker_that_hangs_up_or_says_more_stops_its_run() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let tern = machine.asks.running_as("tern", Vec::new());
     let running = json!({"Ok": {"Running": {"machine": "tern"}}});
     let mut hangs_up = asks(&machine, on("tern"));
@@ -627,7 +637,7 @@ async fn the_worker_socket_takes_a_run_as_a_connections_first_ask_with_nothing_a
 #[tokio::test]
 async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_made_to_work(dir.path());
     let tern = machine.asks.running_as("tern", Vec::new());
     let mut going = Vec::new();
     for nth in 1..=5 {

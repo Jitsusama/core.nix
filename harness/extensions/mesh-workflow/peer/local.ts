@@ -15,6 +15,7 @@ import {
 	isParked,
 } from "../../../lib/internal/session/park.ts";
 import { bearingsIn } from "../../../lib/mesh/bearing.ts";
+import { askChemosense } from "../../../lib/mesh/chemosense.ts";
 import { cross } from "../../../lib/mesh/crossing.ts";
 import { crossAt } from "../../../lib/mesh/flow.ts";
 import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
@@ -178,6 +179,14 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					asks: join(m.paths.mesh, "asks"),
 					bearings: bearingsIn(m.paths.mesh),
 					recalls: m.paths.mesh,
+					// A worker machine's node asks the machine it hangs from too.
+					chemosense: (words, most, patience) =>
+						askChemosense(
+							workerSocket(m.env) ?? nodeSocket(m.env),
+							words,
+							most,
+							patience,
+						),
 					asksRun,
 					...(m.waiting ? { waiting: m.waiting } : {}),
 				}
