@@ -408,14 +408,16 @@ module:
   the worker's node names the hold and this machine's node says its
   book reads it so; a hold the book started strict and a node that
   gives no yes are each refused, a node that gives no answer is one
-  to ask again, a quest that keeps its documents home stays kept,
-  and a machine beside this one, or a worker whose name was only
-  said, is never read to so. The words of where the session runs
-  cross from the asking end's node to the
+  to ask again, a quest that keeps its documents home stays kept
+  and is said so in words that name no share, and a worker whose
+  name was only said is never read to so. `read_as_here/` holds
+  what a machine beside this one is read where its ask names a
+  hold: as a worker is. The words of where the session runs cross
+  from the asking end's node to the
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
-  it is; of an id shaped as no quest's and of a machine beside it
-  says only that the quest isn't reached.
+  it is; of an id shaped as no quest's it says only that the quest
+  isn't reached.
 - `refused_roads.rs`: what a refusal ends by where this end starts
   nothing for a worker, where the other end is too old for an ask
   and where the person's run comes over a link nothing proved. How
