@@ -42,7 +42,10 @@
 //! Its holder's count says so, as this end last read it; a count
 //! of none alone does, never a holder that says no count. What it
 //! waits on is read whole there, and a terminal that joins moves
-//! the count, which goes at once with all that was held back.
+//! the count, which goes at once with all that was held back. The
+//! model calls its load counts are unread with them ([`CALLS`]),
+//! since one is counted as often as a step moves; what the load
+//! says it was handed is read, which a far sender weighs a line by.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
@@ -143,7 +146,8 @@ pub enum ReadAs {
     Whole,
     /// As of a held session no terminal is joined to, by an end
     /// that is no worker: without the words it says for a viewer
-    /// to draw, which nobody there is shown.
+    /// to draw, which nobody there is shown, and without the model
+    /// calls its load counts, which move as often.
     Unjoined,
     /// As an end told as a worker is reads it: without those
     /// words, and of what it waits on only whether there is any.
@@ -169,6 +173,13 @@ pub enum ReadAs {
 /// worker's node counts a far session `paused` as stuck, and one
 /// said alone waited ten minutes to reach a sibling.
 const WORKER_UNREAD: [&str; 6] = ["step", "stepDetail", "usage", "strip", FOOTER, "code"];
+
+/// Where a presence's load counts the model calls its session made
+/// this hour, and those of them made for others. One is counted at
+/// each call, and nothing far acts on either: a sender weighs a
+/// line by what the load says its session was handed and by the
+/// runs others started.
+const CALLS: [&str; 2] = ["/load/now/calls", "/load/now/forOthers"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so
@@ -485,8 +496,9 @@ impl Going {
 /// fields, and of its usage only what the launcher's lists show. Read
 /// otherwise than whole ([`ReadAs`]), what its step, its usage, the
 /// lines it pins and its footer say is unread too, but for when the
-/// last turn of one not at work ended; and as a worker reads it, of
-/// what it waits on only whether there is any.
+/// last turn of one not at work ended; as a worker reads it, of
+/// what it waits on only whether there is any; and of one nobody
+/// is joined to, the calls its load counts are unread too.
 #[must_use]
 pub fn read(body: &Value, read_as: ReadAs) -> Value {
     let mut read = body.clone();
@@ -514,6 +526,13 @@ pub fn read(body: &Value, read_as: ReadAs) -> Value {
         } else if let Some(usage) = fields.get_mut("usage") {
             let shown = kept::pruned(usage, usage_read());
             *usage = shown;
+        }
+    }
+    if read_as == ReadAs::Unjoined {
+        for counted in CALLS {
+            if let Some(calls) = read.pointer_mut(counted) {
+                *calls = Value::Null;
+            }
         }
     }
     read
