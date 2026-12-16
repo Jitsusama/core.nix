@@ -5,6 +5,8 @@
 //! - `ordered.rs`: a carry an orchestrator orders, or a session asks
 //!   of itself, judged once and put into the session's inbox.
 //! - `on.rs`: a carry carried on in the background, and how it ended.
+//! - `together.rs`: the sessions of one quest a program's asking
+//!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
 //!   quest and the cell that started each session.
 //! - `failed.rs`: what the node does once a carry failed, and what it
