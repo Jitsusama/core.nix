@@ -196,6 +196,7 @@ export function arrivals(made: string[]) {
 				| "wantsLeft"
 				| "looksInto"
 				| "waitingInto"
+				| "turns"
 				| "scratchLaid"
 				| "treesLeft"
 			>
