@@ -2,7 +2,8 @@
  * A seat on a room parking as its person asks, through its node: no
  * holder named a wake file for it, so the node names what a wake starts
  * and marks its hold parked, and only then does it say it parks and
- * exit. The idle clock parks no seat there.
+ * exit. The idle clock parks it too, half an hour idle, where its node
+ * is a build that wakes a parked session for a message.
  */
 
 import {
@@ -22,7 +23,6 @@ import {
 	OWES_PARK,
 	type Parkable,
 	ROOM_KEEPS_NONE,
-	ROOM_PARKS_ASKED,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
 import { installHost } from "../../../lib/core/session/index.ts";
@@ -30,6 +30,7 @@ import {
 	type HolderSteers,
 	isParking,
 	NAMED_PARK_AFTER_MS,
+	PARK_AFTER_MS,
 	PARK_ASK,
 	PARK_NOW_ASK,
 	PARK_UNDONE,
@@ -68,6 +69,9 @@ let endWhy: string | undefined;
 let kept: { command: readonly string[]; cwd: string; marked: boolean }[];
 /** What the node answers: what stands, or why it refuses. */
 let node: () => Promise<string | undefined>;
+/** Why its node wouldn't wake it for a message, or nothing; and each ask of it. */
+let unwoken: string | undefined;
+let wakesAsked: number;
 
 beforeEach(() => {
 	folder = mkdtempSync(join(tmpdir(), "room-park-"));
@@ -80,6 +84,8 @@ beforeEach(() => {
 	endWhy = undefined;
 	kept = [];
 	node = async () => STANDS;
+	unwoken = undefined;
+	wakesAsked = 0;
 	writeFileSync(join(folder, "session.jsonl"), "");
 });
 
@@ -124,11 +130,37 @@ const watching = (
 		clock: false,
 		say: (line) => said.push(line),
 		keepOwn,
+		nodeWakes,
 		endOwn: async (env) => {
 			ended.push(env);
 			return endWhy;
 		},
 	});
+
+/** Its node asked whether it wakes a parked session for a message. */
+const nodeWakes = (): string | undefined => {
+	wakesAsked += 1;
+	return unwoken;
+};
+
+/** A session watched with a clock the case moves by hand. */
+const clocked = (env: NodeJS.ProcessEnv = ROOM) => {
+	const clock = { at: 1_000 };
+	const watched = watch(session(), events, {
+		env,
+		args: [],
+		switchPath: parkSwitch(folder),
+		folder,
+		startReads: folder,
+		now: () => clock.at,
+		exitWith: (code) => exits.push(code),
+		clock: false,
+		say: (line) => said.push(line),
+		keepOwn,
+		nodeWakes,
+	});
+	return { clock, watched };
+};
 
 /** Whether a session may park, in words a failure can say. */
 const may = (...of: Parameters<typeof mayPark>) =>
@@ -362,7 +394,7 @@ describe("a room's seat parking as its person asks", () => {
 		await until("it to say why it goes on", () => said.length > 0);
 
 		expect(watched.look()).toBe(
-			`${ROOM_PARKS_ASKED}; its last wasn't made: its hold here couldn't be marked parked: no hold`,
+			"its last park failed, so it tries again half an hour on: its hold here couldn't be marked parked: no hold",
 		);
 
 		node = async () => STANDS;
@@ -560,24 +592,12 @@ describe("a room's seat parking as its person asks", () => {
 		node = async () => {
 			throw new Error("its node wouldn't name what a wake starts it with");
 		};
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			say: (line) => said.push(line),
-			keepOwn,
-		});
-		at += NAMED_PARK_AFTER_MS;
+		const { clock, watched } = clocked();
+		clock.at += NAMED_PARK_AFTER_MS;
 		watched.look();
 		await until("it to say why it goes on", () => said.length > 0);
 
-		at += 60_000;
+		clock.at += 60_000;
 		const why = watched.look();
 		await quietFor(5, 4);
 
@@ -668,52 +688,107 @@ describe("a room's seat parking as its person asks", () => {
 		expect(kept).toEqual([]);
 	});
 
-	it("is parked by the idle clock where the switch names it, which proves a wake on one seat", async () => {
-		writeFileSync(parkSwitch(folder), `${SESSION}\n`);
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			keepOwn,
-		});
+	// How long the idle clock waits on a worker machine, by what its switch says.
+	it.each([
+		{ switched: "no switch written", line: undefined, afterMs: PARK_AFTER_MS },
+		{ switched: "a switch that says on", line: "on", afterMs: PARK_AFTER_MS },
+		{
+			switched: "a switch that names it",
+			line: SESSION,
+			afterMs: NAMED_PARK_AFTER_MS,
+		},
+	])("is parked by the idle clock with $switched, once idle that rule's wait", async ({
+		line,
+		afterMs,
+	}) => {
+		if (line !== undefined) writeFileSync(parkSwitch(folder), `${line}\n`);
+		const { clock, watched } = clocked();
 
-		at += NAMED_PARK_AFTER_MS - 1;
-		watched.look();
-		expect(kept, "short of a named session's wait").toEqual([]);
+		clock.at += afterMs - 1;
+		expect(watched.look(), "short of its wait").toBe("not idle long enough");
+		expect(kept).toEqual([]);
 
-		at += 1;
+		clock.at += 1;
 		expect(watched.look(), "once it is due").toBeUndefined();
 		await until("it to exit as parked", () => exits.length > 0);
 		expect(kept, "its node was asked once").toHaveLength(1);
 		expect(exits).toEqual([PARKED_EXIT]);
 	});
 
-	it("is never parked by the idle clock where the switch only says on", () => {
-		writeFileSync(parkSwitch(folder), "on\n");
-		let at = 1_000;
-		const watched = watch(session(), events, {
-			env: ROOM,
-			args: [],
-			switchPath: parkSwitch(folder),
-			folder,
-			startReads: folder,
-			now: () => at,
-			exitWith: (code) => exits.push(code),
-			clock: false,
-			keepOwn,
-		});
+	it.each([
+		{ how: "its switch says off", env: ROOM, line: "off\n" },
+		{ how: "PI_PARK says off", env: { ...ROOM, PI_PARK: "off" }, line: "" },
+	])("is never parked by the idle clock where $how", ({ env, line }) => {
+		writeFileSync(parkSwitch(folder), line);
+		const { clock, watched } = clocked(env);
 
 		// A day idle, far past every rule's wait.
-		at += 86_400_000;
-		expect(watched.look()).toBe(ROOM_PARKS_ASKED);
+		clock.at += 86_400_000;
+		expect(watched.look()).toBe("parking is off");
 		expect(kept).toEqual([]);
 		expect(exits).toEqual([]);
+	});
+
+	it("is not parked by the idle clock on a node that wouldn't wake it for a message, asked again half an hour on", async () => {
+		unwoken = "its worker machine's node is a build from before 13 December";
+		const { clock, watched } = clocked();
+
+		clock.at += PARK_AFTER_MS - 1;
+		watched.look();
+		expect(wakesAsked, "not asked before it is due").toBe(0);
+
+		clock.at += 1;
+		expect(watched.look()).toBe(unwoken);
+		clock.at += 60_000;
+		expect(watched.look(), "a minute on").toBe(unwoken);
+		expect(wakesAsked, "its answer kept between looks").toBe(1);
+		expect(kept).toEqual([]);
+
+		// Its node was updated meanwhile, as a worker machine's is in place.
+		unwoken = undefined;
+		clock.at += 30 * 60_000;
+		expect(watched.look(), "asked again half an hour on").toBeUndefined();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(wakesAsked).toBe(2);
+	});
+
+	it("asks its node nothing while something else holds the clock's park", () => {
+		events.on(PARK_ASK, (data) => {
+			(data as ParkAsk).refusals.push("peers wait on a hold it sent");
+		});
+		const { clock, watched } = clocked();
+		clock.at += PARK_AFTER_MS;
+
+		expect(watched.look()).toBe("peers wait on a hold it sent");
+		expect(wakesAsked).toBe(0);
+	});
+
+	it("is parked at its person's Park whatever its node would wake it for, asking nothing of it", async () => {
+		unwoken = "its worker machine's node is a build from before 13 December";
+		watching();
+
+		expect(ask()).toEqual({ session: SESSION, parked: true });
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(wakesAsked).toBe(0);
+	});
+
+	it("tells the others it asks that the park is the clock's on a worker machine, and not where its person asks", async () => {
+		const asks: ParkAsk[] = [];
+		events.on(PARK_ASK, (data) => {
+			asks.push({ ...(data as ParkAsk) });
+		});
+		const { clock, watched } = clocked();
+		clock.at += PARK_AFTER_MS;
+		watched.look();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(asks.at(0)?.clockOnWorker, "the clock's").toBe(true);
+
+		asks.length = 0;
+		exits.length = 0;
+		watching();
+		ask();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(asks.at(0)?.clockOnWorker, "its person's Park").toBeUndefined();
 	});
 });
 
