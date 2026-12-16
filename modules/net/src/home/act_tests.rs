@@ -405,7 +405,8 @@ fn a_step_that_fails_is_refused_as_it_said_and_serves_nothing() {
 #[test]
 fn the_steps_own_answer_and_failure_reach_the_row_through_the_kit() {
     // The real step, run as the daemon runs it, on a TV eero gives no
-    // address, where a standby sends nothing and reaches nothing.
+    // address, which a standby refuses as every TV act does, sending
+    // nothing and asking nothing.
     let mut house = powered_as(None, false);
     for device in &mut house.devices {
         if device.id == TELEVISION {
@@ -413,10 +414,13 @@ fn the_steps_own_answer_and_failure_reach_the_row_through_the_kit() {
         }
     }
     let served = serving(Some(&house));
-    assert_eq!(
-        answered(&served, &Acting::default(), &set_power("standby")),
-        json!({"done": true}),
-        "the step's answer wasn't read back through the kit"
+    let answer = answered(&served, &Acting::default(), &set_power("standby"));
+    assert!(
+        answer["error"]["code"] == "unavailable"
+            && answer["error"]["message"]
+                == "eero gives Living Room no address now: a TV switched off at the wall leaves \
+                    the network",
+        "the step's refusal wasn't read back through the kit: {answer}"
     );
     assert_eq!(
         served_power(&served),
