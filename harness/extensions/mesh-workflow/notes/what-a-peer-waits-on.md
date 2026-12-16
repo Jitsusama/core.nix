@@ -48,6 +48,16 @@ posts the one notice for it;
 a peer can read it, and `mesh_groups` lists it, so none is
 waited on as though it were free.
 
+`writtenTo`, present only on a `question` the session itself asked,
+is when a line of the person's came for it, as an ISO time. Their
+line ends no such ask: the want stays as it was, `id`, `since` and
+`ask` unmoved, and carries this from their line until the reply to
+it ends. A reply that ends on the same ask says the want without
+it; one that asks no more, or asks something else, ends the want.
+A reader shows the want as written to and waiting for its reply,
+and rings nothing for the field coming or going. An older harness
+ends the want at their line instead and never says it.
+
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
 person's own words (`allowOther`). A reply marked `Needs you:`
