@@ -634,6 +634,22 @@ fn a_session_that_begins_again_before_its_end_has_stood_is_said_on_no_row() {
     notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
 }
 
+// An end he looked at before it had stood told him what the buffer
+// was, and one whose buffer he took off the list is of no buffer
+// he keeps: the row says neither once the minute is up.
+#[test]
+fn an_end_he_looked_at_or_unlisted_before_it_stood_is_said_on_no_row() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-end-looked-at");
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    runs(&mut opened, "b 3");
+    runs(&mut opened, "bd 2");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    assert_eq!(opened.window.modes.note, None, "Escape left a note");
+    it_has_stood(&mut opened);
+    assert_eq!(opened.window.modes.note, None, "an end he knew of, said");
+}
+
 // An end that has stood is one the row said, and the row said of
 // its coming back nothing: the word of an end stood there over a
 // session that ran, and the journal read as a buffer lost for good.
