@@ -63,6 +63,7 @@ import {
 	type TakenAsk,
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
+import { LINE_ASK } from "../../lib/internal/session/line-ask.ts";
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
 import {
@@ -187,6 +188,17 @@ function moreOf(
 		...(parts === undefined ? {} : { parts }),
 	};
 }
+
+/**
+ * `more` as an ask says it: with the ask of no choices that takes the
+ * person's own words, so they can answer it where they are. A reply
+ * marked `Needs you:` and a run ended blocked are asks; an answer kept
+ * to be read asks nothing, and held calls wait for them to be back.
+ */
+const asking = (more: WantMore | undefined): WantMore => ({
+	...more,
+	ask: LINE_ASK,
+});
 
 /** Where a session's kept wants are read and written. */
 export interface KeptStore {
@@ -517,7 +529,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 				held.delete(kind);
 			}
 			if (kind !== "question") {
-				wants.say(kind, said, now, asked, heldCall);
+				const takes = kind === "blocked" ? asking(undefined) : undefined;
+				wants.say(kind, said, now, asked, heldCall, false, takes);
 				keep(kind, said, now, asked, false);
 				return;
 			}
@@ -537,7 +550,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			const forgot = forget();
 			// Its parts are this saying's; when it first stood is the ask's.
 			const saying = moreOf(first, more?.parts);
-			wants.say(kind, said, began, asked, heldCall, false, saying);
+			wants.say(kind, said, began, asked, heldCall, false, asking(saying));
 			const wrote = held.get(kind);
 			keep(kind, said, began, asked, false, undefined, true, saying);
 			if (before) {
@@ -640,6 +653,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (session() === undefined) return;
 			for (const kept of held.values()) {
 				if (stands(kept.kind) || kept.look !== undefined) continue;
+				const more = moreOf(kept.firstSince, kept.parts);
 				wants.say(
 					kept.kind,
 					kept.said,
@@ -647,7 +661,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					kept.asked,
 					false,
 					kept.answered === true,
-					moreOf(kept.firstSince, kept.parts),
+					kept.answered === true ? more : asking(more),
 				);
 			}
 			if (held.size > 0) save();

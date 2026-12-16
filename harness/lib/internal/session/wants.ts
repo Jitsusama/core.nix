@@ -122,12 +122,13 @@ export type WantEvent =
 	  }
 	| { readonly kind: WantKind; readonly said: null };
 
-/** What a want may say beside its line, its whole and its start. */
+/** What a want may say beside its line, its whole and its start, and what may answer it. */
 export interface WantMore {
 	/** When the ask first stood, where that was before this raising of it. */
 	readonly firstSince?: string;
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
+	readonly ask?: AskedWant;
 }
 
 /**
@@ -587,16 +588,16 @@ export interface Wants {
 	 * nor one naming a raising the want doesn't say now. Wants a copy
 	 * from before raisings still holds after a reload read none named.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): boolean;
+	answer?(id: string, given: GivenAnswer, raised?: number): boolean | "line";
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
 	unbind(bus: EventBus): void;
 }
 
-/** An ask's choices, and what takes an answer given away from it. */
+/** An ask's choices, and what takes an answer from away: `line-ask.ts` says what it may answer. */
 export interface AskedWant extends WantAsk {
-	take(given: GivenAnswer): void;
+	take(given: GivenAnswer): unknown;
 }
 
 /** What one raising of a want says. */
@@ -933,8 +934,7 @@ export function createWants(from = Date.now()): Wants {
 				if (raised !== undefined && said?.raised !== raised) return false;
 				const ask = said?.ask;
 				if (!(ask && offers(ask, given))) return false;
-				ask.take(given);
-				return true;
+				return ask.take(given) === "line" ? "line" : true;
 			}
 			return false;
 		},
@@ -1105,7 +1105,7 @@ export function createOwnWants(wants: Wants): OwnWants {
 				kind,
 				said,
 				now,
-				undefined,
+				more?.ask,
 				asked,
 				held,
 				answer,
@@ -1168,6 +1168,6 @@ export function answerWant(
 	given: GivenAnswer,
 	wants: Wants = sessionWants(),
 	raised?: number,
-): boolean {
+): boolean | "line" {
 	return wants.answer?.(id, given, raised) ?? false;
 }

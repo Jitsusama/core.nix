@@ -82,7 +82,6 @@ import {
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-import { sayingItTakesWords } from "../../../lib/mesh/words-want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
 import { tellAsker } from "../tells.ts";
@@ -245,10 +244,8 @@ export function onBus(m: MeshState, f: Handing) {
 				m.peer?.settle(event.kind);
 				return;
 			}
-			const read = wantFrom(event);
-			if (!read) return;
-			// Said with the ask the mesh takes for it (lib/mesh/words-want.ts).
-			const want = sayingItTakesWords(read);
+			const want = wantFrom(event);
+			if (!want) return;
 			m.wanting.set(want.kind, want);
 			m.peer?.want(want);
 		});

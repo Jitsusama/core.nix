@@ -49,7 +49,6 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
-import { ownWordsTo } from "../../../lib/mesh/words-want.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -369,12 +368,9 @@ export function createSteerer(m: MeshState) {
 		if (one.look === undefined) {
 			// Their own words to an ask that offers no answer are a line of
 			// theirs to the session, which no open ask is there to take.
-			const words = ownWordsTo(one, m.wanting);
-			if (words === undefined) {
-				return answerSteered(one, sessionKeyOf(at), tell);
-			}
-			talkedInAnswer(one, words, at.isIdle?.() ?? true);
-			return true;
+			return answerSteered(one, sessionKeyOf(at), tell, (words) =>
+				talkedInAnswer(one, words, at.isIdle?.() ?? true),
+			);
 		}
 		if (!(m.paths.looks && m.peer)) {
 			tell(LOOK_GONE);

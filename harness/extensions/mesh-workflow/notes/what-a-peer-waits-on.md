@@ -50,15 +50,16 @@ waited on as though it were free.
 
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
-person's own words (`allowOther`). A `question` or a `blocked`
-that offers none of its own, as a reply marked `Needs you:` or a
-run ended blocked, is said with an `ask` of no choices that takes
-words, so a launcher can offer the person a place to write where
-they are: the mesh says it, since the mesh takes the words
-([Steer](steer.md)). An answer kept to be read and a held call
-say none, and neither does an older harness, so a reader that
-offers words only where the want says so never writes to a
-session that refuses them.
+person's own words (`allowOther`). A reply marked `Needs you:`
+and a run ended blocked say an `ask` of no choices that takes
+words (`lib/internal/session/line-ask.ts`), so a launcher can
+offer the person a place to write where they are; the mesh hands
+those words on ([Steer](steer.md)). A panel still open says its
+own ask or none, an answer kept to be read and a held call say
+none, and neither does an older harness: a reader offers words
+only where the want says so. A session reloaded onto this code
+with such an ask standing says none for it until it asks or
+starts again.
 
 Beside it, `wanting` lists every want standing, oldest first,
 each with `forPerson`. Every want is the person's but a secret
