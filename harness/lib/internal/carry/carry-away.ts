@@ -86,7 +86,7 @@ import {
 } from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
-import { handedAs, ranIn, type StartPlaced } from "./start-placed.ts";
+import { handedAs, ranIn, type StartPlaced, startAt } from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
@@ -269,6 +269,8 @@ async function carryAll(
 		watch,
 		pins,
 		carrying.room?.store,
+		false,
+		carrying.start,
 	);
 	const optional = new Set(
 		(carrying.optional ?? []).map((path) => folderNamed(path, home)),
@@ -540,7 +542,8 @@ export async function carryQuestTrees(
  * Each tree at `paths` carried into the staging folder `stage`, each
  * timed on `watch`, which hears of every one refused; one of `pinned`,
  * the snapshots the work tool pinned, stays here where its checkout is
- * gone ({@link carryTreeAway}).
+ * gone ({@link carryTreeAway}). The checkout `start` names is staged
+ * under its place's name, as its done file names it.
  */
 async function stageTrees(
 	exec: Exec,
@@ -553,6 +556,7 @@ async function stageTrees(
 	pins: Pins,
 	store: string | undefined,
 	untilRefused = false,
+	start?: StartPlaced,
 ): Promise<TreeCarried[]> {
 	const trees: TreeCarried[] = [];
 	for (const path of paths) {
@@ -569,6 +573,7 @@ async function stageTrees(
 							owner,
 							pins.pinned(path) ? pins : undefined,
 							store,
+							startAt(path, start),
 						),
 					(why) => ({ kind: "refused", path, why }),
 				),
@@ -636,6 +641,7 @@ async function carryTreeAway(
 	owner: string,
 	pins: Pins | undefined,
 	store: string | undefined,
+	own?: StartPlaced,
 ): Promise<TreeCarried> {
 	const ask = async (...args: string[]) => {
 		const said = await exec("git", ["-C", path, ...args]);
@@ -722,13 +728,15 @@ async function carryTreeAway(
 	// Before anything is written, so a refused tree leaves nothing behind.
 	const sparse = await sparseOf(ask);
 	if (sparse !== undefined && "why" in sparse) return no(sparse.why);
-	const name = nameFor(path, owner);
+	// Under the name its done file gives it, so a later carry of its
+	// owner finds these files by that done file and takes them out.
+	const name = nameFor(own?.place ?? path, owner);
 	// A store of another repository holds nothing of this tree's.
 	const holding = await storeHolding(exec, store, origin);
 	const bundled = await bundleTree(exec, path, into, name, holding);
 	if (bundled.kind === "refused") return no(bundled.reason);
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
-	const patched = await patchChanges(exec, path, into, name);
+	const patched = await patchChanges(exec, path, into, name, own?.inside);
 	if (patched.kind === "refused") return no(patched.reason);
 	const tree: HandedTree = {
 		path: withinHome(path, home),

@@ -74,14 +74,15 @@ Forms:
            couldn't open, or a carry under way that names no
            session, may hold that session's leaving. A yes says
            it arrived whole, not that nothing needed stayed here
-  brings   say whether the carry of a session started in FOLDER, a
-           git checkout on no record of the work tool's, would
-           bring it whole: its branch, its commits no remote has
-           and its changes. It exits 0 where it would, 1 where it
-           would not, one line saying why, and ${BRINGS_UNREAD} where the folder
-           couldn't be read, why said on stderr. It starts no
-           program the checkout's own settings name, writes
-           nothing, and reads no worktree linked to the checkout
+  brings   say whether the carry of a session a pi runs, started
+           in FOLDER, in a git checkout on no record of the work
+           tool's, would bring that checkout whole: its branch,
+           its commits no remote has and its changes. It exits 0
+           where it would, or where the checkout holds nothing of
+           its own to leave behind, 1 where it would not, one line
+           saying why, and ${BRINGS_UNREAD} where the folder couldn't be read,
+           why said on stderr. It writes nothing, and reads no
+           worktree linked to the checkout
 
 A value starting with a dash goes in one word, as --why=-h.
 

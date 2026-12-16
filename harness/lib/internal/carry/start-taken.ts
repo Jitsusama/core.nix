@@ -8,24 +8,27 @@
  * nothing of it, and the session arrived without the branch it was
  * working on.
  *
- * So where that folder is a checkout the carry can bring whole
- * (start-folder.ts), it goes as one more tree: bundled and patched
- * where it stands, as any tree is, and named in the done file at a
- * place of its own in the work tool's trees (start-placed.ts), where
- * the arrival makes it and files it as the session's, under the
- * carry's own record, which no sweep or release of the work tool's
- * takes. On the machine it leaves no record is written for it and
+ * So where that folder lies in a checkout that holds work of its own
+ * and the carry can bring whole (start-folder.ts), it goes as one
+ * more tree: bundled and patched where it stands, as any tree is, and
+ * named in the done file at a place of its own in the work tool's
+ * trees (start-placed.ts), where the arrival makes it and files it as
+ * the session's, under the carry's own record, which no sweep or
+ * release of the work tool's takes. On the machine it leaves no record is written for it and
  * none of its files, branches or settings changes: a record would
  * read to a sweep as the session's to remove, and the checkout is the
  * person's, with other sessions and other worktrees standing in it.
  * All that lands there is the loose objects git writes as the patch
  * of its changes is made, which nothing names and git's own tidying
- * takes. Settling lets go only of a worktree, so it stays.
+ * takes. Settling judges the place the done file names, where nothing
+ * stands on this machine, so it lets go of nothing and the checkout
+ * stays.
  *
  * A checkout the carry can't bring whole keeps the session where it
  * is, saying why, where before the session left without it. A folder
- * that is no such checkout, or goes by another road, changes nothing:
- * the session goes as it always did.
+ * in no such checkout, in one that goes by another road, or in one
+ * that holds nothing of its own, changes nothing: the session goes as
+ * it always did.
  */
 
 import { join } from "node:path";
@@ -37,6 +40,7 @@ import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 import {
 	linkedSaid,
+	type StartFolder,
 	type StartPlaces,
 	startFolderRead,
 	startReads,
@@ -49,12 +53,20 @@ export interface StartTaken extends StartPlaced {
 	readonly linked: number;
 }
 
+/** Throws, saying why, where `read`, of the checkout `cwd` lies in, keeps its session here. */
+function keptFor(cwd: string, read: StartFolder): void {
+	if (read.kind !== "refused" && read.kind !== "unread") return;
+	throw new Error(
+		`the checkout this session was started in, ${codesShown(folderAt(cwd))}, ${read.kind === "refused" ? "can't go with it whole" : "couldn't be read"}, so nothing was carried: ${read.why}`,
+	);
+}
+
 /**
- * What the carry of `session`, started in `cwd`, takes of that folder
- * by its folder: nothing where a tree among `taken`, those it takes
- * already, holds it, or where no carry takes it so. Throws, saying
- * why, where it is a checkout the carry can't bring whole or can't
- * read.
+ * What the carry of `session`, started in `cwd`, takes of the checkout
+ * that folder lies in, by its folder: nothing where a tree among
+ * `taken`, those it takes already, holds it, or where no carry takes
+ * it so or it holds nothing of its own. Throws, saying why, where it
+ * is a checkout the carry can't bring whole or can't read.
  */
 export async function startTakenBy(
 	session: string,
@@ -70,15 +82,11 @@ export async function startTakenBy(
 	};
 	if (taken.some(holds)) return undefined;
 	const read = await startFolderRead(exec, cwd, places);
-	if (read.kind === "apart") return undefined;
-	const shown = codesShown(real);
-	if (read.kind !== "brought") {
-		throw new Error(
-			`the checkout this session was started in, ${shown}, ${read.kind === "refused" ? "can't go with it whole" : "couldn't be read"}, so nothing was carried: ${read.why}`,
-		);
-	}
+	keptFor(cwd, read);
+	if (read.kind !== "brought") return undefined;
 	const place = join(places.trees, nameFor(read.folder, session));
-	return { folder: read.folder, place, linked: read.linked };
+	const { folder, linked, inside } = read;
+	return { folder, place, linked, inside };
 }
 
 /** Every tree that goes with a session: its own, its hypha's, and its start folder. */
@@ -99,15 +107,16 @@ export function saidOfStart(start: StartTaken, home: string): string {
 /**
  * Tells the session through `note` that its carry takes the checkout
  * it was started in, and what stays, before its log is carried, so it
- * reads it where it arrives; nothing where it takes none or has no
- * way to say it. A carry never stops for what it says.
+ * reads it where it arrives, and answers whether it was told, so a
+ * carry that then doesn't go can say so; nothing where it takes none
+ * or has no way to say it. A carry never stops for what it says.
  */
 export async function tellOfStart(
 	start: StartTaken | undefined,
 	home: string,
 	note: ((text: string) => void | Promise<void>) | undefined,
-): Promise<void> {
-	if (start === undefined || note === undefined) return;
+): Promise<boolean> {
+	if (start === undefined || note === undefined) return false;
 	try {
 		await note(
 			automatedText(
@@ -115,7 +124,9 @@ export async function tellOfStart(
 				saidOfStart(start, home),
 			),
 		);
+		return true;
 	} catch {
 		// Said or not, the carry goes on.
+		return false;
 	}
 }

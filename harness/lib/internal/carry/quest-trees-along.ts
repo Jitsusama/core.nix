@@ -194,6 +194,24 @@ export async function treesTakenBy(
 }
 
 /**
+ * Rejects, as {@link treesTakenBy} does, where the checkout `session`
+ * was started in, `cwd`, keeps it on the machine whose home and trees
+ * `from` names (start-taken.ts): a look that changes nothing, for a
+ * carry to take before it ends its session's run. Its own trees are
+ * asked of, since one that holds the folder goes by its record.
+ */
+export async function startGoesFor(
+	session: string,
+	cwd: string,
+	from: { readonly home: string; readonly trees: string },
+): Promise<void> {
+	await startTakenBy(session, cwd, await treesHeldByNow(session), {
+		...from,
+		scratches: questWorkspacesRoot(),
+	});
+}
+
+/**
  * `along` less each tree `refuses` gives a reason for, which is left
  * for that reason; and less one it couldn't be asked of, left for
  * that.

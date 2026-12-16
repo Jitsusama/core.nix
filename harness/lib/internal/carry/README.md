@@ -46,8 +46,8 @@ at every quest's handover and at what is staged, and
 `left.ts` for whether each session this machine holds left it by a
 carry, which whoever would stop the machine asks,
 `start-folder.ts` for whether a carry would bring the checkout a
-session was started in, read without starting a program its
-settings name, `start-taken.ts` for that checkout as the session's
+session was started in, which is only one whose git settings the
+fence keeps from a sandboxed command, `start-taken.ts` for that checkout as the session's
 own carry takes it by its folder, `start-placed.ts` for where its
 done file names it and the session's folder,
 `brings.ts` for `pi-carry brings`, which whoever moves idle

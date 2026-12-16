@@ -13,12 +13,17 @@
  * here: it arrives as a tree of the session's own in the work tool's
  * trees, where every arrival takes one, the checkout it left stands
  * untouched and on no record, and what the carry can't bring whole
- * keeps the session where it is, saying why.
+ * keeps the session where it is, saying why. Each checkout lies under
+ * `src`, where the fence keeps a repository's settings read-only: the
+ * carry's git runs outside the fence, and takes no checkout whose
+ * settings a fenced command could have written.
  */
 
 import {
 	existsSync,
+	lstatSync,
 	mkdirSync,
+	readdirSync,
 	readFileSync,
 	rmSync,
 	writeFileSync,
@@ -90,15 +95,35 @@ function fileOf(cwd: string): string {
 /**
  * A checkout of its own at `at` under `home`, on a branch with a
  * commit no remote has, a change never committed and a file never
- * added: the checkout and that commit.
+ * added: the checkout, that commit and its origin.
  */
-async function started(home: string, at = "projects/app") {
-	const tree = await cloneAt(await bareOrigin(made), join(home, at));
+async function started(home: string, at = "src/app") {
+	const origin = await bareOrigin(made);
+	const tree = await cloneAt(origin, join(home, at));
 	await git(tree, "checkout", "-q", "-b", "topic");
 	const head = await commit(tree, "work.txt", "unpushed\n");
 	writeFileSync(join(tree, "README.md"), "changed, never committed\n");
 	writeFileSync(join(tree, "draft.txt"), "never added\n");
-	return { tree, head };
+	return { tree, head, origin };
+}
+
+/** The session's arrival from this machine's handover on the machine whose home is `arriving`: whether it went through whole. */
+function arrivedAt(arriving: string): Promise<boolean> {
+	return arrive({
+		exec,
+		from: handover(),
+		session: ID,
+		home: arriving,
+		scratch: join(questWorkspacesRoot(), QUEST),
+		clock: fakeClock(),
+		say: () => {},
+		timed: () => undefined,
+		takeNotes: async (_quest, notes) => notes.length,
+		inUse: () => undefined,
+		sessions: folder(made, "store"),
+		trees: treesOf(arriving),
+		records: join(arriving, "state", "work", "cut"),
+	});
 }
 
 /** Carries the session started in `cwd` to skiff, keeping what it is told. */
@@ -115,13 +140,20 @@ async function carriedFrom(home: string, cwd: string) {
 	return { told, done: readHandover(doneFileOf(handover(), ID)) };
 }
 
-/** The carry of the session started in `cwd`, as it is refused. */
-function refusedFrom(home: string, cwd: string): Promise<string> {
+/**
+ * The carry of the session started in `cwd`, as it is refused, and
+ * the looks taken at whether its run is idle, which winding it down
+ * takes.
+ */
+function refusedFrom(home: string, cwd: string) {
 	loaded(ID, QUEST);
-	return carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
+	const ctx = session(ID, cwd, fileOf(cwd));
+	const idle = vi.spyOn(ctx, "isIdle");
+	const carried = carryThisSession(ctx, "skiff", {
 		home,
 		trees: treesOf(home),
 	});
+	return { carried, idle };
 }
 
 /** What git says stands changed in `tree`, and the commit it is at. */
@@ -147,24 +179,13 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		);
 		expect(named?.head, "at the commit no remote has").toBe(head);
 
+		expect(named?.own, "marked the session's own").toBe(true);
+
 		const arriving = folder(made, "arriving");
 		const scratch = join(questWorkspacesRoot(), QUEST);
-		const whole = await arrive({
-			exec,
-			from: handover(),
-			session: ID,
-			home: arriving,
-			scratch,
-			clock: fakeClock(),
-			say: () => {},
-			timed: () => undefined,
-			takeNotes: async (_quest, notes) => notes.length,
-			inUse: () => undefined,
-			sessions: folder(made, "store"),
-			trees: treesOf(arriving),
-			records: join(arriving, "state", "work", "cut"),
-		});
-		expect(whole, "the arrival goes through whole").toBe(true);
+		expect(await arrivedAt(arriving), "the arrival goes through whole").toBe(
+			true,
+		);
 		const placed = underHome(named?.path ?? "", arriving);
 		expect(await git(placed, "rev-parse", "HEAD"), "its commit came").toBe(
 			head,
@@ -187,6 +208,96 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		).toBe(placed);
 	});
 
+	it.each([
+		[
+			"a machine whose own checkout of that repository is on the same branch",
+			async (_home: string, origin: string) => {
+				const arriving = folder(made, "arriving");
+				// Where an arrival looks for a checkout of this origin.
+				const theirs = await cloneAt(origin, join(arriving, "src", "origin"));
+				await git(theirs, "checkout", "-q", "-b", "topic");
+				return { arriving, theirs };
+			},
+		],
+		[
+			"the machine it left, where the checkout it was started in is on that branch still",
+			async (home: string) => ({
+				arriving: home,
+				theirs: join(home, "src", "origin"),
+			}),
+		],
+	])(
+		"arrives whole on %s, as a clone apart with branches of its own",
+		async (_where, there) => {
+			const home = folder(made, "home");
+			const { tree, head, origin } = await started(home, "src/origin");
+			const { done } = await carriedFrom(home, tree);
+			const { arriving, theirs } = await there(home, origin);
+			const before = await stoodAs(theirs);
+
+			expect(await arrivedAt(arriving), "whole").toBe(true);
+
+			const placed = underHome(done?.trees[0]?.path ?? "", arriving);
+			expect(await git(placed, "rev-parse", "HEAD"), "its commit came").toBe(
+				head,
+			);
+			expect(
+				lstatSync(join(placed, ".git")).isDirectory(),
+				"a clone of its own, and no worktree of the checkout there",
+			).toBe(true);
+			expect(await stoodAs(theirs), "which stands as it stood").toBe(before);
+		},
+	);
+
+	it("takes the checkout a session was started beneath the top of, and names its folder within that tree", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		mkdirSync(join(tree, "docs"));
+
+		const { done } = await carriedFrom(home, join(tree, "docs"));
+
+		expect(done?.trees, "the checkout goes").toHaveLength(1);
+		expect(done?.cwd).toBe(`${done?.trees[0]?.path}/docs`);
+	});
+
+	it("takes its earlier carry's files out of the handover with the next, where the next writes none of that name", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		const first = await carriedFrom(home, tree);
+		const patch = first.done?.trees[0]?.patch ?? "";
+		expect(readdirSync(handover()), "the first wrote a patch").toContain(patch);
+		closeLanded(ID);
+		// Committed since, so the next carry has no changes to patch.
+		await git(tree, "add", "-A");
+		await git(tree, "commit", "-q", "-m", "commit the rest");
+
+		const { done } = await carriedFrom(home, tree);
+
+		expect(done?.trees[0]?.patch, "the next names no patch").toBeUndefined();
+		expect(readdirSync(handover()), "and the first's is gone").not.toContain(
+			patch,
+		);
+	});
+
+	it("leaves a worktree linked to it that lies inside it out of its patch, and where it stood", async () => {
+		const home = folder(made, "home");
+		const { tree } = await started(home);
+		const inside = join(tree, ".worktrees", "side");
+		await git(tree, "worktree", "add", "-q", inside, "-b", "side");
+
+		const { done } = await carriedFrom(home, tree);
+
+		const patch = readFileSync(
+			join(handover(), done?.trees[0]?.patch ?? ""),
+			"utf8",
+		);
+		expect(patch, "its own file never added goes").toContain("draft.txt");
+		expect(patch, "and the worktree inside it doesn't").not.toContain(
+			".worktrees",
+		);
+		expect(existsSync(join(inside, ".git")), "which stands").toBe(true);
+	});
+
 	it("leaves the checkout as it stood, on no record of the work tool's", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home);
@@ -205,7 +316,7 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		).toBe(false);
 	});
 
-	it("takes none of the worktrees linked to it, reads none, and says how many stay", async () => {
+	it("takes none of the worktrees linked to it, and says how many stay", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home);
 		await git(tree, "worktree", "add", "-q", join(home, "linked-a"), "-b", "a");
@@ -256,15 +367,19 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			const home = folder(made, "home");
 			const tree = await cloneAt(
 				await bareOrigin(made),
-				join(home, "projects", "app"),
+				join(home, "src", "app"),
 			);
 			await git(tree, "checkout", "-q", "-b", "topic");
 			await commit(tree, "work.txt", "ours\n");
 			await begin(tree);
 
-			await expect(refusedFrom(home, tree)).rejects.toThrow(
-				`${what} is half done in it`,
-			);
+			const { carried, idle } = refusedFrom(home, tree);
+
+			await expect(carried).rejects.toThrow(`${what} is half done in it`);
+			expect(
+				idle,
+				"refused before its run was wound down, so it ends nothing",
+			).not.toHaveBeenCalled();
 			expect(
 				readHandover(doneFileOf(handover(), ID)),
 				"and nothing is carried",
@@ -292,7 +407,7 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		await git(lib, "config", "commit.gpgsign", "false");
 		await commit(lib, "inner.txt", "unpushed\n");
 
-		await expect(refusedFrom(home, tree)).rejects.toThrow(
+		await expect(refusedFrom(home, tree).carried).rejects.toThrow(
 			"Its submodule lib holds 1 commit no remote has",
 		);
 	});
@@ -305,6 +420,25 @@ describe("a steered session's carry and the checkout it was started in", () => {
 				await detach(tree);
 				return tree;
 			},
+			"~/src/app",
+		],
+		[
+			"in a checkout that holds nothing of its own, which leaves nothing behind",
+			async (home: string) => {
+				const tree = await cloneAt(
+					await bareOrigin(made),
+					join(home, "src", "app"),
+				);
+				await git(tree, "checkout", "-q", "-b", "topic");
+				return tree;
+			},
+			"~/src/app",
+		],
+		[
+			// A fenced command writes its settings, and the carry's git,
+			// outside the fence, would start what they name.
+			"in a checkout whose git settings the fence doesn't keep",
+			async (home: string) => (await started(home, "projects/app")).tree,
 			"~/projects/app",
 		],
 		[
@@ -319,11 +453,11 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			"in a worktree linked to a checkout elsewhere that no record names",
 			async (home: string) => {
 				const { tree } = await started(home);
-				const linked = join(home, "projects", "linked");
+				const linked = join(home, "src", "linked");
 				await git(tree, "worktree", "add", "-q", linked, "-b", "side");
 				return linked;
 			},
-			"~/projects/linked",
+			"~/src/linked",
 		],
 		[
 			// A room's sessions share the checkouts outside its home.

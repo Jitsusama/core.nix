@@ -96,6 +96,7 @@ import {
 } from "../../lib/internal/carry/notes.ts";
 import {
 	alongTaken,
+	startGoesFor,
 	type Taken,
 	type TreeLeft,
 	tellOfLeft,
@@ -341,9 +342,10 @@ async function carryOut(
 	// Only a room is looked at, so nothing is resolved for any other.
 	const from = isRoom(to) ? leavingFrom(places) : undefined;
 	// Looked at before its run is touched, so a carry that can't go ends
-	// nothing.
+	// nothing: what the room takes, and the checkout it was started in.
 	const untaken = await untakenBy(id, going, from);
 	if (untaken !== undefined) throw new Error(`${untaken}.`);
+	await startGoesFor(id, sessions.getCwd(), leavingFrom(places));
 	// Its run is ended from here, so it takes nothing until the carry
 	// fails or its hold lapses; once it has carried, nothing for as long
 	// as it stays open, unless its node says it never left.
@@ -621,6 +623,7 @@ async function carriedOut(
 			file: await carriedOnceTold(ctx, to, places, gathered, handover),
 			didntGo,
 		}),
+		await tellOfStart(gathered.start, leavingFrom(places).home, places.note),
 	);
 }
 
@@ -638,7 +641,6 @@ async function carriedOnceTold(
 ): Promise<string> {
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
-	await tellOfStart(gathered.start, leavingFrom(places).home, places.note);
 	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);

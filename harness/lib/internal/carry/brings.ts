@@ -6,7 +6,9 @@
  * That program reads nothing of a session's folder itself: which
  * folders a carry takes is this harness's to say, and a rule kept in
  * two places drifts. So it asks here, of one folder, and reads the
- * exit: 0 where the carry would bring it whole, 1 where it would not,
+ * exit: 0 where the carry would bring the checkout it lies in whole,
+ * or leaves nothing of it behind since it holds nothing of its own, 1
+ * where it would not,
  * what an asking that is wrong gets, and {@link BRINGS_UNREAD} where
  * it couldn't be read; one line on stdout says which and why, and for
  * a folder that couldn't be read the why goes to stderr. Any exit but
@@ -16,7 +18,11 @@
  * It is asked of a folder alone, with no session named, so it can't
  * see a tree the session holds by a record: asked of one, it says no
  * carry takes it by its folder, which is so, though the carry takes
- * it by its record.
+ * it by its record. And it answers for the carry of a session a pi
+ * runs, which is that session's own: one no pi runs goes with its
+ * hypha's rest (rest.ts), by the work tool's records alone, and takes
+ * nothing of the folder it was started in yet, so each line says
+ * which carry it speaks of.
  */
 
 import { homedir } from "node:os";
@@ -48,13 +54,19 @@ function printed(line: string): Promise<void> {
 /** The line that says what a carry would do with `folder`, read as `read`. */
 export function bringsSaid(folder: string, read: StartFolder): string {
 	const shown = codesShown(folder);
+	const own = `The carry of a session a pi runs, started in ${shown},`;
 	if (read.kind === "brought") {
-		return `A carry of the session started in ${shown} brings it whole: its branch, its commits no remote has and its changes go as a tree of that session's own, and the checkout stays here as it is${linkedSaid(read.linked)}.`;
+		return oneLine(
+			`${own} brings its checkout, ${codesShown(read.folder)}, whole: its branch, its commits no remote has and its changes go as a tree of that session's own, and the checkout stays here as it is${linkedSaid(read.linked)}.`,
+		);
+	}
+	if (read.kind === "clean") {
+		return oneLine(`${own} leaves nothing of it behind. ${read.why}`);
 	}
 	return oneLine(
 		read.kind === "apart"
 			? `No carry brings ${shown} by its folder. ${read.why}`
-			: `A carry of the session started in ${shown} would not bring it, and is refused for it. ${read.why}`,
+			: `${own} would not bring it, and is refused for it. ${read.why}`,
 	);
 }
 
@@ -92,7 +104,7 @@ export async function bringsAnswered(
 		return BRINGS_UNREAD;
 	}
 	await printed(bringsSaid(folder, read));
-	return read.kind === "brought" ? 0 : 1;
+	return read.kind === "brought" || read.kind === "clean" ? 0 : 1;
 }
 
 /** Answers `pi-carry brings` as it was asked ({@link bringsAnswered}), and exits with what that gives. */

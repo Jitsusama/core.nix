@@ -21,8 +21,19 @@
  * the names change: what is bundled and patched is the checkout where
  * it stands, and nothing is made at that place on the machine it
  * leaves. What it costs: the tree arrives beside the person's own
- * checkout of the same repository where the other machine has one, and
- * the two then differ until the person joins them.
+ * checkout of the same repository where the other machine has one, a
+ * carry back lands beside the checkout it left and not in it, and the
+ * two then differ until the person joins them.
+ *
+ * An arrival makes a tree in the work tool's trees as a worktree of a
+ * checkout of its repository there, where the fence guards one, and
+ * refuses a tree whose branch that checkout has checked out. A
+ * checkout carried by its folder is most often on the very branch the
+ * other machine's own is on, so its tree is marked the session's own
+ * (`own`), and an arrival then clones it apart, with branches of its
+ * own. An arrival from before that mark refuses such a tree there and
+ * says so, and the session starts in its hypha's scratch, as it did
+ * before any of this.
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -35,6 +46,18 @@ export interface StartPlaced {
 	readonly folder: string;
 	/** Where its tree is named: directly within the work tool's trees. */
 	readonly place: string;
+	/** The worktrees linked to it that lie inside it, never added, which its patch leaves out. */
+	readonly inside?: readonly string[];
+}
+
+/** `start` where `path` is the checkout it names; nothing otherwise. */
+export function startAt(
+	path: string,
+	start: StartPlaced | undefined,
+): StartPlaced | undefined {
+	return start !== undefined && folderAt(path) === folderAt(start.folder)
+		? start
+		: undefined;
 }
 
 /** Where `path` lies beneath `folder`; nothing where it lies outside it. */
@@ -49,8 +72,9 @@ function beneath(path: string, folder: string): string | undefined {
 
 /**
  * `tree`, carried from `path` on this machine, as its done file names
- * it: at `start`'s place where `path` is the checkout the session was
- * started in, and as it was read otherwise.
+ * it: at `start`'s place, and as the session's own, where `path` is
+ * the checkout the session was started in, and as it was read
+ * otherwise.
  */
 export function handedAs(
 	tree: HandedTree,
@@ -58,10 +82,9 @@ export function handedAs(
 	home: string,
 	start: StartPlaced | undefined,
 ): HandedTree {
-	if (start === undefined || folderAt(path) !== folderAt(start.folder)) {
-		return tree;
-	}
-	return { ...tree, path: withinHome(start.place, home) };
+	const own = startAt(path, start);
+	if (own === undefined) return tree;
+	return { ...tree, path: withinHome(own.place, home), own: true };
 }
 
 /**

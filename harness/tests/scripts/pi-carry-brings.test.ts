@@ -3,18 +3,11 @@
  * the checkout it was started in, asked on the machine it would leave
  * by whatever moves idle sessions off it. That program runs outside
  * every fence, as the person, for each such session again and again,
- * so the answer is one line and an exit it can read, and asking starts
- * no program the checkout's own settings name and changes nothing.
+ * so the answer is one line and an exit it can read, and asking
+ * changes nothing in the checkout.
  */
 
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	statSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -35,7 +28,8 @@ async function machine() {
 	const one = machineIn(made, "kestrel", folder(made, "cache"));
 	const tree = await cloneAt(
 		await bareOrigin(made),
-		join(one.home, "projects", "app"),
+		// Under `src`, where the fence keeps a repository's settings.
+		join(one.home, "src", "app"),
 	);
 	await git(tree, "checkout", "-q", "-b", "topic");
 	await commit(tree, "work.txt", "unpushed\n");
@@ -70,6 +64,20 @@ describe("pi-carry brings", () => {
 		expect(said.stdout).toContain("whole");
 	});
 
+	it("exits 0 for a checkout that holds nothing of its own, saying its session leaves nothing of it behind", async () => {
+		const { env, home } = await machine();
+		const clean = await cloneAt(
+			await bareOrigin(made),
+			join(home, "src", "clean"),
+		);
+
+		const said = await piCarrySaid(env, "brings", clean);
+
+		expect(said.code, said.stderr).toBe(0);
+		expect(linesOf(said.stdout), "one line").toHaveLength(1);
+		expect(said.stdout).toContain("leaves nothing of it behind");
+	});
+
 	it("says how many worktrees linked to it stay", async () => {
 		const { env, home, tree } = await machine();
 		await git(tree, "worktree", "add", "-q", join(home, "linked"), "-b", "a");
@@ -91,19 +99,39 @@ describe("pi-carry brings", () => {
 		expect(said.stdout).toContain("a bisect is half done in it");
 	});
 
-	it("exits 1 for a folder that is no checkout's top", async () => {
+	it("exits 1 for a folder in no checkout, one that is gone, a checkout's own git folder, and a checkout whose settings the fence doesn't keep", async () => {
 		const { env, home, tree } = await machine();
 		mkdirSync(join(home, "notes"));
+		const unkept = await cloneAt(
+			await bareOrigin(made),
+			join(home, "projects", "app"),
+		);
+		writeFileSync(join(unkept, "draft.txt"), "never added\n");
 
 		const plain = await piCarrySaid(env, "brings", join(home, "notes"));
 		const gone = await piCarrySaid(env, "brings", join(home, "nowhere"));
 		const inside = await piCarrySaid(env, "brings", join(tree, ".git"));
+		const outside = await piCarrySaid(env, "brings", unkept);
 
-		expect([plain.code, gone.code, inside.code]).toEqual([1, 1, 1]);
+		const all = [plain, gone, inside, outside];
+		expect(all.map((said) => said.code)).toEqual([1, 1, 1, 1]);
 		expect(
-			[plain, gone, inside].map((said) => linesOf(said.stdout).length),
+			all.map((said) => linesOf(said.stdout).length),
 			"each in one line",
-		).toEqual([1, 1, 1]);
+		).toEqual([1, 1, 1, 1]);
+		expect(outside.stdout).toContain("a sandboxed command can write");
+	});
+
+	it("exits 66, with why on stderr and nothing on stdout, for a checkout git can't read", async () => {
+		const { env, tree } = await machine();
+		// A head git can't follow: every question of it ends 128.
+		writeFileSync(join(tree, ".git", "HEAD"), "no head\n");
+
+		const said = await piCarrySaid(env, "brings", tree);
+
+		expect(said.code, said.stdout).toBe(66);
+		expect(said.stdout).toBe("");
+		expect(said.stderr).toContain("wasn't read: Git ended 128 reading it");
 	});
 
 	it.each([
@@ -119,42 +147,15 @@ describe("pi-carry brings", () => {
 		expect(said.code, said.stdout).toBe(64);
 	});
 
-	it("starts no program the checkout's own settings name, and changes nothing in it", async () => {
+	it("writes nothing in the checkout, or in its git folder", async () => {
 		const { env, home, tree } = await machine();
-		const ran = join(home, "ran");
-		const program = join(home, "program.sh");
-		writeFileSync(program, `#!/bin/sh\necho ran >> '${ran}'\ncat\n`);
-		chmodSync(program, 0o755);
-		writeFileSync(join(tree, ".gitattributes"), "* filter=marks\n");
-		await git(tree, "config", "filter.marks.clean", program);
-		await git(tree, "config", "filter.marks.smudge", program);
-		// A monitor is given no input to end on, so this one reads none.
-		const monitor = join(home, "monitor.sh");
-		writeFileSync(monitor, `#!/bin/sh\necho ran >> '${ran}'\n`);
-		chmodSync(monitor, 0o755);
-		await git(tree, "config", "core.fsmonitor", monitor);
-		await git(tree, "config", "core.hooksPath", join(home, "hooks"));
-		mkdirSync(join(home, "hooks"));
-		for (const hook of ["post-index-change", "reference-transaction"]) {
-			writeFileSync(
-				join(home, "hooks", hook),
-				`#!/bin/sh\necho ran >> '${ran}'\n`,
-			);
-			chmodSync(join(home, "hooks", hook), 0o755);
-		}
 		await git(tree, "worktree", "add", "-q", join(home, "linked"), "-b", "a");
-		// Whatever making the worktree ran is not what is asked after.
 		const before = filesIn(tree);
-		const marked = existsSync(ran) ? statSync(ran).size : 0;
 
 		const said = await piCarrySaid(env, "brings", tree);
 
 		expect(said.code, said.stderr).toBe(0);
-		expect(
-			existsSync(ran) ? statSync(ran).size : 0,
-			"no program its settings name ran",
-		).toBe(marked);
-		expect(filesIn(tree), "and no file of it, or of its git, changed").toEqual(
+		expect(filesIn(tree), "no file of it, or of its git, changed").toEqual(
 			before,
 		);
 	});
