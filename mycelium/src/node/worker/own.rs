@@ -624,13 +624,36 @@ pub(super) fn stood<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) ->
 /// on to say and whatever fence the hold runs in: what it names is
 /// its asker's own start, and which hold each session of the room
 /// runs in the sessions say already. It writes nothing, and the log
-/// says nothing of a read.
+/// says nothing of a read. Beside the record it says the session
+/// this node holds as that hold's own ([`ItsHold`]).
 pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let id = asker_hold(&shared.held, client, &shared.processes)?;
     let kept = crate::hold::held(&shared.held);
-    let own = kept.into_iter().find(|one| one.id == id);
-    own.map(Said::HeldOwn)
-        .ok_or_else(|| format!("{id} is held here no longer"))
+    let record = kept.into_iter().find(|one| one.id == id);
+    let record = record.ok_or_else(|| format!("{id} is held here no longer"))?;
+    let own_session = shared.in_holds.first_of(&id);
+    Ok(Said::HeldOwn(ItsHold {
+        record,
+        own_session,
+    }))
+}
+
+/// What [`held`] answers: a hold's record, as its holder keeps it,
+/// and beside its keys the session the node holds as that hold's
+/// own. The holder knows of no session, and whether a session that
+/// names itself is told who started its hold or marks the hold for
+/// good turns on which one the node holds, so a session reads here
+/// which it is before it names itself.
+#[derive(Debug, serde::Serialize)]
+pub(super) struct ItsHold {
+    /// The record, each of its keys as the holder wrote it.
+    #[serde(flatten)]
+    record: Held,
+    /// The session held as the hold's own
+    /// ([`sessions_held::SessionsHeld::first_of`]), left out while
+    /// the node holds none as that.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own_session: Option<String>,
 }
 
 /// Answers `writing`, a connection whose first and only ask is an
