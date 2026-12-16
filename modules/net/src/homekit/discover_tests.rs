@@ -653,7 +653,7 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         }
     });
     let timed = Timed::start().short_of(FLOOD);
-    let answer = ask(at, Needs::Port);
+    let answer = ask(at, Service::HAP, Needs::Port);
     let (on_time, took) = (timed.within(idle), timed.elapsed());
     done.store(true, Ordering::Relaxed);
     let (sent, outlasted) = flooding.join().expect("the flood ran to its end");
@@ -696,7 +696,7 @@ fn an_ask_over_a_socket_hears_the_advert_after_junk() {
             && responder.send_to(&ecobees(), asker).is_ok();
         answered.then(|| buffer[..length].to_vec())
     });
-    let answer = ask(at, Needs::Port);
+    let answer = ask(at, Service::HAP, Needs::Port);
     assert_eq!(
         answering.join().expect("the responder ran"),
         Some(question()),
