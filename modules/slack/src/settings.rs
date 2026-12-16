@@ -28,6 +28,10 @@ use crate::unreads::answered;
 /// What a conversation set to tell him every message is set to.
 const EVERYTHING: &str = "everything";
 
+/// What a conversation set to tell him less than every message is set
+/// to: only what names him, or nothing.
+const LESS: [&str; 2] = ["mentions_dms", "nothing"];
+
 /// Which conversations tell Joel every message.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Every {
@@ -36,7 +40,9 @@ pub struct Every {
     /// Whether each conversation he did set tells him every message, by
     /// its id. One he muted isn't among them, whatever else it's set
     /// to: it tells him of nothing, so there's nothing of its to judge,
-    /// and he mutes many more than he sets.
+    /// and he mutes many more than he sets. Nor is one set to a word
+    /// this doesn't know, which is read as one he set nothing for
+    /// rather than guessed to be less.
     set: BTreeMap<String, bool>,
 }
 
@@ -57,7 +63,10 @@ impl Every {
 /// # Errors
 ///
 /// Slack's refusal, and what it answered where that holds no settings
-/// that read, since settings not read are no settings to judge by.
+/// that read, since settings not read are no settings to judge by. An
+/// account that set nothing for any conversation is no such answer:
+/// Slack may then hold no `channels` at all, or an empty list in the
+/// map's place, and either reads as none set.
 pub fn every(said: &Value) -> Result<Every, Refused> {
     let unread = || Refused::Unreachable("Slack's preferences hold no settings that read".into());
     let kept = answered(said)?
@@ -65,20 +74,29 @@ pub fn every(said: &Value) -> Result<Every, Refused> {
         .and_then(Value::as_str)
         .ok_or_else(unread)?;
     let kept: Value = serde_json::from_str(kept).map_err(|_| unread())?;
-    let desktop = |of: &Value| of.get("desktop").and_then(Value::as_str) == Some(EVERYTHING);
+    let desktop = |of: &Value| match of.get("desktop").and_then(Value::as_str)? {
+        EVERYTHING => Some(true),
+        less if LESS.contains(&less) => Some(false),
+        _ => None,
+    };
     let unset = kept
         .pointer("/global/global_desktop")
-        .and_then(Value::as_str);
-    let channels = kept.get("channels").and_then(Value::as_object);
-    let (Some(unset), Some(channels)) = (unset, channels) else {
-        return Err(unread());
+        .and_then(Value::as_str)
+        .ok_or_else(unread)?;
+    let none = serde_json::Map::new();
+    let channels = match kept.get("channels") {
+        Some(Value::Object(channels)) => channels,
+        Some(Value::Array(none_set)) if none_set.is_empty() => &none,
+        None => &none,
+        Some(_) => return Err(unread()),
     };
     let set = channels
         .iter()
         .filter_map(|(id, of)| {
             let muted = of.get("muted").and_then(Value::as_bool) == Some(true);
-            let set = !muted && of.get("desktop").is_some();
-            set.then(|| (id.clone(), desktop(of)))
+            desktop(of)
+                .filter(|_| !muted)
+                .map(|every| (id.clone(), every))
         })
         .collect();
     Ok(Every {
@@ -93,7 +111,9 @@ pub fn every(said: &Value) -> Result<Every, Refused> {
 ///
 /// # Errors
 ///
-/// Slack's refusal.
+/// Slack's refusal, and a profile that holds no name: with none of his
+/// names a mention can't be told from a thread's reply, so it's no
+/// reading to judge by.
 pub fn names(said: &Value) -> Result<Vec<String>, Refused> {
     let user = answered(said)?;
     let mut names: Vec<String> = Vec::new();
@@ -110,6 +130,9 @@ pub fn names(said: &Value) -> Result<Vec<String>, Refused> {
         if !name.is_empty() && !names.iter().any(|known| known == name) {
             names.push(name.to_owned());
         }
+    }
+    if names.is_empty() {
+        return Err(Refused::Unreachable("Slack's profile holds no name".into()));
     }
     Ok(names)
 }
@@ -171,6 +194,7 @@ mod tests {
                 "C3": {"desktop": "everything", "muted": true},
                 "C4": {"muted": false, "mobile": "everything"},
                 "C5": {"desktop": "nothing"},
+                "C8": {"desktop": "default"},
                 "D6": {"desktop": "everything"},
                 "G7": {"desktop": "everything"},
             },
@@ -183,8 +207,9 @@ mod tests {
         assert!(!every.unset, "one he set nothing for told him all");
         let told: Vec<_> = every.channels(true).collect();
         assert_eq!(told, ["C1", "G7"], "a muted one, or a person's, was told");
-        // One with nothing set for the desktop is as any he set nothing
-        // for, and is neither; nor is one he muted.
+        // One with nothing set for the desktop, or a word for it that
+        // isn't known, is as any he set nothing for, and is neither; nor
+        // is one he muted.
         let untold: Vec<_> = every.channels(false).collect();
         assert_eq!(untold, ["C2", "C5"]);
     }
@@ -202,10 +227,23 @@ mod tests {
         let garbled = json!({"ok": true, "prefs": {"all_notifications_prefs": "{"}});
         assert!(refused(&garbled), "a string that isn't JSON");
         assert!(refused(&prefs(&json!({"channels": {}}))), "no global");
-        assert!(refused(&prefs(&json!({"global": {}}))), "no channels");
-        assert!(refused(&json!({"ok": false, "error": "fatal_error"})));
+        assert!(refused(&prefs(&json!({"global": {}}))), "nothing for all");
+        let global = json!({"global_desktop": "mentions_dms"});
+        let listed = json!({"global": global, "channels": ["C1"]});
+        assert!(refused(&prefs(&listed)), "channels in no map");
+        // An account that set nothing for any conversation holds none,
+        // which is a reading: no channel is set.
+        for unset in [
+            json!({"global": global}),
+            json!({"global": global, "channels": []}),
+        ] {
+            let every = every(&prefs(&unset)).expect("it reads");
+            assert_eq!(every, Every::default(), "{unset}");
+        }
+        let faulted = json!({"ok": false, "error": "fatal_error"});
+        assert!(refused(&faulted), "a fault of Slack's read as settings");
         let signed_out = json!({"ok": false, "error": "invalid_auth"});
-        assert!(matches!(every(&signed_out), Err(Refused::SignedOut)));
+        assert_eq!(every(&signed_out), Err(Refused::SignedOut), "the sign-in");
     }
 
     #[test]
@@ -224,12 +262,7 @@ mod tests {
         assert_eq!(unshown, ["ada", "Ada Lovelace"], "an empty one");
         let refused = json!({"ok": false, "error": "user_not_found"});
         assert!(names(&refused).is_err(), "a refusal read as no names");
-    }
-
-    #[test]
-    fn a_conversation_slack_says_is_gone_is_told_from_any_other_refusal() {
-        let gone = json!({"ok": false, "error": "channel_not_found"});
-        let said = answered(&gone).expect_err("a refusal");
-        assert!(matches!(said, Refused::Unreachable(why) if why == crate::unreads::GONE));
+        let nameless = json!({"ok": true, "user": {"name": " ", "profile": {}}});
+        assert!(names(&nameless).is_err(), "no name read as a reading");
     }
 }

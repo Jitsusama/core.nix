@@ -220,10 +220,12 @@ in
     # Joel follows, which its notices say alike, over its socket below.
     # It says there what he set in Slack too, his names and the channels
     # that tell him every message, so Slack's notices are judged by who
-    # he is in it with nothing typed on any machine.
+    # he is in it with nothing typed on any machine. Only by default: a
+    # machine that says who he is, or null to have Slack's judged by
+    # its level alone as before, is held to instead.
     jitsusama.quickshell.notices.senders.Slack = {
       posted = "daemons/slack-unreads.sock";
-      addressed = { };
+      addressed = lib.mkDefault { };
     };
 
     # What in Slack wants Joel, wearing the chat mark; right after the mail,

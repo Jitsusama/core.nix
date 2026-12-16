@@ -19,29 +19,41 @@ pub const NEAR: f64 = 120.0;
 
 /// How many of a post's first letters and digits are matched against the
 /// notice's, as Slack's notice may cut a long one short. A notice with
-/// fewer wasn't cut, so they must be the whole of a post to be it: a
-/// reply "ok" begins a post that opens "okay", one a line long may open
-/// as the post it answers does, and a notice that names no one sounds
-/// where this says it was a post.
+/// fewer that doesn't end as a cut one does wasn't cut, so they must be
+/// the whole of a post to be it: a reply "ok" begins a post that opens
+/// "okay", one a line long may open as the post it answers does, and a
+/// notice that names no one sounds where this says it was a post.
 const MATCHED: usize = 40;
 
-/// The top-level post `history`, Slack's `conversations.history` answer
-/// for the channel, holds near `at`, in seconds since the epoch, whose
-/// words are the notice's `words`, the text after its sender's name; or
-/// none, where the notice was a reply in a thread.
-#[must_use]
-pub fn post<'a>(history: &'a Value, words: &str, at: f64) -> Option<&'a Value> {
+/// The fewest letters and digits a notice that ends as a cut one does
+/// may hold and be matched as a post's opening: one cut short is a line
+/// or more, though signs, an address or emoji may leave it few letters,
+/// and a reply "hmm…" is no opening of a post.
+const FEW: usize = 20;
+
+/// What Slack ends a notice it cut short with.
+const CUT: char = '…';
+
+/// Each top-level post `history`, Slack's `conversations.history`
+/// answer for the channel, holds near `at`, in seconds since the epoch,
+/// whose words are the notice's `words`, the text after its sender's
+/// name; none, where the notice was a reply in a thread. They may be
+/// several: the words are matched without whom they mention, so two
+/// posts alike but for that are each the notice's, and which it was
+/// can't be told.
+pub fn posts<'a>(history: &'a Value, words: &str, at: f64) -> impl Iterator<Item = &'a Value> {
     let told = letters(&unnamed(&unmarked_notice(words)));
+    let cut = words.trim_end().ends_with(CUT);
     let messages = history
         .get("messages")
         .and_then(Value::as_array)
-        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true))?;
-    messages.iter().find(|message| {
+        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true));
+    messages.into_iter().flatten().filter(move |message| {
         let when = field(message, "ts").parse::<f64>();
         let near = when.is_ok_and(|when| (when - at).abs() <= NEAR);
         let reply = field(message, "subtype") == "thread_broadcast";
         let text = letters(&unnamed(&unmarked_post(field(message, "text"))));
-        near && !reply && same(&text, &told)
+        near && !reply && same(&text, &told, cut)
     })
 }
 
@@ -61,6 +73,12 @@ pub fn names(post: &Value, me: &str, groups: &[String]) -> bool {
     (!me.is_empty() && marked(&format!("<@{me}"))) || groups.iter().any(group)
 }
 
+/// Whether a post mentions any group at all, his or not.
+#[must_use]
+pub fn mentions_a_group(post: &Value) -> bool {
+    field(post, "text").contains("<!subteam^")
+}
+
 /// A message's field as text, or none.
 fn field<'a>(message: &'a Value, name: &str) -> &'a str {
     message
@@ -71,13 +89,15 @@ fn field<'a>(message: &'a Value, name: &str) -> &'a str {
 
 /// Whether a post's letters are the notice's: all of them when the
 /// notice holds fewer than [`MATCHED`], else its first [`MATCHED`], as
-/// the notice may cut it short. A post with none, as a file's, matches
-/// only a notice with none.
-fn same(post: &str, told: &str) -> bool {
+/// the notice may cut it short. One said `cut`, ending as a cut notice
+/// does, is matched as a post's opening from [`FEW`] on. A post with
+/// none, as a file's, matches only a notice with none.
+fn same(post: &str, told: &str, cut: bool) -> bool {
     if told.is_empty() || post.is_empty() {
         return told.is_empty() && post.is_empty();
     }
-    if told.chars().count() < MATCHED {
+    let whole = if cut { FEW } else { MATCHED };
+    if told.chars().count() < whole {
         return post == told;
     }
     let first: String = told.chars().take(MATCHED).collect();
@@ -173,7 +193,21 @@ mod tests {
 
     /// Whether the notice was one of the channel's posts.
     fn posted(history: &Value, words: &str, at: f64) -> bool {
-        post(history, words, at).is_some()
+        posts(history, words, at).next().is_some()
+    }
+
+    #[test]
+    fn posts_alike_but_for_whom_they_mention_are_each_the_notices() {
+        let both = history(&json!([
+            {"ts": "1794150001.000100", "text": "<!subteam^S2> the build failed"},
+            {"ts": "1794149999.000100", "text": "<!subteam^S1> the build failed"},
+            {"ts": "1794149998.000100", "text": "the build passed"},
+        ]));
+        let alike: Vec<_> = posts(&both, "@devs the build failed", AT).collect();
+        assert_eq!(alike.len(), 2, "{alike:?}");
+        assert!(alike.iter().all(|post| mentions_a_group(post)), "a group");
+        let plain = posts(&both, "the build passed", AT).next().expect("a post");
+        assert!(!mentions_a_group(plain), "no group read as one");
     }
 
     #[test]
@@ -289,6 +323,13 @@ mod tests {
         let said = history(&json!([{"ts": "1794149999.000100", "text": text}]));
         let cut = "the deploy is out to every region and the canary looks…";
         assert!(posted(&said, cut, AT), "a cut-short notice was missed");
+        // One cut where it holds fewer letters is still the post's
+        // opening by how it ends; the same words ending as no cut one
+        // does are a reply's, and a few letters cut are no opening.
+        let fewer = "the deploy is out to every region and the canary";
+        assert!(posted(&said, &format!("{fewer}…"), AT), "a shorter cut");
+        assert!(!posted(&said, fewer, AT), "an uncut opening read as a post");
+        assert!(!posted(&said, "the deploy…", AT), "a few letters cut");
     }
 
     #[test]

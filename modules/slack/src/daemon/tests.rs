@@ -394,3 +394,97 @@ fn whether_a_notice_was_a_post_says_nobody_signed_in_before_a_channel_unknown() 
         .expect("its own");
     assert_eq!(set["error"]["code"], "signed-out", "{set}");
 }
+
+#[test]
+fn his_groups_are_asked_for_an_hour_after_a_read_and_a_minute_after_a_try() {
+    let start = Instant::now();
+    let after = |secs: u64| start + Duration::from_secs(secs);
+    let never = Groups::default();
+    assert!(never.due(start), "never asked for, and not due");
+    // A try that failed in a way that may pass is made again a minute
+    // on; a read, or a refusal that lasts, stands the hour.
+    let tried = Groups {
+        tried: Some(start),
+        ..Groups::default()
+    };
+    let due = [tried.due(after(59)), tried.due(after(60))];
+    assert_eq!(due, [false, true], "a try that failed");
+    let read = Groups {
+        read: Some(start),
+        tried: Some(start),
+        ..Groups::default()
+    };
+    let due = [read.due(after(3599)), read.due(after(3600))];
+    assert_eq!(due, [false, true], "a read");
+    // An hour past a read, a try that fails is still a minute's wait.
+    let stale = Groups {
+        read: Some(start),
+        tried: Some(after(3600)),
+        ..Groups::default()
+    };
+    let due = [stale.due(after(3630)), stale.due(after(3660))];
+    assert_eq!(due, [false, true], "a failed try past the hour");
+}
+
+#[test]
+fn groups_that_cant_be_read_stand_as_last_read_and_only_a_refusal_stands_the_hour() {
+    let start = Instant::now();
+    let after = |secs: u64| start + Duration::from_secs(secs);
+    let refused = |word: &str| Err(Refused::Unreachable(format!("Slack refused: {word}")));
+    let mut groups = Groups::default();
+    assert_eq!(
+        groups.heard(start, Ok(vec!["S1".to_owned()])),
+        None,
+        "a read"
+    );
+    // A fault that may pass, an hour on, keeps what was read and is
+    // tried again in a minute; the journal hears why once.
+    let said = groups.heard(after(3600), refused("fatal_error"));
+    assert!(
+        said.is_some_and(|why| why.contains("fatal_error")),
+        "unsaid"
+    );
+    assert_eq!(groups.ids, ["S1"], "those last read");
+    let due = [groups.due(after(3659)), groups.due(after(3660))];
+    assert_eq!(due, [false, true], "a passing fault stood the hour");
+    let again = groups.heard(after(3660), refused("fatal_error"));
+    assert_eq!(again, None, "the same reason said twice");
+    // A refusal to list them to this sign-in is said, as another
+    // reason, and stands the hour; a read after it says nothing.
+    let said = groups.heard(after(3720), refused("missing_scope"));
+    assert!(
+        said.is_some_and(|why| why.contains("missing_scope")),
+        "unsaid"
+    );
+    let due = [groups.due(after(7319)), groups.due(after(7320))];
+    assert_eq!(due, [false, true], "a refusal asked again within the hour");
+    assert_eq!(groups.heard(after(7320), Ok(Vec::new())), None, "a read");
+    assert_eq!(groups.ids, Vec::<String>::new(), "none he's in now");
+}
+
+#[test]
+fn what_was_kept_of_one_sign_in_is_dropped_for_anothers() {
+    let asking = Asking::default();
+    let account = |team: &str, user: &str| Account {
+        token: String::new(),
+        cookie: String::new(),
+        team: team.to_owned(),
+        user: user.to_owned(),
+    };
+    let ada = account("T1", "U1");
+    {
+        let mut kept = asking.kept(&ada);
+        kept.named
+            .insert("C1".to_owned(), Some("deploys".to_owned()));
+        kept.groups.ids = vec!["S1".to_owned()];
+    }
+    let held = |account: &Account| {
+        let kept = asking.kept(account);
+        (kept.named.len(), kept.groups.ids.len())
+    };
+    assert_eq!(held(&ada), (1, 1), "his own, asked again");
+    // Another person in the workspace, or him in another workspace, is
+    // told nothing of those channels and groups.
+    assert_eq!(held(&account("T1", "U2")), (0, 0), "another person's");
+    assert_eq!(held(&account("T2", "U1")), (0, 0), "another workspace's");
+}
