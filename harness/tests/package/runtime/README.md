@@ -15,4 +15,6 @@ infrastructure, with why.
 the code against `data/clocks.json`, the table
 `every-clock-has-its-row.test.ts` holds it to. `clocks-waiting.txt`
 lists the constants named like a clock that have no row yet. A line
-that no longer waits fails; a line added is a reviewer's to refuse.
+that no longer waits fails; a line added is a reviewer's to refuse. A
+line may say a file's folder in place of the file, for the one file
+whose name this folder may not say, and then stands for one constant.

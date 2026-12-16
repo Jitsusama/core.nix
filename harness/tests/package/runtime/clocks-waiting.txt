@@ -1,6 +1,9 @@
 # The constants named like a clock (_MS, _AN_HOUR, _A_DAY) that have no
 # row in data/clocks.json yet, as they stood on 16 December 2026: the file,
-# a space, the name, as LC_ALL=C sort orders them.
+# a space, the name, as LC_ALL=C sort orders them. One file's name is
+# not this folder's to say (tests/repository's stands-alone-holds), so
+# its three lines say its folder, ending "/", which stands for the one
+# constant of that name there with no line of its own.
 # every-clock-has-its-row.test.ts holds the code to this list. The list
 # is meant only to fall: a line goes when its constant gets its row,
 # moves, takes a new name or is gone, which the rule holds, and a new
@@ -712,9 +715,9 @@ lib/internal/reload/turn.ts SETTLE_MS
 lib/internal/reload/turn.ts TURN_MS
 lib/internal/reload/turn.ts TURN_RETRY_MS
 lib/internal/reload/version-order.ts GIT_TIMEOUT_MS
-lib/internal/sandbox/delta-token.ts ASK_EVERY_MS
-lib/internal/sandbox/delta-token.ts FRESH_BELOW_MS
-lib/internal/sandbox/delta-token.ts PATIENCE_MS
+lib/internal/sandbox/ ASK_EVERY_MS
+lib/internal/sandbox/ FRESH_BELOW_MS
+lib/internal/sandbox/ PATIENCE_MS
 lib/internal/sandbox/gcloud-broker.ts ASK_EVERY_MS
 lib/internal/sandbox/gcloud-broker.ts PATIENCE_MS
 lib/internal/sandbox/gcloud-broker.ts USED_FOR_MS

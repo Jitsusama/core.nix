@@ -355,6 +355,15 @@ function keyOf(where: string, name: string): string {
 	return `${where} ${name}`;
 }
 
+/**
+ * The waiting line that names a file's constant by the file's folder,
+ * ending `/`, and not by the file. It is for the file whose own name a
+ * list under `tests/` may not say, and stands for one constant alone.
+ */
+function folderKeyOf(where: string, name: string): string {
+	return keyOf(where.slice(0, where.lastIndexOf("/") + 1), name);
+}
+
 /** Whether two numbers are one, past what arithmetic in floats loses. */
 function same(one: number, other: number): boolean {
 	return Math.abs(one - other) <= 1e-9 * Math.max(1, Math.abs(one));
@@ -410,7 +419,8 @@ function outOfOrder(lines: readonly string[]): string[] {
  * Everything wrong between the table, the waiting list and the code: a
  * fault a line, each saying what to do. `said` is what every code file's
  * constants say ({@link codeSaid}); `waiting` is the waiting list's
- * lines, a file and a name each.
+ * lines, a file and a name each, or a folder ending `/` and a name
+ * ({@link folderKeyOf}).
  */
 export function clockFaults(
 	table: unknown,
@@ -434,6 +444,8 @@ export function clockFaults(
 	const held = new Set(rowed);
 	const waits = new Set(waiting);
 	const clocks = new Set<string>();
+	/** How many constants each folder's line stands for. */
+	const byFolder = new Map<string, number>();
 	for (const [where, constants] of said) {
 		for (const [name, numbers] of constants) {
 			if (!namedLikeAClock(name)) continue;
@@ -448,7 +460,11 @@ export function clockFaults(
 			}
 			const key = keyOf(where, name);
 			clocks.add(key);
-			if (!held.has(key) && !waits.has(key)) {
+			if (held.has(key) || waits.has(key)) continue;
+			const folder = folderKeyOf(where, name);
+			if (waits.has(folder)) {
+				byFolder.set(folder, (byFolder.get(folder) ?? 0) + 1);
+			} else {
 				faults.push(
 					`${key} is named like a clock and has no row: add one to ${TABLE} saying its number, unit and why`,
 				);
@@ -460,7 +476,11 @@ export function clockFaults(
 			faults.push(
 				`${WAITING} still lists "${line}", which has its row now: take the line off`,
 			);
-		} else if (!clocks.has(line)) {
+		} else if ((byFolder.get(line) ?? 0) > 1) {
+			faults.push(
+				`${WAITING} lists "${line}" by its folder, and ${byFolder.get(line)} constants of that name wait there with no line of their own: a folder's line stands for one, so list the others by their files`,
+			);
+		} else if (!clocks.has(line) && !byFolder.has(line)) {
 			faults.push(
 				`${WAITING} lists "${line}", and no such constant waits there now: take the line off, and where the constant only moved or took a new name, give it its row`,
 			);

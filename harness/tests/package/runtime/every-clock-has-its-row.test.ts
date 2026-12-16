@@ -424,6 +424,45 @@ describe("the package's clocks, paces and bounds", () => {
 		]);
 	});
 
+	it("takes a line that names one constant by its folder, and no more than one", () => {
+		const code = planted({
+			"lib/a/one.ts": "const WAITS_MS = 5;",
+			"lib/a/two.ts": "const WAITS_MS = 7;",
+			"lib/b/one.ts": "const WAITS_MS = 9;",
+		});
+		expect(
+			clockFaults(
+				EMPTY,
+				["lib/a/ WAITS_MS", "lib/a/two.ts WAITS_MS", "lib/b/one.ts WAITS_MS"],
+				code,
+			),
+			"the folder's line stands for the one file of it with no line of its own",
+		).toEqual([]);
+		expect(
+			clockFaults(EMPTY, ["lib/a/ WAITS_MS", "lib/b/one.ts WAITS_MS"], code),
+			"two constants behind one folder's line",
+		).toEqual([
+			'tests/package/runtime/clocks-waiting.txt lists "lib/a/ WAITS_MS" by its folder, and 2 constants of that name wait there with no line of their own: a folder\'s line stands for one, so list the others by their files',
+		]);
+		expect(
+			clockFaults(
+				EMPTY,
+				[
+					"lib/ WAITS_MS",
+					"lib/a/ WAITS_MS",
+					"lib/a/one.ts WAITS_MS",
+					"lib/a/two.ts WAITS_MS",
+					"lib/b/one.ts WAITS_MS",
+				],
+				code,
+			),
+			"a folder's line nothing waits behind, and one for a folder above the file's own",
+		).toEqual([
+			'tests/package/runtime/clocks-waiting.txt lists "lib/ WAITS_MS", and no such constant waits there now: take the line off, and where the constant only moved or took a new name, give it its row',
+			'tests/package/runtime/clocks-waiting.txt lists "lib/a/ WAITS_MS", and no such constant waits there now: take the line off, and where the constant only moved or took a new name, give it its row',
+		]);
+	});
+
 	it("refuses a waiting line that no longer waits", () => {
 		const code = planted("const WAITS_MS = 5000;");
 		expect(
