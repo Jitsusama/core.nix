@@ -1764,7 +1764,7 @@ mod tests {
         );
         let left = [
             Verdict::Alive,
-            Verdict::Left("its hypha is concluded".into()),
+            Verdict::Left("its hypha is autolysed".into()),
             Verdict::Stranded("its host is down".into()),
         ]
         .map(|verdict| still_died(&top, verdict));
@@ -1778,7 +1778,7 @@ mod tests {
             left,
             [
                 line("it runs again"),
-                line("its hypha is concluded"),
+                line("its hypha is autolysed"),
                 line("its host is down"),
             ],
             "one reopened, ended or stranded while earlier starts waited is started, or \
