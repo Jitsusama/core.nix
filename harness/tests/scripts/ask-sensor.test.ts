@@ -26,6 +26,7 @@ describe("tally", () => {
 			ask("2026-12-11T18:00:00Z", "answered", "production"),
 		],
 		sentBack: [{ session: "session", at: Date.parse("2026-12-10T13:30:00Z") }],
+		heldFirst: [Date.parse("2026-12-11T09:00:00Z")],
 		lines: 2,
 	};
 	const days = tally(
@@ -49,6 +50,7 @@ describe("tally", () => {
 			production: 0,
 		});
 		expect(days[0]?.sentBackLines).toBe(1);
+		expect(days.map((day) => day.heldFirst)).toEqual([0, 1, 0]);
 		expect(days[1]?.byKind.production).toBe(1);
 	});
 

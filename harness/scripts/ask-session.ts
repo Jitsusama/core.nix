@@ -4,7 +4,9 @@
  *
  * An ask is raised by a run's last reply (its `Needs you:` mark, its
  * `Blocked:` line or the question it closes on) or by a tool that put
- * something before him (`ask`, a look with choices, a to-do). It ends
+ * something before him (`ask`, a look with choices, a to-do). One the
+ * harness sent back to be settled first never reached him, and is
+ * counted apart. It ends
  * with the first line he says to the session after it, with his pick,
  * or with the session's own taking back; scripts/ask-sensor.ts says
  * what each outcome means and counts them by day.
@@ -15,6 +17,7 @@ import {
 	needsNothing,
 	needsYouLine,
 } from "../extensions/away-workflow/asking.ts";
+import { SETTLE_FIRST_ENTRY } from "../extensions/away-workflow/settle-first.ts";
 import { isAutomatedText } from "../lib/internal/automated.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import { blockedLine, endingOf } from "../lib/internal/session/ending.ts";
@@ -37,6 +40,7 @@ export type AskHow =
 /** What the person did with an ask, or what became of it. */
 export type Outcome =
 	| "answered"
+	| "bare-yes"
 	| "yours-to-settle"
 	| "not-understood"
 	| "taken-back"
@@ -104,6 +108,7 @@ export type LogEvent =
 			readonly failed: boolean;
 	  }
 	| { readonly is: "taken-back"; readonly at: number }
+	| { readonly is: "held-first"; readonly at: number }
 	| { readonly is: "picked"; readonly at: number; readonly text: string };
 
 /** A call to one of the tools that put something before him. */
@@ -159,6 +164,8 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 		}
 		if (entry.customType === "away-ask-taken-back")
 			return { is: "taken-back", at };
+		if (entry.customType === SETTLE_FIRST_ENTRY)
+			return { is: "held-first", at };
 		return undefined;
 	}
 	if (entry.type === "custom_message") {
@@ -192,20 +199,47 @@ export function eventOf(entry: unknown): LogEvent | undefined {
 	return undefined;
 }
 
-/** Whether a line a session read is one the harness framed as his, from outside its window. */
-function framedAsHis(text: string): boolean {
-	if (!text.startsWith("[")) return false;
+/** How a look's frame says the words he answered it in, where he picked none of its choices. */
+const OWN_WORDS = /They answered in their own words: ("(?:[^"\\]|\\.)*")/;
+
+/**
+ * His own words in a line the harness framed as his, from outside the
+ * session's window, or nothing where it is framed as no such line.
+ * The frame holds the session's own ask and the harness's bidding, so
+ * only what follows it is his: after the frame for words sent from
+ * the launcher, and for an answer to a look the words he gave it, or
+ * none where he picked a choice.
+ */
+export function framedWords(text: string): string | undefined {
+	if (!text.startsWith("[")) return undefined;
 	const closed = text.indexOf("]");
-	return [LOOK_ANSWERED, FROM_OUTSIDE].some((mark) => {
+	const opens = (mark: string) => {
 		const at = text.indexOf(mark);
 		return at >= 0 && (closed < 0 || at < closed);
-	});
+	};
+	if (opens(LOOK_ANSWERED)) {
+		const own = OWN_WORDS.exec(text)?.[1];
+		try {
+			return own === undefined ? "" : String(JSON.parse(own));
+		} catch {
+			// Cut short by the frame's own limit: his words are not read.
+			return "";
+		}
+	}
+	if (!opens(FROM_OUTSIDE)) return undefined;
+	const after = text.indexOf("]\n\n");
+	return after < 0 ? "" : text.slice(after + 3);
 }
 
 /** What reading one session's log gave. */
 export interface SessionRead {
 	readonly asks: Ask[];
 	readonly sentBack: SentBack[];
+	/**
+	 * When each ask was sent back to its session to be settled first,
+	 * before it reached him: none of these is among `asks`.
+	 */
+	readonly heldFirst: number[];
 	/** Lines he said to it, of any kind. */
 	readonly lines: number;
 }
@@ -233,6 +267,7 @@ export function sessionReader(
 } {
 	const asks: Ask[] = [];
 	const sentBack: SentBack[] = [];
+	const heldFirst: number[] = [];
 	let lines = 0;
 	// Marks of typed messages whose user message is yet to be saved: one
 	// typed while a run worked is saved once the run reaches it.
@@ -367,7 +402,7 @@ export function sessionReader(
 		// about the newest thing put on his list; any other line is only
 		// known to have been said.
 		const newest = [...raised.entries()].at(-1);
-		if (newest && did !== "answered") {
+		if (newest && (did === "yours-to-settle" || did === "not-understood")) {
 			newest[1].ask.outcome = did;
 			raised.delete(newest[0]);
 		}
@@ -396,13 +431,14 @@ export function sessionReader(
 			// A time no date holds is before any span.
 			if (!(event.at >= sinceMs)) return;
 			if (event.is === "said") {
-				const framed = framedAsHis(event.text);
-				const his =
-					framed ||
-					(mark >= 0 &&
-						!isAutomatedText(event.text) &&
-						!BRIEF.test(event.text.slice(0, 3000)));
-				if (his && event.text.trim() !== "") heSaid(event.at, event.text);
+				const framed = framedWords(event.text);
+				const typedHere =
+					mark >= 0 &&
+					event.text.trim() !== "" &&
+					!isAutomatedText(event.text) &&
+					!BRIEF.test(event.text.slice(0, 3000));
+				if (framed !== undefined) heSaid(event.at, framed);
+				else if (typedHere) heSaid(event.at, event.text);
 			} else if (event.is === "reply") {
 				for (const call of event.calls) calls.set(call.id, call);
 				if (event.ended !== undefined) replied(event.at, event.ended);
@@ -417,6 +453,12 @@ export function sessionReader(
 			} else if (event.is === "taken-back") {
 				if (closing) closing.ask.outcome = "taken-back";
 				closing = undefined;
+			} else if (event.is === "held-first") {
+				// The reply before it asked, and the harness kept the ask
+				// from him: said again, the next reply raises it.
+				if (closing) asks.splice(asks.indexOf(closing.ask), 1);
+				closing = undefined;
+				heldFirst.push(event.at);
 			} else {
 				picked(event.text);
 			}
@@ -428,7 +470,7 @@ export function sessionReader(
 			]) {
 				ask.outcome = now - ask.at >= A_DAY_MS ? "unanswered" : "open";
 			}
-			return { asks, sentBack, lines };
+			return { asks, sentBack, heldFirst, lines };
 		},
 	};
 }

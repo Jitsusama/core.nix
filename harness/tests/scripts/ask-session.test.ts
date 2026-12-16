@@ -124,10 +124,58 @@ describe("sessionReader", () => {
 			{
 				is: "said",
 				at: START + HOUR,
-				text: `[The person${FROM_OUTSIDE}.] the first`,
+				text: `[The person${FROM_OUTSIDE}: answer it.]\n\nthe first`,
 			},
 		]);
 		expect(asks[0]?.outcome).toBe("answered");
+	});
+
+	it("leaves out an ask the harness sent back to be settled first", () => {
+		const held: LogEvent = { is: "held-first", at: START };
+		const settled = read([
+			reply(0, "Needs you: may I merge the change."),
+			held,
+			reply(0.1, "Merged; a revert undoes it."),
+		]);
+		expect(settled.asks).toHaveLength(0);
+		expect(settled.heldFirst).toHaveLength(1);
+		const his = read([
+			reply(0, "Needs you: may I deploy."),
+			held,
+			reply(0.1, "Needs you: a release to production: may I deploy."),
+			...typed(1, "yes"),
+		]);
+		expect(his.asks.map((ask) => ask.outcome)).toEqual(["bare-yes"]);
+		expect(his.heldFirst).toHaveLength(1);
+		expect(
+			eventOf({
+				type: "custom",
+				customType: "away-settle-first",
+				timestamp: "2026-12-10T12:00:00Z",
+			}),
+		).toEqual(held);
+	});
+
+	it("reads only his own words in a framed line, never the frame's", () => {
+		const ask = reply(0, "Needs you: shall I carry on with the second part.");
+		const outside = read([
+			ask,
+			{
+				is: "said",
+				at: START + HOUR,
+				text: `[The person${FROM_OUTSIDE}: explain it first, then do it.]\n\nyes`,
+			},
+		]);
+		expect(outside.asks[0]?.outcome).toBe("bare-yes");
+		const look = read([
+			ask,
+			{
+				is: "said",
+				at: START + HOUR,
+				text: `[The person${LOOK_ANSWERED}, "A". It asked: explain? They answered in their own words: "why are you asking me". Act on it.]`,
+			},
+		]);
+		expect(look.asks[0]?.outcome).toBe("yours-to-settle");
 	});
 
 	it("reads a look with choices as an ask, answered by his pick", () => {

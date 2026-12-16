@@ -95,14 +95,23 @@ export function saysNotHisToAnswer(line: string): boolean {
 }
 
 /**
+ * A line of his that is a yes and nothing more: the session's own
+ * choice stood, and he added nothing to it. Joel, 18 October 2026:
+ * "stop waiting on me for slack messages when they are ones i would
+ * just approve anyways".
+ */
+const BARE_YES =
+	/^(?:(?:yes|yep|yeah|yup|y|ok|okay|sure|go|do it|proceed|approved?|agreed|lgtm|continue|carry on|please do|go ahead|go for it|sounds good|ship it|post it|merge it|send it|do that|that works|1)(?:,? (?:please|thanks|go ahead|do it|do that|go|proceed))?[.! ]*)$/i;
+
+/**
  * What a line of his did with the ask it followed: said it was the
- * session's to settle, asked what was being asked, or answered. One
- * line can answer three parts and send a fourth back, so a part sent
- * back is what the line is read as.
+ * session's to settle, asked what was being asked, said a bare yes,
+ * or answered with more. One line can answer three parts and send a
+ * fourth back, so a part sent back is what the line is read as.
  */
 export function whatHeDid(
 	line: string,
-): "answered" | "yours-to-settle" | "not-understood" {
+): "answered" | "bare-yes" | "yours-to-settle" | "not-understood" {
 	if (
 		saysNotHisToAnswer(line) ||
 		SETTLE_IT.some((pattern) => pattern.test(line))
@@ -110,7 +119,7 @@ export function whatHeDid(
 		return "yours-to-settle";
 	if (NOT_UNDERSTOOD.some((pattern) => pattern.test(line)))
 		return "not-understood";
-	return "answered";
+	return BARE_YES.test(line.trim()) ? "bare-yes" : "answered";
 }
 
 /** A kind of decision and the words of an ask that signal it. */

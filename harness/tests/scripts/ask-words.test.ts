@@ -41,6 +41,13 @@ describe("whatHeDid", () => {
 		);
 	});
 
+	it("reads a yes and nothing more as a bare yes", () => {
+		for (const line of ["yes", "go ahead", "Sure, do it.", "post it", "1"]) {
+			expect(whatHeDid(line), line).toBe("bare-yes");
+		}
+		expect(whatHeDid("yes, but keep the old name")).toBe("answered");
+	});
+
 	it("leaves a request for help as it is", () => {
 		expect(whatHeDid("help me figure this out")).toBe("answered");
 	});

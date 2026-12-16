@@ -28,7 +28,9 @@
  * session after it, from the pick he made, or from the session's own
  * taking back:
  *
- * - `answered`: he said something else, or picked an answer;
+ * - `answered`: he said something more than a yes, or picked an answer;
+ * - `bare-yes`: he said yes and nothing more, so the session's own
+ *   choice stood;
  * - `yours-to-settle`: his line says the session should have settled
  *   it ("why are you asking me", "figure it out", "you need no
  *   permission");
@@ -45,7 +47,17 @@
  * spending, something in his name, a step nothing undoes, access only
  * he holds and taste are his by the rules every session reads; a go
  * for a step, a choice between ways and the rest are where a cell's
- * own judgement is most often enough.
+ * own judgement is most often enough. A bare yes to one of those is
+ * the nearest sign of an ask he would have approved anyway, so their
+ * kinds are said too, apart: it is a sign, and not counted settleable.
+ *
+ * Since 16 December 2026 the first `Needs you:` line of an ask is
+ * sent back to its session once, to settle what is its own before it
+ * asks (extensions/away-workflow/settle-first.ts). An ask so held
+ * never reached him and is no row's ask: the last column counts
+ * them, and one said again after it is an ask like any other. So a
+ * day's held-first less the asks its `needs-you` column holds is,
+ * roughly, what sessions settled themselves once told to.
  *
  * Both readings are high-precision patterns, as the convention sensor's
  * are: a trend that bends is the goal, not a census. What it gets
@@ -106,6 +118,7 @@ export const HOWS: readonly AskHow[] = [
 /** Every outcome, in the order the table shows them. */
 export const OUTCOMES: readonly Outcome[] = [
 	"answered",
+	"bare-yes",
 	"yours-to-settle",
 	"not-understood",
 	"taken-back",
@@ -132,12 +145,16 @@ export interface DayCount {
 	settleable: number;
 	/** Lines of his that day saying he should not have been asked. */
 	sentBackLines: number;
+	/** Asks the harness sent back to be settled first, which never reached him. */
+	heldFirst: number;
 	readonly byHow: Record<AskHow, number>;
 	readonly byOutcome: Record<Outcome, number>;
 	/** Every ask's kind of decision. */
 	readonly byKind: Record<DecisionKind, number>;
 	/** The kind of decision of those a cell could have settled. */
 	readonly settleableByKind: Record<DecisionKind, number>;
+	/** The kind of decision of those he answered with a bare yes. */
+	readonly bareYesByKind: Record<DecisionKind, number>;
 }
 
 /** A UTC day as YYYY-MM-DD. */
@@ -171,10 +188,12 @@ export function tally(
 			asks: 0,
 			settleable: 0,
 			sentBackLines: 0,
+			heldFirst: 0,
 			byHow: zeroes(HOWS),
 			byOutcome: zeroes(OUTCOMES),
 			byKind: zeroes(KINDS),
 			settleableByKind: zeroes(KINDS),
+			bareYesByKind: zeroes(KINDS),
 		});
 	}
 	for (const read of reads) {
@@ -185,6 +204,7 @@ export function tally(
 			row.byHow[ask.how] += 1;
 			row.byOutcome[ask.outcome] += 1;
 			row.byKind[ask.kind] += 1;
+			if (ask.outcome === "bare-yes") row.bareYesByKind[ask.kind] += 1;
 			if (SETTLEABLE.has(ask.outcome)) {
 				row.settleable += 1;
 				row.settleableByKind[ask.kind] += 1;
@@ -193,6 +213,10 @@ export function tally(
 		for (const line of read.sentBack) {
 			const row = days.get(dayOf(line.at));
 			if (row) row.sentBackLines += 1;
+		}
+		for (const at of read.heldFirst) {
+			const row = days.get(dayOf(at));
+			if (row) row.heldFirst += 1;
 		}
 	}
 	return [...days.values()];
@@ -211,6 +235,7 @@ export function renderReport(days: readonly DayCount[]): string {
 		"why-ask-me lines",
 		...OUTCOMES,
 		...HOWS,
+		"held-first",
 	];
 	const cells = (row: readonly (string | number)[]) => `| ${row.join(" | ")} |`;
 	const row = (name: string, of: readonly DayCount[]): string => {
@@ -226,6 +251,7 @@ export function renderReport(days: readonly DayCount[]): string {
 			sum((day) => day.sentBackLines),
 			...OUTCOMES.map((outcome) => sum((day) => day.byOutcome[outcome])),
 			...HOWS.map((how) => sum((day) => day.byHow[how])),
+			sum((day) => day.heldFirst),
 		]);
 	};
 	const kinds = (
@@ -243,7 +269,8 @@ export function renderReport(days: readonly DayCount[]): string {
 		"did with each and how each reached him. Settleable is what a cell",
 		"could have settled: sent back as the session's own, or taken back by",
 		"the session before he said anything. The aim is none, and no line of",
-		"his saying he should not have been asked.",
+		"his saying he should not have been asked. Held-first is asks sent",
+		"back to their session to settle first, which never reached him.",
 		"",
 		cells(header),
 		cells(header.map(() => "---")),
@@ -252,6 +279,7 @@ export function renderReport(days: readonly DayCount[]): string {
 		"",
 		kinds("Kinds of decision, all asks", (day) => day.byKind),
 		kinds("Kinds of decision, settleable", (day) => day.settleableByKind),
+		kinds("Kinds of decision, a bare yes", (day) => day.bareYesByKind),
 	].join("\n")}\n`;
 }
 
@@ -311,6 +339,7 @@ const READ_HEADS: readonly string[] = [
 	'"role":"assistant"',
 	'"customType":"harness-typed"',
 	'"customType":"away-ask-taken-back"',
+	'"customType":"away-settle-first"',
 	'"customType":"mesh-look-picked"',
 ];
 

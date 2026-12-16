@@ -172,7 +172,10 @@ question on the `ask` panel, a look with choices or a to-do. What
 he did with it is read from the first line he said to that session
 after it, from his pick, or from the session's own taking back:
 
-- **answered**: he said something else, or picked an answer.
+- **answered**: he said something more than a yes, or picked an
+  answer.
+- **bare-yes**: he said yes and nothing more, so the session's
+  own choice stood.
 - **yours-to-settle**: his line says the session should have
   settled it ("why are you asking me", "figure it out").
 - **not-understood**: his line asks what is being asked.
@@ -188,9 +191,11 @@ the two figures to bend to zero. Under the table, each ask's kind
 of decision is read from its own words: production, spending,
 his-name, no-undo, access and taste are his by the rules every
 session reads; go-ahead, choice and other are where a cell's own
-judgement is most often enough. A change to how sessions ask
-aims at the commonest settleable kind, and the days after it
-lands say whether it worked.
+judgement is most often enough. A bare yes to one of those is
+the nearest sign of an ask he would have approved anyway; its
+kinds are said apart and are not counted settleable. A change
+to how sessions ask aims at the commonest settleable kind, and
+the days after it lands say whether it worked.
 
 The readings are patterns, in `scripts/ask-words.ts`, so check
 them before acting: `--samples` writes each ask's reading beside
