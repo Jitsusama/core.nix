@@ -58,9 +58,21 @@ export const KEPT_UNCOMMITTED =
 export const KEPT_UNHELD_COMMIT =
 	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
 
+/**
+ * Why a repository's main checkout is kept, whatever it holds and
+ * whichever tree asked: git keeps every other tree's bookkeeping in it,
+ * and it is a person's own clone, which no session cut.
+ */
+export const KEPT_MAIN_CHECKOUT = "it is the checkout the others hang off";
+
 /** One worktree, as git describes it. */
 export interface WorktreeOnDisk {
 	path: string;
+	/**
+	 * Whether it is the repository's main checkout, which git lists
+	 * first: the one the others hang off, wherever the listing was asked.
+	 */
+	main?: true;
 	/** The branch checked out there, when one is. */
 	branch?: string;
 	/** The commit it sits at, when git said. */
@@ -111,8 +123,19 @@ export interface WorktreeOnDisk {
 
 /** What is known when asking which trees were left behind. */
 export interface OrphanAsk {
-	/** The checkout the worktrees hang off, which is never an orphan. */
-	mainPath: string;
+	/**
+	 * The checkout the worktrees hang off, which is never an orphan,
+	 * where the caller read it from git. A tree git marked `main` is
+	 * kept as that checkout without it: a survey knows only where it was
+	 * asked from, and on 16 December one asked from a worktree of a
+	 * person's clone, given that worktree here, offered the clone.
+	 */
+	mainPath?: string;
+	/**
+	 * The tree the question was asked from, kept too: whoever asks stands
+	 * in it, or named it to ask by.
+	 */
+	askedFrom?: string;
 	/** Every worktree git knows about, the main checkout included. */
 	worktrees: WorktreeOnDisk[];
 	/**
@@ -264,8 +287,12 @@ export function orphanedTrees(ask: OrphanAsk): OrphanPlan {
 			retained.push({ path: tree.path, why, ...(decide ? { decide } : {}) });
 		};
 
-		if (tree.path === ask.mainPath) {
-			keep("it is the checkout the others hang off");
+		if (tree.main || tree.path === ask.mainPath) {
+			keep(KEPT_MAIN_CHECKOUT);
+			continue;
+		}
+		if (tree.path === ask.askedFrom) {
+			keep("it is the tree this was asked from");
 			continue;
 		}
 		if (held.has(tree.path)) {

@@ -18,6 +18,11 @@
  * work trunk cannot vouch for stay where they are. One kind of tree git
  * calls dirty is offered and goes: a snapshot at its pin holding only
  * files deleted and not staged, each of which its commit holds.
+ *
+ * One tree stays even when offered: the repository's main checkout,
+ * read from git here as the sweep reads it, since an offer is only as
+ * good as what its caller knew. Git refuses to remove one itself, and
+ * is never asked to.
  */
 
 import { existsSync } from "node:fs";
@@ -25,8 +30,10 @@ import { join } from "node:path";
 import { displayPath } from "../../ui/path.ts";
 import { type Exec, run } from "../exec/index.ts";
 import { detachedAt, onlyDeleted } from "./history.ts";
+import { resolvedPath } from "./in-use.ts";
 import { dropMergedBranch } from "./merged-branch.ts";
-import type { Reclaimable } from "./tidy.ts";
+import { mainCheckoutOf } from "./sweep-idle.ts";
+import { KEPT_MAIN_CHECKOUT, type Reclaimable } from "./tidy.ts";
 
 /** What became of one tree. */
 export type ReclaimedTree =
@@ -54,7 +61,10 @@ export interface ReclaimOutcome {
 /** Where a reclaim runs and what it runs with. */
 export interface ReclaimDeps {
 	exec: Exec;
-	/** The checkout git's worktree bookkeeping lives in. */
+	/**
+	 * A tree of the repository whose worktrees these are, where git is
+	 * run: its main checkout, or any tree beside it.
+	 */
 	mainPath: string;
 }
 
@@ -111,8 +121,20 @@ export async function reclaimTrees(
 	offered: readonly Reclaimable[],
 ): Promise<ReclaimOutcome> {
 	const trees: ReclaimedTree[] = [];
+	// Asked once, and of nothing when nothing was offered. Where git
+	// can't say, it can't remove a tree from there either.
+	const main =
+		offered.length === 0
+			? undefined
+			: await mainCheckoutOf(deps.exec, deps.mainPath);
 
 	for (const tree of offered) {
+		// By what each path resolves to, since git names its checkout with
+		// every link resolved and a caller may have been handed another name.
+		if (main !== undefined && resolvedPath(tree.path) === resolvedPath(main)) {
+			trees.push({ kind: "refused", path: tree.path, why: KEPT_MAIN_CHECKOUT });
+			continue;
+		}
 		try {
 			const force = (await onlyDeletedStill(deps.exec, tree))
 				? ["--force"]

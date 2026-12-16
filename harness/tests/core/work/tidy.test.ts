@@ -128,6 +128,28 @@ describe("trees left behind", () => {
 		expect(plan.retained[0]?.why).toContain("hang off");
 	});
 
+	// A survey asked from a worktree knows only where it was asked from:
+	// which tree is the main one is git's to say, as it lists them.
+	it("never offers the tree git lists as the main checkout, wherever it was asked from", () => {
+		const plan = orphanedTrees({
+			askedFrom: "/repo/.worktrees/stood",
+			worktrees: [
+				{ path: main, branch: "main", main: true, mergedIntoTrunk: true },
+				{ path: "/repo/.worktrees/stood", mergedIntoTrunk: true },
+			],
+			remembered: [],
+		});
+
+		expect(plan.reclaimable).toEqual([]);
+		expect(plan.retained).toEqual([
+			{ path: main, why: "it is the checkout the others hang off" },
+			{
+				path: "/repo/.worktrees/stood",
+				why: "it is the tree this was asked from",
+			},
+		]);
+	});
+
 	it("offers a merged tree nothing holds", () => {
 		const plan = orphanedTrees(
 			ask([
