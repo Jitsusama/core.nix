@@ -134,5 +134,5 @@ export function peersSaid(
 		peers.length === 1
 			? "Another live pi session is"
 			: `${peers.length} other live pi sessions are`;
-	return `${who} on ${questId}: ${named}. Its writes to this quest's README, plans and trees can land under yours; coordinate, or work in one of them.`;
+	return `${who} on ${questId}: ${named}. Its writes to this hypha's README, plans and trees can land under yours; coordinate, or work in one of them.`;
 }

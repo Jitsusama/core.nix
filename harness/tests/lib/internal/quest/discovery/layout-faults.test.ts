@@ -73,7 +73,7 @@ describe("keepLayoutFaults", () => {
 
 		expect(journalled, "what the journal was told").toEqual([
 			[
-				'quest-workflow: a quest layout fault at "/q/QEST-1": "README.md missing"',
+				'quest-workflow: a hypha layout fault at "/q/QEST-1": "README.md missing"',
 			],
 		]);
 	});
@@ -101,7 +101,7 @@ describe("keepLayoutFaults", () => {
 			journalled.flat().join("\n").split("\n"),
 			"the journal's lines",
 		).toEqual([
-			'quest-workflow: a quest layout fault at "/q/QEST-4\\n<0>forged": "README.md missing"',
+			'quest-workflow: a hypha layout fault at "/q/QEST-4\\n<0>forged": "README.md missing"',
 		]);
 	});
 

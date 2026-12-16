@@ -37,14 +37,14 @@ export async function resumeQuestSession(
 	const sessionId = args?.trim();
 	if (!sessionId) {
 		ctx.ui.notify(
-			"Usage: /quest-resume <session-id>. Run `quest recent` to list resumable sessions with their ids and resume commands.",
+			"Usage: /hypha-regrow <session-id>. Run `hypha recent` to list resumable sessions with their ids and resume commands.",
 			"warning",
 		);
 		return;
 	}
 	if (!state.questId) {
 		ctx.ui.notify(
-			"No quest loaded. `quest load <id>` first, then /quest-resume.",
+			"This session extends no hypha. `hypha extend <id>` first, then /hypha-regrow.",
 			"warning",
 		);
 		return;
@@ -57,7 +57,7 @@ export async function resumeQuestSession(
 	);
 	if (!session) {
 		ctx.ui.notify(
-			`Session ${sessionId} is not attached to ${state.questId}. Use \`quest session-attach\` to attach the current session, or \`quest show\` to see attached sessions.`,
+			`Session ${sessionId} is not attached to ${state.questId}. Use \`hypha session-attach\` to attach the current session, or \`hypha show\` to see attached sessions.`,
 			"warning",
 		);
 		return;

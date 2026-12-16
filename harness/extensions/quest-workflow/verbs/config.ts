@@ -90,17 +90,17 @@ import {
 
 /** How the report says a quest's hearing is set, and the refusal too. */
 const HEARS_USAGE =
-	"config with id and ref hears=addressed or hears=all sets how a quest's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
+	"config with id and ref hears=addressed or hears=all sets how a hypha's sessions hear the mesh: addressed hears in full only what is put to them, all as every peer does.";
 
 /** How the report says a quest's subjects are set, and the refusal too. */
-const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a quest's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
+const SUBJECTS_USAGE = `config with id and ref subjects=a,b sets the subjects a hypha's sessions say they work on, after the owner prefixes the machine's config names its address for, ${MOST_SUBJECTS} places in all, so a need on the mesh finds them by those; subjects= clears them.`;
 
 /** The ref that sets a quest's subjects, before its list. */
 const SUBJECTS_REF = "subjects=";
 
 /** How the report says a quest is made the person's steward. */
 const STEWARD_USAGE =
-	"config with id and ref steward=true makes a quest the person's steward, whose session carries what needs the person from every quest below it, up to the next steward, and nothing else; steward=false clears it.";
+	"config with id and ref steward=true makes a hypha the person's steward, whose session carries what needs the person from every hypha below it, up to the next steward, and nothing else; steward=false clears it.";
 
 /** The ref that says whether a quest is the person's steward. */
 const STEWARD_REF = "steward=";
@@ -141,7 +141,7 @@ function questNamed(
 	if ("refusal" in target) return target;
 	if (target.documentId) {
 		return {
-			refusal: `${target.documentId} is a document; a quest hears the mesh. Name its quest, ${target.questId}, instead.`,
+			refusal: `${target.documentId} is a document; a hypha hears the mesh. Name its hypha, ${target.questId}, instead.`,
 		};
 	}
 	return target;
@@ -400,12 +400,12 @@ function setSteward(state: QuestState, params: QuestToolParams): QuestResult {
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	const what = next
-		? "is the person's steward, carrying what needs the person from every quest below it"
+		? "is the person's steward, carrying what needs the person from every hypha below it"
 		: "is not the person's steward";
 	if (!changed) return ok(`${target.questId} already ${what}.`);
 	appendJourneyByPath(target.questDir, `It now ${what}.`);
 	return ok(
-		`${target.questId} now ${what}, from each session's next refresh of its quest.`,
+		`${target.questId} now ${what}, from each session's next refresh of its hypha.`,
 	);
 }
 
@@ -579,7 +579,7 @@ async function configReport(): Promise<QuestResult> {
 
 	const lines = [
 		`Config file: ${summary.configPath}`,
-		`Quests root: ${summary.questsRoot} (${summary.questsRootSource})`,
+		`Hyphae root: ${summary.questsRoot} (${summary.questsRootSource})`,
 		`Auto-load from cwd: ${summary.autoloadFromCwd} (${summary.autoloadFromCwdSource})`,
 		`Spawn into a host: ${summary.spawnHost} (${summary.spawnHostSource})`,
 		`Start into a host: ${summary.startHost} (${summary.startHostSource})`,
@@ -597,7 +597,7 @@ async function configReport(): Promise<QuestResult> {
 		...launcherFactsSaid(ownConfig()),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
-	lines.push(`A quest's own: ${USAGE}`);
+	lines.push(`A hypha's own: ${USAGE}`);
 
 	return ok(lines.join("\n"), { summary, warning: section.warning });
 }

@@ -155,7 +155,7 @@ describe("reclassify verb", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unreachable");
-		expect(result.guidance).toMatch(/parent/i);
+		expect(result.guidance).toMatch(/leading hypha/i);
 	});
 });
 
@@ -244,7 +244,7 @@ describe("conclude / retire scope", () => {
 		});
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) throw new Error("expected ok");
-		expect(result.message).toContain(`Concluded quest ${a.id} (Named Quest).`);
+		expect(result.message).toContain(`Autolysed hypha ${a.id} (Named Quest).`);
 		expect(readFileSync(a.path, "utf8")).toMatch(/status: concluded/);
 	});
 

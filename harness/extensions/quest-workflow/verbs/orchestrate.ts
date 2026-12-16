@@ -37,7 +37,7 @@ export function orchestrate(
 	if ("refusal" in target) return refuse(target.refusal);
 	if (target.documentId) {
 		return refuse(
-			`${target.documentId} is a document; only a quest orchestrates. Name its quest, ${target.questId}, instead.`,
+			`${target.documentId} is a document; only a hypha orchestrates. Name its hypha, ${target.questId}, instead.`,
 		);
 	}
 	let changed = false;
@@ -58,13 +58,13 @@ export function orchestrate(
 	appendJourneyByPath(
 		target.questDir,
 		on
-			? `Marked as orchestrating: its session orchestrates the quests below it, in ${group}.`
-			: "No longer orchestrating: the quests below it answer to the next orchestrator above, if any.",
+			? `Marked as orchestrating: its session orchestrates the hyphae below it, in ${group}.`
+			: "No longer orchestrating: the hyphae below it answer to the next orchestrator above, if any.",
 	);
 	return ok(
 		on
-			? `${target.questId} now orchestrates. Sessions on the quests below it join ${group} and name it as their orchestrator the next time their presence is published; the session with ${target.questId} loaded plays the role.`
-			: `${target.questId} no longer orchestrates. The quests below it answer to the next orchestrator above it, if any, once their presence is next published.`,
+			? `${target.questId} now orchestrates. Sessions on the hyphae below it join ${group} and name it as their orchestrator the next time their presence is published; the session extending ${target.questId} plays the role.`
+			: `${target.questId} no longer orchestrates. The hyphae below it answer to the next orchestrator above it, if any, once their presence is next published.`,
 	);
 }
 

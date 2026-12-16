@@ -156,14 +156,14 @@ describe("a quest the person asked for, closed by its own session", () => {
 		expect(held).toContain("on their yes, conclude by the same call.");
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 item of its plan unchecked",
+			said: "Held for your word: concluding the hypha Calm Water, with 1 item of its plan unchecked",
 		});
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
 			"Conclude It",
 			"Keep It Open",
 		]);
 		expect(row()?.asked).toContain(
-			"A session holds this for your word, since you asked for this quest: concluding",
+			"A session holds this for your word, since you asked for this hypha: concluding",
 		);
 
 		expect(picks("Conclude It"), "the pick was taken").toBe(true);
@@ -261,7 +261,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 		expect(held).toContain("on their yes, retire by the same call.");
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: retiring the quest Calm Water: no longer wanted",
+			said: "Held for your word: retiring the hypha Calm Water: no longer wanted",
 		});
 		expect(row()?.ask?.choices.map((one) => one.label)).toEqual([
 			"Retire It",
@@ -281,7 +281,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 child quest still live",
+			said: "Held for your word: concluding the hypha Calm Water, with 1 hypha it leads still live",
 		});
 	});
 
@@ -293,7 +293,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 thing waiting on you",
+			said: "Held for your word: concluding the hypha Calm Water, with 1 thing waiting on you",
 		});
 	});
 
@@ -307,7 +307,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change it proposed that may be open",
+			said: "Held for your word: concluding the hypha Calm Water, with 1 change it proposed that may be open",
 		});
 	});
 
@@ -324,7 +324,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 		);
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with a record of what waits on you that can't be read",
+			said: "Held for your word: concluding the hypha Calm Water, with a record of what waits on you that can't be read",
 		});
 
 		rmSync(kept);
@@ -342,10 +342,10 @@ describe("a quest the person asked for, closed by its own session", () => {
 			try {
 				const held = refusal(await concludes());
 
-				expect(held).toContain("it has a folder of quests that can't be read");
+				expect(held).toContain("it has a folder of hyphae that can't be read");
 				expect(state.questStatus).toBe("active");
 				expect(row()).toMatchObject({
-					said: "Held for your word: concluding the quest Calm Water, with a folder of quests that can't be read",
+					said: "Held for your word: concluding the hypha Calm Water, with a folder of hyphae that can't be read",
 				});
 			} finally {
 				await chmod(state.questsRoot, 0o700);

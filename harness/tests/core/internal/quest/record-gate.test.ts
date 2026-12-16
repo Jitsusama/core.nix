@@ -43,7 +43,7 @@ describe("judgeRecordWrite", () => {
 			via: "tool",
 		});
 		expect(refusal?.rule).toBe("document-by-hand");
-		expect(refusal?.reason).toContain("`quest draft`");
+		expect(refusal?.reason).toContain("`hypha colonise`");
 	});
 
 	it("keeps bash out of documents and the README", () => {
@@ -68,7 +68,7 @@ describe("judgeRecordWrite", () => {
 				const refusal = judge({ path: q(rel), via, exists: true });
 				expect(refusal?.rule, `${rel} by ${via}`).toBe("journey-by-hand");
 				expect(refusal?.reason, `${rel} by ${via}`).toContain(
-					"`quest journal`",
+					"`hypha journal`",
 				);
 			}
 		}
@@ -90,7 +90,7 @@ describe("judgeRecordWrite", () => {
 		for (const via of ["tool", "bash"] as const) {
 			const refusal = judge({ path: q("harness.log"), via, exists: true });
 			expect(refusal?.rule, via).toBe("log-by-hand");
-			expect(refusal?.reason, via).toContain("`quest journal`");
+			expect(refusal?.reason, via).toContain("`hypha journal`");
 		}
 	});
 
@@ -122,7 +122,7 @@ describe("judgeRecordWrite", () => {
 		for (const [rel, rule] of cases) {
 			const refusal = judge({ path: q(rel), effect: "remove", exists: true });
 			expect(refusal?.rule, rel).toBe(rule);
-			expect(refusal?.reason, rel).toContain("`quest retire`");
+			expect(refusal?.reason, rel).toContain("`hypha regress`");
 		}
 	});
 

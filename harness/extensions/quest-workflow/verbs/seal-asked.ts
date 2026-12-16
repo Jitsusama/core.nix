@@ -155,9 +155,11 @@ function openOn(
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
 	if (liveChildren === undefined) {
-		open.push("a folder of quests that can't be read");
+		open.push("a folder of hyphae that can't be read");
 	} else if (liveChildren > 0) {
-		open.push(`${count(liveChildren, "child quest")} still live`);
+		open.push(
+			`${count(liveChildren, "hypha it leads", "hyphae it lead")} still live`,
+		);
 	}
 	if (changes === undefined) {
 		open.push("a record of what it proposed that can't be read");
@@ -307,7 +309,7 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
@@ -322,7 +324,7 @@ export function sealHeld(
 		{
 			yes: action === "conclude" ? "Conclude It" : "Retire It",
 			leave: KEEP_IT_OPEN,
-			since: "you asked for this quest",
+			since: "you asked for this hypha",
 			typed: session.hasUI === true,
 		},
 	);

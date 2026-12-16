@@ -207,9 +207,9 @@ export function endedBy(state: QuestState): string {
 	const quest = state.questId ?? "unknown";
 	const status = state.questStatus ?? "ended";
 	if (state.questId && state.sealedHere === state.questId) {
-		return `itself, having ${status} its quest ${quest}`;
+		return `itself, having ${status} its hypha ${quest}`;
 	}
-	return `quest-workflow, its quest ${quest} being ${status}`;
+	return `quest-workflow, its hypha ${quest} being ${status}`;
 }
 
 /** Stop the watch, as a session ends. */
@@ -226,7 +226,7 @@ export function wakeWhy(questId: string): string {
 
 /** What the session says while its quest has ended, refusing to park. */
 export const ENDS_RATHER_THAN_PARKS =
-	"its quest has ended, so it ends rather than parks";
+	"its hypha has ended, so it ends rather than parks";
 
 /**
  * Whether the session's loaded quest has ended, read afresh, since

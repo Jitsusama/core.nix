@@ -109,8 +109,8 @@ describe("a look at a session", () => {
 			),
 		);
 		expect(look()).toEqual({ questEnded: true, busy: false });
-		expect(endedBy(state), "the host's journal names the quest").toBe(
-			`quest-workflow, its quest ${state.questId} being concluded`,
+		expect(endedBy(state), "the host's journal names the hypha").toBe(
+			`quest-workflow, its hypha ${state.questId} being concluded`,
 		);
 		expect(look({ typed: "one more thing" })).toEqual({
 			questEnded: true,
@@ -154,7 +154,7 @@ describe("a look at a session", () => {
 
 			await run({ action: "conclude", id });
 
-			expect(endedBy(state)).toBe(`itself, having concluded its quest ${id}`);
+			expect(endedBy(state)).toBe(`itself, having concluded its hypha ${id}`);
 		});
 
 		it("says the session ended itself, having retired it", async () => {
@@ -162,7 +162,7 @@ describe("a look at a session", () => {
 
 			await run({ action: "retire", id, reason: "no longer wanted" });
 
-			expect(endedBy(state)).toBe(`itself, having retired its quest ${id}`);
+			expect(endedBy(state)).toBe(`itself, having retired its hypha ${id}`);
 		});
 
 		it("names the rule again once another session reopened and sealed it", async () => {
@@ -179,7 +179,7 @@ describe("a look at a session", () => {
 			expect(look(), "sealed elsewhere").toMatchObject({ questEnded: true });
 
 			expect(endedBy(state)).toBe(
-				`quest-workflow, its quest ${id} being retired`,
+				`quest-workflow, its hypha ${id} being retired`,
 			);
 		});
 
@@ -192,7 +192,7 @@ describe("a look at a session", () => {
 			lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]);
 
 			expect(endedBy(state)).toBe(
-				`quest-workflow, its quest ${id} being concluded`,
+				`quest-workflow, its hypha ${id} being concluded`,
 			);
 		});
 	});

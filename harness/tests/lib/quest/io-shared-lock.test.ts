@@ -99,7 +99,7 @@ describe("withQuestLock on a quest folder another account owns", () => {
 			withQuestLock(questDir, () => {
 				atomicWriteFile(join(questDir, "ok.txt"), "y");
 			}),
-		).toThrow(`Timed out acquiring the lock of quest ${questDir}`);
+		).toThrow(`Timed out acquiring the lock of hypha ${questDir}`);
 		expect(existsSync(join(questDir, "ok.txt")), "ok.txt not written").toBe(
 			false,
 		);
@@ -174,7 +174,7 @@ describe("withQuestLock on a quest folder another account owns", () => {
 		);
 
 		expect(() => withQuestLock(questDir, () => "ran")).toThrow(
-			`Timed out acquiring the lock of quest ${questDir}`,
+			`Timed out acquiring the lock of hypha ${questDir}`,
 		);
 		expect(existsSync(join(questDir, SEEN)), "the holder's lock").toBe(true);
 	}, 15_000);
@@ -187,7 +187,7 @@ describe("withQuestLock on a quest folder another account owns", () => {
 		const during = withQuestLock(
 			root,
 			() => existsSync(join(root, SEEN)),
-			"not a quest's",
+			"not a hypha's",
 		);
 
 		expect(during, "a lock in the folder").toBe(false);
@@ -276,7 +276,7 @@ describe("withQuestLock on a quest folder another account owns", () => {
 			);
 
 			expect(() => withQuestLock(questDir, () => "ran")).toThrow(
-				`Timed out acquiring the lock of quest ${questDir}`,
+				`Timed out acquiring the lock of hypha ${questDir}`,
 			);
 
 			expect(held()).toEqual([]);

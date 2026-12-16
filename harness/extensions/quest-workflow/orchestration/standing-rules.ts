@@ -44,7 +44,7 @@ export const STANDING_RULES: StandingContextWording = {
  * on, is not in it.
  */
 const CARRIED =
-	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the quest itself lives on another machine, and an edit made there since is not in them.";
+	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the hypha itself lives on another machine, and an edit made there since is not in them.";
 
 /** Reads a quest's README by id, or undefined when it has none. */
 export type ReadmeReader = (quest: string) => string | undefined;
@@ -162,7 +162,7 @@ function rulesIn(by: string, readme: string | undefined): string | null {
 	const body = readme ? parseQuestFrontMatter(readme)?.body : undefined;
 	const context = body ? extractSection(body, "context").join("\n").trim() : "";
 	if (!context) return null;
-	return `The quest orchestrating this one, ${by}, sets these for every quest below it, from its README's Context section, so its README need not be read for them:\n\n${context}`;
+	return `The hypha orchestrating this one, ${by}, sets these for every hypha below it, from its README's Context section, so its README need not be read for them:\n\n${context}`;
 }
 
 function ownContextOf(
@@ -173,7 +173,7 @@ function ownContextOf(
 	if (parsed?.frontMatter._extra?.["context-stands"] !== true) return null;
 	const context = extractSection(parsed.body, "context").join("\n").trim();
 	if (!context) return null;
-	return `This quest, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
+	return `This hypha, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
 }
 
 /** A reader of each quest's README under a quests root. */

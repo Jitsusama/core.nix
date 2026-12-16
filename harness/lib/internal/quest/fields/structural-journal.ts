@@ -25,7 +25,7 @@ import { atomicWriteFile, withQuestLock } from "../io.ts";
  * no quest's, so no lock is made in it for another account to see. One
  * made and removed there would move the stamp the root is judged by.
  */
-const THE_ROOT = "not a quest's";
+const THE_ROOT = "not a hypha's";
 
 /**
  * A field a mutation can change, journal and reverse. Widened past

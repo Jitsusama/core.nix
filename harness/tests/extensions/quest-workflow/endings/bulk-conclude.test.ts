@@ -251,7 +251,7 @@ describe("sweeping quests by id", () => {
 		]);
 		// Named, so the person can see which two went.
 		expect(result.message).toMatch(
-			/Concluded 2 quests: QEST-\S+ \([^)]+\), QEST-\S+ \([^)]+\)\./,
+			/Autolysed 2 hyphae: QEST-\S+ \([^)]+\), QEST-\S+ \([^)]+\)\./,
 		);
 		expect(result.message).toContain("Skipped 2");
 		expect(result.message).toMatch(
@@ -277,8 +277,8 @@ describe("sweeping quests by id", () => {
 		const result = await sweep("conclude", { dryRun: true });
 		expect(result).toMatchObject({ ok: true });
 		if (!result.ok) return;
-		expect(result.message).toContain("would conclude 1 quest");
-		expect(result.message).toContain("Would skip 1 quest");
+		expect(result.message).toContain("would conclude 1 hypha");
+		expect(result.message).toContain("Would skip 1 hypha");
 		expect([0, 1].map(status)).toEqual(["active", "active"]);
 	});
 

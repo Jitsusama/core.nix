@@ -1838,7 +1838,7 @@ it("fails before sweeping when the quests aren't where the config says", async (
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(logLines()[0]?.failed, "the line it logged").toBe(
-		`the quests aren't at ${seen.quests}`,
+		`the hyphae aren't at ${seen.quests}`,
 	);
 	expect(stamp(), "the stamp it left").toBeUndefined();
 });
@@ -1873,7 +1873,7 @@ it("fails before sweeping when another realm's quests can't be listed", async ()
 		expect(ran.end, "how the run ended").toBe("failed");
 		expect(seen.claims, "the sweeps it ran").toEqual([]);
 		expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-			`the quests at ${realm} can't be looked at`,
+			`the hyphae at ${realm} can't be looked at`,
 		);
 		expect(stamp(), "the stamp it left").toBeUndefined();
 	} finally {
@@ -1909,7 +1909,7 @@ it("fails before sweeping when a quest can't be read for its claims", async () =
 		expect(ran.end, "how the run ended").toBe("failed");
 		expect(seen.claims, "the sweeps it ran").toEqual([]);
 		expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-			`the quest at ${quest} can't be read for its claims`,
+			`the hypha at ${quest} can't be read for its claims`,
 		);
 	} finally {
 		chmodSync(quest, 0o700);
@@ -1931,7 +1931,7 @@ it("fails before sweeping when a quest's README won't parse", async () => {
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: Front-matter invalid`,
+		`the hypha at ${quest} can't be read for its claims: Front-matter invalid`,
 	);
 	// A host with a provider this sweeper doesn't load sweeps on, and
 	// misses the same quest's claims.
@@ -2019,7 +2019,7 @@ it("says a README that won't parse, though another folder holds its id", async (
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${broken} can't be read for its claims: Front-matter invalid`,
+		`the hypha at ${broken} can't be read for its claims: Front-matter invalid`,
 	);
 });
 
@@ -2056,7 +2056,7 @@ it("fails before sweeping when a quest's folder is a link to nothing", async () 
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: it is a link`,
+		`the hypha at ${quest} can't be read for its claims: it is a link`,
 	);
 });
 
@@ -2071,7 +2071,7 @@ it("fails before sweeping when a quest's folder is a link", async () => {
 
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quest at ${quest} can't be read for its claims: it is a link`,
+		`the hypha at ${quest} can't be read for its claims: it is a link`,
 	);
 });
 
@@ -2105,7 +2105,7 @@ it("fails before sweeping when another realm's quests are a link to nothing", as
 	expect(ran.end, "how the run ended").toBe("failed");
 	expect(seen.claims, "the sweeps it ran").toEqual([]);
 	expect(String(logLines()[0]?.failed), "the line it logged").toContain(
-		`the quests aren't at ${store}`,
+		`the hyphae aren't at ${store}`,
 	);
 });
 

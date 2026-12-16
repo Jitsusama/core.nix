@@ -1123,7 +1123,7 @@ describe("a spawn where a budget's work is", () => {
 
 		expect(budgetOf(state, id)).toBe("delta");
 		expect(result.guidance).toContain(
-			"The quest was still named for budget delta",
+			"The hypha was still named for budget delta",
 		);
 	});
 
