@@ -7,6 +7,8 @@ import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { controlRequest } from "../../../host/service/client.ts";
 import { jsonLines } from "../../../host/service/framing.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
+import { socketNamesEnv } from "./support/socket-names-env.ts";
 
 const service = resolve(import.meta.dirname, "../../../host/service");
 const busy = "a0000000-0000-4000-8000-000000000001";
@@ -98,6 +100,7 @@ async function run(name: string, env: Record<string, string>) {
 				HELD_MS: String(HELD_MS),
 				BUSY: busy,
 				IDENTITY: JSON.stringify(identity),
+				...socketNamesEnv(),
 				...env,
 			},
 			stdio: ["ignore", "pipe", "pipe"],
@@ -147,7 +150,7 @@ async function answered(
 function drawn(path: string, sessionId: string): Promise<number> {
 	const asked = Date.now();
 	return new Promise((done, fail) => {
-		const window = createConnection(path);
+		const window = createConnection(socketName(path));
 		const frames = jsonLines();
 		window.on("data", (chunk: Buffer) => {
 			for (const value of frames.push(chunk)) {

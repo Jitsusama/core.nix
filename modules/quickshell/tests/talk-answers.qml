@@ -21,7 +21,8 @@ QtObject {
             // The words as launcher/words/agents.json's verb:agent:talk says them, with the
             // stages Orchestrators' talks say.
             const words = { asks: "{name} asks you", choices: "{choices}, or your own words",
-                only: "{choices}", sent: "sent", unsent: "not delivered", answered: "answered",
+                only: "{choices}", ownOnly: "your own words", sent: "sent",
+                unsent: "not delivered", answered: "answered",
                 working: "working on it", unheard: "not known whether it arrived",
                 answeredTo: "{words} \u00b7 to: {asked}",
                 alsoAsks: "{name} also asks, each on its row in For You",
@@ -147,6 +148,19 @@ QtObject {
             Expect.same("nothing where it takes only its choices",
                 Answers.answerOf("maybe", Object.assign({}, answers, { own: false })), null);
             Expect.same("nothing for blanks", Answers.answerOf("   ", answers), null);
+            // An ask that lists no choice and takes his words (wants/own_words.rs), as a
+            // session's closing line asks: his words to its Talk answer it.
+            const worded = Object.assign({}, want, { answers: { want: "q@1", choices: [],
+                own: true } });
+            const wording = Answers.asked(worded, true);
+            Expect.same("an ask with no choice that takes his words is one to answer",
+                wording, Object.assign({}, worded.answers, { says: Answers.asksOf(worded) }));
+            Expect.same("his words answer it, and blanks don't",
+                [Answers.answerOf(" the ebb, then ", wording), Answers.answerOf(" ", wording)],
+                [{ other: "the ebb, then", label: "the ebb, then" }, null]);
+            Expect.same("and what it takes is his own words alone",
+                Answers.question(asks(worded, true), "S", words, dayOf).takes,
+                "your own words");
 
             const at = new Date(2026, 10, 24, 13, 20).getTime();
             const one = Answers.said(" Partly ", at, answers.want);
