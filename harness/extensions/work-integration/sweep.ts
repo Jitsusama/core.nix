@@ -77,11 +77,9 @@ import { commonest, held, writeKept } from "./sweep-kept.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
 import {
 	agedParks,
-	bootedSaid,
 	type NodeEnded,
-	nodeEndedSaid,
 	type ParkedPassed,
-	parkedSaid,
+	signsSaid,
 	useSigns,
 } from "./use-signs.ts";
 
@@ -511,12 +509,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 				: {};
 		line = {
 			...said(outcome),
-			...parkedSaid(parkedPassed),
-			...nodeEndedSaid(
-				nodeEnded,
-				outcome.taken.flatMap((tree) => tree.sessions ?? []),
-			),
-			...bootedSaid(),
+			...signsSaid(parkedPassed, nodeEnded, outcome.taken),
 			...left,
 		};
 		swept = outcome;

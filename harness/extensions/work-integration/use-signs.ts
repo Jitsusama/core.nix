@@ -365,6 +365,26 @@ export function bootedSaid(
 	return { booted: at === undefined ? null : new Date(at).toISOString() };
 }
 
+/**
+ * What a run's line says of the signs it was judged by: the parks whose
+ * folders kept nothing, the sessions the node's word ended, those a
+ * tree `taken` this run was cut for named first, and the boot.
+ */
+export function signsSaid(
+	passed: ParkedPassed,
+	ended: NodeEnded,
+	taken: readonly { sessions?: readonly string[] }[],
+): Record<string, unknown> {
+	return {
+		...parkedSaid(passed),
+		...nodeEndedSaid(
+			ended,
+			taken.flatMap((tree) => tree.sessions ?? []),
+		),
+		...bootedSaid(),
+	};
+}
+
 /** When this boot began, where the machine will say. */
 function bootedAt(): { bootedAt?: number } {
 	const at = machineBooted();
