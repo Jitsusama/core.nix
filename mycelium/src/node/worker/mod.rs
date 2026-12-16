@@ -702,7 +702,7 @@ mod went;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::end_with_its_sprouts;
-pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting};
+pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 
 pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};
