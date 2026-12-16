@@ -3786,6 +3786,54 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Each notice says which of his four kinds it is** (2026-12-15, so
+  For You can open on four menus, Needs You, Important, Might
+  Interest You and History, under the same word of Joel's as the two
+  entries below: "let's build it and iterate as we go along"). The
+  notices daemon writes `noticeKind` on each notice it serves:
+  `needs`, `important`, `interest` or `none`. It says what a thing
+  is, not what was shown or sounded, so Quiet and a sender's level
+  change none of it, and no sound moves with it. Slack's are the
+  three the entries below made: one to him needs him, a reply in a
+  thread he follows is important, and a channel he reads every
+  message of, or a bot, might interest him. Any other program's needs
+  him only where it's critical and says the machine is about to stop,
+  as the battery's and the disk guard's do (`senders.json`'s
+  `stopping`), or is the safe word's stop, the one sound Quiet lets
+  through; any other critical one, and one that says it failed, is
+  important, since a program that said critical must never lie in
+  History; the rest is none. A conversation's one
+  notice is the heaviest kind of those it took the place of unread,
+  and a notice said again in place is the kind its new words say, so
+  a battery running low that turns critical needs him and one
+  charging again no longer does. An answer from Slack's daemon
+  changes a notice's kind though notices are held or its card has
+  gone, since what a thing is doesn't wait on its card, and never to
+  a lighter one than it took from an unread one whose place it took.
+  Four sorts say no kind, and the shell goes on
+  placing them as it did: its own that For You lists as what they
+  ask, a session's question and a want; the calendar's and a call's
+  (`senders.json`'s `unsaid`), since `none` would file a meeting he
+  is due in, or a call ringing for him, under History; any notice
+  kept from before; and one kept with a kind this build doesn't
+  know, as a later build may write, which reads as none said where
+  failing on it would set the whole history aside. The glossary's
+  "notice kind" is another thing, what a notice is about as its
+  program files it; these are "his four kinds" there. Known wrong: a
+  call's notice says neither that it rings nor that it was missed,
+  so neither has a kind yet; a notice of ordinary urgency that asks
+  something of him, as the one to sign in to a network does, is
+  `none`; a notice said again in place forgets a heavier kind it
+  took from one whose place it took, which none of the senders that
+  say one again do; the calendar's notice
+  can't say whether others are in the meeting or whether it has
+  begun, which the shell's own piece knows (`Starting.qml`) and is
+  to say as hints on it, and nothing sends a notice for an
+  invitation or a changed meeting; and mail's own notice comes
+  signed by the browser, so here it is one of the rest, and mail's
+  kind is the Google daemon's to say of its own rows, whose query
+  holds the important mark.
+
 - **A post Slack told him of in a channel he doesn't read every
   message of knocks: Slack's daemon is asked which a notice was**
   (2026-12-15, the next step under the same word of Joel's as the
