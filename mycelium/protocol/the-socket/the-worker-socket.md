@@ -382,7 +382,14 @@ name a presence that names this machine itself lists among them
 though it vouches for no session (A Link, above), and a
 session another connection holds; the park of the very session it
 presents, of this machine's and of no living process, is the store's
-to judge, as above. Later lines on it are another
+to judge, as above. A carried session's arrival that presents while
+the machine it left is still heard to say it is refused none of its
+names for that: the node lets that machine's word of the session go
+where the connection's process runs below the hold of that very
+arrival, whose command the holder keeps, and the book's line of its
+start says that machine relayed it and kept the carry
+(`arrival_kept`, The Book of Starts). Any other presence stands, and
+so does that one of any other session. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The

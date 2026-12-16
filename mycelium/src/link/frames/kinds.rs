@@ -184,6 +184,16 @@ pub enum Frame {
         /// refuses for itself.
         bidding: Value,
     },
+    /// An arrangement this end's node keeps, as that node's file lays
+    /// one out, for the other end's node to keep beside its own. It
+    /// is owed only an end whose hello says `arrangements`
+    /// ([`Hello::arrangements`]); an end its node keeps says it.
+    Arrangement {
+        /// The arrangement, which the node that takes it reads and
+        /// refuses for itself.
+        #[serde(deserialize_with = "crate::heard::word")]
+        arrangement: Value,
+    },
     /// Something said about shared quests.
     Share(Say),
     /// What this end's machine is, as measured as it was sent.

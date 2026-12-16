@@ -866,6 +866,16 @@ was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
   bash nix/counts.sh --name-grown "${was}"
 ```
 
+What the gate would say of a row a head raises in a list that only
+shrinks is said the same way, before a push, by the rule's plain run
+held to main's tree: it refuses the row in the gate's words, and says
+a count's rise it leaves to the gate, where the head brings a reader
+of its own:
+
+```sh
+bash nix/counts.sh --against "${was}"
+```
+
 Each question the merge gate answers is asked of main's own copy,
 from the crate's folder, read whole before any of it runs, so that a
 copy git can't show asks nothing where a pipe into bash would end
