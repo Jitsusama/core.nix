@@ -37,6 +37,7 @@ const COUNTED: usize = 15;
 
 impl Opack {
     /// A map of text keys, in the order given.
+    #[cfg(test)]
     pub fn map<const N: usize>(entries: [(&str, Opack); N]) -> Opack {
         Opack::Map(
             entries
@@ -66,6 +67,7 @@ impl Opack {
     }
 
     /// The text this holds, where it's text.
+    #[cfg(test)]
     pub fn text(&self) -> Option<&str> {
         match self {
             Opack::Text(text) => Some(text),
@@ -74,6 +76,7 @@ impl Opack {
     }
 
     /// The number this holds, where it's a whole one.
+    #[cfg(test)]
     pub fn int(&self) -> Option<i64> {
         match self {
             Opack::Int(number) => Some(*number),
@@ -102,7 +105,9 @@ impl Opack {
             Opack::Data(bytes) => write_sized(bytes, 0x70, 0x91, out),
             Opack::List(items) => {
                 write_count(items.len(), 0xd0, out);
-                items.iter().for_each(|item| item.write(out));
+                for item in items {
+                    item.write(out);
+                }
                 end_uncounted(items.len(), out);
             }
             Opack::Map(entries) => {
@@ -224,7 +229,7 @@ impl Reader<'_> {
             0x04 => Opack::Null,
             0x07 => Opack::Int(-1),
             0x08..=0x2f => Opack::Int(i64::from(kind - 0x08)),
-            0xd0..=0xdf | 0xe0..=0xef => return self.collection(kind, depth),
+            0xd0..=0xef => return self.collection(kind, depth),
             0xa0..=0xc0 => return self.seen.get(usize::from(kind - 0xa0)).cloned(),
             0xc1..=0xc4 => {
                 let index = self.length(usize::from(kind - 0xc0))?;

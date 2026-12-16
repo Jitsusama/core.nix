@@ -1,7 +1,7 @@
 //! The pairing exchanges against a stand-in accessory that works each step
 //! as HAP's accessory side does, so both halves are held to one reading of
 //! the spec, and a change to either shows here before a real thermostat
-//! refuses it. Companion Link's cases (companion/link_tests.rs) pair the
+//! refuses it. Companion Link's cases (`companion/link_tests.rs`) pair the
 //! same stand-in through an Apple TV's frames.
 
 use num_bigint::BigUint;
