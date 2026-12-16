@@ -548,6 +548,14 @@ it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
 
+A path both moved is passed over where main's own
+`scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
+under `tests/package`, and a data file named singly that nothing
+but those rules reads. Git must still join the two, and the result
+names each path passed so on a line opening `by-rules `. Any other
+path both moved ends the run 96, and the head is gated again at a
+join.
+
 A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
 at what git makes of that main and the head, the join, so a head
 main has moved past goes back to its writer only where git can't
