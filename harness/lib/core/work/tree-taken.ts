@@ -104,9 +104,19 @@ type Rows = Record<string, { tree: string; at: string }>;
 /** The most of the file of rows that is read. */
 const ROWS_LIMIT = 1024 * 1024;
 
-/** A branch's name as a HEAD may give it: no space, no control character. */
-// biome-ignore lint/suspicious/noControlCharactersInRegex: what it refuses.
-const BRANCH_NAME = /^[^\s\u0000-\u001f\u007f]{1,200}$/;
+/** The longest branch's name a HEAD's is taken as. */
+const BRANCH_CHARS_MOST = 200;
+
+/**
+ * Whether `name` may be a branch's as a HEAD gives it: no space and no
+ * control character, which no ref holds and a session is told as read.
+ */
+function branchName(name: string): boolean {
+	return (
+		name.length <= BRANCH_CHARS_MOST &&
+		[...name].every((one) => one > " " && one !== "\u007f")
+	);
+}
 
 /** Whether `path` is `top` or lies below it. */
 function within(path: string, top: string): boolean {
@@ -129,7 +139,7 @@ export function stoodAt(folder: string): StoodAt | undefined {
 		if (head !== undefined) {
 			const branch = /^ref: refs\/heads\/(.+)$/.exec(head)?.[1];
 			if (branch !== undefined) {
-				return BRANCH_NAME.test(branch) ? { top: at, branch } : undefined;
+				return branchName(branch) ? { top: at, branch } : undefined;
 			}
 			return /^[0-9a-f]{40,64}$/.test(head)
 				? { top: at, commit: head }
