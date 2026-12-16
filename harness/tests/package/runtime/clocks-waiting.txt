@@ -212,7 +212,6 @@ extensions/standing-widget/count.ts COUNT_EVERY_MS
 extensions/standing-widget/count.ts COUNT_STALE_MS
 extensions/standing-widget/ended.ts ENDED_WORK_MS
 extensions/standing-widget/flow.ts LOOK_EVERY_MS
-extensions/standing-widget/flow.ts SHORTEST_STRETCH_MS
 extensions/standing-widget/flow.ts START_GRACE_MS
 extensions/standing-widget/outgrown.ts MOST_WAIT_MS
 extensions/standing-widget/passed.ts MOST_TURN_MS
