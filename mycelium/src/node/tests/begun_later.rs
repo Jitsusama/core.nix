@@ -634,3 +634,22 @@ async fn a_return_no_machine_takes_now_asks_no_provider_for_an_offer() {
         "and no provider's program was run for it: {why}"
     );
 }
+
+// A machine whose home's disk is critically full could run no
+// session now, a returning one neither: what it writes would fail.
+// So a return tolerates no full disk its guard says, whatever its
+// work disk reads.
+#[test]
+fn a_return_tolerates_no_full_disk_its_guard_says() {
+    let mut skiff = placement::tests::machine("skiff", "linux", 30, &[]);
+    skiff.disk_band = Some(crate::disk::Band::CriticallyFull);
+    skiff.work_disk = Some(facts::WorkDisk {
+        size: 1000 << 30,
+        free: 300 << 30,
+    });
+    assert_eq!(
+        crate::node::begins_again::marks(&skiff),
+        Vec::<String>::new(),
+        "it declares nothing, so its return tolerates nothing"
+    );
+}

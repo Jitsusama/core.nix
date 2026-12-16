@@ -37,6 +37,11 @@ its length, each a module of it:
   that needs a machine of the person's own by name goes nowhere, but
   for the machine that made its worker, which it goes to; one that
   would only rather that machine stays on the worker.
+- `disks_as_before.rs`: a work disk that reads under both of its
+  lines lays nothing on its machine, to the byte; a machine that says
+  no work disk is ranked as it was; and where a machine's disk guard
+  lays a key, each key is laid once, in the guard's words, whatever
+  its work disk reads.
 - `judged.rs`: what the placements log keeps of how each machine was
   judged: no list of preferences met where the work prefers nothing,
   a line kept before the list was reads by its count, and work
