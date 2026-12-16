@@ -331,15 +331,15 @@ impl Keyed for Found {
     }
 }
 
-/// The lists a level in that answer what's typed: each whose title
-/// holds every word of it, whatever the case, in the order they're
-/// named in, with how many rows `holds` says each has.
+/// The lists a level in that answer what's typed: each whose title or
+/// name it had holds every word of it, whatever the case, in the order
+/// they're named in, with how many rows `holds` says each has.
 pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     Lists::WITHIN
         .into_iter()
         .filter(|lists| {
-            let title = lists.title().to_lowercase();
+            let title = format!("{} {}", lists.title(), lists.once()).to_lowercase();
             words.iter().all(|word| title.contains(word))
         })
         .map(|lists| Found::List(lists, holds(lists)))

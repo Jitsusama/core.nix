@@ -585,7 +585,7 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
     // Out a level and in to the quests: a row for each quest a
     // cell works on, the one whose cell needs him first, each
     // ending in how many cells it has.
-    opened.type_in("-/que");
+    opened.type_in("-/hyp");
     let went = Instant::now();
     opened.returns(went);
     let titled = opened.starting("Hyphae  ");
