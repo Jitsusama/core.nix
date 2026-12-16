@@ -84,9 +84,11 @@ shipped and tested.
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: `orchestrate` and `unorchestrate` set or
-  clear the `orchestrator` mark on the quest `id` names, else
-  the loaded one. The session with a marked quest loaded
+- **Orchestration**: nothing writes the `orchestrator` mark:
+  `orchestrate` refuses and names `works-to` (Works to, below),
+  and `unorchestrate` clears a mark the quest `id` names, else
+  the loaded one, still carries from before 16 December. While
+  one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
   those sessions join `#orchestration/<address>` and name it in
   presence as `orchestratedBy`, with nothing else wired. Each
@@ -238,9 +240,9 @@ shipped and tested.
   (the folder `spawn` would open it in) and `updated`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
-  `QUEST_WORKFLOW_AUTOLOAD_ID` marks the quest it loads as
-  orchestrating, which is how the launcher starts an
-  orchestrator for a quest that never had one.
+  `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
+  nothing, as any start does; the launcher's Orchestrate still
+  sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one quest). Loading a quest, and each start on one,
@@ -559,8 +561,8 @@ shipped and tested.
   quest's folder with the quest to load, with the same lines and exits
   as a spawn's. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its quest,
-  orchestrating for Orchestrate, told nothing, since the person types
-  first. On `hosted <host> <session>` the launcher opens its viewer at
+  marked as nothing whichever started it, told nothing, since the
+  person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
