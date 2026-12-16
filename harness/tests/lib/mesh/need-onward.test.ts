@@ -130,6 +130,16 @@ describe("what a need asks of the cell it reached", () => {
 		expect(said).toContain("sent to you as the cell said to hold it");
 		expect(said).toContain("OSPREY, TERN01 already said it is none of theirs.");
 	});
+
+	it("names no asker that passed itself over as having turned it away", () => {
+		expect(
+			needAsks({ ...PUT, passed: ["KESTRL", "OSPREY"] }, "1a2b3c4d"),
+		).toContain("not by your name. OSPREY already said it is none of theirs.");
+		expect(
+			needAsks({ ...PUT, passed: ["KESTRL"] }, "1a2b3c4d"),
+			"passed over by its asker alone",
+		).not.toContain("already said");
+	});
 });
 
 describe("a need routed past who said it is none of theirs", () => {
@@ -180,6 +190,67 @@ describe("a need routed past who said it is none of theirs", () => {
 		);
 
 		expect(found).toMatchObject({ fit: null, words: [], notMine: passed });
+	});
+});
+
+describe("a need its asker passes itself over for", () => {
+	const reach = {
+		foragers: cells({
+			A: ["harness", "sprout"],
+			B: ["harness"],
+			C: ["lanes"],
+		}),
+		ties: ties(["A", "B", 1], ["A", "C", 1]),
+		hubs: [],
+	};
+
+	it("is its own where it names nobody", () => {
+		const found = routeNeed(asked("A", "harness", "sprout"), reach);
+
+		expect(found).toMatchObject({ fit: "A", path: [] });
+	});
+
+	it("goes to another cell that works on what the asker works on", () => {
+		const found = routeNeed(
+			{ ...asked("A", "harness", "sprout"), passed: ["A"] },
+			reach,
+		);
+
+		expect(found).toMatchObject({ fit: "B", path: ["B"], words: ["harness"] });
+	});
+
+	it("is kept as turned away by the cells that said so, never by its asker", () => {
+		const own = routeNeed(
+			{ ...asked("A", "harness", "sprout"), passed: ["A"] },
+			reach,
+		);
+		const sentOn = routeNeed(
+			{ ...asked("A", "harness", "sprout"), passed: ["A", "B"] },
+			reach,
+		);
+
+		expect(own.notMine, "no cell has seen it yet").toBeUndefined();
+		expect(sentOn.notMine).toEqual(["B"]);
+	});
+
+	it("keeps no word where only the asker works on any of it", () => {
+		const found = routeNeed({ ...asked("A", "sprout"), passed: ["A"] }, reach);
+
+		expect(found).toMatchObject({ fit: null, path: [], words: [] });
+	});
+
+	it("is passed over under any address the asker answers to", () => {
+		const found = routeNeed(
+			{
+				...asked("A2", "harness", "sprout"),
+				selves: ["A"],
+				passed: ["A"],
+			},
+			reach,
+		);
+
+		expect(found).toMatchObject({ fit: "B", path: ["B"] });
+		expect(found.notMine, "under no address of its own").toBeUndefined();
 	});
 });
 
