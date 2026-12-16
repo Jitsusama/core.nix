@@ -265,13 +265,17 @@ def test_an_answer_given_a_session_while_it_moves_outlasts_a_start_of_the_agents
     try:
         desktop.presence_says(asking)
         desktop_session.retry(lambda _: bool(wants_of(desktop, "TESTQA")), timeout=STEP)
+        # The want's name is the daemon's to say: its kind and since when, as it writes a time.
+        served = wants_of(desktop, "TESTQA")[0]
+        want = (served.get("answers") or {}).get("want")
+        assert want, f"the daemon names no want of its ask to answer: {served}"
         # Its session goes unheard: nothing says a presence under its address.
         desktop.as_account(f"rm {PI_PRESENCE}/testqa.json")
         desktop_session.retry(
             lambda _: [one.get("unheard") for one in wants_of(desktop, "TESTQA")] == [True],
             timeout=STEP,
         )
-        pick = {"ask": "answer", "address": "TESTQA", "want": f"question@{since}"}
+        pick = {"ask": "answer", "address": "TESTQA", "want": want}
         answered = agents_answer(desktop, {**pick, "value": "north"})
         assert answered.get("kept") == "TESTQA", f"his answer wasn't kept: {answered}"
         desktop_session.retry(lambda _: not wants_of(desktop, "TESTQA"), timeout=STEP)
@@ -296,7 +300,7 @@ def test_an_answer_given_a_session_while_it_moves_outlasts_a_start_of_the_agents
         )
         steer = json.loads(desktop.as_account(f"cat {INBOX}/*.json"))
         given = (steer.get("act"), steer.get("value"), steer.get("want"))
-        assert given == ("answer", "north", f"question@{since}"), f"it was given {steer}"
+        assert given == ("answer", "north", want), f"it was given {steer}"
     finally:
         desktop.as_account(f"find {INBOX} -name '*.json' -delete")
         desktop.pi_session()
