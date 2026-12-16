@@ -52,10 +52,11 @@ import { toldHeld, toldSecret, toldStayed, toldWent } from "./told.ts";
 export const LINE_JUDGED = "line-judged";
 
 /**
- * The most lines one session sends as needs in an hour. A need may
- * start a cell, so a session whose lines all read as beyond, by a
- * judge gone wrong or a paste of many, is held to what one asker may
- * start in an hour.
+ * The most lines one session sends as needs in an hour, so a session
+ * whose lines all read as beyond, by a judge gone wrong or a paste of
+ * many, sends a few and no more. Most needs reach a cell that lives;
+ * how many may start one is the mesh's own, smaller bound
+ * (lib/mesh/need-start.ts), and a need past it stays with its session.
  */
 export const NEEDS_AN_HOUR = 8;
 
