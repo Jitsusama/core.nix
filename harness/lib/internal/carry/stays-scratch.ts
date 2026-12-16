@@ -23,6 +23,10 @@
 
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import {
+	questTempsRoot,
+	questWorkspacesRoot,
+} from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
 import { staysOf } from "./scratch-packed.ts";
 
@@ -88,6 +92,16 @@ export function scratchOf(
 		folder: join(workspaces, quest),
 		...(temps ? { temp: join(temps, quest) } : {}),
 	};
+}
+
+/**
+ * The quest `quest` on this machine: its scratch folder where the
+ * machine keeps scratches, and its temporary folder where the machine
+ * keeps those apart ({@link scratchOf}), so a caller that leaves from
+ * here names neither root.
+ */
+export function scratchHere(quest: string): ScratchOf {
+	return scratchOf(questWorkspacesRoot(), quest, questTempsRoot());
 }
 
 /**

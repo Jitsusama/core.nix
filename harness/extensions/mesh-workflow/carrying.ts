@@ -119,7 +119,7 @@ import {
 	saidOnScreen,
 	saidUnseen,
 } from "../../lib/internal/carry/stayed-said.ts";
-import { scratchOf } from "../../lib/internal/carry/stays-scratch.ts";
+import { scratchHere } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
 import { toldWhatStays } from "../../lib/internal/carry/stays-unsaid.ts";
 import {
@@ -148,10 +148,7 @@ import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { roomShared } from "../../lib/internal/paths.ts";
 import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
-import {
-	questTempsRoot,
-	questWorkspacesRoot,
-} from "../../lib/internal/quest/workspace/workspace-root.ts";
+import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import {
 	turnAway,
 	turnedAway,
@@ -619,7 +616,7 @@ async function carriedOut(
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchOf(questWorkspacesRoot(), quest, questTempsRoot()),
+			scratch: scratchHere(quest),
 		},
 		places.note,
 		async (didntGo) => ({
@@ -773,7 +770,7 @@ async function carryWatched(
 		into: handoverOf(questWorkspacesRoot(), quest, thisMachine()),
 		home: places.home ?? homedir(),
 		quest,
-		scratch: scratchOf(questWorkspacesRoot(), quest).folder,
+		scratch: scratchHere(quest).folder,
 		session: {
 			id,
 			cwd: sessions.getCwd(),

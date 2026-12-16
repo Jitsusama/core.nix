@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outside-writes.ts";
 import { questCommandEnvironment } from "../../../../extensions/quest-workflow/scratch.ts";
 import {
+	scratchHere,
 	scratchIn,
 	scratchOf,
 } from "../../../../lib/internal/carry/stays-scratch.ts";
@@ -18,6 +19,7 @@ import {
 	saidOfWhatStays,
 	whatStaysUnsaid,
 } from "../../../../lib/internal/carry/stays-unsaid.ts";
+import { cacheDir } from "../../../../lib/internal/paths.ts";
 import { exec, folder, removeAll } from "./support/machines.ts";
 
 const QUEST = "QEST-20261210-SCRTCH";
@@ -215,6 +217,29 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			quest: QUEST,
 			folder: at,
 		});
+	});
+
+	it("reads a quest's scratch on this machine from where the machine keeps each", () => {
+		const named = process.env.PI_QUEST_WORKSPACES;
+		try {
+			delete process.env.PI_QUEST_WORKSPACES;
+			expect(scratchHere(QUEST)).toEqual({
+				quest: QUEST,
+				folder: join(cacheDir("quest-workspace"), QUEST),
+			});
+
+			// A room names a store for its scratches, and keeps each quest's
+			// temporary folder in the cache's own folder apart from it.
+			process.env.PI_QUEST_WORKSPACES = "/store/cache/quest-workspace";
+			expect(scratchHere(QUEST)).toEqual({
+				quest: QUEST,
+				folder: join("/store/cache/quest-workspace", QUEST),
+				temp: join(cacheDir("quest-temp"), QUEST),
+			});
+		} finally {
+			if (named === undefined) delete process.env.PI_QUEST_WORKSPACES;
+			else process.env.PI_QUEST_WORKSPACES = named;
+		}
 	});
 
 	it("names a tmp that is a link as one entry, and counts nothing behind it", async () => {
