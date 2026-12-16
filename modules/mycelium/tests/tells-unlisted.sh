@@ -44,28 +44,28 @@ found() {
 	}'
 }
 
-# A stand-in mycelium whose `balance` says $1 and ends ${3:-0}, and whose
-# `send` answers ${2:-sent well}. Each call is kept as how many words it
-# had, then the words, and each send's line as a line of `sent`.
+# A stand-in mycelium, written once, that says and ends as the files
+# standin lays tell it. Each call is kept as how many words it had, then
+# the words, and each send's line as a line of `sent`.
+cat >"$work/mycelium" <<EOF
+#!$BASH
+echo "\$#: \$*" >>"$work/calls"
+if [ "\$3" = send ]; then
+	cat >>"$work/sent"
+	exec cat "$work/answers"
+fi
+cat "$work/says"
+exit "\$(<"$work/ends")"
+EOF
+chmod +x "$work/mycelium"
+
+# Has the stand-in's `balance` say $1 and end ${3:-0}, and its `send`
+# answer ${2:-sent well}, with no call kept from before.
 standin() {
 	rm -f "$work"/calls "$work"/sent
 	printf '%s\n' "$1" >"$work/says"
+	printf '%s\n' "${3:-0}" >"$work/ends"
 	printf '%s\n' "${2:-$sent_well}" >"$work/answers"
-	cat >"$work/mycelium" <<EOF
-#!$BASH
-echo "\$#: \$*" >>"$work/calls"
-case \$3 in
-balance)
-	cat "$work/says"
-	exit ${3:-0}
-	;;
-send)
-	cat >>"$work/sent"
-	cat "$work/answers"
-	;;
-esac
-EOF
-	chmod +x "$work/mycelium"
 }
 
 # Has the stand-in say a read that found each of MACHINES ($1) on no
