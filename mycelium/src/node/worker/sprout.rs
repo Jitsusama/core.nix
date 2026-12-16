@@ -30,7 +30,7 @@ mod early;
 mod emptied;
 mod ends_with;
 mod lanes;
-mod maker;
+pub(super) mod maker;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
