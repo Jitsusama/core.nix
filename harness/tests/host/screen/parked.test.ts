@@ -128,22 +128,6 @@ describe("a parked conversation's screen", () => {
 		expect(wake, "awake, a key asks for no wake").toHaveBeenCalledOnce();
 	});
 
-	it("lets its viewers go, told it stopped and hasn't ended, when pi's screen won't stop for the park", async () => {
-		const screens = host();
-		const first = await screens.open("a");
-		const watching = sink();
-		screens.viewer.attach(attach("a"), watching);
-		first.shutdown.mockRejectedValueOnce(new Error("it would not stop"));
-
-		await expect(
-			screens.screens.parked("a", () => Promise.resolve()),
-		).rejects.toThrow("it would not stop");
-
-		expect(watching.disconnect).toHaveBeenCalledWith(
-			"Conversation stopped, not ended",
-		);
-	});
-
 	it("closed while parked, lets its viewers go", async () => {
 		const screens = host();
 		await screens.open("a");

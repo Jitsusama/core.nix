@@ -19,12 +19,8 @@
  */
 
 import { withSession } from "../../lib/core/session/index.ts";
-import {
-	CLOSED,
-	RELEASED,
-	STOPPED,
-	ViewerTerminal,
-} from "../../lib/core/viewer/terminal.ts";
+import { CLOSED, RELEASED, STOPPED } from "../../lib/core/viewer/last-words.ts";
+import { ViewerTerminal } from "../../lib/core/viewer/terminal.ts";
 import { gatesDocked, gatesWaiting } from "../../lib/ui/gate/screen-gates.ts";
 import type { StartupDiagnostic } from "../engine/index.ts";
 import type { ViewerBridge } from "../service/server.ts";
