@@ -39,7 +39,8 @@ use crate::started_by::{self, Starter};
 use crate::survey::SpendSeen;
 use crate::tally::Tally;
 use crate::{
-    answered, cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed,
+    answered, cell_row, cells_place, clock, delivered, drawer, figures, last_spoke, mission, page,
+    ready, surveyed,
 };
 
 /// The first part of the place's name, ahead of the cell's address.
@@ -732,6 +733,11 @@ impl<'a> Page<'_, 'a> {
         if let Some(graph) = watch.and_then(|watch| watch["sessionsToday"][id].get("graph")) {
             part["graph"] = graph.clone();
         }
+        // What its own quest delivered, as the daily measure last wrote
+        // it: no amount, so it stands while the screen is shared too.
+        let parent = self.key(PART);
+        let under = (self.place.as_str(), parent.as_str());
+        let delivered = delivered::row(&words.places, &inputs.missions, who.quest, now, under);
         vec![
             part,
             figure("spend:today", "spend:today", today),
@@ -750,6 +756,7 @@ impl<'a> Page<'_, 'a> {
                 }
                 None => figure("spend:budget", "budget", Says::Unread),
             },
+            delivered,
         ]
     }
 
@@ -1043,6 +1050,9 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         && !facts.iter().any(|fact| fact["name"] == waits)
     {
         facts.push(json!({"name": waits, "said": held}));
+    }
+    if let Some(at) = last_spoke::at(cell.session, realm.now_ms) {
+        last_spoke::laid(&mut drawn, &words.names, at);
     }
     // The eyebrow is the word he calls the cell by, then where it runs:
     // its address alone where no machine is known.

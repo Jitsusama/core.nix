@@ -274,6 +274,13 @@ sharp ":(top)src/old.rs 2" refuses "${sha}" "naming it other than as git does" \
 sha=$(sharpened "${raise}")
 sharp "${split_named}" refuses "${sha}" "src/split.rs 2, main has 0" \
   "a rise with main's own reader is refused, as any rise was"
+# The rise's line is the rule's own, passed on whole and nothing before it.
+said=$(PATH="${work}/fake-nix:${PATH}" bash "${gate}" --lists "${sha}" 2>&1 || true)
+risen="nix/suppressions-waiting.txt: src/split.rs 2, main has 0"
+if [[ ${said} != "${risen}"$'\n'"merge-gate: "* ]]; then
+  echo "FAIL a rise is said in the rule's words, whole, ahead of the gate's: ${said}" >&2
+  failed=1
+fi
 if [[ -e ${asked_file} ]]; then
   echo "FAIL a head keeping main's reader builds nothing: asked $(< "${asked_file}")" >&2
   failed=1

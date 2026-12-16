@@ -1,0 +1,7 @@
+{
+	"name": "NODE_PATIENCE_MS",
+	"where": "extensions/review-integration/runs-yet.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long a merge that has landed waits on this machine's node for what each machine is built from, before its answer says that whether the person's machine runs the change is not known: the merge's answer waits on it, so it is shorter than the five seconds a reading waits."
+}

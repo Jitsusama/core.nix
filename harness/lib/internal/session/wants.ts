@@ -78,6 +78,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
@@ -139,12 +140,13 @@ export type WantEvent =
 	  }
 	| { readonly kind: WantKind; readonly said: null };
 
-/** What a want may say beside its line, its whole and its start. */
+/** What a want may say beside its line, its whole and its start, and what may answer it. */
 export interface WantMore {
 	/** When the ask first stood, where that was before this raising of it. */
 	readonly firstSince?: string;
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
+	readonly ask?: AskedWant;
 	/**
 	 * The count this ask was raised under before, where it is an ask
 	 * kept and raised again, as through a start of its session: it is
@@ -213,6 +215,17 @@ export interface WantLook {
 	readonly binary?: true;
 	/** Where the whole file lies in a quest's record (copy.ts). */
 	readonly copy?: LookCopy;
+	/**
+	 * Which of the person's kinds of notice its session says the look is
+	 * (notice-kind.ts), as the look's own record carries it: a look from
+	 * a machine no launcher reads reaches the person by its session's
+	 * presence alone, as this want and among the looks said there
+	 * (presence-looks.ts), and neither said its kind. Only on a look that
+	 * asks nothing back, the one a want shows and no more (onlyShows):
+	 * one that offers a choice or takes the person's words needs them by
+	 * what it is.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 }
 
 /**
@@ -303,6 +316,7 @@ export function lookFrom(value: unknown): WantLook | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const { kind, target, title, thread, text, cut, bytes, binary, copy } =
 		value as Record<string, unknown>;
+	const { noticeKind } = value as Record<string, unknown>;
 	const part = (one: unknown): one is string =>
 		typeof one === "string" &&
 		one.length <= LOOK_PART_CHARS &&
@@ -321,6 +335,9 @@ export function lookFrom(value: unknown): WantLook | undefined {
 		...(namesFile(kind, target)
 			? { ...textPart(text, cut), ...filePart(bytes, binary, copy) }
 			: {}),
+		// Any other word is left out and the look is still a look, so a
+		// reader is never handed a kind no session may say.
+		...(isSaidNoticeKind(noticeKind) ? { noticeKind } : {}),
 	};
 }
 
@@ -389,13 +406,25 @@ export function askFrom(value: unknown): WantAsk | undefined {
 			...(typeof description === "string" ? { description } : {}),
 		});
 	}
+	// A kind stands only beside the one answer that it was seen: a
+	// record that says one beside a choice, or beside words of the
+	// person's, is read as the ask it is, whatever it says of itself.
+	const shows =
+		read.length === 1 && read[0]?.value === SEEN && allowOther !== true;
 	return {
 		choices: read,
 		...(typeof recommended === "string" ? { recommended } : {}),
 		...(typeof allowOther === "boolean" ? { allowOther } : {}),
-		...lookPart(lookFrom(look)),
+		...lookPart(lookFrom(shows ? look : unmarked(look))),
 		...(isRaising(raised) ? { raised } : {}),
 	};
+}
+
+/** A look as it was written, less any kind of notice said on it. */
+function unmarked(look: unknown): unknown {
+	return typeof look === "object" && look !== null
+		? { ...look, noticeKind: undefined }
+		: look;
 }
 
 /**
@@ -628,16 +657,16 @@ export interface Wants {
 	 * none where the ask says its panel. Wants a copy
 	 * from before raisings still holds after a reload read none named.
 	 */
-	answer?(id: string, given: GivenAnswer, raised?: number): boolean;
+	answer?(id: string, given: GivenAnswer, raised?: number): boolean | "line";
 	/** Say the wants on this bus from now on, and say those standing on it. */
 	bind(bus: EventBus): void;
 	/** Stop saying anything on this bus, if it is the one bound. */
 	unbind(bus: EventBus): void;
 }
 
-/** An ask's choices, and what takes an answer given away from it. */
+/** An ask's choices, and what takes an answer from away: `line-ask.ts` says what it may answer. */
 export interface AskedWant extends WantAsk {
-	take(given: GivenAnswer): void;
+	take(given: GivenAnswer): unknown;
 	/**
 	 * The panel the ask stands for, where no screen shows it: said
 	 * with the want for as long as this ask is the one it says.
@@ -1018,8 +1047,7 @@ export function createWants(from = Date.now()): Wants {
 				// be one to a panel said before it, and is refused.
 				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
-				ask.take(given);
-				return true;
+				return ask.take(given) === "line" ? "line" : true;
 			}
 			return false;
 		},
@@ -1190,7 +1218,7 @@ export function createOwnWants(wants: Wants): OwnWants {
 				kind,
 				said,
 				now,
-				undefined,
+				more?.ask,
 				asked,
 				held,
 				answer,
@@ -1253,6 +1281,6 @@ export function answerWant(
 	given: GivenAnswer,
 	wants: Wants = sessionWants(),
 	raised?: number,
-): boolean {
+): boolean | "line" {
 	return wants.answer?.(id, given, raised) ?? false;
 }

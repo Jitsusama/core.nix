@@ -31,6 +31,9 @@ import { HEADLESS } from "../../support/review-extension.ts";
 const UNASKED =
 	/^⊘ morgan wrote this change, and no line the person typed in this session's window asks for this of it/;
 const ON_A_ROW = "on a row in their launcher";
+/** What a yes shared by the acts that land and post nothing stops at. */
+const SHORT_OF =
+	"short of a merge, a close, a comment, or resolving or reopening a thread";
 
 aHomeEachCase("held-rows-");
 
@@ -176,15 +179,13 @@ describe("an act on another's change, held for the person's word", () => {
 
 		expect(refused).toContain(ON_A_ROW);
 		expect(refused).not.toContain("this one act");
-		expect(refused).toContain("short of a merge, a close or a comment");
+		expect(refused).toContain(`done to the change ${SHORT_OF}`);
 		expect(row()?.said).toBe(
 			"Held for your word: marking ready Harbour/world#61",
 		);
 		picks("Mark Ready Harbour/world#61");
 		expect(stub.sent.at(-1)).toMatchObject({
-			content: expect.stringContaining(
-				"short of a merge, a close or a comment",
-			),
+			content: expect.stringContaining(`done to the change ${SHORT_OF}.`),
 		});
 		expect(JSON.stringify(stub.sent.at(-1))).not.toContain("nothing else");
 	});

@@ -14,13 +14,50 @@
 //! An act such a worker asks ([`super::acted`]) is counted with
 //! them and held to no system: it runs its machine's own words and
 //! none of its asker's.
+//!
+//! What such a worker asks may be handed on to another machine,
+//! whose link proves this machine and no more, so its record would
+//! keep the run as this machine's. This node says which worker as it
+//! hands one on ([`where_asked`]), and the machine that hears it
+//! keeps that beside the machine its link proved.
 
+use super::demand::names_a_machine;
 use super::{GoingBeside, Shared, run_beside};
 use crate::declared::Kind;
 use crate::placement::{Need, Work};
 use crate::run::A_WORKERS_SYSTEM as LINUX;
 use crate::store::Store;
 use crate::wire::{By, Run};
+
+/// Keeps in `started`, this node's record of the run or act `asked`,
+/// where the machine it came from says it was asked
+/// ([`Run::asked_on`]), and leaves in `asked` what this node says of
+/// that as it hands it on. What it heard is another machine's word,
+/// which its link proved nothing of: kept only of one that came from
+/// another machine, and only in a machine's name's shape, so no
+/// machine puts a sentence of its own in this one's record. What it
+/// says is its own: the worker the run came from, as this node's link
+/// proved it, where a worker this node `dialled` asked it, and
+/// nothing of any other, whatever it heard.
+pub(super) fn where_asked(asked: &mut Run, dialled: bool, started: &mut serde_json::Value) {
+    let heard = asked.asked_on.take().filter(|_| asked.from.is_some());
+    if let Some(heard) = heard.filter(|said| names_a_machine(said)) {
+        started["asked_on"] = serde_json::Value::from(heard);
+    }
+    asked.asked_on = asked.from.clone().filter(|_| dialled);
+}
+
+/// Keeps in `started`, this node's record of the run `asked`, who
+/// asked it and where: the person, where their node sent it to a
+/// room as an agent's, so the record tells the person's run sent to a
+/// room from an agent's own, here and on the room alike; and where
+/// the machine it came from says it was asked ([`where_asked`]).
+pub(super) fn who_asked(asked: &mut Run, dialled: bool, started: &mut serde_json::Value) {
+    if let Some(person) = asked.asked_by {
+        started["asked_by"] = serde_json::json!(person);
+    }
+    where_asked(asked, dialled, started);
+}
 
 impl<S: Store> Shared<S> {
     /// Takes `asked` as one a worker this node dialled asked, counting

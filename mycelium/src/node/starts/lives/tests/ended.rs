@@ -136,10 +136,8 @@ fn a_hold_a_session_named_says_no_end_on_its_start() {
         "the start keeps the session that named its hold, so it says no end"
     );
     let said = lines(&dir);
-    assert!(
-        said.iter().all(|line| line.get("ended").is_none()),
-        "and the file is told of none: {said:?}"
-    );
+    let told = said.iter().filter(|line| line.get("ended").is_some());
+    assert_eq!(told.count(), 0, "and the file is told of no end: {said:?}");
 }
 
 // A holder ends once; whatever tells the book again changes nothing.
@@ -235,9 +233,9 @@ fn the_file_says_an_end_on_a_line_of_its_own_and_reads_it_back() {
 }
 
 // A line of the file is read by the rule the book keeps an end by:
-// the newest start of its hold above it says it, a signal as a code,
-// the first read of it standing, and one with no such start above it
-// is passed over.
+// the newest start of its hold above it says it, an end by a signal
+// as one by a code, the first read of it standing, and one with no
+// such start above it is passed over.
 #[test]
 fn an_end_read_back_is_said_by_the_newest_start_of_its_hold_above_it() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -420,7 +418,7 @@ fn the_ends_held_for_landing_starts_are_the_newest_sixty_four() {
     assert_eq!(
         ended(&starts, ("tern", &hold(0))),
         [Value::Null],
-        "the end told first of sixty-five went for room"
+        "the end told first of sixty-five is held no more, so its start says none"
     );
     assert_eq!(
         ended(&starts, ("tern", &hold(1))),
@@ -474,7 +472,8 @@ fn an_end_the_file_cant_be_told_is_said_once_and_the_rest_counted() {
     }
 
     std::fs::remove_dir(&file).expect("the folder goes");
-    ends(&starts, ("tern", holds[3]), 4_000, 78);
+    let [.., fourth] = holds;
+    ends(&starts, ("tern", fourth), 4_000, 78);
 
     assert_eq!(
         unkept(),

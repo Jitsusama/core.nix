@@ -173,7 +173,7 @@ function fellTo(code, worded) {
 
 // Why look-whole left a file unopened, by how it ended, for the journal's line.
 function whySaid(code) {
-    return { 66: "it isn't in the quest's folder here yet",
+    return { 66: "it isn't in the hypha's folder here yet",
         77: "a part of its path is a link, or it is no plain file",
         65: "it is past 5 MiB, or its bytes aren't the ones the look named",
         1: "it isn't this account's to read, or its copy couldn't be made",
