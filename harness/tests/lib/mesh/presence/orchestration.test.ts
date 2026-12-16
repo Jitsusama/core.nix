@@ -101,7 +101,10 @@ describe("this session's peer", () => {
 			expect(peer.orchestratedBy).toBe("WCJQSG");
 		});
 
-		it("joins the orchestration's group and names its orchestrator, found up the tree", () => {
+		// Until 16 December a marked quest above also put a peer in a group
+		// of that mark's own, `#orchestration/<address>`. Nothing was sent
+		// to one on 15 December; its quest's group names the same chain.
+		it("names its orchestrator, found up the tree, and is in its quest's group alone", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -113,10 +116,7 @@ describe("this session's peer", () => {
 
 			const peer = localPeer(at);
 
-			expect(peer.scopes).toEqual([
-				"#orchestration/wcjqsg",
-				"#quest/wcjqsg/qcxzeb",
-			]);
+			expect(peer.scopes).toEqual(["#quest/wcjqsg/qcxzeb"]);
 			expect(peer.orchestratedBy).toBe("WCJQSG");
 			expect(peer.orchestrates).toBeUndefined();
 			expect(createPresences(join(root, "presence")).of(session)).toMatchObject(
@@ -139,16 +139,13 @@ describe("this session's peer", () => {
 				};
 			};
 
-			it("joins the orchestration's group from the README its carry brought", () => {
+			it("names its orchestrator from the README its carry brought", () => {
 				write([[LOOP, readme(LOOP, MISSION)]], LOOP);
 				brought(MISSION, readme(MISSION, "null", true));
 
 				const peer = localPeer(carriedHere());
 
-				expect(peer.scopes).toEqual([
-					"#orchestration/wcjqsg",
-					"#quest/wcjqsg/qcxzeb",
-				]);
+				expect(peer.scopes).toEqual(["#quest/wcjqsg/qcxzeb"]);
 				expect(peer.orchestratedBy).toBe("WCJQSG");
 			});
 
@@ -642,7 +639,7 @@ describe("this session's peer", () => {
 			expect(at.presences.of(session)?.wanting).toBeUndefined();
 		});
 
-		it("heads its own orchestration as a member of the one above", () => {
+		it("heads its own orchestration as a member of the one above, in no group for either", () => {
 			write(
 				[
 					[MISSION, readme(MISSION, "null", true)],
@@ -654,11 +651,7 @@ describe("this session's peer", () => {
 
 			const peer = localPeer(at);
 
-			expect(peer.scopes).toEqual([
-				"#orchestration/swarm1",
-				"#orchestration/wcjqsg",
-				"#quest/wcjqsg/swarm1",
-			]);
+			expect(peer.scopes).toEqual(["#quest/wcjqsg/swarm1"]);
 			expect(at.presences.of(session)).toMatchObject({
 				orchestratedBy: "WCJQSG",
 				orchestrates: "SWARM1",
@@ -702,7 +695,7 @@ describe("this session's peer", () => {
 
 			expect(peer.signature).not.toBe("WCJQSG");
 			expect(peer.orchestrates).toBeUndefined();
-			expect(peer.scopes).toContain("#orchestration/wcjqsg");
+			expect(peer.scopes).toEqual(["#quest/wcjqsg"]);
 		});
 	});
 });

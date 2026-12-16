@@ -48,14 +48,13 @@ async function loadedQuest() {
 }
 
 describe("orchestrate", () => {
-	it("marks the loaded quest, names its group and journals it", async () => {
+	it("marks the loaded quest and journals it, naming no group of the mark's", async () => {
 		const { state, run, marked } = await loadedQuest();
-		const address = (state.questId ?? "").split("-").pop()?.toLowerCase();
 
 		const result = succeeded(await run({ action: "orchestrate" }));
 
 		expect(marked(), "the quest is marked as orchestrating").toBe(true);
-		expect(result.message).toContain(`#orchestration/${address}`);
+		expect(result.message).not.toContain("#orchestration/");
 		expect(journeyOf(state.questDir ?? "")).toContain(
 			"Marked as orchestrating",
 		);
