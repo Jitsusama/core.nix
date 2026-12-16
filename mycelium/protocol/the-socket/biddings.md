@@ -15,7 +15,7 @@ and no other read:
 | --- | --- |
 | `change` | the change bid on, by its page's address, or its label where its host gives none: 1 to 300 letters, none of them one that draws nothing, and no blank at either end |
 | `mode` | `post`, `show` or `decline` |
-| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters, none of them one that draws nothing, and no blank at either end |
 | `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
 
 A surface bids on the address as the row it was pressed on gave it,
@@ -47,7 +47,7 @@ where the ask was read, and nothing is kept:
 - ``no bidding is kept: `change` is 1 to 300 letters``, and so for
   `by` and its 64;
 - ``no bidding is kept: `change` holds a letter that doesn't show``,
-  or ``… `change` begins or ends with a blank``;
+  or ``… `change` begins or ends with a blank``, and so for `by`;
 - `no bidding is kept: 4096 stand, each bid later than this one`;
 - `no bidding is kept: this node's file of biddings couldn't be
   written (WHY), so what it held stands; ask again once it can be`,
@@ -116,8 +116,15 @@ with the machine that made it, never by another client of its socket`,
 its log saying so once a run. It refuses, each opening
 `no bidding is kept: `:
 
+- one handed in a name that is no machine's, before it asks who hands
+  it, the name never said back: `` `from` names no machine: a machine's
+  name is 1 to 255 letters, digits, `-`, `_` and `@` ``;
 - one that reads as no bidding:
-  `what "<from>" told reads as no bidding (<why>)`;
+  `what "<from>" told reads as no bidding (<why>)`, `<why>` shown by
+  its first 200 letters, each that ends a line or draws nothing a
+  blank. A `change`, `person`, `by` or `surface` that holds a letter
+  that doesn't show, or a blank at either end, reads as none, as a
+  bid's does, from 16 December 2026;
 - one of another person: `what "<from>" told is "<person>"'s, and this
   node keeps its one person's alone`;
 - one bid 30 days ago or longer:
