@@ -213,6 +213,21 @@ that edge. The mail round's puppy still comes from behind his room's
 end; that's the ledge's to mend, with the same drawings and their bagged
 twins.
 
+## Her Glance at Her Puppy
+
+On his mail round the puppy hails her as it comes to her, and looks up
+at her from its seat now and then. Until 2026-12-16 she sat through
+both looking straight out at Joel, so the two shared a window's top and
+no scene (Joel, 06:19Z: "the puppy needs more attention on the quality
+of its animations and natural flow of what it does"). Now she glances
+its way: her eyes go a pixel toward the side the ledge lies on
+(`lookingOver` to her right, `lookingAbout` to her left), the rest of
+her as she sat, for as long as it hails her and 0.9 s at the least,
+since its hail in passing is a fifth of a second and her eyes would
+only flicker. She glances only sat at rest and watched: never going,
+at play, stretching, in his hand or asleep, and the glance moves
+nothing, so it ends no rest and starts no walk.
+
 ## Her Yarn
 
 Her yarn rolled in from behind her window's edge on a thread held there,
