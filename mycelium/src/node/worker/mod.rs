@@ -611,7 +611,8 @@ impl<S: Store> Present<'_, S> {
     /// node's own folder, where it says one.
     fn unlike(&self, kind: Kind, holding: &Holding) {
         if let Ok(keeps) = &*self.shared.keeps {
-            crate::unlike::count_in(&keeps.state, kind, holding.first.as_deref());
+            let kept = crate::unlike::kept_in(&keeps.state, &self.shared.realm);
+            crate::unlike::count_in(&kept, kind, holding.first.as_deref());
         }
     }
 }

@@ -194,6 +194,7 @@ impl Lending {
             folder.path().join("state"),
             Some(folder.path().to_owned()),
         ));
+        lender.counted_for("work");
         Self {
             folder,
             lender,

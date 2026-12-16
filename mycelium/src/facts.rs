@@ -619,10 +619,10 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
-    /// What it refused sessions because they run on a worker machine,
-    /// the UTC day and the day before ([`crate::unlike`]). None from
-    /// a machine measured to stand in or too old to say, and where
-    /// the word is in no shape known here.
+    /// What its node of the realm refused sessions because they run
+    /// on a worker machine, the UTC day and the day before
+    /// ([`crate::unlike`]). None from a machine measured to stand in
+    /// or too old to say, and where the word is in no shape known.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -1052,6 +1052,7 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
     // As with how busy it is: one measured to stand in says none.
     let counts = sources.busy.then_some(&sources.reached);
     machine.node = counts.and_then(|beside| own_node::read(beside, realm, now));
+    machine.unlike = crate::unlike::kept_beside(&sources.taken, realm, sources.busy);
     machine
 }
 
@@ -1301,8 +1302,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
-        // As with how busy it is: one measured to stand in says none.
-        unlike: crate::unlike::kept_beside(&sources.taken).filter(|_| sources.busy),
+        unlike: None,
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(&sources.system.harness),
         // Only a measure for a realm says it, of that realm's node.

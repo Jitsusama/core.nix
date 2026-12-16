@@ -2109,27 +2109,32 @@ Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
 
-Its `unlike` is what it refused sessions because they run on a worker
-machine, that a session on a machine made for the person is given,
-counted as each was refused: `day`, the UTC day counted, as
+Its `unlike` is what its node of the realm refused sessions because
+they run on a worker machine, that a session on a machine made for
+the person is given, counted as each was refused: `day`, the UTC day counted, as
 `2026-12-16`; `since`, the second that day's first was counted, absent
 of a day with none; `bar`, how many of one kind in a day is a strain,
 3; `kinds`, each kind refused that day under its name, absent where
 none was; and `before`, the `day` and `kinds` of the day before,
 absent where no count was kept then. A kind's name says where it is
-refused and what, as `link:start` or `socket:say-to-machine`:
-lower-case letters, digits and `:._-`, 64 bytes at the most, and the
-list of them is the build's own (`src/unlike.rs`). Each kind says
+refused and what, as `link:start`, `lend:model` or
+`socket:say-to-machine`: lower-case letters, digits and `:._-`, 64
+bytes at the most, and the list of them is the build's own
+(`src/unlike/kinds.rs`). Each kind says
 `count`, how often; `first` and `last`, the seconds since 1970 began
 of the day's first and last; `about`, up to 8 plain words of what the
 refused act is of; and `by`, the address of the session last refused,
-where it was known. Whatever measures the machine for itself reads
-the count then from `unlike.json` in mycelium's own state folder,
-which the node's worker socket and the end of a link that hears a
-worker add to as they refuse, so no clock keeps it. A machine that
-counts and refused nothing says `day` and `bar` alone. A refusal
-whose count can't be written within 20 milliseconds is refused all
-the same and left out, so the count is a floor. `unlike` is absent
+where it was known: letters and digits alone, 64 at the most, a name
+and never a word of what the session said. Whatever measures the
+machine for itself reads the count then from the realm's file in
+mycelium's own state folder, `work.unlike.json` for the realm `work`:
+the nodes of a machine's realms share that folder and each keeps its
+own count. The node's worker socket, its lend and the end of a link
+that hears a worker add to the file as they refuse, so no clock keeps
+it. A machine that counts and refused nothing says `day` and `bar`
+alone. A refusal whose count can't be written within 20 tries of the
+file's lock, a millisecond apart, is refused all the same and left
+out, so the count is a floor. `unlike` is absent
 from a node built before the word, from a measure that stands in for
 another machine, where mycelium's folder doesn't stand, and where a
 node hears a count in a shape it doesn't know, under a name no kind

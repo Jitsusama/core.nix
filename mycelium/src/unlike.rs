@@ -8,10 +8,11 @@
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
 //! worker socket, its lend, and each end of a link, a process of its
-//! own where another machine dialled it, all into one file of the
-//! machine's, in mycelium's own folder. A refusal is rare beside all a node does, so
-//! each is written as it is made, under a lock, and no clock runs for
-//! it. The file holds the UTC day's count and the day before's, so a
+//! own where another machine dialled it, all into one file of their
+//! realm's in mycelium's own folder ([`kept_in`]), which the nodes of
+//! a machine's realms share. A refusal is rare beside all a node
+//! does, so each is written as it is made, under a lock, and no clock
+//! runs for it. The file holds the UTC day's count and the day before's, so a
 //! day that ended is still read whole after it ([`read`]), and it
 //! outlives a node's restart.
 //!
@@ -22,7 +23,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -39,11 +40,14 @@ pub use kinds::Kind;
 /// difference that keeps being met begins.
 pub const BAR: u64 = 3;
 
-/// The file the count is kept in, in mycelium's own folder.
+/// How the file a realm's node keeps its count in ends, after the
+/// realm's name: every realm's node on a machine shares mycelium's
+/// own folder, and each says its own count with its machine's record.
 const RECORD: &str = "unlike.json";
 
-/// The file whose lock a process holds while it adds to the count.
-const LOCK: &str = "unlike.lock";
+/// How the file whose lock a process holds while it adds to a count
+/// ends, where the count's file ends `json`.
+const LOCK: &str = "lock";
 
 /// How many times a process tries the lock before it lets its count
 /// go, and how long it waits between two tries: 20 ms in all, since
@@ -169,14 +173,22 @@ impl Unlike {
     }
 }
 
-/// What the machine whose folder of mycelium's own is `state` counted
-/// as of `now`, in seconds since the epoch: the day `now` falls in and
-/// the day before ([`Unlike::rolled_to`]). A machine that never refused so
-/// says the day with nothing in it, and so does one whose file can't
-/// be read or holds another shape, which the next refusal writes over.
+/// Where the node of `realm` keeps its count in `state`, mycelium's
+/// own folder.
 #[must_use]
-pub fn read(state: &Path, now: i64) -> Unlike {
-    let kept = crate::plain_file::read(&state.join(RECORD))
+pub fn kept_in(state: &Path, realm: &str) -> PathBuf {
+    state.join(format!("{realm}.{RECORD}"))
+}
+
+/// What the node whose count is kept in the file `kept` ([`kept_in`])
+/// counted as of `now`, in seconds since the epoch: the day `now`
+/// falls in and the day before ([`Unlike::rolled_to`]). A node that
+/// never refused so says the day with nothing in it, and so does one
+/// whose file can't be read or holds another shape, which the next
+/// refusal writes over.
+#[must_use]
+pub fn read(kept: &Path, now: i64) -> Unlike {
+    let kept = crate::plain_file::read(kept)
         .ok()
         .and_then(|text| serde_json::from_slice::<Unlike>(&text).ok());
     match kept {
@@ -185,18 +197,19 @@ pub fn read(state: &Path, now: i64) -> Unlike {
     }
 }
 
-/// What this machine counted as of now ([`read`]), for its record,
-/// where `taken`, the file its taken builds are kept in, lies in
-/// mycelium's own folder: a machine that counts says so each time it
-/// is measured, with nothing in the day where it refused nothing.
-/// None where that folder doesn't stand or has no name, as of a
-/// machine measured from nowhere, which counts nothing either
-/// ([`count_in`]).
+/// What this machine's node of `realm` counted as of now ([`read`]),
+/// for its record, where `taken`, the file its taken builds are kept
+/// in, lies in mycelium's own folder: a machine that counts says so
+/// each time it is measured, with nothing in the day where it refused
+/// nothing. None where that folder doesn't stand or has no name, as
+/// of a machine measured from nowhere, which counts nothing either
+/// ([`count_in`]), and where the measure isn't the machine's `own`
+/// but stands in for another's, as with how busy it is.
 #[must_use]
-pub fn kept_beside(taken: &Path) -> Option<Box<Unlike>> {
+pub fn kept_beside(taken: &Path, realm: &str, own: bool) -> Option<Box<Unlike>> {
     let state = taken.parent().filter(|state| state.file_name().is_some())?;
     let now = jiff::Timestamp::now().as_second();
-    state.is_dir().then(|| Box::new(read(state, now)))
+    (own && state.is_dir()).then(|| Box::new(read(&kept_in(state, realm), now)))
 }
 
 /// Whether `name` is a name a kind is counted by ([`Kind::name`]): a
@@ -274,15 +287,17 @@ fn kept_by(by: Option<&str>) -> Option<String> {
 }
 
 /// Adds one refusal of `kind`, made at `now` to the session `by`, to
-/// the count kept in `state`, under its lock.
-fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
+/// the count kept in the file `kept`, under the lock of the file
+/// beside it.
+fn add(kept: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
     let lock = fs::OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(false)
-        .open(state.join(LOCK))?;
+        .open(kept.with_extension(LOCK))?;
     locked(&lock)?;
-    let mut kept = read(state, now);
+    let file = kept;
+    let mut kept = read(file, now);
     kept.since.get_or_insert(now);
     let counted = kept
         .kinds
@@ -300,7 +315,7 @@ fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
         .map(|word| (*word).to_owned())
         .collect();
     counted.by = kept_by(by);
-    let written = write(state, &kept);
+    let written = write(file, &kept);
     // Let go through every copy of the open file at once, where
     // closing it would leave the lock held by a process started
     // meanwhile until that one closed its copy.
@@ -312,10 +327,16 @@ fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
 /// times [`LOCK_EVERY`] apart, and fails where another holds it
 /// throughout.
 fn locked(lock: &fs::File) -> io::Result<()> {
+    tried(lock, std::thread::sleep)
+}
+
+/// [`locked`], pausing between two tries as `pause` does: the bound
+/// is the tries, so a case counts them and reads no clock.
+fn tried(lock: &fs::File, mut pause: impl FnMut(Duration)) -> io::Result<()> {
     for _ in 0..LOCK_TRIES {
         match rustix::fs::flock(lock, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => return Ok(()),
-            Err(rustix::io::Errno::WOULDBLOCK) => std::thread::sleep(LOCK_EVERY),
+            Err(rustix::io::Errno::WOULDBLOCK) => pause(LOCK_EVERY),
             Err(error) => return Err(error.into()),
         }
     }
@@ -325,52 +346,41 @@ fn locked(lock: &fs::File) -> io::Result<()> {
     ))
 }
 
-/// Where the node of `realm` keeps its count in `state`, mycelium's
-/// own folder.
-#[must_use]
-pub fn kept_in(_state: &Path, _realm: &str) -> std::path::PathBuf {
-    todo!("a count of a realm's own")
-}
-
-/// [`locked`], pausing between two tries as `pause` does.
-#[cfg(test)]
-fn tried(_lock: &fs::File, _pause: impl FnMut(Duration)) -> io::Result<()> {
-    todo!("the lock's tries counted")
-}
-
-/// Writes `kept` as `state`'s count, whole, by a rename, so a reader
-/// never sees half of one.
-fn write(state: &Path, kept: &Unlike) -> io::Result<()> {
-    let staged = state.join(format!(".{RECORD}.{}", std::process::id()));
+/// Writes `kept` as the count in `file`, whole, by a rename from a
+/// file beside it, so a reader never sees half of one.
+fn write(file: &Path, kept: &Unlike) -> io::Result<()> {
+    let name = file.file_name().unwrap_or_default().to_string_lossy();
+    let staged = file.with_file_name(format!(".{name}.{}", std::process::id()));
     fs::write(&staged, serde_json::to_vec(kept)?)?;
-    fs::rename(&staged, state.join(RECORD))
+    fs::rename(&staged, file)
 }
 
 /// Whether this process has said that a count couldn't be kept.
 static UNKEPT_SAID: AtomicBool = AtomicBool::new(false);
 
 /// Counts one refusal of `kind`, made now to the session `by` where
-/// the refusal knows its name, on the machine whose folder of
-/// mycelium's own is `state`. A count that can't be kept, as where the
+/// the refusal knows its name, in the file `kept`, a realm's own in
+/// mycelium's folder ([`kept_in`]). `by` is a session's name alone,
+/// never a word of what it said. A count that can't be kept, as where the
 /// lock is held past its bound or the folder can't be written, is let
 /// go, and said in the log once a process: the refusal it counts was
 /// made either way, and is never held up or changed by its counting.
 /// Where no such folder stands nothing is counted, made or said: a
 /// node keeps its realm there before it serves anything, so only one
 /// started on no machine's folders, as a test's is, has none.
-pub fn count_in(state: &Path, kind: Kind, by: Option<&str>) {
-    if !state.is_dir() {
+pub fn count_in(kept: &Path, kind: Kind, by: Option<&str>) {
+    if !kept.parent().is_some_and(Path::is_dir) {
         return;
     }
     let now = jiff::Timestamp::now().as_second();
-    if let Err(error) = add(state, kind, by, now)
+    if let Err(error) = add(kept, kind, by, now)
         && !UNKEPT_SAID.swap(true, Ordering::Relaxed)
     {
         said!(
             "a refusal made because its asker is a worker's, {}, wasn't counted in {}, and \
              no other this process fails to count is said: {error}",
             kind.name(),
-            state.display()
+            kept.display()
         );
     }
 }
@@ -378,6 +388,22 @@ pub fn count_in(state: &Path, kind: Kind, by: Option<&str>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// [`super::add`] to the count the node of `work` keeps in `state`,
+    /// as each case below that names a folder means.
+    fn add(state: &Path, kind: Kind, by: Option<&str>, now: i64) -> io::Result<()> {
+        super::add(&kept_in(state, "work"), kind, by, now)
+    }
+
+    /// [`super::read`] of the count the node of `work` keeps in `state`.
+    fn read(state: &Path, now: i64) -> Unlike {
+        super::read(&kept_in(state, "work"), now)
+    }
+
+    /// [`super::count_in`] the count the node of `work` keeps in `state`.
+    fn count_in(state: &Path, kind: Kind, by: Option<&str>) {
+        super::count_in(&kept_in(state, "work"), kind, by);
+    }
 
     /// 05:01:20 UTC on 16 December 2026.
     const NOW: i64 = 1_797_397_280;
@@ -461,7 +487,7 @@ mod tests {
     fn the_file_is_plain_json_any_program_of_the_account_reads() {
         let dir = tempfile::tempdir().expect("a folder");
         add(dir.path(), Kind::SayToMachine, Some("7WRKR1"), NOW).expect("it is counted");
-        let text = fs::read(dir.path().join("unlike.json")).expect("the count's file");
+        let text = fs::read(dir.path().join("work.unlike.json")).expect("the count's file");
         let said: serde_json::Value = serde_json::from_slice(&text).expect("JSON");
         assert_eq!(
             said,
@@ -479,7 +505,7 @@ mod tests {
         let left: Vec<_> = fs::read_dir(dir.path())
             .expect("the folder")
             .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-            .filter(|name| name != "unlike.json" && name != "unlike.lock")
+            .filter(|name| name != "work.unlike.json" && name != "work.unlike.lock")
             .collect();
         assert!(left.is_empty(), "nothing staged is left behind: {left:?}");
     }
@@ -576,7 +602,7 @@ mod tests {
     #[test]
     fn a_file_of_another_shape_reads_as_none_and_is_written_over() {
         let dir = tempfile::tempdir().expect("a folder");
-        fs::write(dir.path().join("unlike.json"), b"{\"day\": 7}").expect("a file");
+        fs::write(dir.path().join("work.unlike.json"), b"{\"day\": 7}").expect("a file");
         assert!(read(dir.path(), NOW).kinds.is_empty(), "it says nothing");
         add(dir.path(), Kind::LinkEnd, None, NOW).expect("it is counted all the same");
         let kept = read(dir.path(), NOW);
@@ -611,16 +637,11 @@ mod tests {
         add(dir.path(), Kind::LinkCarry, None, NOW).expect("it is counted");
         let other = fs::OpenOptions::new()
             .write(true)
-            .open(dir.path().join("unlike.lock"))
+            .open(dir.path().join("work.unlike.lock"))
             .expect("the lock's file");
         rustix::fs::flock(&other, FlockOperation::LockExclusive).expect("another holds it");
-        let began = std::time::Instant::now();
         let held = add(dir.path(), Kind::LinkCarry, None, NOW + 1).expect_err("it is held");
         assert_eq!(held.kind(), io::ErrorKind::WouldBlock);
-        assert!(
-            began.elapsed() < Duration::from_secs(5),
-            "the refusal it counts waits no longer than the bound"
-        );
         // Said once and never returned: whoever refuses goes on.
         count_in(dir.path(), Kind::LinkCarry, None);
         rustix::fs::flock(&other, FlockOperation::Unlock).expect("it lets go");
@@ -631,7 +652,11 @@ mod tests {
             "neither held count was kept"
         );
         add(dir.path(), Kind::LinkCarry, None, NOW + 3).expect("and the next is counted");
-        assert_eq!(read(dir.path(), NOW + 3).kinds["link:carry"].count, 2);
+        let kept = read(dir.path(), NOW + 3);
+        assert_eq!(
+            kept.kinds.get("link:carry").map(|carry| carry.count),
+            Some(2)
+        );
     }
 
     // A person's machine runs a node for each of its realms, and they

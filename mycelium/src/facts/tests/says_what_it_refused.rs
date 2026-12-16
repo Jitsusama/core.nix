@@ -8,20 +8,22 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-use super::super::{Machine, Sources, measure};
+use super::super::{Machine, Sources, measure_in};
 use super::says_what_it_was_built_from::{heard_from_text, said_with};
-use crate::unlike::{Kind, count_in};
+use crate::unlike::{Kind, count_in, kept_in};
 
-/// What a machine whose folder of mycelium's own is `state` says it
-/// refused, as its record holds it, measured for itself (`own`) or to
-/// stand in for another; null where it says nothing.
+/// What a machine whose folder of mycelium's own is `state` says its
+/// node of `work` refused, as its record holds it, measured for
+/// itself (`own`) or to stand in for another; null where it says
+/// nothing.
 fn said_by(state: &Path, own: bool) -> Value {
     let sources = Sources {
         taken: state.join("taken.json"),
         busy: own,
         ..Sources::nowhere()
     };
-    serde_json::to_value(measure("tern", &sources)).expect("a machine's record")["unlike"].clone()
+    let machine = measure_in("tern", "work", &sources);
+    serde_json::to_value(machine).expect("a machine's record")["unlike"].clone()
 }
 
 /// The UTC day this second falls in, as a count says it.
@@ -56,9 +58,11 @@ fn counted() -> Value {
 fn a_machine_says_what_it_refused_today_each_kind_by_its_name_and_the_bar() {
     let state = tempfile::tempdir().expect("a folder");
     let before = today();
-    count_in(state.path(), Kind::LinkStart, None);
-    count_in(state.path(), Kind::LinkStart, None);
-    count_in(state.path(), Kind::SayToMachine, Some("7WRKR1"));
+    let work = kept_in(state.path(), "work");
+    count_in(&work, Kind::LinkStart, None);
+    count_in(&work, Kind::LinkStart, None);
+    count_in(&work, Kind::SayToMachine, Some("7WRKR1"));
+    count_in(&kept_in(state.path(), "home"), Kind::LinkRun, None);
     let said = said_by(state.path(), true);
     let days = [json!(before), json!(today())];
     assert!(days.contains(&said["day"]), "the day it is: {said}");
@@ -74,7 +78,7 @@ fn a_machine_says_what_it_refused_today_each_kind_by_its_name_and_the_bar() {
     assert_eq!(
         said["kinds"].as_object().map(serde_json::Map::len),
         Some(2),
-        "and no kind it didn't refuse: {said}"
+        "and no kind another realm's node refused: {said}"
     );
     assert_eq!(
         said_by(state.path(), false),

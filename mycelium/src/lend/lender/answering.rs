@@ -208,8 +208,8 @@ pub(super) async fn carry(
         // Counted as it is said, and only then: one another lender may
         // lend past was let go above, and is no refusal its borrower
         // met.
-        if let (Some(kind), Some(state)) = (unlike, lender.own_folder()) {
-            crate::unlike::count_in(state, kind, None);
+        if let (Some(kind), Some(kept)) = (unlike, lender.counts_in()) {
+            crate::unlike::count_in(&kept, kind, None);
         }
         // A borrower gone meanwhile has nothing to be told, and one that
         // stopped taking what it is sent holds the stop no longer than

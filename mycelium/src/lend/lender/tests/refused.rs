@@ -42,7 +42,8 @@ pub(super) async fn its_day_is_borrowed(lending: &mut Lending) {
 /// where midnight fell between a refusal and this reading.
 fn counted(lending: &Lending) -> BTreeMap<String, u64> {
     let now = jiff::Timestamp::now().as_second();
-    let unlike = crate::unlike::read(lending.folder.path(), now);
+    let kept = crate::unlike::kept_in(lending.folder.path(), "work");
+    let unlike = crate::unlike::read(&kept, now);
     let before = unlike.before.map(|before| before.kinds).unwrap_or_default();
     let mut counted = BTreeMap::new();
     for (name, kind) in unlike.kinds.into_iter().chain(before) {
