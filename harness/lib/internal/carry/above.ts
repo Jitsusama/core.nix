@@ -4,9 +4,11 @@
  *
  * A carry takes one quest, and what a session is told of its place,
  * its orchestrator, that quest's standing rules and the groups above
- * it, is read from each README up its `parent` chain, and from the
- * orchestrator any of them names from outside it
- * (quest/workspace/above.ts, quest/fields/orchestration.ts). So the
+ * it, is read from each README up its `parent` chain, from the
+ * orchestrator any of them names from outside it, and from the quest
+ * whose Context one names as the one it works to
+ * (quest/workspace/above.ts, quest/fields/orchestration.ts,
+ * quest/fields/works-to.ts). So the
  * carry takes those READMEs too, the nearest first, each whole, and
  * the arrival lays them beside the quests' scratches as copies.
  *
@@ -38,6 +40,7 @@ import { removeTree } from "../files/remove-tree.ts";
 import { parseQuestFrontMatter } from "../quest/documents/frontmatter.ts";
 import { readmeKeepsHome } from "../quest/documents/kept-home.ts";
 import { namedOrchestrator } from "../quest/fields/orchestration.ts";
+import { worksTo } from "../quest/fields/works-to.ts";
 import {
 	ABOVE,
 	aboveOf,
@@ -159,7 +162,10 @@ export function readmesAboveHere(
 	return aboveGatheredHere(quests, workspaces, quest).above;
 }
 
-/** The quests a README names above its own: its orchestrator, then its parent. */
+/**
+ * The quests a README names above its own: the one whose Context it
+ * works to, its orchestrator, then its parent.
+ */
 function namedIn(readme: string | undefined): string[] {
 	const said = readme ? parseQuestFrontMatter(readme)?.frontMatter : undefined;
 	return said ? namedAbove(said).filter(isQuest) : [];
@@ -167,7 +173,7 @@ function namedIn(readme: string | undefined): string[] {
 
 /** What a README's front matter names above it, whatever it is named by. */
 function namedAbove(said: QuestFrontMatter): string[] {
-	return [namedOrchestrator(said), said.parent].flatMap((one) =>
+	return [worksTo(said), namedOrchestrator(said), said.parent].flatMap((one) =>
 		one ? [one] : [],
 	);
 }
