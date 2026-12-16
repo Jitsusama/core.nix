@@ -67492,11 +67492,11 @@ esac
     }
 
     /// The lines of a book's file that each say a start, in the file's
-    /// order: one that opens as a naming's does, `{"names":`, or as a
-    /// first session's, `{"first":`, says none, wherever it stands.
+    /// order: one that opens as a naming's, a first session's or a
+    /// hold's end does, says none, wherever it stands.
     fn starts_said(book: &str) -> impl Iterator<Item = &str> {
-        let named = |line: &&str| !line.starts_with(r#"{"names":"#);
-        (book.lines().filter(named)).filter(|line| !line.starts_with(r#"{"first":"#))
+        let apart = [r#"{"names":"#, r#"{"first":"#, r#"{"ended":"#];
+        (book.lines()).filter(move |line| !apart.iter().any(|opens| line.starts_with(opens)))
     }
 
     /// What the node at `socket` answered a start of `arrival`, named
