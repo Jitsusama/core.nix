@@ -434,14 +434,14 @@ fn a_tv_change_done_after_a_round_lost_its_tv_puts_no_tv_back() {
 fn a_tv_change_stands_over_a_round_that_asked_its_tvs_before_the_act_ended() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
-    let asked = crate::time::now();
+    let asked = Instant::now();
     let id = with_television(&mut golden(), |_| {});
     served.mended(&id, Mend::Television(Box::new(to_standby)));
     let power = |served: &Served| television_now(served, &id).and_then(|said| said.power);
     let mut said = Vec::new();
     served.round(&golden(), asked);
     said.push(power(&served));
-    served.round(&golden(), crate::time::now() + 1);
+    served.round(&golden(), Instant::now());
     said.push(power(&served));
     served.round(&golden(), asked);
     said.push(power(&served));
@@ -461,7 +461,7 @@ fn a_tv_change_stands_over_a_round_that_asked_its_tvs_before_the_act_ended() {
 fn a_tv_change_is_kept_through_a_round_without_its_tv_and_one_changing_nothing_isnt() {
     let served = serving(Some(Words::launchers()));
     served.network(&golden());
-    let asked = crate::time::now();
+    let asked = Instant::now();
     let mut lost = golden();
     let id = with_television(&mut lost, |_| {});
     lost.devices.retain(|device| device.id != id);
@@ -483,6 +483,41 @@ fn a_tv_change_is_kept_through_a_round_without_its_tv_and_one_changing_nothing_i
         (true, standby.clone(), standby),
         "a round without the TV had it put back, its return lost the act's change, or an act \
          that changed nothing held the TV over a round"
+    );
+}
+
+// A round asked before the acts ended still heard what they didn't change
+// later than the house they were made on: a standby keeps the app such a
+// round heard, and a second act keeps what the first changed.
+#[test]
+fn a_tv_change_holds_only_what_its_acts_changed() {
+    let served = serving(Some(Words::launchers()));
+    served.network(&golden());
+    let asked = Instant::now();
+    let id = with_television(&mut golden(), |_| {});
+    served.mended(&id, Mend::Television(Box::new(to_standby)));
+    served.mended(
+        &id,
+        Mend::Television(Box::new(|said: &mut Television| said.answering = false)),
+    );
+    let mut round = golden();
+    with_television(&mut round, |said| {
+        said.app = Some(ScreenApp {
+            id: "111299001912".to_owned(),
+            name: "YouTube".to_owned(),
+        });
+    });
+    served.round(&round, asked);
+    let now = television_now(&served, &id).expect("the TV is served");
+    assert_eq!(
+        (
+            now.power.as_deref(),
+            now.answering,
+            now.app.map(|app| app.name)
+        ),
+        (Some("standby"), false, Some("YouTube".to_owned())),
+        "an act held a figure it didn't change over a round, or a later act dropped an earlier \
+         one's"
     );
 }
 
