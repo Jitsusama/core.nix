@@ -21,6 +21,7 @@ import {
 	type KeptRow,
 	readKeptRows,
 	sweepKeptRows,
+	takeKeptRows,
 	writeKeptRows,
 } from "../../../lib/guardian/kept-rows.ts";
 
@@ -148,21 +149,31 @@ describe("what a session's file says of no row", () => {
 		expect(readKeptRows("s-1", dir)).toEqual([{ ...CLOSE, at: NOON + HOUR }]);
 	});
 
-	it("keeps the count a row was raised under, and reads none from what is no count", () => {
+	it("keeps the name a row was raised under, and reads none from what is no count or no time", () => {
+		const began = new Date(NOON - HOUR).toISOString();
 		lies(
 			"s-1",
 			JSON.stringify({
 				rows: [
-					{ ...CLOSE, raised: NOON + 3 },
-					{ ...MERGE, raised: "third" },
+					{ ...CLOSE, raised: NOON + 3, began },
+					{ ...MERGE, raised: "third", began: "before lunch" },
 				],
 			}),
 		);
 
 		expect(readKeptRows("s-1", dir)).toEqual([
-			{ ...CLOSE, raised: NOON + 3 },
+			{ ...CLOSE, raised: NOON + 3, began },
 			MERGE,
 		]);
+	});
+
+	it("is an entry held at a time that is no date, which no row could be dated from", () => {
+		lies(
+			"s-1",
+			JSON.stringify({ rows: [{ ...CLOSE, at: 8.64e15 + 1 }, MERGE] }),
+		);
+
+		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
 	});
 
 	it("takes an entry that doesn't say whether a typed yes takes it as one it does", () => {
@@ -170,6 +181,36 @@ describe("what a session's file says of no row", () => {
 		lies("s-1", JSON.stringify({ rows: [unsaid] }));
 
 		expect(readKeptRows("s-1", dir)).toEqual([MERGE]);
+	});
+});
+
+describe("the rows a session takes from the one it carries on from", () => {
+	it("are that session's, which keeps none after", () => {
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+
+		expect(readKeptRows("s-2", dir)).toEqual([CLOSE, MERGE]);
+		expect(existsSync(join(dir, "s-1.json"))).toBe(false);
+	});
+
+	it("stand beside its own, and under its own row of the same act", () => {
+		const later = { ...CLOSE, at: NOON + HOUR };
+		writeKeptRows("s-1", [CLOSE, MERGE], dir);
+		writeKeptRows("s-2", [later], dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+
+		expect(readKeptRows("s-2", dir)).toEqual([MERGE, later]);
+	});
+
+	it("are none where that session kept none, or is the session itself", () => {
+		writeKeptRows("s-2", [CLOSE], dir);
+
+		takeKeptRows("s-1", "s-2", dir);
+		takeKeptRows("s-2", "s-2", dir);
+
+		expect(readKeptRows("s-2", dir)).toEqual([CLOSE]);
 	});
 });
 
@@ -209,6 +250,26 @@ describe("a sweep of kept rows", () => {
 			sweepKeptRows(NOON, 12 * HOUR, "s-1", join(dir, "none")),
 		).not.toThrow();
 
-		expect(readdirSync(dir).sort()).toEqual(["README", "notes"]);
+		expect(readdirSync(dir).sort()).toEqual([".swept", "README", "notes"]);
+	});
+
+	it("is made once a day for the machine, and takes what a writer that died left staged", () => {
+		const staged = join(dir, ".writing", "s-9.json.1.abcd");
+		mkdirSync(join(dir, ".writing"));
+		writeFileSync(staged, "{");
+		utimesSync(staged, (NOON - HOUR) / 1000, (NOON - HOUR) / 1000);
+		sweepKeptRows(NOON, 12 * HOUR, "s-1", dir);
+		writeKeptRows("old", [CLOSE], dir);
+		writtenAt("old", NOON - 24 * HOUR);
+
+		sweepKeptRows(NOON + 23 * HOUR, 12 * HOUR, "s-1", dir);
+		const within = readKeptRows("old", dir);
+		sweepKeptRows(NOON + 24 * HOUR, 12 * HOUR, "s-1", dir);
+
+		expect(existsSync(staged), "what was staged an hour ago lay on").toBe(
+			false,
+		);
+		expect(within, "it swept twice in a day").toEqual([CLOSE]);
+		expect(readKeptRows("old", dir)).toEqual([]);
 	});
 });

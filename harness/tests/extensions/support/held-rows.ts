@@ -47,13 +47,17 @@ export function aHomeEachCase(prefix: string): void {
 /**
  * End the session's process, as a start of it on a new harness
  * does: what it held in memory for the person's word goes, and its
- * wants with it, lowered by nobody. What it kept on disk stays.
+ * wants with it, lowered by nobody. What it kept on disk stays. Some
+ * milliseconds pass before the next begins, as they do between two
+ * processes: wants count their raisings from the clock, and those of
+ * the next are past every count the first gave.
  */
 export function processEnds(): void {
 	delete (globalThis as Record<symbol, unknown>)[
 		Symbol.for("pi:held-for-the-persons-word")
 	];
 	forgetWants();
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
 
 /**

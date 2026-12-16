@@ -220,7 +220,10 @@ describe("an ask kept through a start of its session", () => {
 	/** Wants made at `BEGUN`, and the count each raising of them is said under. */
 	function made() {
 		const wants = createWants(BEGUN);
-		const raise = (raised: number | undefined, kind = "approval" as const) => {
+		const raise = (
+			raised: number | undefined,
+			kind: "approval" | "question" = "approval",
+		) => {
 			const more = raised === undefined ? undefined : { raised };
 			const lower = wants.raise(
 				kind,
@@ -232,7 +235,7 @@ describe("an ask kept through a start of its session", () => {
 				false,
 				more,
 			);
-			return wants.raisedAs?.(lower);
+			return { counted: wants.namedAs?.(lower)?.raised, lower };
 		};
 		return { wants, raise };
 	}
@@ -244,29 +247,48 @@ describe("an ask kept through a start of its session", () => {
 		const { wants, raise } = made();
 		wants.bind(bus);
 
-		const counted = raise(BEGUN - 60_000);
+		const { counted } = raise(BEGUN - 60_000);
 
 		expect(counted).toBe(BEGUN - 60_000);
 		expect(heard.at(-1)).toMatchObject({ ask: { raised: BEGUN - 60_000 } });
-		expect(raise(undefined), "the next counts on as it would").toBe(BEGUN + 1);
+		expect(raise(undefined).counted, "the next counts on as it would").toBe(
+			BEGUN + 1,
+		);
 	});
 
-	it("counts anew where the count is one these wants reach, one a raising standing has, or none", () => {
+	it("is said under a count these wants gave it themselves, once that raising is lowered", () => {
+		const { raise } = made();
+		const first = raise(undefined);
+		first.lower();
+
+		expect(raise(first.counted).counted).toBe(BEGUN + 1);
+		expect(raise(undefined).counted, "the count went back").toBe(BEGUN + 2);
+	});
+
+	it("counts anew where the count is one these wants have yet to reach, one a raising standing has, or none", () => {
 		const { raise } = made();
 
-		expect(raise(BEGUN + 5), "one they count to themselves").toBe(BEGUN + 1);
-		expect(raise(7), "one from before").toBe(7);
-		expect(raise(7), "one a raising standing has").toBe(BEGUN + 2);
-		expect(raise(0), "no count").toBe(BEGUN + 3);
-		expect(raise(1.5), "no whole number").toBe(BEGUN + 4);
+		expect(raise(BEGUN + 5).counted, "one yet to be counted").toBe(BEGUN + 1);
+		expect(raise(7).counted, "one from before").toBe(7);
+		expect(raise(7).counted, "one a raising standing has").toBe(BEGUN + 2);
+		expect(raise(7, "question").counted, "one another kind's has").toBe(
+			BEGUN + 3,
+		);
+		expect(raise(0).counted, "no count").toBe(BEGUN + 4);
+		expect(raise(1.5).counted, "no whole number").toBe(BEGUN + 5);
 	});
 
-	it("says no count of a raising once it is lowered", () => {
+	it("is named by its want's start and its count while it stands, and by nothing once lowered", () => {
 		const { wants } = made();
-		const lower = wants.raise("approval", "Close it?", AT, ask);
+		const first = wants.raise("approval", "Close it?", AT, ask);
+		const second = wants.raise("approval", "Merge it?", LATER, ask);
 
-		lower();
-
-		expect(wants.raisedAs?.(lower)).toBeUndefined();
+		expect(
+			wants.namedAs?.(second),
+			"it stands under the first's start",
+		).toEqual({ since: AT.toISOString(), raised: BEGUN + 2 });
+		first();
+		expect(wants.namedAs?.(first)).toBeUndefined();
+		expect(wants.namedAs?.(second)?.since).toBe(AT.toISOString());
 	});
 });

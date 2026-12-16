@@ -229,10 +229,7 @@ describe("a quest the person asked for, closed by its own session", () => {
 		const again = startsAgain();
 
 		expect(was?.said).toContain("concluding");
-		expect(again.row()?.since, "its start moved").toBe(was?.since);
-		expect(again.row()?.said).toBe(was?.said);
-		expect(again.row()?.asked).toBe(was?.asked);
-		expect(again.row()?.ask?.choices).toEqual(was?.ask?.choices);
+		expect(again.row(), "its start, its words or its count moved").toEqual(was);
 		expect(again.picks("Conclude It"), "the pick was taken").toBe(true);
 		expect(heard).toEqual([expect.stringContaining("Conclude It")]);
 		expect(await concludes()).toMatchObject({ ok: true });

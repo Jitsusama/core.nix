@@ -41,6 +41,7 @@ import {
 	START_HANDED,
 	startHandedFor,
 } from "../../lib/internal/session/person-behind.ts";
+import { sessionRolledFrom } from "../../lib/internal/session/rolled-fork.ts";
 import { firstInWindow } from "../../lib/subagent/first-in-window.ts";
 import {
 	ReviewerArtifactsStore,
@@ -487,7 +488,16 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 		// A row held before this start stands again, as it stood: a
 		// session started again is another process, which holds none, and
 		// the person's list would lose a row no key of theirs answered.
-		raiseKeptRows(ctx);
+		// One whose log rolled onto this fresh one carries on under
+		// another id, and takes the rows of the session it was.
+		raiseKeptRows(
+			ctx,
+			{},
+			sessionRolledFrom(
+				ctx.sessionManager.getBranch?.() ?? [],
+				ctx.sessionManager.getHeader?.(),
+			),
+		);
 		// What its command line handed it, kept in the log so a pi started
 		// again by that log reads the same words as nobody's line
 		// (lib/internal/session/person-behind.ts).

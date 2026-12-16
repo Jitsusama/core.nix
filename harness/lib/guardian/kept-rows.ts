@@ -13,25 +13,46 @@
  * again what the file holds.
  *
  * Only what says the row is kept: its act, its words, when it was
- * first held and the count its raising had, so it is raised again
- * saying the same, letter for letter, under the name it had: the
- * person's daemon knows an ask by its session, its kind, its start
- * and that count (modules/agents/src/wants.rs, `known`), so it rings
- * for the row no second time, keeps it put off where they put it
- * off, and hands on an answer given while its session was away. A
- * yes is never kept: their word
+ * first held, and the start and the count its want said it under,
+ * so it is raised again saying the same, letter for letter, under
+ * the name it had: the person's daemon knows an ask by its session,
+ * its kind, its start and that count (modules/agents/src/wants.rs,
+ * `known`), so it rings for the row no second time, keeps it put off
+ * where they put it off, and hands on an answer given while its
+ * session was away. A session whose log rolls onto a fresh one
+ * carries on under another id, and takes the rows of the one it was
+ * ({@link takeKeptRows}). A yes is never kept: their word
  * is given to a session that runs, and a file is no place to find
  * one. pi's state is read-only to a fenced command
  * (lib/internal/fence/fence-read-only.ts), so what lies here was
  * written by a pi and by no command a session ran.
  */
 
-import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isRaising } from "../internal/session/wants.ts";
-import { writeWhole } from "../internal/write-whole.ts";
+import { clearWriting, writeWhole } from "../internal/write-whole.ts";
+
+/** The furthest a time lies from 1970 and is still a date, in ms. */
+const LAST_DATE_MS = 8_640_000_000_000_000;
+
+/** How long what a writer that died left staged is kept, in ms. */
+const STAGED_FOR_MS = 60 * 1000;
+
+/** How often the folder is swept, in ms: once a day for the machine. */
+const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/** The file whose time says when the folder was last swept. */
+const SWEPT = ".swept";
 
 /** A row as its session's file holds it while its act waits. */
 export interface KeptRow {
@@ -55,6 +76,12 @@ export interface KeptRow {
 	readonly since?: string;
 	/** The count its row was raised under, where its wants said one. */
 	readonly raised?: number;
+	/**
+	 * When the want it stood under began, as an ISO time, where its
+	 * wants said: its own start, or that of a row or a look that
+	 * stood before it and gave their want its name.
+	 */
+	readonly began?: string;
 }
 
 /** Where sessions' kept rows are, one file a session. */
@@ -77,7 +104,10 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	const { key, what, at, yes } = data;
 	if (typeof key !== "string" || typeof what !== "string") return undefined;
 	if (typeof yes !== "string") return undefined;
+	// A time that is no date can't be said as a row's start.
 	if (typeof at !== "number" || !Number.isSafeInteger(at)) return undefined;
+	if (Math.abs(at) > LAST_DATE_MS) return undefined;
+	const began = text(data.began);
 	const more = text(data.more);
 	const leave = text(data.leave);
 	const since = text(data.since);
@@ -95,6 +125,10 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		...(since === undefined ? {} : { since }),
 		// One that is no count is left out: the row then counts anew.
 		...(isRaising(raised) ? { raised } : {}),
+		// One that is no time is left out: the row then begins at `at`.
+		...(began !== undefined && Number.isFinite(Date.parse(began))
+			? { began }
+			: {}),
 	};
 }
 
@@ -142,10 +176,46 @@ export function writeKeptRows(
 }
 
 /**
+ * Give the session `to` the rows the session `from` kept, as a
+ * session does whose log rolled onto a fresh one: it carries on
+ * under another id, and the one it was is started no more. A row
+ * `to` keeps of the same act stands over the one taken, and `from`'s
+ * file goes, so they are taken once.
+ */
+export function takeKeptRows(
+	from: string,
+	to: string,
+	dir = keptRowsDir(),
+): void {
+	const taken = readKeptRows(from, dir);
+	if (taken.length === 0 || fileOf(dir, from) === fileOf(dir, to)) return;
+	const own = readKeptRows(to, dir);
+	const held = new Set(own.map((row) => row.key));
+	writeKeptRows(
+		to,
+		[...taken.filter((row) => !held.has(row.key)), ...own],
+		dir,
+	);
+	writeKeptRows(from, [], dir);
+}
+
+/** Whether the folder was swept within a day of `now`. */
+function sweptLately(dir: string, now: number): boolean {
+	try {
+		const at = statSync(join(dir, SWEPT)).mtimeMs;
+		return at <= now && now - at < SWEEP_EVERY_MS;
+	} catch {
+		// Never swept, as far as can be told: sweep.
+		return false;
+	}
+}
+
+/**
  * Take away each file nothing wrote to in `forMs`, but the one of
- * the session `but` names: a session whose rows nothing touched for
- * that long is taken for one that is gone, whose rows no start will
- * raise.
+ * the session `but` names, and what a writer that died left staged:
+ * a session whose rows nothing touched for that long is taken for
+ * one that is gone, whose rows no start will raise. Once a day for
+ * the machine, since each start of a session asks.
  */
 export function sweepKeptRows(
 	now: number,
@@ -153,14 +223,18 @@ export function sweepKeptRows(
 	but: string,
 	dir = keptRowsDir(),
 ): void {
+	if (sweptLately(dir, now)) return;
 	const own = fileOf(dir, but);
 	let names: string[];
 	try {
 		names = readdirSync(dir);
+		writeFileSync(join(dir, SWEPT), "");
+		utimesSync(join(dir, SWEPT), now / 1000, now / 1000);
 	} catch {
 		// No folder yet: nothing was ever kept.
 		return;
 	}
+	clearWriting(dir, now - STAGED_FOR_MS);
 	for (const name of names) {
 		const file = join(dir, name);
 		if (!name.endsWith(".json") || file === own) continue;
