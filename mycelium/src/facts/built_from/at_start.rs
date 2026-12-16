@@ -1,8 +1,7 @@
 //! How the link a node was told its sessions' harness stands at
 //! stood as the node started, and the one line that says it: a look
 //! held to a bound, so a place that never answers costs a node's
-//! start that bound and no more. A stand-in: its cases come first,
-//! and what they ask for is laid after them.
+//! start that bound and no more.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -45,8 +44,24 @@ impl Stood {
     /// thing the system says by an invalid input of a path no flag
     /// and no unit can put a NUL in. A link pointed anew between
     /// the reading and the look is said by the hop first read.
-    pub(super) fn at(_link: &Path) -> Self {
-        todo!("how the link stands, by one reading and one look")
+    pub(super) fn at(link: &Path) -> Self {
+        use std::io::ErrorKind;
+        match link.read_link() {
+            Ok(leads) => {
+                let found = link.metadata();
+                if found.is_err_and(|error| error.kind() == ErrorKind::NotFound) {
+                    Self::LeadsNowhere(leads)
+                } else {
+                    Self::Link
+                }
+            }
+            Err(error) => match error.kind() {
+                ErrorKind::InvalidInput => Self::NoLink,
+                ErrorKind::NotFound => Self::Nothing,
+                ErrorKind::PermissionDenied => Self::ShutOut(error.to_string()),
+                _ => Self::Unseen(error.to_string()),
+            },
+        }
     }
 
     /// What `look` makes of `link`, or that the place gave no answer
@@ -56,11 +71,17 @@ impl Stood {
     /// more. A look that ends with no answer, as where no thread
     /// can be begun, is no answer too.
     pub(super) fn within(
-        _link: &Path,
-        _within: Duration,
-        _look: impl FnOnce(&Path) -> Self + Send + 'static,
+        link: &Path,
+        within: Duration,
+        look: impl FnOnce(&Path) -> Self + Send + 'static,
     ) -> Self {
-        todo!("what the look found, or that no answer came in time")
+        let (answers, answer) = std::sync::mpsc::channel();
+        let asked = link.to_owned();
+        let looking = move || drop(answers.send(look(&asked)));
+        drop(std::thread::Builder::new().spawn(looking));
+        answer
+            .recv_timeout(within)
+            .unwrap_or(Self::Unanswered(within))
     }
 
     /// The line that says it of `link`, which the node of `machine`
@@ -71,8 +92,45 @@ impl Stood {
     /// as long as a path may be: it is said inside quotes with each
     /// quote of either kind, backslash and control in it escaped, so
     /// no name can pass for the node's own words after it.
-    pub(super) fn said(&self, _machine: &str, _link: &Path, _variable: &str) -> String {
-        todo!("the one line that says how the link stood")
+    pub(super) fn said(&self, machine: &str, link: &Path, variable: &str) -> String {
+        let told = format!(
+            "mycelium: {machine}'s node is told {} as the link its sessions' harness stands at",
+            link.display()
+        );
+        let another = format!("by --harness-link or {variable} in its unit");
+        let nothing = format!("so {machine} says nothing of what its sessions start under");
+        match self {
+            Self::Link => told,
+            Self::LeadsNowhere(leads) => format!(
+                "{told}, and the link leads by \"{}\" to nothing that stands, {nothing} \
+                 until it does; lay the build where that way ends, point the link at the \
+                 harness's build, or tell the node another {another}",
+                leads.display().to_string().escape_debug()
+            ),
+            Self::NoLink => format!(
+                "{told}, and what stands there is no link, {nothing} while it stands; tell \
+                 the node the link that leads to the harness's build, {another}"
+            ),
+            Self::Nothing => format!(
+                "{told}, and no link stands there, {nothing} until one does; lay the link, \
+                 or tell the node another {another}"
+            ),
+            Self::ShutOut(error) => format!(
+                "{told}, which it can't look at: {error}, {nothing} until it can; let the \
+                 node, as its unit runs it, reach the folders above the link, or tell the \
+                 node another {another}"
+            ),
+            Self::Unseen(error) => format!(
+                "{told}, which it can't look at: {error}, {nothing} until it can; mend the \
+                 way to the link, or tell the node another {another}"
+            ),
+            Self::Unanswered(within) => format!(
+                "{told}, and the place gave its look no answer within {} s, so the node \
+                 starts without saying how the link stands; see that the disk the link \
+                 lies on answers, or tell the node another {another}",
+                within.as_secs()
+            ),
+        }
     }
 }
 
