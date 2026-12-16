@@ -3,7 +3,8 @@
 //! writers' hold begins, the night's hours end, the charger goes, power
 //! comes to be saved or a disk comes to be nearly full.
 
-use super::Guard;
+use super::routine::Moment;
+use super::{Guard, Senses};
 
 #[cfg(target_os = "linux")]
 pub(super) use by_night::Counts;
@@ -13,14 +14,15 @@ pub use by_night::{Counter, Hears, Lost, Moving, Placing};
 impl Guard {
     /// Reads what the guard reads of its disks by itself, each on a
     /// thread of its own: who holds them, and the count for their
-    /// account, which begins only while the machine is `powered`.
-    pub(super) fn read_disks(&mut self, now: f64, powered: super::routine::Powered) {
+    /// account, which begins only while the power `senses` reads can
+    /// spare it, or the three days' bound of `moment` lets it go.
+    pub(super) fn read_disks(&mut self, now: f64, senses: &Senses, moment: Moment) {
         self.measure_holders(now);
         // Anywhere but Linux no disk keeps trees a count could read.
         #[cfg(target_os = "linux")]
-        self.count_disks(now, powered);
+        self.count_disks(now, self.count_powered(senses, moment, now));
         #[cfg(not(target_os = "linux"))]
-        let _ = powered;
+        let _ = (senses, moment);
     }
 }
 

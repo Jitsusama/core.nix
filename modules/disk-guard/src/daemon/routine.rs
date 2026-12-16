@@ -5,7 +5,9 @@
 
 use super::{Guard, Senses};
 use crate::clock::Tick;
-use crate::decide::{CHARGER_BOUND, charged, powered, spare, waited_out, waits_for};
+#[cfg(target_os = "linux")]
+use crate::decide::powered;
+use crate::decide::{CHARGER_BOUND, charged, spare, waited_out, waits_for};
 use serde::Serialize;
 
 /// What the status says of routine work the power keeps waiting.
@@ -40,7 +42,9 @@ pub(super) struct Moment {
 /// The power the night's reads have: the count's, which the three
 /// days' bound can give on a battery, and that of the store's read a
 /// count owes as it ends, which waits for the charger whatever let
-/// the count run.
+/// the count run. Anywhere but Linux no disk keeps trees a count
+/// could read.
+#[cfg(target_os = "linux")]
 #[derive(Clone, Copy)]
 pub(super) struct Powered {
     pub(super) count: bool,
@@ -104,15 +108,10 @@ impl Guard {
     /// days' bound, no count having ended its night for three days,
     /// which a guard knows only once it has looked the last one up.
     /// The store's read has the first alone.
+    #[cfg(target_os = "linux")]
     pub(super) fn count_powered(&self, senses: &Senses, moment: Moment, now: f64) -> Powered {
-        #[cfg(target_os = "linux")]
-        let waited = {
-            let (looked, last) = self.count_last_ended();
-            looked && waited_out(last, now)
-        };
-        // Anywhere but Linux no disk keeps trees a count could read.
-        #[cfg(not(target_os = "linux"))]
-        let (waited, _) = (false, now);
+        let (looked, last) = self.count_last_ended();
+        let waited = looked && waited_out(last, now);
         let store = powered(senses.power, senses.saver);
         Powered {
             count: store || (moment.bound && waited),
