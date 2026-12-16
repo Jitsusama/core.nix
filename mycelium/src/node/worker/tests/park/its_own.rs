@@ -623,6 +623,36 @@ async fn a_session_present_as_it_begins_is_its_holds_own_before_any_look() {
     );
 }
 
+// What a presence takes is held to what a look takes of one seen
+// as it begins. A session the node first sees long after its id
+// says it began is no hold's by its presence, and one present
+// after the hold's first is not that hold's own: each marks the
+// hold by naming itself, as it did before a presence took any.
+#[tokio::test]
+async fn a_presence_takes_no_session_begun_long_before_nor_one_after_its_holds_first() {
+    let now = jiff::Timestamp::now();
+    let kept = |machine: &Shared<Memory>, session: &str, address: &str| {
+        let said = json!({"Presence": {"presence": presence(session, address)}});
+        asked(client_with(machine, &Holdings::default()), said)
+    };
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let old = minted(now - jiff::SignedDuration::from_hours(1), 1);
+    let (_present, said) = kept(&machine, &old, "7WRKR1").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "its presence is kept");
+    assert!(marks_its_hold(&machine, &old).await, "begun long before");
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let (its, later) = (minted(now, 1), minted(now, 2));
+    let (_first, said) = kept(&machine, &its, "7WRKR1").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "the first is kept");
+    let (_second, said) = kept(&machine, &later, "7WRKR2").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "and the one after it");
+    assert!(marks_its_hold(&machine, &later).await, "after the first");
+}
+
 // The same round (000112 F5 and F11): «at any look» rested on seats
 // kept in no file, so nothing held that a first seat is the hold's
 // own still for the node started after the one that took it. Here
