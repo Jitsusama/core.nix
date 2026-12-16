@@ -59,6 +59,13 @@ impl Says {
         *said += u64::from(takes);
         takes
     }
+
+    /// Has this count read `clock` for the second it is, in place of
+    /// the machine's own: a case names its day by it.
+    #[cfg(test)]
+    pub(super) fn told_by(&mut self, _clock: fn() -> i64) {
+        todo!("a count told the second by what a case gives it")
+    }
 }
 
 /// The answer to `saying`, of a session in `hold` present as `by`:
