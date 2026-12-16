@@ -74,11 +74,12 @@ enum Past {
 /// What a cell on a person's machine asks its watch for.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Watches {
-    /// Every session with its messages, as each did before a watch
-    /// could ask for less.
+    /// Every session with its messages, as each asked before a watch
+    /// could ask for less: the measure a harness older than that
+    /// leaves a node with.
     Sessions,
-    /// Its messages alone, as a session by itself asks once its
-    /// harness says the word.
+    /// Its messages alone, as a session by itself asks
+    /// (`harness/lib/mesh/node-messages.ts`).
     Messages,
 }
 
@@ -129,7 +130,7 @@ struct Asked {
     #[arg(long)]
     hosted: bool,
     /// What each cell on the person's machine asks its watch for.
-    #[arg(long, value_enum, default_value_t = Watches::Sessions)]
+    #[arg(long, value_enum, default_value_t = Watches::Messages)]
     watches: Watches,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]

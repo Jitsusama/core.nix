@@ -98,10 +98,10 @@ may write, since a node refuses a mesh that one may.
   message took to reach the cells it was for, and how much the node
   sent. With `--hosted` a cell on a person's machine keeps a feed
   of sessions beside its watch, as a conversation a host holds does,
-  counted apart. With `--watches messages` a cell on a person's
-  machine asks its watch for messages alone, as a session by itself
-  asks once its harness says the word; with none it asks for every
-  session too, so one build measures both.
+  counted apart. A cell on a person's machine asks its watch for
+  messages alone, as a session by itself asks; with
+  `--watches sessions` it asks for every session too, as a harness
+  older than that word did, so one build measures both.
 - `views.rs`: the views a person reads and the asks a routed need, the
   launcher and the terminal make, asked each minute and timed. The
   swarm's health is followed meanwhile as its service does, a count
