@@ -10,6 +10,11 @@ use super::said_held::holds;
 use super::*;
 use crate::wire::{Reply, Request, Response};
 
+/// What skiff refuses a program's line for the realm `home` in.
+const NO_REALM: &str = "a program's line crosses no realm, and this one is for \"home\": skiff's \
+                        node says it under its own name, which no flow carries; say it with no \
+                        realm";
+
 /// Skiff's node over `dir`, a worker's, asked by a process of the
 /// node's own account that the kernel puts in no hold.
 fn asked_by_its_account(dir: &Path, store: &Memory) -> Shared<Memory> {
@@ -163,11 +168,31 @@ async fn a_programs_line_names_no_sender_and_no_other_realm() {
                   node says it under its own name; say it with --program alone";
     assert_eq!(named.as_deref(), Some(sender));
     let across = refused(&skiff, &json!({"realm": "home"}));
-    let realm = "a program's line crosses no realm, and this one is for \"home\": skiff's \
-                 node says it under its own name, which no flow carries; say it with no realm";
-    assert_eq!(across.as_deref(), Some(realm));
+    assert_eq!(across.as_deref(), Some(NO_REALM));
     assert_eq!(store.messages_put(), before, "nothing of either is kept");
 
     let within = refused(&skiff, &json!({"realm": "work"}));
     assert_eq!(within, None, "its own realm is no other");
+}
+
+// A node sends a line for another realm across by a flow before it
+// says it here, and a flow would carry a program's line as a line
+// nobody said. So one asked at the node's socket is no crossing: it
+// is refused there in the same words, and no flow is asked.
+#[tokio::test]
+async fn a_programs_line_for_another_realm_is_refused_at_the_socket_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let send = json!({
+        "from": "", "groups": ["peer.tern01"], "text": "the backup ran",
+        "realm": "home", "program": "backup",
+    });
+    let asked: Request = serde_json::from_value(json!({"Send": send})).expect("a send");
+
+    let answered = ask(socket, asked).await;
+
+    assert_eq!(answered.err().as_deref(), Some(NO_REALM));
+    assert!(store.message_ids(0).is_empty(), "nothing of it is kept");
 }
