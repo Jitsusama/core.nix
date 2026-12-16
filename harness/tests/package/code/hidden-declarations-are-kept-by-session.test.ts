@@ -59,13 +59,18 @@ describe("a hidden declaration", () => {
 	it("is found written out, and passed where the session keeps it", () => {
 		expect(
 			hidesUnkept("prepareLoadout: () => ({ hiddenDeclarations: [OLD] }),"),
+			"a list written out where it is hidden is one no session keeps",
 		).toBe(true);
 		expect(
 			hidesUnkept(
 				'const hidden = hiddenAtHead(pi, "hypha", [OLD]);\n' +
 					"prepareLoadout: () => ({ hiddenDeclarations: hidden() }),",
 			),
+			"names taken from hiddenAtHead are the session's own",
 		).toBe(false);
-		expect(hidesUnkept("// hiddenDeclarations are pi's to filter")).toBe(false);
+		expect(
+			hidesUnkept("// hiddenDeclarations are pi's to filter"),
+			"a comment that names the field hides nothing",
+		).toBe(false);
 	});
 });

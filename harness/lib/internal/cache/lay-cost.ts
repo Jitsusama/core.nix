@@ -29,6 +29,7 @@
  * under, since nothing here knows a cache outlives it.
  */
 
+import { count } from "../../ui/count.ts";
 import { isRecord } from "../record.ts";
 
 /** What a restart did to the cache a running session's request reads. */
@@ -79,8 +80,8 @@ export function layCost(before: unknown, after: unknown): LayCost {
 		...restMoved(was.rest, is.rest),
 	].filter((reason) => reason !== undefined);
 	const kept =
-		`the same ${counted(was.tools.length, "tool")}, system prompt and ` +
-		`${counted(was.messages.length, "message")} as its last, and asks for the same cache life`;
+		`the same ${count(was.tools.length, "tool")}, system prompt and ` +
+		`${count(was.messages.length, "message")} as its last, and asks for the same cache life`;
 	return { reasons, kept };
 }
 
@@ -181,11 +182,6 @@ function nameOf(tool: unknown): string {
 	return isRecord(tool) && typeof tool.name === "string"
 		? tool.name
 		: "a nameless tool";
-}
-
-/** `count` of a thing, in words. */
-function counted(count: number, thing: string): string {
-	return `${count} ${thing}${count === 1 ? "" : "s"}`;
 }
 
 /** Why another model reads nothing, where the model changed. */
