@@ -2118,6 +2118,13 @@ over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
 share among them; a key in it that a reader doesn't know is passed
 over. Counts made before a clock was set back move no rate.
+Its `takes_hyph` is true where its node's build reads a hypha's id
+under `HYPH` as it reads a quest's under `QEST`, asked of that
+reader at each measure and set by no configuration, and is absent
+where it doesn't. Whoever would write a machine an id under `HYPH`,
+or rename a record there to one, reads it of that machine first: a
+machine that says nothing, or says any word but true, is read as
+no, as a node built before the word is.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -3470,7 +3477,8 @@ its last line, and never a word the machine said. The keys are
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
-`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`starts_under`, `state`, `stops_and_starts`, `taken`,
+`takes_hyph`, `talked`,
 `unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
 something and
 is in a shape the node doesn't read or is past reading;
