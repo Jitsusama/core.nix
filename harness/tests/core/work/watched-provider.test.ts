@@ -36,8 +36,12 @@ describe("a watched provider", () => {
 			1000,
 		);
 
-		expect(seen.waitsItsTurn?.("it waits its turn to be read")).toBe(true);
-		expect(seen.waitsItsTurn?.("it holds uncommitted changes")).toBe(false);
+		const said = [
+			"it waits its turn to be read",
+			"it holds uncommitted changes",
+		].map((why) => seen.waitsItsTurn?.(why));
+
+		expect(said, "a wait, then a keep that is none").toEqual([true, false]);
 	});
 
 	it("says nothing of a keep's kind for a provider that doesn't", () => {

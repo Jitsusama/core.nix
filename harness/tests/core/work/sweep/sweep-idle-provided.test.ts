@@ -261,7 +261,7 @@ describe("a provider's snapshot a live session holds", () => {
 			path,
 			why: waits,
 		});
-		expect(second.idleProvidedStood, "none passed over").toBe(0);
+		expect(second.idleProvidedStood, "none passed over").toBe(undefined);
 		expect(asked, "asked each run").toBe(3);
 		expect(third.taken.map((one) => one.path)).toEqual([path]);
 	});
