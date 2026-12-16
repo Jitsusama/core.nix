@@ -216,12 +216,15 @@ reader.
   reached said as one taken, a measure saying why. The node of each
   such case waits one second of the real clock for its look and one
   for each measure's reading of the link, and a machine too busy
-  for either reds no case and passes none: a node whose look was
-  given no answer is started anew, within the half minute a start
-  has, and a case whose node says a reading wasn't done in time
-  judged nothing, so it is run anew, failing only where every run
-  in half a minute was so; the node's lines of such a reading are
-  counted by no case
+  for either passes no case unjudged: a node whose look was given
+  no answer is started anew, for as long as a start has, and a
+  case, or each part of one that starts more nodes than one, whose
+  node says a reading wasn't done in time judged nothing, so it is
+  run anew, and fails, saying why, only where three runs and half
+  a minute judged nothing; the node's lines of such a reading are
+  counted by no case, and a case of their own holds which lines
+  those are; an asking of a node is ended where the node hasn't
+  answered in half a minute, and its case fails saying so
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
