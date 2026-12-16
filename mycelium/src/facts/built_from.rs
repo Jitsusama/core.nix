@@ -136,7 +136,7 @@ impl BuiltFrom {
         Some(Self { commit, since })
     }
 
-    /// What the build the link `link` names says the harness was
+    /// What the build the link `sources` name says the harness was
     /// built from, and since when the link names it: the commit its
     /// file says where that file stands, and otherwise the one the
     /// link's own target is named by ([`named_by`]). None where no
@@ -150,8 +150,8 @@ impl BuiltFrom {
     /// session there starts under, and nothing of a session that
     /// runs there.
     ///
-    /// All of it is read `within` the wait its measure's sources
-    /// say for a read that may not answer, a second on a machine
+    /// All of it is read within the wait `sources` say for a read
+    /// that may not answer, a second on a machine
     /// ([`super::Sources::reads_within`]), or none is said
     /// ([`Reads::within`]): the link
     /// and its build are read on a thread of its own, so a place
@@ -164,8 +164,8 @@ impl BuiltFrom {
     /// measure tells the log nothing of it. Measures made at once
     /// each wait for a reading of their own, side by side, and
     /// none is begun while one known to be late is out.
-    pub(super) fn starts_under(files: &SystemFiles, within: Duration) -> Option<Self> {
-        Self::starts_under_by(&files.harness, within, Looked::at)
+    pub(super) fn starts_under(sources: &super::Sources) -> Option<Self> {
+        Self::starts_under_from(sources, Looked::at)
     }
 
     /// [`Self::starts_under`] of the link `sources` name, waited
@@ -175,8 +175,7 @@ impl BuiltFrom {
         sources: &super::Sources,
         look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
     ) -> Option<Self> {
-        let _ = (sources, look);
-        todo!()
+        Self::starts_under_by(&sources.system.harness, sources.reads_within, look)
     }
 
     /// [`Self::starts_under`] of `link`, read by `look` where that
