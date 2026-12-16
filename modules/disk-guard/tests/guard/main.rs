@@ -20,6 +20,8 @@ mod budgets;
 mod caches;
 mod carried;
 #[cfg(target_os = "linux")]
+mod carried_count;
+#[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]
 mod cli_marks;
@@ -277,6 +279,12 @@ fn assert_exactly(actual: f64, expected: f64) {
 )]
 fn whole_seconds(seconds: f64) -> i64 {
     seconds as i64
+}
+
+/// The wall time `seconds` to its whole second, which a file's time set
+/// by a case and a tick given by it then agree on exactly.
+fn whole(seconds: f64) -> f64 {
+    seconds.floor()
 }
 
 /// The lowest byte of `n`, the rest dropped, as noise is drawn a byte at a

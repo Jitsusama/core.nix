@@ -83,13 +83,15 @@ fn say_carried(line: &mut Value, held: &crate::carried::Held) {
 
 /// What a survey counted the quests a carry's marks hold as: when the
 /// survey began, how many quests, what they hold beside their `tmp/`,
-/// how long before the survey the oldest mark was written, where one
-/// says, and whether a mark in any machine's folder held.
+/// so far as it's known, and how many entries there it isn't, how long
+/// before the survey the oldest mark was written, where one says, and
+/// whether a mark in any machine's folder held.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Carried {
     at: f64,
     quests: usize,
     bytes: u64,
+    unknown: usize,
     oldest: Option<f64>,
     any_folder: bool,
 }
@@ -99,6 +101,9 @@ impl Carried {
         let mut line = json!({
             "event": "carried", "at": self.at, "quests": self.quests, "bytes": self.bytes,
         });
+        if self.unknown > 0 {
+            line["unsized"] = json!(self.unknown);
+        }
         if let Some(oldest) = self.oldest {
             line["oldest_seconds"] = json!(oldest);
         }
@@ -320,17 +325,19 @@ pub enum Line {
 
 impl Line {
     /// The line of what the quests a carry's mark holds come to, as the
-    /// survey begun at `at` counted them in `held`, where any is held.
+    /// survey begun at `at` counted them in `held`. A mark dated after
+    /// the survey began, as one written while it walked is, or by a
+    /// clock ahead of this one, is no time old.
     #[must_use]
-    pub fn carried(at: f64, held: &crate::carried::Held) -> Option<Line> {
-        let counted = || Carried {
+    pub fn carried(at: f64, held: &crate::carried::Held) -> Line {
+        Line::Carried(Carried {
             at,
             quests: held.quests,
             bytes: held.bytes,
-            oldest: held.oldest.map(|written| at - written),
+            unknown: held.unknown,
+            oldest: held.oldest.map(|written| (at - written).max(0.0)),
             any_folder: held.any_folder,
-        };
-        (held.quests > 0).then(|| Line::Carried(counted()))
+        })
     }
 
     fn json(&self) -> Value {

@@ -3,12 +3,13 @@
 //! scratch, snapshots, what git staged, quest workspaces, temporary files,
 //! trashes, core dumps and logs.
 
-use super::quests::Worked;
+use super::quests::{Worked, held_beside_tmp};
 use super::{
     Action, LedgerNote, Offer, World, command_device, device, named, news, resolved, since_ran,
     size, sized,
 };
 use crate::activity;
+use crate::anchor::Counted;
 use crate::band::Band;
 use crate::carried::{Held, Here};
 use crate::config::{CacheProtocol, Nix, Source};
@@ -432,7 +433,7 @@ pub(super) fn offer_workspaces(
     world: &World,
     offers: &mut Vec<Offer>,
 ) -> Held {
-    let mut held = Held::default();
+    let (mut held, mut counted) = (Held::default(), Counted::default());
     let Some(device) = device(path) else {
         return held;
     };
@@ -518,9 +519,8 @@ pub(super) fn offer_workspaces(
         let marks = (!live).then(|| crate::carried::marks(&workspace.path, here));
         match marks {
             Some(marks) if marks.hold() => {
-                let beside = scratch::listed_beside_tmp(&workspace.path);
-                let bytes = beside.iter().map(|entry| size(entry, world)).sum();
-                held.count(marks, here, (bytes, world.now));
+                let beside = held_beside_tmp(&workspace.path, device, &mut counted, world);
+                held.count(marks, here, beside, world.now);
             }
             Some(_) => {
                 let asked = (ledgers, here);

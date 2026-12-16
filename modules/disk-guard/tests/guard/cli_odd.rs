@@ -742,7 +742,7 @@ fn the_journal_says_what_a_carrys_marks_hold_and_how_many_are_old_or_unread() {
             "reads": {}, "carried_old": 2, "carried_untold": 1,
         }),
         serde_json::json!({
-            "event": "carried", "at": at, "quests": 3, "bytes": 3_221_225_472_u64,
+            "event": "carried", "at": at, "quests": 3, "bytes": 3_221_225_472_u64, "unsized": 2,
             "oldest_seconds": 1_728_000.0, "any_folder": true,
         }),
         serde_json::json!({ "event": "carried", "at": at, "quests": 1, "bytes": 1024 }),
@@ -755,7 +755,8 @@ fn the_journal_says_what_a_carrys_marks_hold_and_how_many_are_old_or_unread() {
         rows.iter()
             .any(|row| row.ends_with(said) && !row.contains('?'))
     };
-    let all = "3 quests, the oldest mark written 20 d ago, by a mark in any machine's folder";
+    let all = "3 quests, 2 not yet sized, the oldest mark written 20 d ago, by a mark in any \
+               machine's folder";
     let counted = "2 of a carry's marks over fourteen days old, 1 unread of a carry's handovers";
     assert!(
         code == 0

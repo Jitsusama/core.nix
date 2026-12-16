@@ -165,8 +165,9 @@ impl Marks {
 }
 
 /// The marks of a carry in the quest's `workspace`, as [`holds`] reads
-/// them, each with when it was written, in the order of their paths, so
-/// the first few a line names are the same few at each survey.
+/// them, each with when it was written, and what couldn't be read, each
+/// in the order of their paths, so the first few a line names are the
+/// same few at each survey.
 #[must_use]
 pub fn marks(workspace: &Path, here: &Here) -> Marks {
     let mut found = Marks::default();
@@ -188,6 +189,7 @@ pub fn marks(workspace: &Path, here: &Here) -> Marks {
         }
     }
     found.stand.sort_by(|one, other| one.0.cmp(&other.0));
+    found.untold.sort();
     found
 }
 
@@ -237,8 +239,12 @@ fn named(path: &Path) -> bool {
 pub struct Held {
     /// How many quests a mark holds.
     pub quests: usize,
-    /// What they hold beside their `tmp/`, in bytes.
+    /// What they hold beside their `tmp/`, in bytes, so far as it's
+    /// known.
     pub bytes: u64,
+    /// How many entries beside a `tmp/` no survey has sized as they
+    /// stand, and this one left unwalked.
+    pub unknown: usize,
     /// When the oldest mark that stands was written, in wall seconds,
     /// where any says.
     pub oldest: Option<f64>,
@@ -253,11 +259,13 @@ pub struct Held {
 
 impl Held {
     /// Counts a quest that `marks` hold, read as `here` names this
-    /// machine, with the `bytes` it holds beside its `tmp/`, at a
-    /// survey made at `now`.
-    pub fn count(&mut self, marks: Marks, here: &Here, (bytes, now): (u64, f64)) {
+    /// machine, with the `bytes` it holds beside its `tmp/` and how
+    /// many entries there are of `unknown` size, at a survey made at
+    /// `now`.
+    pub fn count(&mut self, marks: Marks, here: &Here, (bytes, unknown): (u64, usize), now: f64) {
         self.quests += 1;
         self.bytes += bytes;
+        self.unknown += unknown;
         self.any_folder |= here.names.is_none();
         for (mark, written) in marks.stand {
             let Some(written) = written else { continue };
@@ -273,6 +281,7 @@ impl Held {
     pub fn add(&mut self, more: Held) {
         self.quests += more.quests;
         self.bytes += more.bytes;
+        self.unknown += more.unknown;
         self.oldest = match (self.oldest, more.oldest) {
             (Some(one), Some(other)) => Some(one.min(other)),
             (one, other) => one.or(other),

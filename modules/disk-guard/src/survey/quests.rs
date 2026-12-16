@@ -4,6 +4,7 @@
 
 use super::sources::offer_workspaces;
 use super::{Action, Offer, World};
+use crate::anchor::Counted;
 use crate::carried::Here;
 use crate::config::Source;
 use crate::parks::Parks;
@@ -47,6 +48,44 @@ pub(super) fn offer_quests(
     let here = Here::read(machine.as_deref());
     let held = offer_workspaces(path, quests, (&worked, &here), shared, world, offers);
     world.carried.add(held);
+}
+
+/// What the quest in `workspace`, on `device`, that a carry's mark holds
+/// keeps beside its `tmp/`, for the count: each entry's size as the
+/// survey's record knows it, by when the entry itself last changed,
+/// which one look reads, and how many it doesn't know. One unknown is
+/// walked only for a disk no pass presses: a survey for a pass that
+/// does, or of a part, is waited on, and can take nothing a mark
+/// holds. A write deeper than the entry shows once the record walks it
+/// again for its age. `counted` is the held quests' own, so what an
+/// offer shares with one is sized as before any was counted.
+pub(super) fn held_beside_tmp(
+    workspace: &Path,
+    device: u64,
+    counted: &mut Counted,
+    world: &World,
+) -> (u64, usize) {
+    let (mut bytes, mut unknown) = (0, 0);
+    for entry in crate::scratch::listed_beside_tmp(workspace) {
+        let Some(stamp) = crate::scratch::changed_at(&entry) else {
+            continue;
+        };
+        let mut sizes = world.sizes.borrow_mut();
+        let size = if world.calm.contains(&device) {
+            let walk = || {
+                let size = super::measured(&entry, counted, world.stop);
+                (!(world.stop)()).then_some(size)
+            };
+            Some(sizes.of(&entry, stamp, walk))
+        } else {
+            sizes.known_at(&entry, stamp)
+        };
+        match size {
+            Some(size) => bytes += size,
+            None => unknown += 1,
+        }
+    }
+    (bytes, unknown)
 }
 
 /// Which quests live sessions work on, as a survey of workspaces knows it.

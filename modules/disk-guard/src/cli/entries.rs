@@ -53,9 +53,10 @@ fn sized(entry: &Value) -> [String; 4] {
 
 /// What a survey's count of the quests a carry's marks hold says.
 /// They free nothing, so the size is what the marks hold beside each
-/// quest's `tmp/`, and what says how many quests, how long ago the
-/// oldest mark was written, where any says, and that a mark in any
-/// machine's folder held, where this machine's names weren't told.
+/// quest's `tmp/`, and what says how many quests, how many entries
+/// there no survey has sized yet, how long ago the oldest mark was
+/// written, where any says, and that a mark in any machine's folder
+/// held, where this machine's names weren't told.
 fn carried(entry: &Value) -> [String; 4] {
     let quests = match entry["quests"].as_u64().unwrap_or(0) {
         1 => "1 quest".to_owned(),
@@ -66,6 +67,9 @@ fn carried(entry: &Value) -> [String; 4] {
         .map_or_else(String::new, |oldest| {
             format!(", the oldest mark written {} ago", span(oldest))
         });
+    let unknown = entry["unsized"]
+        .as_u64()
+        .map_or_else(String::new, |unknown| format!(", {unknown} not yet sized"));
     let any = entry["any_folder"].as_bool() == Some(true);
     let any = if any {
         ", by a mark in any machine's folder"
@@ -76,7 +80,7 @@ fn carried(entry: &Value) -> [String; 4] {
         "held".to_owned(),
         "carried".to_owned(),
         size(entry["bytes"].as_u64().unwrap_or(0)),
-        format!("{quests}{oldest}{any}"),
+        format!("{quests}{unknown}{oldest}{any}"),
     ]
 }
 
