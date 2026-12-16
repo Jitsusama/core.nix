@@ -15840,6 +15840,7 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod removed_there;
     mod reopened_files;
     mod reopened_here;
     mod rests;
