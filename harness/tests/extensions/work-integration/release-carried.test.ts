@@ -99,7 +99,7 @@ function carriedHere(marked = true): void {
 
 /** What release says of the carried tree `key` at `path`. */
 const kept = (key: string, path: string): string =>
-	`${GLYPH.refused} ${key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(path)} and still listed. Once the session has gone on for good, move the tree out by hand, and its record goes with it.`;
+	`${GLYPH.refused} ${key} came here by a carry, and this tool gives no carried tree back: its record is what the session's return finds the tree by. It is still at ${displayPath(path)} and still listed. Once the session has gone on for good, \`hypha autolyse\` or \`hypha regress\` of the hypha it extends gives the tree back where nothing in it is uncommitted or unpushed, and says why of one it leaves.`;
 
 describe("releasing a tree a carry brought", () => {
 	it("refuses one git runs in, saying whose it is, and keeps its record", async () => {
@@ -170,9 +170,9 @@ describe("releasing a tree a carry brought", () => {
 		expect(filed(), "the tree records").toEqual([CARRY_KEY, other.key].sort());
 	});
 
-	// What the refusal says to do: the record of a tree moved out by
-	// hand goes when the trees are next listed.
-	it("forgets one moved out by hand, as its refusal says", async () => {
+	// The record of a tree whose folder has gone goes when the trees
+	// are next listed.
+	it("forgets one whose folder has gone", async () => {
 		const { path } = await cut();
 		carriedHere();
 		renameSync(path, join(scratchDir(), "moved-out"));
