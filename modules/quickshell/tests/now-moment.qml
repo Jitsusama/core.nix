@@ -5994,7 +5994,7 @@ ShellRoot {
             + "meets there, with no word of one given",
             wakingGone !== parkedGone
                 && wakingGone?.side
-                    === "its session is waking \u00b7 it takes an answer as it wakes"
+                    === "its session is waking \u00b7 an answer now reaches it as it wakes"
                 && wakingGone?.verbs()[2]?.ask
                     === "your answer \u00b7 its session wakes to take it",
             JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
