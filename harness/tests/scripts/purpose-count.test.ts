@@ -126,6 +126,21 @@ describe("the count of what cells are for", () => {
 		expect(counted.left).toBe(1);
 	});
 
+	it("counts a parked cell apart from the live, sharing no quest with them", () => {
+		const counted = purposeCount(
+			[
+				presence({ state: "parked", quest: "QEST-20261201-AAAAA1" }),
+				presence({ quest: "QEST-20261201-AAAAA1" }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
+		expect(counted.parked).toBe(1);
+	});
+
 	it("counts apart a cell known only through another machine's link", () => {
 		const counted = purposeCount(
 			[
@@ -345,6 +360,22 @@ describe("the measure's section on what cells are for", () => {
 		expect(section).toContain("Of 1 live cell on 1 machine");
 		expect(section).toContain(
 			"1 presence of a session that is gone is left out.",
+		);
+	});
+
+	it("says how many cells are parked and counted apart", () => {
+		const section = formatPurposeCount(
+			purposeCount(
+				[presence({ state: "parked" }), presence()],
+				"kestrel",
+				NONE_ASKED,
+				NOW,
+			),
+		);
+
+		expect(section).toContain("Of 1 live cell on 1 machine");
+		expect(section).toContain(
+			"1 more cell is parked, put down to be woken, and counted apart.",
 		);
 	});
 
