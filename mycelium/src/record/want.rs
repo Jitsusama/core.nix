@@ -276,9 +276,11 @@ fn ask_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Ask>>, D
 }
 
 /// A want's panel as it was said, or none where it is none
-/// ([`Panel::said`]).
+/// ([`Panel::said`]): read by the one reader of a heard word, so a
+/// panel that can't be read at all costs the want its panel and its
+/// record nothing.
 fn panel_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Panel>>, D::Error> {
-    let said = Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(Panel::said(&said).map(Box::new))
 }
 
