@@ -60,7 +60,7 @@ impl<'de> Deserialize<'de> for Returned {
     /// Reads what a node says of a session so that a shape this build
     /// can't read costs its word and not the answer ([`Self::read`]).
     fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        Ok(Self::read(serde_json::Value::deserialize(from)?))
+        Ok(Self::read(crate::heard::word(from)?))
     }
 }
 

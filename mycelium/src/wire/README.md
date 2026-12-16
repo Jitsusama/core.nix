@@ -79,3 +79,7 @@ What `../wire.rs` keeps apart from itself for its length:
   it began no session, and the most bytes such an ask may name.
 - `watch.rs`: what a watch asks for, as a socket is asked for one:
   which groups' messages, how many first, and whether sessions too.
+- `words.rs`: a word another program said, read by the crate's one
+  reader of a heard word: one read for what it says, and one an ask
+  or an answer keeps as it was said, alone, or none, in a list or in
+  an object, refused where a record would pass it on to no reader.
