@@ -46,7 +46,7 @@ pub(super) const ARMED_AT: &str = "/etc/mycelium/stops-and-starts";
 pub(super) const ARMED: &str = "armed";
 
 /// The user that owns a file that is taken, and its folder: root.
-const ROOT: u32 = 0;
+pub(super) const ROOT: u32 = 0;
 
 /// How many bytes of the file are read at most.
 const ARMED_HOLDS: u64 = 1 << 16;
@@ -164,7 +164,7 @@ pub(super) fn armed_as(file: &Path, owner: u32) -> Armed {
 /// opened as a folder and the file opened within it, each past no
 /// link and each judged as it was opened, so neither can be put in
 /// the other's place between the judging and the read.
-fn text_of(file: &Path, owner: u32) -> Result<Option<String>, String> {
+pub(super) fn text_of(file: &Path, owner: u32) -> Result<Option<String>, String> {
     let (Some(folder), Some(name)) = (file.parent(), file.file_name()) else {
         return Err("it names no file in a folder".to_owned());
     };

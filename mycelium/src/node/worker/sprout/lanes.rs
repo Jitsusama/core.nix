@@ -36,7 +36,9 @@ use crate::store::Store;
 /// A lane its asker's cell sprouted: the machine it landed on and its
 /// hold there, as the book names them, and the address of the one
 /// session listed in that hold, left out where none or more than one
-/// is, since which is the lane's own can't be told then.
+/// is, since which is the lane's own can't be told then, and where
+/// more than one session claims the hold, listed or not, since an
+/// end of it is refused its starter then ([`super::ended`]).
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Sprouted {
     machine: String,
@@ -123,6 +125,7 @@ fn lanes_of<S: Store>(
     // time as its first lane is met.
     let booked = shared.starts.starters();
     let sessions = shared.lock().state.sessions();
+    let alone = booked.clone().but_shared(crate::node::claims(&sessions));
     let mut sprouted: BTreeMap<&str, BTreeMap<String, String>> = BTreeMap::new();
     let mut lanes = Vec::new();
     for (machine, held) in booked.started_by(&address) {
@@ -133,7 +136,8 @@ fn lanes_of<S: Store>(
             && from.get(held) == Some(&below)
             && shared.starts.landed_on(held).as_deref() == Some(machine);
         if its && !ended(shared, machine, held) {
-            let listed = listed_on(&sessions, machine, held).ok();
+            let listed =
+                (alone.of(machine, held)).and_then(|_| listed_on(&sessions, machine, held).ok());
             lanes.push(Sprouted {
                 machine: machine.to_owned(),
                 held: held.to_owned(),
