@@ -19,7 +19,7 @@ use crate::placement::CORDONED;
 
 /// Has `machine` declare whether it is a `cloud` machine, one that
 /// costs money, and the mark of a machine being emptied as `effect`.
-fn marked(machine: &Shared<Memory>, cloud: bool, effect: Effect) {
+pub(super) fn marked(machine: &Shared<Memory>, cloud: bool, effect: Effect) {
     let mut said = crate::declared::read(&machine.declared).expect("it declares");
     said.costs_money = cloud;
     said.taints.push(Taint {

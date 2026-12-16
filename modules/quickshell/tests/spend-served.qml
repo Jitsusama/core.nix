@@ -278,7 +278,7 @@ ShellRoot {
             said: { what: "the employer's \u00b7 money", spent: "$3,075 today", worth: "",
                 reading: "signed out" }
         }, {
-            name: "delta", label: "Delta team token", words: "a team's token",
+            name: "delta", label: "Ridge team token", words: "a team's token",
             providers: [], standing: "$40 of $50 today",
             allowances: [{
                 name: "day", label: "Day", unit: "dollars", standing: "$40 of $50",
@@ -320,7 +320,7 @@ ShellRoot {
         expect("a period's drawer", week?.eyebrow === "Mon 2 Nov to Sat 7 Nov \u00b7 week"
             && week.title === "This week" && factsOf(week) === "Read From=the bill~; "
             + "Rebuilding Context=$310 \u00b7 6%; "
-            + "Most by Quest=Build the shell \u00b7 31%~; "
+            + "Most by Hypha=Build the shell \u00b7 31%~; "
             + "Most by Model=claude-opus-5-5 \u00b7 all", week ? factsOf(week) : "none");
     }
 
@@ -843,7 +843,7 @@ ShellRoot {
                 budget("budget:claude", "Claude Pro", "85% of 5 h", "warning"),
                 budget("budget:proxy", "Your AI proxy token", "$37,000 of $40,000", "warning"),
                 window("budget:proxy:weekly", "Week", "$37,000 of $40,000", "warning"),
-                budget("budget:delta", "Delta team token", "$40 of $50", "text")
+                budget("budget:delta", "Ridge team token", "$40 of $50", "text")
             ].map(row => Object.assign({ budget: row.key }, row,
                 drawers[row.key] ? { drawn: drawers[row.key] } : {}))
         }, {

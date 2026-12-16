@@ -1,9 +1,9 @@
 //! The node feeding its receptors' items to the cells whose quests claim
 //! them (`feed`): each as a fyi from the receptor's own cell to that one
 //! cell, which only this node speaks as, said once while the item stands.
-//! Which cells claim what is the quests' record's word, read from their
-//! READMEs, never a session's own presence, so no session can draw the
-//! person's review notices to itself.
+//! Which cells claim what is the quests' records' word, a README's and
+//! a machine's own list beside it, never a session's own presence, so
+//! no session can draw the person's review notices to itself.
 //!
 //! A change no live cell here claims goes to a desk where the person's
 //! sealed table names one for its author: to the desk's cells that
@@ -488,7 +488,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// The running cells that work on a quest, here and, where `far`,
-    /// elsewhere, each with what its quest's README claims, asking for
+    /// elsewhere, each with what its quest's record says for it, asking for
     /// each quest not yet read to be read, and whether every one was
     /// read. Only this machine's are live, so only they are fed what
     /// their quests claim; one running elsewhere is held for what its
@@ -535,10 +535,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                         session: session.id,
                         live: here && runs,
                         afar: !here && runs,
+                        sessions: claims.lists(&session.machine),
                         realm: claims.realm,
                         changes: claims.changes,
                         events: claims.events,
-                        sessions: claims.sessions,
                     })
                 })
                 .collect()

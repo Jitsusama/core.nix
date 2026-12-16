@@ -86,6 +86,7 @@ import {
 	fromBeforeAgain,
 	KEEPS_SESSIONS_ENV,
 	LAID_HARNESS,
+	LAUNCHER_UNSAID,
 	laidElsewhere,
 	roomStartReads,
 	startMisses,
@@ -121,6 +122,7 @@ import {
 	askQuit,
 	takeBackQuit,
 } from "../../lib/internal/session/quit-asker.ts";
+import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import { sitsInRemoved } from "../../lib/internal/session/remade-folder.ts";
 import {
 	lostAtStart,
@@ -294,7 +296,7 @@ export function followLaid(
 		now = Date.now,
 		args = process.argv.slice(2),
 		ask = askAgain,
-		takeBack = takeBackAgain,
+		takeBack: takesBack = takeBackAgain,
 		arm = () => exitWith(PARKED_EXIT),
 		quit = quitAsParked,
 		underWay = () => false,
@@ -319,6 +321,14 @@ export function followLaid(
 		return undefined;
 	}
 	const session = ctx.sessionManager.getSessionId();
+	// A naming taken back takes with it the command that carries this
+	// session's record on, which is then named again should it stay
+	// (lib/internal/session/record-named.ts).
+	const takeBack = async (asked: string): Promise<AgainAnswer> => {
+		const back = await takesBack(asked);
+		if (back.ok) pi.events.emit(NAMING_TAKEN_BACK, { session });
+		return back;
+	};
 	// Only a launcher that says it begins a carried session's start
 	// where it arrived is asked where; a look keeps its answer a while.
 	const begins = (asks: BeginsCarried["asks"]): BeginsCarried | undefined =>
@@ -636,7 +646,7 @@ export function followLaid(
 		if (env[KEEPS_SESSIONS_ENV] !== "1") {
 			return {
 				check: "room",
-				why: "its room keeps no conversation across a start",
+				why: LAUNCHER_UNSAID,
 				data: {},
 			};
 		}

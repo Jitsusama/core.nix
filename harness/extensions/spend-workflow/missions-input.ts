@@ -14,11 +14,25 @@
  * asked leaves the record as it was, so a row says less, never
  * something else. Changes on other hosts are left to the sessions
  * that read them through their review providers.
+ *
+ * Where it is told this machine's quests, it first makes a pass over
+ * each quest with spend (lib/mesh/looks/changes-shared.ts): what this
+ * machine keeps of the quest's changes is written beside the quest's
+ * record for its other machines, and what they wrote there is taken
+ * in, so a row reads what the quest's sessions proposed on every
+ * machine that said so, and the day's gathering sends on what a
+ * machine kept before any session there wrote it.
  */
 
+import { join } from "node:path";
 import { sqlFile } from "../../lib/core/internal/sqlite/sql-file.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import {
+	type ShareRead,
+	shareQuestChanges,
+} from "../../lib/mesh/looks/changes-shared.ts";
+import {
+	changesKeptHere,
 	dueToAsk,
 	keepStands,
 	type OwnChange,
@@ -37,6 +51,7 @@ import {
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
 	MISSION_WINDOW_MS,
+	type MissionChanges,
 	type MissionSpend,
 	type MissionsInput,
 	missionRow,
@@ -68,6 +83,12 @@ export interface MissionsSources {
 	readonly gh: RunGh;
 	/** A quest's title, where this machine holds the quest. */
 	readonly titleOf?: (quest: string) => string | undefined;
+	/**
+	 * This machine's quests, a folder a quest, and its name as its file
+	 * beside a quest's record is named; left out, nothing is written
+	 * beside any record and no other machine's file is read.
+	 */
+	readonly shared?: { readonly quests: string; readonly machine: string };
 }
 
 /** A query as its file says it, without the comment that opens it. */
@@ -98,27 +119,42 @@ function byQuest(
 	return summed;
 }
 
+/** The machines whose sessions said spend for each quest, by quest. */
+function machinesByQuest(rows: readonly Row[]): Map<string | null, string[]> {
+	const said = new Map<string | null, Set<string>>();
+	for (const row of rows) {
+		if (typeof row.cost !== "number" || !(row.cost > 0)) continue;
+		const quest = typeof row.quest === "string" ? row.quest : null;
+		const machine = typeof row.machine === "string" ? row.machine : "";
+		said.set(quest, (said.get(quest) ?? new Set()).add(machine));
+	}
+	return new Map(
+		[...said].map(([quest, machines]) => [quest, [...machines].sort()]),
+	);
+}
+
 /** Every quest's spend in the window, here and as said from other machines. */
 async function spendSince(
 	query: MissionsQuery,
 	from: number,
 ): Promise<MissionSpend[]> {
-	const [here, said, offers] = await Promise.all([
+	const [here, elsewhere, offers] = await Promise.all([
 		query(spendQuery("./missions-here.sql", from)).then((rows) =>
 			byQuest(rows),
 		),
-		query(spendQuery("./missions-elsewhere.sql", from)).then((rows) =>
-			byQuest(rows),
-		),
+		query(spendQuery("./missions-elsewhere.sql", from)),
 		query(spendQuery("./missions-offers.sql", from)).then((rows) =>
 			byQuest(rows, "offers"),
 		),
 	]);
+	const said = byQuest(elsewhere);
+	const saidBy = machinesByQuest(elsewhere);
 	return [...new Set([...here.keys(), ...said.keys()])]
 		.map((quest) => ({
 			quest,
 			here: here.get(quest) ?? 0,
 			said: said.get(quest) ?? 0,
+			saidBy: saidBy.get(quest) ?? [],
 			offers: offers.get(quest) ?? 0,
 		}))
 		.filter((one) => one.here > 0 || one.said > 0);
@@ -132,6 +168,42 @@ function proposedBy(dir: string, quest: string): OwnChange[] | undefined {
 		// There and unreadable: the row says it is in part, not empty.
 		return undefined;
 	}
+}
+
+/** How many changes this machine's own tools kept for `quest`; none where unreadable. */
+function keptHere(dir: string, quest: string): number {
+	try {
+		return changesKeptHere(dir, quest).length;
+	} catch {
+		// There and unreadable: the row is in part by its changes already.
+		return 0;
+	}
+}
+
+/**
+ * Make the pass over one quest with spend, where this machine's quests
+ * are told: its own changes written beside the quest's record, the
+ * other machines' taken in. Answers what it read of the others. That
+ * its sessions proposed with no change kept is said only where the
+ * window shows it and never unsaid, since the calls leave the window
+ * and the change they made is no more kept for that.
+ */
+function sharedWith(
+	sources: MissionsSources,
+	spend: MissionSpend & { readonly quest: string },
+): ShareRead {
+	if (sources.shared === undefined) return { whole: new Set(), unread: [] };
+	const unkept =
+		spend.offers > 0 && keptHere(sources.ownChanges, spend.quest) === 0;
+	return shareQuestChanges({
+		ownChanges: sources.ownChanges,
+		questDir: join(sources.shared.quests, spend.quest),
+		quest: spend.quest,
+		machine: sources.shared.machine,
+		now: sources.now,
+		ran: spend.here > 0,
+		...(unkept ? { unkept } : {}),
+	});
 }
 
 /**
@@ -212,6 +284,21 @@ async function heldBy(
 	return held.flat().filter((one) => !unanswered.has(one.repository));
 }
 
+/** What this machine reads of the changes `quest` proposed, for its row. */
+function changesRead(
+	sources: MissionsSources,
+	quest: string,
+	proposed: ReadonlyMap<string, OwnChange[] | undefined>,
+	filed: ReadonlyMap<string, ShareRead>,
+): MissionChanges {
+	return {
+		changes: proposed.get(quest),
+		here: keptHere(sources.ownChanges, quest),
+		filed: filed.get(quest)?.whole ?? new Set(),
+		unread: filed.get(quest)?.unread.length ?? 0,
+	};
+}
+
 /** Gather the window's missions: their spend, and what each landed by how far it came. */
 export async function gatherMissions(
 	query: MissionsQuery,
@@ -221,6 +308,9 @@ export async function gatherMissions(
 	const spend = await spendSince(query, from);
 	const named = spend.flatMap((one) =>
 		one.quest === null ? [] : [{ ...one, quest: one.quest }],
+	);
+	const filed = new Map(
+		named.map((one) => [one.quest, sharedWith(sources, one)]),
 	);
 	const read = () =>
 		new Map(
@@ -243,7 +333,7 @@ export async function gatherMissions(
 		rows: named.map((one) =>
 			missionRow(
 				one,
-				proposed.get(one.quest),
+				changesRead(sources, one.quest, proposed, filed),
 				held,
 				from,
 				sources.titleOf?.(one.quest),

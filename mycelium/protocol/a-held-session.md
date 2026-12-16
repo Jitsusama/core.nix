@@ -372,7 +372,7 @@ and keeps no refusal, since it refused no key for what it is and
 it passes once the node is started or answers. So no worker machine
 beside WORKER is given a road through it,
 but for one case no build can tell apart: a record kept on a first
-word by a build from before the mark (6 December 2026) bears none
+word by a build from before the mark bears none
 and reads as laid, so a worker machine made before then has its record
 checked against its maker's own record of making it before it
 takes a build that serves this ask, as before its node runs
@@ -631,8 +631,7 @@ its book can't say which of them that cell started, as of a hold
 held here: the cell the book names is refused in words that say so,
 nothing is asked of that machine, and only the person ends it from
 the asking node, whose log says who asked and which sessions claim
-it, the first four by id. Until 9 December 2026 the book was read
-without that for a hold elsewhere. What that machine
+it, the first four by id. What that machine
 answers is its own word, so a session is answered of the machine and
 the hold this node asked, and refused, naming the hold asked alone,
 where the answer is of another hold; why that machine refused is
@@ -991,10 +990,9 @@ the program. It starts the same command again, unless the program wrote
 which it is told the path of in `MYCELIUM_AGAIN`: so a session started
 as a bare `pi` comes back to its own conversation. That command is the
 one started, and the one the record says, from then on, and the file is
-taken away once read and once the record says the command it chose
-(from 13 December 2026; until then the file went first and the record
-said it only once it had started, so neither said for a moment what the
-hold starts with next). Each such file is read as the record is: as a
+taken away once read and once the record says the command it chose,
+so one of the two always says what the hold starts with next. Each
+such file is read as the record is: as a
 plain file of at most 8 MiB, opened without waiting and through no
 link; one that is none of those is passed over and taken away. A
 command named from outside, in `<id>.next`,
@@ -1067,9 +1065,9 @@ purpose or not, finds none of them where it is started again,
 but one: at every start after a hold's first the echo is set off,
 whatever the last run left. A program that draws each key itself
 takes a while, started again, to turn the echo off again, and a
-terminal set echoing meanwhile showed each key typed in that
-while in the person's window, as stray words nothing draws over
-(10 December 2026). What the last run left says nothing of it:
+terminal set echoing meanwhile shows each key typed in that
+while in the person's window, as stray words nothing draws over.
+What the last run left says nothing of it:
 the runtime under a pi sets the modes it found at its own start
 again as it exits, so one that drew its own keys throughout left
 the echo on, and for some hours of that day the echo was kept off
@@ -1089,8 +1087,8 @@ session to resume (`--session` or `--session-id`), as one begun
 again, one a carry brought and a copy of one do: such a program
 is most often a pi coming back, which draws each key itself, and
 by the same reading its first start waits its turn, so what was
-typed until it had set modes of its own showed as stray words too
-(10 December 2026). The node reads those words and not the
+typed until it had set modes of its own would show as stray words
+too. The node reads those words and not the
 program, so whatever runs first under them starts with the echo
 off as well, the steps of a carry's arrival ahead of its pi among
 them: the cost above is such a hold's from its first start. A
@@ -1106,8 +1104,8 @@ They are set as a start begins, and the echo alone is set off once
 before that, as the holder takes the end of the program before:
 one that draws each key itself may put the echo back as it ends,
 and what reached the terminal from then until the next start, as
-what is typed behind the key that wakes a parked program, was
-shown as it was typed (10 December 2026). It is kept for the
+what is typed behind the key that wakes a parked program, would
+show as it is typed. It is kept for the
 program started next, whichever that is, and no longer shown. A
 parked program is given no key, one waiting its turn among them:
 a key wakes it, or starts it now, and is dropped. The echo is set
@@ -1131,8 +1129,8 @@ What a program asked of its window by what it wrote, as the other
 screen or reports of the mouse, is not among them and stands as
 it did. A program that is killed puts nothing back, and one that
 had the terminal hand each key over as typed, as a join does
-while it hears keys, left the program started after it a terminal
-that echoed nothing and read no line (10 December 2026). Setting
+while it hears keys, would leave the program started after it a
+terminal that echoes nothing and reads no line. Setting
 them drops nothing typed and not yet read, since a person types
 on while a program starts again; from then the terminal takes
 keys as it does at a first start, but for that echo, so a Ctrl+C
@@ -1179,15 +1177,15 @@ at most two minutes. So a window held on the machine of the pi host
 it attaches to joins that host again once it is back rather than
 closing. A window on another machine's session, through SSH or
 `attach --on`, carries no `MYCELIUM_GONE` there, so it still closes.
-Before 19 November 2026 a holder ended on 69. It still ends on any
+A holder still ends on any
 code but 75 and such a 69, such as 3, an attach whose host let the
 conversation go back to plain pi, even with `<id>.gone` written.
 
 An `attach --host` whose join ends in a fault, as where its terminal
 can't be taken, the host refuses the session or breaks its frames,
 says the fault in its window and ends 1, as before. Its window may
-close on that, as a launcher's does, and until 10 December 2026 the
-fault was said nowhere else. It is now said once more, before the
+close on that, as a launcher's does, so the fault is said once more,
+before the
 window is told: an entry in the journal of the machine the attach
 runs on, which is the one its window is on and not always the
 session's, erring (`PRIORITY=3`), its line `attach to SESSION through
@@ -1244,7 +1242,7 @@ whose quit hangs, as one on a Mac did on a name lookup, is ended by a
 signal, which says no code, and its holder would otherwise end its
 window. The file is taken away after each run, so a later run's end is
 judged on its own word. A run ended by a signal with no such file
-written ends its holder, as before 21 November 2026. A worker machine's
+written ends its holder. A worker machine's
 session may not write in the folder of holds, so it runs
 `mycelium holds self park`, which asks its node to write the file,
 `{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
@@ -1351,7 +1349,7 @@ where it says none); and the account that owns its folder. The
 system is asked once a folder for as long as the node's process
 runs, by a thread no look waits on, so a line keeps it from a look
 after the first and a node started again asks once more. A line of
-a build before 10 December 2026 keeps `"under"` and `"owner"` alone
+a build from before this keeps `"under"` and `"owner"` alone
 until then. It holds no command: a hold's
 command may carry the first words its session was given, so of it the
 line keeps only `--model`, `--models`, `--provider` and `--thinking`
@@ -1382,10 +1380,8 @@ names, as a session found in a newer hold, keeps that line alone
 until the look, which lays the new one and, where the older hold
 lies here no more, takes the old away in the same pass; where it
 still lies both lines stand from that look, as before this, and a
-boot then begins neither until one stands alone. Until 11 December
-2026 a line was kept at the minute's look alone, so a
-session begun inside the minute before its machine went down had
-none and was never begun again. The look still keeps what a
+boot then begins neither until one stands alone. The look still
+keeps what a
 judgement missed: a line that couldn't be written then, which no
 later judgement tries again, the line of a session found in another
 hold, and what a line says besides its seat, as an address, a quest
@@ -1433,19 +1429,14 @@ one that doesn't read, and the oldest ended past 256, the most a
 node keeps, each said in the log; a look reads at most 1024 of them
 (RETRIES.md §13). Where
 one can't be laid aside the log says so once and the line goes all
-the same. Until 16 December 2026 the line went for good, and a
-session whose program had ended by itself more than two minutes
-before was regrown by nothing.
+the same.
 
 A line of an earlier boot names a session that boot ended, and the
 node begins it again. At each minute's look, and at no other, it
 reads those lines and asks itself for a start of every one, one
 after another, the sessions that ran before the parked ones and the
-longest held first; its first look comes as the node starts. Until
-10 December 2026 a look asked at most three, a line refused for
-good counting as one, so a laptop that held twenty-eight sessions
-had begun none four minutes in, and its person reopened each by
-hand. Each start is asked as `pi`, on every machine alike, given
+longest held first; its first look comes as the node starts. Each
+start is asked as `pi`, on every machine alike, given
 `--session` and the line's session, and `--model` with its name
 where the line keeps one, so each judge of a start reads it as
 pi's bare resume. Its holder is given, in the place of that one
@@ -1486,7 +1477,7 @@ runs in again: it may end that hold and is told of its loss, as
 before the boot. A `"starter"` is believed only where no other
 account could have written the line or its folder. Else, and
 where the line keeps none, the start is booked as a session that
-left with no starter, as every one was until 11 December 2026.
+left with no starter.
 The quest its starter worked on and who asked for its cell are
 not kept: a session begun again says neither, as one a failed
 carry brought back says neither. A node of an older build reads
@@ -1524,8 +1515,8 @@ disk laid later in a boot has another folder under its place until
 then, so a folder is never made where its session would stand under
 it; no folder above it is made, and a line that keeps no `"stood"`
 makes none. Known: the number the top folder of a temporary
-filesystem goes by is the kernel's to choose. On the kernels read in
-December 2026 the top of every tmpfs goes by 1, so there the number
+filesystem goes by is the kernel's to choose. On the kernels read
+for this page the top of every tmpfs goes by 1, so there the number
 tells no two of them apart: a folder that lay in such a top is made
 in the top of whatever tmpfs lies at that place, though never under
 a disk yet to be laid, whose place goes by another number or kind.
@@ -1562,10 +1553,7 @@ and reads it, and reads a tree from nowhere else: a holder never
 touches it, a session is told nothing of it, and it goes at the
 look that finds its hold lying here no longer, ten minutes or more
 after it was written, or at once where its holder never held.
-Until 10 December 2026 it lay beside the
-hold, where on a machine whose sessions write files of their own
-in the holds folder a fenced command of the node's account could
-lay one for any hold, which a boot then believed. Where it can't be
+Where it can't be
 written the start goes on, and the log says `the tree NAME that the
 hold ID is cut couldn't be kept with the lines of this node's
 holds, so its line keeps none and a boot's return of its session
@@ -1621,9 +1609,7 @@ couldn't be cut nothing ran. It isn't asked again before this
 machine next boots`. Both times are this machine's clock, written
 by two programs: a clock set back between a session's last word
 and the look reads one that ran as not run, and it is asked again,
-which resumes it. Until 10 December 2026 the look read no presence,
-asked nothing again, and said that nothing ran of any such session
-that later ended.
+which resumes it.
 
 The same is asked of any session begun again, tree or none, whose
 hold ended before it said it was here. Each minute's look reads,
@@ -1656,11 +1642,7 @@ says `returning` as `waits`, why `it was begun and never said it
 was here, so it is begun once more`, which it says of a tree that
 wasn't entered too. No count ends it: a session
 whose program dies at every start is begun once each time that
-wait is over for as long as the boot lasts. Until 11 December 2026
-a line with no tree was never looked at again once begun: on a
-worker machine booted that day three sessions were each begun in a hold
-that exited within a second, and each read `asked` for the rest of the
-boot, with nothing said.
+wait is over for as long as the boot lasts.
 
 A line whose session was carried from here since its hold began,
 runs here or stands on another machine, or whose address another
@@ -1680,11 +1662,7 @@ the old one stands, which the log says once, and the look after
 tries again; it stands too where the kept lines can't be listed,
 since whether that hold has a line can't then be told; nothing is
 laid from a line another account could have written, which goes
-as before. Until 11 December
-2026 the old line went and none was laid, so until that pi said a
-presence no line named the session, and a second boot in those
-seconds lost it with no word: where a shell begins each session
-before the node looks, every session.
+as before.
 A carry ordered before the hold began is one the
 session came back from, and takes no line. A session two lines of
 an earlier boot keep is begun by neither until one stands alone,
@@ -1711,9 +1689,8 @@ and not here yet: N, each allowed 512 MiB), so this look begins no
 more: each of the rest waits for a look that finds more free`. A
 machine with memory for every session it held begins every one at
 one look; one that had parked sessions to make room begins what it
-has room for, and the rest at a later look. Until 11 December 2026
-nothing was allowed for, and such a machine was asked to bring up
-every one at once. Where the kernel says no memory, as on a Mac,
+has room for, and the rest at a later look. Where the kernel says
+no memory, as on a Mac,
 nothing is read and nothing allowed.
 
 A look that began a session asks for the next only once that one
@@ -1727,11 +1704,9 @@ going, and a look waits on nothing after the last session it
 begins. A look that waits lasts minutes, and the minute's keeping
 of the lines goes on beside it: each line is read again from its
 folder once the wait before it is over, and asked only where it is
-still kept and still to be asked. Until 11 December 2026 the next
-was asked the moment the holder of the one before answered, and a
-laptop that held twenty-six would have had twenty-six pis starting
-inside a few seconds. KNOWN: a pi a worker machine's node began that day
-said its first presence 24 seconds after its begin, so at that cost
+still kept and still to be asked. KNOWN: a pi a worker machine's
+node began said its first presence 24 seconds after its begin, so
+at that cost
 three are starting at once; and a node started again while a look
 waits asks for its next line at its own first look, whatever was
 begun a moment before.
@@ -1903,8 +1878,7 @@ for one that ran in a fence, or another line that keeps its session;
 and before any of those, on a node started to begin none (above),
 that it was so started.
 It is read from what the node remembers of its last look, so it is
-that look's word. Until 10 December 2026 such a row said `waits`
-and no why. After those come
+that look's word. After those come
 the sessions a boot would not bring back, each `unkept`: a hold here
 holds it and the node keeps no line of that hold, as where two
 sessions stand in one hold or a host runs the session. It is told by
@@ -1951,7 +1925,6 @@ says which that is: so root asks whatever answers there, which is
 known. A Mac that won't say its cache folder gives none, and root
 there is refused as on Linux. Only an end of 0 says what is kept:
 a caller takes 69, 77 and 1 each as not known, never as nothing
-kept. Until 10 December 2026 a socket another account laid where
-a node's was looked for was asked and believed. A build from
+kept. A build from
 before the word reads `kept` as a hold's id and ends 1 saying
 `nothing is held as kept`, which says nothing of what is kept.

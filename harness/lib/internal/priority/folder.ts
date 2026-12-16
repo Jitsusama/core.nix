@@ -52,12 +52,7 @@ import { runtimeDir } from "../paths.ts";
 import { clearWriting, writeWhole } from "../write-whole.ts";
 import { awaitedNow, NOBODY } from "./awaited.ts";
 import { cutAtOf, cutOffAt } from "./boot-cut.ts";
-import {
-	answerable,
-	answeringFetch,
-	placeFetchedGit,
-	worldGit,
-} from "./fetched.ts";
+import { answerable, answeringFetch, placeFetchedGit } from "./fetched.ts";
 import { type GateLine, linedUp } from "./gate-line.ts";
 import type { Late } from "./job.ts";
 import { mayKeep } from "./keeper.ts";
@@ -349,7 +344,7 @@ export function queueFolder(
 	rules: () => Rules = () => RULES,
 	outcomes?: string,
 	version: number = RULES_VERSION,
-	world: string = worldGit(),
+	shared: () => string | undefined = () => undefined,
 	copy?: string,
 ): QueueFolder {
 	const copies = recordCopyAt(copy);
@@ -421,16 +416,18 @@ export function queueFolder(
 	};
 
 	/**
-	 * Gives every fetch of World's main waiting its turn at once, past the
-	 * walks, when a fetch of main has just moved `origin/main`: its shell
-	 * then finds fetched-git.mjs first on its PATH (fetched.ts). The jobs,
-	 * with those turns given.
+	 * Gives every fetch of a heavy checkout's main waiting its turn at
+	 * once, past the walks, when a fetch of main has just moved
+	 * `origin/main`: its shell then finds fetched-git.mjs first on its
+	 * PATH (fetched.ts). The jobs, with those turns given. None is given
+	 * where `shared` names no one repository such fetches share.
 	 */
 	const answer = (standing: Job[], now: number): Job[] => {
 		const waiting = answerable(standing);
 		if (waiting.length === 0) return standing;
 		const by = answeringFetch(recorded(), now);
-		if (!by || !placeFetchedGit(dir, world)) return standing;
+		const git = by && shared();
+		if (!by || !git || !placeFetchedGit(dir, git)) return standing;
 		const started = new Date(now).toISOString();
 		const given = new Set(waiting.map((job) => job.id));
 		return standing.map((job) => {

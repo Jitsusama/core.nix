@@ -152,9 +152,10 @@ describe("pi-record", () => {
 
 			const ran = await run.whole();
 
-			// What lean leaves out is gone, so the word reached the reader.
+			// What lean leaves out is gone, so the word reached the reader,
+			// which says it left out nothing a page holds.
 			const { role, content } = whole.message;
-			const lean = { ...whole, message: { role, content } };
+			const lean = { ...whole, message: { role, content }, leanWhole: true };
 			expect(ran.said).toEqual([
 				{ type: "page", last: 1, lean: true },
 				{ type: "header", header: HEADER },

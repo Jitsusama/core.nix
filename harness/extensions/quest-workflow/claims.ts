@@ -223,7 +223,7 @@ function doubted(claims: {
  * earlier walk's lists, or a store that stands can't be listed, since it
  * may hold any quest.
  */
-function anyLeftOut(
+export function anyLeftOut(
 	stores: readonly string[],
 	walks: readonly DiscoveryResult[],
 	held?: ReadonlyMap<string, unknown>,
@@ -780,7 +780,7 @@ async function signed(store: string): Promise<DiscoveryResult | undefined> {
  * Every realm's quest store. Trees are the machine's, so a sweep in
  * one realm would otherwise take another's as nobody's.
  */
-function storesOf(questsRoot: string): string[] {
+export function storesOf(questsRoot: string): string[] {
 	const realms = everyRealmsDir("data", "quest-workflow").map((dir) =>
 		join(dir, "quests"),
 	);
@@ -788,7 +788,7 @@ function storesOf(questsRoot: string): string[] {
 }
 
 /** Every unsealed quest in `walks`. */
-function* liveQuests(walks: readonly DiscoveryResult[]) {
+export function* liveQuests(walks: readonly DiscoveryResult[]) {
 	for (const { index } of walks) {
 		for (const entry of index.quests.values()) {
 			if (!isSealedStatus(entry.doc.frontMatter.status)) yield entry;

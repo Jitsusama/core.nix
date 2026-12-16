@@ -97,6 +97,7 @@ import {
 	dropWanted,
 	leftOnItsRow,
 	noteWanted,
+	waitsOnWord,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
@@ -126,6 +127,7 @@ import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
+import { cellAskedAtBirth } from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
@@ -135,6 +137,27 @@ const HOST_PATIENCE_MS = 15_000;
 /** What the answer that keeps a quest open is called on its row. */
 const KEEP_IT_OPEN = "Keep It Open";
 
+/** The act a conclude or a retire of `quest` is held under. */
+function sealKey(action: "conclude" | "retire", quest: string): string {
+	return `seal:${action}:${quest}`;
+}
+
+/**
+ * Whether a conclude or a retire of `quest` waits in `session` on the
+ * person's word: held for their yes, or left by them to stay open.
+ * What closes a hypha on no call of its session's asks this first
+ * (../sessions/seeded-hypha-end.ts), so nothing closes under a row and
+ * no row is left standing over a hypha that is closed.
+ */
+export function sealWaitsOnWord(
+	session: ExtensionContext,
+	quest: string,
+): boolean {
+	return (["conclude", "retire"] as const).some((action) =>
+		waitsOnWord(session, sealKey(action, quest)),
+	);
+}
+
 /** Parts said as one phrase: one, one and another, or a list. */
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -143,15 +166,20 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
  * says of who asked for it: the person, where a line of theirs
  * stands in its log; else the quest the session is on, by its
  * address, since a session at work on one makes another for that
- * work. Nothing where neither says, which is read as the person's:
- * unsure is theirs.
+ * work; else the cell its node says asked the session's start, since
+ * a hypha such a session makes with none loaded is that start's work
+ * (../sessions/cell-asked-at-birth.ts), and never where the node may
+ * say the person asked it. Nothing where none of them says, which is
+ * read as the person's: unsure is theirs.
  */
-export function askerAtBirth(
+export async function askerAtBirth(
 	session: ExtensionContext,
 	loaded: string | null | undefined,
-): Readonly<Record<string, string>> {
+): Promise<Readonly<Record<string, string>>> {
 	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
-	return loaded ? { [ASKER]: questAddress(loaded) } : {};
+	if (loaded) return { [ASKER]: questAddress(loaded) };
+	const cell = await cellAskedAtBirth();
+	return cell === undefined ? {} : { [ASKER]: cell };
 }
 
 /**
@@ -419,8 +447,8 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const key = `seal:${action}:${quest}`;
-	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
+	const key = sealKey(action, quest);
+	const other = sealKey(action === "conclude" ? "retire" : "conclude", quest);
 	const notOn = action === "conclude" ? (undelivered?.notOn ?? []) : [];
 	const beside = (whom: string) =>
 		action === "conclude" ? openOn(state, quest, whom, askedAt) : [];
