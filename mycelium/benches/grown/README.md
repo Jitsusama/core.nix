@@ -90,7 +90,8 @@ may write, since a node refuses a mesh that one may.
 - `main.rs`: what is asked, and one size run from the home laid to the
   node stopped.
 - `home.rs`: the home a node runs over, the node as a process, and what
-  it holds read from `/proc`.
+  it holds read from `/proc`, with what the machine's processors and
+  this bench's own process took beside it.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
@@ -99,8 +100,9 @@ may write, since a node refuses a mesh that one may.
   the bytes a second the person's own line would carry were the
   workers elsewhere and linked to it alone, and how much of what the
   person's node sent was one worker's words passed on to another.
-  Where the workers link each other too, the sum over every link is
-  mostly theirs, and it says so.
+  Each node says its links' bytes by machine, so what the workers
+  sent the person's node is said apart from what they sent each
+  other.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `passing.rs`: cells that come and go beside a spread realm's
