@@ -177,6 +177,8 @@ use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/bulk_landing.rs"]
+mod bulk_landing;
 #[path = "main/helped.rs"]
 mod helped;
 #[path = "main/reader.rs"]
@@ -5830,7 +5832,7 @@ fn run_as_asked(
             let keyed = Keyed::pinned(from, way, copies);
             run_link(here, realm, socket, &keyed, REALM_AWAITED, this).map(|()| ExitCode::SUCCESS)
         }
-        Ok(KeyAsked::Bulk) => todo!("a bulk stream is landed"),
+        Ok(KeyAsked::Bulk) => bulk_landing::run(here, &socket, &from, this),
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
         }

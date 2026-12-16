@@ -13,6 +13,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `balancing.rs`: what `mycelium balance` takes and prints, the
   realm's balance now, each minute or over the hours kept, and, asked
   of its providers' programs, what they rent against the node's book.
+- `bulk_landing.rs`: the landing end of a bulk stream, as sshd starts
+  it for a pinned key that asked `mycelium bulk`, landing where this
+  machine's node says it keeps its scratch.
 - `forking.rs`: what `mycelium fork` takes, and the fork it asks
   the node for.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons

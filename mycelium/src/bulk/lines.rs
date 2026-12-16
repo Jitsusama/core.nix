@@ -1,12 +1,25 @@
 //! The lines of a bulk stream: each one line of JSON ended by a
-//! newline. The sender says a part and then its chunks, each chunk's
-//! bytes following its line raw; the landing end answers each.
+//! newline, [`LINE_MOST`] bytes at the most. The sender says a part
+//! and then its chunks, each chunk's bytes following its line raw;
+//! the landing end answers each.
 
+use std::fmt::Write as _;
 use std::io;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use tokio::io::{AsyncBufRead, AsyncWrite};
+use sha2::Digest as _;
+use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _};
+use tokio::io::{AsyncWrite, AsyncWriteExt as _};
+
+use super::LINE_MOST;
+
+/// The longest a quest's id or a session's id is on a bulk stream.
+pub const NAME_MOST: usize = 64;
+
+/// The most parts a session's scratch crosses in, which bounds the
+/// number a part's file is named by.
+pub const PARTS_MOST: u64 = 9999;
 
 /// One part of a session's scratch, as its sender names it: the first
 /// line of a stream, and the first of each part after. It names no
@@ -81,13 +94,26 @@ pub enum Answered {
 /// # Errors
 ///
 /// [`io::ErrorKind::InvalidData`] where the line is longer than
-/// [`super::LINE_MOST`], ends without its newline or isn't the JSON
-/// asked for; else as the read fails.
+/// [`LINE_MOST`], ends without its newline or isn't the JSON asked
+/// for; else as the read fails.
 pub async fn read<T: DeserializeOwned>(
     from: &mut (impl AsyncBufRead + Unpin),
 ) -> io::Result<Option<T>> {
-    let _ = from;
-    todo!("a line is read")
+    let mut line = Vec::new();
+    let most = u64::try_from(LINE_MOST).unwrap_or(u64::MAX);
+    from.take(most).read_until(b'\n', &mut line).await?;
+    if line.is_empty() {
+        return Ok(None);
+    }
+    if line.last() != Some(&b'\n') {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "a line with no end",
+        ));
+    }
+    serde_json::from_slice(&line)
+        .map(Some)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 /// Writes `line` to `to` as one line, sent at once.
@@ -96,12 +122,87 @@ pub async fn read<T: DeserializeOwned>(
 ///
 /// As the write fails.
 pub async fn write<T: Serialize>(to: &mut (impl AsyncWrite + Unpin), line: &T) -> io::Result<()> {
-    let _ = (to, line);
-    todo!("a line is written")
+    let mut said = serde_json::to_vec(line)?;
+    said.push(b'\n');
+    to.write_all(&said).await?;
+    to.flush().await
 }
 
 /// The SHA-256 of `bytes`, in lower-case hex.
 #[must_use]
 pub fn sum_of(bytes: &[u8]) -> String {
-    todo!("{} bytes are summed", bytes.len())
+    hex(&sha2::Sha256::digest(bytes))
+}
+
+/// `sum` in lower-case hex.
+#[must_use]
+pub fn hex(sum: &[u8]) -> String {
+    let mut said = String::with_capacity(sum.len() * 2);
+    for byte in sum {
+        let _ = write!(said, "{byte:02x}");
+    }
+    said
+}
+
+/// Whether `sum` is shaped as a SHA-256 in lower-case hex.
+#[must_use]
+pub fn is_sum(sum: &str) -> bool {
+    sum.len() == 64
+        && sum
+            .bytes()
+            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Whether `name` is one plain name a path can't be made of: letters,
+/// digits, dashes, underscores and dots, beginning with a letter or a
+/// digit, [`NAME_MOST`] bytes at the most.
+#[must_use]
+pub fn is_name(name: &str) -> bool {
+    name.len() <= NAME_MOST
+        && name.starts_with(|first: char| first.is_ascii_alphanumeric())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+}
+
+/// Whether `n` numbers a part: from 1 to [`PARTS_MOST`], written with
+/// no leading zero.
+fn numbers_a_part(n: &str) -> bool {
+    !n.starts_with('0')
+        && n.parse::<u64>()
+            .is_ok_and(|n| (1..=PARTS_MOST).contains(&n))
+}
+
+/// Whether `name` is a part's own, laid or staged: some session's
+/// `<session>.scratch.<n>.tar`, or that with `.partial` after it. A
+/// folder of parts lies in a scratch its sessions write, so what the
+/// landing end takes away there is a file so named and nothing else.
+#[must_use]
+pub fn names_a_part(name: &str) -> bool {
+    let laid = name.strip_suffix(".partial").unwrap_or(name);
+    laid.strip_suffix(".tar")
+        .and_then(|rest| rest.rsplit_once(".scratch."))
+        .is_some_and(|(session, n)| is_name(session) && numbers_a_part(n))
+}
+
+impl Part {
+    /// Whether each word of the part is shaped as what it names: the
+    /// quest and the session plain names, the file the session's
+    /// `<session>.scratch.<n>.tar` with `n` from 1 to [`PARTS_MOST`]
+    /// written with no leading zero, the sum a SHA-256, and no more
+    /// bytes in the part than in all the parts.
+    #[must_use]
+    pub fn shaped(&self) -> bool {
+        let numbered = self
+            .file
+            .strip_prefix(self.session.as_str())
+            .and_then(|rest| rest.strip_prefix(".scratch."))
+            .and_then(|rest| rest.strip_suffix(".tar"))
+            .is_some_and(numbers_a_part);
+        is_name(&self.quest)
+            && is_name(&self.session)
+            && numbered
+            && is_sum(&self.sha256)
+            && self.bytes <= self.sum
+    }
 }
