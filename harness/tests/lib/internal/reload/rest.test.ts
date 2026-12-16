@@ -84,13 +84,22 @@ describe("whether a session made a run since", () => {
 
 	it("made none where none was noted since", () => {
 		noteRun(session, at(1));
-		expect(ranSince(session, at(2))).toBe(false);
+		expect(
+			ranSince(session, at(2)),
+			"a run noted before then is none since",
+		).toBe(false);
 	});
 
 	it("made one where one was noted at or after", () => {
 		noteRun(session, at(3));
-		expect(ranSince(session, at(2))).toBe(true);
-		expect(ranSince(session, at(3))).toBe(true);
+		expect(
+			ranSince(session, at(2)),
+			"a run noted after then is one since",
+		).toBe(true);
+		expect(
+			ranSince(session, at(3)),
+			"a run noted at that very time is one since",
+		).toBe(true);
 	});
 });
 

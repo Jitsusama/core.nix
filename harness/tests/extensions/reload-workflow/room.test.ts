@@ -1789,6 +1789,24 @@ describe("a room's seat at rest as its node lays another harness", () => {
 		expect(room.asked).toHaveLength(1);
 	});
 
+	it("counts the hour afresh for a lay that follows one taken back", async () => {
+		const room = resting();
+		await quietFor(LOOK_MS, 2);
+		room.lay("was");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 50 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("next");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 109 * MINUTE;
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "the lay taken back counts for nothing").toEqual([]);
+
+		room.clock.at = LAID + 110 * MINUTE;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
 	it("waits its place among the room's seats past the hour, so they don't all go at it", async () => {
 		const room = resting({ spreadMs: MINUTE });
 		room.clock.at = LAID + HOUR + PLACE - 1;

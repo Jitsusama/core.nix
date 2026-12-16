@@ -15,15 +15,18 @@
  * run since it last reloaded, or an hour has passed since the lay it
  * lacks was laid, whichever is first. One that works takes each lay as
  * its run ends, as before; one that doesn't reloads at most once an
- * hour however many lays land, and is never more than that hour, and
- * its place in the spread, behind.
+ * hour however many lays land, and takes a lay no later than that
+ * hour, and its place in the spread, after the later of the lay and
+ * its own last reload.
  *
  * Nothing here is kept across a process: a pi that starts begins on
  * what is laid, has made no run and was loaded just then, so it has
  * nothing to forget that would make it reload sooner. Within one, a
- * session's last run and last reload are kept with the session, since
- * a host's conversations share the code they loaded and each rests by
- * its own.
+ * session's last run and last reload are kept in the session's cell,
+ * since a host's conversations share the code they loaded and each
+ * rests by its own. On plain pi that cell is the process's, so a new
+ * session begun in it counts the last one's run as its own, and takes
+ * the next lay as before.
  */
 
 import { lstatSync } from "node:fs";

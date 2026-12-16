@@ -944,11 +944,16 @@ describe("a session's run, for its rest", LANDS, () => {
 	it("is noted as it begins, and not before", async () => {
 		const now = await startedOnTheInstall();
 		const before = Date.now();
-		expect(ranSince(SESSION_ID, before)).toBe(false);
+		expect(
+			ranSince(SESSION_ID, before),
+			"no run is noted before one begins",
+		).toBe(false);
 
 		await now.fire("agent_start");
 
-		expect(ranSince(SESSION_ID, before)).toBe(true);
+		expect(ranSince(SESSION_ID, before), "the run is noted as it begins").toBe(
+			true,
+		);
 	});
 });
 

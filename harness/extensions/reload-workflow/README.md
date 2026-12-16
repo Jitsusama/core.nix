@@ -90,13 +90,14 @@ loads the install and the install is `main`.
     the hour it still waits its place in the spread. When it last
     began a run and when it last reloaded in place are kept with
     the session, since a host's conversations share the code they
-    loaded; one that never reloaded in place counts from when its
-    code was loaded. So a pi that starts has nothing to forget: it
+    loaded; on plain pi they are the process's, so a new session
+    begun in it counts the last one's run. One that never reloaded
+    in place counts from when its code was loaded. So a pi that starts has nothing to forget: it
     begins on what is laid, with no run made. It says
     why once, in a `reload-waiting` entry naming the time, and its
     presence says `waiting`. Not held: a run's end, a carry's ask
     to reload now, a reload somebody asked for, and a start over
-    extension links that moved. Known wrong: a session that is at
+    extension links that moved, with a lay or without. Known wrong: a session that is at
     rest because it waits on a peer's word runs the older code for
     up to the hour and its place after the lay, though the word,
     when it comes, is read by that code; the run it starts ends in
@@ -414,8 +415,9 @@ loads the install and the install is `main`.
     start made again costs more than a reload, and an idle seat
     took one at every lay. The hour is counted from the link's own
     time as the seat first saw it lead elsewhere, which a later lay
-    leaves, and from when its pi's code was loaded where the link
-    reads as older. At the hour it waits its place among its room's
+    leaves unless a look between found nothing laid elsewhere, and
+    from when its pi's code was loaded where the link reads as
+    older. At the hour it waits its place among its room's
     seats. It writes why once for a lay, in a `reload-waiting`
     entry naming the time, and its session is told nothing, since
     the rest passes by itself. Not held: a run's end, an ordered

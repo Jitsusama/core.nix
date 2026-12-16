@@ -360,7 +360,8 @@ export function followLaid(
 	let heardAt: number | undefined;
 	let heardFor: string | undefined;
 	// When the first harness it lacks was laid, by the link's own time as
-	// this runtime first saw it lead elsewhere: a later lay leaves it.
+	// this runtime first saw it lead elsewhere: a later lay leaves it,
+	// and a look that finds nothing laid elsewhere forgets it.
 	let lackedAt: number | undefined;
 	// Not asked again before this, after a refusal that may pass.
 	let retryAt = 0;

@@ -106,10 +106,13 @@ async function behind({
 	loadedAt = undefined as number | undefined,
 	// How long ago its install marked leaving the version it runs.
 	leftAgo = undefined as number | undefined,
+	// How long ago its install's link was laid; just now, unless said.
+	laidAgo = undefined as number | undefined,
 }: {
 	restMs?: number;
 	loadedAt?: number;
 	leftAgo?: number;
+	laidAgo?: number;
 	current?: boolean;
 	noLog?: boolean;
 	swapped?: boolean;
@@ -127,6 +130,10 @@ async function behind({
 	mkdirSync(now, { recursive: true });
 	const link = join(install, "current");
 	symlinkSync(join("versions", "bbbb"), link);
+	if (laidAgo !== undefined) {
+		const at = (Date.now() - laidAgo) / 1000;
+		lutimesSync(link, at, at);
+	}
 	// The installer's own mark of leaving the version this session runs,
 	// dated to the move.
 	const left = (ago: number) => {
@@ -473,16 +480,43 @@ describe("a session at rest whose install lays another harness", () => {
 	});
 
 	it("goes by its link's time where its install marked no leaving", async () => {
-		// The link was made as the case began: laid just now.
 		const { follower, prompted } = await behind({
 			restMs: REST_MS,
 			loadedAt: LONG_AGO,
+			laidAgo: 61 * MINUTE,
+		});
+
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+	});
+
+	it("leaves a lay its link dates inside the hour, where its install marked no leaving", async () => {
+		const { follower, prompted } = await behind({
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			laidAgo: 59 * MINUTE,
 		});
 
 		follower?.consider();
 		await quietFor(QUIET_MS, 4);
 
 		expect(prompted).toEqual([]);
+	});
+
+	it("starts over extension links that moved under a reload, whatever its rest and though a lay came with them", async () => {
+		const { follower, asks } = await behind({
+			...movedLinks(),
+			restMs: REST_MS,
+			loadedAt: LONG_AGO,
+			answer: (ask) => {
+				ask.restarting = true;
+			},
+		});
+
+		follower?.consider();
+
+		await until("the restart is asked for", () => asks.length > 0);
 	});
 
 	it("reloads as its run ends, whatever its rest", async () => {

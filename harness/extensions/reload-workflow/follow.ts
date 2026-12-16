@@ -707,10 +707,11 @@ export async function follow(
 	 * the hour. The lay's time is its install's own record of leaving
 	 * the version this session runs, and never later than this runtime
 	 * heard of it. Links that moved under a reload are no lay, and
-	 * rest on nothing.
+	 * rest on nothing, whether or not a lay came with them: the
+	 * session runs code loaded half from what its links left.
 	 */
 	const restsUntil = (): number | undefined => {
-		if (moved.size === 0) return undefined;
+		if (reloadedStale || moved.size === 0) return undefined;
 		const now = Date.now();
 		const heard = heardAt ?? now;
 		const reloadedAt = lastReloadAt(key ?? ctx, loadedAt);
