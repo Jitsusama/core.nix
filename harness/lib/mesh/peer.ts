@@ -209,6 +209,8 @@ export interface Peer {
 	readonly keepsHome: boolean;
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
+	/** Everything it waits on its person for, longest standing first. */
+	readonly asks: readonly Want[];
 	/**
 	 * The live peer it left its quest's address to, since that peer
 	 * already signed with it (see address.ts).
@@ -1264,6 +1266,11 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get wants() {
 			return shownFirst(personal());
+		},
+		get asks() {
+			return personal().sort(
+				(one, other) => Date.parse(one.since) - Date.parse(other.since),
+			);
 		},
 		get senses() {
 			return [...senses.values()];

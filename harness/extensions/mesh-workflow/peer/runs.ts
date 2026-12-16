@@ -31,6 +31,7 @@ import { GLANCE, NOTED, noted } from "../delivery.ts";
 import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
+import { endAsks } from "./asks-end.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
@@ -306,8 +307,10 @@ export function onRuns(
 		if (m.waiting && !(m.peer && isParked(m.peer.session))) {
 			markOwnerRunning(m.waiting, false);
 		}
-		// Ending for good moves on from its replies; a reload, a park, a
-		// restart in place or a rollover carries on with them (85PKB2).
+		// Ending for good moves on from its replies and takes back what it
+		// asks its person, since nothing is left to take the answer; a
+		// reload, a park, a restart in place or a rollover carries on with
+		// both (85PKB2).
 		if (
 			m.peer &&
 			endsForGood(event, {
@@ -316,6 +319,7 @@ export function onRuns(
 			})
 		) {
 			m.talks.ended();
+			endAsks(m, m.peer);
 		}
 		m.resumes?.stop();
 		clearInterval(m.waitClock);
