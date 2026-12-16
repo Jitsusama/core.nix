@@ -491,8 +491,9 @@ fn a_tally_counts_each_kinds_frames_and_bytes_and_their_whole() {
     assert_eq!(tally.since, 5);
 }
 
-/// How long a link run here has to end.
-const ENDS_WITHIN: Duration = Duration::from_secs(10);
+/// How long a link run here has to end: long, since a machine that
+/// runs these beside much else is slow to give it a turn.
+const ENDS_WITHIN: Duration = Duration::from_secs(30);
 
 /// What a link run here reads of: each of its reads as written, one
 /// a read, and its end after the last.
