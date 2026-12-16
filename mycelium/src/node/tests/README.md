@@ -1613,7 +1613,9 @@ areas sharing one would hide one from a reader:
   and its look keeps a seat from such a machine in the same words.
   Where the record of its maker is what can't be read, a carry home
   is refused with the rest; where only the rooms' record is, a carry
-  home goes as it did.
+  home goes as it did. `weighed/named.rs` asks a node that answers
+  as osprey for the six refusals that name the machine a session
+  still runs on, so each is held to that node's own name.
 - `given_unread.rs`: what a room's maker gave the room beside,
   unread. A seat's own carry and a program's are each refused at
   every ask, and the log says so once in a while for a seat,
