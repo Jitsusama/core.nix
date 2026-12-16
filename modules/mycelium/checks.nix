@@ -337,6 +337,18 @@ let
     in
     builtins.deepSeq words words;
   macNode = (mac links).launchd.agents.mycelium.config.ProgramArguments;
+  # A Mac's node's own words, from its build on: one given its kit by a
+  # link is started through what roots that kit and then becomes the
+  # node (kits/roots-its-kit.sh), whose words come first, up to a `--`.
+  nodesOwn =
+    words:
+    let
+      at = lib.lists.findFirstIndex (word: word == "--") null words;
+    in
+    if at != null && lib.hasSuffix "/bin/roots-its-kit" (lib.head words) then
+      lib.drop (at + 1) words
+    else
+      words;
   # A node's words before its realm's kit, which every node is given last.
   unkitted =
     words:
@@ -1268,7 +1280,7 @@ onLinux {
             .systemd.user.services.mycelium-other.Service.ExecStart
         ))
         &&
-          lib.drop 1 (unkitted macNode) == [
+          lib.drop 1 (unkitted (nodesOwn macNode)) == [
             "--realm"
             "personal"
             "node"
@@ -1520,7 +1532,7 @@ onLinux {
         lib.hasInfix (word keyedFor) linuxNode
         && lib.hasInfix (word named) apartStart
         && !(lib.hasInfix (word keyedFor) apartStart)
-        && lib.head macApart == lib.getExe named
+        && lib.head (nodesOwn macApart) == lib.getExe named
         && lib.elem keyedFor apart.home.packages
         && !(lib.elem named apart.home.packages)
         && carriesIn easingLinux
