@@ -42,12 +42,11 @@ const OUTS = 6;
 const SQUATS = { backs: 6, springs: 10 };
 // The rows each of a hop's drawings has clear over its ink, as
 // Follows.LEAPS.clear has its jump's: under a screen's top with no room
-// over its square each rises that far, its bag never cut off. Its
-// jump's three stand low in their square and are played LIFTS up, its
-// bag where the others have it.
-const CLEAR = { gathers: 5, springs: 2, rises: Follows.LEAPS.clear,
-    tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 7, lands: 3 };
-const LIFTS = Follows.LEAPS.lifts;
+// over its square each rises that far, its head never cut off: the
+// fewest of each with its pack on and with a letter too, which
+// tests/margin-cat-leaps.qml reads off the drawings.
+const CLEAR = { gathers: 8, springs: 5, rises: Follows.LEAPS.clear,
+    tucks: Follows.LEAPS.clear, reaches: Follows.LEAPS.clear, drops: 11, lands: 7 };
 
 // How the ledge `stands` with the puppy on a top `up` its pixels over
 // her ground: lifted that far, drawn past her top's end, the letter in
@@ -178,9 +177,9 @@ function hop(to, leg, bears) {
     const drawn = {
         gathers: { pose: air.gathers, jaws: air.jaws.gathers },
         springs: { pose: air.springs, jaws: air.jaws.springs },
-        rises: { pose: jump.rises, jaws: jump.jaws.rises, set: LIFTS },
-        tucks: { pose: jump.tucks, jaws: jump.jaws.tucks, set: LIFTS },
-        reaches: { pose: jump.reaches, jaws: jump.jaws.reaches, set: LIFTS },
+        rises: { pose: jump.rises, jaws: jump.jaws.rises },
+        tucks: { pose: jump.tucks, jaws: jump.jaws.tucks },
+        reaches: { pose: jump.reaches, jaws: jump.jaws.reaches },
         drops: { pose: air.drops[0], jaws: air.jaws.drops?.[0] },
         lands: { pose: air.drops[1], jaws: air.jaws.drops?.[1] }
     };
@@ -195,7 +194,7 @@ function hop(to, leg, bears) {
         const arc = nth + 1 === frames ? on.up : Math.round(high(nth + 1));
         return Rounds.held(to, 1, { pose: now.pose, facing: -1, jaws: now.jaws,
             x: Math.round(across(nth + 1)),
-            y: Math.min(arc + (now.set ?? 0), ceiling + CLEAR[name]) });
+            y: Math.min(arc, ceiling + CLEAR[name]) });
     });
     const settles = far.falls ? [Rounds.held(to, Rounds.AIRS.settles,
         { pose: air.settles, x: on.x, y: on.up, facing: -1 })] : [];

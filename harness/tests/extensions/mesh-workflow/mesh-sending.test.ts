@@ -1403,7 +1403,7 @@ describe("sending", () => {
 			expect(sections["mesh-advisory"]).toContain("passed on by 5GV2AH");
 		});
 		expect(sections["mesh-advisory"]).toContain(
-			"with show_person and its choices, which reaches their launcher as a row of your own",
+			"with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own",
 		);
 		expect(sections["mesh-advisory"]).not.toContain(
 			"as a question (mesh_send to: person)",

@@ -34,7 +34,6 @@ import {
 	lockBusyMessage,
 	lockHeldMessage,
 } from "../../../lib/core/internal/file-lock.ts";
-import type { TreeProvider } from "../../../lib/core/work/broker.ts";
 import { seesEveryProcess } from "../../../lib/core/work/busy-among.ts";
 import {
 	type SweptTrees,
@@ -47,6 +46,7 @@ import {
 	registerTreeProvider,
 } from "../../../lib/core/work/register.ts";
 import type { SweepClaims } from "../../../lib/core/work/sweep.ts";
+import { providerJudging } from "../../core/work/support/judging-provider.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** The claims each sweep was given. */
@@ -232,18 +232,6 @@ async function sweepOn(events: ReturnType<typeof createEventBus>) {
 		fn({ reason: "startup" }, { sessionManager: { getSessionId: () => "a" } });
 	}
 	await vi.advanceTimersByTimeAsync(FIRST_SWEEP_MS);
-}
-
-/** A provider other than git's, which says whether its trees are spent. */
-function providerJudging(id: string): TreeProvider {
-	return {
-		id,
-		specificity: 10,
-		appliesTo: () => false,
-		ensure: async () => ({ path: "" }),
-		release: async () => {},
-		whyKept: async () => undefined,
-	};
 }
 
 /** A quests root holding one active quest that lists `path`. */

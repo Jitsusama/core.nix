@@ -1136,7 +1136,8 @@ areas sharing one would hide one from a reader:
   where it stays unread. No case's thread sleeps: a later keeping is
   the case's own act between waits on the answer, a file's age is
   set by its time, not waited for, and the instant a hold began is
-  the node's own count of the start.
+  the node's own count of the start. The proof of a start another
+  machine's node began is kept apart, in `ended_early/`.
 - `sprout_named.rs`: a sprout that names its start at the node's own
   socket. One asked again under its name answered the session that
   began, and no second begun; one asked again while the first lands
@@ -1206,13 +1207,16 @@ areas sharing one would hide one from a reader:
   surface that isn't proved, one that names its surface in no word,
   an agent's, and one whose name, word or path an arrangement can't
   hold are each refused saying why, a path by its place, and nothing
-  is kept; and one the node's file can't take is refused, the
+  is kept; one whose `by` says root's list declared it is refused;
+  and one the node's file can't take is refused, the
   arrangement it held standing. In its `arrange_asked/heard.rs`, an
   arrangement a link's end hands the node: one from its own process
   or the end of its link with the machine that made it is kept with
   the machine that told it where it takes the place of the one
   held, and any other, one in a name that is no machine's and one
-  that reads as no arrangement are each refused saying why.
+  that reads as no arrangement are each refused saying why; one
+  that says root's list declared it is kept from the node's maker
+  alone.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind

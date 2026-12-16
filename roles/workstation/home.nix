@@ -5,7 +5,7 @@
 # in his terminal, the daemon that is the one address programs ask about
 # its windows, the program that copies out the whole file a look from
 # another machine names, the sweep that keeps what each ended session
-# leaves, the hourly list of what every open quest leaves open, where a
+# leaves, the hourly list of what every open hypha leaves open, where a
 # folder is named for it, the to-do daemon that clears what the agents ask of him by itself,
 # and the ErgoDox he plugs into each one.
 { homeModules }:

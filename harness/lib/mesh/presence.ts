@@ -34,7 +34,6 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { rereads } from "../internal/files/reread.ts";
 import {
 	readStamped,
 	type Stamped,
@@ -63,6 +62,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
@@ -1088,8 +1088,8 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-/** A presence file's text read, handed what the file read as before (reread.ts). */
-const reread = rereads(parsed);
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
 
 function read(path: string, was?: Presence): Presence | undefined {
 	try {
