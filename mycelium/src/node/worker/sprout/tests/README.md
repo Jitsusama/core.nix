@@ -209,7 +209,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   starter of and the hold it runs in the one sprouted from, here or
   on a machine beside, with the address of the one session listed
   in the lane's hold and none where two are; no lane of another
-  cell's or from another hold, none that ended, of two held by one
+  cell's or from another hold, none that ended, one beside whose
+  end went unanswered told with when it was asked, by a node started
+  again too, until its machine answers an end, of two held by one
   id the one begun last alone, nothing written, a read that names
   anything refused, and none told on a connection that holds a
   presence. It holds the helper that asks one connection several

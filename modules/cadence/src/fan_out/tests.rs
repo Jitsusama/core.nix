@@ -15,6 +15,7 @@ mod copied;
 mod held;
 mod queued;
 mod ran;
+mod roles;
 mod said;
 mod sent;
 

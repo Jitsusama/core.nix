@@ -11,7 +11,8 @@ hold:
 - `node.rs`: what a join asks of its machine's node and reads of
   what answers: when a session has ended, a key heard before an
   answer, an ask left unanswered, an answer of another account,
-  and a watch whose node went or serves none.
+  a watch whose node went or serves none, and an event of a kind
+  a later build sends, which both watches pass over.
 - `opens.rs`: a join that waits for a window as it opens: what it
   reads of its node first, and the session it keeps beside its
   hold.

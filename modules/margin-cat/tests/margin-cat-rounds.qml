@@ -8,9 +8,11 @@
 import QtQuick
 import "Cases.js" as Cases
 import "Ledge.js" as Ledge
+import "MarginCatDrawings.js" as Drawings
 import "MarginCatLetters.js" as Letters
 import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
+import "MarginCatRounds.js" as Rounds
 import "MarginCatTrots.js" as Trots
 
 QtObject {
@@ -19,6 +21,7 @@ QtObject {
         const failures = Cases.failed(expect => {
             follows(expect);
             along(expect);
+            airs(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -33,23 +36,23 @@ QtObject {
         const leaves = Posts.shows(waited, away({}), Ledge.pace);
         const all = Ledge.drawn(leaves);
         const bearing = { pose: Mail.DRAWN.bears[Trots.STOOD], x: 46, faces: -1, set: "laden" };
-        const slid = all.filter(on => on.beat === "packs");
-        // The pile goes in only once he's up and going to the bag with the
-        // letter, over his last strides there and inside a third of a
-        // second: gathered up by him, never as he sits still (Joel,
+        const slid = all.filter(on => on.beat === "packs" || on.beat === "sweeps");
+        // The pile goes in only once he's up and at the bag with the
+        // letter, raked in under the lip by his forepaw inside a third of
+        // a second: gathered up by him, never by itself (Joel,
         // 2026-12-16: "natural flow of what it does").
         const whisked = slid.filter(on => on.stands.shut !== null);
-        expect("she leaves as he holds one out: the pile goes in as he reaches the bag with it",
+        expect("she leaves as he holds one out: at the bag he rakes the pile in with a forepaw",
             [Ledge.beats(leaves), slid.every(on => on.stands.held !== null),
                 slid.slice(0, slid.indexOf(whisked[0])).every(on =>
                     on.stands.lie.join() === "14,19"),
-                whisked.every(on => Mail.DRAWN.carries.includes(on.stands.puppy.pose)),
+                Array.from(new Set(Ledge.posed(whisked))),
                 whisked.reduce((ms, on) => ms + on.ms, 0) < 334,
-                whisked[whisked.length - 1].stands.puppy.x, whisked[0].stands.lie,
+                whisked.every(on => on.stands.puppy.x === Mail.OVER), whisked[0].stands.lie,
                 whisked[whisked.length - 1].stands.lie, slid[slid.length - 1].stands.lie,
                 slid[slid.length - 1].stands.shut],
-            [["packs", "loads"], true, true, true, true, Mail.OVER, [14, 19], [47, 47], [],
-                null]);
+            [["packs", "sweeps", "loads"], true, true, Mail.DRAWN.sweeps, true, true, [15, 19],
+                [47, 47], [], null]);
         const loading = all.filter(on => on.beat === "loads");
         expect("he shrugs his bag on with that letter in his jaws, and stands with both",
             [Ledge.posed(loading), loading.every(on => on.stands.held !== null),
@@ -73,7 +76,7 @@ QtObject {
             [Ledge.beats(back), Ledge.drawn(back).every(on => on.stands.held !== null),
                 back.done.lie, back.done.offers, Ledge.plan(leaves.done, 3, false).done.lie,
                 Ledge.plan(leaves.done, 3, false).done.held],
-            [["unloads", "sits", "offers"], true, [14, 19], true, [14, 19, 24], null]);
+            [["unloads", "sweeps", "sits", "offers"], true, [14, 19], true, [14, 19, 24], null]);
         // Her seat moved along his top (Letters.onward): counted from
         // there, the letter is where his mouth is, and goes with him.
         const moved = Mail.relaid(leaves.done, 1, { x: 214, faces: 1 });
@@ -82,7 +85,8 @@ QtObject {
             [moved.held, moved.puppy, Ledge.beats(along),
                 Ledge.drawn(along).every(on => on.stands.held !== null), along.done.offers],
             [Mail.jaws(214, Mail.CARRIED, 1), Object.assign({}, bearing, { x: 214, faces: 1 }),
-                ["turns", "follows", "hails", "unloads", "sits", "offers"], true, true]);
+                ["turns", "follows", "hails", "unloads", "sweeps", "sits", "offers"], true,
+                true]);
         const answered = Posts.shows(leaves.done, Ledge.want(0, false), Ledge.pace);
         expect("answered as he stands with it, it's gone from his jaws and he goes with his bag",
             [Ledge.beats(answered), Ledge.drawn(answered)[0].stands.held,
@@ -151,8 +155,20 @@ QtObject {
                 "looks"], -1, 139, [14, 19, 24], 0, -1],
                 [["comes", "turns", "hails", "unloads", "unpacks", "crouches", "nudges", "sits",
                     "wags", "looks"], 1, -330, [14, 19, 24], 0, -1]]);
-        const out = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
-            .filter(on => on.beat === "unpacks").map(on => on.stands.lie);
+        const tugged = Ledge.drawn(Posts.shows(packed, Ledge.want(3, false), Ledge.pace))
+            .filter(on => on.beat === "unpacks");
+        const out = tugged.map(on => on.stands.lie).filter(lie => lie.length > 0);
+        // His head goes right down to the lip and he draws back, and they
+        // come only as he draws (Joel, 2026-12-16: "natural flow of what
+        // it does"): they slid out under a head that didn't move.
+        const [dips] = Mail.DRAWN.tugs;
+        const grips = tugged.map((on, at) => (on.stands.puppy.pose === dips ? at : -1))
+            .filter(at => at >= 0);
+        expect("he tugs them out of his bag, twice for a fan of them, none moving but as he draws",
+            [grips.length, grips[0], Array.from(new Set(Ledge.posed(tugged))),
+                grips.slice(1).every(at =>
+                    tugged[at].stands.lie.join() === tugged[at - 1].stands.lie.join())],
+            [2, 0, Mail.DRAWN.tugs, true]);
         expect("out of the bag one behind another, the one nearest her first",
             [out[0], out[2], out[out.length - 1]], [[47], [43, 48], [21, 26, 31]]);
         const more = Posts.shows(packed, Ledge.want(4, false), Ledge.pace);
@@ -165,7 +181,7 @@ QtObject {
             [Ledge.beats(Ledge.plan(leaves.done, 3, true)),
                 Ledge.plan(leaves.done, 3, true).done.offers,
                 Ledge.plan(leaves.done, 3, true).done.lie],
-            [["unloads", "takes", "sits", "offers"], true, [14, 19]]);
+            [["unloads", "takes", "sweeps", "sits", "offers"], true, [14, 19]]);
         const gone = [held, leaves.done].map(from =>
             Posts.shows(from, away({ gone: true }), Ledge.pace));
         expect("the ground itself gone from under it, all of it is gone at once; he keeps count",
@@ -354,5 +370,97 @@ QtObject {
             [Trots.lasts(between(300)) < 4000, Trots.lasts(between(1200)) < 8000,
                 between(300)[between(300).length - 1].pose], [true, true,
                 Mail.DRAWN.posts[Trots.ARRIVES]]);
+    }
+
+    // He comes over the screen's edge or down from over its top and goes
+    // the same ways, never out of bare desktop at her window's corner or
+    // into it (Joel, 2026-12-15: "i hate how he just appears when the
+    // kitty picks a spot").
+    function airs(expect) {
+        const screened = (ends, top, more) => Object.assign({}, Ledge.pace,
+            { screen: { ends, back: ends, top } }, more ?? {});
+        const came = (at, waited) => Posts.shows(Mail.bare(), Ledge.want(1, waited ?? false), at);
+        const went = at => Posts.shows(came(at).done, Ledge.want(0, false), at);
+        const way = showing => showing.steps.find(step => step.way);
+        const named = steps => steps.map(on => on.pose)
+            .filter((pose, at, all) => pose !== all[at - 1]);
+        const frames = on => Math.round(on.ms / Trots.TICK);
+        const [pushes, flies, lights, gathers] = Mail.DRAWN.gallops;
+        expect("the ledge says how far off the screen's edges and its top are",
+            Letters.laid(Ledge.sat({ column: { left: 32, top: 34, width: 936 } })).screen,
+            { ends: 32, back: 32, top: 32 });
+        const leapt = way(came(screened(32, 32)));
+        const aloft = leapt.way.filter(on => on.y > 0);
+        expect("her top ending near the screen's edge, he bounds in over the gap between",
+            [leapt.past, leapt.way[0].x, aloft.length, aloft.every(on => on.pose === flies),
+                Math.max(...aloft.map(on => on.y)),
+                leapt.way.every(on => (on.x >= Ledge.pace.ends - 16) === (on.y > 0)),
+                aloft.every((on, at) => at === 0 || aloft[at - 1].x - on.x === 3)],
+            [1, 169, 16, true, 8, true, true]);
+        expect("he comes down through the gallop's landing and gather: no drawing is skipped",
+            [named(leapt.way).slice(0, 4), named(way(went(screened(32, 32))).way).slice(-3),
+                way(went(screened(32, 32))).way.slice(-1)[0].x],
+            [[flies, lights, gathers, "puppyPostingC"], [gathers, pushes, flies], 172]);
+        const far = screened(32, 32, { ends: 330 });
+        expect("galloping, he's in the air until its own count lands him, off from its push",
+            [named(way(came(far)).way).slice(0, 2), named(way(went(far)).way).slice(-2),
+                way(came(far)).way.filter(on => on.y > 0).length],
+            [[flies, lights], [pushes, flies], 13]);
+        const borne = Ledge.drawn(came(far, true)).filter(on => on.beat === "comes");
+        expect("the letter in his jaws is lifted over the gap with him",
+            [borne[0].stands.puppy.pose, borne.some(on => on.stands.puppy.lifted === 8),
+                borne.every(on => on.stands.held.y === Mail.borne(on.stands.puppy.pose, 0, -1).y
+                    - on.stands.puppy.lifted)],
+            [Mail.DRAWN.rushes[1], true, true]);
+        const fell = way(came(screened(384, 32)));
+        expect("further from the edge he drops in from over the screen's top, gathering speed",
+            [fell.past, fell.way.slice(0, 10).map(on => on.y),
+                fell.way.slice(0, 10).every(on => on.x === 108 && on.facing === -1)],
+            [0, [32, 31, 30, 27, 24, 20, 15, 10, 3, 0], true]);
+        const each = on => on.drops.concat([on.lands, on.gathers, on.springs]);
+        const theirs = each(Rounds.ALOFT.bag).concat(each(Rounds.ALOFT.both));
+        expect("his legs are out as he falls, then down for the ground, in the theme's drawings",
+            [named(fell.way).slice(0, 4), fell.way.filter(on => /DroppingA$/.test(on.pose)).length,
+                theirs.length, new Set(theirs).size,
+                theirs.every(pose => Boolean(Drawings.poses[pose]))],
+            [["puppyPostingDroppingA", "puppyPostingDroppingB", "puppyPostingLanding",
+                Mail.DRAWN.halts.bag], 5, 10, 10, true]);
+        expect("he lands, settles with one wag and trots on: he never stops dead",
+            fell.way.slice(9, 12).map(on => [on.pose, frames(on), on.x]),
+            [["puppyPostingLanding", 5, 108], [Mail.DRAWN.halts.bag, 6, 108],
+                [Mail.DRAWN.posts[Trots.STOOD], 4, 107]]);
+        const bears = Ledge.drawn(came(screened(384, 32), true)).filter(on => on.beat === "comes");
+        expect("the letter falls in his jaws, as high in them as each drawing has it",
+            bears.slice(0, 10).map(on => on.stands.held.y + on.stands.puppy.lifted)
+                .filter((row, at, all) => row !== all[at - 1]), [0, -4, 0]);
+        const falls = top => way(came(screened(384, top))).way.filter(on => on.y > 0).length;
+        expect("a long fall is a fast one, none over 0.6 s; he lands two widths from his bag",
+            [falls(32), falls(128), falls(2000),
+                way(came(screened(384, 32, { ends: 600 }))).way[0].x], [9, 18, 36, 110]);
+        const rose = way(went(screened(384, 32))).way.slice(-10);
+        expect("he springs out there: a gather, then up till he's whole over the screen's top",
+            [rose.map(on => on.y), frames(rose[0]), rose.every(on => on.x === 108), named(rose)],
+            [[0, 3, 10, 15, 20, 24, 27, 30, 31, 32], 5, true,
+                ["puppyPostingSquatting", "puppyPostingSpringing"]]);
+        expect("her top reaching the screen's edge, he trots in from behind that as ever",
+            [JSON.stringify(way(came(screened(0, 32))).way) === JSON.stringify(
+                way(came(Ledge.pace)).way), way(came(screened(0, 32))).past], [true, 0]);
+        const short = way(came(screened(32, 32, { ends: 80 })));
+        expect("with no ground past a bound's landing to slow on, he drops in there instead",
+            [short.past, short.way[0].y, short.way[0].x], [0, 32, 48]);
+        // Along her top when that's quick, from above when it isn't: from
+        // the far end of a wide top a coming ran to 9.2 seconds.
+        const whole = at => Math.round(came(at).ends);
+        const wide = Array.from({ length: 34 }, (_, at) => 60 + 20 * at);
+        const longest = gap => Math.max(...wide.map(ends => whole(screened(gap, 32, { ends }))));
+        const dropped = at => way(came(at)).way[0].y > 8;
+        expect("no coming is over 8.5 s wherever she sits: a long way along her top is a drop",
+            [[0, 32, 384].map(gap => longest(gap) <= 8500),
+                whole(Object.assign({}, Ledge.pace, { ends: 688 })) > 9000,
+                [0, 32].map(gap => [dropped(screened(gap, 32)),
+                    dropped(screened(gap, 32, { ends: 688 }))]),
+                whole(screened(384, 32, { ends: 688 })) <= 7400,
+                whole(screened(32, 32)) - whole(Ledge.pace)],
+            [[true, true, true], true, [[false, true], [false, true]], true, 0]);
     }
 }

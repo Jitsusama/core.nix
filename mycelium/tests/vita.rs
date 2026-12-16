@@ -12,44 +12,27 @@ use serde_json::{Value, json};
 
 mod one_line;
 mod socket_home;
+mod vita_asked;
 mod vita_node;
 
 use one_line::line;
 use socket_home::home;
+use vita_asked::asked;
 use vita_node::{Held, stand_in};
 
 /// What `mycelium vita` and `words` did, asked of the node at `socket`.
 fn vita(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "--socket"])
-        .arg(socket)
-        .arg("vita")
-        .args(words)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home)
-        .env("COLUMNS", "100")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        // No worker socket of the session running the tests, as one on
-        // a worker is told.
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null())
-        .output()
-        .expect("mycelium runs");
+    let ran = asked(home, socket, words).output().expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
 }
 
-/// The instant `hours` hours before now, as a node writes one.
+/// The instant `hours` hours and half an hour more before now, as a
+/// node writes one: the half so an age reads as its whole hours, and a
+/// day's edge falls the same side, however long a busy machine takes to
+/// ask the command.
 fn ago(hours: i64) -> String {
-    minutes_ago(hours * 60)
-}
-
-/// The instant `minutes` minutes and half a minute more before now,
-/// as a node writes one: the half so a wait reads as its whole minutes
-/// however long the command takes to be asked.
-fn minutes_ago(minutes: i64) -> String {
-    let ago = jiff::SignedDuration::from_secs(minutes * 60 + 30);
+    let ago = jiff::SignedDuration::from_secs(hours * 60 * 60 + 30 * 60);
     (jiff::Timestamp::now() - ago).to_string()
 }
 
@@ -120,7 +103,7 @@ fn realm() -> Held {
         ],
         "unanswered": [
             {"key": "unanswered:1", "kind": "unanswered", "intent": "question",
-             "since": minutes_ago(125)},
+             "since": ago(26)},
             {"key": "unanswered:2", "kind": "unanswered", "intent": "question", "since": ago(1)},
             {"key": "unanswered:3", "kind": "unanswered", "intent": "hold", "since": ago(3)},
         ],
@@ -175,10 +158,9 @@ fn with(mut held: Held, kind: &str, records: Value) -> Held {
     held
 }
 
-// Joel, 17 November 2026: «I want to be able to at a glance see the
-// health of the swarm.» Nothing said it as one count: `health` says
-// links, `cells` never says stuck, and deaths, receptors and what
-// waits each lay in a record of its own.
+// The swarm's health is one count, since no other command says it as
+// one: `health` says links, `cells` never says stuck, and deaths,
+// receptors and what waits each lie in a record of their own.
 #[test]
 fn every_number_of_the_count_is_read_from_the_nodes_records() {
     let (home, socket) = home();
@@ -221,8 +203,8 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
         .parse()
         .expect("an instant");
     assert!(
-        (jiff::Timestamp::now() - oldest).get_seconds() >= 2 * 60 * 60,
-        "the oldest question is the one two hours old, not the hold"
+        (jiff::Timestamp::now() - oldest).get_seconds() >= 26 * 60 * 60,
+        "the oldest question is the one a day old, not the hold"
     );
     assert_eq!(
         count["talk"],
@@ -253,10 +235,9 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
     );
 }
 
-// «a number that can't be read says so rather than showing zero»
-// (FTKJBV's brief of 16 December, on his words of 29 November: «we
-// need to be able to monitor the system so we can probably tend to
-// it»). No record anywhere says a need was taken or what a cell heard.
+// A number that can't be read says so rather than showing zero, since
+// whoever tends the swarm by it would read «none» as «well». No record
+// a node holds says a need was taken or what a cell heard.
 #[test]
 fn what_no_record_says_is_unread_and_never_none() {
     let (home, socket) = home();
@@ -269,7 +250,11 @@ fn what_no_record_says_is_unread_and_never_none() {
         ("overloaded", &["n"][..]),
     ] {
         assert!(
-            count[group]["unread"]
+            count
+                .get(group)
+                .unwrap_or_else(|| panic!("the count holds {group}: {count}"))
+                .get("unread")
+                .unwrap_or_else(|| panic!("{group} holds whether it was read: {count}"))
                 .as_str()
                 .is_some_and(|why| !why.is_empty()),
             "{group} says why it isn't read: {count}"
@@ -280,9 +265,9 @@ fn what_no_record_says_is_unread_and_never_none() {
     }
 }
 
-// A worker machine's socket serves no `end`, `landing` or `waiting`
-// (read on one, 16 December 2026), and an older node none of the
-// newer kinds: each is unread there, in the node's own words.
+// A worker machine's socket serves no `end`, `landing` or `waiting`,
+// and an older node none of the newer kinds: each is unread there, in
+// the node's own words.
 #[test]
 fn a_kind_the_node_doesnt_serve_is_unread_in_its_words() {
     let (home, socket) = home();
@@ -361,8 +346,8 @@ fn the_swarm_is_well_where_nothing_that_can_be_wrong_is() {
     assert_eq!(count["wrong"], json!([]));
     assert_eq!(
         count["ended"]["killed"], 1,
-        "an end is said and makes no day not well: home's node kept 41 ends on \
-         16 December, 32 with no how, none by a signal"
+        "an end is said and makes no day not well: a node keeps tens of ends a day, \
+         most with no how"
     );
 }
 
@@ -480,7 +465,7 @@ fn a_person_reads_each_number_on_a_line_that_names_it() {
          1 stuck",
         "ended      5 in the last day on kestrel · 1 asked · 1 exited · 1 failed · 1 killed · \
          1 not said · 2 machines not read",
-        "questions  2 waiting · 1 hold · oldest 2 h 5 m",
+        "questions  2 waiting · 1 hold · oldest 1 d 2 h",
         "needs      not read: the node holds no record of a need",
         "overload   not read: no record says what a cell heard",
         "talk       100 messages this hour · busiest five sent 90% · 1,000 today",
@@ -566,5 +551,12 @@ fn no_node_is_said_as_that_and_ends_as_a_failure() {
     assert!(!ran.status.success(), "nothing was read: {ran:?}");
     assert!(printed.is_empty(), "and nothing is said as a count");
     let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(said.contains("no node answers at"), "{said}");
+    assert_eq!(
+        said.trim_end(),
+        format!(
+            "mycelium: no node answers at {}: No such file or directory (os error 2)",
+            socket.display()
+        ),
+        "it says which socket no node answers at, and why"
+    );
 }

@@ -12,6 +12,7 @@
 //! in a network of ties, in time that grows with them, as
 //! `tests/networks.rs` shows.
 
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{Map, Value};
@@ -31,16 +32,17 @@ use crate::wire::Maker;
 pub const KIND: &str = "network";
 
 /// What the node's records hold: its `teams`, `machines`, `receptors` and
-/// `builders` records, by key, its `sessions`, the machine it runs on, and
-/// the tree and files networks `formed`.
-pub struct Holding<'a> {
+/// `builders` records, by key, its `sessions`, each alone or shared as the
+/// node holds it, the machine it runs on, and the tree and files networks
+/// `formed`.
+pub struct Holding<'a, S = Session> {
     /// The machine the node runs on, whose sessions' standing is its own
     /// judgement rather than their presences' word.
     pub machine: &'a str,
     /// Its teams' records.
     pub teams: &'a BTreeMap<String, Value>,
     /// Its sessions.
-    pub sessions: &'a [Session],
+    pub sessions: &'a [S],
     /// Its machines' records.
     pub machines: &'a BTreeMap<String, Value>,
     /// Its receptors' records.
@@ -62,7 +64,10 @@ pub type Standing<'a> = dyn Fn(&Session) -> Option<&'static str> + 'a;
 /// as `standing` says. Each record carries the fields of the network the
 /// networks view makes, and is heard when the latest of its cells was, or
 /// its team where its cells say nothing.
-pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, daemon::Record> {
+pub fn records(
+    held: &Holding<'_, impl Borrow<Session>>,
+    standing: &Standing<'_>,
+) -> BTreeMap<String, daemon::Record> {
     let Made {
         mut mycelium,
         heard,
@@ -169,16 +174,14 @@ pub(super) struct Made {
 /// The mycelium `held` makes, each session standing as `standing` says,
 /// made as `mycelium networks` makes it (`Mycelium::of_records`), with
 /// the tree and files networks formed told how many cells hold each now.
-pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
+pub(super) fn made(held: &Holding<'_, impl Borrow<Session>>, standing: &Standing<'_>) -> Made {
     let heard = heard_of(held.teams, held.machines, held.receptors, held.sessions);
     let teams: Vec<Value> = held.teams.values().cloned().collect();
     let machines: Vec<Value> = held.machines.values().cloned().collect();
     let receptors: Vec<Value> = held.receptors.values().cloned().collect();
     let builders: Vec<Value> = held.builders.values().cloned().collect();
-    let each = held
-        .sessions
-        .iter()
-        .map(|session| lean(session, held.machine, standing(session)));
+    let each = (held.sessions.iter().map(Borrow::borrow))
+        .map(|session: &Session| lean(session, held.machine, standing(session)));
     // The realm names none of its networks' or cells' fields.
     let now = jiff::Timestamp::now().as_millisecond();
     let formed = held.formed.names(now);
@@ -208,7 +211,7 @@ pub(super) fn heard_of(
     teams: &BTreeMap<String, Value>,
     machines: &BTreeMap<String, Value>,
     receptors: &BTreeMap<String, Value>,
-    sessions: &[Session],
+    sessions: &[impl Borrow<Session>],
 ) -> HashMap<String, i64> {
     let mut heard: HashMap<String, i64> = HashMap::new();
     let mut hear = |name: String, at: Option<i64>| {
@@ -234,7 +237,8 @@ pub(super) fn heard_of(
             );
         }
     }
-    for session in sessions {
+    for session in sessions.iter().map(Borrow::borrow) {
+        let session: &Session = session;
         hear(session.address.clone(), Some(millis_at(&session.at)));
     }
     heard
@@ -321,6 +325,26 @@ pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> 
 /// again that says the same to the networks is the same here.
 pub(super) fn reads_the_same(one: &Session, other: &Session) -> bool {
     Read::of(one) == Read::of(other)
+}
+
+/// Whether the networks read the same of `one` as of `other` but for
+/// the words only a session's own cell reads: its step, and its
+/// presence's footer and what it has used ([`super::cell::said_again`]).
+pub(super) fn reads_the_same_but_own(one: &Session, other: &Session) -> bool {
+    let none = std::sync::Arc::new(Value::Null);
+    let but = |session| Read {
+        step: None,
+        presence: Presence(&none),
+        ..Read::of(session)
+    };
+    let kept = |session: &Session| {
+        let mut kept = networks::kept_presence(&session.presence);
+        if let Some(kept) = kept.as_object_mut() {
+            kept.retain(|word, _| word != "footer" && word != "usage");
+        }
+        kept
+    };
+    but(one) == but(other) && kept(one) == kept(other)
 }
 
 /// What the networks read of a session, but for how it stands and
