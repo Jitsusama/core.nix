@@ -16,13 +16,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { automatedText } from "../../../lib/internal/automated.ts";
 import {
 	SESSION_LANDED,
 	SESSION_UNLANDED,
 } from "../../../lib/internal/session/landings.ts";
 import { SESSION_WANTS } from "../../../lib/internal/session/wants.ts";
+import { STEP_MS } from "../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import {
 	fixture,
@@ -289,6 +290,18 @@ describe("presence", () => {
 	});
 
 	it("says a run's step and what its model calls took, from pi's events", async () => {
+		// The run's start tells the usage its log held, and a step is told
+		// at the pace of such words (lib/mesh/presence-pace.ts): so its
+		// first model call begins once that is up.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			await saysARunsStep();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	const saysARunsStep = async () => {
 		const { fire } = await startSession();
 		const own = () =>
 			createPresences(join(fixture.paths.mesh, "presence")).of(session);
@@ -307,6 +320,7 @@ describe("presence", () => {
 		};
 
 		await fire("agent_start");
+		vi.setSystemTime(Date.now() + STEP_MS);
 		await fire("turn_start", { turnIndex: 0, timestamp: Date.now() });
 		expect(own()?.stepDetail).toMatchObject({ kind: "thinking" });
 		await fire("message_update", { message: answer });
@@ -336,7 +350,7 @@ describe("presence", () => {
 			turns: { today: 1, last: { first_token_ms: expect.any(Number) } },
 			"pi.cost.usd": { last: 0.1, today: 0.1 },
 		});
-	});
+	};
 
 	it("keeps a pause through a reload, until the person types in the window", async () => {
 		const presences = pausedByItsPerson();

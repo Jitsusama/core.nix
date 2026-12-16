@@ -6,8 +6,9 @@ whether it is mid-run, what it waits on its person for, and
 the process holding it. Its `state` says the same for the
 desktop in one word: `listening` when idle, `busy` mid-run
 (with `since`, when the run began, and `step`, the tool it
-runs, said at most every 30 seconds so the watched folder
-is not woken on every call), `waiting` when idle with a
+runs, told at most every 30 seconds so its node is not
+woken on every call, see The Pace of Its Words below),
+`waiting` when idle with a
 want standing, or `paused` when its person paused it, or a
 cell's steer did (then `pausedBy` names the cell the steer
 claimed), over all the rest but `parked`: ended idle to hold no memory
@@ -44,8 +45,9 @@ footer: half a character is taken out of a part, a part past
 640 characters is left out, and of a side only its first 48
 parts are read at all. A session that ended says none, and
 neither does a parked one, whose pi has gone until it is
-woken. It is said as a strip is, and kept for each session
-that said one until its peer is made. Its `looks` are the
+woken. It is said on the bus as a strip is, and kept for each
+session that said one until its peer is made; its words are
+told at a pace (The Pace of Its Words). Its `looks` are the
 looks it or its quest has standing on the person's list
 (`lib/mesh/presence-looks.ts`), longest
 standing first, said on every machine so a list of looks is
@@ -310,6 +312,57 @@ read at a refresh drops what was said of the quest's trees
 until it reads again, and nothing is said of them before the
 process has first read the records.
 
+## The Pace of Its Words
+
+A presence is told when something in it moves, and each telling
+costs the session's node a round of every watch that reads it.
+Four of its keys are words only a person reads, on a strip or a
+line, and a working session moves them every few seconds:
+`footer`, `usage`, `step` and `stepDetail`. On 16 December 2026
+one node was told a presence anew 293 times in 60 seconds by 70
+sessions; the keys that moved were `footer` 215 times, `usage`
+175, `step` 114 and `stepDetail` 111, against 43 of `state`, and
+the tellings took 18.8% of the node's processor (KP0L6A).
+
+So those words are told at most once in 30 seconds a session
+(`WORDS_EVERY_MS` in `lib/mesh/presence-pace.ts`): at once where
+none were told in that long, and otherwise when that long is up,
+as they then stand, so a run of changes is told as its first and
+its last. Anything else that moves is told at once and carries
+the words with it: the start and end of a run, a job it waits
+on, a want, a pause, a park, an end. Thirty seconds is the pace a
+step always had, and the age usage already reached mid-run: a
+meter, a total and a step that old read the same at a glance,
+and each is exact once the run ends.
+
+Not all of a footer waits. Who draws the line (`drawn`), each
+part's rank and tone, and which parts there are, are told at
+once: the session reads its own cell back from its node within
+seconds to learn who draws its line and whether a tone is taken
+(`lib/mesh/footer-laid.ts`, `lib/mesh/footer-tone.ts`). So is a
+part its person sets by hand, which whoever says the footer marks
+(`byHand` on the bus, never in a presence): the status line marks
+the model, how hard it thinks and the panel's height, since a
+key that isn't echoed on the line reads as broken.
+
+A session that parks or ends tells what it holds with that word,
+and holds nothing after, since no clock of its own runs on; one
+put down with words held, as a reload puts it down, tells them
+first. A presence whose file a refresh finds gone, or written by
+another process, is told whole at once. The one timer is the
+peer's own, cleared as the peer goes, and keeps no process alive.
+
+Known wrong: where a window draws the line from the node, a word
+that moves within 30 seconds of the last told is up to that late:
+a branch switched to, a status an extension says, the meter. A
+telling that carries words counts as theirs, so a run that begins
+within 30 seconds of words told says it is busy at once and its
+first step up to that much later. A
+process killed while it holds words never tells them. The pace
+is each session's own, so a node hears as many tellings as it
+has working sessions, twice a minute each, beside every move of
+what it acts on.
+
 ## The Presence Folder
 
 Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`,
@@ -319,7 +372,8 @@ Mesh Lives:
 `presence/`: one file per peer, by session id, so its groups
 survive a reload and a restore. It is written when something
 in it changes (the quest, the groups, a run starting or
-ending), never on a clock. Where a worker socket is named and
+ending), never on a clock, its words at their pace. Where a
+worker socket is named and
 another account keeps this folder, as the node does on a cloud
 room, a session writes nothing in it: it says each presence to
 the node, whose write is the only one, answers its own from
@@ -376,9 +430,10 @@ use and its limit, the `turns` made today and the last one's
 timing, and `pi.cost.usd` at pi's list prices. Today is the
 local `day`; it carries across a reload, a restart and a
 rollover, and a session with none for today counts its own
-log from midnight. Usage is said with the next write, never
-one of its own, so it is at most 30 seconds old while a run
-goes on and current once it ends. `waits` is the jobs it has
+log from midnight. Usage is told with the next write, never
+one of its own, and at the pace of the words: about half a
+minute old while a run goes on, and current once it ends.
+`waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running
 note names them; it is said as soon as the note changes, and

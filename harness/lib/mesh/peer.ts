@@ -12,7 +12,10 @@
  * Presence is published when something in it changes (its addresses,
  * its work, its groups, whether it is mid-run, what it waits on its
  * person for, what it landed), never on a clock, so a peer at rest
- * writes nothing however long it rests. Its file is written again only
+ * writes nothing however long it rests. The words only a person reads
+ * (its footer's, its usage, its step) are told at most once in half a
+ * minute, and with anything else that moves (presence-pace.ts). Its
+ * file is written again only
  * when a refresh finds it names another process or host, which another
  * process must have written. What it landed is kept, like
  * its joined groups, across a reload and a rollover.
@@ -87,6 +90,7 @@ import { type CarrySaid, carryToSay, stepsToSay } from "./presence-carry.ts";
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
+import { ranksByHand, WORDS_EVERY_MS, wordsPace } from "./presence-pace.ts";
 import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
@@ -299,16 +303,22 @@ export interface Peer {
 	end(): void;
 	/**
 	 * Say the step a run is on: the tool it is running, and what the call
-	 * is about (see step.ts). Said at most once every STEP_MS, since the
-	 * desktop watches presence and a run starts a tool every few seconds;
-	 * the newest step said inside that window is said when it ends.
+	 * is about (see step.ts). Told at most once every STEP_MS, since a
+	 * node watches presence and a run starts a tool every few seconds;
+	 * the newest step said inside that window is told when it ends, or
+	 * with whatever else is told first (presence-pace.ts).
 	 */
 	setStep(tool: string, detail?: string): void;
 	/** Say the run is thinking between tools, under the same clock. */
 	setThinking(): void;
+	/**
+	 * Tell now the words it holds for their time (presence-pace.ts), as
+	 * its runtime ends: what its log keeps of its presence is read after.
+	 */
+	tellHeld(): void;
 	/** What its model calls took, carried in from its last presence today. */
 	readonly usage: SessionUsage | undefined;
-	/** Keep this usage, said with the next presence written (usage.ts). */
+	/** Keep this usage, told with the next presence written (usage.ts). */
 	setUsage(usage: SessionUsage): void;
 	/**
 	 * Say the jobs it has running, as its running note names them, at
@@ -326,7 +336,9 @@ export interface Peer {
 	 */
 	setStrip(strip: SaidStrip): void;
 	/**
-	 * Say its footer as it stands, at once (see Presence's `footer`).
+	 * Say its footer as it stands (see Presence's `footer`): who draws
+	 * it, its parts' ranks and tones and a part set by hand at once, its
+	 * other words at the pace of a step (presence-pace.ts).
 	 */
 	setFooter(footer: SaidFooter): void;
 	/**
@@ -463,8 +475,11 @@ export interface Surroundings {
 	readonly onSenses?: (senses: readonly Sense[]) => void;
 }
 
-/** How long a step said stands before a newer one is said. */
-export const STEP_MS = 30_000;
+/**
+ * How long a step told stands before a newer one is told: the pace of
+ * every word only a person reads, a step being one.
+ */
+export const STEP_MS = WORDS_EVERY_MS;
 
 /**
  * What a peer is doing, as the desktop shows it: paused by its person
@@ -792,40 +807,20 @@ export function localPeer(at: Surroundings): Peer {
 	// run: nothing else stamps it (Presence.changed).
 	let changed: string | undefined;
 	let step: (Step & { at: number }) | undefined;
-	// The newest step said inside the window, said when the window ends,
-	// so a long tool started just after a short one is not hidden by it.
-	let pending: Step | undefined;
-	let trailing: ReturnType<typeof setTimeout> | undefined;
-	const dropPending = () => {
-		if (trailing) clearTimeout(trailing);
-		trailing = undefined;
-		pending = undefined;
-	};
-	const sayStep = (next: Step) => {
-		step = { ...next, at: now() };
-		publish();
-	};
+	// The telling its words wait on while any are held, and when it is due.
+	let waiting: ReturnType<typeof setTimeout> | undefined;
+	let waitingUntil = 0;
+	// The newest step is the one told when the words' time is up, so a
+	// long tool started just after a short one is not hidden by it.
 	const offerStep = (next: Step) => {
 		if (!busy) return;
-		if (step && sameStep(step, next)) {
-			pending = undefined;
-			return;
-		}
-		const wait = step ? STEP_MS - (now() - step.at) : 0;
-		if (wait <= 0) {
-			dropPending();
-			sayStep(next);
-			return;
-		}
-		pending = next;
-		if (trailing) return;
-		trailing = setTimeout(() => {
-			const later = pending;
-			trailing = undefined;
-			pending = undefined;
-			if (busy && later && !(step && sameStep(step, later))) sayStep(later);
-		}, wait);
-		trailing.unref?.();
+		const same = step !== undefined && sameStep(step, next);
+		if (same && !waiting) return;
+		if (!same) step = { ...next, at: now() };
+		// A run starts a tool every few seconds: while the words wait on
+		// their time, the telling then says this step, and nothing is read.
+		if (waiting && now() < waitingUntil) return;
+		publish();
 	};
 	// Every want standing, the person's or not; presence says which.
 	const wanting = new Map<WantKind, Want>();
@@ -872,7 +867,30 @@ export function localPeer(at: Surroundings): Peer {
 	// not written again.
 	let published: string | undefined;
 	let disposed = false;
-	const publish = () => {
+	// The ranks of its footer's parts its person sets by hand, as whoever
+	// says the footer marks them: told at once, where its other words wait.
+	let byHand: ReadonlySet<number> = new Set();
+	const pace = wordsPace(now, () => byHand);
+	const dropHeld = () => {
+		if (waiting) clearTimeout(waiting);
+		waiting = undefined;
+	};
+	const tellLater = (afterMs: number) => {
+		const timer = setTimeout(() => {
+			waiting = undefined;
+			try {
+				publish();
+			} catch {
+				// What a publish reads may throw once pi switched its session
+				// out, and a throw from a timer ends the process: the words
+				// then go with the next thing said.
+			}
+		}, afterMs);
+		timer.unref?.();
+		waitingUntil = now() + afterMs;
+		return timer;
+	};
+	const publish = (atOnce = false) => {
 		if (disposed) return;
 		keep();
 		changed ??= new Date(now()).toISOString();
@@ -998,13 +1016,39 @@ export function localPeer(at: Surroundings): Peer {
 			...(at.leases ? { leases: at.leases } : {}),
 		};
 		const text = JSON.stringify(said);
-		if (text === published) return;
+		if (text === published) {
+			dropHeld();
+			return;
+		}
+		// A parked or ended session tells its words now: no clock of its
+		// own is left to tell them on. So does one whose file a refresh
+		// found gone or another's, which is told whole.
+		const wait =
+			atOnce || published === undefined || parked || ended
+				? 0
+				: pace.waits(said);
+		if (wait > 0) {
+			waiting ??= tellLater(wait);
+			return;
+		}
+		dropHeld();
 		try {
 			at.presences.publish({ ...said, at: new Date().toISOString() });
 			published = text;
+			pace.told(said);
 		} catch {
 			// Unpublished, this peer still hears its groups until it ends;
 			// it is only other senders who cannot see it there.
+		}
+	};
+	const tellHeld = () => {
+		if (!waiting) return;
+		dropHeld();
+		try {
+			publish(true);
+		} catch {
+			// What a publish reads may throw as its session goes; only the
+			// words held are lost.
 		}
 	};
 	let yieldedTo: Presence | undefined;
@@ -1177,9 +1221,12 @@ export function localPeer(at: Surroundings): Peer {
 		get stops() {
 			return stops;
 		},
+		tellHeld,
 		dispose() {
+			// Its last words: a reload's next peer carries on from them.
+			tellHeld();
 			disposed = true;
-			dropPending();
+			dropHeld();
 		},
 		get listener() {
 			const unsigned = Object.fromEntries(
@@ -1269,6 +1316,7 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setFooter(next) {
 			footer = footerToSay(next);
+			byHand = ranksByHand(next);
 			publish();
 		},
 		setPerson(word) {
@@ -1392,7 +1440,6 @@ export function localPeer(at: Surroundings): Peer {
 			if (!running) since = undefined;
 			if (running !== busy) changed = stamp;
 			step = undefined;
-			dropPending();
 			busy = running;
 			publish();
 		},

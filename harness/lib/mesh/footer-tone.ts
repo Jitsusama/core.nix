@@ -92,10 +92,13 @@ export function isToned(footer: SaidFooter): boolean {
 	);
 }
 
-/** `footer` with no part saying a tone, each part's words and rank as they were. */
+/**
+ * `footer` with no part saying a tone, each part's words and rank as
+ * they were, and whether its person set it by hand.
+ */
 export function untoned(footer: SaidFooter): SaidFooter {
 	const quiet = (parts: SaidFooter["left"]) =>
-		parts.map(({ text, rank }) => ({ text, rank }));
+		parts.map(({ tone: _tone, ...part }) => part);
 	return {
 		drawn: footer.drawn,
 		left: quiet(footer.left),
