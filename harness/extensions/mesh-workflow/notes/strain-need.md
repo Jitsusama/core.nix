@@ -10,9 +10,11 @@ one need, with no turn of its model and nobody's word
 [`lib/mesh/strain.ts`](../../../lib/mesh/strain.ts)).
 
 - **The bar:** 60 messages put to the cell by address in the last
-  hour, and four times what the median of the other cells was put.
-  A message to a group counts for nobody, and nor does one naming
-  more than five cells. A cell that stood eases under 30. The
+  hour, by five senders or more, and four times what the median of
+  the other live cells was put. A message to a group counts for
+  nobody, and nor does one naming more than five cells, one that
+  crossed from another realm or one under a receptor's name. A cell
+  that stood eases under 30. The
   count kept as messages arrive only says when to look; the judging
   reads the hour's messages the mesh still holds at its top, so a
   session that started again judges by the same count, and judges
@@ -23,19 +25,49 @@ one need, with no turn of its model and nobody's word
   need passes over. Routing then takes the cell's own hold of a word
   for nothing, so the need goes to another cell that works on some
   of it, found from the cell's own ties, and never comes back as its
-  own. The line kept of the need names only the cells that turned it
-  away, never its asker. Where no other cell works on a word of it and the session may
-  start one, a cell is started beside it
-  ([A Need Nobody Holds](need-starts.md)). The cell it reached may
-  turn it away, and it goes on as any need does
-  ([A Need Sent On](need-sent-on.md)). It is an offer: it orders
-  nothing, and asks no answer.
-- **What holds it:** one need a UTC day for a cell; three tries
-  after it stood that put none, then it is left; none while a stop
-  of the person's stands. The session is told nothing of it.
+  own. The line kept of the need, and the words its taker reads,
+  name only the cells that turned it away, never its asker. Where no
+  other cell works on a word of it and the session may start one, a
+  cell is started beside it ([A Need Nobody Holds](need-starts.md)).
+  The cell it reached may turn it away, and it goes on as any need
+  does ([A Need Sent On](need-sent-on.md)), past two cells and not
+  three: the asker's pass over itself takes one of the three places
+  a need carries. It is an offer: it orders nothing, and asks no
+  answer.
+- **What holds it:** one need in twenty-four hours for a cell, and
+  only while both bars are met again; three tries in a day that the
+  network answered with none, then it is left until the next; none
+  while a stop of the person's stands, and none for a session on no
+  hypha that declares no subject. What holds a need back before the
+  network is asked is kept once and is no try, so the need is put
+  when the stop is lifted. The line saying a need is being put is
+  kept before anything is asked or sent: where it can't be kept
+  nothing goes, and a need whose outcome was never kept is not put
+  again. Putting it tells the session nothing.
 - **The record:** `strain/<UTC day>.jsonl` in the mesh folder, a
-  line a move: `stands` with the counts, `needed` with the need's
-  id and the cell that took it or the lane started, `unneeded` with
-  why, `eased` with how long it stood. The lines are those core's
-  strain-reader keeps for a machine's cells, by the same bars, so one
-  measure reads both.
+  line a move: `stands` with the counts, the senders and how many
+  cells the median is of, said again with `since` on each later day
+  it still stands; `putting` with the need's id; `needed` with the
+  id and the cell that took it or the lane started; `unneeded` with
+  why, and `held` where nothing was tried; `eased` with how long it
+  stood. A day's file is let go a week after its day, with the
+  needs'.
+
+## What It Does Not Yet Hold
+
+- **The session hears a taker's «not mine».** A cell that turns the
+  need away answers its asker, as it must for the need to go on, so
+  the overloaded cell is put one more message, about a need its
+  model never sent.
+- **Two sessions answering one address** on two machines each count
+  what is put to it in their own folder, and each may put a need.
+- **Five senders can still be one hand.** A session of the realm
+  that writes under five names, or five that agree, make a cell
+  speak and, on a worker machine, start a cell; what bounds it is
+  one need a day a cell and the limits on starts.
+- **The median is of the cells this machine's folder holds messages
+  to.** Where that is few, the second bar is no bar, and the
+  `stands` line's `cells` says how few.
+- **On a worker's door `needed` is kept when the message is
+  stamped**, not when the node takes it; a refusal by the node is
+  then told to the session.

@@ -130,6 +130,16 @@ describe("what a need asks of the cell it reached", () => {
 		expect(said).toContain("sent to you as the cell said to hold it");
 		expect(said).toContain("OSPREY, TERN01 already said it is none of theirs.");
 	});
+
+	it("names no asker that passed itself over as having turned it away", () => {
+		expect(
+			needAsks({ ...PUT, passed: ["KESTRL", "OSPREY"] }, "1a2b3c4d"),
+		).toContain("not by your name. OSPREY already said it is none of theirs.");
+		expect(
+			needAsks({ ...PUT, passed: ["KESTRL"] }, "1a2b3c4d"),
+			"passed over by its asker alone",
+		).not.toContain("already said");
+	});
 });
 
 describe("a need routed past who said it is none of theirs", () => {

@@ -11,17 +11,18 @@
  * 37,618, and nothing but the person said so. So no cell watches for
  * it: each cell's own harness counts what is put to it by address as
  * it hears it, and one put more than {@link OVERLOADED_FROM} in an
- * hour, and {@link OVERLOADED_TIMES} times what the median cell was,
- * stands overloaded. Its harness then puts one need a UTC day, with no
- * turn of its model, about what the cell itself works on and past
- * itself, so a cell of its own web takes it or one is started beside
- * it (extensions/mesh-workflow/tools/strain-need.ts).
+ * hour by {@link OVERLOADED_BY} cells or more, and
+ * {@link OVERLOADED_TIMES} times what the median cell was, stands
+ * overloaded. Its harness then puts one need a day, with no turn of
+ * its model, about what the cell itself works on and past itself, so
+ * a cell of its own web takes it or one is started beside it
+ * (extensions/mesh-workflow/tools/strain-need.ts).
  *
- * The bars are the ones core's strain-reader holds a machine's cells
- * to (modules/mycelium/readers/strain-reader, `overloaded.rs`), and
- * the lines kept here are its record's, so one measure reads both: the
- * two change together. The reader is a machine's own count, where a
- * machine runs it; this is the cell's, wherever a session runs.
+ * The lines kept here are a record a measure counts, a file a UTC
+ * day. A reader a machine runs for the strains only a machine can
+ * read is to keep its lines in the same shape, so one measure reads
+ * both; none is in this tree yet, and nothing but a session's own
+ * harness writes a line a session judges by.
  *
  * The need's words are fixed sentences that only an address and two
  * counts fill: no model writes them and nothing a stranger wrote goes
@@ -32,7 +33,9 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
-import { type Message, PUT_TO_MOST } from "./message.ts";
+import { isPutTo, type Message, PUT_TO_MOST } from "./message.ts";
+import { forgetDayFiles } from "./need-route.ts";
+import { readsAsReceptor } from "./receptor.ts";
 
 /**
  * Messages put to a cell by address in an hour from which it may stand
@@ -46,6 +49,14 @@ export const OVERLOADED_FROM = 60;
  * a loud realm's ordinary cell is no strain.
  */
 export const OVERLOADED_TIMES = 4;
+
+/**
+ * How many cells must have put those messages. The strain is a
+ * funnel, many cells' asks meeting at one; sixty lines from one sender
+ * are that sender's to mend, and must not make a cell speak, or start
+ * one, at a stranger's wish.
+ */
+export const OVERLOADED_BY = 5;
 
 /** How far back what a cell was put is counted. */
 export const HEARD_WINDOW_MS = 60 * 60_000;
@@ -96,10 +107,58 @@ export function medianHeard(by: ReadonlyMap<string, number>): number {
 	return Math.max(1, counts[Math.floor(counts.length / 2)] ?? 1);
 }
 
-/** Whether a cell put `heard` in the hour newly stands overloaded. */
-export function standsOverloaded(heard: number, median: number): boolean {
+/** What a cell was put in an hour, weighed against the other cells. */
+export interface Weighed {
+	/** The messages put to it by address, each once. */
+	readonly heard: number;
+	/** How many senders put them. */
+	readonly by: number;
+	/** What the median of the other live cells was put. */
+	readonly median: number;
+	/** How many other live cells that median is of. */
+	readonly cells: number;
+}
+
+/**
+ * Weighs what the cell answering to `own` was put in `messages`, an
+ * hour's, against the other cells `live` says are there. A message
+ * that crossed from another realm counts for nobody, nor does one
+ * under a receptor's name: a cell's load is what cells of its own
+ * realm put to it, and a planted file is no cell's word. The median is
+ * of live cells alone, since an address is only a shape and a sender
+ * could otherwise set the bar by writing to cells that are not there.
+ */
+export function weighed(
+	messages: readonly Message[],
+	own: readonly string[],
+	live: (address: string) => boolean,
+): Weighed {
+	const counted = messages.filter(
+		(one) => one.fromRealm === undefined && !readsAsReceptor(one.from),
+	);
+	const mine = counted.filter(
+		(one) => isPutTo(one, own) && !own.includes(one.from),
+	);
+	const others = heardBy(counted);
+	for (const address of [...others.keys()]) {
+		if (own.includes(address) || !live(address)) others.delete(address);
+	}
+	return {
+		heard: mine.length,
+		by: new Set(mine.map((one) => one.from)).size,
+		median: medianHeard(others),
+		cells: others.size,
+	};
+}
+
+/** Whether a cell so weighed stands overloaded. */
+export function standsOverloaded(
+	cell: Pick<Weighed, "heard" | "by" | "median">,
+): boolean {
 	return (
-		heard >= OVERLOADED_FROM && heard >= OVERLOADED_TIMES * Math.max(median, 1)
+		cell.heard >= OVERLOADED_FROM &&
+		cell.by >= OVERLOADED_BY &&
+		cell.heard >= OVERLOADED_TIMES * Math.max(cell.median, 1)
 	);
 }
 
@@ -144,13 +203,26 @@ export interface StrainLine {
 	/** The strain, as {@link overloadedKey} names it. */
 	readonly strain: string;
 	/**
-	 * `stands` as it is first read, `needed` once its need is put or a
-	 * cell is started for it, `unneeded` where a try put none, `eased`
-	 * once it no longer stands.
+	 * `stands` as it is first read, and again on a later day it still
+	 * stands, then with `since`; `putting` before its need is asked or
+	 * sent, so one that was never kept as put is not put twice; `needed`
+	 * once it is put or a cell is started for it; `unneeded` where a try
+	 * put none; `eased` once it no longer stands.
 	 */
-	readonly moved: "stands" | "needed" | "unneeded" | "eased";
+	readonly moved: "stands" | "putting" | "needed" | "unneeded" | "eased";
 	readonly heard?: number;
 	readonly median?: number;
+	/** How many senders put what it heard. */
+	readonly by?: number;
+	/** How many other live cells the median is of. */
+	readonly cells?: number;
+	/** On a `stands` line said again: when it first stood. */
+	readonly since?: string;
+	/**
+	 * On an `unneeded` line: nothing was tried, since something held the
+	 * need back that is not the network's answer, so it is no try.
+	 */
+	readonly held?: true;
 	/** The need's id, as its line among the day's needs has it. */
 	readonly need?: string;
 	/** The cell the need was sent to. */
@@ -221,8 +293,22 @@ export async function strainsKept(
 	return lines;
 }
 
+/**
+ * Lets go of the strain files in `dir` whose whole UTC day ended
+ * before `before`, as the needs' files are let go.
+ */
+export function forgetStrains(dir: string, before: number): void {
+	forgetDayFiles(join(dir, "strain"), before);
+}
+
 /** The moves a line may say. */
-const MOVES: readonly string[] = ["stands", "needed", "unneeded", "eased"];
+const MOVES: readonly string[] = [
+	"stands",
+	"putting",
+	"needed",
+	"unneeded",
+	"eased",
+];
 
 /** A kept line, or nothing for one this reader can't use. */
 function lineOf(line: string): StrainLine | undefined {
@@ -250,40 +336,74 @@ function lineOf(line: string): StrainLine | undefined {
 
 /** Where a strain stands by its record. */
 export interface Stood {
-	/** When it last stood and has not eased since, in milliseconds. */
+	/** When it first stood and has not eased since, in milliseconds. */
 	readonly since?: number;
-	/** The tries since then that put no need. */
+	/** When its newest `stands` line was kept, in milliseconds. */
+	readonly said?: number;
+	/** The tries in the day before the asking that put no need. */
 	readonly tried?: number;
-	/** Whether a need was put for it in the UTC day of the asking. */
-	readonly neededToday: boolean;
+	/**
+	 * Whether a need was put for it in the day before the asking, or
+	 * one was being put and no line says what became of it.
+	 */
+	readonly needed: boolean;
+	/** Why its newest line says the need was held back, where it does. */
+	readonly held?: string;
 }
 
 /**
- * Where the strain `key` stands at `now` by `lines`, oldest first: it
- * stands from its last `stands` line until an `eased` one, and a need
- * put for it counts for the UTC day it was put in.
+ * Where a strain stands at `now` by `lines`, oldest first, under any
+ * of `keys`: a cell's strain is kept under the address it signed with
+ * then, and it may sign with another of its addresses later. It
+ * stands from its first `stands` line until an `eased` one. A need
+ * counts for the twenty-four hours after it was put, not the calendar
+ * day, so one put before midnight is not followed by another after
+ * it; so does a `putting` line no later line answers, since its need
+ * may have gone and the line saying so been lost.
  */
 export function standsIn(
 	lines: readonly StrainLine[],
-	key: string,
+	keys: string | readonly string[],
 	now: number,
 ): Stood {
-	const today = new Date(now).toISOString().slice(0, 10);
+	const mine = typeof keys === "string" ? [keys] : keys;
+	const within = (line: StrainLine) => Date.parse(line.at) > now - DAY_MS;
 	let since: number | undefined;
+	let said: number | undefined;
 	let tried = 0;
-	let neededToday = false;
+	let needed = false;
+	let held: string | undefined;
+	const putting = new Set<string>();
 	for (const line of lines) {
-		if (line.strain !== key) continue;
+		if (!mine.includes(line.strain)) continue;
+		held = undefined;
 		if (line.moved === "stands") {
-			since = Date.parse(line.at);
-			tried = 0;
+			said = Date.parse(line.at);
+			const first = Date.parse(line.since ?? "");
+			// Newly stood: a try from before it is no try of this standing.
+			if (since === undefined) tried = 0;
+			since ??= Number.isNaN(first) ? said : first;
 		} else if (line.moved === "eased") {
 			since = undefined;
+			said = undefined;
+			tried = 0;
+		} else if (line.moved === "putting") {
+			if (within(line)) putting.add(line.need ?? "");
 		} else if (line.moved === "unneeded") {
-			tried += 1;
-		} else if (line.at.startsWith(today)) {
-			neededToday = true;
+			putting.delete(line.need ?? "");
+			if (line.held) held = line.why ?? "";
+			else if (within(line)) tried += 1;
+		} else if (within(line)) {
+			needed = true;
 		}
 	}
-	return since === undefined ? { neededToday } : { since, tried, neededToday };
+	if (putting.size > 0) needed = true;
+	if (since === undefined || said === undefined) return { needed };
+	return {
+		since,
+		said,
+		tried,
+		needed,
+		...(held === undefined ? {} : { held }),
+	};
 }

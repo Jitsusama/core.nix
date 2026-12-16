@@ -2,19 +2,21 @@
  * A cell's own overload put as a need (lib/mesh/strain.ts says why):
  * what is put to this peer by address is counted as it is heard, and
  * once the count passes the bar the hour's messages are read once to
- * judge it against the median cell. A peer that newly stands
- * overloaded puts one need a UTC day about what it works on, past
- * itself, by the road mesh_send's `need` takes (need.ts): to a cell
- * that works on some of it, found from this peer's own ties, or to a
- * cell started beside it where no other cell does and this peer may
- * start one. The cell it reached may turn it away, and it then goes
- * on as any need of this peer's does (need-sent-on.ts).
+ * judge it against the median cell. A peer that stands overloaded
+ * puts one need a day about what it works on, past itself, by the
+ * road mesh_send's `need` takes (need.ts): to a cell that works on
+ * some of it, found from this peer's own ties, or to a cell started
+ * beside it where no other cell does and this peer may start one. The
+ * cell it reached may turn it away, and it then goes on as any need
+ * of this peer's does (need-sent-on.ts).
  *
- * Nothing here takes a turn of the model or is told to the session:
- * the need is its harness's, in its name, in fixed words. While a
- * stop of the person's stands, none is put. Each move is kept as a
- * line of the mesh folder's record of strains, which is what a
- * measure counts.
+ * Putting it takes no turn of the model and tells the session
+ * nothing: the need is its harness's, in its name, in fixed words.
+ * While a stop of the person's stands, none is put. Each move is kept
+ * as a line of the mesh folder's record of strains, which is what a
+ * measure counts, and the line that says a need is being put is kept
+ * before anything is asked or sent: a need nothing could keep is not
+ * put, and one whose outcome was never kept is not put again.
  */
 
 import { homeOf, NEED } from "../../../lib/mesh/group.ts";
@@ -27,24 +29,26 @@ import { isUnread } from "../../../lib/mesh/message-file.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import { needId } from "../../../lib/mesh/need-route.ts";
 import { keptNeedStarts } from "../../../lib/mesh/need-start.ts";
+import { readsAsReceptor } from "../../../lib/mesh/receptor.ts";
 import {
 	easedFrom,
 	HEARD_WINDOW_MS,
-	heardBy,
 	keepStrain,
-	medianHeard,
 	OVERLOADED_FROM,
 	overloadedKey,
 	overloadSaid,
+	type Stood,
 	type StrainLine,
 	standsIn,
 	standsOverloaded,
 	strainsKept,
 	strainTime,
 	strainWhy,
+	type Weighed,
+	weighed,
 } from "../../../lib/mesh/strain.ts";
 import { readEachOff, stampedAt } from "../../../lib/mesh/transport.ts";
-import type { Local } from "./local.ts";
+import { type Local, peers } from "./local.ts";
 import { needRead } from "./need.ts";
 
 /**
@@ -54,8 +58,21 @@ import { needRead } from "./need.ts";
  */
 export const JUDGED_AGAIN_MS = 5 * 60_000;
 
-/** The tries after a strain stood that may put no need before it is left. */
+/**
+ * How long after a judging the next comes while a peer stands and no
+ * need is owed: all that is left to read is whether it eased, and the
+ * hour's messages are not read every five minutes for that.
+ */
+const RESTED_AGAIN_MS = 30 * 60_000;
+
+/** The tries in a day that may put no need before the strain is left. */
 const MOST_TRIES = 3;
+
+/** A day, in milliseconds. */
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Why no need is put while the person has stopped the mesh. */
+const STOPPED = "a stop of the person's stands";
 
 /** How far ahead of this machine's clock a message's stamp may be and count. */
 const AHEAD_MS = 5 * 60_000;
@@ -88,7 +105,8 @@ export function strainHearer(
 	const now = where.now ?? Date.now;
 	// When each message put to this peer was stamped, within the window.
 	let stamps: number[] = [];
-	let judged = Number.NEGATIVE_INFINITY;
+	// When the next judging may come.
+	let next = Number.NEGATIVE_INFINITY;
 	let judging = false;
 	// Whether the record says this peer stands, once it has been read.
 	let stands: boolean | undefined;
@@ -102,7 +120,7 @@ export function strainHearer(
 		// here begins at nothing.
 		const due =
 			stands === undefined || stands || stamps.length >= OVERLOADED_FROM;
-		if (!due || judging || moment - judged < JUDGED_AGAIN_MS) return;
+		if (!due || judging || moment < next) return;
 		judging = true;
 		let again = false;
 		void judge(at, where, moment, stamps.length)
@@ -110,11 +128,16 @@ export function strainHearer(
 				stands = came.stands;
 				// A look at the record alone read no message, and the count may
 				// have passed the bar while it was read: weighed again at once.
-				if (came.read) judged = moment;
-				else again = true;
+				if (!came.read) again = true;
+				else {
+					const rests = came.stands && !came.owed;
+					next = moment + (rests ? RESTED_AGAIN_MS : JUDGED_AGAIN_MS);
+				}
 			})
 			.catch(() => {
-				// Unjudged now: judged again at the next message heard.
+				// Unjudged, and what failed may fail again: a record or an hour
+				// that can't be read is not read at every message heard.
+				next = moment + JUDGED_AGAIN_MS;
 			})
 			.finally(() => {
 				judging = false;
@@ -127,6 +150,9 @@ export function strainHearer(
 		const own = at.peer.addresses;
 		for (const message of heard) {
 			if (!isPutTo(message, own) || own.includes(message.from)) continue;
+			// Counted as the judging counts (`weighed`): no other realm's.
+			if (message.fromRealm !== undefined) continue;
+			if (readsAsReceptor(message.from)) continue;
 			stamps.push(Date.parse(message.at));
 		}
 		weigh(at);
@@ -139,6 +165,8 @@ interface Judged {
 	readonly stands: boolean;
 	/** Whether the hour's messages were read for it. */
 	readonly read: boolean;
+	/** Whether a need is still owed for it, so it is judged again soon. */
+	readonly owed: boolean;
 }
 
 /**
@@ -154,52 +182,69 @@ async function judge(
 ): Promise<Judged> {
 	const cell = at.peer.signature;
 	const key = overloadedKey(cell);
-	const kept = standsIn(await strainsKept(where.dir, now), key, now);
+	// Read under every address this peer answers to: it may have signed
+	// with another of them when it stood, and is the same cell still.
+	const keys = at.peer.addresses.map(overloadedKey);
+	const kept = standsIn(await strainsKept(where.dir, now), keys, now);
 	if (kept.since === undefined && counted < OVERLOADED_FROM) {
-		return { stands: false, read: false };
+		return { stands: false, read: false, owed: false };
 	}
-	const { heard, median } = await heardInTheHour(at, now);
-	const line = (
-		moved: StrainLine["moved"],
-		more: Partial<StrainLine>,
-	): Promise<void> =>
+	const weight = await heardInTheHour(at, now);
+	const { heard, median, by, cells } = weight;
+	const line: Keep = (moved, more) =>
 		keepStrain(where.dir, now, {
 			at: strainTime(now),
 			strain: key,
 			moved,
 			...more,
 		});
-	if (kept.since !== undefined) {
+	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
+	const strain = { cell, heard, median };
+	if (kept.since !== undefined && kept.said !== undefined) {
 		if (easedFrom(heard)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
 			await line("eased", { heard, stood: seconds, why: "fell" });
-			return { stands: false, read: true };
+			return { stands: false, read: true, owed: false };
 		}
-		if (!kept.neededToday && (kept.tried ?? 0) < MOST_TRIES) {
-			await line(...(await put(at, where, { cell, heard, median }, now)));
+		// Said again on each later UTC day it still stands, so every day's
+		// file names what stood in it and the line never ages out of reach.
+		if (kept.said < now - (now % DAY_MS)) {
+			const since = strainTime(kept.since);
+			await line("stands", { heard, median, by, cells, since });
 		}
-		return { stands: true, read: true };
+		// A need on a later day, or after a try that put none, is owed
+		// only while both bars are met again: between easing and the bar
+		// the cell still stands, and its need's words would not be true.
+		if (!owed || !standsOverloaded(weight)) {
+			return { stands: true, read: true, owed };
+		}
+		const put = await putNeed(at, where, strain, now, kept, line);
+		return { stands: true, read: true, owed: !put };
 	}
-	if (!standsOverloaded(heard, median)) return { stands: false, read: true };
-	await line("stands", { heard, median });
-	if (!kept.neededToday) {
-		await line(...(await put(at, where, { cell, heard, median }, now)));
+	if (!standsOverloaded(weight)) {
+		return { stands: false, read: true, owed: false };
 	}
-	return { stands: true, read: true };
+	await line("stands", { heard, median, by, cells });
+	if (!owed) return { stands: true, read: true, owed };
+	const put = await putNeed(at, where, strain, now, kept, line);
+	return { stands: true, read: true, owed: !put };
 }
+
+/** Keeps a line of this peer's strain at the judging's moment. */
+type Keep = (
+	moved: StrainLine["moved"],
+	more: Partial<StrainLine>,
+) => Promise<void>;
 
 /**
  * What this peer was put by address in the hour before `now`, each
  * message once whichever of its addresses it names, and what the
- * median of the other cells was put, read from the messages the mesh
- * still holds at its top. Throws where more of them than
- * {@link MOST_UNREAD_SHARE} could not be read now, so nothing is
+ * median of the other live cells was put (`weighed`), read from the
+ * messages the mesh still holds at its top. Throws where more of them
+ * than {@link MOST_UNREAD_SHARE} could not be read now, so nothing is
  * judged by a partial count.
  */
-async function heardInTheHour(
-	at: Local,
-	now: number,
-): Promise<{ heard: number; median: number }> {
+async function heardInTheHour(at: Local, now: number): Promise<Weighed> {
 	const ids = (await at.transport.listIds()).filter((id) => {
 		const stamp = stampedAt(id);
 		return (
@@ -221,44 +266,51 @@ async function heardInTheHour(
 			`${unread.length} of the hour's ${read.length} messages could not be read now`,
 		);
 	}
-	const own = at.peer.addresses;
-	const heard = messages.filter(
-		(one) => isPutTo(one, own) && !own.includes(one.from),
-	).length;
-	const by = heardBy(messages);
-	for (const address of own) by.delete(address);
-	return { heard, median: medianHeard(by) };
+	const live = new Set(
+		(await peers(at)).present.flatMap((one) => one.addresses),
+	);
+	return weighed(messages, at.peer.addresses, (address) => live.has(address));
 }
 
-/** A line of the record, as {@link judge} keeps it. */
-type Kept = [StrainLine["moved"], Partial<StrainLine>];
-
 /**
- * Puts the need of `strain`, this peer's own overload, and answers the
- * line that says what became of it: the cell it was sent to, the lane
- * started for it, or why none was put.
+ * Puts the need of `strain`, this peer's own overload, keeping the
+ * line that says one is being put before anything is asked or sent,
+ * then the line that says what became of it: the cell it was sent to,
+ * the lane started for it, or why none was put. Answers whether it
+ * was put. What holds a need back before the network is asked (a
+ * stop, no presence, no work said) is kept once as held and is no
+ * try: the need is still owed when what held it is gone.
  */
-async function put(
+async function putNeed(
 	at: Local,
 	where: StrainAt,
 	strain: { cell: string; heard: number; median: number },
 	now: number,
-): Promise<Kept> {
-	if (where.stopStands()) {
-		return ["unneeded", { why: "a stop of the person's stands" }];
-	}
+	kept: Stood,
+	line: Keep,
+): Promise<boolean> {
+	const hold = async (why: string): Promise<boolean> => {
+		if (kept.held !== why) await line("unneeded", { why, held: true });
+		return false;
+	};
+	if (where.stopStands()) return hold(STOPPED);
 	const asker = at.peer.addresses[0];
 	const presence = at.presences.of(at.peer.session);
 	if (asker === undefined || presence === undefined) {
-		return ["unneeded", { why: "this peer has no presence to ask from" }];
+		return hold("this peer has no presence to ask from");
 	}
-	// What the node lists a cell by: its quest's title and the subjects
-	// it declares, or where it runs when it is on no quest.
-	const about = [
-		presence.questInfo?.title ?? presence.worksOn,
-		...(presence.subjects ?? []),
-	].join(" ");
+	// What the node lists a cell by: its hypha's title and the subjects
+	// it declares. A session on none says only where it runs, and a
+	// path's words would route a need, or start a cell, by a folder.
+	const about = [presence.questInfo?.title ?? "", ...(presence.subjects ?? [])]
+		.join(" ")
+		.trim();
+	if (about === "") return hold("this cell says no work to route a need by");
 	const need = needId(asker, now);
+	// Kept first, and nothing goes where it can't be: the bound of one
+	// need a day is this line, so a need is never sent that no line
+	// counts, and a cell is never started twice for one that was lost.
+	await line("putting", { need });
 	const text = overloadSaid(strain);
 	const read = await needRead(
 		at,
@@ -273,10 +325,18 @@ async function put(
 			.at(-1);
 		if (begun?.started !== undefined) {
 			const { held, machine } = begun.started;
-			return ["needed", { need, started: `${held}@${machine}` }];
+			await line("needed", { need, started: `${held}@${machine}` });
+			return true;
 		}
 		const why = read.refused.content.map((one) => one.text).join(" ");
-		return ["unneeded", { need, why: strainWhy(why) }];
+		await line("unneeded", { need, why: strainWhy(why) });
+		return false;
+	}
+	// The routing waited on the node, and a stop may have been laid
+	// meanwhile: it holds what is about to go, as it would have before.
+	if (where.stopStands()) {
+		await line("unneeded", { need, why: STOPPED, held: true });
+		return false;
 	}
 	const sent = at.transport.send({
 		from: at.peer.signature,
@@ -287,5 +347,6 @@ async function put(
 		...(read.need ? { omni: needPutOmni(read.need) } : {}),
 	});
 	at.sent(sent);
-	return ["needed", { need, took: read.to }];
+	await line("needed", { need, took: read.to });
+	return true;
 }

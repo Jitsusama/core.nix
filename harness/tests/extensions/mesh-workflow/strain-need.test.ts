@@ -8,18 +8,28 @@
  * (`tests/lib/mesh/strain.test.ts`), and routing past the asker in
  * `tests/lib/mesh/need-onward.test.ts`; this drives a session through
  * hearing its sixtieth message, since the count reaching the need's
- * road is wiring nothing else would miss.
+ * road is wiring nothing else would miss, and through each bound that
+ * keeps it to one need a day from a record seeded as an earlier
+ * judging would have left it.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Message } from "../../../lib/mesh/message.ts";
-import { NEED_SCHEMA, needPutIn } from "../../../lib/mesh/need-onward.ts";
 import {
+	NEED_SCHEMA,
+	type NeedPut,
+	needAsks,
+	needPutIn,
+} from "../../../lib/mesh/need-onward.ts";
+import {
+	keepStrain,
 	OVERLOADED_FROM,
 	overloadedKey,
+	type StrainLine,
 	strainFile,
+	strainTime,
 } from "../../../lib/mesh/strain.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { quietFor, until } from "../../support/until.ts";
@@ -43,6 +53,9 @@ afterEach(closeNodes);
 
 /** A cell that works on a word of what the fixture's session does. */
 const NEAR = { key: "cell:5HJZ8Z", title: "A Funnel Watched" };
+
+/** A need that names nothing, where a message carries none. */
+const NO_NEED: NeedPut = { id: "", about: [], by: [], passed: [] };
 
 /** A cell that works on none of it. */
 const FAR = { key: "cell:K205V7", title: "Watch a Carry" };
@@ -82,23 +95,87 @@ function keptStrains(): Record<string, unknown>[] {
 		.map((line) => JSON.parse(line));
 }
 
+/** As many senders as a funnel's, none of them the fixture's session. */
+const FIVE = ["WCJQSG", "5HJZ8Z", "K205V7", "HARBOR", "TERN01"];
+
+/** The two live cells beside the fixture's session and the one near it. */
+function beside(): void {
+	peer("session-w", ["WCJQSG"], []);
+	peer("session-k", ["K205V7"], []);
+}
+
 /**
- * `count` messages put to the fixture's session by address, after two
- * to one other cell and one to another, so the median cell was put
- * two. Settles once the session has read the last of them.
+ * `count` messages put to the fixture's session by address, by
+ * `senders` in turn, after one, two and three to the three live cells
+ * beside it: the median of the others is two, and would be three were
+ * the session's own count among them. Settles once the session has
+ * read the last of them.
  */
-async function putTo(count: number): Promise<void> {
-	fromElsewhere({ to: ["@5HJZ8Z"], text: "one for another cell" });
-	fromElsewhere({ to: ["@5HJZ8Z"], text: "two for another cell" });
-	fromElsewhere({ to: ["@K205V7"], text: "one for a third" });
+async function putTo(count: number, senders = FIVE): Promise<void> {
+	fromElsewhere({ to: ["@WCJQSG"], from: "HARBOR", text: "one" });
+	for (const text of ["one", "two"]) fromElsewhere({ to: ["@5HJZ8Z"], text });
+	for (const text of ["one", "two", "three"]) {
+		fromElsewhere({ to: ["@K205V7"], text });
+	}
 	let last = "";
 	for (let at = 1; at <= count; at++) {
 		last = fromElsewhere({
 			to: ["@7M6JKG"],
+			from: senders[at % senders.length] ?? "WCJQSG",
 			text: `word ${at} of ${count}`,
 		}).id;
 	}
 	await until("the last is read", () => markedRead("7M6JKG") === last, 20_000);
+}
+
+/** Keeps a line of the session's strain as one judged `ago` would have. */
+async function seeded(
+	ago: number,
+	moved: StrainLine["moved"],
+	more: Partial<StrainLine> = {},
+): Promise<void> {
+	const at = Date.now() - ago;
+	await keepStrain(fixture.paths.mesh, at, {
+		at: strainTime(at),
+		strain: overloadedKey("7M6JKG"),
+		moved,
+		...more,
+	});
+}
+
+const HOUR = 3_600_000;
+
+/**
+ * How long ago the last minute of yesterday's UTC day was: a line so
+ * seeded is in the day before's file whenever the case runs, and under
+ * a day old.
+ */
+const yesterday = () => (Date.now() % (24 * HOUR)) + 60_000;
+
+/** A session on its quest beside a cell that works on a word of it. */
+async function started(): Promise<void> {
+	onItsQuest();
+	peer("session-c", ["5HJZ8Z"], []);
+	const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
+	beside();
+	await startSession(env);
+}
+
+/** Settles once today's record says the strain stands again, since before. */
+async function saidAgain(): Promise<void> {
+	await until("it is said to stand again", () =>
+		keptStrains().some(
+			(line) => line.moved === "stands" && line.since !== undefined,
+		),
+	);
+	await quietFor(100);
+}
+
+/** The moves today's record holds that put or tried a need. */
+function puts(): unknown[] {
+	return keptStrains()
+		.map((line) => line.moved)
+		.filter((moved) => moved !== "stands");
 }
 
 describe("a session put more by address in an hour than a cell can take", () => {
@@ -106,7 +183,7 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		onItsQuest();
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node([asker, NEAR, FAR], [tiedTo("5HJZ8Z")]);
-		peer("session-w", ["WCJQSG"], []);
+		beside();
 		await startSession(env);
 
 		await putTo(OVERLOADED_FROM);
@@ -128,17 +205,27 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		expect(need?.text).toContain(
 			`7M6JKG was sent ${OVERLOADED_FROM} messages by address in the last hour, where the median cell was sent 2`,
 		);
-		await until("its record is kept", () => keptStrains().length === 2);
+		await until("its record is kept", () => keptStrains().length === 3);
 		const key = overloadedKey("7M6JKG");
+		const id = need === undefined ? undefined : needPutIn(need)?.id;
 		expect(keptStrains()).toMatchObject([
-			{ strain: key, moved: "stands", heard: OVERLOADED_FROM, median: 2 },
 			{
 				strain: key,
-				moved: "needed",
-				need: need === undefined ? undefined : needPutIn(need)?.id,
-				took: "5HJZ8Z",
+				moved: "stands",
+				heard: OVERLOADED_FROM,
+				median: 2,
+				by: FIVE.length,
+				cells: 3,
 			},
+			{ strain: key, moved: "putting", need: id },
+			{ strain: key, moved: "needed", need: id, took: "5HJZ8Z" },
 		]);
+		expect(
+			need === undefined
+				? ""
+				: needAsks(needPutIn(need) ?? NO_NEED, "1a2b3c4d"),
+			"its taker is not told the asker turned its own need away",
+		).not.toContain("already said it is none of theirs");
 		const line = JSON.parse(keptNeedFile().trim());
 		expect(line).toMatchObject({ asker: "7M6JKG", fit: "5HJZ8Z" });
 		expect(line.notMine, "no cell turned it away").toBeUndefined();
@@ -148,24 +235,23 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		onItsQuest();
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
-		peer("session-w", ["WCJQSG"], []);
+		beside();
 		const { sent } = await startSession(env);
 
 		await putTo(OVERLOADED_FROM);
 		await until("the need is put", () => ownSent().length === 1);
 
+		const words = ["strain", "was sent", "7M6JKG/"];
 		expect(
-			sent.filter((one) => one.message.content.includes("strain")),
-			"nothing handed to the session says so",
+			sent.filter((one) =>
+				words.some((word) => one.message.content.includes(word)),
+			),
+			"nothing handed to the session says the strain, its count or its need",
 		).toEqual([]);
 	}, 30_000);
 
 	it("puts none while it is put less than the bar", async () => {
-		onItsQuest();
-		peer("session-c", ["5HJZ8Z"], []);
-		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
-		peer("session-w", ["WCJQSG"], []);
-		await startSession(env);
+		await started();
 
 		await putTo(OVERLOADED_FROM - 1);
 		await quietFor(60);
@@ -174,12 +260,8 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		expect(keptStrains()).toEqual([]);
 	}, 30_000);
 
-	it("puts none while a stop of the person's stands, and keeps why", async () => {
-		onItsQuest();
-		peer("session-c", ["5HJZ8Z"], []);
-		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
-		peer("session-w", ["WCJQSG"], []);
-		await startSession(env);
+	it("puts none while a stop of the person's stands, and keeps why once", async () => {
+		await started();
 		writeFileSync(
 			join(fixture.root, "stops", "s1.json"),
 			JSON.stringify({ id: "s1", shadow: false }),
@@ -190,9 +272,128 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		await until("its record is kept", () => keptStrains().length === 2);
 		expect(keptStrains()).toMatchObject([
 			{ moved: "stands" },
-			{ moved: "unneeded", why: "a stop of the person's stands" },
+			{ moved: "unneeded", why: "a stop of the person's stands", held: true },
 		]);
 		expect(ownSent()).toEqual([]);
+	}, 30_000);
+});
+
+describe("a session that stood overloaded before it started again", () => {
+	it("puts no second need within a day of its first", async () => {
+		await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+		await seeded(yesterday() - 30_000, "needed", {
+			need: "7M6JKG/a.1",
+			took: "5HJZ8Z",
+		});
+		await started();
+
+		await putTo(OVERLOADED_FROM);
+		await saidAgain();
+
+		expect(ownSent()).toEqual([]);
+		expect(puts(), "nothing put or tried today").toEqual([]);
+	}, 30_000);
+
+	it("puts its next need once a day has passed since its last", async () => {
+		await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+		await seeded(25 * HOUR, "needed", { need: "7M6JKG/a.1", took: "5HJZ8Z" });
+		await started();
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("the need is put", () => ownSent().length === 1);
+		await until("its record is kept", () => puts().length === 2);
+		expect(puts()).toEqual(["putting", "needed"]);
+	}, 30_000);
+
+	it("puts none for a need being put whose outcome was never kept", async () => {
+		await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+		await seeded(HOUR, "putting", { need: "7M6JKG/a.1" });
+		await started();
+
+		await putTo(OVERLOADED_FROM);
+		await saidAgain();
+
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("leaves it after three tries in a day that the network answered with none", async () => {
+		await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+		for (const ago of [3, 2, 1]) {
+			await seeded(ago * HOUR, "unneeded", { why: "no node answered" });
+		}
+		await started();
+
+		await putTo(OVERLOADED_FROM);
+		await saidAgain();
+
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("puts the need a stop held back once the stop is lifted", async () => {
+		await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+		for (const ago of [3, 2, 1]) {
+			await seeded(ago * HOUR, "unneeded", {
+				why: "a stop of the person's stands",
+				held: true,
+			});
+		}
+		await started();
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("the need is put", () => ownSent().length === 1);
+	}, 30_000);
+
+	it.each([
+		{ how: "put less than the floor though not yet eased", count: 40 },
+		{
+			how: "put the floor by one sender alone",
+			count: OVERLOADED_FROM,
+			senders: ["WCJQSG"],
+		},
+	])(
+		"puts no need while it is $how",
+		async ({ count, senders }) => {
+			await seeded(yesterday(), "stands", { heard: 70, median: 2 });
+			await started();
+
+			await putTo(count, senders);
+			await saidAgain();
+
+			expect(ownSent()).toEqual([]);
+			expect(puts(), "it stands still, and neither bar is asked twice").toEqual(
+				[],
+			);
+		},
+		30_000,
+	);
+
+	it("says it eased once it is put less than half the floor", async () => {
+		await seeded(2 * HOUR, "stands", { heard: 70, median: 2 });
+		await started();
+
+		await putTo(10);
+
+		await until("it is said to have eased", () => puts().includes("eased"));
+		expect(keptStrains().at(-1)).toMatchObject({
+			moved: "eased",
+			heard: 10,
+			why: "fell",
+		});
+		expect(ownSent()).toEqual([]);
+	}, 30_000);
+
+	it("sends no need where the line saying one is being put can't be kept", async () => {
+		await seeded(0, "stands", { heard: 70, median: 2 });
+		chmodSync(strainFile(fixture.paths.mesh, Date.now()), 0o444);
+		await started();
+
+		await putTo(OVERLOADED_FROM + 5);
+		await quietFor(300);
+
+		expect(ownSent(), "a need no line counts is never sent").toEqual([]);
+		expect(keptStrains()).toHaveLength(1);
 	}, 30_000);
 });
 
@@ -200,16 +401,17 @@ describe("an overloaded session whose work no other cell works on, on a worker m
 	it("starts a cell beside it through its node, and keeps the lane", async () => {
 		onItsQuest();
 		const standIn = standInNode();
-		peer("session-w", ["WCJQSG"], []);
+		beside();
 		await atADoor([asker, FAR], [tiedTo("K205V7")], {
 			PATH: standIn.path,
 		});
 
 		await putTo(OVERLOADED_FROM);
 
-		await until("its record is kept", () => keptStrains().length === 2);
+		await until("its record is kept", () => keptStrains().length === 3);
 		expect(keptStrains()).toMatchObject([
 			{ moved: "stands" },
+			{ moved: "putting" },
 			{
 				moved: "needed",
 				need: expect.stringMatching(/^7M6JKG\//),

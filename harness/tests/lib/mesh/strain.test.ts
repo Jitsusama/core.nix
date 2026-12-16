@@ -4,15 +4,24 @@
  * kept of each move.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	easedFrom,
+	forgetStrains,
 	heardBy,
 	keepStrain,
 	medianHeard,
+	OVERLOADED_BY,
 	OVERLOADED_FROM,
 	OVERLOADED_TIMES,
 	overloadedKey,
@@ -22,6 +31,7 @@ import {
 	standsOverloaded,
 	strainFile,
 	strainsKept,
+	weighed,
 } from "../../../lib/mesh/strain.ts";
 
 /** Noon UTC on the day every line here is kept. */
@@ -29,6 +39,26 @@ const AT = Date.UTC(2026, 11, 16, 12, 0, 0);
 
 /** A message to these groups. */
 const to = (...groups: string[]) => ({ to: groups });
+
+/** A whole message from `from` to these groups. */
+function sent(from: string, groups: string[], more = {}): Message {
+	return {
+		v: 1,
+		id: `${AT}-${from}-1-0000`,
+		at: "2026-12-16T12:00:00.000Z",
+		from,
+		to: groups,
+		intent: "fyi",
+		text: "a word",
+		pid: 1,
+		...more,
+	};
+}
+
+/** `count` messages from `from` to `address`. */
+function many(count: number, from: string, address: string): Message[] {
+	return Array.from({ length: count }, () => sent(from, [`@${address}`]));
+}
 
 describe("what is counted as put to a cell", () => {
 	it("counts for nobody a message that names more cells than one is put to", () => {
@@ -67,25 +97,99 @@ describe("what is counted as put to a cell", () => {
 	});
 });
 
-describe("where a cell stands overloaded", () => {
-	it("stands from the floor up, where that is the bar's times the median", () => {
-		expect(standsOverloaded(OVERLOADED_FROM, 6), "at the floor").toBe(true);
-		expect(standsOverloaded(OVERLOADED_FROM - 1, 6), "one under it").toBe(
-			false,
+describe("what a cell was put, weighed against the other cells", () => {
+	const live = (address: string) => address !== "NOCELL";
+
+	it("counts what is put to any of its addresses once, and who put it", () => {
+		const cell = weighed(
+			[
+				sent("OSPREY", ["@KESTRL", "@KESTR2"]),
+				sent("OSPREY", ["@KESTR2"]),
+				sent("TERN01", ["@KESTRL"]),
+				sent("KESTRL", ["@KESTR2"]),
+				sent("TERN01", ["#all"]),
+			],
+			["KESTRL", "KESTR2"],
+			live,
 		);
+
+		expect(cell).toMatchObject({ heard: 3, by: 2 });
+	});
+
+	it("takes the median of the other cells, its own count left out", () => {
+		const cell = weighed(
+			[
+				...many(9, "OSPREY", "KESTRL"),
+				...many(1, "OSPREY", "SKIFF1"),
+				...many(2, "OSPREY", "TERN01"),
+				...many(3, "KESTRL", "OSPREY"),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		// With its own nine among them the upper middle of four is three.
+		expect(cell).toMatchObject({ heard: 9, median: 2, cells: 3 });
+	});
+
+	it("takes no address into the median that no live cell answers to", () => {
+		const cell = weighed(
+			[...many(40, "OSPREY", "NOCELL"), ...many(2, "OSPREY", "TERN01")],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toMatchObject({ median: 2, cells: 1 });
+	});
+
+	it("counts for nobody what crossed from another realm or bears a receptor's name", () => {
+		const cell = weighed(
+			[
+				sent("OSPREY", ["@KESTRL"], { fromRealm: "home" }),
+				sent("reader@osprey", ["@KESTRL"]),
+				sent("OSPREY", ["@TERN01"], { fromRealm: "home" }),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toEqual({ heard: 0, by: 0, median: 1, cells: 0 });
+	});
+});
+
+describe("where a cell stands overloaded", () => {
+	const at = (heard: number, median: number, by = OVERLOADED_BY) => ({
+		heard,
+		median,
+		by,
+	});
+
+	it("stands from the floor up, where that is the bar's times the median", () => {
+		expect(standsOverloaded(at(OVERLOADED_FROM, 6)), "at the floor").toBe(true);
+		expect(
+			standsOverloaded(at(OVERLOADED_FROM - 1, 6)),
+			"one under the floor",
+		).toBe(false);
 	});
 
 	it("stands for no cell a loud realm's median cell is near", () => {
 		const median = OVERLOADED_FROM / OVERLOADED_TIMES + 1;
 
 		expect(
-			standsOverloaded(OVERLOADED_FROM, median),
+			standsOverloaded(at(OVERLOADED_FROM, median)),
 			"at the floor, under the median's times",
 		).toBe(false);
 		expect(
-			standsOverloaded(median * OVERLOADED_TIMES, median),
+			standsOverloaded(at(median * OVERLOADED_TIMES, median)),
 			"at the median's times",
 		).toBe(true);
+	});
+
+	it("stands for no cell that fewer senders than a funnel's put it all", () => {
+		expect(
+			standsOverloaded(at(OVERLOADED_FROM * 3, 1, OVERLOADED_BY - 1)),
+			"three times the floor from one sender too few",
+		).toBe(false);
 	});
 
 	it("eases only under half the floor", () => {
@@ -172,22 +276,99 @@ describe("the record a strain's moves are kept in", () => {
 		};
 		const other = { ...stands, strain: overloadedKey("OSPREY") };
 
+		const stood = Date.parse(stands.at);
+
 		expect(standsIn([other], key, AT), "another cell's").toEqual({
-			neededToday: false,
+			needed: false,
 		});
 		expect(standsIn([stands], key, AT)).toEqual({
-			since: Date.parse(stands.at),
+			since: stood,
+			said: stood,
 			tried: 0,
-			neededToday: false,
+			needed: false,
 		});
 		expect(standsIn([stands, needed], key, AT)).toEqual({
-			since: Date.parse(stands.at),
+			since: stood,
+			said: stood,
 			tried: 0,
-			neededToday: true,
+			needed: true,
 		});
 		expect(standsIn([stands, needed, eased], key, AT)).toEqual({
-			neededToday: true,
+			needed: true,
 		});
+	});
+
+	it("reads a strain kept under any address its cell answers to", () => {
+		const other = overloadedKey("KESTR2");
+
+		expect(standsIn([stands], [other, key], AT)).toMatchObject({
+			since: Date.parse(stands.at),
+		});
+		expect(standsIn([stands], [other], AT)).toEqual({ needed: false });
+	});
+
+	it("keeps when it first stood where a later day says it stands again", () => {
+		const first = { ...stands, at: "2026-12-15T22:00:00Z" };
+		const again = { ...stands, since: first.at };
+
+		expect(standsIn([first, again], key, AT)).toMatchObject({
+			since: Date.parse(first.at),
+			said: Date.parse(again.at),
+		});
+		expect(
+			standsIn([again], key, AT),
+			"the first day's file let go",
+		).toMatchObject({
+			since: Date.parse(first.at),
+			said: Date.parse(again.at),
+		});
+	});
+
+	it("counts a need being put that no later line answers as put", () => {
+		const putting: StrainLine = {
+			at: "2026-12-16T12:00:01Z",
+			strain: key,
+			moved: "putting",
+			need: "KESTRL/abc.123456",
+		};
+		const none: StrainLine = {
+			at: "2026-12-16T12:00:02Z",
+			strain: key,
+			moved: "unneeded",
+			need: "KESTRL/abc.123456",
+			why: "no node answered",
+		};
+
+		expect(
+			standsIn([stands, putting], key, AT + 60_000),
+			"its outcome never kept",
+		).toMatchObject({ needed: true, tried: 0 });
+		expect(
+			standsIn([stands, putting, none], key, AT + 60_000),
+			"answered with none",
+		).toMatchObject({ needed: false, tried: 1 });
+	});
+
+	it("counts what held a need back as no try, and says why while it is the newest", () => {
+		const held: StrainLine = {
+			at: "2026-12-16T12:00:01Z",
+			strain: key,
+			moved: "unneeded",
+			why: "a stop of the person's stands",
+			held: true,
+		};
+
+		expect(standsIn([stands, held, held, held], key, AT + 60_000)).toEqual({
+			since: Date.parse(stands.at),
+			said: Date.parse(stands.at),
+			tried: 0,
+			needed: false,
+			held: "a stop of the person's stands",
+		});
+		expect(
+			standsIn([held, stands], key, AT + 60_000).held,
+			"a later line of another kind",
+		).toBeUndefined();
 	});
 
 	it("counts the tries since it stood that put no need", () => {
@@ -198,22 +379,42 @@ describe("the record a strain's moves are kept in", () => {
 			why: "no node answered",
 		};
 
-		expect(standsIn([unneeded, stands, unneeded, unneeded], key, AT)).toEqual({
-			since: Date.parse(stands.at),
-			tried: 2,
-			neededToday: false,
-		});
+		const lines = [unneeded, stands, unneeded, unneeded];
+
+		expect(standsIn(lines, key, AT + 60_000)).toMatchObject({ tried: 2 });
+		expect(
+			standsIn(lines, key, AT + 25 * 3_600_000).tried,
+			"a day on, the tries are the new day's",
+		).toBe(0);
 	});
 
-	it("counts a need put the day before as none of today's", () => {
-		const yesterday: StrainLine = {
-			at: "2026-12-15T23:50:00Z",
+	it("counts a need for the day after it was put, whatever the calendar says", () => {
+		const late: StrainLine = {
+			at: "2026-12-15T23:58:00Z",
 			strain: key,
 			moved: "needed",
 			need: "KESTRL/abc.123456",
 			took: "OSPREY",
 		};
+		const midnight = Date.UTC(2026, 11, 16, 0, 3, 0);
 
-		expect(standsIn([yesterday], key, AT)).toEqual({ neededToday: false });
+		expect(
+			standsIn([late], key, midnight),
+			"five minutes on, past midnight",
+		).toEqual({ needed: true });
+		expect(
+			standsIn([late], key, midnight + 24 * 3_600_000),
+			"a day and five minutes on",
+		).toEqual({ needed: false });
+	});
+
+	it("lets go of a day's file once its day ended before the time asked", async () => {
+		await keepStrain(dir, AT, stands);
+		const dayEnd = Date.UTC(2026, 11, 17);
+
+		forgetStrains(dir, dayEnd - 1);
+		expect(existsSync(strainFile(dir, AT)), "its day not yet over").toBe(true);
+		forgetStrains(dir, dayEnd);
+		expect(existsSync(strainFile(dir, AT)), "its day over").toBe(false);
 	});
 });

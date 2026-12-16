@@ -53,6 +53,11 @@ const LONGEST_ID = 64;
 /** What a holder is named as where its taker knows none. */
 const UNKNOWN = "unknown";
 
+/** The address of a need's asker, which its id opens with. */
+export function needAsker(id: string): string {
+	return id.slice(0, Math.max(0, id.indexOf("/")));
+}
+
 /** A need as its message carries it to the cell it was found for. */
 export interface NeedPut {
 	/** The need's id, the same wherever it goes on to. */
@@ -204,13 +209,16 @@ export function holderNamed(written: string): HolderNamed {
  * shared words and not by its name, and how to send it on.
  */
 export function needAsks(put: NeedPut, id: string): string {
+	// An asker that passed itself over turned nothing away: it only says
+	// the need is to go past it, and is not named as having said no.
+	const turned = put.passed.filter((one) => one !== needAsker(put.id));
 	const found =
 		put.by.length > 0
 			? `found for you by ${put.by.join(", ")} alone`
 			: "sent to you as the cell said to hold it";
 	const before =
-		put.passed.length > 0
-			? ` ${put.passed.join(", ")} already said it is none of theirs.`
+		turned.length > 0
+			? ` ${turned.join(", ")} already said it is none of theirs.`
 			: "";
 	return `[${id}] reached you as a need about ${put.about.join(" ")}, ${found}, not by your name.${before} If no part of it is your work, don't answer it in its asker's place: send mesh_send with re set to its id and notMine naming the cell that holds it, or ${UNKNOWN}, and it goes on from there, to that cell, the next that works on it or a cell of its own.`;
 }
