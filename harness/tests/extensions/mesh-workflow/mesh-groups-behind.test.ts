@@ -119,6 +119,21 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 		);
 	});
 
+	// The command is no program they hold in hand as a launcher is,
+	// so the line says what asked in the command's own name.
+	it("names the sprout command where the node proved it asked", async () => {
+		const { last } = await listed(
+			[],
+			kept({
+				asked: { by: "person", at: AT, words: HASH, surface: "command" },
+			}),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes. The node of this machine says they asked this session's start, by the mycelium sprout command.${WORTH}`,
+		);
+	});
+
 	// The word of the session that asked its start, which goes one
 	// start and no further (sprout-hands-on.test.ts).
 	it("says a person is by one start alone, where only its starter's word says so", async () => {
