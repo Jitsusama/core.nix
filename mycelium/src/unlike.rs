@@ -51,6 +51,14 @@ const LOCK_EVERY: Duration = Duration::from_millis(1);
 /// The longest name of a session kept as the last one refused.
 const BY_MOST: usize = 64;
 
+/// The longest name a kind is counted by, the most kinds a machine is
+/// heard to count in a day, the most words one is about and the
+/// longest of those.
+const NAME_MOST: usize = 64;
+const KINDS_MOST: usize = 64;
+const ABOUT_MOST: usize = 8;
+const WORD_MOST: usize = 32;
+
 /// The seconds of a day.
 const DAY: i64 = 86_400;
 
@@ -316,6 +324,83 @@ pub fn read(state: &Path, now: i64) -> Unlike {
     match kept {
         Some(kept) => kept.rolled_to(now),
         None => Unlike::none_on(day_of(now).unwrap_or_default()),
+    }
+}
+
+/// What this machine counted as of now ([`read`]), for its record,
+/// where `taken`, the file its taken builds are kept in, lies in
+/// mycelium's own folder: a machine that counts says so each time it
+/// is measured, with nothing in the day where it refused nothing.
+/// None where that folder doesn't stand or has no name, as of a
+/// machine measured from nowhere, which counts nothing either
+/// ([`count_in`]).
+#[must_use]
+pub fn kept_beside(taken: &Path) -> Option<Box<Unlike>> {
+    let state = taken.parent().filter(|state| state.file_name().is_some())?;
+    let now = jiff::Timestamp::now().as_second();
+    state.is_dir().then(|| Box::new(read(state, now)))
+}
+
+/// Whether `name` is a name a kind is counted by ([`Kind::name`]): a
+/// need is keyed by it, so one of another shape is no name.
+fn names_a_kind(name: &str) -> bool {
+    let fits =
+        |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || b":._-".contains(&byte);
+    !name.is_empty() && name.len() <= NAME_MOST && name.bytes().all(fits)
+}
+
+/// Whether `kinds`, as another machine said them, are in the shape a
+/// machine of this build says: [`KINDS_MOST`] at the most, each under
+/// a kind's name, about [`ABOUT_MOST`] plain words at the most, and
+/// refused last a session whose name would be kept here.
+fn fit(kinds: &BTreeMap<String, Counted>) -> bool {
+    let plain = |word: &String| {
+        !word.is_empty()
+            && word.len() <= WORD_MOST
+            && word.bytes().all(|byte| byte.is_ascii_lowercase())
+    };
+    kinds.len() <= KINDS_MOST
+        && kinds.iter().all(|(name, counted)| {
+            names_a_kind(name)
+                && counted.about.len() <= ABOUT_MOST
+                && counted.about.iter().all(plain)
+                && counted
+                    .by
+                    .as_deref()
+                    .is_none_or(|by| kept_by(Some(by)).is_some())
+        })
+}
+
+/// What another node said its machine counted, or none where the word
+/// is in no shape known here, a name no kind is counted by or more
+/// kinds than any build counts among them: so a newer node's word
+/// costs its record only this, never the whole machine, and nothing
+/// another machine chose freely is kept as a name. A key this build
+/// doesn't know is passed over.
+pub(crate) fn heard<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<Option<Box<Unlike>>, D::Error> {
+    let said = crate::heard::misread::word("unlike", said)?;
+    let heard = crate::heard::misread::mapped::<Box<Unlike>>("unlike", said);
+    // A day as a count says one, `2026-12-16`: its shape alone.
+    let day = |day: &str| {
+        let fits = |(at, byte): (usize, u8)| match at {
+            4 | 7 => byte == b'-',
+            _ => byte.is_ascii_digit(),
+        };
+        day.len() == 10 && day.bytes().enumerate().all(fits)
+    };
+    let known = |unlike: &Unlike| {
+        day(&unlike.day)
+            && fit(&unlike.kinds)
+            && (unlike.before.as_ref()).is_none_or(|before| day(&before.day) && fit(&before.kinds))
+    };
+    match heard {
+        Some(unlike) if !known(&unlike) => {
+            crate::heard::misread::note("unlike");
+            Ok(None)
+        }
+        heard => Ok(heard),
     }
 }
 

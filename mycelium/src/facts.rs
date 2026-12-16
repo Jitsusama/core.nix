@@ -619,6 +619,16 @@ pub struct Machine {
         deserialize_with = "booted::heard"
     )]
     pub booted: Option<Booted>,
+    /// What it refused sessions because they run on a worker machine,
+    /// the UTC day and the day before ([`crate::unlike`]). None from
+    /// a machine measured to stand in or too old to say, and where
+    /// the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::unlike::heard"
+    )]
+    pub unlike: Option<Box<crate::unlike::Unlike>>,
     /// The commit its system was built from and since when, as the
     /// system's own files say them ([`BuiltFrom`]). None where they
     /// name no commit, from a node too old to say, and where the
@@ -1291,6 +1301,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         // Only a node says it, of the file it is told of.
         here_mark: None,
         booted: Booted::read(&sources.procs),
+        // As with how busy it is: one measured to stand in says none.
+        unlike: crate::unlike::kept_beside(&sources.taken).filter(|_| sources.busy),
         built_from: BuiltFrom::read(&sources.system),
         starts_under: BuiltFrom::starts_under(&sources.system.harness),
         // Only a measure for a realm says it, of that realm's node.
