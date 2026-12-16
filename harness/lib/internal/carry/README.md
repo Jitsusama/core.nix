@@ -42,7 +42,9 @@ the session and whoever ordered its carry are told,
 another harness than its machine has in place, and
 `left-unseen.ts` for whether
 a session may have left with its node not seeing it go, by one look
-at every quest's handover and at what is staged), arriving
+at every quest's handover and at what is staged, and
+`left.ts` for whether each session this machine holds left it by a
+carry, which whoever would stop the machine asks), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,

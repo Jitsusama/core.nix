@@ -2439,7 +2439,8 @@ Provider {
             return;
         }
         const drawn = TalkAnswers.drawnAt(told.asks, told.raised);
-        const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value });
+        const fields = Object.assign(TalkAnswers.naming(drawn), { value: choice.value },
+            bidShown(choice));
         const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
             look?.besides === true ? { beside: String(look.title ?? "") } : {});
         agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
@@ -2509,12 +2510,13 @@ Provider {
         // is out too, so Joel still reads what he chose and what else there
         // was, though none can be pressed (lookChoices).
         const offered = lookOffers(one);
-        const followed = LookForm.secondForm(one) && offered.some(choice => choice.follows !== "")
-            ? offered.map(choice => ({ label: choice.label,
+        const worded = offered.map(choice => provider.bidWorded(choice));
+        const followed = LookForm.secondForm(one) && worded.some(choice => choice.follows !== "")
+            ? worded.map(choice => ({ label: choice.label,
                 value: choice.follows || waitingSaid("followsUnsaid", {}) }))
             : [];
         const choices = followed.length > 0 ? []
-            : [fact("choices", offered.map(choice => choice.label).join(" \u00b7 "))];
+            : [fact("choices", worded.map(choice => choice.label).join(" \u00b7 "))];
         // A choice held back is named as left out, with why, rather than
         // gone without a word (docs/design.md, a figure shown or named as
         // left out), each cause counted apart so each says only what's true
@@ -2600,9 +2602,27 @@ Provider {
     }
 
     // Those Joel can press: none while an answer given is out (Looks.js's
-    // awaiting).
+    // awaiting). Each is as its row says it, one that bids in the
+    // launcher's own words (bidWorded).
     function lookChoices(one, now) {
-        return Looks.awaiting(one, lookAnswers) ? [] : lookOffers(one);
+        return Looks.awaiting(one, lookAnswers) ? []
+            : lookOffers(one).map(choice => bidWorded(choice));
+    }
+
+    // A choice as its row says it: one whose pick bids of a post in his name on a change,
+    // in the launcher's words alone, the change at its side (ForYouAsks.js's bidWorded).
+    function bidWorded(choice) {
+        return ForYouAsks.bidWorded(choice, Object.assign({}, Words.of("on:waiting").said ?? {}, {
+            bidPost: Words.name("on:waiting:bidPost"),
+            bidDecline: Words.name("on:waiting:bidDecline")
+        }));
+    }
+
+    // What an answer of `choice` says with its value: the bid its row showed him, where it
+    // bids, which the agents daemon holds his pick to (wants/bid.rs's picked).
+    function bidShown(choice) {
+        const bid = ForYouAsks.bidOf(choice);
+        return bid === null || bid === false ? {} : { bid: bid };
     }
 
     // A look's row: its title, who asks in its note, its kind's mark, and
@@ -2673,7 +2693,8 @@ Provider {
             glyph: Words.glyph("verb:on:look:answer"),
             hue: "action"
         // Its Cell comes after Open, never among the choices a pick rests on.
-        }, answering(choice), followsOf(choice)))).concat(provider.withLookCell(one, [thing(
+        }, choice.side ? { side: choice.side } : {}, answering(choice),
+            followsOf(choice)))).concat(provider.withLookCell(one, [thing(
             Object.assign({
             key: `verb:on:look:open:${one.id}`,
             verb: Words.verb(opens),
@@ -3875,7 +3896,7 @@ Provider {
                     title: madeFrom.title,
                     body: put,
                     facts: (put === "" ? [fact("asked", asked)] : []).concat(
-                        answers.choices.map(one => ({
+                        answers.choices.map(one => provider.bidWorded(one)).map(one => ({
                             label: Words.name(
                                 `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                             value: one.description ? `${one.label} \u00b7 ${one.description}`
@@ -3910,12 +3931,17 @@ Provider {
     // unheardRow's), under `key`, that row's: `of` gives the `title` of who asks,
     // `body()`, the ask as the choice's drawer says it where the choice describes
     // nothing, and `answer(fields, label)`, which answers it.
-    function answerChoice(one, at, key, of) {
+    //
+    // One whose pick bids of a post in his name is named and described in the launcher's
+    // words alone, the change at its side (bidWorded), and its answer says the bid it
+    // showed (bidShown).
+    function answerChoice(asked, at, key, of) {
         const said = Words.of("on:waiting").said ?? {};
+        const one = bidWorded(asked);
         return thing(Object.assign(waitingVerb("answer"), {
             key: `verb:on:waiting:answer:${at}:${key}`,
             name: one.label,
-            side: one.recommended ? said.recommended ?? "" : "",
+            side: one.side || (one.recommended ? said.recommended ?? "" : ""),
             copies: one.label,
             stays: true,
             // Stepping into what a session asks was the asking, so one
@@ -3934,7 +3960,7 @@ Provider {
                 facts: [fact("answers", of.title)].concat(one.recommended
                     ? [fact("recommended", said.recommended ?? "")] : [])
             }),
-            run: () => of.answer({ value: one.value }, one.label)
+            run: () => of.answer(Object.assign({ value: one.value }, bidShown(asked)), one.label)
         }));
     }
 
@@ -4029,7 +4055,7 @@ Provider {
                 title: title,
                 body: whole,
                 facts: (whole === "" ? [fact("asked", asked)] : []).concat(
-                    (answers?.choices ?? []).map(one => ({
+                    (answers?.choices ?? []).map(one => provider.bidWorded(one)).map(one => ({
                         label: Words.name(
                             `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                         value: one.description ? `${one.label} \u00b7 ${one.description}`

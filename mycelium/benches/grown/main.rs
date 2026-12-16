@@ -44,6 +44,7 @@ mod crossed;
 mod day;
 mod hearing;
 mod home;
+mod passing;
 mod spread;
 mod views;
 mod workers;
@@ -116,6 +117,12 @@ struct Asked {
     /// and every word between two workers crosses that node.
     #[arg(long, default_value_t = 0, requires = "a_machine")]
     beside: usize,
+    /// With `--a-machine`, how many cells come each minute for each
+    /// thousand held, each on a worker and gone a minute later, as
+    /// sessions start and end. With none no cell comes or goes while
+    /// a realm is held.
+    #[arg(long, default_value_t = 0.0, requires = "a_machine")]
+    passing: f64,
     /// Have every cell on the person's machine keep a feed of sessions
     /// beside its watch, as a conversation a host holds does. With
     /// none each keeps its watch alone, as a session by itself does.
@@ -318,6 +325,10 @@ fn held(
     let others = person
         .others
         .map(|spread| spread.sampled_until(Arc::clone(&done)));
+    let passing = person
+        .others
+        .filter(|_| asked.passing > 0.0)
+        .map(|spread| passing::until(spread.sockets(), cells, asked.passing, Arc::clone(&done)));
     let crossing = person.others.map(|spread| spread.crossed(mycelium));
     let hold = Duration::from_secs(asked.hold);
     let played = day::played(realm, day, hold, start, &hearing);
@@ -350,6 +361,9 @@ fn held(
                 .join()
                 .map_err(|_| "the workers' sampling panicked")?,
         );
+    }
+    if let Some(passing) = passing {
+        measures.extend(passing.join().map_err(|_| "the passing cells panicked")??);
     }
     measures.extend(viewing.join().map_err(|_| "the views panicked")?);
     drop(hearing);

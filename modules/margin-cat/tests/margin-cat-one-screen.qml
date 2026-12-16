@@ -631,6 +631,26 @@ QtObject {
             expect(`moved to the one ${said}, the slide done, it's out of sight and dropped`,
                 [Math.abs(off(slides - 20)) > at.height, off(slides)], [true, null]);
         }
+        // Two workspaces down by two presses, the second before the first
+        // slide was done: what rode off was dropped where the slide had it,
+        // and the ledge put back on the glass to ride off again. niri's
+        // spring is linear, so the two slides add; and moved back instead,
+        // it rides home with its workspace.
+        const first = Stacked.moves(from, null, world({ way: 1 }));
+        const mid = Stacked.leftBy(first, 100, at);
+        const on = Object.assign({}, at, { before: Stacked.ranBefore([], first, 100) });
+        const [again, back] = [1, -1].map(way => Stacked.moves(from, null, world({ way })));
+        const far = t => Stacked.leftBy(again, t, on);
+        const home = t => Stacked.leftBy(back, t, on);
+        expect("moved again mid-slide, what rode off goes on from where the slide had it",
+            [far(0) === mid, far(0) < 0, far(40) < Stacked.leftBy(first, 140, at),
+                -far(slides - 20) > 2 * at.height, far(slides),
+                Stacked.backHome(on.before, again)],
+            [true, true, true, true, null, false]);
+        expect("moved back mid-slide, it rides home with its workspace and stands where it stood",
+            [home(0) === mid, home(120) > mid, Math.abs(home(slides - 20)) < 2, home(slides),
+                Stacked.backHome(on.before, back)],
+            [true, true, true, null, true]);
     }
 
     // Carried off the screen's side, then moved to the workspace below, it's
