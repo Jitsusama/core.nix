@@ -2203,7 +2203,7 @@ pub(crate) mod tests {
     /// takes the one it had away), and the last presence it said,
     /// whole, ended at `ended` and asking what `still` adds.
     fn skiff_ended(ended: &str, still: &Value) -> Value {
-        let mut presence = json!({"addresses": ["SKIFF"], "ended": ended});
+        let mut presence = json!({"addresses": ["SKIFF"], "ended": ended, "endChosen": true});
         for (part, said) in still.as_object().into_iter().flatten() {
             presence[part] = said.clone();
         }
@@ -2253,6 +2253,13 @@ pub(crate) mod tests {
         closed["standing"] = json!("closed");
         let mut running = skiff_asking();
         running["key"] = json!("session:b");
+        // An end nobody chose, as a session beginning again says one.
+        let mut unchosen = skiff_ended(after, &none);
+        unchosen["presence"]["endChosen"] = Value::Null;
+        // Its own session heard no more, and another's chosen end.
+        let unheard = json!({"key": "session:a", "standing": "closed", "presence": null});
+        let mut another = skiff_ended(after, &none);
+        another["key"] = json!("session:b");
         let stands = Some((json!("question"), json!(true), 0));
         assert_eq!(
             (
@@ -2265,19 +2272,24 @@ pub(crate) mod tests {
                     &[skiff_ended("2026-12-15T11:59:00.000Z", &none)]
                 ),
                 skiff_after(&skiff_asking(), &[skiff_ended(after, &none), running]),
+                skiff_after(&skiff_asking(), &[unchosen]),
+                skiff_after(&skiff_asking(), &[unheard, another]),
             ),
             (
                 None,
                 None,
                 stands.clone(),
                 stands.clone(),
-                stands,
+                stands.clone(),
                 Some((json!("question"), Value::Null, 0)),
+                stands.clone(),
+                stands,
             ),
             "what is served of an ask once its session is listed ended, as (kind, unheard, \
              how many beside), by a last word: naming it no more, the same of a closed \
              record, naming it still, naming it held for a wake, said before it was \
-             asked, and with a session running under the address that says it"
+             asked, with a session running under the address that says it, saying no \
+             end was chosen, and the word of another session than asked it"
         );
     }
 
@@ -2299,15 +2311,30 @@ pub(crate) mod tests {
         let both = skiff_after(&asking, &[]);
         let last = json!({"wants": question, "wanting": [question]});
         let ended = skiff_ended("2026-12-15T12:00:03.000Z", &last);
+        // A look with choices is the harness's to resolve: no last
+        // word names one, so none is taken back for being unnamed.
+        let look = json!({"kind": "look", "said": "The page", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "keep", "label": "Keep It"}]}});
+        let looking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, look]}});
+        let emptied = skiff_ended("2026-12-15T12:00:03.000Z", &json!({}));
         assert_eq!(
-            (both, skiff_after(&asking, &[ended])),
+            (
+                both,
+                skiff_after(&asking, &[ended]),
+                skiff_after(&looking, &[emptied])
+            ),
             (
                 Some((json!("approval"), Value::Null, 1)),
-                Some((json!("question"), json!(true), 0))
+                Some((json!("question"), json!(true), 0)),
+                Some((json!("look"), json!(true), 0))
             ),
             "what is served of a session asking his yes and a question, as (kind, \
              unheard, how many beside), while it runs and once its last word names the \
-             question alone"
+             question alone; and of one asking his yes and a look with choices, once \
+             its last word names nothing"
         );
     }
 
