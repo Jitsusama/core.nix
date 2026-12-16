@@ -1766,7 +1766,7 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
             desktop.step_in()
             desktop.down_to(budget)
             desktop.step_in()
-            desktop.launcher_until(lambda shown: shown["rows"][-1:] == ["Cells"])
+            desktop.launcher_until(partial(lists, "Cells"))
             desktop.down_to("Cells")
             desktop.launcher_until(partial(side_says, says))
             desktop.shoot(f"launcher-budgets-cells-{says}")
@@ -1779,6 +1779,7 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
             desktop.launcher_until(partial(pages, cell))
             desktop.close_launcher()
     finally:
+        desktop.close_launcher()
         unorchestrated(desktop)
         desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
 
@@ -1813,8 +1814,8 @@ def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
         # Its page is named as the node names the session, so it's known by where it stands.
         *under, _ = desktop.launcher_until(partial(lists, "Standing"))["held"]
         assert under == ["agents", "Cells"], under
-        desktop.close_launcher()
     finally:
+        desktop.close_launcher()
         desktop.as_account("rm -rf ~/src/alpha ~/my-tree")
 
 

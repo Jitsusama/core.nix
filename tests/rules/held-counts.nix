@@ -453,7 +453,7 @@
 # serve, spend-watch's budget with the agents daemon's list of the cells
 # that draw on it, and git's tree with the node's record of a session's
 # folder, which a stand-in for either end would not show: VM tests'
-# lines rose by 82, and what is held by as many, to 49782.
+# lines rose by 83, and what is held by as many, to 49783.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -474,7 +474,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49782;
+    vm-test-lines = 49783;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
