@@ -351,10 +351,12 @@ raised "$(printf '%s\n' "${long}: b.sh 1, main has 0" "${long}: src/deep 1, main
 trees
 now_put "${suppressed}" "a.rs 3" "b.rs 1"
 was_put "${suppressed}" "a.rs 2" "b.rs 1"
-raised "rise a.rs 2 3" "a suppression count above what it was is said as a rise, with both counts"
+raised "rise a.rs 2 3 ${suppressed}: a.rs 3, main has 2" \
+  "a suppression count above what it was is said as a rise, both counts, then the gate's words"
 trees
 now_put "${suppressed}" "new.rs 1"
-raised "rise new.rs 0 1" "a list that wasn't there was empty, so its every line is a rise from 0"
+raised "rise new.rs 0 1 ${suppressed}: new.rs 1, main has 0" \
+  "a list that wasn't there was empty, so its every line is a rise from 0"
 trees
 now_put "${long}" a.sh
 mkdir -p "${was}/${long}"
@@ -363,7 +365,8 @@ trees
 now_put "${long}" a.sh
 now_put "${suppressed}" "a.rs 2"
 was_put "${suppressed}" "a.rs 1"
-raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "rise a.rs 1 2")" \
+risen="rise a.rs 1 2 ${suppressed}: a.rs 2, main has 1"
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "${risen}")" \
   "both lists are read, the long one first"
 # The words the crate is letting go, counted by the file: their sum
 # may not rise, so a head that moves some from one file to another
@@ -430,7 +433,7 @@ now_put "${long}" a.sh
 now_put "${suppressed}" "a.rs 2"
 was_put "${suppressed}" "a.rs 1"
 now_put "${old_words}" "src/a.rs 1"
-raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "rise a.rs 1 2" \
+raised "$(printf '%s\n' "${long}: a.sh 1, main has 0" "${risen}" \
   "${old_words}: 1 in all, main has 0" "${old_words}: src/a.rs 1, main has 0")" \
   "the three lists are read, the old words last, and a list that wasn't there was empty"
 trees
@@ -452,17 +455,83 @@ trees
 now_put "${long}" "a.sh"
 was_put "${long}" " a.sh " "# b.sh"
 raised "" "a line that was listed with spaces about it was listed"
-for wrongly in "" "${work}/no-such-folder"; do
-  code=0
-  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised ${wrongly:+"${wrongly}"} 2>&1) ||
-    code=$?
-  if [[ ${code} != 64 || ${said} != *"--name-raised FOLDER"* ]]; then
-    echo "FAIL --name-raised with no folder to compare with is refused as asked wrongly:" \
-      "it exits ${code}, saying: ${said}" >&2
-    failed=1
-  fi
+for asked in --name-raised --against; do
+  for wrongly in "" "${work}/no-such-folder"; do
+    code=0
+    said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" "${asked}" \
+      ${wrongly:+"${wrongly}"} 2>&1) || code=$?
+    if [[ ${code} != 64 || ${said} != *"${asked} FOLDER"* ]]; then
+      echo "FAIL ${asked} with no folder to compare with is refused as asked wrongly:" \
+        "it exits ${code}, saying: ${said}" >&2
+      failed=1
+    fi
+  done
 done
 code=0
+
+# The plain run held to main's tree: what --name-raised names is what
+# the gate refuses a head for, so a writer meets it here, before a push,
+# in the gate's words. Each tree below passes the plain run by itself,
+# so main's tree alone is what tells.
+against() {
+  local meant=$1 words=$2 why=$3 said code=0
+  said=$(cd "${dir}" && GIT_DIR="${git_dir}" "${shell}" "${counts}" --against "${was}" 2>&1) ||
+    code=$?
+  local did=passes
+  ((code == 0)) || did=fails
+  if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
+    echo "FAIL ${why}: it ${did}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+shrinks="counts.sh: this tree raises a list that only shrinks, above main's"
+mend="fix the code the line names rather than listing it."
+trees
+lines a.sh 801
+now_put "${long}" a.sh
+was_put "${long}" a.sh
+against passes "" "a tree whose lists stand as main's passes, held to main's"
+trees
+lines a.sh 801
+lines b.sh 801
+now_put "${long}" a.sh b.sh
+was_put "${long}" a.sh
+expect passes "" "a long file listed passes the plain run, which reads nothing of main's"
+against fails "$(printf '%s\n' "${long}: b.sh 1, main has 0" "${shrinks}: ${mend}")" \
+  "a line main's long list lacks is refused in the gate's words, though the tree lists it"
+trees
+mkdir "${dir}/tests"
+now_put "${old_words}" "src/a.rs 3"
+was_put "${old_words}" "src/a.rs 2"
+against fails "$(printf '%s\n' "${old_words}: 3 in all, main has 2" \
+  "${old_words}: src/a.rs 3, main has 2" "${shrinks}: ${mend}")" \
+  "old words whose sum is above main's are refused, with each line that rose"
+# A suppression's count above main's: refused where the tree's reader
+# is main's own, as the gate refuses it, and where the tree brings no
+# reader; said and left to the gate where the tree brings another,
+# since the gate alone builds that reader to judge the rise.
+risen_ts() {
+  trees
+  now_put a.ts "// @ts-ignore" "// @ts-ignore"
+  now_put "${suppressed}" "a.ts 2"
+  was_put "${suppressed}" "a.ts 1"
+}
+said_risen="${suppressed}: a.ts 2, main has 1"
+risen_ts
+now_put nix/counts.sh "# The reader."
+was_put nix/counts.sh "# The reader."
+expect passes "" "a count the tree's own list allows passes the plain run"
+against fails "$(printf '%s\n' "${said_risen}" "${shrinks}, with main's own reader: ${mend}")" \
+  "a count above main's is refused where the tree's reader is main's own"
+risen_ts
+against fails "$(printf '%s\n' "${said_risen}" "${shrinks}, with main's own reader: ${mend}")" \
+  "and where the tree brings no reader"
+risen_ts
+now_put nix/counts.sh "# A sharper reader."
+was_put nix/counts.sh "# The reader."
+left="counts.sh: this tree raises a count above main's"
+against passes "$(printf '%s\n' "${said_risen}" "${left}")" \
+  "a count above main's is said and left to the gate where the tree brings another reader"
 
 tree
 put a.ts "// @ts-ignore"

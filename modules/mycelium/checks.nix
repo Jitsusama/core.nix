@@ -385,6 +385,24 @@ let
   );
   tellingStart = toString telling.systemd.user.services.tells-paid-machines.Service.ExecStart;
   tellingUnneeded = toString telling.systemd.user.services.tells-unneeded-machines.Service.ExecStart;
+  # The same machine asking two providers, whose programs its unit asks
+  # each hour which machines they rent, and the words that unit starts
+  # with.
+  asking = linux (
+    both
+    // {
+      tellsPaid = [
+        "peer.kelp01"
+        "quest.reef"
+      ];
+      tellsPaidAs = "FLEET";
+      providers = [
+        "/bin/cell"
+        "/bin/tank"
+      ];
+    }
+  );
+  askingUnlisted = toString asking.systemd.user.services.tells-unlisted-machines.Service.ExecStart;
   # A machine whose cells may sense the main branch of a repository it
   # names.
   refsReading = linux (
@@ -1053,6 +1071,18 @@ onLinux {
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
         bash ${./tests/tells-unneeded.sh} ${lib.head (lib.splitString " " tellingUnneeded)}
+        touch "$out"
+      '';
+
+  # Each provider's program is handed to one read, what it found is
+  # printed, and a machine two hours on no list is sent as a finding to
+  # each group once, and again only once it left that list and came back
+  # (tells/unlisted.sh). The script the unit runs is held to each case in
+  # tests/tells-unlisted.sh, with a stand-in mycelium.
+  mycelium-tells-unlisted-reads-then-tells =
+    pkgs.runCommandLocal "mycelium-tells-unlisted-reads-then-tells" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        bash ${./tests/tells-unlisted.sh} ${lib.head (lib.splitString " " askingUnlisted)}
         touch "$out"
       '';
 
@@ -1775,6 +1805,58 @@ onLinux {
         && !((linux named).systemd.user.services ? tells-paid-machines)
         && refused (linux named)
         && refused (mac (both // named))
+      );
+
+  # A machine that asks providers asks each, five minutes before each
+  # hour and only on its charger, which machines it rents, and tells the
+  # groups it names of one on no list, in the agents' slice; it asks with
+  # no group named too, since what it finds is kept for the balance to
+  # say, and one that asks no provider, or is in no realm, has no such
+  # unit or timer.
+  mycelium-asks-its-providers-what-they-rent =
+    holds "mycelium-asks-its-providers-what-they-rent"
+      "A machine that asks providers doesn't ask each of them, five minutes before each hour, on its charger alone and in the agents' slice, which machines it rents, doesn't hand its unit the realm, the sender, each group and, after `--`, each program, doesn't ask where it names no group, or one that asks no provider or is in no realm has a unit or a timer that asks."
+      (
+        let
+          unit = asking.systemd.user.services.tells-unlisted-machines;
+          timer = asking.systemd.user.timers.tells-unlisted-machines;
+          words = lib.splitString " " askingUnlisted;
+          ungrouped = linux (both // { providers = [ "/bin/cell" ]; });
+          unrealmed = linux { providers = [ "/bin/cell" ]; };
+        in
+        lib.hasSuffix "/bin/mycelium-tells-unlisted" (lib.head words)
+        && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 1)
+        &&
+          lib.drop 2 words == [
+            "home"
+            "FLEET"
+            "peer.kelp01"
+            "quest.reef"
+            "--"
+            "/bin/cell"
+            "/bin/tank"
+          ]
+        && unit.Unit.ConditionACPower
+        && unit.Service.Type == "oneshot"
+        && unit.Service.Slice == "agents.slice"
+        && unit.Service.TimeoutStartSec == "2min"
+        && timer.Timer.OnCalendar == "*:55"
+        && !(timer.Timer ? Persistent)
+        && timer.Install.WantedBy == [ "timers.target" ]
+        &&
+          lib.drop 2 (
+            lib.splitString " " (
+              toString ungrouped.systemd.user.services.tells-unlisted-machines.Service.ExecStart
+            )
+          ) == [
+            "home"
+            "BALANCE"
+            "--"
+            "/bin/cell"
+          ]
+        && !(telling.systemd.user.services ? tells-unlisted-machines)
+        && !(telling.systemd.user.timers ? tells-unlisted-machines)
+        && !(unrealmed.systemd.user.services ? tells-unlisted-machines)
       );
 
   # The pack loop's option went with the loop. A machine still naming
@@ -18082,6 +18164,38 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Bidding"
+        # A linked end telling an arrangement its machine's node keeps,
+        # what the person arranged with an author for a repository of
+        # a host, under which that author's requests for their review
+        # are answered in their name, for this machine's node to keep
+        # beside its own. It goes as a bidding does and is taken from
+        # the same machines: an end its node keeps tells each made at
+        # its node, an ended one as any, once as it stands, to an end
+        # whose hello says `arrangements` that it tells its carries
+        # with or that it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/arrangements.rs); one that hears it reads none of
+        # it and gives it to its node only where a bidding would be
+        # given (`takes_a_say` of src/link/asks/biddings.rs,
+        # `take_arrangement` of src/link/asks/arrangements.rs), none
+        # longer than 49152 bytes (`LONGEST` there), 64 waiting at the
+        # most. The node reads it as an arrangement and refuses another
+        # person's, one more than 300 s ahead, and one that finds as
+        # many kept as it keeps with none ended (`arranged_asked` of
+        # src/node/arrangements/heard.rs, `arranged` of
+        # src/node/arrangements/kept.rs), and keeps it with the machine
+        # that told it only where it takes the place of the one held.
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for an author and a repository it
+        # names, the person's standing word on whether reviews post in
+        # their name, or end the one kept, where that word is newer
+        # than the one kept. It crosses no link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs), and a
+        # body that can't be read is let go, said once a link
+        # (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Arrangement"
         "share Shares"
         "share Holds"
         "share Want"

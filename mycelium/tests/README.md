@@ -531,6 +531,11 @@ reader.
   process told no hold whose worker socket
   is not asked told on its error output that its hold was not read;
   and a hold of its own account's that ended still told how it ended
+- `send_asked.rs`: `mycelium send` asking a stand-in node once: a
+  session's line in the bytes it always was, the barest and one that
+  says each thing a send may; one that names no sayer asking no node
+  and ending as a line typed wrongly does; and a program's line,
+  naming no sender, with its label as the one key more
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `shown.rs`: `mycelium shown` asking the node, by a word of its
@@ -837,6 +842,16 @@ reader.
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`
+- `unlisted.rs`: `balance --provider PROGRAM` asking a provider's
+  program once which machines it rents and laying them against the
+  book on its disk and what its node lists: a machine the program
+  lists and the book lacks said as running on no list, one the book
+  holds as running and the program lacks as not running, what was
+  found kept and said after by the realm's balance and by the hour's
+  line, which it stands in for where no reading says the hour, with
+  the program asked no more; a machine two hours on no list printed
+  as a finding; and a program that fails ending the read in its
+  words, with what was kept before left as it was
 - `unpacked.rs`: a line naming the pack loop, which left mycelium,
   by `mycelium pack` or a node's `--cordon`, ending at the parser
 - `unread.rs`: a command's failure said to a pipe nobody reads any more

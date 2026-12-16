@@ -1001,6 +1001,37 @@ stands; and a row with no quests may be one whose quests went
 unread, which `read` shows as no claims. A run that stood down
 leaves the last file, whose `at` says its age, and a file that
 can't be written is said in the run's journal.
+A sweep tells whoever listed a tree what it took as it ends, and a
+host's sweep tells them through the load that started it, which pi
+refuses once that conversation reloads or closes. A run of minutes
+can outlive its load: on 16 December a host reloaded a minute before
+a session's sweep ended, and the 35 trees and 7 deleted branches it
+had taken were told to nobody, for good, its line saying
+`unforgotten`. So a tell that throws keeps what the run took in a
+file of its own under `sweep-untold/` beside the log
+(`sweep-untold.ts`), its line saying `waitsFor`. Every sweep that
+comes to run, in any pi on the machine, says what waits there
+before it begins, one that then rests included: each sweep's takes
+by themselves, the oldest first, each file removed once said, with
+a line of `retold`. One stood down before it runs, for a call or
+for the sweeper outside the hosts, says nothing, and a retell that
+throws counts what still waits as `unretold`. A runner with a
+journal has both said there too, and `unkept` where the takes
+couldn't be kept.
+Holders so hear of a take late, from a sweep in another
+conversation, and twice where two pis tell at one moment, which
+costs a quest nothing: it forgets a tree it no longer lists, keeps
+one cut again at that path and journals a ref once. Told is a tell
+that returned, as before. What this leaves: a pi that quits while
+its sweep runs, or a run that fails after it took trees, knows no
+takes to keep; a pi with no holder loaded says them to nobody; and
+a holder that fails after it heard, or can't write a quest, says so
+in its journal and is not told again. The machine rests 90 minutes
+after a sweep, so the takes may wait on a sweep that rests, which
+says them all the same. The claims go through the same handle: a
+sweep whose first ask of them throws fails with nothing taken, and
+its second, before the idle phase, lets none of the holders' let-go
+trees go.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal

@@ -53,10 +53,20 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
+	closeSync,
+	existsSync,
+	fstatSync,
+	openSync,
+	readFileSync,
+	readSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import type { Counted, LeftOut } from "./counts-shared.ts";
+import { RUNS_COUNT, runsCounted } from "./runs-counted.ts";
+import {
+	machineNames,
 	machinesListed,
 	type RefusedThere,
 	refusedThere,
@@ -89,6 +99,24 @@ export interface PairRow {
 	stopped: number;
 	failed: number;
 	open: number;
+}
+
+/** A pair's row before any run of it is counted. */
+export function noRuns(from: string, on: string, through: string): PairRow {
+	return {
+		from,
+		on,
+		through,
+		began: 0,
+		acts: 0,
+		ok: 0,
+		letGo: 0,
+		fenced: 0,
+		exited: 0,
+		stopped: 0,
+		failed: 0,
+		open: 0,
+	};
 }
 
 /** A day's runs by pair, and why those that didn't run didn't. */
@@ -170,20 +198,7 @@ export function runsByPair(
 		const on = named(String(said.on));
 		const through = wentThrough(run, said);
 		const key = `${from}\n${on}\n${through}`;
-		const row = rows.get(key) ?? {
-			from,
-			on,
-			through,
-			began: 0,
-			acts: 0,
-			ok: 0,
-			letGo: 0,
-			fenced: 0,
-			exited: 0,
-			stopped: 0,
-			failed: 0,
-			open: 0,
-		};
+		const row = rows.get(key) ?? noRuns(from, on, through);
 		rows.set(key, row);
 		row.began++;
 		row.open++;
@@ -486,43 +501,102 @@ export function recordSince(
 }
 
 /**
- * The section for the UTC day that ended last before `now`, read from
+ * The realm this account's node settled its record for, as the node
+ * keeps it beside the record, or undefined where it says none.
+ */
+function nodesRealm(): string | undefined {
+	try {
+		const said = readFileSync(join(dirname(recordPath()), "realm"), "utf8");
+		return said.trim() || undefined;
+	} catch {
+		// No node has settled a realm here, or its word can't be read.
+		return undefined;
+	}
+}
+
+/** A day's runs, read once for the measure and for its counts. */
+export interface RunsOfDay {
+	/** The measure's own section, each reason as its node wrote it. */
+	readonly section: string;
+	/** The count a run from another machine may read, or why there is none. */
+	readonly counted: Counted | LeftOut;
+	/** The machines this machine's node lists, none where it listed none. */
+	readonly machines: ReadonlySet<string> | undefined;
+}
+
+/**
+ * The runs of the UTC day that ended last before `now`, read from
  * this machine: the lines of its record of runs through `read`, its
  * node's log through `log`, its node's list of machines through
  * `listed`. A record that can't be read is said in the section, with
- * why, so the measure writes the rest of its day.
+ * why, so the measure writes the rest of its day. The count is
+ * offered only where `realm` says the record is the work realm's,
+ * and never where the record wasn't read.
  */
-export function runsSection(
+export function runsOfDay(
 	now: number,
 	read: (since: number) => Iterable<string> | undefined = (since) =>
 		recordSince(recordPath(), since),
 	log: (since: number, until: number) => string | undefined = nodesLog,
 	listed: () => string | undefined = machinesListed,
-): string {
+	realm: () => string | undefined = nodesRealm,
+): RunsOfDay {
 	const until = Math.floor(now / DAY_MS) * DAY_MS;
 	const since = until - DAY_MS;
 	const day = new Date(since).toISOString().slice(0, 10);
 	const title = `## Runs Across Machines, ${day}\n\n`;
+	const printed = listed();
+	const machines = machineNames(printed);
+	const unread = (said: string): RunsOfDay => ({
+		section: `${title}${said}\n`,
+		counted: {
+			name: RUNS_COUNT,
+			leftOut: "this machine's record of runs wasn't read",
+		},
+		machines,
+	});
 	let tally: Omit<RunsReport, "refused">;
 	try {
 		const lines = read(since);
 		if (lines === undefined) {
-			return `${title}This machine keeps no record of runs: no mycelium node has run one here.\n`;
+			return unread(
+				"This machine keeps no record of runs: no mycelium node has run one here.",
+			);
 		}
 		tally = runsByPair(lines, since, until);
 	} catch (failure) {
 		const why = failure instanceof Error ? failure.message : String(failure);
-		return `${title}This machine's record of runs couldn't be read, so no run of the day is counted: ${why}\n`;
+		return unread(
+			`This machine's record of runs couldn't be read, so no run of the day is counted: ${why}`,
+		);
 	}
 	const said = log(since, until);
-	return formatRuns(
-		{
-			...tally,
-			refused: said === undefined ? undefined : refusedByReason(said),
-			there: refusedThere(listed(), day, named),
-		},
-		day,
-	);
+	const report: RunsReport = {
+		...tally,
+		refused: said === undefined ? undefined : refusedByReason(said),
+		there: refusedThere(printed, day, named),
+	};
+	return {
+		section: formatRuns(report, day),
+		counted:
+			realm() === "work"
+				? runsCounted(report, day, machines)
+				: {
+						name: RUNS_COUNT,
+						leftOut: "this machine's record of runs is not the work realm's",
+					},
+		machines,
+	};
+}
+
+/** The measure's section alone, as {@link runsOfDay} reads it. */
+export function runsSection(
+	now: number,
+	read?: (since: number) => Iterable<string> | undefined,
+	log?: (since: number, until: number) => string | undefined,
+	listed?: () => string | undefined,
+): string {
+	return runsOfDay(now, read, log, listed).section;
 }
 
 if (import.meta.main) {

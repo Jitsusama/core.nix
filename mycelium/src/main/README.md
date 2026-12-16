@@ -10,6 +10,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
   placed, run or started.
+- `balancing.rs`: what `mycelium balance` takes and prints, the
+  realm's balance now, each minute or over the hours kept, and, asked
+  of its providers' programs, what they rent against the node's book.
 - `glimpsing.rs`: what `mycelium node --glimpse` takes, the daemons
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
@@ -33,6 +36,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
+- `sending.rs`: what `mycelium send` takes: who says the line, a
+  session by its name or a program that is no session by its label,
+  and what the node is asked to send for either.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
