@@ -106,6 +106,8 @@
     xdg.configFile."quickshell/surfaces/MarginCatChases.js".source = ./MarginCatChases.js;
     xdg.configFile."quickshell/surfaces/MarginCatFollows.js".source = ./MarginCatFollows.js;
     xdg.configFile."quickshell/surfaces/MarginCatGames.js".source = ./MarginCatGames.js;
+    xdg.configFile."quickshell/surfaces/MarginCatHops.js".source = ./MarginCatHops.js;
+    xdg.configFile."quickshell/surfaces/MarginCatLeaps.js".source = ./MarginCatLeaps.js;
     xdg.configFile."quickshell/surfaces/MarginCatLedges.js".source = ./MarginCatLedges.js;
     xdg.configFile."quickshell/surfaces/MarginCatLetters.js".source = ./MarginCatLetters.js;
     xdg.configFile."quickshell/surfaces/MarginCatMail.js".source = ./MarginCatMail.js;

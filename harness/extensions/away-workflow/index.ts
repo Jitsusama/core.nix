@@ -36,8 +36,8 @@
  * What needs the absent person reaches them through a desktop
  * notification (`reach.ts`): the first call held in an absence, and a
  * run that rests `Blocked:`. A run that rests `Waiting:`, on a peer, a
- * job or a time, reaches nobody and takes back a `Blocked:` before it,
- * since it says nothing needs them. The session carries on with the
+ * job, a merge or a machine, reaches nobody and takes back a
+ * `Blocked:` before it, since it says nothing needs them. The session carries on with the
  * rest. A notice is taken back once it no longer applies (`notices.ts`).
  *
  * A person who never said they were leaving is covered too

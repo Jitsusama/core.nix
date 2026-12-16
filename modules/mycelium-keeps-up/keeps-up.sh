@@ -57,7 +57,8 @@
 # the settings, its line on standard input; what that answers is kept
 # with the commit's words, and a telling that fails is said and fails
 # nothing. An ask given up after a switch began is told again, once,
-# where its telling failed and the node has been read since.
+# where its telling failed and the node has been read since and
+# answers.
 #
 # An ask that went through started the node again, and one that
 # failed having said it was switching may have, twice; what is told
@@ -298,26 +299,26 @@ waits() {
 # says there alone that none was sent. How the last telling ended is
 # kept for whoever would tell again: nothing, where there is nobody
 # to tell.
-told=0
+tell_ended=0
 tell() {
   local answer=${state}/logs/$1.${3:+$3.}tell.log how
-  told=0
+  tell_ended=0
   [ "${#tells[@]}" -gt 0 ] || return 0
   # Killed where it doesn't end when told to: it asks the node, and
   # one told of a node that hangs would else hang with it.
   timeout -k "${killed_on}" "${look_within}" "${tells[@]}" <<<"$2" >"${answer}" 2>&1 ||
-    told=$?
+    tell_ended=$?
   # One stopped at its limit ends by timeout's two, as the node it
   # asked hanging has it end, and may have sent its message before it
   # was stopped: said as a likeness, as of a read, and not as sent
   # nowhere.
-  case "${told}" in
+  case "${tell_ended}" in
   0) return 0 ;;
   124 | 137)
-    how="the telling, as one stopped at its ${look_within} s does, ended ${told}, so it may be"
-    how+=" told nowhere but here"
+    how="the telling, as one stopped at its ${look_within} s does, ended ${tell_ended}, so it"
+    how+=" may be told nowhere but here"
     ;;
-  *) how="the telling ended ${told}, so it is told nowhere but here" ;;
+  *) how="the telling ended ${tell_ended}, so it is told nowhere but here" ;;
   esac
   say "${how}; its answer is in ${answer}"
 }
@@ -427,10 +428,14 @@ idle() {
 # only just started it, and one that still doesn't is told: through
 # that node, which is all this has, so the record's line is what says
 # it where the telling can't. What answers is whatever node holds the
-# socket: nothing here reads which build it is.
+# socket: nothing here reads which build it is. What the last read
+# found is kept for whoever would tell through that node after it:
+# nothing, where no command reads it.
+answered=""
 answers() {
   local at ended=0 made=0 row said yes=true
   local words=${state}/logs/$1.read.log
+  answered=""
   [ "${#reads[@]}" -gt 0 ] || return 0
   while :; do
     ended=0
@@ -446,6 +451,7 @@ answers() {
     sleep "${answers_every}"
   done
   [ "${ended}" -eq 0 ] || yes=false
+  answered=${yes}
   stamp at "${EPOCHSECONDS}"
   printf -v row '{"step":"read","after":"%s","at":"%s","sha":"%s",' "$3" "${at}" "$1"
   printf -v row '%s"answers":%s,"rc":%s,"reads":%s}' "${row}" "${yes}" "${ended}" "${made}"
@@ -498,7 +504,7 @@ switched() {
 ask() {
   local at bad=0 began=false begun counted=0 ending="" gap heard how last="" most put=0 rc=0 row
   local said
-  local since target=$1 unsent why words
+  local since target=$1 twice unsent why words
   local until=$((EPOCHSECONDS + waits_for))
   subject=${target}
   [ "${refused:-}" != "${target}" ] || bad=${asks}
@@ -629,7 +635,7 @@ ask() {
   said+=", the last of them: ${last:-none}"
   say "${said}"
   tell "${target}" "${said}"
-  unsent=${told}
+  unsent=${tell_ended}
   # Read last, with the giving up kept and told: the read may take
   # minutes, and a look stopped in it would else have given the commit
   # up and told nobody, which no later look would mend.
@@ -637,11 +643,22 @@ ask() {
   # But that telling went through a node the failed switch had just
   # started again, which may not have answered yet, and the read has
   # since waited for it: so one that didn't end well is made once
-  # more, where a switch began and a command reads the node. No look
-  # after this one tells it.
-  if [ "${unsent}" -ne 0 ] && [ "${began}" = true ] && [ "${#reads[@]}" -gt 0 ]; then
-    say "the node has been read since that telling ended ${unsent}, so it is told once more"
-    tell "${target}" "${said}"
+  # more where that read found the node answering, which it does only
+  # where a switch began and a command reads the node. Through a node
+  # the read found silent it would only fail again, a minute on. One
+  # stopped at its limit may have been sent, so it may be told twice,
+  # which is better than not at all. The second answer is kept under
+  # its own name, since the look has just said where the first is. No
+  # look after this one tells it.
+  if [ "${unsent}" -ne 0 ] && [ "${answered}" = true ]; then
+    case "${unsent}" in
+    124 | 137) twice=", and may so be told twice" ;;
+    *) twice="" ;;
+    esac
+    say "the node answers since that telling ended ${unsent}, so it is told once more${twice}"
+    tell "${target}" "${said}" again
+    [ "${tell_ended}" -ne 0 ] ||
+      say "that second telling ended well; its answer is in ${state}/logs/${target}.again.tell.log"
   fi
   exit 0
 }
