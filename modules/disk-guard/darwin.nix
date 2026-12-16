@@ -53,10 +53,16 @@ in
         };
         # A build that dies leaves its folder, which Nix clears at no later
         # start or collection; a build user owns its files, so only this
-        # guard can take it.
+        # guard can take it. Nix's settings are nix-darwin's to read only
+        # where it manages Nix; an installer's Nix builds where Nix does
+        # unless told.
         nix-builds = lib.mkDefault {
           kind = "nix-builds";
-          path = config.nix.settings.build-dir or "/nix/var/nix/builds";
+          path =
+            if config.nix.enable then
+              config.nix.settings.build-dir or "/nix/var/nix/builds"
+            else
+              "/nix/var/nix/builds";
         };
         # /tmp and /var/tmp are links into /private.
         tmp = lib.mkDefault {

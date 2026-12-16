@@ -3902,6 +3902,11 @@ parts live; it does not name every file.
   A folder is named by the process that made it, and a Mac hands a
   number out again within the day, so one stays only while the process
   of that number is one of Nix's and began before the folder did.
+  Where an installer manages Nix, nix-darwin's settings aren't that
+  Nix's, so the folder is taken as Nix's default: a machine that moved
+  it names a `nix-builds` source of its own. A build folder the journal
+  says stayed since a process works in it is one the number called dead
+  and the look before the taking caught.
   macOS keeps no stall averages, so room is the kernel's own word on
   memory: a listing that can wait needs 35% free, as `memory_pressure`
   prints it, at the normal level; dedupe waits out a warning; critical
