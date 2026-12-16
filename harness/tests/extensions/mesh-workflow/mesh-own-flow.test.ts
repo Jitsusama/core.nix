@@ -10,6 +10,7 @@ import {
 	OWN_FLOW_ASK,
 } from "../../../lib/internal/session/own-flow-ask.ts";
 import {
+	cellIn,
 	fromElsewhere,
 	onQuest,
 	peer,
@@ -33,12 +34,24 @@ describe("what the mesh holds of a session's flow", () => {
 
 	it("names the cells live on its quest, above it and under it, and no other", async () => {
 		onQuest();
-		peer("session-u", ["UNDER1"], ["#quest/5gv2ah/7m6jkg/under1"]);
-		peer("session-a", ["5GV2AH"], ["#quest/5gv2ah"]);
-		peer("session-o", ["OTHER1"], ["#quest/other1", "#repo/tern"]);
+		cellIn("session-u", "UNDER1", ["#quest/5gv2ah/7m6jkg/under1"]);
+		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+		cellIn("session-o", "OTHER1", ["#quest/other1", "#repo/tern"]);
 		const { emit } = await startSession();
 
 		expect(askOwnFlow({ emit }, session)?.web).toEqual(["5GV2AH", "UNDER1"]);
+	});
+
+	it("names no cell that only joined its quest's group to hear, nor one parked or paused", async () => {
+		onQuest();
+		cellIn("session-l", "LISTEN", ["#quest/5gv2ah/7m6jkg", "#quest/other1"], {
+			joined: ["#quest/5gv2ah/7m6jkg"],
+		});
+		cellIn("session-p", "PARKED", ["#quest/5gv2ah"], { state: "parked" });
+		cellIn("session-z", "PAUSED", ["#quest/5gv2ah"], { state: "paused" });
+		const { emit } = await startSession();
+
+		expect(askOwnFlow({ emit }, session)?.web).toEqual([]);
 	});
 
 	it("names the asker its record gives, where that cell is live", async () => {
@@ -51,7 +64,7 @@ describe("what the mesh holds of a session's flow", () => {
 
 	it("names no cell that has ended", async () => {
 		onQuest();
-		peer("session-a", ["5GV2AH"], ["#quest/5gv2ah"], true);
+		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"], { gone: true });
 		const { emit } = await startSession();
 
 		expect(askOwnFlow({ emit }, session)?.web).toEqual([]);

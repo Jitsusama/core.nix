@@ -156,6 +156,20 @@ describe("a session ending its own conversation", () => {
 		});
 	});
 
+	it("names no host a pi of its own's owner carries, so its end closes no other conversation", () => {
+		const carrying = {
+			addresses: ["HOSTED"],
+			session: "hosted-session",
+			owner: { ...owner, host: "work-background", session: "another-session" },
+		};
+
+		expect(selfEndTarget("hosted-session", "HOSTED", [carrying])).toEqual({
+			address: "HOSTED",
+			session: "hosted-session",
+			owner,
+		});
+	});
+
 	it("is refused where its presence names no process, or doesn't read", () => {
 		const refused = (present: Parameters<typeof selfEndTarget>[2]) => {
 			const target = selfEndTarget("hosted-session", "HOSTED", present);

@@ -25,6 +25,7 @@ import {
 	starving,
 	stretchNow,
 	stretchOf,
+	thereToRead,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 
@@ -120,9 +121,56 @@ describe("starving", () => {
 });
 
 describe("the cells live on a session's mission", () => {
+	// A peer whose work puts it in these groups, having joined none.
 	const peer = (address: string, ...groups: string[]) => ({
 		addresses: [address],
 		groups,
+		joined: [] as string[],
+	});
+
+	it("takes no cell that only joined its quest's group to hear as kin", () => {
+		const listener = {
+			...peer("LISTEN", "#quest/tern/harbor/skiff", "#quest/osprey"),
+			joined: ["#quest/tern/harbor/skiff"],
+		};
+		// One that joined its own quest's group before it loaded the quest.
+		const twin = {
+			...peer("TWIN01", "#quest/tern/harbor/skiff"),
+			joined: ["#quest/tern/harbor/skiff"],
+			quest: "QEST-20261215-SKIFF",
+		};
+		// An older presence says no joined groups, so no group is its work's.
+		const older = { addresses: ["OLDER1"], groups: ["#quest/tern/harbor"] };
+
+		expect(
+			webOf({ questGroup: "#quest/tern/harbor/skiff" }, [
+				listener,
+				twin,
+				older,
+			]),
+		).toEqual(["TWIN01"]);
+	});
+
+	it("counts as there to read only a peer that is live, not itself, ended, parked or paused", () => {
+		const one = (session: string, over: object = {}) => ({ session, ...over });
+		const everyone = [
+			one("self"),
+			one("live"),
+			one("crashed"),
+			one("ended", { ended: "2026-12-16T00:00:00.000Z" }),
+			one("parked", { state: "parked" as const }),
+			one("paused", { state: "paused" as const }),
+		];
+
+		const live = (session: string) => session !== "crashed";
+		expect(
+			thereToRead(everyone, "self", live).map((peer) => peer.session),
+		).toEqual(["live"]);
+		// With no word of which are live, a presence with no end stands.
+		expect(thereToRead(everyone, "self").map((peer) => peer.session)).toEqual([
+			"live",
+			"crashed",
+		]);
 	});
 
 	it("names those on its quest, then above it nearest first, then under it, then its asker", () => {
@@ -340,6 +388,38 @@ describe("what a session's log says of its flow", () => {
 				),
 			]).told,
 		).toBe(0);
+	});
+
+	it.each(["mesh", "mesh-glances", "job-results"])(
+		"takes a custom message that brings work, as a %s one, as something from outside",
+		(customType) => {
+			expect(
+				flowInLog([
+					flow("2026-12-15T00:01:00.000Z"),
+					{
+						type: "custom_message",
+						customType,
+						timestamp: "2026-12-16T00:00:00.000Z",
+						content: "HARBOR asks: is item 4 yours?",
+					},
+					assistant("2026-12-16T00:01:00.000Z"),
+				]).told,
+			).toBe(0);
+		},
+	);
+
+	it("takes the harness's own custom message, as its strip's reminder, as nothing from outside", () => {
+		expect(
+			flowInLog([
+				flow("2026-12-15T00:01:00.000Z"),
+				{
+					type: "custom_message",
+					customType: "standing",
+					timestamp: "2026-12-16T00:00:00.000Z",
+					content: "The strip's Now line was said a while ago.",
+				},
+			]).told,
+		).toBe(1);
 	});
 
 	it("reads a message whose content is plain text", () => {

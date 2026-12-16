@@ -4,7 +4,7 @@
  * where it has no web, and only then its end.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -15,7 +15,11 @@ import {
 import type { Message } from "../../../lib/mesh/message.ts";
 import { flowFile } from "../../../lib/mesh/own-flow.ts";
 import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
-import { remainsKept } from "../../../lib/mesh/remains.ts";
+import {
+	REMAINS_GOOD_MS,
+	remainsKept,
+	rowLaid,
+} from "../../../lib/mesh/remains.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
 const ASKED_BY_CELL: OwnReading = {
@@ -42,7 +46,19 @@ interface Seen {
 	journal: string[];
 	closed: string[];
 	messages: Message[];
-	rowWaits: boolean;
+	/** Where the person's row stands, as the session's rows and log say. */
+	row: "waits" | "settled" | "gone";
+	stayed: number;
+	/** Whether its quest's Journey can be written. */
+	journals: boolean;
+}
+
+/** Every line the fallow record holds of `NOW`'s day, oldest first. */
+function record(): Record<string, unknown>[] {
+	return readFileSync(flowFile(dir, new Date(NOW).toISOString()), "utf8")
+		.trim()
+		.split("\n")
+		.map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
 /** A cell on a quest a cell asked for, with `over` laid on it. */
@@ -54,12 +70,14 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 		journal: [],
 		closed: [],
 		messages: [],
-		rowWaits: true,
+		row: "waits",
+		stayed: 0,
+		journals: true,
 	};
 	const own: OwnEnding = {
 		session: "skiff-session",
 		cell: "SKIFF1",
-		addresses: ["SKIFF1"],
+		aliases: (address) => [address],
 		quest: "QEST-20261215-SKIFF1",
 		reading: ASKED_BY_CELL,
 		open: { planUnchecked: 3, liveChildren: 0, changes: 1, waiting: 0 },
@@ -75,9 +93,10 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 			};
 		},
 		row: {
-			waits: () => seen.rowWaits,
+			state: () => seen.row,
 			lay: async (undelivered) => {
 				seen.rows.push(undelivered);
+				seen.row = "waits";
 				return { kept: true, said: "It is on their list." };
 			},
 			settle: () => {
@@ -85,10 +104,13 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 			},
 		},
 		journal: (line) => {
-			seen.journal.push(line);
-			return true;
+			if (seen.journals) seen.journal.push(line);
+			return seen.journals;
 		},
 		close: (by) => seen.closed.push(by),
+		stay: () => {
+			seen.stayed += 1;
+		},
 		...over,
 	};
 	return { own, seen };
@@ -142,12 +164,13 @@ describe("a cell with a web ending itself", () => {
 
 	it("ends once a cell of its web answered, keeping its end's line and a Journey line", async () => {
 		const { own, seen } = cell();
-		await ownEnd(own, {});
+		await ownEnd(own, { undone: ["Item 4 stands half written."] });
 		const id = remainsKept(dir, "skiff-session")?.id ?? "";
 		seen.messages.push(answered(id, "KESTRL"));
 
 		const said = await ownEnd(own, { undone: ["Item 4 stands half written."] });
 
+		expect(seen.put).toHaveLength(1);
 		expect(seen.closed).toEqual(["mesh_end from SKIFF1, of itself"]);
 		expect(said).toContain("closes once this turn ends");
 		expect(said).toContain(
@@ -178,12 +201,118 @@ describe("a cell with a web ending itself", () => {
 		expect(said).toMatch(/^Nothing ended: /u);
 		expect(remainsKept(dir, "skiff-session")).toBeUndefined();
 		expect(seen.closed).toEqual([]);
+		expect(seen.stayed).toBe(0);
+	});
+
+	it("takes no answer from a cell its remains were not put to", async () => {
+		const { own, seen } = cell();
+		await ownEnd(own, {});
+		const id = remainsKept(dir, "skiff-session")?.id ?? "";
+		// TERN22 is on its mission, and was not one of the three asked.
+		seen.messages.push(answered(id, "TERN22"), answered(id, "STRANGR"));
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(/^Nothing ended: no cell has answered/u);
+		expect(seen.closed).toEqual([]);
+	});
+
+	it("puts its remains anew where the call brings words those it put don't hold", async () => {
+		const { own, seen } = cell();
+		await ownEnd(own, { undone: ["Item 4 stands half written."] });
+		const id = remainsKept(dir, "skiff-session")?.id ?? "";
+		seen.messages.push(answered(id, "KESTRL"));
+
+		// It worked on after that answer, and now leaves something else.
+		const said = await ownEnd(own, { undone: ["Item 9 is not begun."] });
+
+		expect(said).toMatch(/^Nothing ended yet: /u);
+		expect(seen.put).toHaveLength(2);
+		expect(seen.put[1]?.text).toContain("Item 9 is not begun.");
+		expect(seen.closed).toEqual([]);
+	});
+
+	it("puts its remains anew once those it kept are a day old, whoever answered them", async () => {
+		const { own, seen } = cell();
+		await ownEnd(own, {});
+		const id = remainsKept(dir, "skiff-session")?.id ?? "";
+		seen.messages.push(answered(id, "KESTRL"));
+
+		const said = await ownEnd({ ...own, now: () => NOW + REMAINS_GOOD_MS }, {});
+
+		expect(said).toMatch(/^Nothing ended yet: /u);
+		expect(seen.put).toHaveLength(2);
+		expect(seen.closed).toEqual([]);
+	});
+
+	it("puts nothing where this machine can't keep that it did", async () => {
+		const { own, seen } = cell({ dir: "/dev/null/nowhere" });
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(/^Nothing ended: this machine can't keep/u);
+		expect(seen.put).toEqual([]);
+	});
+
+	it("goes to the network at once where none it was put to was there to read it", async () => {
+		const { own, seen } = cell({
+			put: async (to, text) => {
+				seen.put.push({ to, text });
+				return { id: "1797400000009-abcd1234", reached: [] };
+			},
+		});
+
+		await ownEnd(own, {});
+
+		expect(seen.put.map((one) => one.to)).toEqual([
+			["HARBOR", "KESTRL", "OSPREY"],
+			"need",
+		]);
+		expect(seen.closed).toHaveLength(1);
+	});
+
+	it("ends nothing where the line of its end can't be kept", async () => {
+		const { own, seen } = cell();
+		await ownEnd(own, {});
+		const id = remainsKept(dir, "skiff-session")?.id ?? "";
+		seen.messages.push(answered(id, "KESTRL"));
+		// A folder stands where the day's file would, so no line is kept.
+		mkdirSync(flowFile(dir, new Date(NOW).toISOString()));
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(
+			/^Nothing ended: the line of its end could not be kept/u,
+		);
+		expect(seen.closed).toEqual([]);
+		expect(seen.journal).toEqual([]);
+	});
+
+	it("takes back an end made earlier in the turn where it then says it carries on", async () => {
+		const { own, seen } = cell();
+		await ownEnd(own, {});
+		const id = remainsKept(dir, "skiff-session")?.id ?? "";
+		seen.messages.push(answered(id, "KESTRL"));
+		await ownEnd(own, {});
+
+		const said = await ownEnd(
+			{ ...own, now: () => NOW + 60_000 },
+			{
+				carryOn: true,
+			},
+		);
+
+		expect(said).toMatch(/^Nothing ended: /u);
+		expect(seen.stayed).toBe(1);
+		expect(record().map((line) => line.kind)).toEqual(["end", "carried-on"]);
+		expect(seen.journal.at(-1)).toContain("did not end after all");
 	});
 
 	it("puts them to the network as a need after two hours unanswered, then ends", async () => {
 		const { own, seen } = cell();
-		await ownEnd(own, {});
+		await ownEnd(own, { undone: ["Item 4 stands half written."] });
 
+		// The later call says nothing again: the need is the remains it put.
 		const said = await ownEnd(
 			{ ...own, now: () => NOW + 2 * 60 * 60_000 + 1 },
 			{},
@@ -193,6 +322,8 @@ describe("a cell with a web ending itself", () => {
 			["HARBOR", "KESTRL", "OSPREY"],
 			"need",
 		]);
+		expect(seen.put[1]?.text).toBe(seen.put[0]?.text);
+		expect(seen.put[1]?.text).toContain("Item 4 stands half written.");
 		expect(seen.closed).toHaveLength(1);
 		expect(said).toContain(
 			"put to HARBOR, KESTRL and OSPREY, and none answered in two hours",
@@ -318,7 +449,7 @@ describe("a cell on the person's own ask ending itself", () => {
 	it("goes on to its remains once they settled the row, and says they had their say", async () => {
 		const { own, seen } = cell(HIS);
 		await ownEnd(own, { undelivered: "The page is not live." });
-		seen.rowWaits = false;
+		seen.row = "settled";
 
 		await ownEnd(own, {});
 		const id = remainsKept(dir, "skiff-session")?.id ?? "";
@@ -328,10 +459,54 @@ describe("a cell on the person's own ask ending itself", () => {
 		expect(seen.rows).toHaveLength(1);
 		expect(seen.put).toHaveLength(1);
 		expect(seen.closed).toHaveLength(1);
-		const line = JSON.parse(
-			readFileSync(flowFile(dir, new Date(NOW).toISOString()), "utf8"),
+		expect(record()).toMatchObject([{ asker: "person", his_say: 1 }]);
+	});
+
+	it("takes a row that is gone with no word they settled it as no say, and lays it anew", async () => {
+		const { own, seen } = cell(HIS);
+		await ownEnd(own, { undelivered: "The page is not live." });
+		// The session settled it itself, or another on its quest did.
+		seen.row = "gone";
+
+		const asked = await ownEnd(own, {});
+		const laid = await ownEnd(own, { undelivered: "The page is not live." });
+
+		expect(asked).toMatch(/^Nothing ended: the row .* is gone/u);
+		expect(asked).toContain("`undelivered`");
+		expect(laid).toMatch(/^Nothing ended: the person has their say first/u);
+		expect(seen.rows).toHaveLength(2);
+		expect(seen.put).toEqual([]);
+		expect(seen.closed).toEqual([]);
+	});
+
+	it("holds to a row once laid, whatever cells have come live on its mission since", async () => {
+		// A record naming nobody is theirs only while no cell is live.
+		const nobody: Partial<OwnEnding> = {
+			reading: { ...ASKED_BY_CELL, asker: { by: "nobody" } },
+			web: [],
+		};
+		const { own, seen } = cell(nobody);
+		await ownEnd(own, { undelivered: "The page is not live." });
+		expect(rowLaid(dir, "skiff-session")).toBeDefined();
+
+		const said = await ownEnd({ ...own, web: ["HARBOR"] }, {});
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(seen.put).toEqual([]);
+	});
+
+	it("ends nothing where no cell took its remains and its Journey can't be written", async () => {
+		const { own, seen } = cell({ web: [] });
+		seen.journals = false;
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(
+			/^Nothing ended: its quest's Journey could not be written/u,
 		);
-		expect(line).toMatchObject({ asker: "person", his_say: 1 });
+		expect(seen.closed).toEqual([]);
+		// The record holds the end and that it was not made after all.
+		expect(record().map((line) => line.kind)).toEqual(["end", "carried-on"]);
 	});
 
 	it("takes the row back where it carries on", async () => {
@@ -347,7 +522,7 @@ describe("a cell on the person's own ask ending itself", () => {
 		const { own, seen } = cell({
 			...HIS,
 			row: {
-				waits: () => false,
+				state: () => "gone",
 				lay: async () => ({ kept: false, said: "no folder is kept here" }),
 				settle: () => {},
 			},

@@ -61,7 +61,11 @@ export function selfEndTarget(
 		};
 	}
 	if (!one.hosted) {
-		return { address, session: one.session, owner: one.owner };
+		// Named by its process alone, whatever host or conversation its
+		// owner's file may carry: only `hosted` says it is in a host, so
+		// its own end can never ask a host to close another conversation.
+		const { host: _host, session: _session, ...process } = one.owner;
+		return { address, session: one.session, owner: process };
 	}
 	return {
 		address,

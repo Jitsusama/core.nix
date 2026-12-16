@@ -40,7 +40,13 @@ import { groupNamed, homeOf } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
 import { heldOnce } from "../../../lib/mesh/liveness.ts";
 import { senderIdentity } from "../../../lib/mesh/message.ts";
-import { endingOf, type OwnEndParams, ownEnd } from "./end-self.ts";
+import {
+	carriedOn,
+	endingOf,
+	type OwnEnding,
+	type OwnEndParams,
+	ownEnd,
+} from "./end-self.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**
@@ -53,12 +59,21 @@ export type AfterTurn = (run: () => Promise<unknown>) => void;
 /** What mesh_end is given. */
 export type EndParams = { readonly peer: string } & OwnEndParams;
 
+/**
+ * What a session's own end needs of its pi context: its close, whether
+ * words wait to be read, and the entries of its branch.
+ */
+export type OwnContext = Ending & {
+	hasPendingMessages?(): boolean;
+	readonly sessionManager: { getBranch?(): readonly unknown[] };
+};
+
 export async function end(
 	at: Local,
 	params: EndParams,
 	signal?: AbortSignal,
 	afterTurn?: AfterTurn,
-	ctx?: Ending,
+	ctx?: OwnContext,
 ): Promise<Answer> {
 	const home = groupNamed(params.peer);
 	const address = home?.startsWith("@") ? home.slice(1) : params.peer.trim();
@@ -153,7 +168,7 @@ async function endSelf(
 	address: string,
 	params: OwnEndParams,
 	afterTurn: AfterTurn,
-	ctx: Ending | undefined,
+	ctx: OwnContext | undefined,
 ): Promise<Answer> {
 	const target = selfEndTarget(at.peer.session, address, at.presences.all());
 	if ("refused" in target) return answer(`Nothing ended: ${target.refused}.`);
@@ -163,13 +178,35 @@ async function endSelf(
 			"Nothing ended: this pi gave the call nothing to quit by, so its window or its holder ends it.",
 		);
 	}
+	// Filled once its record is read, which the close then writes to.
+	const ending: { own?: OwnEnding } = {};
+	const stays = (why: string) => {
+		if (ending.own) carriedOn(ending.own, why);
+	};
 	const close = (by: string) =>
 		afterTurn(async () => {
-			if (at.endProcess) return at.endProcess(target.owner, by);
-			if (plain && ctx) return endConversation(ctx, by);
-			return endByOwner(target.owner, by);
+			// Words that came while it was ending are read, not closed on:
+			// on 9 December two sessions the person had windows on quit by
+			// themselves and he could not tell which they were.
+			if (ctx?.hasPendingMessages?.()) {
+				return stays("words came to it before its turn was over");
+			}
+			try {
+				if (at.endProcess) return await at.endProcess(target.owner, by);
+				if (plain && ctx) return endConversation(ctx, by);
+				return await endByOwner(target.owner, by);
+			} catch (error) {
+				stays("its close failed");
+				throw error;
+			}
 		});
-	return answer(await ownEnd(await endingOf(at, close), params));
+	ending.own = await endingOf(at, {
+		close,
+		// A no-op in the close's place takes it back.
+		stay: () => afterTurn(async () => undefined),
+		log: () => ctx?.sessionManager.getBranch?.() ?? [],
+	});
+	return answer(await ownEnd(ending.own, params));
 }
 
 /** mesh_end's words and what it takes, as tools.ts registers them. */

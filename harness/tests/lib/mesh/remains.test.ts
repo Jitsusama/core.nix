@@ -13,20 +13,26 @@ import type { Message } from "../../../lib/mesh/message.ts";
 import { flowFile, keepFlow } from "../../../lib/mesh/own-flow.ts";
 import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
 import {
+	carriedOnLine,
 	dropRemains,
+	endedLately,
 	endLine,
 	hisSayFirst,
 	isRemainsSaid,
+	isUnansweredSaid,
 	keepRemains,
 	keepRowLaid,
-	MOST_PUT_TO,
 	type Remains,
+	type RemainsKept,
 	remainsKept,
 	remainsSaid,
+	remainsStand,
 	rowLaid,
+	settledInLog,
 	takenBy,
-	UNTAKEN_AFTER_MS,
+	unansweredSaid,
 } from "../../../lib/mesh/remains.ts";
+import { SETTLED_OPENS } from "../../../lib/mesh/waiting.ts";
 
 const REMAINS: Remains = {
 	cell: "SKIFF1",
@@ -42,6 +48,15 @@ const READING: OwnReading = {
 	landed: { reached: 0, mergedOnly: 0, unknown: 0 },
 	unanswered: [],
 	waits: 0,
+};
+
+/** Remains put to one cell at five, as a cell keeps that it put them. */
+const KEPT_AT_FIVE: RemainsKept = {
+	id: "1797400000000-abcd1234",
+	to: ["HARBOR"],
+	at: "2026-12-16T05:00:00.000Z",
+	by: "web",
+	said: "REMAINS OF A CELL ENDING UNFINISHED. SKIFF1 means to end.",
 };
 
 const made: string[] = [];
@@ -141,6 +156,7 @@ describe("what a cell keeps of having put its remains", () => {
 			to: ["HARBOR"],
 			at: "2026-12-16T05:00:00.000Z",
 			by: "web" as const,
+			said: "REMAINS OF A CELL ENDING UNFINISHED. SKIFF1 means to end.",
 		};
 
 		expect(remainsKept(dir, "the-session")).toBeUndefined();
@@ -171,24 +187,38 @@ describe("what a cell keeps of having put its remains", () => {
 		const dir = mkdtempSync(join(tmpdir(), "remains-"));
 		made.push(dir);
 		keepRemains(dir, "the-session", {
-			id: "",
+			id: "1797400000000-abcd1234",
 			to: [],
 			at: "not a time",
 			by: "web",
+			said: "",
 		});
 		expect(remainsKept(dir, "the-session")).toBeUndefined();
+	});
+
+	it("reads one kept with no id, to learn the folder keeps, as nothing put", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		const probe = { ...KEPT_AT_FIVE, id: "" };
+		expect(keepRemains(dir, "the-session", probe), "the folder keeps").toBe(
+			true,
+		);
+		expect(remainsKept(dir, "the-session")).toBeUndefined();
+	});
+
+	it("stands for an end for a day, and not from before it was kept", () => {
+		const put = Date.parse(KEPT_AT_FIVE.at);
+		const stands = [put, put + 86_399_999, put + 86_400_000, put - 1].map(
+			(now) => remainsStand(KEPT_AT_FIVE, now),
+		);
+		expect(stands).toEqual([true, true, false, false]);
 	});
 
 	it("names a session's file by nothing a path could be read from", () => {
 		const dir = mkdtempSync(join(tmpdir(), "remains-"));
 		made.push(dir);
 		expect(
-			keepRemains(dir, "../../etc/passwd", {
-				id: "1797400000000-abcd1234",
-				to: ["HARBOR"],
-				at: "2026-12-16T05:00:00.000Z",
-				by: "web",
-			}),
+			keepRemains(dir, "../../etc/passwd", KEPT_AT_FIVE),
 			"an id that names a path keeps nothing",
 		).toBe(false);
 	});
@@ -206,14 +236,9 @@ describe("who took a cell's remains up", () => {
 		pid: 1,
 		...over,
 	});
-	const KEPT = {
-		id: "1797400000000-abcd1234",
-		to: ["HARBOR", "KESTRL"],
-		at: "2026-12-16T05:00:00.000Z",
-		by: "web" as const,
-	};
+	const KEPT = { ...KEPT_AT_FIVE, to: ["HARBOR", "KESTRL"] };
 
-	it("is the first cell that answered them, by its address", () => {
+	it("is the first cell they were put to that answered them, by its address", () => {
 		expect(
 			takenBy(
 				[
@@ -222,27 +247,139 @@ describe("who took a cell's remains up", () => {
 					message({ from: "HARBOR", re: KEPT.id }),
 				],
 				KEPT,
-				["SKIFF1"],
 			),
 		).toBe("KESTRL");
 	});
 
-	it("is nobody where only the cell itself wrote under them, or a proposal", () => {
+	it("is nobody where the cell itself, a cell not asked or a proposal wrote under them", () => {
 		expect(
 			takenBy(
 				[
 					message({ from: "SKIFF1", re: KEPT.id }),
+					message({ from: "OSPREY", re: KEPT.id }),
 					message({ from: "HARBOR", re: KEPT.id, proposes: true }),
 				],
 				KEPT,
-				["SKIFF1"],
 			),
 		).toBeUndefined();
 	});
 
-	it("leaves two hours for an answer", () => {
-		expect(UNTAKEN_AFTER_MS).toBe(2 * 60 * 60_000);
-		expect(MOST_PUT_TO).toBe(3);
+	it("knows a cell asked by one address that answers signing with another", () => {
+		const aliases = (address: string) =>
+			address === "HARBR2" ? ["HARBR2", "HARBOR"] : [address];
+		expect(
+			takenBy([message({ from: "HARBR2", re: KEPT.id })], KEPT, aliases),
+		).toBe("HARBR2");
+	});
+});
+
+describe("whether the person settled their row", () => {
+	const ROW = "ends-unfinished-skiff1";
+	const told = (at: string, text: string, type = "custom_message") => ({
+		type,
+		customType: "mesh",
+		timestamp: at,
+		content: text,
+	});
+	const SETTLED = `${SETTLED_OPENS}${ROW} (A session means to stop). The person cleared it.`;
+	const SINCE = Date.parse("2026-12-16T05:00:00Z");
+
+	it("is read from the session being told so after the row was laid, by when", () => {
+		expect(
+			settledInLog(
+				[told("2026-12-16T05:30:00.000Z", SETTLED), { type: "message" }],
+				ROW,
+				SINCE,
+			),
+		).toBe(Date.parse("2026-12-16T05:30:00Z"));
+	});
+
+	it.each<[string, unknown]>([
+		[
+			"a telling from before it was laid",
+			told("2026-12-16T04:59:00.000Z", SETTLED),
+		],
+		[
+			"another row's settling",
+			told(
+				"2026-12-16T05:30:00.000Z",
+				`${SETTLED_OPENS}ends-unfinished-tern22 (x).`,
+			),
+		],
+		[
+			"the words in a message of its own",
+			told("2026-12-16T05:30:00.000Z", SETTLED, "message"),
+		],
+		[
+			"words that only quote the telling",
+			told("2026-12-16T05:30:00.000Z", `He said: ${SETTLED}`),
+		],
+	])("is not read from %s", (_what, entry) => {
+		expect(settledInLog([entry], ROW, SINCE)).toBeUndefined();
+	});
+});
+
+describe("what a session is told once its remains went unanswered", () => {
+	it("names who they were put to and when, and the one road on", () => {
+		const said = unansweredSaid({ ...KEPT_AT_FIVE, to: ["HARBOR", "KESTRL"] });
+
+		expect(isUnansweredSaid(said), "it opens as that telling").toBe(true);
+		expect(said).toContain("HARBOR, KESTRL at 05:00Z as [abcd1234]");
+		expect(said).toContain("mesh_end on its own address");
+		expect(said).toContain("run no search");
+		expect(
+			isUnansweredSaid("The remains this session put"),
+			"bare words are not",
+		).toBe(false);
+	});
+});
+
+describe("whether the record holds an end a session just made", () => {
+	const AT = Date.parse("2026-12-16T06:00:00Z");
+	const end = (session: string, at: number) =>
+		endLine({
+			session,
+			cell: "SKIFF1",
+			at,
+			quest: undefined,
+			reading: READING,
+			kept: undefined,
+			takenBy: undefined,
+			hisSay: false,
+		});
+
+	it("does for half an hour, for that session alone, until a line takes it back", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		keepFlow(dir, end("the-session", AT));
+
+		const lately = [
+			endedLately(dir, "the-session", AT + 60_000),
+			endedLately(dir, "the-session", AT + 30 * 60_000),
+			endedLately(dir, "another-session", AT + 60_000),
+			endedLately(join(dir, "nowhere"), "the-session", AT + 60_000),
+		];
+		keepFlow(
+			dir,
+			carriedOnLine("the-session", "SKIFF1", AT + 90_000, "it said so"),
+		);
+
+		expect(lately).toEqual([true, false, false, false]);
+		expect(endedLately(dir, "the-session", AT + 120_000), "taken back").toBe(
+			false,
+		);
+	});
+
+	it("reads an end made just before midnight from the day before", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		const late = Date.parse("2026-12-16T23:59:00Z");
+		keepFlow(dir, end("the-session", late));
+
+		expect(
+			endedLately(dir, "the-session", late + 5 * 60_000),
+			"across the day",
+		).toBe(true);
 	});
 });
 
@@ -254,12 +391,7 @@ describe("the line a cell's end is kept as", () => {
 			at: Date.parse("2026-12-16T06:00:00Z"),
 			quest: "QEST-20261215-SKIFF1",
 			reading: READING,
-			kept: {
-				id: "1797400000000-abcd1234",
-				to: ["HARBOR"],
-				at: "2026-12-16T05:00:00.000Z",
-				by: "web",
-			},
+			kept: KEPT_AT_FIVE,
 			takenBy: "HARBOR",
 			hisSay: false,
 		});

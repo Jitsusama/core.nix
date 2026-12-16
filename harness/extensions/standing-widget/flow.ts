@@ -19,15 +19,31 @@
  *
  * Each telling is a line of the machine's record, which a measure
  * reads, and none is said that the record doesn't hold.
+ *
+ * A session that put its remains to its web and heard nothing in two
+ * hours is told that too, once, the same way: nothing else would start
+ * the turn in which it puts them to the network (lib/mesh/remains.ts).
+ *
+ * Not knowing leans toward saying nothing: a session on no quest, one
+ * whose quest can't be read, and one whose pi began within the half
+ * hour, as a window the person has just reopened did, are told
+ * nothing.
  */
 
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
+import { isRecord } from "../../lib/internal/record.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import {
 	type FlowLine,
@@ -37,8 +53,18 @@ import {
 	keepFlow,
 	type OwnFlow,
 	ownFlowSaid,
+	stretchNow,
 } from "../../lib/mesh/own-flow.ts";
 import { ownRecordCounted, ownStretch } from "../../lib/mesh/own-record.ts";
+import {
+	isUnansweredSaid,
+	type RemainsKept,
+	remainsKept,
+	remainsStand,
+	UNTAKEN_AFTER_MS,
+	type UnansweredLine,
+	unansweredSaid,
+} from "../../lib/mesh/remains.ts";
 import { starterOf } from "../../lib/mesh/started-by.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
@@ -52,6 +78,12 @@ export const PACE_MS = 5 * 60_000;
 
 /** The shortest stretch a mission states, under which nothing is read. */
 const SHORTEST_STRETCH_MS = 60 * 60_000;
+
+/**
+ * How long after its pi began a session is told nothing: a session
+ * somebody has just reopened is about to be written to.
+ */
+export const START_GRACE_MS = 30 * 60_000;
 
 /** How a turn taken in the shared folder is named, before its pace's number. */
 const TURN = "turn-";
@@ -68,18 +100,34 @@ export interface FlowPlaces extends ReadingPlaces {
 	starter?(): Promise<string | undefined>;
 }
 
+/** When the turn kept as `file` was taken, or long ago where it says none. */
+function takenAt(file: string): number {
+	try {
+		const at = Number(readFileSync(file, "utf8").trim());
+		return Number.isFinite(at) ? at : 0;
+	} catch {
+		// No such turn.
+		return 0;
+	}
+}
+
 /**
- * Take this pace's turn to tell a session, in the folder `dir` every
- * session of the machine shares: whether it was free. A turn is a file
- * made only where none stands, so two sessions looking in one pace
- * never both take it; turns of earlier paces are cleared. No turn is
- * had where the folder can't be written, so nothing is told unpaced.
+ * Take a turn to tell a session, in the folder `dir` every session of
+ * the machine shares: whether one was free. A turn is a file named for
+ * its pace, made only where none stands, so two sessions looking in
+ * one pace never both take it, and it holds when it was taken, so a
+ * session in the next pace waits out the gap: a pace is the least
+ * time between two tellings, not a window of the clock. Turns older
+ * than the one before are cleared. No turn is had where the folder
+ * can't be written, so nothing is told unpaced.
  */
 export function takeTurn(dir: string, now: number): boolean {
-	const turn = `${TURN}${Math.floor(now / PACE_MS)}`;
+	const pace = Math.floor(now / PACE_MS);
+	const before = takenAt(join(dir, `${TURN}${pace - 1}`));
+	if (now - before < PACE_MS) return false;
 	try {
 		mkdirSync(dir, { recursive: true });
-		writeFileSync(join(dir, turn), "", { flag: "wx" });
+		writeFileSync(join(dir, `${TURN}${pace}`), `${now}\n`, { flag: "wx" });
 	} catch {
 		// Taken by another session this pace, or a folder that can't be
 		// written: either way this session tells nothing now.
@@ -87,12 +135,13 @@ export function takeTurn(dir: string, now: number): boolean {
 	}
 	try {
 		for (const name of readdirSync(dir)) {
-			if (name.startsWith(TURN) && name !== turn) {
+			const taken = Number(name.slice(TURN.length));
+			if (name.startsWith(TURN) && taken < pace - 1) {
 				rmSync(join(dir, name), { force: true });
 			}
 		}
 	} catch {
-		// Older turns left standing cost a few empty files and no telling.
+		// Older turns left standing cost a few small files and no telling.
 	}
 	return true;
 }
@@ -102,10 +151,54 @@ interface Bus {
 	emit(channel: string, data: unknown): void;
 }
 
-/** A flow reading to say, and the line it was kept as. */
+/** A reading to say, and the line it was kept as. */
 export interface FlowTold {
-	readonly line: FlowLine;
+	readonly line: FlowLine | UnansweredLine;
 	readonly said: string;
+}
+
+/** The text of a user's message entry, or none for any other entry. */
+function userText(entry: unknown): string | undefined {
+	if (!isRecord(entry) || entry.type !== "message") return undefined;
+	const message = entry.message;
+	if (!isRecord(message) || message.role !== "user") return undefined;
+	const content = message.content;
+	if (typeof content === "string") return content;
+	if (!Array.isArray(content)) return undefined;
+	return content
+		.map((part) =>
+			isRecord(part) && typeof part.text === "string" ? part.text : "",
+		)
+		.join("");
+}
+
+/**
+ * The remains `session` put to its web that have gone two hours with
+ * no answer and of which it has not yet been told, as its `entries`
+ * show; nothing where it kept none, they went to the network, or a day
+ * has passed.
+ */
+function unanswered(
+	dir: string,
+	session: string,
+	entries: readonly unknown[],
+	now: number,
+): RemainsKept | undefined {
+	const kept = remainsKept(dir, session);
+	if (kept === undefined || kept.by !== "web") return undefined;
+	const put = Date.parse(kept.at);
+	if (now - put < UNTAKEN_AFTER_MS || !remainsStand(kept, now)) {
+		return undefined;
+	}
+	const told = entries.some((entry) => {
+		const text = userText(entry);
+		const at =
+			isRecord(entry) && typeof entry.timestamp === "string"
+				? Date.parse(entry.timestamp)
+				: Number.NaN;
+		return text !== undefined && isUnansweredSaid(text) && at >= put;
+	});
+	return told ? undefined : kept;
 }
 
 /**
@@ -113,9 +206,12 @@ export interface FlowTold {
  * the `entries` of its branch and whether its strip says what it
  * waits on: nothing where it is not starving, where it is paused,
  * where the mesh names no address it signs with, where another
- * session of the machine has this pace's turn, or where the line
- * couldn't be kept. A rows file that is there and can't be read
- * counts as a row, so the session reads as held.
+ * session of the machine took a turn within the pace, or where the
+ * line couldn't be kept. A rows file that is there and can't be read
+ * counts as a row, so the session reads as held. Remains it put that
+ * went two hours unanswered are said first, whatever its stretch.
+ * What costs least is read first: its log, then its stretch, and only
+ * past that its whole record and the mesh.
  */
 export async function flowAtRest(
 	places: FlowPlaces,
@@ -137,8 +233,26 @@ export async function flowAtRest(
 		ownChanges: places.ownChanges,
 		waiting: places.waiting,
 	};
+	const left = unanswered(places.flow, at.session, at.entries, at.now);
+	if (left !== undefined) {
+		const mesh = askOwnFlow(bus, at.session, undefined);
+		if (mesh === undefined || mesh.paused) return undefined;
+		const line: UnansweredLine = {
+			kind: "unanswered",
+			session: at.session,
+			cell: mesh.cell,
+			at: new Date(at.now).toISOString(),
+			remains: left.id,
+		};
+		return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
+			? { line, said: unansweredSaid(left) }
+			: undefined;
+	}
 	const stretchMs = ownStretch(record, quest);
-	if (stretchMs === undefined || quietMs < stretchMs) return undefined;
+	const due = stretchNow({ stretchMs, told: log.told });
+	if (stretchMs === undefined || due === undefined || quietMs < due) {
+		return undefined;
+	}
 	const { asker, open } = ownRecordCounted(record, quest, {
 		unanswered: [],
 		waits: 0,
@@ -202,12 +316,14 @@ export function flowWatch(
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let looking = false;
+	let began = 0;
 	const stop = () => {
 		clearInterval(timer);
 		timer = undefined;
 	};
 	const look = async (ctx: ExtensionContext) => {
 		if (looking || !pi.events || !atRest(ctx)) return;
+		if (Date.now() - began < START_GRACE_MS) return;
 		looking = true;
 		try {
 			const starter = () => starterOf(workerSocket());
@@ -227,6 +343,7 @@ export function flowWatch(
 	pi.on("session_start", (_event, ctx) => {
 		stop();
 		if (!ctx.hasUI && !hosted()) return;
+		began = Date.now();
 		timer = setInterval(() => {
 			look(ctx).catch(() => {
 				// A context gone stale or a record that can't be read says

@@ -23,6 +23,12 @@
  *
  * The question's words are the cell's own beside counts of its record;
  * nothing a stranger wrote goes in.
+ *
+ * Nothing here is taken on the cell's own word alone. The person's say
+ * is read from what the session was told when their row settled, never
+ * from the row being gone, which a session's own hand also brings. An
+ * answer counts only from a cell the remains were put to. What was
+ * kept of an end the cell walked away from goes stale in a day.
  */
 
 import {
@@ -33,17 +39,30 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
 import type { Message } from "./message.ts";
 import type { OpenOnQuest } from "./open-on-quest.ts";
+import { flowFile } from "./own-flow.ts";
 import type { OwnReading } from "./own-reading.ts";
+import { SETTLED_OPENS } from "./waiting.ts";
 
 /** The most cells of its web a cell's remains are put to. */
 export const MOST_PUT_TO = 3;
 
 /** How long remains wait on an answer before they are read as untaken. */
 export const UNTAKEN_AFTER_MS = 2 * 60 * 60_000;
+
+/**
+ * How long what a cell kept of putting its remains stands for an end:
+ * a cell that put them and then worked on a day holds other remains,
+ * and an answer to the old ones says nothing of those.
+ */
+export const REMAINS_GOOD_MS = 24 * 60 * 60_000;
+
+/** How long after its end's line a session's carrying on is of that end. */
+export const ENDED_LATELY_MS = 30 * 60_000;
 
 /** How many of its own lines a cell's remains carry, and how long each. */
 const MOST_OWN_LINES = 5;
@@ -139,6 +158,9 @@ export function isRemainsSaid(text: string): boolean {
  * record holds nothing of the person's.
  */
 export function hisSayFirst(reading: OwnReading, web: number): boolean {
+	// No record says yet which landing reached a machine of theirs
+	// (own-record.ts counts every one as unknown), so until one does the
+	// person's ask always has their say first.
 	const { reached, mergedOnly, unknown } = reading.landed;
 	const all = reached + mergedOnly + unknown;
 	const delivered = all > 0 && reached === all;
@@ -157,6 +179,14 @@ export interface RemainsKept {
 	readonly at: string;
 	/** Whether its web was asked, or the network as a need. */
 	readonly by: "web" | "need";
+	/** The remains as they were put, which a later need says again. */
+	readonly said: string;
+}
+
+/** Whether what was `kept` still stands for an end at `now`. */
+export function remainsStand(kept: RemainsKept, now: number): boolean {
+	const age = now - Date.parse(kept.at);
+	return age >= 0 && age < REMAINS_GOOD_MS;
 }
 
 /** A session's id as a file is named by it: nothing a path is read from. */
@@ -210,7 +240,8 @@ export function remainsKept(
 		return undefined;
 	}
 	if (!isRecord(kept)) return undefined;
-	const { id, to, at, by } = kept;
+	const { id, to, at, by, said } = kept;
+	// One with no id was written only to learn the folder keeps.
 	if (typeof id !== "string" || id === "") return undefined;
 	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
 	if (by !== "web" && by !== "need") return undefined;
@@ -223,7 +254,44 @@ export function remainsKept(
 		),
 		at,
 		by,
+		said: typeof said === "string" ? said : "",
 	};
+}
+
+/** Why a session is told its remains went unanswered, as the header says it. */
+export const UNANSWERED_REASON =
+	"its remains had no answer. Nobody wrote it and it orders nothing";
+
+/** A time as the hour and minute of its UTC day, as «08:00Z». */
+const clock = (at: string) => `${at.slice(11, 16)}Z`;
+
+/**
+ * What a session is told once the remains it `kept` putting to its web
+ * have gone two hours unanswered: nothing else would start the turn in
+ * which it puts them to the network, since a session at rest takes
+ * none.
+ */
+export function unansweredSaid(kept: RemainsKept): string {
+	return [
+		automatedHeader(UNANSWERED_REASON),
+		`The remains this session put to ${kept.to.join(", ")} at ${clock(kept.at)} as [${kept.id.slice(-8)}] have had no answer in two hours.`,
+		"What it does on reading this is its own. mesh_end on its own address now puts them to the network as a need and ends this session; with carryOn it carries on instead. Answer from what this session holds; run no search.",
+	].join("\n");
+}
+
+/** Whether `text` opens as that telling does. */
+export function isUnansweredSaid(text: string): boolean {
+	return automatedReasonOf(text) === UNANSWERED_REASON;
+}
+
+/** One such telling, as the machine's fallow record keeps it. */
+export interface UnansweredLine {
+	readonly kind: "unanswered";
+	readonly session: string;
+	readonly cell: string;
+	readonly at: string;
+	/** The id of the question its remains went as. */
+	readonly remains: string;
 }
 
 /**
@@ -270,22 +338,51 @@ export function dropRemains(dir: string, session: string): void {
 }
 
 /**
+ * When the `entries` of a session's branch last hold its being told,
+ * from `since` on, that the row named `row` settled by another hand
+ * than its own (extensions/mesh-workflow/wait.ts tells a session only
+ * of what it did not settle itself), in milliseconds, or nothing where
+ * they hold none. That telling is the one sign the person had their
+ * say: a row merely gone may have been taken back by a session.
+ */
+export function settledInLog(
+	entries: readonly unknown[],
+	row: string,
+	since: number,
+): number | undefined {
+	let last: number | undefined;
+	for (const entry of entries) {
+		if (!isRecord(entry) || entry.type !== "custom_message") continue;
+		const at =
+			typeof entry.timestamp === "string"
+				? Date.parse(entry.timestamp)
+				: Number.NaN;
+		const said = typeof entry.content === "string" ? entry.content : "";
+		if (!(at >= since) || !said.startsWith(SETTLED_OPENS)) continue;
+		if (said.includes(`${row} (`)) last = Math.max(last ?? at, at);
+	}
+	return last;
+}
+
+/**
  * The cell that took up the remains `kept`, among `messages`: whoever
- * first answered their question, other than the session going by
- * `own` addresses, with more than a proposal.
+ * of the cells they were put to first answered their question with
+ * more than a proposal. `aliases` gives every address a peer goes by,
+ * since an answer is signed with one and the remains reached another.
+ * No other cell's word under the question ends anything.
  */
 export function takenBy(
 	messages: readonly Message[],
 	kept: RemainsKept,
-	own: readonly string[],
+	aliases: (address: string) => readonly string[] = (address) => [address],
 ): string | undefined {
-	const mine = new Set(own);
+	const put = new Set(kept.to);
 	return messages.find(
 		(message) =>
 			message.re === kept.id &&
-			!mine.has(message.from) &&
 			message.proposes !== true &&
-			isAddress(message.from),
+			isAddress(message.from) &&
+			[message.from, ...aliases(message.from)].some((one) => put.has(one)),
 	)?.from;
 }
 
@@ -340,4 +437,77 @@ export function endLine(ended: {
 		taken_by: ended.takenBy ?? null,
 		his_say: ended.hisSay ? 1 : 0,
 	};
+}
+
+/**
+ * That a session whose end the record holds did not close after all,
+ * as the record keeps it: words came before its turn was over, its
+ * close failed, or it said it carries on. Whoever counts ends reads
+ * the later of the two lines.
+ */
+export interface CarriedOnLine {
+	readonly kind: "carried-on";
+	readonly session: string;
+	readonly cell: string;
+	readonly at: string;
+	/** Why it did not close, in a few words. */
+	readonly why: string;
+}
+
+/** The line `session` carrying on past its end at `at` is kept as. */
+export function carriedOnLine(
+	session: string,
+	cell: string,
+	at: number,
+	why: string,
+): CarriedOnLine {
+	return {
+		kind: "carried-on",
+		session,
+		cell,
+		at: new Date(at).toISOString(),
+		why,
+	};
+}
+
+/**
+ * Whether the record in `dir` holds an end `session` made of itself
+ * lately before `now` that no later line takes back: the end a close
+ * still to come, or one just failed, belongs to. A record that can't
+ * be read holds none.
+ */
+export function endedLately(
+	dir: string,
+	session: string,
+	now: number,
+): boolean {
+	let ended: number | undefined;
+	const days = [now - ENDED_LATELY_MS, now].map((at) =>
+		flowFile(dir, new Date(at).toISOString()),
+	);
+	for (const file of new Set(days)) {
+		let text: string;
+		try {
+			text = readFileSync(file, "utf8");
+		} catch {
+			// A day nothing was kept on.
+			continue;
+		}
+		for (const raw of text.split("\n")) {
+			if (!raw.includes(session)) continue;
+			let line: unknown;
+			try {
+				line = JSON.parse(raw);
+			} catch {
+				// A torn line says nothing.
+				continue;
+			}
+			if (!isRecord(line) || line.session !== session) continue;
+			const at = typeof line.at === "string" ? Date.parse(line.at) : Number.NaN;
+			if (Number.isNaN(at)) continue;
+			if (line.kind === "end") ended = at;
+			else if (line.kind === "carried-on") ended = undefined;
+		}
+	}
+	return ended !== undefined && now - ended < ENDED_LATELY_MS && now >= ended;
 }

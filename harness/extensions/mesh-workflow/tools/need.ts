@@ -145,6 +145,14 @@ async function whomToAsk(
 	}
 }
 
+/**
+ * What a refused need's answer says of it beside what a send's does:
+ * `lost` where the need was put and found no other cell, the network
+ * having counted it as lost or its asker alone working on it, and
+ * unset for a need that could not be asked at all.
+ */
+export type NeedDetails = SendDetails & { readonly lost?: boolean };
+
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
 	| { readonly to: string; readonly note?: string }
@@ -162,8 +170,13 @@ export async function needRead(
 ): Promise<NeedRead> {
 	const named = needNamed(params.to ?? "");
 	if (!named.asked) return { to: params.to ?? "" };
-	const refused = (why: string): NeedRead => ({
-		refused: answer(`Not sent: ${why}`, { sent: false } satisfies SendDetails),
+	// `lost` where the need was asked and found no other cell, which a
+	// caller that owes a need before it goes tells from one never asked.
+	const refused = (why: string, lost = false): NeedRead => ({
+		refused: answer(`Not sent: ${why}`, {
+			sent: false,
+			...(lost ? { lost } : {}),
+		} satisfies NeedDetails),
 	});
 	const fromText = params.about === undefined;
 	const written = params.about ?? params.text;
@@ -206,7 +219,7 @@ export async function needRead(
 		const retry = fromText
 			? "no word of its text is one any cell works on, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address."
 			: "no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place. Say it in other words of the work, or name the peers it is for by address.";
-		return refused(`${retry} ${await whomToAsk(at, true, gone)}`);
+		return refused(`${retry} ${await whomToAsk(at, true, gone)}`, true);
 	}
 	const ended = endedText(found);
 	// On 24 November a need about "dates delivery" went by delivery alone,
@@ -243,6 +256,7 @@ export async function needRead(
 	if (found.fit === null && found.fellShort !== undefined) {
 		return refused(
 			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${await whomToAsk(at, true, gone)}`,
+			true,
 		);
 	}
 	if (found.fit === null) {
@@ -253,11 +267,13 @@ export async function needRead(
 				: "Name the peers it is for by address.";
 		return refused(
 			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}`,
+			true,
 		);
 	}
 	if (found.fit === asker) {
 		return refused(
 			`this peer works on all of ${about} itself, so there is no other cell to ask. Name the peers it is for by address if it is for someone else.`,
+			true,
 		);
 	}
 	return {

@@ -27,6 +27,7 @@
 import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
+import { isRecord } from "../internal/record.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
 import { FROM_PERSON, isAddress } from "./address.ts";
 import { isCurrent, type Lease } from "./lease.ts";
@@ -204,21 +205,27 @@ export function ownLeft(
 /**
  * The stretch the mission of the session on `quest` sets before quiet
  * reads as a sign (own-flow.ts), in milliseconds: what its README
- * states, a day where it states none, where the quest can't be read
- * and for a session on no quest, and nothing where its mission stands
- * by design.
+ * states, or a day where it states none. Nothing where its mission
+ * stands by design, and nothing where that can't be told: for a
+ * session on no quest, which is on no mission and is most often a
+ * window the person opened; where the quest can't be read; and where
+ * its README says its mission stands but states it not whole. Not
+ * knowing leans toward saying nothing.
  */
 export function ownStretch(
 	places: Pick<OwnRecordPlaces, "quests">,
 	quest: string | undefined,
 ): number | undefined {
-	if (quest === undefined) return stretchOf(undefined, false);
+	if (quest === undefined) return undefined;
 	const { held } = questHeld(places.quests, quest);
-	const mission = held ? missionOf(held.said) : undefined;
-	return stretchOf(
-		held?.said._extra,
-		mission !== undefined && mission.end !== "condition",
-	);
+	if (held === undefined) return undefined;
+	const mission = missionOf(held.said);
+	const extra: unknown = held.said._extra;
+	const stands =
+		mission === undefined
+			? isRecord(extra) && "standing" in extra
+			: mission.end !== "condition";
+	return stretchOf(held.said._extra, stands);
 }
 
 /**

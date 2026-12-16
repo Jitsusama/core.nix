@@ -37,7 +37,9 @@ import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
+import { questChainOf } from "./hub-from-use.ts";
 import type { Message } from "./message.ts";
+import type { Presence } from "./presence.ts";
 import { unanswered } from "./unanswered.ts";
 
 /** The stretch a mission sets where it states none, in hours. */
@@ -139,7 +141,9 @@ const MOST_DOUBLINGS = 16;
  * its stretch, doubled for each telling since something came from
  * outside. Nothing where its mission sets no stretch.
  */
-export function stretchNow(flow: OwnFlow): number | undefined {
+export function stretchNow(
+	flow: Pick<OwnFlow, "stretchMs" | "told">,
+): number | undefined {
 	if (flow.stretchMs === undefined || !(flow.stretchMs > 0)) return undefined;
 	return flow.stretchMs * 2 ** Math.min(whole(flow.told), MOST_DOUBLINGS);
 }
@@ -156,23 +160,26 @@ export function starving(flow: OwnFlow): boolean {
 	);
 }
 
+const QUEST_GROUP = "#quest/";
+
 /**
  * The cells live on a session's mission, by the address each signs
  * with, nearest first: those on its own quest, then on a quest above
  * it, the nearest above first, then on one under it, then the cell
  * its record names as asker. `own` is the
- * session's quest group, as `#quest/a/b`; a peer is kin where a quest
- * group of its own is that group, opens it or is opened by it. Nobody
- * is kin to a session on no quest but its asker. `others` holds every
- * peer but the session itself that is there to read a message: not
- * ended, parked or paused.
+ * session's quest group, as `#quest/a/b`; a peer is kin where the quest
+ * group its own work puts it in is that group, opens it or is opened
+ * by it, never by a group it only joined to hear (hub-from-use.ts
+ * reads a cell's chain the same way). Nobody is kin to a session on no
+ * quest but its asker. `others` holds every peer but the session
+ * itself that is there to read a message ({@link thereToRead}).
  */
 export function webOf(
 	own: { readonly questGroup: string | undefined; readonly asker?: string },
-	others: readonly {
-		readonly addresses: readonly string[];
-		readonly groups: readonly string[];
-	}[],
+	others: readonly Pick<
+		Presence,
+		"addresses" | "groups" | "joined" | "quest"
+	>[],
 ): string[] {
 	const same: string[] = [];
 	const above: { address: string; levels: number }[] = [];
@@ -181,7 +188,11 @@ export function webOf(
 	for (const other of others) {
 		const address = other.addresses[0];
 		if (address === undefined || !isAddress(address)) continue;
-		const kin = kinship(own.questGroup, other.groups);
+		const chain = questChainOf(other);
+		const kin = kinship(
+			own.questGroup,
+			chain.length === 0 ? [] : [`${QUEST_GROUP}${chain.join("/")}`],
+		);
 		if (kin === "same") same.push(address);
 		else if (kin === "under") under.push(address);
 		else if (kin !== undefined) above.push({ address, levels: kin });
@@ -200,7 +211,28 @@ export function webOf(
 	];
 }
 
-const QUEST_GROUP = "#quest/";
+/**
+ * The peers among `everyone` that are there to read what the session
+ * `self` puts to them: not itself, not ended, parked or paused, and
+ * live where `live` says which sessions are, so a crashed cell's
+ * presence, which names no end, stands in for nobody.
+ */
+export function thereToRead<
+	One extends Pick<Presence, "session" | "ended" | "state">,
+>(
+	everyone: readonly One[],
+	self: string,
+	live?: (session: string) => boolean,
+): One[] {
+	return everyone.filter(
+		(other) =>
+			other.session !== self &&
+			other.ended === undefined &&
+			(live?.(other.session) ?? true) &&
+			other.state !== "parked" &&
+			other.state !== "paused",
+	);
+}
 
 /** The quest group among `groups`, as a peer's work puts it in one. */
 export function questGroupIn(groups: readonly string[]): string | undefined {
@@ -426,11 +458,21 @@ function textOf(content: unknown): string {
 }
 
 /**
+ * The custom messages that bring a session work, as the harness names
+ * them (extensions/mesh-workflow/delivery.ts, extensions/job-workflow/
+ * outbox.ts): a peer's word, a digest of several and a background
+ * command's result. The mesh hands a peer's word to pi as one of
+ * these, never as a user's message.
+ */
+const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+
+/**
  * What the `entries` of a session's branch say of its flow: when the
  * newest was written, and how many flow readings stand after the last
  * thing written to it from outside, which is any user's message that
- * is no flow reading: a line of the person's, or a turn a message or
- * the harness started.
+ * is no flow reading (a line of the person's, or a turn the harness
+ * started) and any custom message that brings work, as a peer's word
+ * does.
  */
 export function flowInLog(entries: readonly unknown[]): LogFlow {
 	let lastAt: number | undefined;
@@ -445,6 +487,10 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 		}
 		if (!counting) {
 			if (lastAt !== undefined) break;
+			continue;
+		}
+		if (entry.type === "custom_message") {
+			if (BRINGS_WORK.has(String(entry.customType))) counting = false;
 			continue;
 		}
 		const message = entry.type === "message" ? entry.message : undefined;

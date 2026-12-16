@@ -21,6 +21,13 @@
  *
  * A session on no quest holds nothing a record names, so it closes at
  * once, as it did before 16 December 2026.
+ *
+ * No step is taken on the session's own word alone. The person had
+ * their say only where the session was told their row settled by
+ * another hand than its own; an answer counts only from a cell the
+ * remains were put to; an end no record holds is not made; and a
+ * session that words reach before its turn is over, or whose close
+ * fails, carries on, and the record says so.
  */
 
 import { dirname } from "node:path";
@@ -34,33 +41,40 @@ import {
 	flowFolder,
 	keepFlow,
 	questGroupIn,
+	thereToRead,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
 import { ownLeft, ownRecordCounted } from "../../../lib/mesh/own-record.ts";
 import {
+	carriedOnLine,
 	dropRemains,
+	endedLately,
 	endLine,
 	hisSayFirst,
 	keepRemains,
 	keepRowLaid,
 	MOST_PUT_TO,
 	ownLines,
+	REMAINS_GOOD_MS,
 	type Remains,
 	type RemainsKept,
 	remainsKept,
 	remainsSaid,
+	remainsStand,
 	rowLaid,
+	settledInLog,
 	takenBy,
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
-import { waitingFolder, waitingOf } from "../../../lib/mesh/waiting.ts";
+import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { sayToDos, waitOnPerson } from "../wait.ts";
 import { waitTold } from "./ask.ts";
-import type { Local } from "./local.ts";
-import { type SendDetails, send } from "./send.ts";
+import { type Local, peers } from "./local.ts";
+import type { NeedDetails } from "./need.ts";
+import { send } from "./send.ts";
 
 /** What a session says of its own end, beside its address. */
 export interface OwnEndParams {
@@ -89,8 +103,8 @@ export interface OwnEnding {
 	readonly session: string;
 	/** The address it signs with. */
 	readonly cell: string;
-	/** Every address it answers to. */
-	readonly addresses: readonly string[];
+	/** Every address the peer answering to `address` goes by. */
+	aliases(address: string): readonly string[];
 	/** The quest it is on, where it is on one. */
 	readonly quest: string | undefined;
 	/** Its own record, as its reading counts it. */
@@ -108,9 +122,17 @@ export interface OwnEnding {
 	put(to: readonly string[] | "need", text: string): Promise<Put>;
 	/** The one row the person has their say from. */
 	readonly row: {
-		/** Whether it still waits on them. */
-		waits(): boolean;
-		/** Lay it, saying what is `undelivered`; whether it was kept, and what to tell. */
+		/**
+		 * Where the row laid at `since` stands at `now`: it waits, also
+		 * where the rows can't be read; the session was told within the
+		 * day that it settled by another hand than its own; or it is gone
+		 * with no such telling, or one for an end it did not then make.
+		 */
+		state(since: number, now: number): "waits" | "settled" | "gone";
+		/**
+		 * Lay it, saying what is `undelivered`; whether it was kept where
+		 * the person can read it, and what to tell.
+		 */
 		lay(
 			undelivered: string,
 		): Promise<{ readonly kept: boolean; readonly said: string }>;
@@ -121,6 +143,18 @@ export interface OwnEnding {
 	journal(line: string): boolean;
 	/** Close this session once its turn is over, saying who asked. */
 	close(by: string): void;
+	/** Take back a close still to come, since it carries on. */
+	stay(): void;
+}
+
+/**
+ * Keep that the session `own`, whose end the record holds, did not
+ * close after all, and `why`: in the machine's fallow record and in
+ * its quest's Journey, so neither says it went.
+ */
+export function carriedOn(own: OwnEnding, why: string): void {
+	keepFlow(own.dir, carriedOnLine(own.session, own.cell, own.now(), why));
+	own.journal(`Its cell ${own.cell} did not end after all: ${why}.`);
 }
 
 /** Addresses said as a phrase: «A», «A and B», «A, B and C». */
@@ -143,32 +177,54 @@ function remainsOf(own: OwnEnding, params: OwnEndParams): Remains {
 	};
 }
 
+/** What to say in `undelivered`, as each ask for it says. */
+const UNDELIVERED_ASK =
+	"Call mesh_end again with `undelivered` saying in plain words they can read cold what they asked for that is not delivered and what ending now leaves undone; it is laid as that row, and this session waits on it.";
+
 /**
- * Whether the person still has their say to come, and what the call
- * answers while they do: nothing once they had it or it is not theirs
- * to have.
+ * Whether the person had their say, or what the call answers while it
+ * is still to come. A row once laid is theirs to settle whatever the
+ * web has become since, and one that is gone with no word that they
+ * settled it is laid anew: a row a session takes back is no say.
  */
-async function hisSayWaits(
+async function hisSay(
 	own: OwnEnding,
 	params: OwnEndParams,
-): Promise<string | undefined> {
-	if (!hisSayFirst(own.reading, own.web.length)) return undefined;
+): Promise<{ readonly waits: string } | { readonly had: boolean }> {
 	const laid = rowLaid(own.dir, own.session);
+	if (laid === undefined && !hisSayFirst(own.reading, own.web.length)) {
+		return { had: false };
+	}
+	let why =
+		"this quest's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
 	if (laid !== undefined) {
-		return own.row.waits()
-			? `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session. Ask them nothing more; end the turn, and call mesh_end again once they have settled it.`
-			: undefined;
+		const state = own.row.state(Date.parse(laid), own.now());
+		if (state === "settled") return { had: true };
+		if (state === "waits") {
+			return {
+				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session. Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
+			};
+		}
+		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and nothing this session was told in the last day says they settled it: a row a session takes back is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
 	}
 	const undelivered = params.undelivered?.trim() ?? "";
 	if (undelivered === "") {
-		return "Nothing ended: this quest's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row. Call mesh_end again with `undelivered` saying in plain words they can read cold what they asked for that is not delivered and what ending now leaves undone; it is laid as that row, and this session waits on it.";
+		return { waits: `Nothing ended: ${why} ${UNDELIVERED_ASK}` };
 	}
 	const row = await own.row.lay(undelivered);
 	if (!row.kept) {
-		return `Nothing ended: the row for the person's say could not be kept (${row.said}), and nothing of theirs is closed without it.`;
+		return {
+			waits: `Nothing ended: the row for the person's say is not where they can read it (${row.said}), and nothing of theirs is closed without it.`,
+		};
 	}
-	keepRowLaid(own.dir, own.session, new Date(own.now()).toISOString());
-	return `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more, end the turn, and call mesh_end again once they have settled it.`;
+	if (!keepRowLaid(own.dir, own.session, new Date(own.now()).toISOString())) {
+		return {
+			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
+		};
+	}
+	return {
+		waits: `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more and never settle it yourself, since a row a session takes back is no say of theirs and is laid anew. End the turn, and call mesh_end again once this session is told they settled it.`,
+	};
 }
 
 /** What became of putting a session's remains, as the call goes on from it. */
@@ -183,15 +239,15 @@ type Went =
 	  };
 
 /**
- * Put the session's remains to the network as a need, the cells of
- * its web in `silent` having answered nothing.
+ * Put the session's remains, as `said`, to the network as a need, the
+ * cells of its web in `silent` having answered nothing.
  */
 async function putAsNeed(
 	own: OwnEnding,
-	params: OwnEndParams,
+	said: string,
 	silent: readonly string[] = [],
 ): Promise<Went> {
-	const put = await own.put("need", remainsSaid(remainsOf(own, params)));
+	const put = await own.put("need", said);
 	if ("unsent" in put) {
 		return {
 			waits: `Nothing ended: its remains could not be put to the network as a need (${put.unsent}), and it does not go before they are.`,
@@ -201,10 +257,24 @@ async function putAsNeed(
 	// same: it names no message, and the quest's Journey holds the rest.
 	const went =
 		"lost" in put ? { id: "", to: [] } : { id: put.id, to: put.reached };
-	return {
-		kept: { ...went, at: new Date(own.now()).toISOString(), by: "need" },
-		silent,
-	};
+	const at = new Date(own.now()).toISOString();
+	return { kept: { ...went, at, by: "need", said }, silent };
+}
+
+/**
+ * What the session kept of putting its remains, where it still stands
+ * for this end: not once a day has passed, nor where the call brings
+ * words of its own the remains it put don't hold, since it then holds
+ * other remains than those a cell may have answered.
+ */
+function keptStanding(
+	own: OwnEnding,
+	params: OwnEndParams,
+): RemainsKept | undefined {
+	const kept = remainsKept(own.dir, own.session);
+	if (kept === undefined || !remainsStand(kept, own.now())) return undefined;
+	const words = [...ownLines(params.learnt), ...ownLines(params.undone)];
+	return words.every((line) => kept.said.includes(line)) ? kept : undefined;
 }
 
 /** Where a session's remains went, said in a sentence of its end. */
@@ -239,12 +309,12 @@ async function remainsGone(
 	own: OwnEnding,
 	params: OwnEndParams,
 ): Promise<Went> {
-	const before = remainsKept(own.dir, own.session);
+	const before = keptStanding(own, params);
 	if (before !== undefined) {
 		const taker = takenBy(
 			own.messagesSince(Date.parse(before.at)),
 			before,
-			own.addresses,
+			own.aliases,
 		);
 		if (taker !== undefined) return { kept: before, taker };
 		const until = Date.parse(before.at) + UNTAKEN_AFTER_MS;
@@ -253,21 +323,37 @@ async function remainsGone(
 				waits: `Nothing ended: no cell has answered its remains [${before.id.slice(-8)}], put to ${named(before.to)} at ${clock(Date.parse(before.at))}. It waits on one answer until ${clock(until)}; call mesh_end again once one comes, or after that time, when they go to the network as a need and it ends.`,
 			};
 		}
-		return putAsNeed(own, params, before.to);
+		// The remains as they were put: the words of that call, which
+		// this one need not say again.
+		return putAsNeed(own, before.said, before.to);
 	}
-	if (own.web.length === 0) return putAsNeed(own, params);
+	const said = remainsSaid(remainsOf(own, params));
+	if (own.web.length === 0) return putAsNeed(own, said);
 	const to = own.web.slice(0, MOST_PUT_TO);
-	const put = await own.put(to, remainsSaid(remainsOf(own, params)));
+	const at = new Date(own.now()).toISOString();
+	// Kept before they go, with no id yet, so remains this machine can't
+	// keep are never put: a later call would ask the same cells again.
+	if (!keepRemains(own.dir, own.session, { id: "", to, at, by: "web", said })) {
+		return {
+			waits:
+				"Nothing ended: this machine can't keep that its remains were put, so a later call could not tell who took them, and nothing was put.",
+		};
+	}
+	const put = await own.put(to, said);
 	if (!("id" in put)) {
 		return {
 			waits: `Nothing ended: its remains could not be put to ${named(to)} (${"lost" in put ? put.lost : put.unsent}), and it does not go before they are.`,
 		};
 	}
+	// Put to cells of which none was there to read it: no answer can
+	// come, so they go to the network now rather than in two hours.
+	if (put.reached.length === 0) return putAsNeed(own, said);
 	const kept: RemainsKept = {
 		id: put.id,
 		to: put.reached,
-		at: new Date(own.now()).toISOString(),
+		at,
 		by: "web",
+		said,
 	};
 	if (!keepRemains(own.dir, own.session, kept)) {
 		return {
@@ -301,54 +387,60 @@ export async function ownEnd(
 		const laid = rowLaid(own.dir, own.session) !== undefined;
 		if (laid) own.row.settle();
 		dropRemains(own.dir, own.session);
+		// An end made earlier in this turn is taken back with its close.
+		if (endedLately(own.dir, own.session, own.now())) {
+			own.stay();
+			carriedOn(own, "it said it carries on before its turn was over");
+		}
 		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
 	}
 	const by = `mesh_end from ${own.cell}, of itself`;
 	let went: Went = { kept: undefined };
+	let had = false;
 	if (own.quest !== undefined) {
-		const waits = await hisSayWaits(own, params);
-		if (waits !== undefined) return waits;
+		const say = await hisSay(own, params);
+		if ("waits" in say) return say.waits;
+		had = say.had;
 		went = await remainsGone(own, params);
 		if ("waits" in went) return went.waits;
 	}
 	const { kept, taker } = went;
-	// A row laid and no longer waiting is one the person settled.
-	const hisSay =
-		rowLaid(own.dir, own.session) !== undefined && !own.row.waits();
-	keepFlow(
-		own.dir,
-		endLine({
-			session: own.session,
-			cell: own.cell,
-			at: own.now(),
-			quest: own.quest,
-			reading: own.reading,
-			kept,
-			takenBy: taker,
-			hisSay,
-		}),
-	);
+	const line = endLine({
+		session: own.session,
+		cell: own.cell,
+		at: own.now(),
+		quest: own.quest,
+		reading: own.reading,
+		kept,
+		takenBy: taker,
+		hisSay: had,
+	});
+	if (!keepFlow(own.dir, line)) {
+		return "Nothing ended: the line of its end could not be kept in this machine's fallow record, and no end is made that the record doesn't hold.";
+	}
 	const where = whereSaid(went);
 	if (kept !== undefined) {
 		const undone = ownLines(params.undone);
-		own.journal(
+		const journaled = own.journal(
 			`Its cell ${own.cell} ended itself with the work unfinished. ${where}${undone.length > 0 ? ` Left undone, in its words: ${undone.join(" | ")}` : ""}`,
 		);
+		// Remains no cell took and no Journey holds would be nowhere.
+		if (!journaled && taker === undefined) {
+			carriedOn(own, "its quest's Journey could not be written");
+			return "Nothing ended: its quest's Journey could not be written and no cell holds its remains, so they would be nowhere.";
+		}
 	}
 	dropRemains(own.dir, own.session);
 	own.close(by);
 	return `This session closes once this turn ends; nothing is signalled and nobody ended it but itself. ${where} ${ownWordsLine(params)}`;
 }
 
-/** The name of the one row the person has their say from, within a quest. */
-const ROW = "ends-unfinished";
-
 /**
- * How a need's refusal reads where the network counted it and no live
- * cell works on it (tools/need.ts): such a need was put, and found
- * nobody. Any other refusal put nothing.
+ * The name of the one row the person has their say from, within a
+ * quest: the cell's own, so two cells ending on one quest lay a row
+ * each, and neither's taking back reads as the other's say.
  */
-const NEED_FOUND_NOBODY = /counted as lost|no other cell to ask/u;
+const rowName = (cell: string) => `ends-unfinished-${cell.toLowerCase()}`;
 
 /** What sending `text` from this session came to. */
 async function putFrom(
@@ -365,19 +457,30 @@ async function putFrom(
 			: { to: to.join(", "), intent: "question", text },
 	);
 	const details: unknown = sent.details;
-	const went = isRecord(details) ? (details as Partial<SendDetails>) : {};
+	const went = isRecord(details) ? (details as Partial<NeedDetails>) : {};
 	const said = sent.content[0]?.text ?? "nothing was said of why";
 	if (went.sent === true && went.message !== undefined) {
 		return { id: went.message.id, reached: went.reached ?? [] };
 	}
-	return to === "need" && NEED_FOUND_NOBODY.test(said)
+	// A need the network took and found no other cell for was put
+	// (tools/need.ts says which refusals are that); any other put nothing.
+	return to === "need" && went.lost === true
 		? { lost: said }
 		: { unsent: said };
 }
 
-/** The one row the person has their say from, as this session lays it. */
-function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
+/**
+ * The one row the person has their say from, as this session lays it;
+ * `log` gives the entries of its branch, where it was told what
+ * settled.
+ */
+function rowOf(
+	at: Local,
+	quest: string | undefined,
+	log: () => readonly unknown[],
+): OwnEnding["row"] {
 	const waiting = at.waiting;
+	const row = rowName(at.peer.signature);
 	const told = async (outcome: ReturnType<typeof waitOnPerson>) => {
 		if (waiting && outcome.written) sayToDos(waiting, at.peer);
 		const reached = await waitTold(at, outcome);
@@ -388,13 +491,24 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 				? far.relayed
 				: far.unreached
 			: outcome.text;
-		return text + reached.note;
+		return {
+			said: text + reached.note,
+			// A row on a room that reached no steward is read by nobody.
+			read: far === undefined || reached.reached,
+		};
 	};
 	return {
-		waits: () =>
-			waiting !== undefined &&
-			quest !== undefined &&
-			waitingOf(waiting.folder, quest).some((item) => item.id === ROW),
+		state: (since, now) => {
+			if (waiting === undefined || quest === undefined) return "gone";
+			// Rows that can't be read may hold it: it waits.
+			const items = waitingKnown(waiting.folder, quest);
+			if (items?.some((item) => item.id === row) ?? true) return "waits";
+			const settled = settledInLog(log(), row, since);
+			// A say given more than a day ago was for an end it didn't make.
+			return settled !== undefined && now - settled < REMAINS_GOOD_MS
+				? "settled"
+				: "gone";
+		},
 		lay: async (undelivered) => {
 			if (!waiting) {
 				return {
@@ -405,7 +519,7 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 			const outcome = waitOnPerson(
 				waiting,
 				{
-					id: ROW,
+					id: row,
 					title: "A session means to stop with your ask unfinished",
 					why: undelivered,
 					minutes: 2,
@@ -418,11 +532,12 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 				},
 				at.onARoom === true,
 			);
-			return { kept: outcome.written, said: await told(outcome) };
+			const word = await told(outcome);
+			return { kept: outcome.written && word.read, said: word.said };
 		},
 		settle: () => {
 			if (!waiting) return;
-			const outcome = waitOnPerson(waiting, { id: ROW, done: true });
+			const outcome = waitOnPerson(waiting, { id: row, done: true });
 			told(outcome).catch(() => {
 				// The row is settled on this machine; only word of it failed.
 			});
@@ -432,13 +547,16 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 
 /**
  * What this session's own end reads and does, from the mesh it is on:
- * its record and its web as they stand now, and `close` to end it
- * once its turn is over. `starter` names the cell its node says
- * started it, which a quest another cell started keeps no word of.
+ * its record and its web as they stand now, and `closing` to end it
+ * once its turn is over or to take that back, with the entries of its
+ * branch. `starter` names the cell its node says started it, which a
+ * quest another cell started keeps no word of.
  */
 export async function endingOf(
 	at: Local,
-	close: (by: string) => void,
+	closing: Pick<OwnEnding, "close" | "stay"> & {
+		log(): readonly unknown[];
+	},
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
@@ -460,20 +578,16 @@ export async function endingOf(
 			questGroup: questGroupIn(at.peer.scopes),
 			...(asker === undefined ? {} : { asker }),
 		},
-		at.presences
-			.all()
-			.filter(
-				(other) =>
-					other.session !== at.peer.session &&
-					other.ended === undefined &&
-					other.state !== "parked" &&
-					other.state !== "paused",
-			),
+		// The census a send reads: a crashed cell's presence names no end,
+		// and counted as live it would stand in for the person's say.
+		thereToRead((await peers(at)).present, at.peer.session),
 	);
 	return {
 		session: at.peer.session,
 		cell: at.peer.signature,
-		addresses: at.peer.addresses,
+		aliases: (address) =>
+			at.presences.all().find((one) => one.addresses.includes(address))
+				?.addresses ?? [],
 		quest,
 		reading,
 		open: left?.open,
@@ -486,9 +600,10 @@ export async function endingOf(
 				.filter((id) => !(Number.parseInt(id, 10) < since))
 				.flatMap((id) => at.transport.read(id) ?? []),
 		put: (to, text) => putFrom(at, to, text, left?.title),
-		row: rowOf(at, quest),
+		row: rowOf(at, quest, closing.log),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
-		close,
+		close: closing.close,
+		stay: closing.stay,
 	};
 }

@@ -199,25 +199,42 @@ Pieces, so a change to one piece touches that piece's note.
     that ends it, and no other session may. A conversation a pi
     host holds is closed by its host once the turn that asked
     ends; a pi of its own quits then as it does once its quest has
-    ended, and is never signalled.
+    ended, and is never signalled. Words that reach it before that
+    turn is over, or a close that fails, leave it running, and a
+    `carried-on` line and its quest's Journey say so.
   - It first owes the work it leaves (`lib/mesh/remains.ts`), and
     a call that can't do a step ends nothing. Where its quest's
     record names the person as asker and nothing it holds is known
     to have reached them, or names nobody and no cell is live on
     its mission, one row is laid for their say and the session
-    waits on it. Then its remains (what its quest holds open by
+    waits on it. The row is the cell's own
+    (`ends-unfinished-<address>`), and their say is the session
+    being told, within a day, that another hand than its own
+    settled it: a row that is only gone is no say and is laid
+    anew. On a cloud machine it counts as laid only where the
+    steward's relay reached. Then its remains (what its quest holds open by
     kind, and its own words of what it learnt and leaves undone)
     go as one question to the cells live on its mission, three at
     most: those on its quest, above it, under it, and the cell
     its record or its node names as having started it
-    (`lib/mesh/started-by.ts`). It ends at a later call, once one
-    of them answered; with `carryOn` it forgets them instead.
+    (`lib/mesh/started-by.ts`). A cell is live there by the
+    census a send reads, and on its mission by the quest group
+    its work puts it in, never one it only joined. It ends at a
+    later call, once a cell they were put to answered; with
+    `carryOn` it forgets them instead. Remains put stand for an
+    end for a day, and only while the call brings no words they
+    don't hold: otherwise they are put anew.
   - With no cell live on its mission, or none answering in two
-    hours, the remains go to the network as a need, as a finding
-    about the quest's title, and it ends in the same call, the
-    quest left open with a Journey line that says who holds them.
-    A need the network counted and found no cell for is put all
-    the same; one that could not be asked ends nothing.
+    hours, the remains as they were put go to the network as a
+    need, as a finding about the quest's title, and it ends in
+    the same call, the quest left open with a Journey line that
+    says who holds them. Its own process tells it once the two
+    hours have passed (standing-widget's `flow.ts`). A need the
+    network took and found no other cell for is put all the same
+    (`lost` in the send's details says which); one that could not
+    be asked ends nothing, and neither does an end whose line, or
+    whose Journey line where no cell took the remains, can't be
+    written.
   - Each end is one line of the machine's fallow record (`kind:
     "end"`, by itself, the question its remains went as, who they
     were put to and who took them, whether the person had their

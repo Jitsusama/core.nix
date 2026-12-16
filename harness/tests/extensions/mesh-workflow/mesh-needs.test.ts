@@ -572,6 +572,34 @@ describe("sending to a need", () => {
 		expectSentToNobody();
 	});
 
+	it("says in its answer's details which refusal is a need asked and lost, and which was never asked", async () => {
+		const details = async (
+			tools: Awaited<ReturnType<typeof besideCell>>,
+			about: string,
+		) =>
+			(
+				(await tools.get("mesh_send")?.execute("call-1", {
+					to: "need",
+					intent: "fyi",
+					text: "The carry note is up.",
+					about,
+				})) as { details?: unknown } | undefined
+			)?.details;
+		const quiet = await startSession({
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: join(fixture.root, "nowhere"),
+		});
+		const answered = await besideCell("Carry a Session");
+
+		// A caller that owes a need before it goes reads this, never the words.
+		expect(await details(answered, "fonts")).toEqual({
+			sent: false,
+			lost: true,
+		});
+		expect(await details(quiet.tools, "carry")).toEqual({ sent: false });
+		expect(await details(answered, "")).toEqual({ sent: false });
+	});
+
 	// Every session reads mesh_send's description in its tool list, long
 	// before any refusal, so it may no more bar asking above than they.
 	it("is described in mesh_send's own words as passed to nobody, never as kept from above", async () => {

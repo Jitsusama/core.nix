@@ -69,6 +69,7 @@ import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import {
 	askedUnanswered,
 	questGroupIn,
+	thereToRead,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
@@ -494,16 +495,12 @@ export function onBus(m: MeshState, f: Handing) {
 		const one = m.peer;
 		const own = ownOnMesh(one);
 		const now = Date.now();
-		const others = m.presences
-			.all()
-			.filter(
-				(other) =>
-					other.session !== one.session &&
-					other.ended === undefined &&
-					(m.live?.has(other.session) ?? true) &&
-					other.state !== "parked" &&
-					other.state !== "paused",
-			);
+		const live = m.live;
+		const others = thereToRead(
+			m.presences.all(),
+			one.session,
+			live && ((session: string) => live.has(session)),
+		);
 		data.cell = one.signature;
 		data.web = webOf(
 			{

@@ -5,7 +5,14 @@
  * to two sessions of a machine inside one pace.
  */
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -16,15 +23,22 @@ import {
 	flowWatch,
 	LOOK_EVERY_MS,
 	PACE_MS,
+	START_GRACE_MS,
 	takeTurn,
 } from "../../../extensions/standing-widget/flow.ts";
+import { automatedText } from "../../../lib/internal/automated.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
 	type OwnFlowAsk,
 } from "../../../lib/internal/session/own-flow-ask.ts";
 import { FLOW_REASON, STRETCH_FIELD } from "../../../lib/mesh/own-flow.ts";
-import { addWaiting } from "../../../lib/mesh/waiting.ts";
+import {
+	keepRemains,
+	UNANSWERED_REASON,
+	unansweredSaid,
+} from "../../../lib/mesh/remains.ts";
+import { addWaiting, waitingFile } from "../../../lib/mesh/waiting.ts";
 import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
 
 const SESSION = "the-session";
@@ -136,7 +150,46 @@ describe("a session's flow reading, at rest", () => {
 			_extra: { [STRETCH_FIELD]: 2 },
 		});
 
-		expect((await look(3))?.line.stretch_hours).toBe(2);
+		expect((await look(3))?.line).toMatchObject({ stretch_hours: 2 });
+	});
+
+	it.each<[string, Record<string, unknown> | undefined]>([
+		["whose quest can't be read", undefined],
+		[
+			"whose README says its mission stands but states it not whole",
+			{ purpose: "Keep the harbour's lights.", standing: "keeper" },
+		],
+	])("is never said to a cell %s", async (_what, extra) => {
+		if (extra !== undefined) {
+			seedQuest(questState(), "Calm Water", { id: QUEST, _extra: extra });
+		}
+
+		expect(await look(900)).toBeUndefined();
+		expect(askers, "the mesh is asked nothing").toEqual([]);
+	});
+
+	it("weighs the doubled stretch before it counts the record or asks the mesh", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		const toldOnce = [
+			{
+				type: "message",
+				timestamp: new Date(NOON - 30 * HOUR).toISOString(),
+				message: {
+					role: "user",
+					content: automatedText(FLOW_REASON, "Nothing has been written."),
+				},
+			},
+		];
+
+		const told = await flowAtRest(places, bus, {
+			session: SESSION,
+			entries: toldOnce,
+			waitingOn: false,
+			now: NOON,
+		});
+
+		expect(told).toBeUndefined();
+		expect(askers, "the mesh is asked nothing").toEqual([]);
 	});
 
 	it("is never said to a cell whose mission stands by design", async () => {
@@ -211,6 +264,14 @@ describe("a session's flow reading, at rest", () => {
 				}),
 			false,
 		],
+		[
+			"rows that are there and can't be read",
+			() => {
+				mkdirSync(places.waiting, { recursive: true });
+				writeFileSync(waitingFile(places.waiting, QUEST), "{ torn");
+			},
+			false,
+		],
 		["what its strip says it waits on", () => {}, true],
 	])("is not said to a session held by %s", async (_what, hold, waitingOn) => {
 		seedQuest(questState(), "Calm Water", { id: QUEST });
@@ -228,13 +289,12 @@ describe("a session's flow reading, at rest", () => {
 		expect(await look(26)).toBeUndefined();
 	});
 
-	it("is said to a session on no quest, by a day's stretch", async () => {
+	it("is never said to a session on no quest, which is on no mission", async () => {
 		places = { ...places, questOf: async () => undefined };
 		mesh = { cell: "SKIFF1", web: [] };
 
-		const told = await look(25);
-
-		expect(told?.said).toContain("No cell is live on its mission.");
+		expect(await look(900)).toBeUndefined();
+		expect(recorded()).toEqual([]);
 	});
 
 	it("is said to one session of a machine inside a pace, and to the next after it", async () => {
@@ -244,6 +304,63 @@ describe("a session's flow reading, at rest", () => {
 		expect(await look(26)).toBeUndefined();
 		expect(await look(26, false, NOON + PACE_MS)).toBeDefined();
 		expect(recorded()).toHaveLength(2);
+	});
+});
+
+describe("remains a session put that went unanswered", () => {
+	const PUT = NOON - 2 * HOUR - 60_000;
+	const KEPT = {
+		id: "1797400000000-abcd1234",
+		to: ["HARBOR", "KESTRL"],
+		at: new Date(PUT).toISOString(),
+		by: "web" as const,
+		said: "REMAINS OF A CELL ENDING UNFINISHED. SKIFF1 means to end.",
+	};
+
+	it("are said to it once two hours have passed, whatever its stretch, and kept as a line", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+
+		const told = await look(2);
+
+		expect(told?.said).toContain(UNANSWERED_REASON);
+		expect(told?.said).toContain("HARBOR, KESTRL");
+		expect(recorded()).toEqual([
+			{
+				kind: "unanswered",
+				session: SESSION,
+				cell: "SKIFF1",
+				at: "2026-12-16T12:00:00.000Z",
+				remains: KEPT.id,
+			},
+		]);
+	});
+
+	it("are not said again once it was told, nor before two hours, nor of a need", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+		const told = {
+			type: "message",
+			timestamp: new Date(NOON - HOUR).toISOString(),
+			message: { role: "user", content: unansweredSaid(KEPT) },
+		};
+
+		const again = await flowAtRest(places, bus, {
+			session: SESSION,
+			entries: [told],
+			waitingOn: false,
+			now: NOON,
+		});
+		keepRemains(places.flow, SESSION, {
+			...KEPT,
+			at: new Date(NOON - 2 * HOUR + 60_000).toISOString(),
+		});
+		const early = await look(1);
+		keepRemains(places.flow, SESSION, { ...KEPT, by: "need" });
+		const ofANeed = await look(2);
+
+		expect([again, early, ofANeed]).toEqual([undefined, undefined, undefined]);
+		expect(recorded()).toEqual([]);
 	});
 });
 
@@ -297,14 +414,27 @@ describe("a session's look at its flow", () => {
 		vi.useRealTimers();
 	});
 
+	/** To the first look past the half hour after its pi began. */
+	const PAST_GRACE = START_GRACE_MS;
+
 	it("says the reading as a turn of the session's own, once a look finds it starving", async () => {
 		const session = watched(26);
 		session.start();
 
-		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+		await vi.advanceTimersByTimeAsync(PAST_GRACE);
 
 		expect(session.said).toHaveLength(1);
 		expect(session.said[0]).toContain(FLOW_REASON);
+	});
+
+	it("says nothing in the half hour after its pi began, as a window just reopened", async () => {
+		const session = watched(26);
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(START_GRACE_MS - 1);
+
+		expect(session.said).toEqual([]);
+		expect(recorded()).toEqual([]);
 	});
 
 	it.each<[string, Record<string, unknown>]>([
@@ -316,7 +446,7 @@ describe("a session's look at its flow", () => {
 		const session = watched(26, over);
 		session.start();
 
-		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+		await vi.advanceTimersByTimeAsync(PAST_GRACE);
 
 		expect(session.said).toEqual([]);
 		expect(recorded()).toEqual([]);
@@ -327,7 +457,7 @@ describe("a session's look at its flow", () => {
 		session.start();
 		session.waitsInStrip();
 
-		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+		await vi.advanceTimersByTimeAsync(PAST_GRACE);
 
 		expect(session.said).toEqual([]);
 	});
@@ -337,20 +467,35 @@ describe("a session's look at its flow", () => {
 		session.start();
 		session.shutdown();
 
-		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS * 3);
+		await vi.advanceTimersByTimeAsync(PAST_GRACE * 2);
 
 		expect(session.said).toEqual([]);
 	});
 });
 
 describe("a machine's pace of tellings", () => {
-	it("gives one turn a pace, and clears the turns before it", () => {
+	it("gives one turn a pace, and clears the turns older than the one before", () => {
 		const dir = join(base, "pace");
 
 		expect(takeTurn(dir, NOON), "the first to ask has the turn").toBe(true);
 		expect(takeTurn(dir, NOON + 1), "none inside the pace has one").toBe(false);
-		expect(takeTurn(dir, NOON + PACE_MS), "the next pace gives one").toBe(true);
-		expect(readdirSync(dir)).toHaveLength(1);
+		expect(takeTurn(dir, NOON + PACE_MS), "a pace on gives one").toBe(true);
+		expect(takeTurn(dir, NOON + 2 * PACE_MS), "and a pace on again").toBe(true);
+		expect(readdirSync(dir)).toHaveLength(2);
+	});
+
+	it("leaves a whole pace between two turns either side of the clock's mark", () => {
+		const dir = join(base, "pace");
+		// Taken in a pace's last millisecond; the clock's next pace opens
+		// one millisecond later.
+		const late = NOON + PACE_MS - 1;
+
+		expect(takeTurn(dir, late), "the first to ask has the turn").toBe(true);
+		expect(takeTurn(dir, late + 1), "none a millisecond on").toBe(false);
+		expect(takeTurn(dir, late + PACE_MS - 1), "none short of a pace").toBe(
+			false,
+		);
+		expect(takeTurn(dir, late + PACE_MS), "one a whole pace on").toBe(true);
 	});
 
 	it("gives no turn where the folder can't be written", () => {
