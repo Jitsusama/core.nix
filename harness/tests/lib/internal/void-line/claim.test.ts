@@ -135,6 +135,33 @@ describe("a cell whose quest claims what he points at", () => {
 		expect(found.tried.join("; ")).toContain("K3STRL");
 		expect(found.tried.join("; ")).toContain("the node lists no cell there");
 	});
+
+	it("claims nothing where a second live cell holds the same alias", () => {
+		const rival: OpenQuest = { ...OARS, aliases: TIDES.aliases };
+		const found = claimOf(
+			"why is https://github.com/quay/skiff/pull/41 still open?",
+			sources(undefined, [TIDES, rival]),
+		);
+
+		expect(found.claim).toBeUndefined();
+		expect(found.near?.map((cell) => cell.address)).toEqual([
+			"K3STRL",
+			"0SPREY",
+		]);
+		expect(found.tried.join("; ")).toContain(
+			"K3STRL and 0SPREY each holds quay/skiff#41 as an alias, so neither",
+		);
+	});
+
+	it("still claims it where the second holder's session is gone", () => {
+		const rival: OpenQuest = { ...OARS, aliases: TIDES.aliases };
+		const { claim } = claimOf(
+			"why is https://github.com/quay/skiff/pull/41 still open?",
+			sources({ K3STRL: "Tides at the gauge" }, [TIDES, rival]),
+		);
+
+		expect(claim?.address).toBe("K3STRL");
+	});
 });
 
 describe("what claims nothing", () => {

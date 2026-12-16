@@ -85,33 +85,40 @@ const SLACK_ALIASES = new Set(["slack-thread", "slack-message"]);
  * The live cell that claims `line`, his words with their `Attached:`
  * rows: the first of an address he names, what he attached and each
  * link in his words, in that order, whose claimant the node lists.
+ * A claim by what he points at is a quest's own word, which a session
+ * may write: where more than one live cell claims the same thing the
+ * same way, none is taken at its word, and each is handed on as near.
  */
 export function claimOf(line: string, sources: ClaimSources): Claimed {
 	const said = readLine(line);
 	const tried: string[] = [];
+	/** The live cells among `candidates`, each once, no relay among them. */
 	const live = (
 		candidates: readonly Pick<Candidate, "address" | "title" | "how">[],
-	): Claim | undefined => {
+	): Claim[] => {
+		const found = new Map<string, Claim>();
 		for (const candidate of candidates) {
 			if (sources.relays.has(candidate.address)) continue;
+			if (found.has(candidate.address)) continue;
 			const title = sources.listed(candidate.address);
-			if (title !== undefined) {
-				return {
-					address: candidate.address,
-					title:
-						candidate.title === candidate.address && title !== ""
-							? title
-							: candidate.title,
-					how: candidate.how,
-				};
+			if (title === undefined) {
+				tried.push(
+					`${candidate.address} ${candidate.how}, but the node lists no cell there`,
+				);
+				continue;
 			}
-			tried.push(
-				`${candidate.address} ${candidate.how}, but the node lists no cell there`,
-			);
+			found.set(candidate.address, {
+				address: candidate.address,
+				title:
+					candidate.title === candidate.address && title !== ""
+						? title
+						: candidate.title,
+				how: candidate.how,
+			});
 		}
-		return undefined;
+		return [...found.values()];
 	};
-	const named = live(
+	const [named] = live(
 		[...new Set(said.words.match(ADDRESS_SAID) ?? [])]
 			.filter((address) => sources.listed(address) !== undefined)
 			.map((address) => ({
@@ -133,11 +140,18 @@ export function claimOf(line: string, sources: ClaimSources): Claimed {
 	const near = new Map<string, Claim>();
 	for (const [at, each] of lines.entries()) {
 		const placed = placeLine(each, sources);
-		const claim = live([
+		const claims = live([
 			...placed.candidates.filter((candidate) => candidate.claim),
 			...(at === 0 ? [] : bySlack(links[at - 1] ?? "", sources)),
 		]);
-		if (claim) return { claim, tried };
+		const [claim] = claims;
+		const rivals = claims.filter((one) => one.how === claim?.how);
+		if (claim && rivals.length === 1) return { claim, tried };
+		if (claim) {
+			const each = rivals.map((one) => one.address).join(" and ");
+			tried.push(`${each} each ${claim.how}, so neither is taken at its word`);
+			for (const one of rivals) near.set(one.address, one);
+		}
 		tried.push(...placed.tried);
 		for (const guess of placed.candidates) {
 			if (guess.claim || near.has(guess.address)) continue;
