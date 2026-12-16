@@ -575,3 +575,34 @@ fn a_sprout_into_a_place_nothing_names_is_refused_by_the_command_in_names_and_no
         );
     }
 }
+
+/// What a node answers a sprout it started in `folder`.
+fn began(folder: &Path) -> serde_json::Value {
+    let held = serde_json::json!({
+        "machine": "tern", "held": "0a0a", "folder": folder, "attach": ["mycelium"]
+    });
+    serde_json::json!({"Ok": {"Started": held}})
+}
+
+// Pinned, and so before the name went with a sprout here: one that
+// names none says no such key at the node's own socket, so a node
+// from before the key reads the ask.
+#[test]
+fn a_sprout_at_a_nodes_own_socket_naming_no_name_says_none() {
+    let (home, _) = checkout_on_tern();
+    let socket = home.path().join("now.sock");
+    let asked = node_answering(&socket, vec![always(began(home.path()))]);
+
+    let ran = sprout_from(home.path(), &socket, &["make", "tea"]);
+
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "it started: {said}");
+    let asked = asked.lock().expect("the asks kept");
+    assert_eq!(asked.len(), 1, "one ask: {asked:?}");
+    let ask: serde_json::Value = serde_json::from_str(&asked[0]).expect("an ask is JSON");
+    assert_eq!(
+        ask["Sprout"].get("once"),
+        None,
+        "it names none, so the key is left out: {ask}"
+    );
+}
