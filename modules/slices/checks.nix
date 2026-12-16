@@ -1480,9 +1480,12 @@
         in
         if found == null then [ ] else [ found ]
       ) (lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/brake.rs));
-      # battery.rs's `HELD`, a manager and its slice.
-      heldOnBattery = builtins.match ''.*pub const HELD: \(&str, &str\) = \("(--user|--system)", "([a-z-]+\.slice)"\);.*'' (
-        builtins.readFile ./jobs-sorter/src/battery.rs
+      # battery.rs's `HELD`, a manager and its slice, read a line at a
+      # time since a dot doesn't cross a line's end on every platform.
+      heldOnBattery = lib.findFirst (found: found != null) null (
+        map (builtins.match ''pub const HELD: \(&str, &str\) = \("(--user|--system)", "([a-z-]+\.slice)"\);'') (
+          lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/battery.rs)
+        )
       );
       given = "${
         (sorter {
@@ -1503,7 +1506,11 @@
       claims = {
         "brake.rs names three slices on a line each" = lib.length braked == 3;
         "the unit's stop lets go of each slice a call brakes" = lib.all letGo braked;
-        "battery.rs holds jobs-work.slice on the account's manager" = heldOnBattery != null;
+        "battery.rs holds jobs-work.slice on the account's manager" =
+          heldOnBattery == [
+            "--user"
+            "jobs-work.slice"
+          ];
         "the unit's stop lets go of the slice the battery holds" =
           heldOnBattery != null && letGo heldOnBattery;
         "a slice a call brakes is taken" = lib.all (found: !(refuses { ${lib.last found} = 50; })) braked;
