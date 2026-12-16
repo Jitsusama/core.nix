@@ -651,6 +651,11 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 			}),
 			"a call given words that each fit": called({ command: most }),
 			"a call given nothing": called(undefined),
+			"a call given null": called(null),
+			"a picture given with no kind": message({
+				role: "user",
+				content: [{ type: "image", data: "AAAA" }],
+			}),
 			"a call that passed and printed nothing": answer(false, []),
 			"a call that passed and gave a picture alone": answer(false, [
 				picture("image/png"),
@@ -723,6 +728,10 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 				summary: "## Goal",
 			}).leanWhole,
 			"a message of a role not known": message({ role: "a-new-role" }),
+			"a part of a kind not known": message({
+				role: "assistant",
+				content: [{ type: "text", text: "Hi" }, { type: "a-new-part" }],
+			}),
 			"a message that is none": leanEntry({ type: "message", id: "e2" })
 				.leanWhole,
 			"a kind not known": leanEntry({ type: "a-new-kind", id: "e2" }).leanWhole,
