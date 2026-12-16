@@ -174,7 +174,7 @@ use messages::sent::have::{
     taken_in_a_have,
 };
 use messages::sent::held_back::{HELD_FOR, HeldBack};
-use messages::sent::paths::PATH_MOST;
+use messages::sent::paths::{PATH_MOST, PATH_NAME_MOST};
 use messages::sent::read_back::{DayRead, READ_BACK};
 use messages::sent::whole::Whole;
 use presence::heard::away;
@@ -3745,8 +3745,8 @@ impl<S: Store> End<S> {
 
     /// Keeps a message the other end sent, unless its body names another
     /// id or it speaks as a receptor, which only its own machine's node
-    /// does, and says whether this kept it: a line held already, as one
-    /// that came first by another way, is no line this frame kept. One
+    /// does, and notes its `path` where this kept it: a line held already,
+    /// as one that came first by another way, is no line this frame kept. One
     /// under this machine's node's own name is refused as a receptor's
     /// is, unless this machine holds its id already: only that node
     /// says such a line, and it says it here, so one new to this
@@ -3762,7 +3762,7 @@ impl<S: Store> End<S> {
     /// and is no line this frame kept either: nobody is woken for
     /// it, the log counts it ([`Self::say_filed`]), and the name it
     /// was signed with is told ([`Self::tell_filed`]).
-    async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
+    async fn hear_message(&mut self, id: &str, body: &Value, path: Vec<String>) {
         self.has.heard(id);
         // Noted before it is kept, so the node, which looks a minute
         // after it keeps a line, finds where it came from.
@@ -3776,7 +3776,7 @@ impl<S: Store> End<S> {
             "its body names another id"
         } else if as_this_node {
             if self.store.message(id).is_some() {
-                return false;
+                return;
             }
             "only this machine's node speaks under its name, and this machine holds no such line"
         } else if store::folders::safe(id).is_err() {
@@ -3800,14 +3800,16 @@ impl<S: Store> End<S> {
                 self.filed.note(id, from, sent, quoted(id));
             } else if new {
                 self.late.kept(id, now());
+                // Ahead of any wait, so no link of this machine's
+                // is told of the line before its path is noted.
+                self.note_path(id, path);
                 self.wake_parked(id, body).await;
             }
             self.kept(&id_said(id), kept.map(drop));
-            return new && !filed;
+            return;
         };
         let refused = io::Error::new(io::ErrorKind::InvalidData, refused);
         self.kept(&id_said(id), Err(refused));
-        false
     }
 
     /// Whether the message `id` says it was sent before anything
@@ -4111,6 +4113,7 @@ impl<S: Store> End<S> {
             Frame::Machine(said) => self.hear_machine(*said, writing).await?,
             Frame::Ways { ways } => self.hear_ways(ways).await?,
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
+            Frame::Got { ids } => self.hear_got(ids),
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
             steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
@@ -4364,9 +4367,10 @@ impl<S: Store> End<S> {
             // Kept or let go by what the two machines are to each
             // other ([`Self::hear_ways`]), a worker's as any.
             | Frame::Ways { .. }
-            // Bounded as it's heard ([`Self::hear_watched`]): it
-            // opens nothing a worker's own sessions don't.
+            // Bounded as each is heard ([`Self::hear_watched`],
+            // [`Self::hear_got`]): neither opens what a worker's own don't.
             | Frame::Watched { .. }
+            | Frame::Got { .. }
             | Frame::HandedOver
             | Frame::Started { .. }
             // What a run this machine asked of the worker says, and how a
@@ -6301,8 +6305,7 @@ impl<S: Store> End<S> {
         } else {
             unmarked(body)
         };
-        let kept = self.hear_message(&id, &body).await;
-        self.note_path(&id, path, kept);
+        self.hear_message(&id, &body, path).await;
         match answered {
             Some(answered) if self.held_back.holds(&answered) => {
                 self.send_messages(vec![answered], writing, true).await
@@ -6330,8 +6333,8 @@ impl<S: Store> End<S> {
     /// path falsely costs its own sender the telling, and nobody
     /// else. Each minute's keep says in the log what was taken, as
     /// does the link's end ([`Self::say_paths`]).
-    fn note_path(&mut self, id: &str, path: Vec<String>, kept: bool) {
-        if path.is_empty() || !kept || !self.hears_a_worker() {
+    fn note_path(&mut self, id: &str, path: Vec<String>) {
+        if path.is_empty() || !self.hears_a_worker() {
             return;
         }
         let plain =
@@ -7537,9 +7540,6 @@ fn path_read<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<String>, D
         _ => vec![String::new()],
     })
 }
-
-/// The longest name of a machine taken in a line's path, in bytes.
-const PATH_NAME_MOST: usize = 64;
 
 /// Those of `presences` on a machine this one links itself, as
 /// [`stubs::reach::Reach::linked`] reckons one: living, in reach, its own

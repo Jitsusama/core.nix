@@ -18451,6 +18451,24 @@ onLinux {
         # Not read: what a harness puts in a `footer`, and the tests but
         # that one case.
         "frame Watched"
+        # A worker saying which lines it kept that it heard over another
+        # link, by their ids, 512 a frame at most. Only an end this
+        # machine reached as a worker is heard (`hear_got` of
+        # src/link/messages/sent/got.rs): from any other the frame is
+        # let go. This machine then sends that worker no copy of a line
+        # so named and holds none back for it, as for a line its `Have`
+        # names. So a pinned key that is a worker's can keep from its
+        # own machine the lines it names, its own to lose, and changes
+        # nothing any other machine is sent; it reads nothing by it, and
+        # an id says nothing of a line's words. An id past 255 bytes is
+        # passed over and a frame of more than 512 dropped whole, which
+        # the log says once a link. What is noted is forgotten as each
+        # line a link notes the far end has is, by the week. It crosses
+        # no link with the machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Got"
         # A linked end saying that its node answers it no more, with the
         # ids of the sessions that node's own process kept present, and
         # that the node answers again. No end says either yet. Each end
