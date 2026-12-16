@@ -6,7 +6,10 @@
 
 import { describe, expect, it } from "vitest";
 import { KEPT_SEED } from "../../../../lib/internal/quest/sessions/kept-seed.ts";
-import { namesStartCarried } from "../../../../lib/internal/session/person-behind.ts";
+import {
+	namesStartCarried,
+	seedsLogOf,
+} from "../../../../lib/internal/session/person-behind.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { TYPED_IN } from "../../../support/fake-pi.ts";
 
@@ -97,6 +100,23 @@ describe("the models a session's seed says the person named", () => {
 		expect(
 			await namesStartCarried(ref, log, {
 				env: { ...NODE, SUBAGENT_RUN_ID: "fleet-1" },
+				ask: async () => THEIRS,
+			}),
+		).toEqual([]);
+	});
+
+	// A fleet's own callers hand its tool a context with no session
+	// manager, and eleven of their cases threw on one read unasked.
+	it.each([
+		["no session manager", {}],
+		["a session manager that reads no log", { sessionManager: {} }],
+	])("are none from a context with %s", async (_, context) => {
+		const log = seedsLogOf(context);
+
+		expect(log).toBeUndefined();
+		expect(
+			await namesStartCarried(session().ref, log, {
+				env: NODE,
 				ask: async () => THEIRS,
 			}),
 		).toEqual([]);

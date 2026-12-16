@@ -10,7 +10,10 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { loadPackageConfig } from "../../lib/internal/config/loader.ts";
 import { packageConfigPath } from "../../lib/internal/paths.ts";
 import { refusedModel } from "../../lib/internal/session/asked-models.ts";
-import { namesStartCarried } from "../../lib/internal/session/person-behind.ts";
+import {
+	namesStartCarried,
+	seedsLogOf,
+} from "../../lib/internal/session/person-behind.ts";
 import { fleetPlace } from "./place.ts";
 import type { ToolJobInput } from "./run.ts";
 import {
@@ -50,10 +53,7 @@ export async function sizeFleet(
 	const run = readRunDefaults(runDefaults);
 	if ("error" in run) return { refusal: run.error };
 
-	const carried = await namesStartCarried(ctx, {
-		entries: ctx.sessionManager.getEntries(),
-		id: ctx.sessionManager.getSessionId(),
-	});
+	const carried = await namesStartCarried(ctx, seedsLogOf(ctx));
 	const place = await fleetPlace(ctx, run.settings);
 	const settled = jobs.map((job) => ({
 		job,

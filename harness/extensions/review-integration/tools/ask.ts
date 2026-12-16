@@ -34,7 +34,10 @@ import {
 } from "../../../lib/core/review/index.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
 import { questLoadedIn } from "../../../lib/internal/quest/sessions/loaded.ts";
-import { namesStartCarried } from "../../../lib/internal/session/person-behind.ts";
+import {
+	namesStartCarried,
+	seedsLogOf,
+} from "../../../lib/internal/session/person-behind.ts";
 import {
 	endsWithItsPrompts,
 	runOrHandOff,
@@ -82,10 +85,7 @@ async function seatFor(
 	return {
 		cwd: sessionCwd(ctx),
 		said: person.said,
-		named: await namesStartCarried(ctx, {
-			entries: ctx.sessionManager.getEntries(),
-			id: ctx.sessionManager.getSessionId(),
-		}),
+		named: await namesStartCarried(ctx, seedsLogOf(ctx)),
 		...(signal === undefined ? {} : { signal }),
 		place: {
 			...(params.set === undefined ? {} : { set: params.set }),

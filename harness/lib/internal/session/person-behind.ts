@@ -317,6 +317,28 @@ async function nodesWord(
 	return state.start;
 }
 
+/** A session's log as a kept seed is read from it: its entries, and whose it is. */
+export interface SeedsLog {
+	readonly entries: readonly unknown[];
+	readonly id: string;
+}
+
+/**
+ * The log of `session` a kept seed is read from, or nothing where it
+ * has none to read: a context handed to a tool outside a session, as
+ * a fleet's own callers hand one, holds no session manager.
+ */
+export function seedsLogOf(session: {
+	readonly sessionManager?: {
+		readonly getEntries?: () => readonly unknown[];
+		readonly getSessionId?: () => string;
+	};
+}): SeedsLog | undefined {
+	const manager = session.sessionManager;
+	if (!(manager?.getEntries && manager.getSessionId)) return undefined;
+	return { entries: manager.getEntries(), id: manager.getSessionId() };
+}
+
 /**
  * The models the person named to the session that asked `session`'s
  * start, as the seed its `log` keeps says them, where its node says
@@ -327,13 +349,15 @@ async function nodesWord(
  * session only a line in its log speaks for, since that line is no
  * word of the start the seed came with, nor where there is no node to
  * ask, as in a conversation a host runs, nor in one that runs for
- * another's. The node is asked only where the seed names a model.
+ * another's. The node is asked only where the seed names a model, and
+ * a session with no `log` to read keeps no seed.
  */
 export async function namesStartCarried(
 	session: SessionRef,
-	log: { readonly entries: readonly unknown[]; readonly id: string },
+	log: SeedsLog | undefined,
 	reads: Pick<BehindReads, "env" | "ask"> = {},
 ): Promise<readonly NamedModel[]> {
+	if (log === undefined) return [];
 	const named = namedToStarter(log.entries, log.id);
 	if (named.length === 0) return [];
 	const env = reads.env ?? process.env;
