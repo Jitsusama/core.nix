@@ -24,8 +24,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import standingWidget from "../../../extensions/standing-widget/index.ts";
 import {
+	type LandingPlaces,
 	OWN_READING_ENTRY,
-	type ReadingPlaces,
 	readingAtLanding,
 } from "../../../extensions/standing-widget/reading.ts";
 import {
@@ -59,7 +59,7 @@ const HEADER =
 
 const questState = useQuestsRoot();
 let base: string;
-let places: ReadingPlaces;
+let places: LandingPlaces;
 /** What the mesh answers of the session, or nothing where no mesh is loaded. */
 let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
 /** What the ledger's keeper answers of a quest's spend, or nothing where none is loaded. */

@@ -20,7 +20,7 @@ import {
 	outgrownRecord,
 	tellOutgrown,
 } from "../../../extensions/standing-widget/outgrown.ts";
-import type { ReadingPlaces } from "../../../extensions/standing-widget/reading.ts";
+import type { LandingPlaces } from "../../../extensions/standing-widget/reading.ts";
 import {
 	isOwnOnMeshAsk,
 	OWN_ON_MESH_ASK,
@@ -41,7 +41,7 @@ const HEADER =
 
 const questState = useQuestsRoot();
 let base: string;
-let places: ReadingPlaces;
+let places: LandingPlaces;
 /** What the mesh answers of the session, or nothing where no mesh is loaded. */
 let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
 beforeEach(() => {

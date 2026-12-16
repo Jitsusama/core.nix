@@ -87,6 +87,19 @@ export interface ReadingPlaces {
 	readonly ownChanges: string;
 	/** The folder of what each quest has waiting on the person. */
 	readonly waiting: string;
+	/** The quest a session is on, as the quest workflow's record says. */
+	questOf(session: string): Promise<string | undefined>;
+	/** The folder that holds the folder of `quest`. */
+	questsOf(quest: string): Promise<string>;
+}
+
+/**
+ * Those places, with what a reading at a landing holds its landings
+ * against. They are apart from {@link ReadingPlaces} since what else
+ * counts a session's record (outgrown.ts, flow.ts) asks no node and no
+ * host.
+ */
+export interface LandingPlaces extends ReadingPlaces {
 	/** The folder of what each commit holds of each trunk (looks/trunk-held.ts). */
 	readonly trunkHeld: string;
 	/**
@@ -96,17 +109,13 @@ export interface ReadingPlaces {
 	built(patience: number): Promise<readonly BuiltFrom[] | undefined>;
 	/** Runs `gh`, which a host is asked through what a build holds of a trunk. */
 	readonly gh: RunGh;
-	/** The quest a session is on, as the quest workflow's record says. */
-	questOf(session: string): Promise<string | undefined>;
-	/** The folder that holds the folder of `quest`. */
-	questsOf(quest: string): Promise<string>;
 }
 
 /** How long `gh` is given to answer what a build holds of a trunk. */
 const GH_WAIT_MS = 30_000;
 
 /** Where this machine keeps them, with `gh` as `pi` runs it to ask a host through. */
-export function readingPlaces(pi: Pick<ExtensionAPI, "exec">): ReadingPlaces {
+export function readingPlaces(pi: Pick<ExtensionAPI, "exec">): LandingPlaces {
 	return {
 		readings: stateDir("readings"),
 		ownChanges: ownChangesBeside(stateDir("looks")),
@@ -196,7 +205,7 @@ export function carryReadingHome(
  * going says what was kept before, and the next one what this found.
  */
 function askWhatBuildsHold(
-	places: ReadingPlaces,
+	places: LandingPlaces,
 	built: readonly BuiltFrom[],
 	quest: string,
 	now: number,
@@ -237,7 +246,7 @@ export interface ReadingSaid {
  * kept is asked of the host for the reading after.
  */
 async function readingCounted(
-	places: ReadingPlaces,
+	places: LandingPlaces,
 	bus: Bus,
 	session: string,
 	before: ReadingLine | undefined,
@@ -290,7 +299,7 @@ async function readingCounted(
  * holds the call as any read of the session's does.
  */
 export async function readingAtLanding(
-	places: ReadingPlaces,
+	places: LandingPlaces,
 	bus: Bus,
 	session: string,
 	before: ReadingLine | undefined,

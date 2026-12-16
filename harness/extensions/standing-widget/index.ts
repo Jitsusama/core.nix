@@ -127,9 +127,9 @@ import {
 import { registerPersonSaid } from "./person-said.ts";
 import {
 	carryReadingHome,
+	type LandingPlaces,
 	lastReadingIn,
 	OWN_READING_ENTRY,
-	type ReadingPlaces,
 	type ReadingSaid,
 	readingAtLanding,
 	readingPlaces,
@@ -183,7 +183,7 @@ export default function standingWidget(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv = process.env,
 	places: CountPlaces = countPlaces(),
-	reading: ReadingPlaces = readingPlaces(pi),
+	reading: LandingPlaces = readingPlaces(pi),
 ) {
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.
