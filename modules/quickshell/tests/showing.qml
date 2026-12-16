@@ -171,6 +171,18 @@ QtObject {
                 { name: "archive.zip", side: "48.0 kB \u00b7 just now" }), false);
         expect("nor does one whose body is its row's side", Showing.adds({ title: "drafts",
             body: folder.side, preview: { lines: [] } }, folder), false);
+        // The one drawer that repeats its row: its note whole, where the row cut it.
+        const answer = { name: "Both Trips", note: "it counts in both totals" };
+        const leads = { title: "Both Trips", body: "it counts in both totals", prose: true };
+        expect("a drawer of its row's note says nothing the row doesn't, but is the note's "
+            + "place where the row couldn't say it whole; not for a row that takes its note "
+            + "off while its drawer is out, nor a drawer of other words, nor a row with none",
+            [Showing.adds(leads, answer), Showing.saysCutNote(leads, answer, true),
+                Showing.saysCutNote(leads, answer, false),
+                Showing.saysCutNote(leads, Object.assign({ noteInDrawer: true }, answer), true),
+                Showing.saysCutNote({ title: "Both Trips", body: "other" }, answer, true),
+                Showing.saysCutNote({ title: "Both Trips" }, { name: "Both Trips" }, true)],
+            [false, true, false, false, false, false]);
         expect("a fact, a picture or words the row doesn't say open it", [
             Showing.adds({ title: "drafts", facts: [null, { label: "Owner", value: "Ada" }] },
                 folder),

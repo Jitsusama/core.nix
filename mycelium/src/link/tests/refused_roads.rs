@@ -4,6 +4,9 @@
 //! that it is answered, or that no ask of its asker's does it and
 //! whom its asker tells. And that an ask answered no because its
 //! asker is a worker is counted on this machine as it is refused.
+//! And, in `refused_roads/`, a run one of the person's machines asks
+//! another: which links prove who asks, so that it goes to the node,
+//! and what its refusal over any other says would prove one.
 //!
 //! The owner's seat's order, 11 December 2026 (ce089263): a refusal
 //! that says only what was wrong leaves whoever asked to guess what
@@ -11,6 +14,8 @@
 //! these said why and stopped there.
 
 use super::*;
+
+mod proved_runs;
 
 /// What skiff says ahead of why it starts nothing for tern.
 const STARTS_NONE: &str = "skiff starts nothing for a worker but a gate or lend it answers: ";
