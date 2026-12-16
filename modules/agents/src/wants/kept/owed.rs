@@ -61,10 +61,6 @@ const SEALS: libc::c_int =
 /// one descriptor sent takes.
 const ROOM_WORDS: usize = 4;
 
-/// Whether the keep is built; false only in the commit that brings
-/// its cases, so each is red by its assert before the code.
-const BUILT: bool = false;
-
 /// What the service manager was last handed, so it is handed the
 /// answers again only where they moved. No part of what is kept: two
 /// keeps are alike whatever each last stored.
@@ -109,9 +105,6 @@ impl Store {
     /// answers are stored sealed, where there are any. The stamp tells
     /// the newer of two handed back, should the manager ever hold two.
     fn keep_at(&mut self, socket: &OsStr, said: &Value, stamp: u64) -> io::Result<()> {
-        if !BUILT {
-            return Ok(());
-        }
         let answers = &said["answers"];
         let text = answers.to_string();
         if self.last.as_deref() == Some(text.as_str()) {
@@ -139,7 +132,7 @@ impl Kept {
             .asks
             .iter()
             .filter_map(|one| {
-                let answer = one.answer.as_ref().filter(|_| BUILT)?;
+                let answer = one.answer.as_ref()?;
                 Some(json!({
                     "address": one.address,
                     "id": id(&one.record),
@@ -165,7 +158,7 @@ pub(super) fn given_back(read: &mut [(Stood, bool)], said: Option<&Value>) -> Op
         .and_then(|said| said["answers"].as_array())
         .map_or(&[][..], Vec::as_slice);
     let mut dropped = 0_usize;
-    for kept in answers.iter().filter(|_| BUILT) {
+    for kept in answers {
         let its = |(one, _): &&mut (Stood, bool)| {
             one.answer.is_none()
                 && kept["address"] == one.address.as_str()
@@ -238,7 +231,7 @@ pub(super) fn handed() -> (Option<Value>, Vec<String>) {
 /// process they are for, how many, and their names in order, the
 /// first being `FIRST`. None where they are for another process.
 fn named(pid: &str, count: &str, names: &str, own: u32) -> Vec<RawFd> {
-    if !BUILT || pid.parse() != Ok(own) {
+    if pid.parse() != Ok(own) {
         return Vec::new();
     }
     let count: usize = count.parse().unwrap_or(0);
@@ -254,9 +247,6 @@ fn named(pid: &str, count: &str, names: &str, own: u32) -> Vec<RawFd> {
 
 /// A memory file holding `bytes`, sealed against every change.
 fn sealed(bytes: &[u8]) -> io::Result<OwnedFd> {
-    if !BUILT {
-        return Err(io::Error::other("no memory file is sealed yet"));
-    }
     // SAFETY: the name is a literal ended by its NUL, read only for
     // the call, and the flags are the kernel's own.
     let fd = unsafe {
@@ -284,7 +274,7 @@ fn sealed(bytes: &[u8]) -> io::Result<OwnedFd> {
 fn opened(fd: OwnedFd) -> Result<Value, String> {
     // SAFETY: F_GET_SEALS reads the descriptor's seals and no pointer.
     let seals = unsafe { libc::fcntl(fd.as_raw_fd(), libc::F_GET_SEALS) };
-    if !BUILT || seals < 0 || seals & SEALS != SEALS {
+    if seals < 0 || seals & SEALS != SEALS {
         return Err("it is no memory file sealed against every change".to_owned());
     }
     let mut file = File::from(fd);
@@ -319,7 +309,9 @@ fn sent_with(to: &UnixDatagram, text: &[u8], file: &OwnedFd) -> io::Result<()> {
     let (space, length) = unsafe { (libc::CMSG_SPACE(width), libc::CMSG_LEN(width)) };
     let space = usize::try_from(space).map_err(io::Error::other)?;
     if space > size_of_val(&room) {
-        return Err(io::Error::other("a descriptor takes more room than is laid"));
+        return Err(io::Error::other(
+            "a descriptor takes more room than is laid",
+        ));
     }
     // SAFETY: a message header of all zeroes is one that names nothing.
     let mut message: libc::msghdr = unsafe { std::mem::zeroed() };

@@ -46,15 +46,20 @@
 //! them from when he wrote them. Where it says the line no more they
 //! go under the header, as an answer to a question does.
 //!
-//! His answer is held in this daemon's memory alone, never in the
-//! file: a program he runs may write there, and an answer read from
-//! it would be handed to a session as his with no press of his. So a
-//! daemon started again holds each ask and no answer, and one he had
-//! answered whose session is still unheard is his to answer again.
-//! That is no silent loss: the file says that he answered and when,
-//! never what, so the ask comes back saying when he answered it, and
-//! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! His answer is never in the file: a program he runs may write
+//! there, and an answer read from it would be handed to a session as
+//! his with no press of his. It is held in this daemon's memory, and
+//! handed at each change to the service manager, sealed, which hands
+//! it back to the daemon it starts next (`owed`): so a start of the
+//! daemon inside his login leaves an ask he answered as it was, off
+//! his list and owed its session. The manager's store ends with his
+//! login. Past a log-out or a reboot the daemon holds each ask and no
+//! answer, and one he had answered whose session is still unheard is
+//! his to answer again. That is no silent loss: the file says that
+//! he answered and when, never what, so the ask comes back saying
+//! when he answered it, and the journal says the loss once. A mark
+//! laid there by another hand makes a row say he answered before,
+//! and grants nothing.
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -1733,12 +1738,7 @@ mod tests {
 
     /// What is served of `made` once `kept` has heard it at `now_ms`
     /// with every other address standing as `heard` says.
-    pub(super) fn served(
-        kept: &mut Kept,
-        made: &[Value],
-        heard: Heard,
-        now_ms: i64,
-    ) -> Vec<Value> {
+    pub(super) fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
     }
@@ -2995,7 +2995,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    /// His answer lives in the daemon's memory alone. The file is one a
+    /// His answer is never read from the file. The file is one a
     /// program he runs may write, so an answer found in it is no press
     /// of his: none is written there and none is taken from there, and
     /// an ask read with one stands unanswered (HBZALA's read of

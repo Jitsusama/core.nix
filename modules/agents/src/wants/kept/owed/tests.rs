@@ -69,9 +69,8 @@ fn received(from: &UnixDatagram) -> (String, Option<OwnedFd>) {
     // descriptor it sent beside the words is this process's to own.
     let file = unsafe {
         let header = libc::CMSG_FIRSTHDR(&raw const message);
-        (!header.is_null() && (*header).cmsg_type == libc::SCM_RIGHTS).then(|| {
-            OwnedFd::from_raw_fd(libc::CMSG_DATA(header).cast::<RawFd>().read_unaligned())
-        })
+        (!header.is_null() && (*header).cmsg_type == libc::SCM_RIGHTS)
+            .then(|| OwnedFd::from_raw_fd(libc::CMSG_DATA(header).cast::<RawFd>().read_unaligned()))
     };
     (String::from_utf8_lossy(&text[..read]).into_owned(), file)
 }
@@ -90,9 +89,16 @@ fn only_a_memory_file_sealed_against_every_change_is_read_back() {
         .map(|mut file| file.write_all(b"x").is_ok())
         .map_err(|why| why.to_string());
     let growable = part_sealed(b"{}", SEALS & !libc::F_SEAL_GROW);
-    let pathed = File::open(&plain).map(OwnedFd::from).expect("the plain file opened");
+    let pathed = File::open(&plain)
+        .map(OwnedFd::from)
+        .expect("the plain file opened");
     assert_eq!(
-        (made.and_then(opened), opened(growable), opened(pathed), written),
+        (
+            made.and_then(opened),
+            opened(growable),
+            opened(pathed),
+            written
+        ),
         (Ok(json!({"v": 1})), no.clone(), no, Ok(false)),
         "what is read back, as (of a memory file sealed whole, of one that may still be \
          grown, of a file with a path, whether what was sealed took a write after)"
@@ -219,7 +225,14 @@ fn an_answer_kept_for_another_asking_is_dropped_and_said() {
             after("raised", json!(2)),
             after("beside", json!(true)),
         ],
-        vec![(0, 0, 0), (1, 2, 1), (1, 2, 1), (1, 2, 1), (1, 2, 1), (1, 2, 1)],
+        vec![
+            (0, 0, 0),
+            (1, 2, 1),
+            (1, 2, 1),
+            (1, 2, 1),
+            (1, 2, 1),
+            (1, 2, 1)
+        ],
         "a daemon started again, handed his answer as it was kept and then as kept for \
          another session, want, sum, raising and for a thing beside, each as (the lines \
          saying one was dropped, the journal's lines, how many asks stand on his list)"
