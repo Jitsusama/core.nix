@@ -141,11 +141,11 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
-import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
 	foldersAsked,
 	listFolders,
 } from "../extensions/work-integration/sweep-folders.ts";
+import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
 	enginePassLine,
 	storeLines,
