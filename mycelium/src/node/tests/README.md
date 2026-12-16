@@ -886,6 +886,21 @@ areas sharing one would hide one from a reader:
   time a timestamp holds. `came_back_paced/named.rs` holds that
   each refusal names the machine the session ran again on, asked
   of osprey's node.
+- `shown.rs`: a session carried off a machine nothing made, which
+  goes only where it is shown to be its realm's work. A node eases
+  itself of none whose quest's README names no realm, another's or
+  keeps its documents home; an orchestrator's order takes none on
+  such a quest or of a node that keeps no store, and takes one
+  shown, each answer kept by its day under the road `carry`; a
+  session's own asking and the person's typed carry take none
+  either, but for the person's one word, taken from their own
+  login alone and kept a line each use; a carry to another of the
+  person's own machines, as the node itself holds it, is asked
+  nothing; and only a machine that keeps its maker and declares
+  itself a worker carries one its judge wasn't asked of. With the
+  fixture that shows the sessions of the cases that stood before
+  the rule to be work, and the word by which a case's node keeps
+  no store.
 - `carry_failed.rs`: what a node does of a carry it carried on that
   failed. `carry_failed/both.rs` holds a carry of two sessions three
   ways (both brought back, neither gone, neither brought back), and
