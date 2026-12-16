@@ -5950,17 +5950,18 @@ ShellRoot {
                 && parkedGone.side === "parked \u00b7 your answer wakes it"
                 && JSON.stringify(parkedFacts.slice(-1))
                     === JSON.stringify([["Session", "parked \u00b7 your answer wakes it"]])
-                && parkedOwn === "your answer \u00b7 wakes its session"
+                && parkedOwn === "your answer \u00b7 its session wakes to take it"
                 && parkedFoot === "North kept \u00b7 its session wakes to take it"
                 && JSON.stringify(actsOf(parkedGone)) === JSON.stringify(actsOf(gone)),
             JSON.stringify([parkedGone?.side, parkedFacts.slice(-1), parkedOwn, parkedFoot,
                 actsOf(parkedGone ?? { verbs: () => [] })]));
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
         const wakingGone = goneRow();
-        expect("one held by a session on its way back says it is waking, and wakes it too",
+        expect("one held by a session on its way back says it is waking, his answer taken there",
             wakingGone !== parkedGone
                 && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
-                && wakingGone?.verbs()[2]?.ask === "your answer \u00b7 wakes its session",
+                && wakingGone?.verbs()[2]?.ask
+                    === "your answer \u00b7 its session wakes to take it",
             JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
         // A mark that is no word of the daemon's is no word: the row is an unheard one.
         Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: "yes" })];

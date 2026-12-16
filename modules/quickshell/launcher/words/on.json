@@ -476,7 +476,7 @@
         "sessionParked": "parked \u00b7 your answer wakes it",
         "sessionWaking": "its session is waking \u00b7 your answer waits for it",
         "answerWakes": "{label} kept \u00b7 its session wakes to take it",
-        "ownWordsWake": "your answer \u00b7 wakes its session",
+        "ownWordsWake": "your answer \u00b7 its session wakes to take it",
         "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
         "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
         "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
