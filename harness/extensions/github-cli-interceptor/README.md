@@ -45,3 +45,11 @@ blocks by default. See
   `GH_HOST=HOST` before `gh`, `--hostname`, a `--repo` written
   `HOST/OWNER/REPO` or the pull request's URL; and
   `gh pr merge --disable-auto`, which merges nothing
+- the one merge `review_offer merge` was making in this session
+  when it failed, as a fault and not a refusal, typed as that
+  tool's answer writes it: `gh pr merge` of the pull request by
+  its page on github.com, with `--match-head-commit` and the head
+  the tool's merge was held to, and at most `--merge`, `--squash`
+  or `--rebase` beside. Once: the road goes as it is taken. Any
+  other flag, `--admin` and `--auto` among them, is refused as any
+  merge is, and the refusal names the command

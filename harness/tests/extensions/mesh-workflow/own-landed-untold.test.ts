@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	keepFaultRoad,
 	sayUntold,
 	type UntoldPass,
 } from "../../../extensions/mesh-workflow/peer/own-landed.ts";
@@ -188,6 +189,44 @@ describe("a change found on trunk that nobody said landed", () => {
 		await sayUntold(pass);
 
 		expect(landings).toEqual([]);
+	});
+});
+
+// Where review_offer merge failed of a change and the shell let that
+// one merge through, the untold landing says so, so a tool that
+// fails often is counted as the tool's to mend.
+describe("a change merged in the shell after the tool's merge of it failed", () => {
+	const paths = () => ({ paths: { looks: join(root, "mesh", "looks") } });
+
+	it("is said untold, by the tool's fault", async () => {
+		merged();
+		keepFaultRoad(paths() as never, {
+			owner: "Acme",
+			repo: "widgets",
+			number: 7,
+		});
+		const { pass, landings } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toMatchObject([
+			{ ref: "widgets#7", untold: true, byFault: true },
+		]);
+	});
+
+	it("marks no change but the one that was let through", async () => {
+		merged();
+		keepFaultRoad(paths() as never, {
+			owner: "acme",
+			repo: "widgets",
+			number: 8,
+		});
+		const { pass, landings } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toHaveLength(1);
+		expect(landings[0]).not.toHaveProperty("byFault");
 	});
 });
 

@@ -31,6 +31,7 @@ import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	ownChangesBeside,
 	ownerFolder,
+	proposingQuest,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	type Due,
@@ -47,11 +48,13 @@ import {
 } from "../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
+	keepByFault,
 	keepJudged,
 	type Landed,
 	refOf,
 	toJudge,
 	untoldTelling,
+	wentByFault,
 } from "../../../lib/mesh/looks/untold.ts";
 import { hostedChangeOf } from "./looks.ts";
 import type { MeshState } from "./mesh.ts";
@@ -280,6 +283,7 @@ async function judgeLanded(
 		change,
 		{
 			said: await landingKept(pass.history, change.url, refOf(change, label)),
+			byFault: wentByFault(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
@@ -319,6 +323,31 @@ export async function sayUntold(pass: UntoldPass): Promise<void> {
 		for (const change of waiting) await judgeLanded(pass, change, live, now);
 	} catch {
 		// The record or the history unreadable now: judged on a later pass.
+	}
+}
+
+/**
+ * Mark the change a merge in the shell is being let through for, after
+ * the tool's merge of it failed, so the net says it untold by fault:
+ * beside the record of the one quest that proposed it, where one did.
+ */
+export function keepFaultRoad(
+	m: Pick<MeshState, "paths">,
+	pull: {
+		readonly owner: string;
+		readonly repo: string;
+		readonly number: number;
+	},
+	now: number = Date.now(),
+): void {
+	if (!m.paths.looks) return;
+	const dir = ownChangesBeside(m.paths.looks);
+	const url = `https://github.com/${pull.owner}/${pull.repo}/pull/${pull.number}`;
+	try {
+		const quest = proposingQuest(dir, url);
+		if (quest) keepByFault(ownChanges(dir, quest), url, now);
+	} catch {
+		// The record unreadable now: said untold all the same.
 	}
 }
 
