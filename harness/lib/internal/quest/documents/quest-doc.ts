@@ -30,6 +30,7 @@ import {
 	findIdsWithRelation,
 	type IdMention,
 } from "../creation/id.ts";
+import { missionFrom } from "../fields/mission.ts";
 import { parseQuestFrontMatter } from "./frontmatter.ts";
 import { journeyEntriesFrom } from "./journey.ts";
 import { readmeKeepsHome } from "./kept-home.ts";
@@ -72,7 +73,10 @@ export interface ShownReadme {
 	readonly frontMatter: QuestFrontMatter;
 	/** The README's heading. */
 	readonly title: string;
-	/** The quest's title and the start of its summary. */
+	/**
+	 * The quest's title and the purpose its mission states, else the
+	 * start of its summary.
+	 */
 	readonly worksOn: string;
 	/**
 	 * Its README keeps its documents home (kept-home.ts), so the title
@@ -94,7 +98,8 @@ export function shownReadme(text: string): ShownReadme | undefined {
 	// Said where every machine reads, so a quest kept home says its id.
 	const home = readmeKeepsHome(text);
 	const title = home ? frontMatter.id : headingOf(body);
-	const worksOn = home ? frontMatter.id : worksOnOf(title, body);
+	const purpose = missionFrom(frontMatter._extra)?.purpose;
+	const worksOn = home ? frontMatter.id : worksOnOf(title, body, purpose);
 	return structuredClone({ frontMatter, title, worksOn, home });
 }
 
@@ -106,8 +111,19 @@ function headingOf(body: string): string {
 	return body.match(/^# (.+)$/m)?.[1]?.trim() ?? "";
 }
 
-/** The quest's title and the start of its summary. */
-function worksOnOf(title: string, body: string): string {
+/**
+ * The quest's title and what its cell is for: the `purpose` its
+ * mission states, else the start of its summary. A summary opens
+ * with whatever its asker wrote first, a link or who started the
+ * cell as often as the work, and that was what a peer read and a
+ * need was matched against.
+ */
+function worksOnOf(
+	title: string,
+	body: string,
+	purpose: string | undefined,
+): string {
+	if (purpose !== undefined) return [title, purpose].filter(Boolean).join(": ");
 	const summary =
 		body
 			.split(/^## .*Summary.*$/m)[1]
