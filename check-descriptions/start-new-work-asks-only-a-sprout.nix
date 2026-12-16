@@ -10,5 +10,6 @@
   on its act; and the same words given the same act within the hour say the time they started
   rather than starting again, and a start's wait is counted to the second; and the journal's
   line at a start's end says the seconds since his Return and which end it was: its cell opened
-  where he is, its address said, no cell stood, or not started and why
+  where he is, its address said, no cell stood, no hold given, unanswered, or not started and
+  why, with no line for one that asks where, may yet be answered or was asked by another shell
 ''

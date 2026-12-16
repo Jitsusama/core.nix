@@ -4,6 +4,9 @@
 // modules/quickshell/launcher/Sprouting.js, Openings.js and StartSaid.js,
 // tests/lib/Expect.js
 // and Agents' words, as words.json, beside this file and runs it offscreen.
+// Long because one copy of Agents' words and one set of made answers stand
+// under every case of a start, from its ask to its end, and a second file
+// would make both again.
 import QtQuick
 import "Expect.js" as Expect
 import "launcher/Openings.js" as Openings
@@ -430,34 +433,61 @@ QtObject {
         const opened = ["opening", "up", "upLater", "unopened", "lost"];
         Expect.same("each word an opening says is written",
             opened.filter(key => String(written[key] ?? "").trim() === ""), []);
-        const names = ["{address}", "{title}"];
         const upSaid = ["opening", "up", "upLater"];
-        Expect.same("each said once it's up names its session, by its address and what it's for",
-            upSaid.filter(key => !names.every(name => String(written[key]).includes(name))), []);
-        Expect.same("one left for him says which act opens it", ["up", "upLater"].filter(
-            key => !String(written[key]).includes("Go To opens it")), []);
-        const full = { address: "TIDE01", machine: "kestrel", title: "Olga's access",
-            minutes: "15" };
-        // Agents.qml's said() gives every word an address and a title, empty until the
-        // session is up, so only the words said then may name one, or a word said before
-        // would show it blank.
-        Expect.same("only a word said once it's up names the address and title it's given",
-            opened.filter(key => names.some(name => String(written[key]).includes(name))),
-            upSaid);
+        Expect.same("each said once it's up opens with its cell, so its address is read first",
+            upSaid.filter(key => !String(written[key]).startsWith("{cell} ")), []);
+        // The row keeps these words after the notice has gone, so they name the act that
+        // is there whenever he reads them.
+        Expect.same("one left for him says which act opens it, wherever he reads it",
+            ["up", "upLater"].filter(key => !String(written[key])
+                .includes("Go To in Agents opens it")), []);
+        const cell = Openings.cellSaid("TIDE01", "Olga's keys");
+        const full = { cell: cell, machine: "kestrel", minutes: "15" };
+        // Agents.qml's said() gives every word a cell, empty until the session is up, so
+        // only the words said then may name one, or a word said before would show it blank.
+        Expect.same("only a word said once it's up names the cell it's given",
+            opened.filter(key => String(written[key]).includes("{cell}")), upSaid);
+        Expect.same("a cell is said by its address, then what it's for", cell,
+            "TIDE01 \u00b7 Olga's keys");
+        Expect.same("one whose session names only its address again says it once",
+            [Openings.cellSaid("TIDE01", "TIDE01"), Openings.cellSaid("TIDE01", "")],
+            ["TIDE01", "TIDE01"]);
         Expect.same("each is filled whole", opened.filter(key =>
             Openings.filled(written, key, full).includes("{")), []);
 
         // How an opening's words are filled and where they're said.
-        Expect.same("a title is only text, its $ patterns kept", Openings.filled(
-            { up: "{title} is up on {machine}" }, "up", { machine: "k", title: "a $& b $$" }),
+        Expect.same("a cell's name is only text, its $ patterns kept", Openings.filled(
+            { up: "{cell} is up on {machine}" }, "up", { machine: "k", cell: "a $& b $$" }),
             "a $& b $$ is up on k");
         Expect.same("a name not given is filled with nothing",
             Openings.filled({ lost: "{minutes} min" }, "lost", {}), " min");
         Expect.same("an up word says its session's address before what it's for", Openings.filled(
-            written, "up", full).startsWith("TIDE01 \u00b7 Olga's access "), true);
-        // The journal's one line at a start's end, which a count of starts reads by its
-        // words: the seconds since his Return, then which of the ends it was.
+            written, "up", full).startsWith("TIDE01 \u00b7 Olga's keys started on kestrel"), true);
+
+        // Which end a start's answer is, if any yet, so each start is journalled once.
+        const began = held => ({ started: true, machine: "kestrel", held: held });
+        const silent = { started: false, unanswered: true, why: "nothing answered" };
+        Expect.same("one started held has no end until its cell stands or is lost",
+            Openings.endOf(began("h1"), false), null);
+        Expect.same("one started with no hold ends there, nothing to watch it by",
+            Openings.endOf(began(""), false), { machine: "kestrel", unheld: true });
+        Expect.same("one refused ends in the node's why",
+            Openings.endOf({ started: false, why: "no" }, false), { why: "no" });
+        Expect.same("one the daemon heard go unanswered ends so",
+            Openings.endOf(silent, false), { unanswered: true });
+        Expect.same("one that asks where, or that may yet be answered, has not ended",
+            [Openings.endOf({ started: false, why: "no" }, true), Openings.endOf(silent, true)],
+            [null, null]);
+
+        // The journal's line at a start's end: the seconds since his Return, and which end.
         const endOf = Openings.endLine;
+        Expect.same("no end, or no Return this shell heard, is no line",
+            [endOf(1000, 2000, null), endOf(undefined, 2000, { why: "no" })], [null, null]);
+        Expect.same("one started with no hold says so after its machine",
+            endOf(0, 2000, { machine: "kestrel", unheld: true }),
+            "new work asked 2 s before started on kestrel, with no hold to find its cell by");
+        Expect.same("one unanswered says it may yet start", endOf(0, 50000, { unanswered: true }),
+            "new work asked 50 s before went unanswered, and may yet start");
         const stands = how => ({ address: "TIDE01", machine: "kestrel", how: how });
         Expect.same("a start whose cell opened where he is says its address, its machine and so",
             endOf(1000, 5400, stands(Openings.OPENED)),

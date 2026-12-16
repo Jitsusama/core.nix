@@ -36,6 +36,7 @@ import vm_helpers
 from desktop_session import (
     ARRANGED,
     KEPT_PLACES,
+    NOTICES,
     PI_PRESENCE,
     handing,
     kept,
@@ -1048,16 +1049,7 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
     before = {window["id"] for window in desktop.windows()}
     since = desktop.mark()
     try:
-        desktop.as_account("qs ipc call launcher toggle")
-        desktop.launcher_ready()
-        desktop.type_in("new work", selecting="Start New Work")
-        machine.send_key("ret")
-        desktop.launcher_until(lambda shown: "With No Repository" in shown["rows"])
-        desktop.down_to("With No Repository")
-        desktop.step_in("ret")
-        desktop.launcher_until(lambda shown: shown["mode"] == "insert")
-        machine.send_chars(words)
-        machine.send_key("ret")
+        words_given(desktop, words)
         machine.wait_until_succeeds(
             desktop.in_session(f"grep -q '^{own}' {opened} && grep -qF '{words}' {first}"),
             timeout=dt.timedelta(seconds=120),
@@ -1073,31 +1065,71 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
         presents(desktop, "sprouted", "SPROUT", {"cwd": began})
         opened_focused(desktop, before)
-        ended = re.compile(
-            r"^launcher: new work asked \d+ s before is SPROUT on \S+: "
-            r"its cell is opened where he is$",
-            re.MULTILINE,
-        )
-        read: list[str] = [""]
-
-        def journalled(last: bool) -> bool:
-            read[0] = desktop.as_account(
-                "journalctl --user --unit=quickshell --no-pager --output=cat"
-                f" --after-cursor={shlex.quote(since)}"
-            )
-            said = ended.findall(read[0])
-            if last:
-                assert len(said) == 1, f"the start's end wasn't journalled once: {read[0]}"
-            return len(said) == 1
-
-        retry(journalled, timeout=dt.timedelta(seconds=10))
-        assert words not in read[0], f"the journal kept his words: {read[0]}"
-        assert "asking where it starts" not in read[0], (
-            f"words alone were asked where they start: {read[0]}"
+        said = start_ended_once(desktop, since, "its cell is opened where he is")
+        assert words not in said, f"the journal kept his words: {said}"
+        assert "asking where it starts" not in said, (
+            f"words alone were asked where they start: {said}"
         )
     finally:
         desktop.launcher_left_closed()
         # Its window too, opened or not by the time a failure came, so the next walk has none.
+        sprout_swept(desktop, before)
+        desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
+
+
+def test_a_start_he_left_is_a_notice_that_opens_its_cell_at_one_press(desktop: Desktop) -> None:
+    """A start come up after Joel shut the launcher is told by its address, and Return opens it.
+
+    Where he no longer waits on its act, a cell come up may take no key of his, so it was
+    said in the foot by its name, words that went at his next key and left him to find it
+    in Agents. Here the launcher is shut before its session is up: a notice says its address
+    first, no window opens under him, the journal says that end once, and Return on that
+    notice among the notices goes to the cell, its window opened holding the keys.
+    """
+    machine = desktop.machine
+    words = "count the harbour buoys"
+    own = "/home/jitsusama/.local/state/mycelium-sprouts/"
+    opened = "$XDG_RUNTIME_DIR/pi-opened"
+    desktop.as_account(
+        f"rm -f {opened} $XDG_RUNTIME_DIR/pi-owner-sprouted && touch $XDG_RUNTIME_DIR/pi-stays"
+    )
+    before = {window["id"] for window in desktop.windows()}
+    up = f'{STARTS_NOTICED} | select(.body | startswith("SPROUT"))'
+    counted = f"jq {shlex.quote(f'[{up}] | length')} {desktop.NOTICES_KEPT} 2>/dev/null || echo 0"
+    noticed_before = int(desktop.as_account(counted).strip())
+    since = desktop.mark()
+    try:
+        words_given(desktop, words)
+        machine.wait_until_succeeds(
+            desktop.in_session(
+                f"grep -q '^{own}' {opened} && test -s $XDG_RUNTIME_DIR/pi-owner-sprouted"
+            ),
+            timeout=dt.timedelta(seconds=120),
+        )
+        # He leaves before its session says it's up, so nothing may open under him.
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_until(lambda shown: shown["open"] is False)
+        began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
+        presents(desktop, "sprouted", "SPROUT", {"cwd": began})
+        machine.wait_until_succeeds(
+            desktop.in_session(f"test $({counted}) -gt {noticed_before}"),
+            timeout=dt.timedelta(seconds=90),
+        )
+        start_ended_once(desktop, since, "its address is said, nothing moved under him")
+        brought = [one for one in desktop.windows() if one["id"] not in before]
+        assert not brought, f"a window opened under him: {brought}"
+        # With none on screen, Super+N opens the notices, the newest first, and Return on one
+        # opens what it's about.
+        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        desktop.launcher_until(
+            lambda shown: str((shown.get("drawer") or {}).get("body") or "").startswith("SPROUT")
+        )
+        machine.send_key("ret")
+        opened_focused(desktop, before)
+    finally:
+        desktop.launcher_left_closed()
         sprout_swept(desktop, before)
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
@@ -1378,6 +1410,50 @@ def test_a_start_a_switch_cut_off_is_told_once(desktop: Desktop) -> None:
     finally:
         desktop.as_account("systemctl --user kill --signal=CONT mycelium")
         desktop.launcher_left_closed()
+
+
+def words_given(desktop: Desktop, words: str) -> None:
+    """Open the launcher, step into Start New Work's With No Repository, and give it `words`."""
+    machine = desktop.machine
+    desktop.as_account("qs ipc call launcher toggle")
+    desktop.launcher_ready()
+    desktop.type_in("new work", selecting="Start New Work")
+    machine.send_key("ret")
+    desktop.launcher_until(lambda shown: "With No Repository" in shown["rows"])
+    desktop.down_to("With No Repository")
+    desktop.step_in("ret")
+    desktop.launcher_until(lambda shown: shown["mode"] == "insert")
+    machine.send_chars(words)
+    machine.send_key("ret")
+
+
+def start_ended_once(desktop: Desktop, since: str, how: str) -> str:
+    """Wait for the journal's one line of a start's end as SPROUT, `how`; give what it kept.
+
+    The shell's lines without the test's own reports (report[...]), off on his machine,
+    which show what was typed.
+    """
+    # A line of the shell's opens with its level and category, so the line isn't anchored.
+    ended = re.compile(
+        rf"launcher: new work asked \d+ s before is SPROUT on \S+: {re.escape(how)}$",
+        re.MULTILINE,
+    )
+    read: list[str] = [""]
+
+    def journalled(last: bool) -> bool:
+        said = desktop.as_account(
+            "journalctl --user --unit=quickshell --no-pager --output=cat"
+            f" --after-cursor={shlex.quote(since)}"
+        )
+        read[0] = "\n".join(line for line in said.splitlines() if "report[" not in line)
+        ends = [line for line in read[0].splitlines() if "new work asked" in line]
+        if last:
+            assert len(ends) == 1, f"the start's end wasn't journalled once: {read[0]}"
+            assert ended.search(ends[0]), f"the start ended another way: {ends[0]}"
+        return len(ends) == 1 and ended.search(ends[0]) is not None
+
+    retry(journalled, timeout=dt.timedelta(seconds=10))
+    return read[0]
 
 
 def link_given(desktop: Desktop, link: str) -> None:
