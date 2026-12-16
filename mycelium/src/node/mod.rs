@@ -32,8 +32,7 @@ use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
-use crate::lend::lender::STOPPING;
-use crate::lend::{Lend, Lent};
+use crate::lend::{Lend, Lent, lender::STOPPING};
 use crate::link::dial::{Dial, Program};
 use crate::link::discovery::{Discovery, Found, Named};
 use crate::link::refused::{self, Refusals};
@@ -14721,7 +14720,8 @@ impl<S: Store> Shared<S> {
             | Request::Stops(_)
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
-            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
+            | Request::EndedFrom(_)
+            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),

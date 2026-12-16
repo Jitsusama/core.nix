@@ -1510,7 +1510,7 @@ async fn run_paced<S: Store>(
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
         its_node: ItsNode::Unheard,
-        unbegun_refused: 0,
+        refused_once: 0,
         weigh_refused: 0,
         stands_refused: 0,
         secret_refused: 0,
@@ -3222,9 +3222,9 @@ struct End<S: Store> {
     /// ([`Self::said_by_its_node`]): said once a link.
     its_node: ItsNode,
     /// The reasons this end has said in its log that it refused an
-    /// ask after an arrival, each a bit, so each is said once while
-    /// its link stands ([`Self::unbegun`]).
-    unbegun_refused: u8,
+    /// ask after an arrival or a regrow, each a bit, so each is said
+    /// once while its link stands ([`Self::unbegun`], [`Self::regrow`]).
+    refused_once: u8,
     /// How many arrivals weighed before their carries this end has
     /// said in its log that it refused, so no more than a few are
     /// said while its link stands ([`Self::weigh`]).
@@ -4114,6 +4114,7 @@ impl<S: Store> End<S> {
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),
             Frame::Unbegun { ask, session, held } => self.unbegun(ask, session, held),
+            asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Weigh { .. } | Frame::Stands { .. }) => self.answered_as_judged(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
@@ -4247,6 +4248,10 @@ impl<S: Store> End<S> {
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
+            // A machine beside this one that something proved may ask
+            // a regrow, judged again as it's handed on
+            // ([`Self::regrow`]); a worker of this machine may not.
+            Frame::Regrow { ask, .. } => self.regrow_refused(*ask),
             // A worker's ask for a quest is judged as it's answered
             // ([`Self::hypha_here`]), by what this machine gave it, or,
             // of a machine beside this one, by what its maker said both
@@ -4459,21 +4464,6 @@ impl<S: Store> End<S> {
             self.kept(&finding, put);
         }
         (told, for_name)
-    }
-
-    /// The answer refusing a worker's `ask`: this machine `does` nothing
-    /// for it, such as "starts nothing for".
-    fn refused(&self, ask: u64, does: &str) -> Refused {
-        Refused::Answered(Box::new(Frame::Started {
-            ask,
-            reply: Err(self.does_nothing(does)),
-        }))
-    }
-
-    /// What this machine `does` nothing of for the other end, said as
-    /// that end is refused ([`Self::refused_as`]).
-    fn does_nothing(&self, does: &str) -> String {
-        format!("{} {does} {}", self.here, self.refused_as())
     }
 
     /// Why a worker's message `id` isn't taken, if it isn't: one this

@@ -80,6 +80,12 @@ folder for each thing asked.
   too, of an end whose asks are refused; that of a machine beside
   this one that waits on a way to bear its name out is in
   `unproved.rs`.
+- `regrows.rs`: a regrow one machine's node asks of another's, of
+  a session that machine keeps the line of. The one ask and its
+  wait, made of no second link; what an end that never said it
+  takes one is told instead; and the handing of one to this
+  machine's node, only for an end something proved and within its
+  bounds, a worker of this machine refused.
 - `roads.rs`: what works where an end refuses a worker's start or a
   run a room beside asked, and where the other end is too old for an
   ask. The words each such refusal ends by: what to ask in its
@@ -128,7 +134,9 @@ folder for each thing asked.
   `steers.rs` in the folder above until it moves in.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
-  the person wouldn't meet. Which ask is which kind, and the counting
+  the person wouldn't meet, and the answer each such refusal is:
+  this machine does nothing of the kind for the other end. Which
+  ask is which kind, and the counting
   of one as it is refused, a start refused where gates are answered
   by why it was, and a run refused a worker this machine dialled or
   a worker machine beside; the count itself is the crate's

@@ -33,7 +33,7 @@ use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{
     CarryAsked, Entered, Entries, Ran, Reply, Request, Response, Run, Secret, Start, Started, Stay,
-    Unbegun, View,
+    View,
 };
 
 pub mod chemosense;
@@ -230,6 +230,14 @@ pub(super) enum Asked {
     Unbegun {
         session: String,
         held: Option<String>,
+    },
+    /// Regrow `session`, which that machine's node keeps the line
+    /// of, for `by` and the cell `asker` as this machine's node
+    /// judged who asks ([`super::asks::regrows`]).
+    Regrow {
+        session: String,
+        by: crate::wire::By,
+        asker: Option<String>,
     },
     /// Say whether the arrival `start` asks would be let there as
     /// it is asked, marking, handing on and starting nothing.
@@ -1367,7 +1375,7 @@ impl Asks {
     /// nothing begun, and so places the start elsewhere or runs a
     /// carried session again where it left, reads none here, where
     /// until 9 December 2026 it could have run one session twice.
-    async fn send(
+    pub(super) async fn send(
         &self,
         machine: &str,
         asked: Asked,
@@ -2240,39 +2248,6 @@ pub(super) async fn stands(node: PathBuf, sessions: Vec<String>) -> Reply {
         Err(error) => Err(format!(
             "the ask of its node stopped, so nothing is known of how the sessions stand: \
              {error}"
-        )),
-    }
-}
-
-/// Hands the ask of the machine `from`, whether the arrival of
-/// `session` held here as `held` began no session here, to this
-/// machine's node at `node`, which judges for itself who hands it and
-/// answers from its own holds and sessions. A node that couldn't be
-/// reached, or went before it answered, is said so: neither is a yes,
-/// and it may be asked again.
-pub(super) async fn unbegun(
-    node: PathBuf,
-    from: String,
-    session: String,
-    held: Option<String>,
-) -> Reply {
-    let asked = tokio::task::spawn_blocking(move || {
-        let mut client = Client::connect(&node)?;
-        client.ask(&Request::Unbegun(Unbegun {
-            session,
-            held,
-            from: Some(from),
-        }))
-    })
-    .await;
-    match asked {
-        Ok(Ok(reply)) => reply,
-        Ok(Err(error)) => Err(format!(
-            "its node couldn't be asked, or went before it answered, so nothing is known of \
-             the arrival: {error}"
-        )),
-        Err(error) => Err(format!(
-            "the ask of its node stopped, so nothing is known of the arrival: {error}"
         )),
     }
 }

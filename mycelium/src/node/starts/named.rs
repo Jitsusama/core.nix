@@ -328,6 +328,24 @@ impl Kept {
 }
 
 impl Starts {
+    /// The machine other than `here` that the newest start the book
+    /// keeps of the session `named` landed on, where it keeps one:
+    /// `named` is the id of a session that named the start's hold,
+    /// or the address the first of them went by. Each is that
+    /// session's own word of itself, so it says where to ask after
+    /// it and proves nothing of who is there.
+    #[must_use]
+    pub fn session_elsewhere(&self, named: &str, here: &str) -> Option<String> {
+        let its = |one: &&Kept| {
+            let first = one.first_session.as_ref();
+            one.session.iter().any(|id| id == named)
+                || first.is_some_and(|first| first.address.eq_ignore_ascii_case(named))
+        };
+        let book = self.lock();
+        let newest = book.lines().filter(its).max_by_key(|one| one.at)?;
+        newest.machine.clone().filter(|machine| machine != here)
+    }
+
     /// The strictest fence of the starts the book holds that began as
     /// `held` on `machine`, and of those that began anywhere and say
     /// they brought `session` in or back, or keep it as one that
