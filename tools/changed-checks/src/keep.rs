@@ -588,6 +588,14 @@ fn keep_marked(
     if kept.evaluated {
         crate::by_tree::index(root, base, system);
     }
+    if crate::carry::short_keep() {
+        // A gate reads no more of a base than this (`carry.rs`).
+        eprintln!(
+            "kept {system}'s derivations at {short} and none of what each check read alone, \
+             as a short keep does"
+        );
+        return Ok(());
+    }
     crate::alone::keep(root, base, system, kept.carried, noted);
     crate::shared::kept(base, system);
     eprintln!("kept {system}'s checks at {short}");

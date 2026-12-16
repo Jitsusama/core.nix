@@ -344,6 +344,7 @@ impl Holdings {
         let looking = self.looking();
         let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
         self.take_up_kept(shared, None);
+        self.reads_work(shared);
         self.take_up_left(shared);
         self.tell_held_back(shared);
         self.settle_ends(shared);

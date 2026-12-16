@@ -142,6 +142,7 @@ pub(super) async fn sprout<S: Store>(
         zone,
         made_by: beside.then(|| Maker::Cell(session.address.clone())),
         starter: None,
+        arrival_kept: false.into(),
         // Its asker's word; the node says it too, as it counts this,
         // of a hold it keeps so.
         unattended: asked.unattended,
