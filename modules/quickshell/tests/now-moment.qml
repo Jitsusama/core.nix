@@ -4874,11 +4874,14 @@ ShellRoot {
             kind: "approval", since: "2026-11-08T13:00:00.000Z", said: "Look: Read R3",
             asked: "Open: https://example.com/r3",
             ask: { choices: [{ value: "seen", label: "Seen" }], raised: 1 } } } }];
+        const shownIs = "want:ROOMS1:"
+            + (now.looks.reading.find(one => one.want !== undefined)?.want.asks ?? "");
         const shownStands = [inTray.value - needsBare + ForYouHolds.asks - asksBare,
-            bandsOf("want:ROOMS1:"
-            + (now.looks.reading.find(one => one.want !== undefined)?.want.asks ?? ""))];
-        expect("a room's look that only shows him something is to read and lights nothing",
-            JSON.stringify(shownStands) === JSON.stringify([0, ["read"]]),
+            bandsOf(shownIs),
+            now.forYouBands.read.find(item => item.look === shownIs)?.thing?.asks ?? null];
+        expect("a room's look that only shows him something is to read, asks him nothing"
+            + " and lights nothing",
+            JSON.stringify(shownStands) === JSON.stringify([0, ["read"], false]),
             JSON.stringify(shownStands));
         Sessions.wanting = roomA;
         const answeredFrom = agents.answered.length;
