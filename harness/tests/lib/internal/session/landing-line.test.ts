@@ -35,6 +35,7 @@ describe("the status word a landing's line opens with", () => {
 		["The status bar keeps the branch at narrow widths."],
 		["Mergers of two cells now keep both records."],
 		["Landed rows keep their place when one is read."],
+		["Landed's rows keep their place when one is read."],
 		["Nothing rings twice when the agents daemon restarts."],
 		["Merged changes leave For You once they are read."],
 		[NOTHING_FOR_PERSON],

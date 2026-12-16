@@ -69,9 +69,10 @@ const SAID_OF_THE_CHANGE: readonly string[] = [
 /**
  * The word a line opens with, past any space, and what stands after
  * it: the word that follows, or nothing where a stop, a comma or the
- * line's end does.
+ * line's end does. A word runs through its apostrophe and its hyphen,
+ * so "Landed's rows" opens with a name and no status.
  */
-const OPENING = /^\s*([A-Za-z]+)(?:\s+([A-Za-z]+))?/;
+const OPENING = /^\s*([A-Za-z][A-Za-z'\u2019-]*)(?:\s+([A-Za-z]+))?/;
 
 /**
  * Whether `line` is the one word that says its change alters nothing
