@@ -183,6 +183,11 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`void-line/`**: what becomes of a line the person says at the
+  launcher's talk line, decided by a program with no model's turn:
+  written down, sent to the live cell that claims it or answered as
+  held by none so a cell starts for it, and kept in the void's own
+  record with how long they waited, for `scripts/void-line.ts`.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
@@ -240,7 +245,8 @@ no caller reads by.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
   window) and from the quests that claim it, for
-  `scripts/void-owner.ts`.
+  `scripts/void-owner.ts`, and which of those places a quest itself
+  claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
   and for carrying a session's work.

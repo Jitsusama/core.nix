@@ -42,6 +42,9 @@ a rule covers.
   an entry, for a page of its history,
   `pi-here`, which the desk's shell runs at a press to say the
   person is back,
+  `void-line`, which the launcher's agents daemon runs on each
+  line said at the talk line to send it to the cell that claims
+  it, with no model's turn,
   `pi-cloud-judge`, which a wrapper that keeps a cloud sign-in
   from its callers runs on each call before the program,
   `pi-host`, the shared pi host a user unit starts, and
