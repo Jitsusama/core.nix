@@ -24,7 +24,7 @@ import { homeOf, NEED } from "../../../lib/mesh/group.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import { isUnread } from "../../../lib/mesh/message-file.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
-import { needId } from "../../../lib/mesh/need-route.ts";
+import { needId, wordsOf } from "../../../lib/mesh/need-route.ts";
 import { keptNeedStarts } from "../../../lib/mesh/need-start.ts";
 import {
 	easedFrom,
@@ -32,9 +32,11 @@ import {
 	HOUR_READ_FROM,
 	isPutToCell,
 	keepStrain,
+	notOffered,
 	OVERLOADED_FROM,
 	overloadedKey,
 	overloadSaid,
+	putToEach,
 	type Stood,
 	type StrainLine,
 	standsIn,
@@ -48,6 +50,7 @@ import {
 import { readEachOff, stampedAt } from "../../../lib/mesh/transport.ts";
 import { type Local, peers } from "./local.ts";
 import { needRead } from "./need.ts";
+import type { NeedStarted } from "./need-start.ts";
 
 /**
  * How long after one judging the next may come: the hour's messages
@@ -213,7 +216,7 @@ async function judge(
 	if (kept.since === undefined && counted < OVERLOADED_FROM) {
 		return { stands: false, read: false, owed: false };
 	}
-	const weight = await heardInTheHour(at, now);
+	const { weight, each } = await heardInTheHour(at, now);
 	const { heard, median, by, cells } = weight;
 	const line: Keep = (moved, more) =>
 		keepStrain(where.dir, now, {
@@ -223,7 +226,7 @@ async function judge(
 			...more,
 		});
 	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
-	const strain = { cell, heard, median };
+	const strain = { cell, heard, median, each };
 	if (kept.since !== undefined && kept.said !== undefined) {
 		if (easedFrom(heard)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
@@ -254,6 +257,22 @@ async function judge(
 	return { stands: true, read: true, owed: !put };
 }
 
+/** Why asking a cell for a need started none, in a few words. */
+function notStartedWhy(
+	came: Exclude<NeedStarted, { went: "started" }>,
+): string {
+	switch (came.went) {
+		case "may-have":
+			return `one may have: ${came.reason}`;
+		case "begun":
+			return "one was asked for these words within the hour";
+		case "held":
+			return `the starts of this ${came.by === "asker" ? "cell" : "machine"} have reached their number`;
+		case "unstarted":
+			return came.reason;
+	}
+}
+
 /** Keeps a line of this peer's strain at the judging's moment. */
 type Keep = (
 	moved: StrainLine["moved"],
@@ -265,12 +284,20 @@ type Keep = (
  * message once whichever of its addresses it names, and what the
  * median of the other live cells was put (`weighed`).
  */
-async function heardInTheHour(at: Local, now: number): Promise<Weighed> {
+async function heardInTheHour(
+	at: Local,
+	now: number,
+): Promise<{ weight: Weighed; each: ReadonlyMap<string, number> }> {
 	const messages = await hourRead(at, now);
 	const live = new Set(
 		(await peers(at)).present.flatMap((one) => one.addresses),
 	);
-	return weighed(messages, at.peer.addresses, (address) => live.has(address));
+	return {
+		weight: weighed(messages, at.peer.addresses, (address) =>
+			live.has(address),
+		),
+		each: putToEach(messages),
+	};
 }
 
 /**
@@ -310,12 +337,20 @@ async function hourRead(at: Local, now: number): Promise<Message[]> {
  * the lane started for it, or why none was put. Answers whether it
  * was put. What holds a need back before the network is asked (a
  * stop, no presence, no work said) is kept once as held and is no
- * try: the need is still owed when what held it is gone.
+ * try: the need is still owed when what held it is gone. A cell found
+ * that is offered no load (`notOffered`) is sent nothing: its need is
+ * as one no cell holds, and a cell is asked for beside it where this
+ * peer may start one.
  */
 async function putNeed(
 	at: Local,
 	where: StrainAt,
-	strain: { cell: string; heard: number; median: number },
+	strain: {
+		cell: string;
+		heard: number;
+		median: number;
+		each: ReadonlyMap<string, number>;
+	},
 	now: number,
 	kept: Stood,
 	line: Keep,
@@ -367,6 +402,32 @@ async function putNeed(
 	// meanwhile: it holds what is about to go, as it would have before.
 	if (where.stopStands()) {
 		await line("unneeded", { need, why: STOPPED, held: true });
+		return false;
+	}
+	const thin = notOffered({
+		cell: read.to,
+		by: read.need?.by ?? [],
+		heard: strain.each.get(read.to) ?? 0,
+	});
+	if (thin !== undefined) {
+		const came = await at.startForNeed?.({
+			need,
+			asker,
+			words: wordsOf(about),
+			about,
+			text,
+			intent: "finding",
+			at: now,
+		});
+		if (came?.went === "started") {
+			await line("needed", { need, started: `${came.held}@${came.machine}` });
+			return true;
+		}
+		const none =
+			came === undefined
+				? "no cell can be started for it here"
+				: `no cell was started for it (${notStartedWhy(came)})`;
+		await line("unneeded", { need, why: strainWhy(`${thin}, and ${none}`) });
 		return false;
 	}
 	const sent = at.transport.send({
