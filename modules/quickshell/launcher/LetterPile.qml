@@ -173,7 +173,7 @@ QtObject {
             const served = (asked.want?.answers?.choices ?? []).length > 0;
             const led = parts.ledTo || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want));
             const agreed = asked.first === true && Letters.goesWith(asked.want,
-                Words.of("verb:on:waiting:goWith").tells?.yes) !== null;
+                Words.of("on:waiting:goWith").tells?.yes) !== null;
             const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),

@@ -783,6 +783,14 @@
       "empty": "Nothing needs you."
     },
     {
+      "id": "on:waiting:goWith",
+      "in": "on:waiting",
+      "name": "Go With Its Choice",
+      "tells": {
+        "yes": "Yes, go with your choice: {part}."
+      }
+    },
+    {
       "id": "for-you:source:passwords",
       "in": "on:waiting",
       "name": "Passwords"
@@ -1014,14 +1022,6 @@
       "verb": "say",
       "glyph": "reply",
       "ask": "your answer?"
-    },
-    {
-      "id": "verb:on:waiting:goWith",
-      "in": "on",
-      "name": "Go With Its Choice",
-      "tells": {
-        "yes": "Yes, go with your choice: {part}."
-      }
     },
     {
       "id": "verb:on:waiting:done",

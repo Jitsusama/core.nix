@@ -3576,7 +3576,7 @@ Provider {
         const want = source("agents")?.wantOf(session.address) ?? null;
         const answers = (want?.answers ?? null) === null ? null
             : Object.assign({}, want.answers, { says: TalkAnswers.asksOf(want),
-                goes: Letters.goesWith(want, Words.of("verb:on:waiting:goWith").tells?.yes) });
+                goes: Letters.goesWith(want, Words.of("on:waiting:goWith").tells?.yes) });
         // When he answered this very raising before, where the daemon that held his answer
         // stopped with it (wants/kept.rs's `answeredAt`), said as For You says every
         // moment, or "" where the want says none or no time. Nearly every want says
@@ -3947,9 +3947,10 @@ Provider {
     // in it as its session wrote it, as his own words (E6N55C, 2026-12-16:
     // "an ask he can only answer by leaving the card is the very thing the
     // card is for"). `of` is answerChoice's. What follows it is that choice,
-    // which a letter says after its name (LetterPile.qml's rows).
+    // which a letter says after its name (LetterPile.qml's rows). It's the
+    // answer verb's row, as a choice's is, so its name is no verb's of its own.
     function goWith(goes, key, of) {
-        const name = Words.name("verb:on:waiting:goWith");
+        const name = Words.name("on:waiting:goWith");
         return thing(Object.assign(waitingVerb("answer"), {
             key: `verb:on:waiting:goWith:${key}`,
             name,
