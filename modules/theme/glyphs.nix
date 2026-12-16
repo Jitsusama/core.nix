@@ -2360,7 +2360,9 @@ in
   # 2026-12-14, of her: "i don't want any part of her to look stiff when she is moving").
   # Rising, his head and chest are a row up, his hind legs drive and his tail streams
   # level behind. Tucked, he's level, all four legs folded, his tail still streaming, his
-  # ear flown up under his bag and the bag floated a row off his back. Reaching, his head
+  # ear flown up under his bag and the bag floated a row off his back; it stands on the
+  # ground row as every drawing must, so what plays it lifts it three rows to keep his
+  # body level with the other two. Reaching, his head
   # and chest are a row down and his fore legs out for the far top, his rump and tail a
   # row up, his hind legs trailing, and the bag left a row over his head, its far end up.
   puppyPostingLeaping = {
@@ -2382,7 +2384,7 @@ in
     pixels = animals.puppyPostingReaching;
   };
   # The same three with a letter in his jaws too, its top edge at row 17, 18 and 19 in
-  # turn, riding his head; his head is up under the bag here, so tucked the bag's top
+  # turn as played, riding his head; his head is up under the bag here, so tucked the bag's top
   # lifts a row instead.
   puppyBearingLeaping = {
     glyph = nerd "f0a43";
