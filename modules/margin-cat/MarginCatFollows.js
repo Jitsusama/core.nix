@@ -39,24 +39,21 @@ const UPS = [4, 3, 3];
 // most and the least, in its pixels, which are half her cells, the
 // gravity it comes down by, in pixels a second each second, as hers is
 // (Ways.GRAVITY), and the fewest frames it's in the air, two for each
-// drawing. The tucked ones stand TUCKS rows down in their square, on
-// its ground row as every drawing of the theme's must, so they're played
-// that much higher, its body level through the three, and the letter
-// that much lower in the square, where it was against the arc. And the
-// rows each has `clear` over its ink: under a screen's top with no room
-// over its square, as a top window's is on his laptop, each rises that
-// far and no further, so its bag is never cut off by the screen's edge
-// and its jump is no flat glide either, which it was there.
-const TUCKS = 3;
+// drawing. The three are drawn low in their square, its legs folded
+// flat under it and its bag pressed to its back, ten rows `clear` over
+// each, as her leap's are, so that under a screen's top with no room
+// over its square, as a top window's is on his laptop, it still rises:
+// its bag stood five rows over where they have it, so each is played
+// `lifts` up as it leaves, its bag where its trot had it, and half her
+// arc more, its paws clearing what hers do and its bag never cut off by
+// the screen's edge.
 const JUMPS = {
     bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
         reaches: "puppyPostingReaching", jaws: {} },
     both: { rises: "puppyBearingLeaping", tucks: "puppyBearingTucked",
-        reaches: "puppyBearingReaching",
-        jaws: { rises: -4, tucks: Mail.CARRIED, reaches: Mail.DIPS } }
+        reaches: "puppyBearingReaching", jaws: { rises: 1, tucks: 2, reaches: 3 } }
 };
-const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6,
-    clear: { rises: 4, tucks: 7, reaches: 4 } };
+const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 10, lifts: 5 };
 // How much further off her than the bag's place it keeps as it runs
 // after her, by what it's told of her way, so it's never seen bearing
 // down on her; and the frames it stands watching her go between the wags
@@ -263,12 +260,11 @@ function jumps(to, steps, gaps, bears) {
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
             const part = share < 0.4 ? "rises" : share < 0.6 ? "tucks" : "reaches";
-            const set = part === "tucks" ? TUCKS : 0;
             return Rounds.held(to, 1, { pose: drawn[part], facing,
-                jaws: bears ? drawn.jaws[part] + set : undefined,
+                jaws: bears ? drawn.jaws[part] : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),
-                y: Math.min(Math.round(4 * high * share * (1 - share)) + set,
-                    room + LEAPS.clear[part]) });
+                y: Math.min(LEAPS.lifts + Math.round(2 * high * share * (1 - share)),
+                    room + LEAPS.clear) });
         });
         const down = Rounds.held(to, Rounds.AIRS.lands,
             { pose: landed.lands, x: land, facing, jaws: landed.jaws.lands });
