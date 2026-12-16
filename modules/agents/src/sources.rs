@@ -1832,6 +1832,83 @@ pub(crate) mod tests {
         )
     }
 
+    /// A session started anew under SKIFF's address, as the node says
+    /// one that asks him nothing yet.
+    fn skiff_anew() -> Value {
+        json!({"key": "session:b", "standing": "running",
+            "presence": {"addresses": ["SKIFF"]}})
+    }
+
+    /// What a session asks him stands, said unheard, where that session
+    /// ends and another begins under its address in the one hearing: the
+    /// address never goes unheard, and the new session says the ask
+    /// again only seconds on, so the ask left his list for those seconds
+    /// (a look of a session's, off it ten and twenty seconds as its
+    /// session began anew, 2026-12-16). It stands as long as one whose
+    /// session came back without it, and no longer; and the session
+    /// that asked, heard without it, still takes it off at once.
+    #[test]
+    fn what_a_session_asks_stands_while_another_begins_under_its_address() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-anew-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Value, ms: i64| {
+            heard_at(inputs, &paths, Heard::Sessions(said), ms)
+        };
+        let mut inputs = Inputs::default();
+        let _ = heard(&mut inputs, json!({"records": [skiff_asking()]}), NOON);
+        let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard(&mut inputs, anew, NOON + 1_000);
+        let stood = skiff_want(&inputs, NOON + 1_000);
+        assert_eq!(
+            stood
+                .as_ref()
+                .map(|stood| (&stood["unheard"], &stood["rings"])),
+            Some((&json!(true), &json!(false))),
+            "an ask whose session ended as another began under its address left his list, \
+             or isn't said unheard and silent: {stood:?}"
+        );
+        let within = NOON + 1_000 + wants::kept::BACK_FOR_MS - 1;
+        let _ = heard(&mut inputs, json!({"records": [skiff_anew()]}), within);
+        assert!(
+            skiff_want(&inputs, within).is_some(),
+            "the ask was let go before the new session had the time one back without it has"
+        );
+        let mut again = skiff_asking();
+        again["key"] = json!("session:b");
+        let _ = heard(&mut inputs, json!({"records": [again]}), within + 1);
+        let asked = skiff_want(&inputs, within + 1).expect("the ask the new session says again");
+        assert!(
+            asked["unheard"].is_null(),
+            "an ask its new session says again is still said unheard: {asked}"
+        );
+
+        let mut late = Inputs::default();
+        let _ = heard(&mut late, json!({"records": [skiff_asking()]}), NOON);
+        let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard(&mut late, anew, NOON + 1_000);
+        let past = NOON + 1_000 + wants::kept::BACK_FOR_MS + 1;
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), NOON + 2_000);
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past + 1_000);
+        assert_eq!(
+            skiff_want(&late, past + 1_000),
+            None,
+            "an ask the new session never says again stood past the time one back without it has"
+        );
+
+        let mut same = Inputs::default();
+        let _ = heard(&mut same, json!({"records": [skiff_asking()]}), NOON);
+        let mut quiet = skiff_anew();
+        quiet["key"] = json!("session:a");
+        let _ = heard(&mut same, json!({"records": [quiet]}), NOON + 1_000);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            skiff_want(&same, NOON + 1_000),
+            None,
+            "an ask its own session says no more, heard, stood on: he answered it there"
+        );
+    }
+
     /// Put off while its session is unheard, an ask kept says so and is
     /// kept so: no presence makes its record anew to say it, and unsaid
     /// it stayed on his list for the hour he put it off.
