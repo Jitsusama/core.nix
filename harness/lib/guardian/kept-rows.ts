@@ -28,7 +28,7 @@
  * written by a pi and by no command a session ran.
  */
 
-import { readFileSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -133,9 +133,14 @@ function rowFrom(data: unknown): KeptRow | undefined {
  * next tried.
  */
 export function readKeptRows(session: string, dir = keptRowsDir()): KeptRow[] {
+	return rowsIn(fileOf(dir, session));
+}
+
+/** The rows the file at `path` holds, one an act: none where it can't be read. */
+function rowsIn(path: string): KeptRow[] {
 	let read: unknown;
 	try {
-		read = JSON.parse(readFileSync(fileOf(dir, session), "utf8"));
+		read = JSON.parse(readFileSync(path, "utf8"));
 	} catch {
 		// No file, or one cut short: nothing is known to stand.
 		return [];
@@ -147,6 +152,41 @@ export function readKeptRows(session: string, dir = keptRowsDir()): KeptRow[] {
 		if (row) rows.set(row.key, row);
 	}
 	return [...rows.values()];
+}
+
+/**
+ * A row a session other than `but` keeps of one of the acts `keys`,
+ * one the person left before one that waits on them, or nothing
+ * where no other session keeps one. An act is held by the session
+ * that raised its row, so what would do the act from another session
+ * asks here first: their answer on that row is the word for it, and
+ * a second row would ask them the same thing twice. A folder that
+ * can't be read keeps nothing that is known.
+ */
+export function keptElsewhere(
+	keys: readonly string[],
+	but: string | undefined,
+	dir = keptRowsDir(),
+): KeptRow | undefined {
+	let names: string[];
+	try {
+		names = readdirSync(dir);
+	} catch {
+		// No folder yet: no session has kept a row.
+		return undefined;
+	}
+	const own = but === undefined ? undefined : fileOf(dir, but);
+	let waits: KeptRow | undefined;
+	for (const name of names) {
+		const path = join(dir, name);
+		if (!name.endsWith(".json") || path === own) continue;
+		for (const row of rowsIn(path)) {
+			if (!keys.includes(row.key)) continue;
+			if (row.left) return row;
+			waits ??= row;
+		}
+	}
+	return waits;
 }
 
 /**

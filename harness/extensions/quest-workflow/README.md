@@ -1053,7 +1053,16 @@ while it waits its turn leaves without running.
   its Journey line counts them ("Concluded the quest, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
-  person, seals as before.
+  person, seals as before. A quest closed by id from a session
+  that doesn't have it loaded is read the same way, under the
+  same act (`endings/held-by-id.ts`): on 16 December a session
+  put its hypha down and concluded it by id, round a row that
+  stood on over it. The rest of a list is swept and the answer
+  names each one held; one whose close another session holds on
+  a row is not closed from there, and no second row is raised.
+  A session that puts a quest down, or takes up another in its
+  place, lowers the row it raised and is told so, and a row
+  they answered Keep It Open stays (`endings/put-down.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

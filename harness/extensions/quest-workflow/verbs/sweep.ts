@@ -2,7 +2,8 @@
  * Concluding or retiring quests by id, the loaded one aside: core
  * seals the records, a conclude holds each to the record audit, and
  * each one's scratch goes, said in full since `undo` never brings it
- * back.
+ * back. A quest held for the person's word is left open, as a close
+ * by its own session leaves it (../endings/held-by-id.ts).
  */
 
 import { existsSync } from "node:fs";
@@ -16,6 +17,7 @@ import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scrat
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { displayPath } from "../../../lib/ui/path.ts";
+import type { HeldForWord } from "../endings/held-by-id.ts";
 import { wakeSealedQuestParks } from "../ends-with-quest.ts";
 import { recordBreakage } from "../record-watch.ts";
 import type { QuestState } from "../state.ts";
@@ -73,7 +75,7 @@ function describeHeld(held: HeldQuest[]): string {
  * so one untidy quest neither slips through nor stalls the batch. A
  * retire is abandoned as it stands, as it is one quest at a time.
  */
-export async function sweepQuests(
+async function sweepRecords(
 	state: QuestState,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
@@ -177,6 +179,51 @@ export async function sweepQuests(
 				? `${result.message} None had a scratch folder to remove; ${UNDO_KEEPS}.`
 				: `${result.message}\nWhat went with them, for good, since ${UNDO_KEEPS}:\n${removed.map((l) => `- ${l}`).join("\n")}`) +
 			beyond,
+	};
+}
+
+/**
+ * Conclude or retire the quests `params` names by id, but those
+ * `heldForWord` answers are held for the person's word, which stay
+ * open: the rest are swept, and the answer names each one held with
+ * what its session is told of it. Where every quest named is held,
+ * nothing is swept and that is the refusal. With no `heldForWord`
+ * none is held: what closes a hypha on no call of its session's has
+ * read who asked for it already.
+ */
+export async function sweepQuests(
+	state: QuestState,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+	heldForWord?: () => Promise<HeldForWord[]>,
+): Promise<QuestResult> {
+	const waits = (await heldForWord?.()) ?? [];
+	const [first] = waits;
+	if (first === undefined) return sweepRecords(state, action, params);
+	const waiting = new Set(waits.map((one) => one.id));
+	const free = (params.id ?? "")
+		.split(",")
+		.map((t) => t.trim())
+		.filter((t) => t.length > 0 && !waiting.has(t));
+	const each = waits.map(({ id, why }) => `- ${id}: ${why}`).join("\n");
+	const closed = action === "conclude" ? "concluded" : "retired";
+	if (free.length === 0) {
+		return refuse(
+			waits.length === 1
+				? first.why
+				: `Nothing was ${closed}: each hypha named is held for the person's word.\n${each}`,
+		);
+	}
+	const said = `Held ${count(waits.length, "hypha", "hyphae")} for the person's word, not ${closed}:\n${each}`;
+	const swept = await sweepRecords(state, action, {
+		...params,
+		id: free.join(","),
+	});
+	if (!swept.ok) return refuse(`${swept.guidance}\n${said}`);
+	return {
+		...swept,
+		message: `${swept.message}\n${said}`,
+		details: { ...swept.details, heldForWord: [...waiting] },
 	};
 }
 

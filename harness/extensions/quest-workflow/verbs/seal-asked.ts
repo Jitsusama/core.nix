@@ -73,8 +73,10 @@
  * it by keeping the hypha open, which stays their answer; and by any
  * seal that goes on, a cell's hypha among them.
  *
- * What this does not stop yet: a quest that a session closes by id
- * without having it loaded, as another session's sweep does.
+ * A quest closed by id, from a session that doesn't have it loaded,
+ * is read the same way, under the same act (../endings/held-by-id.ts), and a
+ * session that puts a quest down lowers the row it raised for it
+ * (../endings/put-down.ts).
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody
@@ -135,10 +137,10 @@ import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 const HOST_PATIENCE_MS = 15_000;
 
 /** What the answer that keeps a quest open is called on its row. */
-const KEEP_IT_OPEN = "Keep It Open";
+export const KEEP_IT_OPEN = "Keep It Open";
 
 /** The act a conclude or a retire of `quest` is held under. */
-function sealKey(action: "conclude" | "retire", quest: string): string {
+export function sealKey(action: "conclude" | "retire", quest: string): string {
 	return `seal:${action}:${quest}`;
 }
 
