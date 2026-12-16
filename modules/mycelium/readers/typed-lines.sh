@@ -8,20 +8,26 @@
 # each as `{"unit", "fields"}`, and takes on its output a JSON line a
 # line typed, as `{"unit", "fields"}`: the unit `typed/WORD/ADDRESS`,
 # the address the session goes by, and the fields when it was typed, to
-# the second, how many characters it holds, the sum of its words, how
-# it came and the quest its session had loaded, by the last part of the
-# quest's id, or NONE.
+# the second, how many characters it holds, a sum that names the line,
+# how it came and the quest its session had loaded, by the last part of
+# the quest's id, or NONE.
 #
-# The sum is keyed: the HMAC-SHA-256 of the words under a secret this
-# program makes once, of 32 bytes the kernel gives, and keeps in
-# `$STATE_DIRECTORY`, which is the account's alone. A cell told a line
-# keeps what it was told wherever its conversation goes, and a plain
-# sha256 beside a length names a short line to whoever tries the few
-# it could be. Keyed, the sum is an id on this machine: the same words
-# say the same sum here and nothing anywhere else, the harness's own
-# sum of a line it carries on among them. The secret is said to
+# The sum is keyed: the HMAC-SHA-256, under a secret this program makes
+# once, of 32 bytes the kernel gives, and keeps in `$STATE_DIRECTORY`,
+# which is the account's alone, of the session's address, the second
+# the line was typed in and its words, a byte of nothing between each.
+# A cell told a line keeps what it was told wherever its conversation
+# goes, and a plain sha256 beside a length names a short line to
+# whoever tries the few it could be. Keyed, and made of the session
+# and the second too, the sum is an id of that one line and no more:
+# the same words typed again, or to another session, say another sum,
+# so whoever learns one line's words learns nothing of another, and it
+# matches nothing anywhere else, the harness's own sum of a line it
+# carries on among them. A cell pairs what it is told with a line by
+# the session, the second and the length. The secret is said to
 # nobody, on no command's line and in no journal; with none to read or
-# make, no line is said.
+# make, no line is said, and the journal is told when one is made,
+# since every sum said before it then matches none after.
 #
 # Never a word of the line: what is said of one is made of its length
 # and its sum alone, a line that can't be read is counted and never
@@ -72,9 +78,9 @@ mycelium-typed-lines  say the lines typed to sessions
   ended, and says each line typed to a session named on
   its input, one JSON line a unit as typed/WORD or
   typed/WORD/ADDRESS: when, how many characters, a sum
-  of its words keyed by a secret kept here, how it came
-  and its quest. Never its words. One line a session a
-  round. The typed reader runs it.
+  naming that one line, keyed by a secret kept here,
+  how it came and its quest. Never its words. One line
+  a session a round. The typed reader runs it.
 
 USAGE
   mycelium-typed-lines read WORD FOLDER
@@ -121,7 +127,10 @@ fi
 # The secret the sums are keyed by, as 64 hex digits, made where none
 # is kept or what is kept is no such secret. It is written whole under
 # another name and then moved to its own, so a round cut short leaves
-# no half of one. mktemp makes a file its account alone reads.
+# no half of one; moved as a file and never into a folder that stands
+# there, and over a link, never through it. mktemp makes a file its
+# account alone reads. One round runs at a time, the reader's unit
+# being started by one timer, so no two make a secret at once.
 secret="$STATE_DIRECTORY/sum-secret"
 # Keeps in `key` what is kept there, or nothing where it is no plain
 # file to read.
@@ -133,14 +142,25 @@ keeps() {
 }
 keeps
 if [[ ! $key =~ ^[0-9a-f]{64}$ ]]; then
-	making=$(mktemp "$secret.XXXXXX")
-	head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$making"
-	mv -f -- "$making" "$secret"
-	keeps
+	stood="none was kept"
+	if [[ -e $secret || -L $secret ]]; then
+		stood="what was kept there is none"
+	fi
+	key=""
+	making=""
+	if making=$(mktemp "$secret.XXXXXX" 2>/dev/null) &&
+		head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >"$making" &&
+		mv -fT -- "$making" "$secret" 2>/dev/null; then
+		keeps
+	elif [[ -n $making ]]; then
+		rm -f -- "$making"
+	fi
 	if [[ ! $key =~ ^[0-9a-f]{64}$ ]]; then
 		echo "typed-lines: no secret to key a line's sum by could be kept, so none is said" >&2
 		exit 75
 	fi
+	said="typed-lines: a secret to key a line's sum by was made, since $stood"
+	echo "$said: no sum said before it matches one said after" >&2
 fi
 # HMAC's two pads, the secret's 32 bytes and 32 of nothing each set
 # against 0x36 and 0x5c, as escapes printf turns into bytes: made here
@@ -212,12 +232,14 @@ declare -A next=()
 # Keeps in `saying` the line `line` of the session `address` as its
 # unit holds it, or nothing where its sum can't be made. It ends well
 # either way, so a line that can't be said is counted, not the end of
-# the round.
+# the round. The words go from jq to the sum by a pipe and through no
+# variable, which would drop a line's last newlines.
 says() {
 	local line=$1 address=$2 when=$3 how=$4 quest=$5 chars=$6 sha within at
 	saying=""
 	within=$({
 		printf '%b' "$inner"
+		printf '%s\0%s\0' "$address" "$when"
 		jq -j '.words' <<<"$line" 2>/dev/null
 	} | sha256sum | cut -c1-64) || return 0
 	[[ $within =~ ^[0-9a-f]{64}$ ]] || return 0
