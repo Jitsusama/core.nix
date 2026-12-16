@@ -585,6 +585,30 @@ The names the harness
 does write there are the rows of `lib/core/work/work-names.ts`,
 and a writer that makes a new folder adds its row.
 
+A repository's main checkout is a person's own clone, which no
+session cut and every other tree hangs off, so `tidy` and `reclaim`
+keep it whichever tree they are asked from. They used to keep the
+tree they were asked from and call that the checkout: on 16
+December a `tidy` asked from a worktree of a clone listed the
+clone itself as a tree nothing holds, and only git's own refusal
+to remove a main working tree stood behind a `reclaim` there. Git
+lists the main checkout first from wherever it is asked, so the
+listing marks it (`lib/core/work/history.ts`) and the plan keeps
+it ahead of every other question, saying the others hang off it.
+The two ask it nothing of what it holds, its status least of all:
+a clone's index is the heaviest there is. The tree asked from
+stays too, since whoever asks stands in it, and is not listed:
+the main checkout is, since which tree that is may not be known.
+`reclaim` refuses a main checkout it is offered before git is
+asked anything, knowing one by the `.git` folder it holds where a
+linked worktree holds a file (`lib/core/work/reclaim.ts`): read
+from the folder, so no refusal of the guard's and no clock leaves
+it unsaid. Where a checkout's git folder lies apart from it, as a
+submodule's does, git lists the git folder in its place: `tidy`
+then says of that folder that the others hang off it, the
+checkout is in no list to be offered from, and one offered all
+the same is left to git, which calls it no working tree.
+
 ## Trees Whose Sessions Have Ended
 
 When a session starts in a pi host, the records of the trees it holds

@@ -56,7 +56,8 @@
 # each told once, to the command given after
 # the settings, its line on standard input; what that answers is kept
 # with the commit's words, and a telling that fails is said and fails
-# nothing.
+# nothing. An ask given up after a switch began is told again, once,
+# where its telling failed and the node has been read since.
 #
 # An ask that went through started the node again, and one that
 # failed having said it was switching may have, twice; what is told
@@ -294,16 +295,31 @@ waits() {
 # with the commit's words, under the third word where one is given,
 # since a read's telling and an ask's may be of one commit: one that
 # ends well whatever became of its message, as `mycelium send` does,
-# says there alone that none was sent.
+# says there alone that none was sent. How the last telling ended is
+# kept for whoever would tell again: nothing, where there is nobody
+# to tell.
+told=0
 tell() {
-  local answer=${state}/logs/$1.${3:+$3.}tell.log ended=0
+  local answer=${state}/logs/$1.${3:+$3.}tell.log how
+  told=0
   [ "${#tells[@]}" -gt 0 ] || return 0
   # Killed where it doesn't end when told to: it asks the node, and
   # one told of a node that hangs would else hang with it.
   timeout -k "${killed_on}" "${look_within}" "${tells[@]}" <<<"$2" >"${answer}" 2>&1 ||
-    ended=$?
-  [ "${ended}" -eq 0 ] ||
-    say "the telling ended ${ended}, so it is told nowhere but here; its answer is in ${answer}"
+    told=$?
+  # One stopped at its limit ends by timeout's two, as the node it
+  # asked hanging has it end, and may have sent its message before it
+  # was stopped: said as a likeness, as of a read, and not as sent
+  # nowhere.
+  case "${told}" in
+  0) return 0 ;;
+  124 | 137)
+    how="the telling, as one stopped at its ${look_within} s does, ended ${told}, so it may be"
+    how+=" told nowhere but here"
+    ;;
+  *) how="the telling ended ${told}, so it is told nowhere but here" ;;
+  esac
+  say "${how}; its answer is in ${answer}"
 }
 
 # A person's hold, read as a look opens and again before it asks, each
@@ -482,7 +498,7 @@ switched() {
 ask() {
   local at bad=0 began=false begun counted=0 ending="" gap heard how last="" most put=0 rc=0 row
   local said
-  local since target=$1 why words
+  local since target=$1 unsent why words
   local until=$((EPOCHSECONDS + waits_for))
   subject=${target}
   [ "${refused:-}" != "${target}" ] || bad=${asks}
@@ -613,10 +629,20 @@ ask() {
   said+=", the last of them: ${last:-none}"
   say "${said}"
   tell "${target}" "${said}"
+  unsent=${told}
   # Read last, with the giving up kept and told: the read may take
   # minutes, and a look stopped in it would else have given the commit
   # up and told nobody, which no later look would mend.
   switched "${began}" "${target}" "${rc}"
+  # But that telling went through a node the failed switch had just
+  # started again, which may not have answered yet, and the read has
+  # since waited for it: so one that didn't end well is made once
+  # more, where a switch began and a command reads the node. No look
+  # after this one tells it.
+  if [ "${unsent}" -ne 0 ] && [ "${began}" = true ] && [ "${#reads[@]}" -gt 0 ]; then
+    say "the node has been read since that telling ended ${unsent}, so it is told once more"
+    tell "${target}" "${said}"
+  fi
   exit 0
 }
 

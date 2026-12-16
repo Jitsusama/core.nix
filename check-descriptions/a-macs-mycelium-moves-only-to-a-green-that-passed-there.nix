@@ -8,7 +8,9 @@
   node doesn't answer; what it found and what it came after are kept in the record, and a
   node that doesn't answer, a read that ended as one stopped at its limit does or a command
   that couldn't be run is told under a name of its own, by a telling killed five seconds
-  past its minute; a green asked for is
+  past its minute, which is said as one that may have been sent where it ended as one
+  stopped there does; a giving up whose telling failed after a switch began is told once
+  more after the read, and no other is; a green asked for is
   left alone; a red is built once more, at whatever the green then
   is, and two reds running are kept with the failed tests' names, told once and not built again;
   the pace holds a look after a pass, a move and a kept red; a green the remote's main doesn't
