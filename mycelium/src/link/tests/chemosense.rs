@@ -5,27 +5,10 @@
 //! and only then the ask its own socket takes, answers one at a time
 //! and leaves a quest its turn, and says no word asked in its log.
 
+// The session that asks, its hold, and what skiff's node says of that
+// hold are those a quest is asked for, since one judge reads both.
+use super::read_as_here::{BY, HELD, NO_START, OURS, SESSION, YES};
 use super::*;
-
-/// The hold the asking session runs in on tern, as tern's node says.
-const HELD: &str = "5e551011";
-
-/// The session tern's node lists in [`HELD`].
-const SESSION: &str = "20261205-0a1b2c3d4e5f";
-
-/// Who asked tern's node, in its words.
-const BY: &str = "the worker's session in 5e551011";
-
-/// A quest skiff holds, shares with nobody and gave to no machine.
-const OURS: &str = "QEST-20261124-SKIFF7";
-
-/// The node's yes: its book started the hold, and not strict.
-const YES: &str = r#"{"Ok":{"ReadsAsHere":"Yes"}}"#;
-
-/// The node's no for a hold its book never started, with its reason
-/// in the node's own words.
-const NO_START: &str =
-    r#"{"Ok":{"ReadsAsHere":{"No":"skiff's book holds no start of that hold"}}}"#;
 
 /// What skiff's node says of its own records to the words asked.
 fn of_its_records() -> Value {
