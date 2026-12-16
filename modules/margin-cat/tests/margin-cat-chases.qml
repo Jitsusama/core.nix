@@ -295,7 +295,7 @@ QtObject {
 
     // The butterfly (Joel, 2026-12-14, of the string drawn for his "chasing
     // string": "there was also something that looked like a snake or
-    // something? not a fan of that"): it flies out from behind the edge to
+    // something? not a fan of that"): it flies in over the screen's edge to
     // come down by its paws, flits away as it reaches for it, and each time
     // the cat runs after it and leaps at it, it's off again; then it flies
     // off. It's never pinned.
@@ -308,8 +308,19 @@ QtObject {
             played.beats.map(each => each.name),
             ["waits", "notices", "eyes", "bats", ...round, ...round, ...round, "sends"]);
         const of = name => all.filter(frame => frame.beat === name);
-        expect("it comes from just behind its column's edge, drawn only within it",
-            [all[0].yarn.x, all[0].yarn.within], [1001, { left: 0, right: 1000 }]);
+        // Joel, 2026-12-16: "i see things like balls and butterflies disappearing at a
+        // window edge instead of a screen edge". Her window here ends at 400 and at 300.
+        const narrow = frames(Chases.play("butterfly",
+            Seated.sat({ column: { left: 0, top: 30, width: 400 } })));
+        const leftward = frames(Chases.play("butterfly", Seated.sat({ seat: { x: 700, y: 20 },
+            column: { left: 300, top: 30, width: 500 } })));
+        const ends = them => [them[0].yarn.x, them[them.length - 1].yarn.x, them[0].yarn.within];
+        expect("the butterfly flies in over the screen's edge, not her window's, and off over it",
+            [ends(narrow), ends(leftward)],
+            [[1000, 999, { left: 0, right: 1000 }], [-8, -7, { left: 0, right: 1000 }]]);
+        expect("and it's drawn all the way there, past her window's side",
+            [narrow.some(frame => frame.yarn.x > 400 && frame.yarn.x < 992),
+                leftward.some(frame => frame.yarn.x < 292 && frame.yarn.x > 0)], [true, true]);
         expect("to come down two cells short of its paws as the cat sits",
             [of("notices")[0].yarn.x, of("waits")[0].pose], [110, "sitting"]);
         const flying = ["butterflyHalf", "butterflyOpen", "butterflyUp"];
@@ -327,7 +338,7 @@ QtObject {
             [Math.min(...of("follows").map(frame => frame.yarn.y)), of("follows")[0].yarn.y,
                 of("eyes").every(frame => frame.yarn.y === 20),
                 all.some(frame => frame.yarn.thread !== undefined)], [14, 20, true, false]);
-        // Flying in and off it's up already as it crosses its room's edge, never
+        // Flying in and off it's up already as it crosses the screen's edge, never
         // along the ground there, and its wings beat by the clock, 60 ms a
         // drawing or within half of that, so it never glides on still wings
         // as it slows (a review, 2026-12-15).
@@ -364,7 +375,7 @@ QtObject {
             [drawnAt(flits.ends - 67), drawnAt(flits.ends - 66), drawnAt(flits.ends - 1),
                 drawnAt(flits.ends)],
             ["earFlick", "halfTurned", "halfTurned", "runningA"]);
-        expect("then it flies off behind the edge as the cat sits",
+        expect("then it flies off over the edge as the cat sits",
             [of("sends")[of("sends").length - 1].yarn.x > 990, of("sends")[0].pose,
                 Games.frame(played, played.ends).yarn], [true, "sitting", null]);
         expect("the cat and the butterfly each move in whole cells",

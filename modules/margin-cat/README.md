@@ -13,15 +13,29 @@ drawn.
 
 Round a corner she was one rigid drawing snapped a quarter turn about its own middle, so
 for a moment she stood out from the window like a board. She's now drawn bent over the
-corner itself, in three drawings (`roundingA`, `roundingB` and `roundingC` in
-`modules/theme/animals.nix`), a part more of her round it in each: her head tipped over the
-edge, then her fore half down the side, then all of her on the side but a hind paw. Each is
+corner itself, in six drawings (`roundingA` to `roundingF` in `modules/theme/animals.nix`),
+a part more of her round it in each, from a fore paw let down past the edge to all of her on
+the side but a hind paw. Each is
 set against the window's own corner (`Posed.rounding`), so the corner stays where it's drawn
 under her and she's never slid along in a drawing. Going down she crouches at the edge
 first. Coming up she climbs till her head is past the corner and comes over in the same
-three, turned over the corner's diagonal: head first onto the top, a hind paw last off the
-side. Walked or climbed up to, the corner takes her as long as her own length of ground at
-her pace, and the walk or climb either side of it doesn't ease to a stop.
+six, turned over the corner's diagonal: head first onto the top, a hind paw last off the
+side. Walked or climbed up to, the corner takes her as long as the ground her square goes
+at her pace, and the walk or climb either side of it doesn't ease to a stop.
+
+Till 2026-12-16 there were three, and the corner took as long as her own length of ground.
+Joel, that day: "the corners are better, but not good enough". Two things were behind it.
+The drawings were well apart: her head dropped twelve pixels between two of them, her body
+swung from level to upright between the last two, and her tail went from straight up to a
+curl to straight out. And her square goes her width along the top and her height down the
+side, twice her own length, so she went round at twice the pace she walks: a flick. Three
+drawings are drawn between the old ones now (a fore paw let down past the edge from her
+crouch; her head down past the top with a fore leg down the side; her rump come to the
+corner and tipping over it, a hind paw still on the top), and the first old one's tail is
+half as tall, so it no longer stands out from the side like a pole as she comes up. At her
+pace the corner takes about half a second on his laptop, each drawing about 76 ms, where it
+took a quarter second. From a stand each drawing has 110 ms as before. Known wrong: from her
+last stride on a top into her crouch at its end is ten pixels, where a stride is six.
 
 A drawing set against a corner has her square over the window's, so a case that keeps her
 out of a window's face judges those frames by her ink (`tests/Seated.js`'s `faced`).
@@ -167,6 +181,47 @@ with its fore legs out and its rump high, and sits square to him as she
 answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
+## Her Yarn
+
+Her yarn rolled in from behind her window's edge on a thread held there,
+and went back behind it; it and her butterfly were drawn only within her
+room, so each was cut off at a window's side with the desktop showing on
+past it (Joel, 16 December: "i see things like balls and butterflies
+disappearing at a window edge instead of a screen edge", and "the ball of
+yarn should drop down from above and then when knocked off the side it
+should unravel and disappear off the edge of the window down to the
+bottom of the screen where it disappears").
+
+Both are drawn over the whole screen now. The butterfly flies in over the
+screen's edge and off over it. The yarn drops in from wholly over the
+screen's top, two cells short of her paws, and bounces twice, lower each
+time, wound and with no thread (`MarginCatYarn.js`'s `dropsIn()`). She
+eyes it, bats it, leaps on it and pins it as before. Then her paw keeps
+the thread's end where the ball's middle lay, and the ball pays its
+thread out behind it (`sentOff()`): it rolls to her window's side,
+slowing till its middle is over the corner, tips over, and falls beside
+the window to under the screen's bottom, through the theme's three
+unwinding drawings, smaller each, its thread lying from her paw along the
+top and hanging down the side to it. Once it's gone she sets her paw
+down, and the thread's end runs after it along the top and down the
+side. The play is three seconds of rolling at the most, however wide her
+window is.
+
+The ball turns as a wheel does, an eighth of a turn a drawing, forward as
+it rolls one way and back the other: a belt of strands through its middle
+turns with it, level, rising, upright, falling, with its other windings
+lying across the belt.
+
+Where her window's side is at the screen's edge or past it, as his
+full-width columns' are, there's no side in view to fall down: the ball
+rolls off the screen's edge and its thread runs off after it along the
+top. What she keeps off (the letters, the corner's things) limits only
+where the ball comes to lie; sent off, it rolls over them. Known wrong:
+it falls through a window lower down that it meets on its way, and one
+floating over the side it falls down; the puppy still goes behind his
+room's edge, since he walks and a walk past a window's end has no
+ground.
+
 ## The Side of a Window Past the Screen's Edge
 
 Joel's columns are the screen's width less a gap each side, and the gaps
@@ -222,8 +277,16 @@ went at once. They ride off now with the workspace she left, drawn as
 far off as niri's slide has carried it (`MarginCatStacked.js`'s
 `leftBy()`; the screen's `rodeOff`), and are dropped once the slide has
 them out of sight. The ledge is told the ground under it slides
-(`doing.sliding`, true through a held swipe too) and is to hold its row
-as it lay for that long.
+(`doing.sliding`, true through a held swipe too) and holds its row as it
+lay for that long (`MarginCatLetters.js`'s `rides()`; the ledge's
+`slides()`): it settles nothing, the puppy's clock is stopped on the
+drawing it was on, and its idles wait. In the turn the slide ends the
+row is settled again, not a turn later, when it would be drawn once
+where it lay with nothing sliding it. Where she moved to another
+workspace as it slid she's read as moving yet (`slid()`), so the row is
+gone and the puppy's following begins from her next seat, even where
+that seat is where her last was; a swipe let go back where it began is
+no move, and the puppy goes on from the drawing it was held on.
 
 Known wrong, and owed: a second change of workspace before the first
 slide is done drops what was riding off where it is; under the

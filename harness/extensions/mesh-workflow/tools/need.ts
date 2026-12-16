@@ -35,7 +35,11 @@
  * keeps while the node is quiet included; with nothing above, or none
  * found, mesh_groups, which names what each peer works on. It never
  * says the need went to no orchestrator, since asking who owns it is
- * still the next step.
+ * still the next step. A need said with an about that is lost is
+ * answered from the quests' records too (tools/recall.ts): where one
+ * holds it, the refusal names the record, the cells on its quest now
+ * and what its ended cells left, so who held it is heard before a hub
+ * is asked.
  *
  * A need finds who works on something and grants nothing, since a cell
  * is found by what it says it works on, its title, repository and
@@ -62,6 +66,7 @@ import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { findAbove, orKept } from "./above.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
+import { recallForNeed } from "./recall.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
 /**
@@ -192,6 +197,15 @@ async function whomToAsk(
 }
 
 /**
+ * What a refused need's answer says of it beside what a send's does:
+ * `lost` where the need was put and no live cell took it, the network
+ * having counted it as lost, its asker alone working on it or a cell
+ * having been started to hold it, and unset for a need that could not
+ * be asked at all.
+ */
+export type NeedDetails = SendDetails & { readonly lost?: boolean };
+
+/**
  * The intents a need no live cell holds starts a cell for: one that
  * wants an answer, and one for whoever owns what it is about. An fyi
  * is context alone, and a hold or a pivot is no need.
@@ -230,24 +244,37 @@ export async function needRead(
 ): Promise<NeedRead> {
 	const named = needNamed(params.to ?? "");
 	if (!named.asked) return { to: params.to ?? "" };
-	const refused = (why: string): NeedRead => ({
-		refused: answer(`Not sent: ${why}`, { sent: false } satisfies SendDetails),
+	// `lost` where the need was asked and found no other cell, which a
+	// caller that owes a need before it goes tells from one never asked.
+	const refused = (why: string, lost = false): NeedRead => ({
+		refused: answer(`Not sent: ${why}`, {
+			sent: false,
+			...(lost ? { lost } : {}),
+		} satisfies NeedDetails),
 	});
 	const fromText = params.about === undefined;
 	const written = params.about ?? params.text;
 	const words = wordsOf(written);
-	const [asker, ...selves] = at.peer.addresses;
 	if (words.length === 0) {
 		return refused(
 			"a need goes to whichever cell works on what it is about, and nothing in it says what that is. Say it in about, in a few words of the work.",
 		);
 	}
+	const [asker, ...selves] = at.peer.addresses;
 	if (asker === undefined || !at.need) {
 		return refused(
 			"this peer has no address to ask a need from yet. Name the peers it is for by address.",
 		);
 	}
 	const standing = await peers(at);
+	// A text's words may hold a token, and a recall keeps its words, so
+	// only a need said with an about is looked for in the records. What
+	// they hold is said last, after the refusal's own word of whom to
+	// name or ask, which other cells' notes must never stand before.
+	const recorded = () =>
+		fromText
+			? Promise.resolve("")
+			: recallForNeed(at, words, standing.present, now);
 	// A peer that stopped this one is not written to, so it can't take
 	// a need from it either; it is there, so it is live and may be found
 	// through, since the need goes to its fit alone, and it is never said
@@ -278,10 +305,14 @@ export async function needRead(
 		});
 		return startSaid(came, asker, now);
 	};
-	const held = (why: string, cell: StartSaid): NeedRead => ({
-		refused: answer(`Not sent to a live cell: ${why}${cell.said}`, {
-			sent: false,
-		} satisfies SendDetails),
+	// A cell begun for a need takes time to stand and answer, and the
+	// records may hold the answer now, so they are said here too. A need
+	// a started cell holds was put, as one counted lost was.
+	const held = async (why: string, cell: StartSaid): Promise<NeedRead> => ({
+		refused: answer(
+			`Not sent to a live cell: ${why}${cell.said}${await recorded()}`,
+			{ sent: false, lost: true } satisfies NeedDetails,
+		),
 	});
 	const found = await at.need(
 		{
@@ -324,6 +355,7 @@ export async function needRead(
 		if (fromText) {
 			return refused(
 				`no word of its text is one any cell works on, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address. ${await whomToAsk(at, true, gone)}`,
+				true,
 			);
 		}
 		const cell = await cellFor(saidAs(words, written).join(" "));
@@ -331,7 +363,8 @@ export async function needRead(
 			return held("no word of its about is one any cell works on.", cell);
 		}
 		return refused(
-			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${await whomToAsk(at, true, gone)}`,
+			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	const ended = endedText(found);
@@ -368,7 +401,8 @@ export async function needRead(
 		);
 	if (found.fit === null && found.fellShort !== undefined) {
 		return refused(
-			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${await whomToAsk(at, true, gone)}`,
+			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	if (found.fit === null) {
@@ -378,12 +412,14 @@ export async function needRead(
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}${await recorded()}`,
+			true,
 		);
 	}
 	if (found.fit === asker) {
 		return refused(
 			`this peer works on all of ${about} itself, so there is no other cell to ask. Name the peers it is for by address if it is for someone else.`,
+			true,
 		);
 	}
 	return {

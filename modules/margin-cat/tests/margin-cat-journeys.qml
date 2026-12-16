@@ -126,6 +126,7 @@ QtObject {
         const wrong = [];
         const climbs = [];
         const corners = [];
+        const leapt15 = [];
         const strode = { off: 0, up: 0, wrong: [] };
         const sided = { strode: 0, stood: 0, wrong: [] };
         const turnedBack = { seen: 0, wrong: [] };
@@ -134,10 +135,10 @@ QtObject {
         const reached = { seen: 0, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
         // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, a
-        // third of a quarter turn more in each drawing bent over a corner, and a quarter
+        // sixth of a quarter turn more in each drawing bent over a corner, and a quarter
         // on for each quarter she's turned onto a side.
-        const leans = { leaping: 20, falling: -35, roundingA: -30, roundingB: -60,
-            roundingC: -90 };
+        const leans = { leaping: 20, falling: -35, roundingA: -15, roundingB: -30,
+            roundingC: -45, roundingD: -60, roundingE: -75, roundingF: -90 };
         const nose = one => {
             const lean = (leans[one.pose] ?? 0) * Math.PI / 180;
             const level = [one.facing * Math.cos(lean), -Math.sin(lean)];
@@ -263,15 +264,14 @@ QtObject {
             // so at her pace; from less she's as good as stood, and gathers first.
             journey.beats.forEach((beat, i) => {
                 const [was, next, third] = [-1, 1, 2].map(by => journey.beats[i + by]);
-                // Bent over the corner she covers her own length of ground, however far her
-                // square goes as each drawing is set against the corner.
+                // Bent over the corner she covers the ground her square goes, along the top
+                // and down the side, wherever each drawing is set against the corner.
                 const bends = beat.stages?.[0]?.x !== undefined;
                 const off = beat.name === "over" && was?.kind === "goes"
                     && beat.to.y > beat.from.y - 0.01 && (bends || next?.name === "tips");
                 const up = beat.name === "mantles" && was?.kind === "climbs"
                     && was.to.y < was.from.y;
-                const went = bends ? at.wide / at.cell / ((beat.ends - beat.begins) / 1000)
-                    : pace(beat);
+                const went = pace(beat);
                 if (!(off || up) || !seenOn(beat) || !seenOn(was) || Math.abs(was.to.x - was.from.x)
                     + Math.abs(was.to.y - was.from.y) < at.wide)
                     return;
@@ -391,6 +391,13 @@ QtObject {
                     const down = one.turn === 0;
                     bent.seen[`${down ? "down" : "up"} ${down ? one.facing : one.turn}`] = true;
                 }
+                // And each drawing of it is a small step on from the one before, none
+                // passed over, so she's never seen to jump between two (Joel, 2026-12-16:
+                // "the corners are better, but not good enough").
+                if (round && before !== null && rounding.includes(before.beat)
+                    && swung(one, before) > 15.5)
+                    leapt15.push(`${said} turns ${Math.round(swung(one, before))} degrees into `
+                        + `${one.drawing} at ${Math.round(t)} ms, from ${before.drawing}`);
                 if (shown && Seated.cornered(one) && before?.drawing === one.drawing
                     && before.beat === one.beat
                     && Math.hypot(one.x - before.x, one.y - before.y) > 0.01)
@@ -537,8 +544,8 @@ QtObject {
                 left.stages.map(one => one.pose), left.to, left.was.turn, left.turn,
                 Paths.setOffFrom(halfway).rounding === left, hung.rest,
                 Paths.setOffFrom(hung).rounding],
-            ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC"], bend.to, -1,
-                -1, true, null, null]);
+            ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC", "roundingD",
+                "roundingE", "roundingF"], bend.to, -1, -1, true, null, null]);
         // Set off again while she's set against a corner, back to where she came from or
         // on to where she was going, she finishes it first, in the drawings left of it and
         // planted where they were: cut off midway she was shoved out of the window crouched
@@ -601,6 +608,8 @@ QtObject {
             climbs.slice(0, 5), []);
         expect("round each corner her nose leads, no drawing 60 degrees on, no leap past a run",
             corners.slice(0, 5), []);
+        expect("bent over a corner each drawing is at most 15 degrees on from the one before",
+            leapt15.slice(0, 5), []);
         expect("off a top's end and down its side, or up one and over its top, she keeps her pace",
             [strode.off > 0, strode.up > 0, strode.wrong.slice(0, 5)], [true, true, []]);
         expect("over each end of a top, down it and up it, she's bent over its corner and planted",

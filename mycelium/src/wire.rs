@@ -52,6 +52,7 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+pub mod relayed_ended;
 mod sprout;
 pub use sprout::Sprout;
 mod started;
@@ -68,6 +69,8 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+mod unbegun;
+pub use unbegun::Unbegun;
 mod watch;
 pub use watch::Watch;
 
@@ -562,6 +565,20 @@ pub enum Request {
     /// machine as `from`; a client that says no `from` is refused:
     /// a session has no say in where another runs.
     Unbegun(Unbegun),
+    /// How the holds that one machine's relayed starts began on this
+    /// one ended ([`relayed_ended::Asked`]), answered
+    /// [`Response::RelayedEnded`] by this node's own book of starts.
+    /// A node answers it only to the end of its link with that
+    /// machine, which says the machine as `from`; a client that says
+    /// no `from` is refused: how another session's hold ended is no
+    /// session's to read.
+    RelayedEnded(relayed_ended::Asked),
+    /// How holds ended on the machine `from`, as that machine's node
+    /// answered them ([`relayed_ended::Told`]), for this node's book
+    /// to keep each by the start it counted; answered
+    /// [`Response::Noted`]. A node takes it only from the end of its
+    /// link with that machine, and refuses one past its bounds whole.
+    EndedFrom(relayed_ended::Told),
     /// A secret's value the person released at the machine that
     /// made this one, with the one command he approved for it
     /// ([`Secret`]). A node takes it only from the end of its link
@@ -1411,43 +1428,6 @@ pub struct CarryAsked {
     pub why: String,
 }
 
-/// An arrival asked after ([`Request::Unbegun`]): whose it was, the
-/// hold its start was answered with where the asker kept that, and
-/// which machine asks. What is answered is the asked node's own
-/// reading of its own holds and sessions, never the arrival's words
-/// nor a session's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Unbegun {
-    /// The session the arrival would have run.
-    pub session: String,
-    /// The hold the asked machine answered the arrival's start with,
-    /// where the node that asked the start kept it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub held: Option<String>,
-    /// The machine that asks, as the end of its link with this one
-    /// says; absent where a client asks, which is refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-}
-
-impl Unbegun {
-    /// The longest session an ask after an arrival may name, in
-    /// bytes; a session's id is 36. What it gives: what a link's end
-    /// and a node say and keep of an ask is bounded, whoever asks.
-    pub const SESSION_MOST: usize = 128;
-
-    /// The longest hold an ask after an arrival may name, in bytes;
-    /// a hold's id is 8.
-    pub const HELD_MOST: usize = 64;
-
-    /// Whether an ask that names `session` and `held` names no more
-    /// than those bounds.
-    #[must_use]
-    pub fn named_within(session: &str, held: Option<&str>) -> bool {
-        session.len() <= Self::SESSION_MOST && held.is_none_or(|held| held.len() <= Self::HELD_MOST)
-    }
-}
-
 /// A secret's value on its way to the one command the person
 /// approved for it ([`Request::Secret`]): the session that asked,
 /// its want, the command and the variable the value goes in as the
@@ -2209,6 +2189,9 @@ pub enum Response {
     /// how they stand there after it, or which of the ways it wasn't
     /// answered.
     StartsOf(crate::starts_of::Answered),
+    /// How the holds a machine's relayed starts began here ended
+    /// ([`Request::RelayedEnded`]), by this node's book of starts.
+    RelayedEnded(relayed_ended::Answered),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
     /// as `took`, or `pointed back` or `unproved` with `why`; or
@@ -2271,8 +2254,9 @@ pub enum Response {
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
-    /// or an arrival asked after began no session
-    /// ([`Request::Unbegun`]).
+    /// an arrival asked after began no session
+    /// ([`Request::Unbegun`]), or how holds ended on another machine
+    /// is kept ([`Request::EndedFrom`]).
     Noted,
     /// Whether the person is at the machine that made this one, with
     /// when its file was written there and when this node heard it,
@@ -2705,6 +2689,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod relayed_ended;
     mod senses;
     mod steer;
     mod watch;

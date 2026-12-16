@@ -147,6 +147,10 @@ use keeps::{WAYS, keeps};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/helped.rs"]
+mod helped;
+#[path = "main/refused.rs"]
+mod refused;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -157,6 +161,7 @@ const HELP_WIDTH: usize = 60;
     version,
     about = "A nimble core for agent networks",
     max_term_width = HELP_WIDTH,
+    help_template = helped::template(),
     after_help = "Example:\n  mycelium networks"
 )]
 struct Command {
@@ -3604,7 +3609,7 @@ fn main() -> ExitCode {
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
     let Some(action) = action else {
-        return bare();
+        return helped::bare();
     };
     // Before any realm is asked for, since a plain run asks it before
     // saying its realm.
@@ -3621,24 +3626,19 @@ fn main() -> ExitCode {
         Err(error) if reader_left(&error, io::stdout()) => ExitCode::SUCCESS,
         Err(error) => {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
-            // leaves it, the failure still ends as one rather than a panic.
-            // Its one line is what the tests and callers read, so it stays
-            // as it was, marked an error only where stderr is the
-            // journal's, which takes the mark off; it ends 1, the shared
-            // table's `failed`, or 64, its `usage`, where the words asked
-            // what can't be done. It is escaped whole, newlines too, since
-            // the error often quotes a far node's answer.
-            let mark = if Environment::here().journal {
-                "<3>"
-            } else {
-                ""
-            };
-            tell!("{mark}mycelium: {error}");
+            // leaves it, the failure still ends as one rather than a panic:
+            // 1, the shared table's `failed`, or 64, its `usage`, where the
+            // words asked what can't be done.
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
             } else {
                 Exit::Failed
             };
+            let (sentence, environment) = (error.to_string(), Environment::here());
+            if let Some(failure) = refused::drawn(&sentence, exit, &environment) {
+                return ended(&failure, &environment);
+            }
+            tell!("{}", refused::line(&sentence, &environment));
             ExitCode::from(exit.code())
         }
     }
@@ -3679,18 +3679,6 @@ fn is_asked_wrongly(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(|inner| inner.downcast_ref::<AskedWrongly>().is_some())
-}
-
-/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
-/// command say where it has no state of its own to show: what it is for,
-/// an example and where its help is. It changes nothing, so it ends done.
-fn bare() -> ExitCode {
-    let said = "mycelium: a nimble core for agent networks\n\n\
-                Example:\n  mycelium networks\n\n\
-                Every command: mycelium --help\n";
-    // Said where nobody reads any more, it has still been answered.
-    let _ = io::stdout().lock().write_all(said.as_bytes());
-    ExitCode::SUCCESS
 }
 
 /// How a command line clap won't read ends. Help and the version are

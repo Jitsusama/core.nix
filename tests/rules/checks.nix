@@ -467,6 +467,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
             { };
+        mycelium-typed-lines =
+          script "mycelium-typed-lines" ../../modules/mycelium/readers/typed-lines.sh
+            { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
           python = pkgs.python3.withPackages (python: [ python.mypy ]);
@@ -489,6 +492,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh

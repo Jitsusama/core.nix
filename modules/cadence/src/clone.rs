@@ -13,7 +13,10 @@
 //! removed, which would take that hold off without a word. Such a hold
 //! keeps out only what comes after it began; this is what clears the
 //! rest. Where no fence holds the folder, a command writing there between
-//! this and git's run is still obeyed.
+//! this and git's run is still obeyed. A fence holds no folder a link
+//! leads to, so a clone whose folder lies in a link is refused whole:
+//! one standing where cadence's state goes lets a fenced command take it
+//! away and lay a folder and a clone of its own (NILMP2 5e03c924).
 //!
 //! The sweep goes by the folder's path, so the folder is asked again once
 //! its lock is held: one moved aside while the lock was waited for, with
@@ -103,14 +106,18 @@ fn wait(out: &AtomicBool) -> Duration {
 ///
 /// A session can hold that lock too, as reading the folder is all it
 /// takes. So where another holds it past the wait, a clone that stands is
-/// read as it stands, unswept, with a line to the journal: failing would
-/// let any session stop the card.
+/// swept all the same, without the lock, with a line to the journal:
+/// read unswept, whatever a session planted there was obeyed for as long
+/// as it held the lock, and failing would let any session stop the card.
+/// A sweep beside another's is the same removals twice. Only the making
+/// needs the lock, so none is made without it.
 ///
 /// # Errors
 ///
-/// When `dir` isn't a folder of its own named as a bare clone, as
-/// sweeping any other would remove what isn't cadence's; when no clone
-/// stands and none can be made; and when the disk refuses.
+/// When `dir` isn't a folder of its own named as a bare clone, in a
+/// folder that is itself no link, as sweeping any other would remove
+/// what isn't cadence's; when no clone stands and none can be made; and
+/// when the disk refuses.
 pub fn kept(dir: &Path, origin: &str) -> io::Result<()> {
     within(dir, origin, wait(&WAITED_OUT), &WAITED_OUT)
 }
@@ -145,22 +152,27 @@ fn within(dir: &Path, origin: &str, wait: Duration, out: &AtomicBool) -> io::Res
             "is asked a clone of an address its config can't name",
         ));
     }
+    if through(dir) {
+        return Err(refused(
+            "lies in a folder that is a link, so nothing is made or swept in it",
+        ));
+    }
     fs::create_dir_all(dir)?;
     if !is(dir, true) {
         return Err(refused("is a link to a folder, so it isn't swept"));
     }
     // Held until this returns, by the open folder itself.
     let folder = File::open(dir)?;
-    if !held(&folder, wait) {
+    let locked = held(&folder, wait);
+    if !locked {
         out.store(true, Ordering::Relaxed);
-        if stands(dir) {
-            eprintln!(
-                "cadence: clone: {} is held by another, so it's read unswept",
-                dir.display()
-            );
-            return Ok(());
+        if !stands(dir) {
+            return Err(refused("is held by another, and no clone stands in it"));
         }
-        return Err(refused("is held by another, and no clone stands in it"));
+        eprintln!(
+            "cadence: clone: {} is held by another past the wait, so it's swept without its lock",
+            dir.display()
+        );
     }
     if !same(&folder, dir) {
         return Err(refused(
@@ -169,14 +181,27 @@ fn within(dir: &Path, origin: &str, wait: Duration, out: &AtomicBool) -> io::Res
     }
     swept(dir, origin)
         .map_err(|err| io::Error::other(format!("sweeping {}: {err}", dir.display())))?;
-    if !stands(dir) {
+    // Never without the lock: another may be making one in here.
+    if locked && !stands(dir) {
         made(dir, origin)?;
     }
     if stands(dir) {
         Ok(())
     } else {
-        Err(refused("holds no clone after one was made in it"))
+        Err(refused("holds no clone after it was swept and made"))
     }
+}
+
+/// Whether the folder `dir` lies in is there and no folder of its own: a
+/// link to one, which a fence holds nothing behind. It is asked before
+/// anything is made, so no folder is made through the link either. One
+/// not there yet is made with the clone's own folder, itself.
+fn through(dir: &Path) -> bool {
+    let Some(above) = dir.parent().filter(|above| !above.as_os_str().is_empty()) else {
+        return false;
+    };
+    // One that can't be asked isn't there to be a link.
+    fs::symlink_metadata(above).is_ok_and(|kind| !kind.is_dir())
 }
 
 /// Whether the lock on `folder` was taken within `wait`. A disk that
@@ -276,9 +301,17 @@ fn removed(at: &Path) -> io::Result<()> {
 
 /// Gives the folder `at` and each folder under it its owner's bits, by a
 /// list and through no link, so a removal a barred one stopped can go.
+/// Bits are set and a folder listed by its path, which follows a link,
+/// so each is asked again just before: one exchanged for a link since it
+/// was listed gets no bits and is listed through by none, where it once
+/// gave a folder of Joel's, and those under it, the owner's bits alone
+/// (HBZALA 97d04827).
 fn unbarred(at: &Path) {
     let mut left = vec![at.to_path_buf()];
     while let Some(folder) = left.pop() {
+        if !is(&folder, true) {
+            continue;
+        }
         // One that keeps its bits, or can't be listed, is what the
         // removal after this says, naming it.
         let _ = fs::set_permissions(&folder, fs::Permissions::from_mode(0o700));

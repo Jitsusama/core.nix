@@ -131,6 +131,47 @@ left Landed naming the change before.
     rollover carries, and the count is of both, each once. A session
     that rolled over before it ran this counts only what its log
     still holds.
+
+- A session at rest is told its flow (`flow.ts`), once it has been
+  quiet for the stretch its mission sets with nothing holding it: a
+  few fixed sentences saying how long nothing has been written to it,
+  what holds it (none), which cells are live on its mission and what
+  its quest still holds open, under the header every automated turn
+  takes (`lib/mesh/own-flow.ts`). Joel, 16 December: a cell «naturally
+  dies when that need's no longer there», and no cell kept to clear
+  others should have to tell it. So its own process looks, every five
+  minutes while it is idle, and says the reading as a turn the harness
+  starts; the reading names `mesh_end` on the session's own address
+  (mesh-workflow) as how it ends itself, and orders nothing.
+  - Flow is read from the session's own log: the time of its newest
+    message, a person's line, a peer's word or a turn of its own,
+    never a note the harness keeps for itself. So a session that works is never told, and one
+    parked has no process and is never woken to be.
+  - The stretch is a day, or the whole hours its quest's README
+    states as `fallow-after` (1 to 720), and none for a mission that
+    stands by design, for a quest that can't be read, or for a
+    session on no quest, which is most often a window the person
+    opened. Each telling doubles the stretch before the next, until
+    something from outside is written to the session: a person's
+    line, or a message from the mesh or a background job.
+  - Quiet is not starving: a wait it names, a row waiting on the
+    person, a question put to it or one of its own unanswered, or a
+    Waiting on line in its strip each hold it, and a rows file that
+    can't be read counts as a row. A paused session is told nothing.
+  - A machine leaves five minutes between two tellings, by a turn
+    taken in the folder its sessions share: on 14 December one
+    message woke ten quiet sessions at once and a desktop stalled
+    seven seconds. None is told in the half hour after its pi began,
+    as when a window is opened again.
+  - A session that put its remains to its web (mesh-workflow's
+    `mesh_end`) and had no answer in two hours is told so once, the
+    same way, whatever its stretch, and that its next call puts them
+    to the network as a need (`kind: "unanswered"`).
+  - Each telling is one line of the machine's fallow record (`kind:
+    "fallow"`), a file a UTC day under the state folder's `fallow/`,
+    and none is said that the record doesn't hold. It is not named
+    for what flows, since a flow is what a machine opens between two
+    realms.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.

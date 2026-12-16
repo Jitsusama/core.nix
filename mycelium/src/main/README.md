@@ -12,6 +12,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
+- `helped.rs`: what `mycelium --help` prints, the command's commands
+  set under headings that name what each set holds, and what bare
+  `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
@@ -24,6 +27,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   to this machine's node for the program that made a machine.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
+- `refused.rs`: how the refusal a command ends on is said, its one
+  line where a program reads it and, at a terminal, what was refused
+  with the rest of the sentence under it.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
