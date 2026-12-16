@@ -1900,7 +1900,14 @@ The lines are:
     writes it there itself, since a steer is only a file. `checked`,
     left out when false, says the sending end's node saw the person's
     own process ask; without it the other end refuses a steer that
-    claims the person, saying so. A steer with an `id`
+    claims the person, saying so. A steer whose own words say
+    `"typed": true`, that the person typed them at a surface of
+    theirs (The Socket, `Steer`), is written bearing that word only
+    where `checked` is said and the sending end is the machine that
+    made this one, over a link a key proved, as a here-mark is kept;
+    from any other end, or without `checked`, it is refused whole,
+    saying so, and nothing of it written. An end from before 16
+    December 2026 writes the steer without the word. A steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
     they wait for that turn to end. A steer may be heard ahead of the
@@ -4780,7 +4787,16 @@ Three seams shape a link:
   proven, since this node's own dial reached that worker under the
   name held to the dial; the node books it so, and takes that
   worker's end of it for its starter (frame 18,
-  `{"Starter": address}`). The machine that keeps copies, a worker
+  `{"Starter": address}`). A node where a person works begins such
+  a lane only while fewer than four of that worker's lanes go on
+  its machine: the holds that still run whose newest start the
+  worker relayed, and its starts still beginning, an arrival and
+  a parked hold counted as neither. The bound is each worker's
+  own, with none for all workers together, and one past it is
+  refused as
+  `<machine> begins no more lanes for <worker>, which it dialled: 4
+  of them run there now, the most at once, so sprout again once one
+  ends, or on another machine`. The machine that keeps copies, a worker
   by its way in too, is let neither. Each other of a worker's
   starts, and its steers, updates, carries, ends and takes are
   refused (what it asks: a carry to a worker is Carrying a Quest's
@@ -4801,7 +4817,8 @@ Three seams shape a link:
   places a run asked there, on its own machine or on another it
   reaches; one that names none is pinned to this machine, as every
   other run asked over a link is. One that names an act goes by the
-  act's road there. One fed its asker's input is refused as `<machine> feeds no
+  act's road there, held to no system, below. One fed its asker's
+  input is refused as `<machine> feeds no
   run that a worker it dialled asks yet, so nothing was started: ask
   it again with no input, its command reading what it needs itself`,
   one naming a folder as `<machine> runs what a worker it dialled
@@ -4810,35 +4827,51 @@ Three seams shape a link:
   for its quest or for <worker>`, and one whose link reaches no node
   as `<machine> runs nothing over this link`. The log says each: `run:
   let <worker>, a worker this machine dialled, run as a strictly
-  fenced agent's: "<how its command begins>"`, or `run: refused a
-  run <worker>, a worker this machine dialled, asked: <why>`. The
+  fenced agent's: "<how its command begins>"`, with `ask an act` in
+  place of `run` and the act's name where it names one, or `run:
+  refused a run <worker>, a worker this machine dialled, asked:
+  <why>`. The
   node says strict again of a run that comes from a machine it keeps
   as its worker by an asker it judges the person's, as a link's end
   is where a person works, so nothing the end left out makes one
   looser, and counts it with the runs it takes for machines beside
-  (a sibling's run, below): four at once for one worker and eight for all, one
-  past either refused as `a run "<worker>" asked of <machine>, which
-  dialled it, isn't taken: <machine> runs 4 for it already, the most
-  it runs at once for one machine it dialled: ask it again once one
-  of them ends`, or `<machine> runs 8 already for other machines,
-  the most it runs at once for them all`. It keeps its place until
-  it ends or its asker lets go. A worker's run is placed on
-  no machine but one that says it runs Linux, by a need of the
-  system `linux` that the link's end adds as it hands the run on,
-  whatever the node keeps of that worker, and that the node adds to
-  one it takes so where none is there, which the run carries
-  wherever it is sent on: a strictly fenced command on a Mac has written a session's
-  files that the session's unfenced holder then ran, and a session
-  on a worker reads strangers' text, so until a Mac's fence is read
-  to close those files a worker's run reaches no Mac, and none that
-  hasn't said its system. One naming a machine known to say another
+  (a sibling's run, below): four at once for one worker and eight
+  for all, one past either refused as `a run "<worker>" asked of
+  <machine>, which dialled it, isn't taken: <machine> runs 4 for it
+  already, the most it runs at once for one machine it dialled: ask
+  it again once one of them ends`, or `<machine> runs 8 already for
+  other machines, the most it runs at once for them all`. It keeps
+  its place until it ends or its asker lets go. A worker's run is
+  placed on no machine but one that says it runs Linux, by a need of
+  the system `linux` that the link's end adds as it hands the run
+  on, whatever the node keeps of that worker, and that the node adds
+  to one it takes so where none is there, which the run carries
+  wherever it is sent on: a strictly fenced command on a Mac has
+  written a session's files that the session's unfenced holder then
+  ran, and a session on a worker reads strangers' text, so until a
+  Mac's fence is read to close those files a worker's run reaches no
+  Mac, and none that hasn't said its system. One naming a machine
+  known to say another
   system, the one that dialled it among them, is refused as `a run
   "<worker>" asked of <machine>, which dialled it, isn't taken: it
   would run on <named>, which runs <system>, and <machine> runs what
   a machine it dialled asks on linux machines alone: ask it of a
   machine that runs linux`; any other is placed nowhere for the need,
-  as `<named> hasn't said system linux`. An act is never placed, and
-  runs the words the machine that dialled it declares. A node where no person works runs
+  as `<named> hasn't said system linux`. An act a worker asks is
+  held to no system, since it runs its machine's own words and none
+  of its asker's: the link's end adds no such need to it, and the
+  node takes it as a strictly fenced agent's and counts it among
+  that worker's four and the eight, as a run, until it ends. One
+  that names this machine, or none, runs the words this machine
+  declares. One that names one other machine is handed on over this
+  node's link to that machine, as its name, its machine and the
+  address the worker's node proved of its asker, and runs there as
+  that machine declares it or is refused in that machine's words;
+  the record of runs here keeps it `from` the worker, `on` the
+  machine named. This is the road through the machine that made a
+  worker, taken where the worker's node can name the machine no
+  other way, and no more: an act from any machine this one didn't
+  dial runs here or nowhere. A node where no person works runs
   nothing asked from another machine but its maker's and a machine
   beside's, a worker's among what it refuses. Its follows are ignored,
   and a presence of its

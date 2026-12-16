@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -138,6 +138,21 @@ file says, as a hold's `starts` and `ends`, a watch says as the file
 does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
 realm, and a link carries a message's file whole, as it always has.
+
+A `Send` on a machine that declares itself a worker is judged by the
+name it is said under, since another machine takes a worker's line
+only from a session it holds a presence for. One said under a name
+only another machine's session answers to, as the presences held here
+say, or under a name no session holds by a process the kernel puts in
+no hold here, goes no further than this machine. Where no session
+standing here hears it (none answers to an address it names, or lists
+a group it names or one within it), it is answered `Err` in one line
+that opens with the machine's name, and nothing is kept. Where one
+does, the message is kept carrying `no_further`, `held-elsewhere` for
+the first and `held-nowhere` for the second, and no link says it to
+another machine. A message to the machine-wide group, one said while
+the reading of presences came up short, and one said on a worker that
+made a machine still standing are not judged so, and go as before.
 
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
@@ -764,7 +779,27 @@ holder keeps, as one started with `mycelium holds add -- pi` is, says
 `held`: the id `mycelium holds ID attach` takes it up by on its
 machine. It is
 known by the holder's program being the session's own process, which
-only its own machine sees, so a link carries it with the presence. A
+only its own machine sees, so a link carries it with the presence.
+What `held` proves is by who may write a presence on its machine.
+Where a machine's sessions run as another account than its node, as
+a worker machine's do, a presence is said on the worker socket (The
+Worker Socket): the node drops what it says of its own `owner` and
+`wake` and writes `wake` from the hold the kernel shows the
+connection's process in, so `held` there is the kernel's word. Where
+node and sessions are one account, as on the person's own machine, a
+presence is a file any process of that account writes, and `held` is
+the hold whose program the file's own `owner` names as its process,
+or for a parked session the hold its own `wake` names: the
+presence's word and no more. KNOWN WRONG: a process of that account
+that writes a presence naming a hold's program is listed as held
+there until the session's own program writes the file over. A reader
+that takes a session as a hold's by its `held` is sure of it on a
+worker machine and only narrowed on one account, and the harness
+knows the session a start of its own began by the id it named in
+that start's command alone, holding its presence to no `held`. The
+cure is the one owed below for `heldAs` and the four beside it, a
+presence said on a socket there too and kept by the process that
+said it; it is unbuilt. A
 held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
@@ -5675,6 +5710,50 @@ that are held so, and goes with them where those are over. By these
 the ask of a hold that reads as here finds a session ([A Hold That
 Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
 
+A cell that asks for a cell is answered as the holder holds, before
+any session stands in that hold, and a naming's line says neither
+when nor the address its session goes by. So the first session the
+book keeps as naming a start's hold is kept on that start as its
+`first_session`, `{"session", "address", "at"}`: the session's id,
+the address its presence goes by, and `at`, when the book was told
+of the naming, in milliseconds since the epoch, which is not when
+the session began. The address is that presence's own word, as is
+the quest the telling below names, and neither proves anything. It
+is kept once a start: of a start that kept no session before that
+judgement, by the first session the judgement tells the book of
+where more than one names the hold, and only where the node holds
+an address of that session that could be one, 1 to 32 letters and
+digits. A start that keeps a session already gains none, so no
+start a node from before this wrote that a session named says one.
+The file says it once, on a line of its own appended as a naming's
+is, `{"first": {"machine", "held", "session", "address", "at"}}`.
+Read back, such a line says the first session of the newest start
+of that machine and hold above it in the file, where that start
+says none, and one with no such start above it is passed over. A
+file written again says it as its start's `first_session` and holds
+no such line. A node from before this line passes it over as a line
+it can't read, and a file that node writes again says none of them.
+Where the line can't be appended the log says `the first session to
+name a hold isn't kept in FILE: ERROR. The start keeps it while
+this node runs, and the file says it when it is next written
+whole`. As its book keeps one, the node that was asked the start,
+and no node the start was relayed to, tells the cell that asked for
+it, where the start began new work and its line names a cell as its
+asker: once, as a finding, `ADDRESS stands on MACHINE as the cell
+you asked for, "TITLE": held there as HELD, in QUEST, N s after you
+asked at HH:MM:SSZ.` `, "TITLE"` is said where the start named
+one; `, in QUEST` where the session's presence says a quest that
+could be a quest's id; `under what is no id` in place of `as HELD`
+where the hold could be no hold's id; N is the whole seconds from
+the start's asking to `at`; and the time is when the start was
+asked, in UTC. A start the person asked, one that brings a session
+in or back, and one whose line names no cell as its asker tell
+nobody: the `start` kind's record says the same of each ([The
+Daemon Interface](the-socket/the-daemon-interface.md#the-daemon-interface)).
+Where the finding can't be sent the log says `ASKER isn't told that
+ADDRESS stands on MACHINE as the cell it asked for: ERROR. The
+start's record says it, and nothing sends this again`.
+
 A start is answered the moment its holder holds, so a program that
 leaves a moment later ends a hold no session ever named, and
 nothing else this node keeps says that it began or that it went.
@@ -7188,6 +7267,25 @@ its surface, and a worker's sprout (The Worker Socket) names none. A
 node from before `surface` refuses a sprout that says it, as any
 field it doesn't know, naming the field, and begins nothing, so an
 asker that says it asks again without it.
+`asker` is the cell that asks it, by its address, where its asker
+says a cell asks and not the person, as a need no cell holds does
+for the cell it starts: its session is then told what a worker
+socket's lane is (The Worker Socket), `The cell ADDRESS sprouted
+this session from its words`, to be weighed as a peer's ask, and
+its seed names that cell as the one it came from where it names no
+`from`. This socket proves no asker, so the word is its asker's
+alone: the node keeps nothing of it, trusts nothing by it and
+counts the start as it does any other, and the word only lowers
+what the words may ask. It is 1 to 32 letters and digits and is
+never said back; one that isn't, one said beside `typed` or
+`behind`, and one whose `words` are a link alone are each refused
+by the code `not_a_cell` in one line that ends on a way, and
+nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
+refuses it itself from a worker's session. A node from before
+`asker` refuses a sprout that says it, as any field it doesn't
+know, naming the field, and begins nothing; its asker asks no
+start in its stead, since the same sprout without it tells its
+session the person asked.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8048,6 +8146,36 @@ the log says its line. A node from before `surface` passes it over
 as any field it doesn't know, tells the steer and answers no
 `surface`: an asker reads from the answer whether its surface was
 laid, and asks nothing again.
+A steer's `typed`, among its own words as `"typed": true`, says the
+person typed those words themselves at a surface of theirs, away from
+the session's own window. Its session reads such words as a line
+typed in it, where words without `typed` come from outside, so the
+word is the node's alone to lay and it lays it only on proof. At its
+own socket the proof is that it saw the person's own login ask, the
+`checked` a link carries (A Link, `Steer`). At a link's far end it is
+that the sending end said `checked` and is the machine that made this
+one, over a link a key proved, as a here-mark is kept. Proved, the
+line written bears `"typed": true` beside the steer's own words,
+written by the node itself, and a node sending the steer through a
+link sends the word with it. Unproved, the steer is refused whole and
+nothing of it written, where a `surface` the node can't prove is
+dropped: told without the word, the person's line would read as a
+stranger's and nobody be the wiser. The socket says `this line says
+the person typed it, and this node didn't see the person's own login
+say it`, and a link's far end `a line the person typed crosses a link
+only from the machine that made this one`; one a worker's end sends
+is refused as every steer of a worker's is. It is said only of the
+person's bare words: beside an `act`, or a `from` naming anybody but
+the person, the steer is refused, saying `only words of the person's
+own are said as typed`, and said as anything but `true`, saying `a
+line the person typed says`. Each refusal ends on the way round it:
+the same words without `typed` are told as words from outside. The
+answer says nothing of the word, so it reads as any steer's. A node
+from before `typed` (16 December 2026) passes it over as a field of
+no name, at a link's far end as where the steer was first asked: the
+steer is told, its line bears no word, and its session reads words
+from outside. An asker can't tell that from the answer; the session's
+own record says how the words were read.
 The session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
@@ -10994,7 +11122,17 @@ changes nothing that runs. An act is never placed: it runs on the
 machine named or nowhere, counts for no cores, and no machine is
 made for it. One handed on to another machine counts as a run handed
 on to it does, from before that machine answers until the act says
-how it ended, so that machine isn't let go under it.
+how it ended, so that machine isn't let go under it. One the node
+itself asks for a session of a worker machine, through its worker
+socket ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), says
+the address of that session, which the node proved there. One that
+came over a link runs on this machine, where its link's end pinned
+it, whatever machine it names, but for one a worker this node
+dialled asks of one other machine: that is handed on to the machine
+named over this node's link, counted among the runs this node takes
+for that worker, and kept here `from` the worker, `on` the machine
+named ([A Link](a-link.md#a-link), a worker's run).
 
 The machine named runs the words it declares, as its node's own
 account, through no launcher, no fence and no shell, in `/`, with

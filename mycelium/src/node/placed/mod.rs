@@ -15,6 +15,8 @@
 //! - `fed.rs`: the wait for a machine to be handed what a
 //!   session there would lack, what a refusal says of it, and a start
 //!   had wait beside the one a machine linked for.
+//! - `lanes.rs`: a lane a worker this node dialled sprouts here,
+//!   begun only while fewer than four go here for that worker.
 //! - `asked_as.rs`: the work of a start as this node places it,
 //!   beyond what the start asks itself.
 //! - `word_alone.rs`: what a start that says nobody attends its
@@ -26,6 +28,7 @@ mod asked_as;
 mod begun;
 mod chosen;
 mod fed;
+mod lanes;
 mod made;
 mod stopped;
 mod there;

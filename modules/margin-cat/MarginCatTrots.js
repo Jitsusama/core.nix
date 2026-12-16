@@ -224,16 +224,17 @@ function between(from, to) {
 }
 
 // His way along the ledge from `from` to `to` as the ledge reads it: each step's time
-// in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far off
-// the ground line (`y`, none on a ledge) and the way he `faces` (1 out from her, -1
-// toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
+// in `ms`, his `pose` by the theme's name, where his drawing begins (`x`), how far up
+// off the ground line (`y`, none as he trots) and the way he `faces` (1 out from her,
+// -1 toward her). `at` gives the eight drawings of the `gait` he goes in, whether he
 // `stops` or sets off, or `starts` from a stand and stops at one too (between()), the
 // four drawings it `gallops` in far off, where it's drawn galloping as it goes (else
-// its trot's turn by the clock there), and the theme's `slowdown`. A way that follows
+// its trot's turn by the clock there), the ground its gait is for where this way is
+// part of a longer one (`over`, far()), and the theme's `slowdown`. A way that follows
 // her route has only to give steps of this shape.
 function way(from, to, at) {
     const facing = to > from ? 1 : -1;
-    const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops);
+    const steps = at.starts && at.stops ? between(from, to) : far(from, to, at.stops, at.over);
     return steps.map(step => ({
         ms: step.frames * TICK * (at.slowdown ?? 1),
         pose: at.gallops && (step.gallop ?? null) !== null ? at.gallops[step.gallop]
@@ -256,9 +257,9 @@ function read(steps, t) {
     for (const step of steps) {
         ends += step.ms;
         if (t < ends) {
-            return { pose: step.pose, x: step.x, y: step.y, facing: step.facing, done: false };
+            return Object.assign({}, step, { done: false });
         }
     }
     const last = steps[steps.length - 1];
-    return { pose: last.pose, x: last.x, y: last.y, facing: last.facing, done: true };
+    return Object.assign({}, last, { done: true });
 }

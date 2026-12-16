@@ -4,6 +4,8 @@ The files of `../main.rs`, the command, kept apart from it. Each
 file of code here is a module of the program alone, named there by
 its path, since the crate's own modules sit beside `../main.rs`.
 
+- `acting.rs`: `mycelium act`, the act asked of this machine's node,
+  or of the worker socket by a session that has no node's socket.
 - `agent_machines.rs`: what `mycelium rooms` is asked to do of the
   machines made for agents to share.
 - `asking.rs`: the flags that say what a machine must be for work
@@ -12,9 +14,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
-- `helped.rs`: what `mycelium --help` prints, the command's commands
-  set under headings that name what each set holds, and what bare
-  `mycelium` says.
+- `helped.rs`: what `mycelium --help` and each command's own help
+  print, laid in the one order docs/commands.md gives a help, the
+  root's commands set under headings that name what each set holds,
+  and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `began.rs`: what `mycelium sprout` says of where the session it
