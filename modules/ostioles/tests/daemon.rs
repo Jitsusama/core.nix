@@ -966,6 +966,39 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
 }
 
 #[test]
+fn it_says_once_how_long_it_took_to_be_ready_before_its_first_answer() {
+    let says = on("K7QF2M", 5000);
+    let (running, window) = Running::through("ready", &[], |windows| Window::open(windows, &says));
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([window.record(&says)]),
+        "the window open as it started is in its first answer"
+    );
+    let journal = std::fs::read_to_string(running.daemon.folder().join(JOURNAL))
+        .expect("its journal is read");
+    let ready: Vec<&str> = journal
+        .lines()
+        .filter(|line| line.contains("ready"))
+        .collect();
+    let [ready] = ready[..] else {
+        panic!("having answered, the daemon said it was ready {ready:?}, not once")
+    };
+    // The shape health reads a daemon's ready line in (modules/health).
+    let took = ready.strip_prefix("<6>ostioles: ready in ");
+    let took = took.and_then(|took| took.strip_suffix(" ms"));
+    assert!(
+        took.is_some_and(|ms| ms.parse::<u64>().is_ok()),
+        "the daemon's ready line isn't in the shape health reads: {ready}"
+    );
+}
+
+#[test]
 fn started_carrying_a_sessions_name_it_says_so_as_it_starts() {
     // The first of a session's names, so it is the one read whatever
     // else this test's own starters carry; `env` sets it and becomes
