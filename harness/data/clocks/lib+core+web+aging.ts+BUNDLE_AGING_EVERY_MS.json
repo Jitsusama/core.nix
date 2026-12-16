@@ -1,0 +1,7 @@
+{
+	"name": "BUNDLE_AGING_EVERY_MS",
+	"where": "lib/core/web/aging.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "The least time between two passes over every session's page captures, whoever starts them: each session's start would otherwise list every other session's folder. A day against a week's keep, so a capture stands at most a day past its bound; a pass that stopped full is taken up an hour on instead."
+}

@@ -81,22 +81,38 @@ export function diskSink(root?: string, ref?: SessionRef): BundleSink {
 	// reaper looks, rather than creating a sibling of it.
 	const dir = fs.mkdtempSync(path.join(root, "r-"));
 	fs.chmodSync(dir, DIR_MODE);
+	// A sink a browser session holds for days may find its folder gone:
+	// a capture nothing wrote in for a week is aged out (`../aging.ts`).
+	// It is made again, so the next write lands rather than failing
+	// until the session is opened anew.
+	const written = (name: string, write: (filePath: string) => void) => {
+		const filePath = path.join(dir, name);
+		try {
+			write(filePath);
+		} catch (error) {
+			if (
+				!(error instanceof Error && "code" in error && error.code === "ENOENT")
+			)
+				throw error;
+			fs.mkdirSync(dir, { recursive: true, mode: DIR_MODE });
+			write(filePath);
+		}
+		return filePath;
+	};
 	return {
 		dir,
-		writeText(name, content) {
-			const filePath = path.join(dir, name);
-			fs.writeFileSync(filePath, content, {
-				encoding: "utf-8",
-				mode: FILE_MODE,
-			});
-			return filePath;
-		},
-		writeBinary(name, base64) {
-			const filePath = path.join(dir, name);
-			fs.writeFileSync(filePath, Buffer.from(base64, "base64"), {
-				mode: FILE_MODE,
-			});
-			return filePath;
-		},
+		writeText: (name, content) =>
+			written(name, (filePath) =>
+				fs.writeFileSync(filePath, content, {
+					encoding: "utf-8",
+					mode: FILE_MODE,
+				}),
+			),
+		writeBinary: (name, base64) =>
+			written(name, (filePath) =>
+				fs.writeFileSync(filePath, Buffer.from(base64, "base64"), {
+					mode: FILE_MODE,
+				}),
+			),
 	};
 }
