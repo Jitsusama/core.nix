@@ -2001,11 +2001,26 @@ The lines are:
     the answer, since an update takes minutes; a switch there restarts
     the link, which then ends the wait.
 15. `{"Run": {"ask", "run"}}`: run a command on the other end's machine,
-    as a `"Run"` request says it. The other end takes it only if its
-    membership proved which machine asked, as for an update, or, for
-    a run a worker machine takes of a sibling machine, once this node's
-    own dial of a line of its SSH file reached that machine (see what a
-    worker is asked, below). It hands it to its own node's socket pinned
+    as a `"Run"` request says it. The other end takes it only where
+    its link proved which machine asked: by the key the link came in
+    by, or by that end's own node's dial of a line of its SSH file,
+    one a hand wrote or one whose name a way that node keeps bears
+    out, which no way it keeps speaks against. A hand's line holds
+    its far end to the place written, by a host key as far as the
+    options SSH dials with say, and to the name first said over it,
+    whatever name its file gives the line. Of two machines only one
+    dials, so either asks the other. A link that came in by no
+    pinned key, a dial that pins no name, a provider's program, and a
+    line of the file written from the ways a node holds whose name
+    no way bears out prove nothing, and a run asked over one is
+    refused `HERE runs only what is asked over a
+    link that proved who asks, by a key pinned to its name or by
+    HERE's own dial of a line of its SSH file, which this one didn't:
+    ask from a machine linked so`; the far end of such a ways-written
+    line is told, in place of those last words, what it waits on. A
+    run a worker machine takes of a sibling machine is weighed apart
+    (see what a worker is asked, below). It hands it to its own
+    node's socket pinned
     to its machine, its `from` the asking machine and, where it says no
     `by`, as a strictly fenced agent's, a sibling machine's so whatever
     it says; otherwise it refuses. Its `quest`, where it says one, is
