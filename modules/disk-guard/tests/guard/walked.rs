@@ -33,6 +33,9 @@ pub(super) struct Made {
     put: RefCell<BTreeMap<PathBuf, (bool, PathBuf)>>,
     /// How much a walk of these keeps at once, where a case says.
     most: Option<Most>,
+    /// The folders the machine lists a mount at, and the disk each
+    /// mount shares its room with.
+    pub(super) over: BTreeMap<PathBuf, Option<u64>>,
 }
 
 impl Made {
@@ -93,6 +96,12 @@ impl Made {
     fn refusing(&mut self, path: &str, error: i32) -> &mut Self {
         self.entry(path, named(path, Kind::Folder, 0));
         self.folders.insert(PathBuf::from(path), Err(error));
+        self
+    }
+
+    /// A folder its listing says something is mounted on.
+    pub(super) fn mounted_on(&mut self, path: &str) -> &mut Self {
+        self.entry(path, named(path, Kind::Mounted, 0));
         self
     }
 
@@ -223,6 +232,11 @@ impl Folders for Made {
 
     fn most(&self) -> Most {
         self.most.unwrap_or(MOST)
+    }
+
+    fn mounted(&self, path: &Path) -> io::Result<Option<u64>> {
+        let listed = self.over.get(path).copied();
+        listed.ok_or_else(|| io::Error::from_raw_os_error(libc::ENOENT))
     }
 }
 
@@ -591,7 +605,12 @@ fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
 /// One record as the kernel packs it: its length, what it returned,
 /// what reading it failed with where it says, its name's place, the
 /// attributes in their order, then the name.
-fn record(returned: [u32; 5], error: Option<u32>, name: &str, rest: &[&[u8]]) -> Vec<u8> {
+pub(super) fn record(
+    returned: [u32; 5],
+    error: Option<u32>,
+    name: &str,
+    rest: &[&[u8]],
+) -> Vec<u8> {
     let mut body: Vec<u8> = returned
         .iter()
         .flat_map(|word| word.to_ne_bytes())
@@ -615,7 +634,7 @@ fn record(returned: [u32; 5], error: Option<u32>, name: &str, rest: &[&[u8]]) ->
 #[test]
 fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
     let (common, file, extended) = (records::COMMON, records::FILE, records::EXTENDED);
-    let no_error = common & !0x2000_0000;
+    let no_error = common & !0x2004_0000;
     let cloned = record(
         [no_error, 0, 0, file, extended],
         None,
@@ -662,6 +681,7 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
         "read",
         &[
             &1_u32.to_ne_bytes(),
+            &0_u32.to_ne_bytes(),
             &80_u64.to_ne_bytes(),
             &1_u32.to_ne_bytes(),
             &512_i64.to_ne_bytes(),
@@ -714,7 +734,7 @@ fn a_folder_s_answer_is_read_by_what_each_record_says_it_returned() {
 
 #[test]
 fn a_record_that_isnt_whole_fails_its_folder_s_answer() {
-    let (file, no_error) = (records::FILE, records::COMMON & !0x2000_0000);
+    let (file, no_error) = (records::FILE, records::COMMON & !0x2004_0000);
     let folder = record(
         [no_error, 0, 0, 0, 0],
         None,

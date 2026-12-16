@@ -228,3 +228,66 @@ fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
         counted.notes
     );
 }
+
+// A filesystem that tells no case apart names one folder by many
+// spellings, and a root declared by another than the disk's own is
+// the same folder: known by its number, it is counted once, in the
+// class that declares it.
+#[test]
+fn this_mac_s_walk_counts_a_root_spelled_otherwise_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let outer = dir.join("outer");
+    fs::create_dir_all(outer.join("Inner")).unwrap();
+    let spelled = outer.join("INNER");
+    if fs::metadata(&spelled).is_err() {
+        eprintln!("this filesystem tells case apart, so a folder has one spelling: not run");
+        return;
+    }
+    let written = |path: &Path| {
+        let mut file = fs::File::create(path).unwrap();
+        file.write_all(&vec![7; 1 << 16]).unwrap();
+        file.sync_all().unwrap();
+        fs::metadata(path).unwrap().blocks() * 512
+    };
+    let (own, within) = (
+        written(&outer.join("own")),
+        written(&outer.join("Inner/file")),
+    );
+    let class = |root: &Path| Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    let classes = BTreeMap::from([
+        ("inner".to_owned(), class(&spelled)),
+        ("outer".to_owned(), class(&outer)),
+    ]);
+    let asked = fs::File::open(&dir).unwrap().into();
+    let state = tempfile::tempdir().unwrap();
+    let counted = disk_guard::walked::disk(
+        &asked,
+        &dir,
+        &classes,
+        &[],
+        state.path(),
+        "this case",
+        &|| false,
+    );
+    let counted = counted.unwrap().unwrap();
+    let held: Vec<_> = counted
+        .classes
+        .iter()
+        .map(|class| (class.name.as_str(), class.own))
+        .collect();
+    assert!(
+        own > 0 && within > 0,
+        "the files take {own} and {within} bytes"
+    );
+    assert_eq!(
+        held,
+        [("inner", within), ("outer", own)],
+        "a root declared by another spelling than the disk's own was counted in \
+         the class around it too, or not in its own: {:?}",
+        counted.notes
+    );
+}

@@ -1,12 +1,15 @@
 //! A Mac's reading of a folder, with `getattrlistbulk`: one call
 //! answers for many entries of a folder at once, with what each file
 //! takes of the disk, what of that it holds alone and which clone it is
-//! a copy of, which no stat says. Nothing of a file is opened or read.
+//! a copy of, which no stat says. Nothing of a file is opened or read,
+//! and a folder says in the same answer whether it is kept elsewhere or
+//! mounted on, so neither is opened to learn it.
 
 use super::opened::Folder;
 use super::{Entry, records};
 use std::io;
 use std::os::fd::AsRawFd;
+use std::path::Path;
 use std::ptr;
 
 /// What a walk says of its figures here.
@@ -15,6 +18,12 @@ pub(super) const SAYS: &str = super::ONCE;
 /// The filesystem a folder is on, by what the kernel said of it.
 pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
     u64::from(said.st_dev.cast_unsigned())
+}
+
+/// The disk what is mounted at `path` shares its room with, by the
+/// mounts the kernel lists.
+pub(super) fn mounted(path: &Path) -> io::Result<Option<u64>> {
+    crate::pool::container_mounted(path)
 }
 
 /// The room one answer is given: a few hundred entries' worth.
@@ -28,7 +37,7 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
         reserved: 0,
         commonattr: records::COMMON,
         volattr: 0,
-        dirattr: 0,
+        dirattr: records::FOLDERS,
         fileattr: records::FILE,
         forkattr: records::EXTENDED,
     };

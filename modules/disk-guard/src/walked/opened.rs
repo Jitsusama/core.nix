@@ -94,6 +94,11 @@ impl Folders for Here {
         reader::list(folder, room)
     }
 
+    #[cfg(target_os = "macos")]
+    fn mounted(&self, path: &Path) -> io::Result<Option<u64>> {
+        reader::mounted(path)
+    }
+
     fn says(&self) -> &'static str {
         reader::SAYS
     }
