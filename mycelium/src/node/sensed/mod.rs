@@ -202,6 +202,9 @@ pub(super) struct Tray {
     /// a saying for a place that began to sense last ended, in
     /// milliseconds since the epoch.
     kept_said: tokio::sync::Mutex<Option<i64>>,
+    /// The machines whose moves named them since those were last
+    /// said.
+    named: Mutex<kept_said::Named>,
 }
 
 impl Tray {
@@ -226,6 +229,7 @@ impl Tray {
             refusals: machines::Refusals::default(),
             said_held: Mutex::default(),
             kept_said: tokio::sync::Mutex::default(),
+            named: Mutex::default(),
         };
         (tray, why)
     }

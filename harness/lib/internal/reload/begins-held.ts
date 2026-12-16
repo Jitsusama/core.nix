@@ -30,7 +30,9 @@
  * word, or the sound seats there (a hold begun in a tree's folder,
  * which comes back where it was) stay too, on this code for good.
  *
- * Not held: a seat that parks, whose wake begins the same way. Not
+ * A seat the idle clock parks is held to the same, since its wake
+ * begins the same way (park-workflow's worker-clock.ts). Not held: one
+ * its person parks. Not
  * seen: a tree's folder and its name are the session's own to make,
  * so a seat can make itself look vouched for; it then follows as
  * every seat did before this, and harms no seat but itself.
