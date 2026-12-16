@@ -243,8 +243,13 @@ that launcher can't read the bid and refuses the pick. A press
 that names a showing lets go the draft of that mark in whichever
 session's log holds a showing of it, made before the press or
 after, and what one session's publish left is kept in that
-session's log alone: two sessions that each showed the same
-review of one change could each post it on the one press. A line
+session's log alone. So a press posts by one session of a
+machine: the gate reads the machine's record of posts
+(`lib/core/review/posting/posted.ts`), and where another session
+there posted a review of the change by that press, this one's is
+held. Two sessions on two machines that each showed the same
+review of one change can still each post it on the one press,
+since no record is shared between them. A line
 is read as
 typed after a hold by the same two clocks. The later line, the
 showing and what a press's publish left are read from the

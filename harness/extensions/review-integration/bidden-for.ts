@@ -23,6 +23,7 @@ import {
 	biddenBy,
 	type Held,
 } from "../../lib/core/review/posting/bidden.ts";
+import { pressPostedBy } from "../../lib/core/review/posting/posted.ts";
 import { pressLetsGo, shownIn } from "../../lib/core/review/posting/shown.ts";
 import { STRICT, sandboxName } from "../../lib/internal/sandbox/sandbox.ts";
 import {
@@ -85,7 +86,8 @@ async function spokePast(
  * post lets `draft` go where it is the draft they were shown before
  * they bid, or what a publish that press let go left of it
  * (lib/core/review/posting/shown.ts), and is `pressed`, with when,
- * and nothing more where it is not. No `bidden`
+ * and nothing more where it is not, or where another session of
+ * this machine has posted by that press already. No `bidden`
  * where the node holds neither, and where what holds the post is
  * older than a line of theirs to the session that speaks of the
  * change: the rule is then the one it was. Nothing at all where no
@@ -117,6 +119,11 @@ export async function biddenFor(
 	const heard = await biddingAt(sockets, change);
 	if (!heard.heard) return undefined;
 	const { bidding } = heard;
+	// One press posts one review from one session: where another
+	// session of this machine posted by it, this one's draft is held.
+	const spent =
+		bidding?.mode === "post" &&
+		pressPostedBy(change, bidding.at, session.sessionManager.getSessionId());
 	const bid =
 		bidding === undefined
 			? undefined
@@ -124,6 +131,7 @@ export async function biddenFor(
 					biddenBy(
 						bidding,
 						draft !== undefined &&
+							!spent &&
 							pressLetsGo(
 								reads.branch,
 								change,
