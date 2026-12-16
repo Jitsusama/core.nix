@@ -123,7 +123,11 @@ function most(room) {
 // nothing is drawn, so the puppy comes in from behind an end and goes out
 // behind one, and which of the two is `closed`, the corner's line and no
 // end of her top, on the pile's side (`ends`) or her other (`back`), so
-// the puppy goes by the other (Rounds.way); the `y` they share with her;
+// the puppy goes by the other (Rounds.way); how far past each of those
+// ends the `screen`'s edge is and how far over her ground its `top`, in
+// drawing pixels, since the puppy comes over the one or down from the
+// other and never out of bare desktop at her window's corner (Joel,
+// 2026-12-15: "i hate how he just appears"); the `y` they share with her;
 // and the stretch the ledge `spans` across the screen, SHY short of its
 // ink, which nothing she plays with crosses; null where she has no seat.
 function laid(at) {
@@ -146,6 +150,7 @@ function laid(at) {
     const fit = Math.min(asked, most(room[side]));
     const far = Math.min(REACH, room[side]);
     const near = FIRST + INK.left - SHY;
+    const edge = { "1": walled ? 0 : (at.across - ends) / at.pixel, "-1": low / at.pixel };
     return {
         side,
         fit,
@@ -155,6 +160,7 @@ function laid(at) {
         back: room[-side],
         closed: { ends: walled && side > 0, back: walled && side < 0 },
         top: { from: low, to: high },
+        screen: { ends: edge[side], back: edge[-side], top: (at.seat.y + at.wide) / at.pixel },
         y: at.seat.y,
         spans: fit === 0 ? null : side > 0
             ? { from: middle + near * at.pixel, to: middle + far * at.pixel }

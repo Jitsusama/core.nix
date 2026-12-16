@@ -740,6 +740,12 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			join(home, ".docker", "config.json"),
 			JSON.stringify({ auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } }),
 		);
+		const profile = join(home, ".config/google-chrome");
+		const key = join(home, ".config/agentic-harness/chrome-cookie-key");
+		mkdirSync(join(profile, "Default"), { recursive: true });
+		mkdirSync(dirname(key));
+		writeFileSync(join(profile, "Default/Cookies"), "sealed\n");
+		writeFileSync(key, "sealed\n");
 		try {
 			const made = fenceRunText(
 				{ kind: "strict", folder: work, words: ["true"] },
@@ -747,6 +753,11 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			);
 			if (!("text" in made)) throw new Error(JSON.stringify(made));
 			const copy = join(runtime, "pi-fence", "npmrc");
+
+			// The package's hidden list is laid for strict as for the fence,
+			// so a strict command lists neither a browser's profile nor the key.
+			expect(rootIn(made.text)).toContain(`'--tmpfs' '${profile}'`);
+			expect(rootIn(made.text)).toContain(`'--ro-bind' '/dev/null' '${key}'`);
 
 			expect(rootIn(made.text)).toContain(
 				`'--ro-bind' '${copy}' '${join(home, ".npmrc")}'`,

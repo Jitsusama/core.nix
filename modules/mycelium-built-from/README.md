@@ -93,10 +93,18 @@ another commit, and keeps the moment then; what it says is kept in
 `/var/log/mycelium-system-since.log`. A node that reads a commit with no
 moment says the commit and no moment, never a wrong one.
 
-Unread on a Mac until the first one takes it: that the command's cases
-(`since-test.sh`) pass by a Mac's build of it, on a Mac's file system;
-that `/var/lib`, which a Mac may lack, is made as the command expects;
-and that syncing the line and its folder ends well there. macOS's sync
+The command's cases (`since-test.sh`) passed on a Mac on 16 December
+2026, against the command as that Mac built it from core 2dcf2643, on
+its own file system. Nothing runs them on a Mac again, so that pass is
+of that commit's command and no later one's. They are run there by
+hand, as `PATH=COREUTILS/bin:$PATH bash since-test.sh COMMAND`: COMMAND
+is the built `mycelium-system-since`, COREUTILS the coreutils its
+wrapper names, and bash one of version 4 or later, which macOS's own
+isn't. The cases count lines and read modes as GNU's `wc` and `stat`
+answer, which macOS's own don't. Unread on a Mac until the first one takes it: the activation
+step's cases; that `/var/lib`, which a Mac may lack, is made as the
+command expects; and that syncing the line and its folder ends well in
+an activation. macOS's sync
 hands the line to the drive and doesn't wait for the drive to write it,
 so a power cut may lose a line just written; the daemon writes it at the
 next start, with that start's moment.

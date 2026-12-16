@@ -28,7 +28,7 @@
 # ask. A commit that passed here and whose ask waited is asked for at a
 # later look whatever the green then is, with nothing built again. One
 # the green is behind is the ref taken back from under it: that pass is
-# given up, and the green is weighed as any other. A
+# given up and told once, and the green is weighed as any other. A
 # file named held in its state holds every look, and an ask within one:
 # an ask of this is a person's to update-to-main, which its pause
 # doesn't refuse, so the file is how a person keeps this Mac's node
@@ -48,7 +48,8 @@
 # switch that went back, so it is asked once more at the next look; a
 # second such end is kept, and so is one given up, and the commit isn't
 # asked for again. A red
-# kept and an ask kept are each told once, to the command given after
+# kept, an ask kept and a pass given up under a green set back are
+# each told once, to the command given after
 # the settings, its line on standard input; what that answers is kept
 # with the commit's words, and a telling that fails is said and fails
 # nothing.
@@ -248,7 +249,8 @@ waits() {
   exit 0
 }
 
-# What is told of a red kept or an ask that failed twice, of the commit
+# What is told of a red kept, an ask that failed twice or was given
+# up, or a pass given up under a green set back, of the commit
 # named first, to the command given after the settings, inside the
 # limit every outside command has. What the command answers is kept
 # with the commit's words: one that ends well whatever became of its
@@ -425,11 +427,18 @@ ask() {
     if [ "${counted}" -lt "${pace}" ]; then
       echo "${target} ${counted} ${EPOCHSECONDS}" >"${state}/put-off"
       why="update-to-main ended ${rc} asked for ${input} at what passed here, with no switch begun"
-      waits "ask ${rc}" "${why}" \
-        "${why}, so it is asked again at the next look; its words are kept in ${words}"
+      # The look says how far the count has come, since a pace of
+      # refusals may take days and nothing else shows it move.
+      said="${why}, so it is asked again at the next look, ${counted} s of the ${pace} that"
+      said+=" give it up counted; its words are kept in ${words}"
+      waits "ask ${rc}" "${why}" "${said}"
     fi
     bad=2
-    how="has ended ${rc}, with no switch begun, at each ask in ${pace} s for ${input} at ${target}"
+    # The count is of every ask put off, refused or unanswered, and
+    # of no other: one that failed with no switch begun is a failure.
+    # So it is said of those and not of this one's ending.
+    how="ended ${rc} with no switch begun, and its asks put off so far have counted ${pace} s,"
+    how+=" the time from one to the next for ${most} s at most, asked for ${input} at ${target}"
   else
     # A switch that fails goes back to the system it left, and each of
     # the two starts the node again, so an ask that ends so is asked
@@ -482,7 +491,7 @@ export GIT_NO_LAZY_FETCH=1
 # for first, with nothing built, whatever the green now is: its ask
 # waited for someone to leave the Mac, or for update-to-main, and the
 # ref moved meanwhile. One whose ask failed twice, or was given up, is
-# left. And one the green is behind is never asked for: the ref was
+# left. And one the green is behind is asked for no more: the ref was
 # taken back from under it since it passed, so the pass is given up,
 # kept in the record once, and isn't asked for when the green is past
 # it again; the green is weighed below as any other, inside the pace
@@ -501,16 +510,18 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
       exit 0
     fi
     subject=${passed}
-    say "the green is behind what passed here, so that pass is given up and never asked for"
+    say "the green is behind what passed here, so that pass is given up and asked for no more"
     once "set back" "the green is behind what passed here, so that pass is given up"
     subject=${green}
     echo "none ${passed_at}" >"${state}/passed"
     # Told once, as an ask given up is: a ref taken back is a green
     # found wrong, which whoever set it wants to know reached a Mac,
-    # and one set out of order costs this Mac a build a pace on.
-    said="the green, ${green}, is behind ${passed}, which passed here and wasn't asked for yet:"
-    said+=" the ref was taken back or set out of order, so that pass is given up, and the"
-    said+=" green is built here as any other once the pace that pass began is over"
+    # and one set out of order costs this Mac a build a pace on. The
+    # pass may have been asked for and failed once, and the green may
+    # be one already asked for or kept red, so it promises neither.
+    said="the green, ${green}, is behind ${passed}, which passed here and whose ask hadn't gone"
+    said+=" through: the ref was taken back or set out of order, so that pass is given up and"
+    said+=" asked for no more, and the green is weighed here as any other"
     tell "${passed}" "${said}"
     passed=""
   fi
