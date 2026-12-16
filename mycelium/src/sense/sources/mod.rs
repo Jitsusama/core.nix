@@ -341,6 +341,13 @@ impl Sources {
         self.said.contains_key(source)
     }
 
+    /// Whether `unit` stays on this machine. A stand-in the cases of
+    /// what stays build on, until the change that reads the word.
+    #[must_use]
+    pub fn stays(&self, _unit: &Unit) -> bool {
+        todo!()
+    }
+
     /// What `line`, one a reader of `source` said, holds: the unit and
     /// each field as it is held. It never ends: nothing of a said
     /// source is over.
