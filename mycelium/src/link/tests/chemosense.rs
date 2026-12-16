@@ -239,12 +239,13 @@ async fn a_session_this_machines_book_started_is_answered_which_of_its_quests_sa
         "the node is asked of the hold once, and then the ask its own socket takes"
     );
     let line = format!(
-        "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, which its node answered"
+        "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, which its node \
+         answered, naming {OURS}"
     );
     assert_eq!(
         said_since(before),
         [line],
-        "the log says who asked and how many words, and never a word"
+        "the log says who asked, how many words and which quests were named, and never a word"
     );
 }
 
