@@ -26,6 +26,7 @@ import {
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
+import { ROOM_TREES_LINK } from "../../../lib/internal/carry/arrival-place.ts";
 import { arrivalFolder, arrive } from "../../../lib/internal/carry/arrive.ts";
 import {
 	doneFileOf,
@@ -271,17 +272,6 @@ describe("a steered session's carry and the checkout it was started in", () => {
 		},
 	);
 
-	it("keeps the session here where it was started in a worktree linked to a checkout elsewhere that no record names", async () => {
-		const home = folder(made, "home");
-		const { tree } = await started(home);
-		const linked = join(home, "projects", "linked");
-		await git(tree, "worktree", "add", "-q", linked, "-b", "side");
-
-		await expect(refusedFrom(home, linked)).rejects.toThrow(
-			"linked to a checkout elsewhere",
-		);
-	});
-
 	it("keeps the session here for a submodule holding a commit its remote lacks", async () => {
 		const home = folder(made, "home");
 		const { tree } = await started(home);
@@ -318,9 +308,28 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			"~/projects/app",
 		],
 		[
-			"under the folder World's trees lie in",
-			async (home: string) => (await started(home, "world/trees/app/src")).tree,
-			"~/world/trees/app/src",
+			"in the folder a room's shared trees are reached through",
+			async (home: string) =>
+				(await started(home, join(...ROOM_TREES_LINK, "app", "src"))).tree,
+			`~/${[...ROOM_TREES_LINK, "app", "src"].join("/")}`,
+		],
+		[
+			// Where a session a hypha's own tree was cut for is started:
+			// such sessions leave today, and one kept for it never would.
+			"in a worktree linked to a checkout elsewhere that no record names",
+			async (home: string) => {
+				const { tree } = await started(home);
+				const linked = join(home, "projects", "linked");
+				await git(tree, "worktree", "add", "-q", linked, "-b", "side");
+				return linked;
+			},
+			"~/projects/linked",
+		],
+		[
+			// A room's sessions share the checkouts outside its home.
+			"in a checkout outside home",
+			async () => (await started(folder(made, "shared"))).tree,
+			undefined,
 		],
 		[
 			"in the work tool's trees",
@@ -345,7 +354,7 @@ describe("a steered session's carry and the checkout it was started in", () => {
 			const { done } = await carriedFrom(home, cwd);
 
 			expect(done?.trees, "no tree is named").toEqual([]);
-			expect(done?.cwd, "and its folder is named as it stood").toBe(ran);
+			expect(done?.cwd, "and its folder is named as it stood").toBe(ran ?? cwd);
 		},
 	);
 });

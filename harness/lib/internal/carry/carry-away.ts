@@ -42,7 +42,7 @@
 
 import { createHash } from "node:crypto";
 import { rmSync, statSync } from "node:fs";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { bundleTree } from "../../core/work/carry.ts";
 import type { FenceKind } from "../../mesh/presence.ts";
@@ -59,7 +59,7 @@ import {
 	withinHome,
 	writeHandover,
 } from "./handover.ts";
-import { folderAt, folderNamed, heldOnce } from "./held-once.ts";
+import { folderNamed, heldOnce } from "./held-once.ts";
 import {
 	checkoutSaid,
 	GIT_GAVE_UP,
@@ -86,6 +86,7 @@ import {
 } from "./scratch-packed.ts";
 import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
+import { handedAs, ranIn, type StartPlaced } from "./start-placed.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
 import { treesLeftBy } from "./trees-left.ts";
@@ -116,6 +117,12 @@ export interface Carrying extends StandingCarried {
 	 * as two records may spell one, goes once (held-once.ts).
 	 */
 	readonly trees: readonly string[];
+	/**
+	 * The checkout the session was started in, where it is one of
+	 * `trees` on no record: its tree, and the session's folder with it,
+	 * are named at its place in the work tool's trees (start-placed.ts).
+	 */
+	readonly start?: StartPlaced | undefined;
 	/**
 	 * The cloud room this machine is, where a fenced command writes a
 	 * tree's own settings: each tree's git runs with them put aside
@@ -276,8 +283,9 @@ async function carryAll(
 		const untried = last.filter((one) => !trees.includes(one));
 		throw new CarryNotWhole([...trees, ...untried]);
 	}
+	const { start } = carrying;
 	const handed = trees.flatMap((one) =>
-		one.kind === "carried" ? [one.tree] : [],
+		one.kind === "carried" ? [handedAs(one.tree, one.path, home, start)] : [],
 	);
 	// Only a tree that went is passed over unsaid where it lies in the
 	// scratch: one this carry left there is named as staying.
@@ -291,7 +299,7 @@ async function carryAll(
 	const said: StandingHandover = {
 		session: session.id,
 		quest: carrying.quest,
-		cwd: ranIn(session.cwd, home, handed),
+		cwd: ranIn(session.cwd, home, handed, start),
 		...(session.title ? { title: session.title } : {}),
 		...(sessionFile === undefined ? {} : { sessionFile }),
 		trees: handed,
@@ -339,44 +347,6 @@ async function carryAll(
 		handover,
 		trees,
 	};
-}
-
-/**
- * The folder a session ran in as its done file names it: as it lies
- * within `home`, or, lying outside, as it lies within the tree among
- * `trees` that holds it by its real path. A pi reads its folder by its
- * real path, and a room's home reaches the trees its sessions share by
- * a link, so a session's folder there lies outside home while its tree
- * is named within it. Named as it stands, no tree would hold it where
- * it arrives next, and the session would start in its quest's scratch.
- * No carried tree lies inside another, so at most one holds it; a
- * folder no tree holds, or one that can't be read, is named as it
- * stands.
- */
-function ranIn(
-	cwd: string,
-	home: string,
-	trees: readonly HandedTree[],
-): string {
-	const named = withinHome(cwd, home);
-	if (named.startsWith("~")) return named;
-	const real = folderAt(cwd);
-	const holding = trees
-		.map((tree) => {
-			const path = underHome(tree.path, home);
-			return { path, inside: relative(folderAt(path), real) };
-		})
-		// A folder may be named with two dots first, as `..cache` is, and
-		// lie inside all the same: only `..` itself, or below it, climbs.
-		.find(
-			({ inside }) =>
-				inside !== ".." &&
-				!inside.startsWith(`..${sep}`) &&
-				!isAbsolute(inside),
-		);
-	return holding === undefined
-		? named
-		: withinHome(join(holding.path, holding.inside), home);
 }
 
 /**
