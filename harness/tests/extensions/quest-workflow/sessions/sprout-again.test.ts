@@ -1,7 +1,8 @@
 /**
- * A start made again on a sprouted session's own conversation reads
- * its seed for one thing, whose ask it was: the seed it is handed, or
- * the one its log kept. Only a fresh session does a sprout's work.
+ * A start made again on a sprouted session's own conversation does
+ * none of a sprout's work, whether it is handed its seed or its log
+ * kept it, and asks its node nothing. Only a fresh session does a
+ * sprout's work.
  */
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -27,12 +28,20 @@ import {
 	discoverQuests,
 } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import { KEPT_SEED } from "../../../../lib/internal/quest/sessions/kept-seed.ts";
+import { personAskedStart } from "../../../../lib/mesh/started-own.ts";
+import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard } from "../_helpers.ts";
+
+// The one asking of a node who asked a start, counted and never made.
+vi.mock("../../../../lib/mesh/started-own.ts", async (original) => ({
+	...(await original<object>()),
+	personAskedStart: vi.fn(async () => undefined),
+}));
 
 const SEED = "QUEST_WORKFLOW_SPROUT";
 const PROSE = "QUEST_WORKFLOW_FIRST_TEXT";
@@ -60,6 +69,7 @@ afterEach(() => {
 	rmSync(tmpRoot, { recursive: true, force: true });
 	envGuard.leave();
 	clearRefTypes();
+	vi.unstubAllEnvs();
 	vi.restoreAllMocks();
 });
 
@@ -119,8 +129,6 @@ function folderOf(id: string): string {
 
 /** How a start differs from a seat's plain one. */
 interface How {
-	/** Why pi says the session started; `startup` unless said. */
-	readonly reason?: string;
 	/** The folder it starts in; one no quest owns unless said. */
 	readonly cwd?: string;
 	/** Whether its log refuses every write. */
@@ -135,10 +143,6 @@ interface Started {
 	readonly source: string;
 	/** The quest the start left loaded. */
 	readonly quest: string | null;
-	/** Each seed the node was asked of, off the start's path. */
-	readonly asked: string[];
-	/** Where the start read each seed it asked of. */
-	readonly from: string[];
 	/** Each entry the start wrote to its log. */
 	readonly written: unknown[][];
 	/** The first words the start left to be said. */
@@ -168,30 +172,17 @@ async function start(
 	}
 	const ctx = ctxOf(entries, how.cwd, how.session);
 	const source = resolveStartup(state, pi, ctx).source;
-	const asked: string[] = [];
-	const from: string[] = [];
 	if (source === "sprout") {
 		await startSprouted(state, pi, ctx, {
 			create: (params) => create(state, pi, ctx, { ...params, url: undefined }),
 			load: (id) => load(state, pi, ctx, { action: "load", id }),
 		});
 	} else {
-		hushReplayedSprout(
-			state,
-			ctx,
-			(type, data) => pi.appendEntry(type, data),
-			how.reason,
-			async (_ctx, seed, where) => {
-				asked.push(seed);
-				from.push(where);
-			},
-		);
+		hushReplayedSprout(state, ctx, (type, data) => pi.appendEntry(type, data));
 	}
 	return {
 		source,
 		quest: state.questId,
-		asked,
-		from,
 		written: pi.recorded.entries.map((one) => [one.customType, one.data]),
 		words: pendingWords(ctx).hints?.firstWords,
 	};
@@ -234,7 +225,25 @@ describe("a fresh session handed a sprout's seed", () => {
 });
 
 describe("a start made again on a sprouted session's conversation", () => {
-	it("restores its quest, says nothing and asks of its seed", async () => {
+	// Nothing reads whose ask a start made again was, since a session
+	// says who is behind it by its node's own count: asking cost each
+	// such start a call to its node and kept what no program read.
+	it("asks its node nothing of who asked its seed", async () => {
+		await start(RAW);
+		process.env[SEED] = RAW;
+		process.env[PROSE] = "the node's prose";
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(tmpRoot, "worker.sock"));
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const ctx = ctxOf([BEGUN]);
+		resolveStartup(state, fakePi(), ctx);
+
+		hushReplayedSprout(state, ctx, () => undefined);
+
+		expect(pendingWords(ctx).hints?.firstWords, "it is a start again").toBe("");
+		expect(personAskedStart).not.toHaveBeenCalled();
+	});
+
+	it("restores its hypha and says nothing", async () => {
 		const first = await start(RAW);
 
 		const again = await start(RAW, [BEGUN]);
@@ -242,10 +251,9 @@ describe("a start made again on a sprouted session's conversation", () => {
 		expect(again.source).toBe("record");
 		expect(again.quest).toBe(first.quest);
 		expect(again.words).toBe("");
-		expect(again.asked).toEqual([RAW]);
 	});
 
-	it("takes up no quest the session left, and still asks of its seed", async () => {
+	it("takes up no hypha the session left", async () => {
 		const first = await start(RAW);
 		leave(first.quest ?? "");
 
@@ -256,7 +264,6 @@ describe("a start made again on a sprouted session's conversation", () => {
 		);
 		expect(again.quest, "the quest it left stays left").toBeNull();
 		expect(again.words, "the node's prose is said once").toBe("");
-		expect(again.asked).toEqual([RAW]);
 	});
 
 	it("makes no second quest where its seed names no sprout", async () => {
@@ -269,7 +276,6 @@ describe("a start made again on a sprouted session's conversation", () => {
 		expect(questIds()).toEqual([first.quest]);
 		expect(again.quest, "the quest it left stays left").toBeNull();
 		expect(again.words).toBe("");
-		expect(again.asked).toEqual([nameless]);
 	});
 
 	// A hold's folder may sit in a tree another quest owns: a reviewer's
@@ -284,7 +290,6 @@ describe("a start made again on a sprouted session's conversation", () => {
 
 		expect([handed.source, keeping.source]).toEqual(["none", "none"]);
 		expect([handed.quest, keeping.quest]).toEqual([null, null]);
-		expect([handed.asked, keeping.asked]).toEqual([[RAW], [RAW]]);
 	});
 
 	it("is told its quest has ended in a folder another quest owns", async () => {
@@ -297,20 +302,18 @@ describe("a start made again on a sprouted session's conversation", () => {
 
 		expect(again.quest).toBeNull();
 		expect(again.words).toContain("which has since ended");
-		expect(again.asked).toEqual([]);
 	});
 
-	it("still hushes and asks where its log refuses the seed", async () => {
+	it("still hushes where its log refuses the seed", async () => {
 		const first = await start(RAW);
 
 		const again = await start(RAW, [BEGUN], { unwritable: true });
 
 		expect(again.quest).toBe(first.quest);
 		expect(again.words).toBe("");
-		expect(again.asked).toEqual([RAW]);
 	});
 
-	it("is told its quest has ended, as before, and asks of nothing", async () => {
+	it("is told its hypha has ended, as before", async () => {
 		const first = await start(RAW);
 		seal(first.quest ?? "");
 		leave(first.quest ?? "");
@@ -319,7 +322,6 @@ describe("a start made again on a sprouted session's conversation", () => {
 
 		expect(again.quest).toBeNull();
 		expect(again.words).toContain("which has since ended");
-		expect(again.asked).toEqual([]);
 		expect(questIds()).toEqual([first.quest]);
 	});
 });
@@ -339,69 +341,34 @@ describe("the seed a sprouted session keeps in its log", () => {
 		const again = await start(RAW, [kept(RAW), BEGUN]);
 
 		expect(seeds(again.written)).toEqual([]);
-		expect(again.asked).toEqual([RAW]);
 	});
 
-	it("is what a start handed none asks of, its own first words left as its start's", async () => {
+	it("leaves a start handed none its own first words, as its start's", async () => {
 		await start(RAW);
 		process.env[PROSE] = "words a spawn left";
 
 		const again = await start(undefined, [kept(RAW), BEGUN]);
 
-		expect(again.asked).toEqual([RAW]);
 		expect(seeds(again.written)).toEqual([]);
 		expect(startWordsOf(again.words ?? "")).toBe("words a spawn left");
 	});
 
-	it("says where the seed was read, so a refused one from the log gives no words", async () => {
-		await start(RAW);
-
-		const handed = await start(RAW, [kept(RAW), BEGUN]);
-		const keeping = await start(undefined, [kept(RAW), BEGUN]);
-
-		expect([handed.from, keeping.from]).toEqual([["handed"], ["log"]]);
-	});
-
-	// The process that kept it reads it back at a reload, and a second pi
-	// refused the ask as taken would be answered as the seat.
-	it("is read at a process's start alone, never at a reload or a resume", async () => {
-		await start(RAW);
-
-		const reloaded = await start(undefined, [kept(RAW), BEGUN], {
-			reason: "reload",
-		});
-		const resumed = await start(undefined, [kept(RAW), BEGUN], {
-			reason: "resume",
-		});
-
-		expect([reloaded.asked, resumed.asked]).toEqual([[], []]);
-	});
-
-	it("is asked of, and nothing else, where the start restores no quest", async () => {
+	it("makes no hypha where the start restores none", async () => {
 		const fresh = await start(undefined, [kept(RAW)]);
 		const begun = await start(undefined, [kept(RAW), BEGUN]);
 
 		expect([fresh.source, begun.source]).toEqual(["none", "none"]);
-		expect([fresh.asked, begun.asked]).toEqual([[RAW], [RAW]]);
 		expect(questIds()).toEqual([]);
 	});
 
-	it("is asked of nothing where the quest it was sprouted for has ended", async () => {
+	it("says no words where the hypha it was sprouted for has ended", async () => {
 		const first = await start(RAW);
 		seal(first.quest ?? "");
 		leave(first.quest ?? "");
 
 		const again = await start(undefined, [kept(RAW), BEGUN]);
 
-		expect(again.asked).toEqual([]);
 		expect(again.words, "a kept seed says no words").toBeUndefined();
-	});
-
-	it("is none where another session wrote it, or it reads as no seed", async () => {
-		const forked = await start(undefined, [kept(RAW, "its-parent"), BEGUN]);
-		const unread = await start(undefined, [kept("not a seed"), BEGUN]);
-
-		expect([forked.asked, unread.asked]).toEqual([[], []]);
 	});
 
 	it("gives way to the seed a start is handed", async () => {
@@ -410,7 +377,6 @@ describe("the seed a sprouted session keeps in its log", () => {
 
 		const again = await start(other, [kept(RAW), BEGUN]);
 
-		expect(again.asked).toEqual([other]);
 		expect(seeds(again.written)).toEqual([keeps(other)]);
 	});
 });
