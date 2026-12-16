@@ -95,7 +95,13 @@ onLinux {
               "yarnRollingB"
               "yarnRollingC"
               "yarnThread"
+              "yarnUnwindingA"
+              "yarnUnwindingB"
+              "yarnUnwindingC"
               "butterfly"
+              "butterflyFanned"
+              "butterflyHalf"
+              "butterflyOpen"
               "butterflyUp"
             ] (name: glyphs.${name}.pixels)
           )
