@@ -408,8 +408,12 @@ fn how_slack_has_a_channel_set_is_journalled_where_it_told_him_of_a_post_naming_
     assert_eq!(said("Slack told Joel"), 0, "said with nothing read");
     let addressed = serde_json::json!({"id": 1, "ask": "addressed"});
     asked(&run, &addressed);
+    // A post that names him and a thread's reply say nothing of it.
+    random_posted(&run, "@devs lunch at noon?");
+    random_posted(&run, "@ops can you look too?");
+    assert_eq!(said("Slack told Joel"), 0, "said of one that names him");
     // Said once, however often such a post comes and what he set is
-    // read; a post that names him and a thread's reply say nothing.
+    // read.
     for _ in 0..2 {
         random_posted(&run, "@ops standup moved");
         random_posted(&run, "@devs lunch at noon?");
