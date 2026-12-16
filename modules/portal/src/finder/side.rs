@@ -615,4 +615,33 @@ mod tests {
         assert_eq!(turned(9, 2, 0, 1), 1);
         assert_eq!(read(&held(rows(9), 1, 8)), ["9 lines above"]);
     }
+
+    #[test]
+    fn a_pick_over_what_was_cut_says_how_much_before_it() {
+        let told = json!({"asks": true, "act": "Try the Bar",
+            "choices": [{"label": "Keep It"}, {"label": "Roll It Back"}]});
+        let mut asked = look(&told);
+        // A side wide enough that the row is said on one.
+        let does = |look: &Look, on: On| {
+            let side = read(&said(look, on, 72));
+            side.into_iter().find(|row| row.starts_with("Return: "))
+        };
+        asked.offers.left = 3;
+        let many = "Return: pick \"Roll It Back\" \u{b7} 3 more lines were cut from this";
+        let picks = does(&asked, On::Within(Some(1)));
+        assert_eq!(picks.as_deref(), Some(many), "three lines cut");
+        asked.offers.left = 1;
+        let one = "Return: pick \"Keep It\" \u{b7} 1 more line was cut from this";
+        let picks = does(&asked, On::Within(Some(0)));
+        assert_eq!(picks.as_deref(), Some(one), "one line cut");
+        // Opening it, and going in to its answers, pick nothing.
+        let opens = does(&asked, On::Within(None));
+        assert_eq!(opens.as_deref(), Some("Return: Try the Bar"), "no pick");
+        let lists = does(&asked, On::Listed);
+        assert_eq!(lists.as_deref(), Some("Return: pick an answer"), "no pick");
+        // One told whole says the pick alone.
+        asked.offers.left = 0;
+        let picks = does(&asked, On::Within(Some(0)));
+        assert_eq!(picks.as_deref(), Some("Return: pick \"Keep It\""), "whole");
+    }
 }

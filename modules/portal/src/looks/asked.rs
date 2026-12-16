@@ -511,4 +511,23 @@ mod tests {
             "its body and cut aren't asked for"
         );
     }
+
+    #[test]
+    fn a_panel_s_look_says_how_many_lines_aren_t_here() {
+        let mut session = asking(&json!({"choices": [{"value": "yes"}]}));
+        session["wants"]["panel"] = json!({"body": ["The tree is clean."]});
+        let left = |session: &Value| {
+            let look = of(session, NOW, cell()).expect("it asks a question");
+            look.offers.left
+        };
+        assert_eq!(left(&session), 0, "told whole");
+        session["wants"]["panel"]["cut"] = json!(3);
+        assert_eq!(left(&session), 3, "what its session left out");
+        let lines: Vec<String> = (0..2_040).map(|nth| format!("line {nth}")).collect();
+        session["wants"]["panel"] = json!({"body": lines, "cut": 2});
+        assert_eq!(left(&session), 42, "with what is past the most read");
+        // A question that says no panel left nothing out.
+        session["wants"]["panel"] = json!(null);
+        assert_eq!(left(&session), 0, "no panel said");
+    }
 }
