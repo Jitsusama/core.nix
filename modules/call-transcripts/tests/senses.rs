@@ -3,7 +3,7 @@
 //! unit as times, a count, fixed words and stamps, with no word of a
 //! call. A stand-in answers as the daemon on a socket made here.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -52,9 +52,11 @@ fn daemon(socket: &Path, answer: Value) -> Receiver<Value> {
         let Ok((mut stream, _)) = listener.accept() else {
             return;
         };
-        let mut line = String::new();
-        let _ = BufReader::new(&stream).read_line(&mut line);
-        let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+        let ask = serde_json::Deserializer::from_reader(&stream)
+            .into_iter::<Value>()
+            .next()
+            .and_then(Result::ok)
+            .unwrap_or(Value::Null);
         let mut answer = answer;
         answer["id"] = ask["id"].clone();
         // A line of its own first, as a daemon telling a watch would.
@@ -120,10 +122,10 @@ fn read(folder: &Folder, wanted: &[&str]) -> Output {
 
 /// Each line `output` said, as JSON.
 fn lines(output: &Output) -> Vec<Value> {
-    wrote(output)
-        .lines()
-        .map(|line| serde_json::from_str(line).expect("a line of JSON"))
-        .collect()
+    serde_json::Deserializer::from_slice(&output.stdout)
+        .into_iter()
+        .collect::<Result<_, _>>()
+        .expect("every line it said is JSON")
 }
 
 /// What it wrote to its output.

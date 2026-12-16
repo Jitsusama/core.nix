@@ -243,43 +243,26 @@ onLinux {
       started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
       table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
       mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      grammar = builtins.fromJSON (builtins.readFile ./senses.json);
-      # A value of a kind, plain or the reader's longest and largest.
       plain = {
         stamp = "1797422400.000";
         count = 1;
         time = "2026-12-16T12:00:00Z";
       };
-      longest = {
-        stamp = "253402300799.999";
-        count = 999999999;
-        # As late as the node's clock goes: it ends on 30 December 9999,
-        # short of the year's end, and a time past it is refused.
-        time = "9999-12-30T21:59:59Z";
-      };
-      # What a level or a field of `kind` holds, from `of`: a word of a
-      # list its first.
-      value = of: kind: if lib.isList kind then lib.head kind else of.${kind};
-      # A line of `shape` with every field, its values taken from `of`.
-      line =
-        of: shape:
-        builtins.toJSON {
-          unit = lib.concatStringsSep "/" (
-            [
-              "calls"
-              "desk"
-            ]
-            ++ map (value of) shape
-          );
-          fields = lib.mapAttrs (_: value of) grammar.fields;
-        };
-      # A line of UNIT with FIELDS alone, as the reader hands one.
-      said =
-        unit: fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "calls/desk/${unit}";
-        };
+      # A line as the reader hands one, and every shape and field the
+      # grammar says, plain and at the longest.
+      inherit
+        (import ../mycelium/readers/lines.nix { inherit lib; } {
+          beneath = [
+            "calls"
+            "desk"
+          ];
+          grammar = builtins.fromJSON (builtins.readFile ./senses.json);
+          inherit plain;
+          longest.stamp = "253402300799.999";
+        })
+        said
+        whole
+        ;
       call = state: {
         inherit state;
         starts = plain.time;
@@ -302,13 +285,8 @@ onLinux {
         (said "calls/1797422404.000" (call "summed"))
         (said "calls/1.000" { state = "gone"; })
       ];
-      sound = handed ++ map (line plain) grammar.units ++ map (line longest) grammar.units;
-      one =
-        fields:
-        builtins.toJSON {
-          inherit fields;
-          unit = "calls/desk/calls/1797422400.000";
-        };
+      sound = handed ++ whole;
+      one = said "calls/1797422400.000";
       # Lines no reader may hand on, each alone.
       unsound = [
         (one { title = "planted-words"; })

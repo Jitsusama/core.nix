@@ -25,7 +25,7 @@
 
 mod sense;
 
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -135,21 +135,16 @@ fn units() -> Result<Vec<String>, Failure> {
     let unread = |why: String| {
         Failure::new(Exit::BadInput, "what was wanted isn't a unit a line").because(why)
     };
-    let mut units = Vec::new();
-    for line in std::io::stdin().lock().lines() {
-        let line = line.map_err(|error| unread(error.to_string()))?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let wanted: Value =
-            serde_json::from_str(&line).map_err(|error| unread(error.to_string()))?;
-        let unit = wanted
-            .get("unit")
-            .and_then(Value::as_str)
-            .ok_or_else(|| unread("a line names no unit".to_owned()))?;
-        units.push(unit.to_owned());
-    }
-    Ok(units)
+    serde_json::Deserializer::from_reader(std::io::stdin().lock())
+        .into_iter::<Value>()
+        .map(|wanted| {
+            let wanted = wanted.map_err(|error| unread(error.to_string()))?;
+            match wanted.get("unit").and_then(Value::as_str) {
+                Some(unit) => Ok(unit.to_owned()),
+                None => Err(unread("a line names no unit".to_owned())),
+            }
+        })
+        .collect()
 }
 
 /// What the daemon at `socket` answers, asked for its calls.
@@ -160,9 +155,10 @@ fn asked(socket: &Path) -> std::io::Result<Value> {
     let ask = json!({"id": "senses", "ask": "list", "kind": "call"});
     writeln!(stream, "{ask}")?;
     // Whatever else the daemon says first is passed over.
-    for line in BufReader::new(stream.take(MOST)).lines() {
-        let said: Value = serde_json::from_str(&line?)?;
-        if said.get("id").and_then(Value::as_str) == Some("senses") {
+    let answers = BufReader::new(stream.take(MOST));
+    for said in serde_json::Deserializer::from_reader(answers).into_iter::<Value>() {
+        let said = said?;
+        if said["id"] == "senses" {
             return Ok(said);
         }
     }

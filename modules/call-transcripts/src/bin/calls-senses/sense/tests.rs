@@ -33,8 +33,10 @@ fn units(tails: &[&str]) -> Vec<String> {
 
 /// The fields the one line says.
 fn fields(lines: &[Value]) -> Value {
-    assert_eq!(lines.len(), 1, "one line is said: {lines:?}");
-    lines[0]["fields"].clone()
+    let [line] = lines else {
+        panic!("one line is said, not {lines:?}");
+    };
+    line["fields"].clone()
 }
 
 #[test]

@@ -12,6 +12,9 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `rounds.nix`  | the unit, timer and stand that make any reader's rounds    |
 |               | of one source, given what it reads and how often, and      |
 |               | whether it says itself the source's receptor               |
+| `lines.nix`   | the lines a check hands the locked node for a source a     |
+|               | module says: every shape and field of its grammar, plain   |
+|               | and at the longest, and a line as its reader hands one     |
 | `refs.nix`    | the refs reader: a named repository's main branch head for |
 |               | cells, one program a repository's word                     |
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
