@@ -9,7 +9,7 @@ import {
 	fenceArgs,
 	fenceRefusesWrite,
 } from "../../../../lib/internal/fence/fence.ts";
-import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
+import { diskOf } from "./support/disk-of.ts";
 
 const HOME = "/home/someone";
 
@@ -24,27 +24,6 @@ function gitAt(git: string): string[] {
 		"refs/",
 		"worktrees/",
 	].map((name) => `${git}/${name}`);
-}
-
-/** A disk of `paths`, a folder where one ends in `/`. */
-function diskOf(paths: readonly string[]): Disk {
-	const kinds = new Map<string, "folder" | "file">();
-	for (const given of paths) {
-		const folder = given.endsWith("/");
-		const path = folder ? given.slice(0, -1) : given;
-		kinds.set(path, folder ? "folder" : "file");
-		for (let up = path; up.lastIndexOf("/") > 0; ) {
-			up = up.slice(0, up.lastIndexOf("/"));
-			kinds.set(up, "folder");
-		}
-	}
-	return {
-		kind: (path) => kinds.get(path),
-		entries: (folder) =>
-			[...kinds.keys()]
-				.filter((path) => path.slice(0, path.lastIndexOf("/")) === folder)
-				.map((path) => path.slice(folder.length + 1)),
-	};
 }
 
 describe("what pi's file tools are kept from in a repository the home folder holds", () => {
