@@ -469,9 +469,11 @@ fn strays(through: &Path) -> Vec<String> {
         return vec!["a file or a link in its place".to_owned()];
     }
     let (head, refs) = (through.join("HEAD"), through.join("refs"));
-    let laid = plain(&head).is_some_and(|is| is.is_file())
-        && fs::read_to_string(&head).is_ok_and(|says| says == HEAD)
-        && plain(&refs).is_some_and(|is| is.is_dir());
+    let file = plain(&head).is_some_and(|is| is.is_file());
+    // A `HEAD` that can't be read isn't the one the daemon laid: the folder
+    // then goes whole and is made again, as for one that says otherwise.
+    let says = file && fs::read_to_string(&head).is_ok_and(|says| says == HEAD);
+    let laid = says && plain(&refs).is_some_and(|is| is.is_dir());
     let mut strays: Vec<String> = names(through)
         .into_iter()
         .filter(|name| !laid || !["HEAD", "refs"].contains(&name.as_str()))
