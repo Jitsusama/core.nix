@@ -1418,6 +1418,28 @@ holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
 
+A session started anew in another seat (a park woken, a harness
+laid anew) runs in a new pi, in a pid namespace of its own, and
+the records of its trees still name the pi it ran in before, which
+it can't see ended. Asked by name, that row counted as another
+holder: on 16 December a release of a clean, pushed worktree gave
+up only the session's share, took its id off the record and said
+«Released» of a folder, a git entry and a row that all stood, 906
+MB of them; an hour on the session was refused that worktree as
+«another running session (pid 2)», pid 2 being its own pi. Such a
+row is now read as the session's own earlier pi, and no holder,
+where the tree's records name the asking conversation's own
+session and no other, the row names no conversation of a host, and
+its process is not seen running (`lib/core/work/holders.ts`). So
+the session releases its tree whole and takes it up again. A
+release that leaves a tree for other holders says how many and
+that nothing was removed, and a refusal says a holder counted in
+another pid namespace can't be seen from here, never that it
+runs. Left as they were: a record that names no session, as the
+ones those releases stripped, or another's beside the asker's
+still counts such a row, since nothing says whose it was, and so
+does every sweep, which asks nothing by name.
+
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,
 not locked and holding no submodules. So does one whose record names
