@@ -9,6 +9,7 @@
 
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
+use std::thread;
 use std::time::Duration;
 
 use ring::rand::{SecureRandom, SystemRandom};
@@ -29,6 +30,11 @@ use crate::television;
 /// How long each step with an Apple TV may take: one asleep wakes its
 /// network in a second or two, and every answer comes at once after.
 const ASKED: Duration = Duration::from_secs(5);
+
+/// How many times a power set asks whether the Apple TV stands as asked,
+/// and how far apart: one put to sleep says so in a second or two.
+const LOOKS: usize = 6;
+const APART: Duration = Duration::from_millis(500);
 
 /// The service a remote's session is with on the Apple TV.
 const SERVICE: &str = "com.apple.tvremoteservices";
@@ -266,6 +272,90 @@ pub fn act(
     )
 }
 
+/// Presses the key `code` and lets it go, as the remote's button is.
+fn pressed<S: Read + Write>(session: &mut Session<S>, code: i64) -> io::Result<()> {
+    for state in [1, 2] {
+        let button = Opack::map([("_hBtS", Opack::Int(state)), ("_hidC", Opack::Int(code))]);
+        session.ask("_hidC", button)?;
+    }
+    Ok(())
+}
+
+/// Whether an Apple TV's answer to `FetchAttentionState` says it sleeps:
+/// its `state` is 1 asleep, 2 its screensaver, 3 awake and 4 idle
+/// (pyatv's `SystemStatus`), and none where it says another or nothing.
+fn asleep_in(answer: &Opack) -> Option<bool> {
+    match answer.get("state").and_then(Opack::int)? {
+        1 => Some(true),
+        2..=4 => Some(false),
+        _ => None,
+    }
+}
+
+/// Whether the Apple TV says it's asleep where `asleep`, or awake where
+/// not, asked `LOOKS` times `apart` until it does. An Apple TV too old
+/// to answer says nothing of it, so isn't heard.
+fn stands<S: Read + Write>(
+    session: &mut Session<S>,
+    asleep: bool,
+    apart: Duration,
+) -> io::Result<bool> {
+    for look in 0..LOOKS {
+        if look > 0 {
+            thread::sleep(apart);
+        }
+        match session.ask("FetchAttentionState", Opack::map([])) {
+            Err(error) if session::refusal(&error).is_some() => return Ok(false),
+            answer => {
+                if asleep_in(&answer?) == Some(asleep) {
+                    return Ok(true);
+                }
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// `home devices NAME power on|standby` for an Apple TV: presses its wake
+/// or sleep key, then asks until it says it stands so. Either key leaves
+/// one already so as it is, so neither is asked first.
+pub fn power(
+    context: &Context,
+    network: &Network,
+    device: &Device,
+    to: &str,
+) -> Result<(), Failure> {
+    let (code, asleep, to) = match to.to_ascii_lowercase().as_str() {
+        "on" => (13, false, "on"),
+        "standby" => (12, true, "standby"),
+        _ => {
+            return Err(
+                Failure::new(Exit::Usage, format!("power is on or standby, not {to}")).try_this(
+                    format!("home devices {} power standby", homekit::word_for(device)),
+                ),
+            );
+        }
+    };
+    let mut session = session(network, device)?;
+    let heard = pressed(&mut session, code)
+        .and_then(|()| stands(&mut session, asleep, APART))
+        .map_err(|error| broke(device, &error))?;
+    let name = spaced(&device.name);
+    let line = match (heard, asleep) {
+        (true, true) => format!("{name} is asleep.\n"),
+        (true, false) => format!("{name} is awake.\n"),
+        (false, _) => format!("Pressed its key; {name} didn't say it's {to} within 3 s.\n"),
+    };
+    said(
+        context,
+        &json!({
+            "schema": "net.powered/1", "device": device.id, "power": to,
+            "sent": true, "heard": heard,
+        }),
+        &line,
+    )
+}
+
 /// `home devices NAME press KEY` for an Apple TV: the key pressed and
 /// let go, as its remote's button is.
 pub fn press(
@@ -286,13 +376,7 @@ pub fn press(
             homekit::word_for(device)
         ))
     })?;
-    let mut session = session(network, device)?;
-    for state in [1, 2] {
-        let button = Opack::map([("_hBtS", Opack::Int(state)), ("_hidC", Opack::Int(code))]);
-        session
-            .ask("_hidC", button)
-            .map_err(|error| broke(device, &error))?;
-    }
+    pressed(&mut session(network, device)?, code).map_err(|error| broke(device, &error))?;
     let key = word.to_ascii_lowercase();
     said(
         context,

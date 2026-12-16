@@ -221,7 +221,12 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         }
         ["devices" | "device", name, "power", to] => {
             let network = record()?;
-            television::power::power(context, &network, named(&network, name)?, to)
+            let device = named(&network, name)?;
+            if companion::is_apple_tv(device) {
+                companion::remote::power(context, &network, device, to)
+            } else {
+                television::power::power(context, &network, device, to)
+            }
         }
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;

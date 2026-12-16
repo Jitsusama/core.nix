@@ -112,6 +112,76 @@ fn a_session_begins_as_apples_remote_begins_one_past_an_older_refusal() {
 }
 
 #[test]
+fn an_apple_tv_says_it_sleeps_only_by_its_asleep_state() {
+    let state = |n| Opack::map([("state", Opack::Int(n))]);
+    let cases = [
+        (state(1), Some(true)),
+        (state(2), Some(false)),
+        (state(3), Some(false)),
+        (state(4), Some(false)),
+        (state(0), None),
+        (state(5), None),
+        (Opack::Null, None),
+    ];
+    for (answer, asleep) in cases {
+        assert_eq!(asleep_in(&answer), asleep, "{answer:?}");
+    }
+}
+
+// A power set presses its key down and up, then asks until the Apple TV
+// says it stands as asked: at its second look, at none of six, or never
+// where it's too old to answer, which isn't a failure.
+#[test]
+fn a_power_set_presses_its_key_then_asks_until_the_apple_tv_says_so() {
+    let state = |x, n| response(x, Opack::map([("state", Opack::Int(n))]));
+    let refused = Opack::map([
+        ("_t", Opack::Int(3)),
+        ("_x", Opack::Int(3)),
+        ("_em", text("No request handler")),
+    ]);
+    let pressed_then = |answers: Vec<Opack>| {
+        let mut told_it = vec![response(1, Opack::map([])), response(2, Opack::map([]))];
+        told_it.extend(answers);
+        told_it
+    };
+    let cases = [
+        (pressed_then(vec![state(3, 3), state(4, 1)]), true, 2),
+        (
+            pressed_then((3..9).map(|x| state(x, 3)).collect()),
+            false,
+            6,
+        ),
+        (pressed_then(vec![refused]), false, 1),
+    ];
+    for (told_it, heard, looks) in cases {
+        let mut session = session(told(&told_it));
+        let stood = pressed(&mut session, 12)
+            .and_then(|()| stands(&mut session, true, Duration::ZERO))
+            .expect("a power set's session");
+        assert_eq!(stood, heard, "heard after {looks} looks");
+        let asked = sent(&session);
+        let ids: Vec<Option<&str>> = asked
+            .iter()
+            .map(|m| m.get("_i").and_then(Opack::text))
+            .collect();
+        let mut want = vec![Some("_hidC"); 2];
+        want.extend(std::iter::repeat_n(Some("FetchAttentionState"), looks));
+        assert_eq!(ids, want, "its key, then {looks} looks");
+        let states: Vec<Option<i64>> = asked[..2]
+            .iter()
+            .map(|m| {
+                m.get("_c")
+                    .and_then(|c| c.get("_hBtS"))
+                    .and_then(Opack::int)
+            })
+            .collect();
+        assert_eq!(states, [Some(1), Some(2)], "its key down, then up");
+        let key = asked[0].get("_c").and_then(|c| c.get("_hidC"));
+        assert_eq!(key.and_then(Opack::int), Some(12), "the sleep key");
+    }
+}
+
+#[test]
 fn an_apple_tvs_apps_are_never_said_running_or_on_screen() {
     let device = crate::television::tests::device("Lounge", &["receiver"], &["10.0.0.33"]);
     let apps = [("com.netflix.Netflix".to_owned(), "Netflix".to_owned())];

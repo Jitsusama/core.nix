@@ -223,7 +223,7 @@ opens itself, which never took a proxy.
   role names a box that plays to a screen. The answer stays as
   `detail.airplay`, but for the keys it pairs with and the address it
   was asked from. What it's playing and its volume are said only to a
-  paired device, and pairing waits on Joel's yes, so none is asked.
+  paired device (HomeKit Accessories).
 - A Samsung TV: each device eero lists with Samsung as its maker and
   generic or media streamer as its kind, at the address eero gives, so
   a box eero places as a phone, tablet or computer isn't asked. A box
@@ -874,9 +874,10 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   accessory, by its hardware address. The code is never kept.
 - An Apple TV pairs the same way over Companion Link (`src/companion/`),
   its four-digit code shown once asked, kept under `net/apple-tv/`.
-  Paired, `press`, `apps` and `apps open` go over its sealed session
-  (`remote.rs`): no app is said running (null), and an open answers
-  `net.launched/1`, as asked, since it confirms nothing.
+  Paired, `press`, `apps`, `apps open` and `power` go over its sealed
+  session (`remote.rs`). No app is said running (null); an open answers
+  `net.launched/1`, confirming nothing; `power` presses its wake or
+  sleep key, heard once `FetchAttentionState` agrees.
 - A thermostat is the `/accessories` answer's Thermostat service (`4A`),
   every type read in HAP's short form (`thermostat.rs`); an accessory
   with a temperature or occupancy sensor and no thermostat is a room
