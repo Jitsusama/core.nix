@@ -17058,26 +17058,25 @@ impl<S: Store> Shared<S> {
     /// Asks `machine` to end the hold `held` for `by` through the link
     /// reaching it: its answer of an end, or why none came, by who
     /// said so ([`ended::Unended`]). An answer that is no end is that
-    /// machine's own word and is handed to nobody: until 8 December
-    /// 2026 a session at this node's socket was handed it whole. An
-    /// end that went to the link and was not answered may still end
-    /// there, so it is noted as one this node relayed
-    /// ([`ended::lost::Telling::relayed_end`]): until the same day it
-    /// was noted nowhere, and its starter was told of a loss where the
-    /// hold ended a moment later, as it was asked to.
+    /// machine's own word and is handed to nobody. An end that went
+    /// to the link and was not answered may still end there, so it is
+    /// noted with when it was asked
+    /// ([`ended::lost::Telling::asked_end`]), and its starter is told
+    /// of no loss where the hold ends a moment later, as it was asked.
     pub(in crate::node) async fn ask_end(
         &self,
         machine: &str,
         held: &str,
         by: hold::end::Asker,
     ) -> Result<Response, ended::Unended> {
+        let asked = jiff::Timestamp::now();
         match self.asks.end_told(machine, held, by).await {
             Ok(Ok(ended @ Response::Ended { .. })) => Ok(ended),
             Ok(Ok(_)) => Err(ended::Unended::NoEnd),
             Ok(Err(why)) => Err(ended::Unended::Refused(why)),
             Err(unsent) => {
                 if unsent.sent {
-                    self.lost.relayed_end(machine, held);
+                    self.lost.asked_end(machine, held, asked);
                 }
                 Err(ended::Unended::Unanswered(unsent))
             }
@@ -23377,8 +23376,8 @@ impl<S: Store> Shared<S> {
         // person's, and one parked before its program ran would otherwise
         // outlive every end but the person's here. Booked as the person's
         // whoever was judged to relay it, the node's own process too, so
-        // it counts toward no agent's limit and is never refused, as no
-        // start on this path ever was.
+        // it counts toward no agent's limit and the book refuses it
+        // nothing, as it refuses no start on this path.
         let booked = proven.then(|| {
             // No fence declared is kept, as for every relayed start,
             // since the machine that relayed it weighed it.
@@ -23391,7 +23390,7 @@ impl<S: Store> Shared<S> {
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
-        let started = match self.here(asked, fence, false, Some(relay)).await {
+        let started = match self.here_for(booked.as_ref(), asked, fence, relay).await {
             Ok(Response::Started(started)) => Ok(*started),
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),

@@ -939,6 +939,17 @@ QtObject {
         expect("so it waits among his looks, its session listed no second time as one asking",
             [LookWants.looks([roomAsk]).waiting.map(one => one.title),
                 LookWants.asking([roomAsk]).length], [["Test Row"], 0]);
+        // A choice that says what picking it bids keeps that on the look, so the
+        // launcher words it and his answer says it back; one that says none gains none.
+        const bidding = { change: "https://example.test/pull/7", mode: "post" };
+        const bidAsk = showing(itsOwn, { choices: [
+            Object.assign({ bid: bidding }, offered[0]), offered[1]] });
+        bidAsk.presence.wants.asked = roomAsk.presence.wants.asked;
+        const bidLed = LookWants.look(bidAsk) ?? { offers: [] };
+        expect("a look's choice carries what picking it bids, and one that bids nothing none",
+            [bidLed.offers.map(one => one.bid ?? null),
+                bidLed.offers.map(one => "bid" in one)],
+            [[bidding, null], [true, false]]);
         const pathed = raised("2026-11-08T13:20:00.000Z");
         pathed.presence.wants.asked = worded.presence.wants.asked;
         pathed.presence.wants.ask = { choices: offered };

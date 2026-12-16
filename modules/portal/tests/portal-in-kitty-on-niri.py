@@ -2439,7 +2439,9 @@ def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
 
     The node's command says such work needs a repository, so the portal asks again with
     none, no key pressed. One work has no machine to run on, and the line says the node's
-    why. The other is on its way until the stand-in node is told it starts, and the row
+    why. The other no cloud machine takes, said by the node's code, so the portal asks
+    once more for no cloud machine, no key pressed, and nothing else starts it here; it
+    is on its way until the stand-in node is told it starts, and the row
     under the line says so, counted on; started, its cell isn't here, and that row says
     so, counted on, once the note that it started is put away. At its bound the line says
     once that none came, and the cell that comes after is said by its address and never
@@ -2460,7 +2462,7 @@ def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
     press("-k", "Return")
     held(
         lambda: seconds(desk, ON_ITS_WAY) is not None,
-        "work that names no place hadn't been asked again with no repository and counted on",
+        "work no cloud machine takes hadn't been asked again with no repository and counted on",
     )
     glimpsed(desk, pictures, "30d2-sprouting-with-no-repository", ON_ITS_WAY)
     node_told(socket, STARTS)

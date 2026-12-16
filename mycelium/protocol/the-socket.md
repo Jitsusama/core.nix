@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -7267,6 +7267,25 @@ its surface, and a worker's sprout (The Worker Socket) names none. A
 node from before `surface` refuses a sprout that says it, as any
 field it doesn't know, naming the field, and begins nothing, so an
 asker that says it asks again without it.
+`asker` is the cell that asks it, by its address, where its asker
+says a cell asks and not the person, as a need no cell holds does
+for the cell it starts: its session is then told what a worker
+socket's lane is (The Worker Socket), `The cell ADDRESS sprouted
+this session from its words`, to be weighed as a peer's ask, and
+its seed names that cell as the one it came from where it names no
+`from`. This socket proves no asker, so the word is its asker's
+alone: the node keeps nothing of it, trusts nothing by it and
+counts the start as it does any other, and the word only lowers
+what the words may ask. It is 1 to 32 letters and digits and is
+never said back; one that isn't, one said beside `typed` or
+`behind`, and one whose `words` are a link alone are each refused
+by the code `not_a_cell` in one line that ends on a way, and
+nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
+refuses it itself from a worker's session. A node from before
+`asker` refuses a sprout that says it, as any field it doesn't
+know, naming the field, and begins nothing; its asker asks no
+start in its stead, since the same sprout without it tells its
+session the person asked.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
