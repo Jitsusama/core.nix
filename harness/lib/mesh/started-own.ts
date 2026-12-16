@@ -326,6 +326,28 @@ export async function cellStartedOwn(
 }
 
 /**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, and answer it only where the node names no person
+ * behind that start: no ask of theirs, and no word of the asking
+ * session that they were behind it. Nothing where the node gives no
+ * answer, the start is still going when its time is up, or it names no
+ * cell: such a start may be the person's, so nothing that they would
+ * notice is done on it.
+ */
+export async function cellAloneStarted(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (typeof kept === "string") return undefined;
+	const cell = cellStartedIn(kept.said);
+	if (cell === undefined || unattendedIn(kept.said)) return cell;
+	return personAskedIn(kept.said) || saidBehindIn(kept.said) ? undefined : cell;
+}
+
+/**
  * What the node at `socket` says of this process's start once its
  * line is kept, where the start has a person. One with none is
  * nobody's, whoever the node says asked it or stood behind it: the
