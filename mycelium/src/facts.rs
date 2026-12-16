@@ -2135,6 +2135,9 @@ mod tests {
     // built from, and since when.
     mod says_what_it_starts_under;
 
+    // What a machine refused sessions for running on a worker.
+    mod says_what_it_refused;
+
     // A word another node said, read whatever its shape.
     mod hears_a_word_of_any_shape;
 

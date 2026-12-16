@@ -15,8 +15,9 @@ const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
 
 /// The keys the one reader reads that [`KEYS`] leaves out, each with
 /// a word this build knows.
-const MORE: [(&str, &str); 3] = [
+const MORE: [(&str, &str); 4] = [
     ("booted", "{\"at\":\"2026-12-15T15:00:00Z\"}"),
+    ("unlike", "{\"day\":\"2026-12-16\",\"bar\":3}"),
     ("built_from", COMMIT),
     ("starts_under", COMMIT),
 ];
@@ -241,7 +242,7 @@ fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
         );
     }
     let keys = line.matches('`').count() / 2;
-    assert_eq!(keys, 20, "each key the one reader reads is named: {line}");
+    assert_eq!(keys, 21, "each key the one reader reads is named: {line}");
     assert!(line.len() < 480, "{} bytes: {line}", line.len());
 }
 
