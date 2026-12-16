@@ -485,17 +485,18 @@ the change at once and puts it back if refused; a key's asks `{ "ask":
 "home", "do": "press", "device", "key" }`. The daemon answers each on a
 thread of its own (`src/home/act.rs`), finding the device in the house
 it serves now: a thermostat set through its pairing as `home devices
-NAME heat 21` does, and a TV's act run as that very line, `home devices
-ID press KEY` or `power on`, through Home's own commands with no
-terminal, so the row does what the command does. One device's acts are
-made one at a time, each on the house as the act before it left it, and
-another device's don't wait on them. A TV's power set takes the step
+NAME heat 21` does, and a TV's key or app act run as that very line,
+`home devices ID press KEY` or `apps open APP`, through Home's own
+commands with no terminal, so the row does what the command does. One
+device's acts are made one at a time, each starting from the house as
+the act before it left it, and another device's don't wait on them. A TV's power set takes the step
 `home devices ID power` takes, which asks the TV now and presses its
 power key only while it says it's on, since the key turns it either way,
 then reads it until it stops saying so, under a turn per TV; what the
 record says decides nothing. The daemon keeps what the step came to
 itself, since the kit's ending holds no answer a command writes, and
-journals its line, so a standby that pressed nothing is told as one. A
+journals its line, `net: home: ID: LINE`, so a standby that pressed
+nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
 hear it at keeps all the round said, its power too, and one that answered nothing is
@@ -571,9 +572,10 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal, as is a failed act's
-whole text, its try line with it, each line opening `net: home:`. A key goes to the TV's first IPv4
-address in the record. They answer `net.pressed/1` (`device`, `key`,
+in the daemon's journal rather than at a terminal, though not marked as
+Home's: only a failed act's whole text is, its try line with it, in one
+write, each line opening `net: home: ID:` with the device's id. A key
+goes to the TV's first IPv4 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
 `apps.txt` net didn't learn either way of), `net.opened/1` and
