@@ -1031,7 +1031,12 @@ while it waits its turn leaves without running.
   two readings. And a hypha a cell asked for is held as theirs
   where a line of their own stands in the log of the session
   that closes it, so work they took up after it was made is not
-  closed without them. Where a
+  closed without them. The logs of the hypha's other sessions
+  are read for one too (`sessions/wrote-in-another.ts`): each
+  its record lists and each another machine keeps beside its
+  README. One whose log this machine can't read holds the hypha
+  as well, since it may hold a line of theirs. A log is read
+  whole once a process, and again only once it has grown. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged

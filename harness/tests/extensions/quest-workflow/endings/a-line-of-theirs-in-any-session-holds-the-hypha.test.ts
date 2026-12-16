@@ -24,7 +24,11 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { sessionsDir } from "../../../../lib/internal/paths.ts";
-import { sessionFileName } from "../../../../lib/internal/session/rollover.ts";
+import { SPOKE_CARRY } from "../../../../lib/internal/session/person-behind.ts";
+import {
+	ROLLOVER_RECORD,
+	sessionFileName,
+} from "../../../../lib/internal/session/rollover.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { refused, succeeded } from "../_helpers.ts";
@@ -167,6 +171,30 @@ describe("a cell's hypha the person wrote in another session of", () => {
 		const { row, readme, retire } = await aCellsHypha();
 		alsoOnFromAfar(readme);
 		logged([THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	// A session that rolled over is the same session under a new log,
+	// which holds none of their words and says the log it left did.
+	it("is held where the other session's log rolled from one they wrote in", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		appendFileSync(
+			logged([HARNESS_SAID]),
+			`${JSON.stringify({
+				type: "custom",
+				customType: ROLLOVER_RECORD,
+				data: {
+					parentSession: "before.jsonl",
+					parentLeaf: "m9",
+					carried: { [SPOKE_CARRY]: true },
+				},
+			})}\n`,
+		);
 
 		const held = await retire();
 
