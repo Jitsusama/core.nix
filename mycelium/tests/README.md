@@ -770,6 +770,9 @@ reader.
   what answers in a folder its login's alone; and `attach --through
   ROOM CELL` reaching the room by the way its node says, SSH or a
   provider's program, and asking it for that hold
+- `terminal/`: one run of a command at a terminal of its own, how it
+  ended and all it showed there, that `helped.rs`, `refused.rs` and
+  `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
