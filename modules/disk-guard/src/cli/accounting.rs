@@ -177,33 +177,23 @@ pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
     }
 }
 
+/// Why a count is root's alone to ask: on Linux a disk's trees are
+/// root's to read, and on a Mac what is counted is kept where only the
+/// machine's guard writes.
+#[cfg(target_os = "linux")]
+const ROOTS: &str = "only root can read a disk's trees to count them";
+#[cfg(target_os = "macos")]
+const ROOTS: &str = "only root keeps a count where the machine's guard keeps its own";
+
 /// Counts the classes of the disk `path` is on, as the machine's guard
 /// does by night, and keeps what it found where that guard does.
-#[cfg(target_os = "linux")]
 pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     // SAFETY: geteuid only reads the process's own credentials.
     if unsafe { libc::geteuid() } != 0 {
-        return Err(Failure::new(
-            Exit::Refused,
-            "only root can read a disk's trees to count them",
-        )
-        .try_this("sudo disk-guard account --count"));
+        return Err(Failure::new(Exit::Refused, ROOTS).try_this("sudo disk-guard account --count"));
     }
     let config = super::read_config(&env.system_config)?;
-    // A machine that swaps to no file has none to place.
-    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
-    let swaps: Vec<_> = crate::accounting::swap_files(&listed)
-        .into_iter()
-        .map(|swap| swap.path)
-        .collect();
-    let classes = &config.account.classes;
-    // As root named it, whatever links lie on the way: the count itself
-    // takes no path that passes through one, since by night whoever
-    // owns a folder on the way to a root could aim it anywhere.
-    let real = std::fs::canonicalize(path);
-    let counted = real.and_then(|path| {
-        crate::counting::disk(&path, classes, &swaps, &env.system_state, &|| false)
-    });
+    let counted = counted(env, &config.account.classes, path);
     let counted = counted.map_err(|error| uncounted(&error, path))?;
     match counted {
         Some(counted) => crate::accounting::keep(&env.system_state, counted).map_err(failed),
@@ -211,13 +201,35 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     }
 }
 
-/// Anywhere else no disk keeps trees a count could read.
-#[cfg(not(target_os = "linux"))]
-pub(super) fn count(_env: &Env, _path: &Path) -> Result<(), Failure> {
-    Err(Failure::new(
-        Exit::Unavailable,
-        "only a Btrfs disk is counted, and only Linux has one",
-    ))
+/// A Btrfs disk counted by its trees.
+#[cfg(target_os = "linux")]
+fn counted(
+    env: &Env,
+    classes: &std::collections::BTreeMap<String, crate::config::Class>,
+    path: &Path,
+) -> std::io::Result<Option<crate::accounting::Counted>> {
+    // A machine that swaps to no file has none to place.
+    let listed = std::fs::read_to_string(env.processes.join("swaps")).unwrap_or_default();
+    let swaps: Vec<_> = crate::accounting::swap_files(&listed)
+        .into_iter()
+        .map(|swap| swap.path)
+        .collect();
+    // As root named it, whatever links lie on the way: the count itself
+    // takes no path that passes through one, since by night whoever
+    // owns a folder on the way to a root could aim it anywhere.
+    let real = std::fs::canonicalize(path)?;
+    crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false)
+}
+
+/// Anywhere else no disk keeps trees a count could read, so each
+/// class's roots are walked.
+#[cfg(target_os = "macos")]
+fn counted(
+    _env: &Env,
+    classes: &std::collections::BTreeMap<String, crate::config::Class>,
+    path: &Path,
+) -> std::io::Result<Option<crate::accounting::Counted>> {
+    crate::walked::disk(path, classes, "the machine's guard", &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and

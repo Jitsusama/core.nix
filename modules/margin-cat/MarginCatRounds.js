@@ -56,8 +56,8 @@ function slides(to, drawings, beat) {
 }
 
 // It brings `more` letters out of the bag to lie under the pile's outer
-// edge, or at her side where none lies: out from under the lip under its
-// lowered head, one behind another as they'll lie, no further than the
+// edge, or at her side where none lies: tugged out from under the lip
+// (Mail.tugs), one behind another as they'll lie, no further than the
 // last is clear of the lip, where its jaws would only set them down
 // again; then it sinks back off them into its crouch and shoves them
 // home together, its nose on the last, until a sliver of each shows
@@ -65,17 +65,18 @@ function slides(to, drawings, beat) {
 // other ones"). None goes further by itself than out from under the lip
 // (Joel, 2026-12-16: "natural flow of what it does").
 function brings(to, more) {
-    Mail.bows(to, "fetches", "unpacks");
     const lain = to.now.lie;
     const home = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
     const stops = Letters.MEETS - (more - 1) * Letters.FAN;
     const fanned = first => Array.from({ length: more }, (_, under) => first + under * Letters.FAN)
         .filter(out => out < Letters.UNDER);
+    const piles = [];
     for (let out = Letters.UNDER; out > stops;) {
         out = Math.max(stops, out - Mail.PUSH);
-        Mail.show(to, Mail.HELD.slides, "unpacks",
-            { lie: lain.concat(fanned(out)), shut: out > stops ? Letters.LIP : null });
+        piles.push(lain.concat(fanned(out)));
     }
+    Mail.tugs(to, piles, "unpacks");
+    Mail.show(to, Mail.HELD.slides, "unpacks", { shut: null });
     Mail.crouches(to, "crouches", Mail.REACHES - Mail.PUSH - Mail.JAWS);
     Mail.pushes(to, Mail.shoved(stops - home), lain.length);
 }
