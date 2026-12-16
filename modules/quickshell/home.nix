@@ -84,6 +84,8 @@ let
   # the puppy's pack, is canvas: the theme's muted colour (`c`), a tone
   # lighter on a light theme, and that a tone darker for its flap (`k`),
   # so it stands off its coat and off a letter's cream on either theme.
+  # The letters in its mouth are in a letter's own shades, a made
+  # thing's: its light (`p`), its shade (`f`) and its face (`e`).
   mix = import ../theme/mix.nix { inherit lib; };
   tones =
     let
@@ -100,6 +102,7 @@ let
       };
       outline = mix 0.38 colours.voice darkest;
       canvas = if dark then colours.muted else mix 0.8 colours.muted lightest;
+      paper = shades colours.text;
     in
     {
       alive = shades colours.voice // {
@@ -107,6 +110,9 @@ let
         "o" = darkest;
         "c" = canvas;
         "k" = mix 0.68 canvas darkest;
+        "p" = paper."'";
+        "f" = paper."=";
+        "e" = paper."+";
       };
       # The made things beside them (modules/theme/things.nix), for
       # Theme.made: the same shades mixed from the text's colour, so a
