@@ -40,24 +40,36 @@
  * then: a digest taken anew takes in every entry there is, and each
  * text is read by its own counts. An entry allows one text: a file
  * changed again before it lands goes round again. A file keeps two
- * entries at most: the one it has, and beside it the one it is to
- * have or, until then, the one it had, so one step back is one
- * change, and no older text comes back unasked. The older gives way
- * in the change that adds the next.
+ * entries at most, and two only while a change of it waits: the one
+ * it has and the one it is to have. The change that changes the file
+ * takes the older out. Nothing here makes it, since this copy can't
+ * tell an entry that waits from one left behind, so whoever reads
+ * that change holds it to that: while the older stays, its text is
+ * one change away, and with it every test named since its digest was
+ * taken, which its counts leave free.
  *
  * What the lists cost: a list's last line is the one free place, so
  * two changes that each name a test there don't merge, and the second
  * to land takes main in first. And a list's opening and closing lines
  * are this rule's own, so one of them changes in three: a change that
  * takes the list out of GROWS and holds the file whole, the change of
- * the line, and one that names the list again.
+ * the line, and one that names the list again. For the process
+ * lane's list the first does more: `unnamed` and `unplain` read that
+ * list by PROCESS whatever GROWS holds, so it also has them read the
+ * list by the new line as by the old, and has the cases here count
+ * one list fewer.
  *
  * What this doesn't hold, each a reader's to weigh:
  * - a test named in PROCESS_TESTS anew, which leaves the unit lane for
- *   the process lane, and one named since the digest was taken and
- *   then taken out, which goes back to the unit lane, where a suite
- *   that asks for a host skips, since only `pnpm test:host` gives it
- *   one;
+ *   the process lane, and one named since the older digest HELD
+ *   keeps was taken and then taken out, which goes back to the unit
+ *   lane, where a suite that asks for a host skips, since only `pnpm
+ *   test:host` gives it one;
+ * - what a lane ran at a head cut before a held file changed: the
+ *   gates run the lanes at the head's own commit, by the text it left
+ *   main with, and this reads what the merge makes, so what lands is
+ *   main's text and what ran was the older, until the head is made
+ *   again on main;
  * - a test's file emptied of its cases, and one made a link: the gate
  *   writes a link out as a file holding its target, so main's copy
  *   reads it as a file, and only a head's own run of this refuses it;
@@ -128,8 +140,8 @@ type Held = [is: string, ...holds: number[]];
 
 /**
  * Each file that decides what a lane runs, beside every text of it
- * this rule allows: the one it has, and beside it either the one it
- * had before or the one it is about to have.
+ * this rule allows: the one it has and, while a change of it waits,
+ * the one it is about to have.
  */
 const HELD: Record<string, Held[]> = {
 	[CONFIG]: [["805826811bd453c1ff1e3199e22ebd42", 5, 131]],
@@ -168,6 +180,14 @@ const GROWS: Grows[] = [
 	},
 	PROCESS,
 ];
+
+/**
+ * What more the first change does where the list whose opening or
+ * closing line must change is the process lane's, which `unnamed`
+ * and `unplain` read whatever GROWS holds.
+ */
+const TAUGHT =
+	" and that has this rule read the list by the new line as by the old";
 
 /** The folder whose every suite starts a whole host. */
 const SUITES = "tests/host/end-to-end";
@@ -282,7 +302,7 @@ function moved(
 			`${file} doesn't open \`${lost.opens}\` once and close it, ` +
 				"so this rule can't tell that list's entries from its other lines. " +
 				"Where one of those two lines must change, first land a change " +
-				"that takes the list out of GROWS",
+				`that takes the list out of GROWS${lost === PROCESS ? TAUGHT : ""}`,
 		];
 	const has = lists.map((list) => list?.length ?? 0);
 	const fits = allowed.some(
@@ -302,7 +322,8 @@ function moved(
 		`${file} is not as this rule holds it: every line of it counts${free}. ` +
 			`Put it back as main has it; where it must change, ${TWICE}, ` +
 			`by putting ${now} in HELD beside the entry ${file} has now, ` +
-			"in place of any other there",
+			"in place of any other there, once the change that other waits " +
+			"for has landed or been given up",
 	];
 }
 
@@ -447,8 +468,7 @@ describe("the checks stay whole", () => {
 			expect(
 				allowed.length,
 				`HELD keeps more than two entries of ${file}: keep the one it has ` +
-					"now and one more, the one it is about to have or else the one " +
-					"it had before",
+					"now and, while a change of it waits, the one it is about to have",
 			).toBeLessThanOrEqual(2);
 		},
 	);
@@ -546,7 +566,8 @@ describe("the checks stay whole", () => {
 			`${CONFIG} doesn't open \`${PROCESS.opens}\` once and close it, ` +
 			"so this rule can't tell that list's entries from its other lines. " +
 			"Where one of those two lines must change, first land a change " +
-			"that takes the list out of GROWS";
+			"that takes the list out of GROWS and that has this rule read the " +
+			"list by the new line as by the old";
 
 		expect(
 			finds(changed('two.test.ts",\n];', 'two.test.ts",\n].slice(0, 1);')),
@@ -565,6 +586,17 @@ describe("the checks stay whole", () => {
 		);
 		expect(moved(CONFIG, text, both, GROWS)).toEqual([]);
 		expect(moved(CONFIG, SMALL, both, GROWS)).toEqual([]);
+	});
+
+	// What the header says of an older entry left in HELD: its counts
+	// read the file, so a test the newer digest took in is free to go.
+	it("lets a test named since the older entry leave while that entry stays", () => {
+		const retaken: Held = [digest(GROWN), 1, 3];
+		const left = [...SMALL_HELD, retaken];
+
+		expect(moved(CONFIG, GROWN, left, GROWS)).toEqual([]);
+		expect(moved(CONFIG, SMALL, left, GROWS)).toEqual([]);
+		expect(moved(CONFIG, SMALL, [retaken], GROWS)).toHaveLength(1);
 	});
 
 	// The file as it stands is read by the counts of the entry it had,

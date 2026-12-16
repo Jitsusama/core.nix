@@ -278,15 +278,23 @@ list, or one more file at the end of those whose change reruns every
 test, which change no digest. By a change to those scripts or those
 three files it can't have a name run something else, take a test the
 list held out of the process lane, or have a failed case asked again;
-nor can it add a config vitest would find by itself. A held file
+nor can it add a config vitest would find by itself. Held is what
+the older entry the rule keeps of a file holds: the change that
+changes a file takes the entry before out of the rule, and until it
+has, that entry's text and every test named since are one change
+away, which is its reader's to refuse. A held file
 changes in two changes: the first puts its new entry in the rule,
 which the refusal names whole (the digest and, for
 `vitest.config.ts`, how many entries each of the two lists then has),
 and says what the file is to become, and the second changes the file,
 a comment in it too. The line that opens or closes one of the two
-lists takes three, the list leaving the rule and coming back. Its
+lists takes three, the list leaving the rule and coming back, and for
+the process lane's list the first of them also has the rule read the
+list by the new line as by the old. Its
 header says what it leaves free: a test newly named for the process
-lane, or named since the digest was taken and taken out again; a
+lane, or named since the digest was taken and taken out again; what
+a lane ran at a head cut before a held file changed, until that head
+is made again on main; a
 test's file emptied of its cases, or made a link, which the gate
 writes out as a file; a retry or a skip a
 test or a setup file asks for itself, and the setup files whole; a

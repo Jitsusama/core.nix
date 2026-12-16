@@ -591,6 +591,8 @@ fi
 # the checkout's packages, and import nothing but vitest and node's own.
 # Each walks the whole tree, which takes past vitest's 5 seconds on a busy
 # machine, so a test may take five minutes before it counts as failed.
+# What a rule makes to try a helper of its own in goes in this run's
+# scratch too, not under a TMPDIR other sessions can write.
 ln -s "$PWD/node_modules" "$whole/node_modules"
 config="$scratch/counts.config.mjs"
 {
@@ -599,7 +601,7 @@ config="$scratch/counts.config.mjs"
   echo "], testTimeout: 300000 } };"
 } > "$config"
 set +e
-said=$(clean "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
+said=$(clean TMPDIR="$scratch" "$vitest" run --config "$config" --root "$whole" --color=false 2>&1)
 counted=$?
 set -e
 if [[ $counted != 0 ]]; then

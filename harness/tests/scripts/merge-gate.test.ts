@@ -1435,6 +1435,42 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		}
 	});
 
+	// A rule that makes a folder to try a helper of its own in makes it
+	// where os.tmpdir() says, which is the gate's to say.
+	it("has main's rules make what they make in its room, never under TMPDIR", async () => {
+		const checkout = await harness();
+		const rule = `${CODE_RULES}/linters-stay-on.test.ts`;
+		writeFileSync(
+			join(checkout, rule),
+			[
+				'import { tmpdir } from "node:os";',
+				'import { it } from "vitest";',
+				'it("says where it would make a folder", () => {',
+				'\tthrow new Error("a rule makes its folder under " + tmpdir());',
+				"});",
+				"",
+			].join("\n"),
+		);
+		await git(checkout, "commit", "-q", "-m", "a rule that says", rule);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		const sha = await change(checkout, {
+			"lib/tidy.ts": "export const tidy = 1;\n",
+		});
+		const temp = folder(made, "tmp");
+		const state = stateHome();
+
+		const answered = await gate(checkout, sha, {
+			TMPDIR: temp,
+			XDG_STATE_HOME: state,
+		});
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(
+			`a rule makes its folder under ${roomOf(state)}`,
+		);
+		expect(answered.said).not.toContain(`its folder under ${temp}`);
+	});
+
 	it("leaves no copy in its room after a run, passed or refused", async () => {
 		const checkout = await harness();
 		const state = stateHome();
