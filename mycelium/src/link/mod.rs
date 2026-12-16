@@ -4317,19 +4317,18 @@ impl<S: Store> End<S> {
         // Its own, as a reading is awaited below with this end lent out.
         let other = &self.other.clone();
         match frame {
-            // A sibling room's start of a carried session's arrival is
+            // A sibling's start of a carried session's arrival is
             // judged as it's answered ([`Self::answer_arrival`]), by
-            // the word of the end that made this machine. And the
-            // arrival of a carry this end itself asked the room to
-            // make back here for the person is handed to this
-            // machine's node ([`Self::answer_back`]).
-            Frame::Start { start, .. } if self.asks_an_arrival(start) || self.carried_back(start) => None,
-            // The one start a worker may ask, a gate, is judged as it's
-            // answered ([`Self::answer_gate`]). Only a worker's goes to
-            // the gate: one from an end yet to say what it declares
-            // would be answered as a peer's whole start.
-            // And the other start a sibling room may ask: a whole
-            // start, of an end that answers no gates
+            // the word of the end that made this machine. The arrival
+            // of a carry this end asked back ([`Self::answer_back`])
+            // and a lane a worker this node dialled sprouts here
+            // ([`Self::answer_sprouted`]) go to this machine's node.
+            Frame::Start { start, .. } if self.lets_a_workers(start) => None,
+            // A worker's gate is judged as it's answered
+            // ([`Self::answer_gate`]). Only a worker's goes to the
+            // gate: one from an end yet to say what it declares would
+            // be answered as a peer's whole start. And a sibling may
+            // ask a whole start of an end that answers no gates
             // ([`Self::starts_for_a_sibling`]).
             Frame::Start { .. } if self.gated_or_beside() => None,
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
@@ -24059,7 +24058,7 @@ mod tests {
         assert_eq!(
             answers,
             BTreeMap::from([
-                (1, Err("skiff starts nothing for a worker".to_owned())),
+                (1, Err(makers::ONLY_A_SPROUT.to_owned())),
                 (2, Err("skiff takes no steers from a worker".to_owned())),
                 (3, Err("skiff updates nothing for a worker".to_owned())),
                 (5, Err("skiff carries nothing for a worker".to_owned())),
@@ -32018,7 +32017,7 @@ mod tests {
         );
         assert_eq!(
             starts_of_tern(None, vec![given()]).await,
-            vec![Err("skiff starts nothing for a worker".to_owned())],
+            vec![Err(makers::ONLY_A_SPROUT.to_owned())],
             "as is every worker where skiff answers none"
         );
         let pi: Start =
@@ -32065,7 +32064,7 @@ mod tests {
         );
         assert_eq!(
             starts_of_tern(None, vec![home()]).await,
-            vec![Err("skiff starts nothing for a worker".to_owned())],
+            vec![Err(makers::ONLY_A_SPROUT.to_owned())],
             "and every worker where skiff answers none"
         );
     }
@@ -43297,7 +43296,7 @@ mod tests {
         let (reply, relayed) = a_start_asked_of_a_machine(proven(), borrowed, (true, false)).await;
         assert_eq!(
             reply,
-            Err("skiff starts nothing for a worker".to_owned()),
+            Err(makers::ONLY_A_SPROUT.to_owned()),
             "a worker by its way in starts nothing, whatever proved it"
         );
         assert!(relayed.is_none(), "and its node is asked nothing");
@@ -47975,7 +47974,7 @@ mod tests {
             let (reply, handed) = start_asked_back(back, start).await;
             assert_eq!(
                 reply,
-                Err("skiff starts nothing for a worker".to_owned()),
+                Err(makers::ONLY_A_SPROUT.to_owned()),
                 "{what} is refused as every start of a worker's"
             );
             assert!(
@@ -48189,7 +48188,7 @@ mod tests {
         let (replies, handed) = starts_asked_back(again, starts).await;
         let started =
             |reply: &Reply| matches!(reply, Ok(Response::Started(one)) if one.held == "arrived");
-        let refused = Err("skiff starts nothing for a worker".to_owned());
+        let refused = Err(makers::ONLY_A_SPROUT.to_owned());
         assert!(
             started(&replies[0]),
             "a session the carry listed arrives over the link made again: {:?}",
@@ -48376,7 +48375,7 @@ mod tests {
             let (reply, handed) = start_asked_back(back, start).await;
             assert_eq!(
                 reply,
-                Err("skiff starts nothing for a worker".to_owned()),
+                Err(makers::ONLY_A_SPROUT.to_owned()),
                 "{what} is refused as every start of a worker's"
             );
             assert!(
@@ -48425,7 +48424,7 @@ mod tests {
         let reply = started_for(&mut link.lines, &[10]).await.remove(&10);
         assert_eq!(
             reply,
-            Some(Err("skiff starts nothing for a worker".to_owned())),
+            Some(Err(makers::ONLY_A_SPROUT.to_owned())),
             "under another name it is refused, as the ask in hand holds it"
         );
     }
@@ -48548,7 +48547,7 @@ mod tests {
     // machine's start.
     #[tokio::test]
     async fn a_machine_asks_a_start_back_under_no_name_but_its_own() {
-        let refused = "skiff starts nothing for a worker";
+        let refused = makers::ONLY_A_SPROUT;
         for name in [
             None,
             Some("kestrel-0123456789abcdef"),
@@ -48579,7 +48578,7 @@ mod tests {
     // came by, which the node joins to the first.
     #[tokio::test]
     async fn a_carry_asked_back_lets_only_the_sessions_it_listed_each_under_one_name() {
-        let refused = "skiff starts nothing for a worker";
+        let refused = makers::ONLY_A_SPROUT;
         let another = Back {
             lists: &["01b3", CARRIED],
             ..Back::ASKED
@@ -49891,10 +49890,7 @@ mod tests {
         let told = [("kestrel", told_to_skiff(mins(5)))];
         let asked = vec![arrival("tern", "skiff", "s1")];
         let (answers, handed) = arrivals_asked_of_skiff(&told, (true, true), asked).await;
-        assert_eq!(
-            answers,
-            vec![Err("skiff starts nothing for a worker".to_owned())]
-        );
+        assert_eq!(answers, vec![Err(makers::ONLY_A_SPROUT.to_owned())]);
         assert!(handed.is_empty(), "and nothing is started: {handed:?}");
     }
 
