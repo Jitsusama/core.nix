@@ -424,25 +424,28 @@ pub fn sprouts_for_the_shell(
             Some(answer)
         }),
     );
-    // Told asks the shell's systemd who the shell is, as a sprout does.
-    // An answer waits on the node up to acts.rs's PATIENCE, so queued
-    // behind the shell's other acts it could come back after the Talk lets
-    // a second go (TalkAnswers.js's SENT_STANDS_MS). A search of the
-    // mycelium's places makes a realm to find in (asks.rs), and would
-    // hold the next letter's search and a star behind it.
-    shared.slow(&[
-        "answer",
-        "feedback",
-        "search",
-        named::ASK,
-        sprout::ASK,
-        void::ASK,
-        places::ASK,
-        offers::ASK,
-        starts::TOLD,
-        starts_stopped::ASK,
-    ]);
+    shared.slow(&SLOW);
 }
+
+/// The asks done off the shell's other acts, each on a thread of its
+/// own. Told asks the shell's systemd who the shell is, as a sprout
+/// does. An answer waits on the node up to acts.rs's PATIENCE, so queued
+/// behind the shell's other acts it could come back after the Talk lets
+/// a second go (TalkAnswers.js's `SENT_STANDS_MS`). A search of the
+/// mycelium's places makes a realm to find in (asks.rs), and would
+/// hold the next letter's search and a star behind it.
+const SLOW: [&str; 10] = [
+    "answer",
+    "feedback",
+    "search",
+    named::ASK,
+    sprout::ASK,
+    void::ASK,
+    places::ASK,
+    offers::ASK,
+    starts::TOLD,
+    starts_stopped::ASK,
+];
 
 #[cfg(test)]
 mod tests {
