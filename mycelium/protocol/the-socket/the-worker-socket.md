@@ -83,11 +83,7 @@ at the most and through no link, and left there, and each before the
 record is, since a holder writes the command it chose into its record
 before it takes a naming away (see A Held Session): so a look that
 falls as a holder starts its program again finds what it starts with
-in the one or, that gone, in the other. Until 13 December 2026 only
-the kept
-command was read, so a session that named itself to begin again in
-a sprout's hold, whose command names none, was said as ended to
-every machine until it presented again. A holder that starts its
+in the one or, that gone, in the other. A holder that starts its
 program again starts it as
 that session, so the presence stands as it was last said, this
 machine's link says the session as living through the start, and
@@ -551,8 +547,8 @@ asker to the hold's own pi, so a named `sh -c`, an `env` before it,
 pi by a path, a prompt, `-e` and `-a`
 are each refused, whatever the hold's record says it runs: a
 sprout's or a harness's spawn opens with `sh` or `env`. A record's
-whole path is taken from 13 December 2026 for what pi does with one
-today, and by no promise of the node's: pi 1.5.2, given the id of a
+whole path is taken for what pi does with one today, and by no
+promise of the node's: pi 1.5.2, given the id of a
 session whose record lies under another folder than the one it
 begins in, asks at its terminal whether to fork it there, which a
 hold nobody is at never answers, and given a path it asks nothing
@@ -641,7 +637,7 @@ the harness names where it writes the file itself: an `act` of
 session presents in that hold, or it lists no such address, a file
 left there is taken away. One that can't be written or taken
 away is said in the node's log and refuses nothing. A node from
-before this word (14 December 2026) writes none: a steer a link
+before this word writes none: a steer a link
 carries to a session parked on its machine wakes nothing and is
 read at the session's next start.
 `{"StoodOwn": {}}` marks the hold its asker runs in as one whose run
@@ -741,11 +737,8 @@ session its file's name ends in after its last `_`, as pi writes
 `<when>_<id>.jsonl`, or that whole name where it holds no `_`, and
 the command a hold keeps is read so too: the hold's own session
 named by its id or by its record's path is one session, whichever
-the hold began by. Until 13 December 2026 a hold begun by a path
-had no session of its own to a naming by id. It is what a
-worker machine's session names as its harness starts it again, and
-until 9 December 2026 it marked the hold as any naming did, so every
-session started again so was told of no asker for good. A hold's own
+the hold began by. It is what a worker machine's session names as
+its harness starts it again. A hold's own
 session is the one the command its holder keeps names, after
 `--session` or `--session-id` or as the session a carry's arrival
 brings, whether the node seated it yet or not: that command is its
@@ -820,7 +813,7 @@ then ends, or be asked on the one that holds a presence, which goes
 on after. It writes nothing and the node's log says nothing of it:
 no command asks it yet. A node from before this answers it `{"Err":
 "not an ask of the worker socket: ..."}`.
-`{"StartedOwn": {"conversation": "<id>"}}`, from 15 December 2026,
+`{"StartedOwn": {"conversation": "<id>"}}`
 asks who is joined to a conversation a pi host holds, by that
 conversation's id, and only its host is answered. No node hears a
 hosted conversation begin, since its host begins it at the host's
@@ -1660,8 +1653,9 @@ machine has no link with is counted by what the worker machine heard;
 home counts a worker machine's own cells by the messages home holds; and
 a session on a quest kept home holds its subject at home and is no
 holder on a worker machine. A node from before this refuses the three
-kinds as unknown there, and one from before 16 December 2026 the two of
-the person's say, which a reader takes as no bidding and no arrangement:
+kinds as unknown there, and one from before the two of the person's
+say were read there refuses those two, which a reader takes as no
+bidding and no arrangement:
 the review is held for the person. Each of those two is read as the
 node's own socket lists it ([Biddings](biddings.md#biddings),
 [Arrangements](arrangements.md#arrangements)), and none is bid or arranged
@@ -1767,10 +1761,9 @@ command that asks no worker socket asks what stands there still.
 
 Where nothing stands there, none was named with `--socket`, and the
 worker socket told is another account's, the asker has no node of its
-own to ask, whichever realm it asks of. From 13 December 2026 what
-that worker socket doesn't take is refused there before anything is
-asked, ending 77, where it failed on no node answering at a path the
-asker never had. An act a node alone does is refused saying whose the
+own to ask, whichever realm it asks of. What that worker socket
+doesn't take is refused there before anything is asked, ending 77.
+An act a node alone does is refused saying whose the
 node is, that no call of a session's on the machine does it, and who
 can ask it; a share, a carry or a run in a shape the worker socket
 doesn't take is refused naming the one call it takes; and `mycelium
@@ -1885,7 +1878,7 @@ harness nests it so, it is the same finding. A node built before
 these endings says none of them: its refusal ends at why. One built
 with the first two alone ends the refusal of one that nests too deep
 as it ends that of one past its bytes. One built with the third as
-it first stood, on 12 December 2026, ends that refusal by saying
+it first stood ends that refusal by saying
 flat that how deep an `omni` nests is its harness's making, with
 nothing for the session to do, which a node can't know. One said
 as `null` is none, kept by neither its node nor the
@@ -2174,11 +2167,8 @@ beside this one. It says too the `fence` this node declared for the
 lane's start, `strict` or `fence`, which the machine that begins the
 lane runs it in or refuses, so its asker knows what the lane can't
 reach that its own hold can; a node from before this leaves the word
-out. Until 11 December 2026 it was answered as it began,
-before any session of it was present, so its answer said no address and
-its asker had to find whom it began by that hold among the sessions
-listed. Where no session of it is present by then the lane is
-answered as it was until then, no address said: it is never refused
+out. Where no session of it is present by then the lane is
+answered with no address said: it is never refused
 for it and nothing is ended, since one slow to say itself may live,
 and the node's log says `<address> sprouted <hold> here, and no
 session of it was present within 100 seconds of its ask, so it is
@@ -2422,9 +2412,7 @@ lend's start (A Worker's Gate) is let by under the one hold this
 node knows before it asks, `gate-` or `lend-` and the first twelve
 digits it asked, and under no other that is no id. A lend a session
 asks through its worker socket is counted in no book of starts and
-is answered as its lender said. From 8 December
-2026 until this was so a cell's sprout alone was refused it, after
-its name was held to it and the book kept it. A hold that is an
+is answered as its lender said. A hold that is an
 id is refused the same way, and kept the same way, where another
 machine answers it and a session is held under it on this one: a
 holder makes each hold's id itself, so no honest machine answers
@@ -2504,9 +2492,8 @@ says of itself and the hold is the kernel's word. A cell reopened
 in a new hold ends its earlier lanes by its orchestrator's route
 or the person. A lane the book says landed on this machine the
 node ends itself, as its own socket ends a hold for its starter,
-and what that lane sprouted ends with it (below); until 11
-December 2026 it refused one, which ended only once its asker's
-hold had gone. For a lane that landed on another machine it asks
+and what that lane sprouted ends with it (below). For a lane that
+landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
@@ -2661,9 +2648,7 @@ all, killed or its machine stopped, each leave their sprouts living,
 to end themselves or be ended by the person or by the cell that
 sprouted them (`EndStarted`). A carry writes no such file and
 carries none, so no family is ended on another machine by what was
-kept here. Until 11 December 2026 a hold gone for any cause ended
-what it sprouted, so a session carried to another worker machine took
-every lane it had sprouted down behind it. What is kept of an end asked
+kept here. What is kept of an end asked
 says nothing of a hold held again under that id since, by the `since` of
 its record at or past the file's time, to the second, and is taken
 away then; so a hold ended in the very second it began leaves its
@@ -2782,9 +2767,8 @@ having made it, where a link here reaches that one: a run needing
 the machine named and nothing else, as a strictly fenced agent's,
 which that machine's end takes as above and its node places, or
 refuses in its own words, a `Failed` after this node said it runs
-on the machine named. This road makes that machine a hub, which the
-person's words of 4 December 2026 forbid as where this ends
-("mycelium cannot be a hub and spoke"), so it is taken only where
+on the machine named. This road makes that machine a hub, which
+mycelium is not to have, so it is taken only where
 this node can name the machine no other way, never for one a link
 here reaches, which is asked itself or refused for what it lacks;
 such a run wants the machine that made this one up, and counts

@@ -156,8 +156,8 @@ author's repository, one that is ended, and a node that knows no
 such kind, all read as no arrangement: the request is held for the
 person. A session that has the worker socket alone lists and watches
 the kind there, as here
-([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
-December 2026; a strict one reads none.
+([The Worker Socket](the-worker-socket.md#the-worker-socket)); a
+strict one reads none.
 
 A link's end hands its node an arrangement the machine at its other
 end told it with `{"Arranged": {"from", "arrangement"}}`: `from` is

@@ -948,8 +948,7 @@ that hold ended. A hold may outlive the session it was for, the node
 keeping that session's presence standing after its program went, so a
 hold's end is no word of its seat later than the session itself last
 said anything there: one that said nothing since it left is kept as
-having left though its hold ends hours after, where until 8 December
-2026 that end was read as the session speaking here then. What says a
+having left though its hold ends hours after. What says a
 seat left is found, where no carry of it was kept here, only through
 the quest its presence names, and may be cleared away while the seat
 stands; so what a look sees say so of a session standing in its seat,
@@ -1440,10 +1439,8 @@ seconds after it was made; a lone change still goes within a second. A
 watch asked `when` some fields move, as a shut launcher asks for a
 session's `told`, sends only the records whose change moves one of
 them, and those brought or taken, each with all that moved in it since
-it was last sent; the rest wait for their own. Joel's 103 sessions
-changed 56 times in a minute on 2026-11-11, and none of them moved a
-`told`; once one did, every session's held step went with it, about
-30 KB a line. Asked again under its `id` for the same kind and keys,
+it was last sent; the rest wait for their own. Asked again under its
+`id` for the same kind and keys,
 a watch keeps on, sending at once what it held back, and from then on
 as `when` now says, rather than everything whole again.
 
@@ -1452,8 +1449,7 @@ A watch asked `deep` some fields, among those its kind's `hello` offers
 moved inside it, a dropped one as null, rather than all of it; the rest
 of `deep` is taken for nothing, and what it held back comes the same
 way. A session offers `presence`, most of its record, whose time moves
-at every beat: of Joel's 80 sessions' changes held back over 90 s on
-2026-11-15, 128 KB of 207 KB was presence that hadn't moved. A field
+at every beat. A field
 that becomes null and one dropped are both said as null, so a reader
 takes null for either. Asked again with another `deep`, in whatever
 order, a watch starts over, its records whole. A

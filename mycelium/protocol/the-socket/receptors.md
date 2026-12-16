@@ -386,7 +386,7 @@ no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
 GitHub's receptor may say how a change came to ask the person's
-review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+review, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
 OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
 and not of the login, since it says `directly` where both are asked,
@@ -1352,7 +1352,7 @@ table of what speaks is where it is none or is longer.
 `fenced` or `unfenced` names it or one above it.
 
 A source may say `stays` beside its `units` and `fields`, a list of 1
-to 16 words, none twice (from 16 December 2026):
+to 16 words, none twice:
 
 ```json
 {"unfenced": ["typed/kestrel"],
