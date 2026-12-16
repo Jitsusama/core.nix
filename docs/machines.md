@@ -128,10 +128,22 @@ Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it
 reads each day, wherever the folders lie: `modules-for-core`, the modules
 that wait, `module-lines-for-core`, the lines in them, and
-`paths-into-core`, the lines reading inside core. Nothing judges a figure
-until the machine gives it a target among code-health's `targets` for that
-repository: set each to the day's count, and lower it in the change that
-takes an entry off its list.
+`paths-into-core`, the lines reading inside core. It finds a list by its
+folder's name alone, `every-module-says-whose-it-is-waiting` and
+`core-is-read-by-its-outputs-waiting`, and reads each entry as
+`{ "name" = held; }` written out: a list kept under another name, or given
+to its rule as a set written in place, passes the rule and has no figure,
+and an entry written another way is counted as one and said unread. Nothing
+judges a figure until the machine gives it a target among code-health's
+`targets` for that repository: set each to the day's count, and lower it in
+the change that takes an entry off its list.
+
+An entry's file is named for its path, each "/" as "+", so a path holding a
+"+" or an "@" can't wait: rename it, or mend it in the change that meets
+the rule. What counts as a path into core is core's to say, at the commit
+the repository locks, so a move of that lock may raise or lower a file's
+count with no line of the repository changed; whoever moves the lock moves
+the list with it.
 
 ## The Machine's Own Directory
 
