@@ -100,7 +100,7 @@ Everything else belongs in the quest's scratch folder, at
 builds and downloads. Its `tmp/` folder is the agent's
 `TMPDIR` while the quest is loaded; on a cloud room, whose
 scratches lie in a store its node's group writes, `TMPDIR`
-is a folder of the quest's own beside them instead. The
+is a folder of its own beside them instead. The
 whole scratch folder, and that folder with it, is removed
 when the quest concludes or retires,
 loaded or swept by id, and `undo` never brings it back;
