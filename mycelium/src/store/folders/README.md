@@ -32,6 +32,12 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   minute on, and dropped whole where a message leaves the top, a
   day's folder is moved or gone, a tidy ran or the watch may have
   missed something. With no watch standing nothing is kept.
+- `marked.rs`: the machines the store answers, which are what the
+  machine rows say with the marks its node laid on each. A row is
+  judged where it lies kept, by the node's word that its machine
+  left as that word stands, so only a row that is answered is copied
+  and marked: the rows of machines that left are copied for nobody
+  who asks for those that stay.
 - `plain.rs`: the plain files of a folder that are read by their
   path, and the names a folder holds: how a file is opened, and what
   each file and each folder last held, kept between asks by its
