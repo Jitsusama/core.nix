@@ -73,7 +73,7 @@ export async function seatOf(
 ): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
 	if (sandboxName() === STRICT) return { worker, strict: true };
-	const behind = await personBehind(session, {
+	const { behind } = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
 	return { worker, ...(handsOn(behind) ? { behind: true } : {}) };

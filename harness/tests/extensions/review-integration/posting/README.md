@@ -9,6 +9,10 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `posts-for-the-person-behind.test.ts`: a session the person is
   behind, by a line of theirs in its log or its node's word of its
   start, and one nobody is behind.
+- `asks-its-node-once.test.ts`: one decision asks the session's
+  node once, a post not let go says whether its node said nobody
+  asked, was not asked or has not said, and a start still going is
+  called again rather than refused.
 - `posts-across-a-stack.test.ts`: a review of a stack, change by
   change.
 - `says-each-post.test.ts`: every post said as a landing, one a

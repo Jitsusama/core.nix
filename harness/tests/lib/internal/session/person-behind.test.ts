@@ -13,7 +13,10 @@ import {
 	personsNewestLine,
 	startHandedFor,
 } from "../../../../lib/internal/session/person-behind.ts";
-import type { PersonAsked } from "../../../../lib/mesh/started-own.ts";
+import type {
+	BehindSaid,
+	PersonAsked,
+} from "../../../../lib/mesh/started-own.ts";
 
 /** A log entry holding `text` as a user's. */
 const said = (text: string) => ({
@@ -68,6 +71,8 @@ const session = () => {
 
 const NODE = { MYCELIUM_WORKER_SOCKET: "/run/node/worker.sock" };
 const ASKED: PersonAsked = { at: 1, words: "c".repeat(64), from: "home" };
+/** A node's word that the person asked the start. */
+const THEIRS: BehindSaid = { who: ASKED };
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -197,7 +202,7 @@ describe("what a start writes to its log of what it was handed", () => {
 
 describe("who is behind a session", () => {
 	it("is the person by a line of theirs, with no node asked", async () => {
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), {
@@ -206,7 +211,7 @@ describe("who is behind a session", () => {
 				args: [],
 				ask,
 			}),
-		).toEqual({ by: "line" });
+		).toEqual({ behind: { by: "line" } });
 		expect(ask).not.toHaveBeenCalled();
 	});
 
@@ -214,19 +219,19 @@ describe("who is behind a session", () => {
 		const own = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ASKED,
+			ask: async () => THEIRS,
 		});
 		const cells = await personBehind(session(), {
 			branch: [],
 			env: NODE,
-			ask: async () => ({ cell: "CELL42", at: 1, from: "this machine" }),
+			ask: async () => ({
+				who: { cell: "CELL42", at: 1, from: "this machine" },
+			}),
 		});
 
-		expect(own).toEqual({ by: "start", from: "home" });
+		expect(own).toEqual({ behind: { by: "start", from: "home" } });
 		expect(cells).toEqual({
-			by: "start",
-			from: "this machine",
-			cell: "CELL42",
+			behind: { by: "start", from: "this machine", cell: "CELL42" },
 		});
 	});
 
@@ -237,46 +242,47 @@ describe("who is behind a session", () => {
 			await personBehind(session(), {
 				branch: [],
 				env: NODE,
-				ask: async () => surfaced,
+				ask: async () => ({ who: surfaced }),
 			}),
-		).toEqual({ by: "start", from: "this machine", surface: "launcher" });
+		).toEqual({
+			behind: { by: "start", from: "this machine", surface: "launcher" },
+		});
 	});
 
 	it("keeps a node's yes for the process, and asks again after anything else", async () => {
-		const answers: (PersonAsked | undefined)[] = [undefined, ASKED];
-		const ask = vi.fn(async () => answers.shift());
+		const answers: BehindSaid[] = [{ none: "nobody" }, THEIRS];
+		const ask = vi.fn(async () => answers.shift() ?? THEIRS);
 		const one = session();
 		const reads = { branch: [], env: NODE, ask };
+		const theirs = { behind: { by: "start", from: "home" } };
 
-		expect(await personBehind(one, reads)).toBeUndefined();
 		expect(await personBehind(one, reads)).toEqual({
-			by: "start",
-			from: "home",
+			none: { node: "said-none" },
 		});
-		expect(await personBehind(one, reads)).toEqual({
-			by: "start",
-			from: "home",
-		});
+		expect(await personBehind(one, reads)).toEqual(theirs);
+		expect(await personBehind(one, reads)).toEqual(theirs);
 		expect(ask).toHaveBeenCalledTimes(2);
 	});
 
 	it("is nobody where its node can't be asked, or the machine names none", async () => {
-		const fails = async (): Promise<PersonAsked> => {
+		const fails = async (): Promise<BehindSaid> => {
 			throw new Error("no node");
 		};
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), { branch: [], env: NODE, ask: fails }),
-		).toBeUndefined();
-		expect(
-			await personBehind(session(), { branch: [], env: {}, ask }),
-		).toBeUndefined();
+		).toEqual({
+			none: { node: "no-answer", why: "its node couldn't be asked, no node" },
+		});
+		expect(await personBehind(session(), { branch: [], env: {}, ask })).toEqual(
+			{ none: { node: "not-asked", why: "no-socket" } },
+		);
 		expect(ask).not.toHaveBeenCalled();
 	});
 
 	it("is nobody in a subagent, whatever its log and its node say", async () => {
-		const ask = vi.fn(async () => ASKED);
+		const ask = vi.fn(async () => THEIRS);
 
 		expect(
 			await personBehind(session(), {
@@ -285,7 +291,7 @@ describe("who is behind a session", () => {
 				args: [],
 				ask,
 			}),
-		).toBeUndefined();
+		).toEqual({ none: { node: "not-asked", why: "another's" } });
 		expect(ask).not.toHaveBeenCalled();
 	});
 });
