@@ -1,7 +1,7 @@
 //! A receptor's line in the cells ([`said`]): how it stands, what it
 //! brought in, and what its node counted of the cells it reads for.
 //! And the receptors' rows ([`rows`]), as the cells draw them under
-//! their heading and as `mycelium receptors` lists them alone
+//! their heading and as `mycelium receptors list` prints them
 //! ([`receptors`]).
 
 use std::fmt::Write as _;

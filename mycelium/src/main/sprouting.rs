@@ -1,7 +1,7 @@
 //! What `mycelium sprout` takes, what refuses it before a socket is
 //! asked, what of it a worker socket is named, and what it says of a
-//! node from before a sprout said nobody attends its session, or
-//! what it tolerates.
+//! node from before a sprout said nobody attends its session, what
+//! it tolerates, or that its session has no screen of pi's.
 
 use std::io;
 use std::path::PathBuf;
@@ -115,6 +115,14 @@ pub(super) struct Sprouting {
     /// so.
     #[arg(long)]
     pub(super) unattended: bool,
+    /// Its session has no screen of pi's: pi draws nothing of it,
+    /// since what asks draws it itself. `none` is the one value; left
+    /// out, pi draws the session as it draws any. The person's alone
+    /// to say: not with `--asker`, and not from a worker's session. A
+    /// node older than the option starts nothing for it, and this
+    /// command says so.
+    #[arg(long, value_name = "none")]
+    pub(super) screen: Option<mycelium::wire::Screen>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
     #[arg(long)]
@@ -147,6 +155,7 @@ impl Sprouting {
             unattended: self.unattended.into(),
             once: None,
             surface: None,
+            screen: self.screen.unwrap_or_default(),
         }
     }
 }
@@ -156,6 +165,38 @@ impl Sprouting {
 const ASKER_BELOW: &str = "--asker says which cell asks at the node's own socket; a worker's \
                            session is known to its node by its hold, so nothing was started: \
                            ask again without it";
+
+/// What refuses `--screen` from a worker's session, before its socket
+/// is asked: a session such a one starts is one pi draws.
+const SCREEN_BELOW: &str = "--screen asks the node's own socket for a session with no screen \
+                            of pi's, which the person alone asks for; a session that a \
+                            worker's session starts is one pi draws, so nothing was started: \
+                            ask again without it";
+
+/// What `mycelium sprout --screen none` says where the node it asked
+/// is from before a sprout said its session has no screen of pi's:
+/// that node refused the whole ask, so nothing began, and the command
+/// asks nothing in its stead, since the same ask without the word
+/// starts a session pi draws, which what asked for this one shows
+/// nothing of. It says what would mend it and whose that is to bring
+/// about, and ends on what its asker can ask until then.
+const BEFORE_SCREEN: &str = "the node here is older than --screen, so nothing was started: it \
+                             would start a session pi draws where one it doesn't was asked \
+                             for. What mends it is a build of mycelium here that reads the \
+                             word, this command's build or a later, which is for whoever \
+                             keeps this machine to bring about. Until then ask again without \
+                             --screen, for a session pi draws";
+
+/// Whether `answer` is how a node from before a sprout said its
+/// session has no screen of pi's refuses, at its own socket, the
+/// sprout that says so: as a request it can't read, naming that key,
+/// or, where it is from before a sprout was a node's own to judge,
+/// naming the sprout itself, so that node is asked no start either.
+fn refused_before_screen(answer: &Answer) -> bool {
+    let unread = "not a request: unknown field `screen`";
+    let no_sprouts = |why: &str| why.starts_with("not a request") && why.contains("Sprout");
+    matches!(answer, Answer::Err(why) if why.starts_with(unread) || no_sprouts(why))
+}
 
 /// What refuses `--once` where the sprout is asked of the node's own
 /// socket, which this command sends no name.
@@ -212,8 +253,9 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 }
 
 /// What refuses the sprout `asked` in `realm` before either socket
-/// is asked, as a call asked wrongly: `--asker` given where it is
-/// asked `below`, of a worker socket; the word `--quest` was given,
+/// is asked, as a call asked wrongly: `--asker` or `--screen` given
+/// where it is asked `below`, of a worker socket; the word `--quest`
+/// was given,
 /// where it is no quest's id, said in the option's own name; or the
 /// taints it says it tolerates, where they are more or longer than a
 /// sprout may name ([`mycelium::sprout::keys_refused`]), said as a
@@ -222,6 +264,9 @@ pub(super) fn below_before_unattended(ask: &serde_json::Value, answer: &serde_js
 pub(super) fn asked_wrongly(asked: &Sprouting, realm: &str, below: bool) -> Option<io::Error> {
     if below && asked.asker.is_some() {
         return Some(super::asked_wrongly_by(ASKER_BELOW));
+    }
+    if below && asked.screen.is_some() {
+        return Some(super::asked_wrongly_by(SCREEN_BELOW));
     }
     let quest = asked.quest.as_deref();
     let quest = quest.and_then(|quest| mycelium::sprout::a_quests_id(quest, "--quest", None).err());
@@ -282,23 +327,23 @@ pub(super) fn below_before_tolerate(ask: &serde_json::Value, answer: &serde_json
 /// refused the whole ask: the quest it names, where the same ask
 /// without it would start a lane making a quest of its own; that
 /// nobody attends it, where the same ask without the word starts a
-/// lane somebody attends; or what it
-/// tolerates, where the same ask without its keys is weighed as work
-/// that tolerates nothing. Each is asked only of a sprout that
+/// lane somebody attends; that its session has no screen of pi's,
+/// where the same ask without the word starts one pi draws; or what
+/// it tolerates, where the same ask without its keys is weighed as
+/// work that tolerates nothing. Each is asked only of a sprout that
 /// said the word, but the quest, whose refusal only such a sprout
 /// meets.
-pub(super) fn before_a_word(
-    unattended: bool,
-    tolerates: &[String],
-    answer: &Answer,
-) -> Option<io::Error> {
+pub(super) fn before_a_word(asked: &Sprouting, answer: &Answer) -> Option<io::Error> {
     if super::refused_before_quest(answer) {
         return Some(io::Error::other(super::BEFORE_QUEST));
     }
-    if unattended && refused_before_unattended(answer) {
+    if asked.unattended && refused_before_unattended(answer) {
         return Some(before_unattended());
     }
-    (!tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
+    if asked.screen.is_some() && refused_before_screen(answer) {
+        return Some(io::Error::other(BEFORE_SCREEN));
+    }
+    (!asked.tolerates.is_empty() && refused_before_tolerate(answer)).then(before_tolerate)
 }
 
 /// What a sprout through a worker socket says before it asks, after
