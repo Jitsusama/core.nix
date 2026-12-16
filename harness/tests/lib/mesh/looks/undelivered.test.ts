@@ -8,10 +8,7 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
-	keepStands,
-	type OwnChange,
 	ownChanges,
 	type Stands,
 } from "../../../../lib/mesh/looks/own-landed.ts";
@@ -25,6 +22,7 @@ import {
 	undeliveredOf,
 	unreadSaid,
 } from "../../../../lib/mesh/looks/undelivered.ts";
+import { keepStanding } from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
@@ -43,14 +41,11 @@ const pull = (number: number, repository = "widgets") =>
 	`https://github.com/acme/${repository}/pull/${number}`;
 
 /** The quest's changes. */
-const kept = (): OwnChange[] => ownChanges(join(dir, "looks"), QUEST);
+const kept = () => ownChanges(join(dir, "looks"), QUEST);
 
 /** Keep `url` as the quest's, standing as `stands`, read at noon. */
 function standing(url: string, stands: Omit<Stands, "readAt">): void {
-	keepProposed(join(dir, "looks"), QUEST, [url]);
-	const change = kept().find((one) => one.url === url);
-	if (change === undefined) throw new Error(`${url} is not kept`);
-	keepStands(change, { ...stands, readAt: NOON });
+	keepStanding(join(dir, "looks"), QUEST, url, { ...stands, readAt: NOON });
 }
 
 /** A change merged onto main at `at`, as its host said. */
