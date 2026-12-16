@@ -4043,12 +4043,20 @@ let go thirty days on, as any disk's not counted since is.
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. A folder mounted a second time from its own filesystem is walked wherever it is met, so
-  declare no root above both places; a swap file beneath a root is counted in its class and
-  again as swap files. Such a disk is known by its device's number, which a restart may give
-  another disk: count it again after one. A Btrfs disk whose trees can't be reached, as where
+  said. Such a disk is known by its device's number, which a restart may give another disk:
+  count it again after one. A Btrfs disk whose trees can't be reached, as where
   `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
   clones is a Mac's alone.
+- **A folder once.** A folder is known by its filesystem and its number there, never by its
+  name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
+  data disk, gives every folder in it two names: the walk goes into each once, where it first
+  meets it, and a note says how many it reached again and the first. It stops at another
+  class's root by whichever name it comes to it, and a root that is another root's folder by
+  another name is said and counted at the one declared first. Knowing them costs seventeen
+  bytes of memory a folder walked. A filesystem that gives two folders one number, as an
+  overlay of several may, has the second read as reached again and left out: the note's count
+  is where that shows. A swap file the kernel lists is laid to no class, beneath a root or
+  declared as one, since the account says swap files as a class of their own.
 - **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
   whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
   their names' order and a folder's entries in theirs, so it is the same copy every time. A
@@ -4080,9 +4088,9 @@ let go thirty days on, as any disk's not counted since is.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
-  held open. A root inside another class's root is known by its path as declared: on a
-  filesystem that opens a folder under more than one spelling, declare it as the disk spells
-  it, or its files are counted in both classes.
+  held open. A root that is a file is known by its path as declared: on a filesystem that
+  opens a file under more than one spelling, declare it as the disk spells it, or it is
+  counted in the class above it too.
 
 For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
 given and the roots read.

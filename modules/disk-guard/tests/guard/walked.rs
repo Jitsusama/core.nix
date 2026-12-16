@@ -22,6 +22,9 @@ struct Made {
     /// The filesystems that share another's disk, and whose: every
     /// other is a disk of its own.
     volumes: BTreeMap<u64, u64>,
+    /// The places a folder is mounted at besides its own, and the
+    /// folder each is.
+    mounts: BTreeMap<PathBuf, PathBuf>,
 }
 
 impl Made {
@@ -43,6 +46,22 @@ impl Made {
             self.entry(path, named(path, Kind::Folder, 0));
         }
         self
+    }
+
+    /// The folder `of`, mounted at `path` too.
+    fn mounted(&mut self, path: &str, of: &str) -> &mut Self {
+        self.entry(path, named(path, Kind::Folder, 0));
+        self.mounts.insert(PathBuf::from(path), PathBuf::from(of));
+        self
+    }
+
+    /// The folder `path` names, past any place one is mounted at.
+    fn real(&self, path: &Path) -> PathBuf {
+        let mounted = path.ancestors().find_map(|above| {
+            let rest = path.strip_prefix(above).ok()?;
+            Some(self.mounts.get(above)?.join(rest))
+        });
+        mounted.unwrap_or_else(|| path.to_owned())
     }
 
     /// A folder that refuses its opening with `error`.
@@ -114,6 +133,7 @@ impl Folders for Made {
     type Folder = PathBuf;
 
     fn root(&self, path: &Path) -> io::Result<PathBuf> {
+        let path = &self.real(path);
         let no_folder = |within: &Path| {
             let entries = self.folders.get(within)?.as_ref().ok()?;
             let name = path.file_name()?;
@@ -135,6 +155,17 @@ impl Folders for Made {
 
     fn device(&self, folder: &PathBuf) -> u64 {
         self.folders[folder].as_ref().unwrap().0
+    }
+
+    /// Each filesystem numbers its folders by itself.
+    fn id(&self, folder: &PathBuf) -> u64 {
+        let device = self.device(folder);
+        let beside = self.folders.iter().filter(|(_, made)| {
+            let on = made.as_ref().map(|made| made.0);
+            on == Ok(device)
+        });
+        let place = beside.map(|(path, _)| path).position(|path| path == folder);
+        u64::try_from(place.unwrap()).unwrap()
     }
 
     fn disk(&self, folder: &PathBuf) -> io::Result<u64> {
@@ -206,7 +237,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
         ("trees", &["/w/trees"], false),
         ("work", &["/w"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.files, walked.roots, walked.read),
         (
@@ -226,7 +257,7 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
          root that is a file wasn't its class's"
     );
     let declared = classes(&[("trees", &["/w/trees"], true), ("work", &["/w"], false)]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked).0,
         [
@@ -236,6 +267,68 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
         "a class that counts each folder in its root apart didn't say each with \
          all beneath it, the one holding most first, and a file straight in the \
          root with none"
+    );
+}
+
+#[test]
+fn a_folder_reached_by_two_names_is_counted_once() {
+    let mut made = Made::default();
+    made.folder("/", 1)
+        .folder("/data", 1)
+        .folder("/data/home", 1)
+        .file("/data/home/f", 100)
+        .folder("/data/home/cache", 1)
+        .file("/data/home/cache/c", 7)
+        .folder("/data/home/kept", 1)
+        .file("/data/home/kept/k", 3)
+        .file("/data/paging", 16)
+        .file("/data/swap", 64)
+        .file("/data/t", 30)
+        .folder("/home", 1)
+        .file("/home/own", 1)
+        .mounted("/home/me", "/data/home")
+        .mounted("/home/other", "/data/home")
+        // A folder mounted beneath itself is its own root again.
+        .mounted("/data/home/kept/whole", "/data");
+    let declared = classes(&[
+        ("cache", &["/data/home/cache"], false),
+        ("data", &["/data"], false),
+        ("home", &["/home"], false),
+        ("renamed", &["/home/me/cache"], false),
+        ("swapped", &["/data/swap"], false),
+    ]);
+    let swaps = ["/data/paging", "/data/swap"].map(PathBuf::from);
+    let walked = count(&made, &declared, &swaps, 1, WHO, &|| false).unwrap();
+    assert_eq!(
+        (held(&walked), walked.files),
+        (
+            (
+                vec![
+                    row("cache", 7, &[]),
+                    row("data", 133, &[]),
+                    row("home", 1, &[]),
+                    row("renamed", 0, &[]),
+                    row("swapped", 0, &[]),
+                ],
+                vec![
+                    "renamed's root /home/me/cache is the folder /data/home/cache by \
+                     another name, and is counted there: declare it once"
+                        .to_owned(),
+                    "/data/swap is a swap file, so it is counted as that and not as the \
+                     class that declares it: declare it in none"
+                        .to_owned(),
+                    "2 of what lies beneath the roots was reached a second time by \
+                     another name, the first /home/me: each is counted where it was \
+                     first met"
+                        .to_owned(),
+                ]
+            ),
+            5
+        ),
+        "a folder mounted at a second place was walked at both; or a root come to by \
+         another name was walked as the class's above it; or a root that is another's \
+         folder was counted again; or a folder mounted beneath itself was walked \
+         round; or a swap file was laid to a class"
     );
 }
 
@@ -271,7 +364,7 @@ fn what_a_clone_s_copies_share_is_counted_once_where_the_first_copy_lies() {
         ("c", &["/c"], true),
         ("d", &["/d"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.files),
         (
@@ -331,7 +424,7 @@ fn a_root_that_cant_be_read_is_said_and_its_class_left_out() {
         ("socket", &["/socket"], false),
         ("spelled", &["/Spelled"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     let denied = io::Error::from_raw_os_error(libc::EPERM);
     let shut = io::Error::from_raw_os_error(libc::EACCES);
     let failed = io::Error::from_raw_os_error(libc::EIO);
@@ -419,7 +512,7 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
         ("one", &["/lone/f"], false),
         ("split", &["/further", "/here"], false),
     ]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.roots, walked.read),
         (
@@ -440,7 +533,7 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
          walked into; or one on another filesystem of this disk was walked into, \
          or passed over without a word"
     );
-    let walked = count(&made, &declared, 9, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 9, WHO, &|| false).unwrap();
     assert_eq!(
         (held(&walked), walked.roots, walked.read),
         (
@@ -479,7 +572,7 @@ fn a_walk_told_to_stop_says_nothing() {
     let asked = Cell::new(0);
     let stop = || asked.replace(asked.get() + 1) == 1;
     assert_eq!(
-        (count(&made, &declared, 1, WHO, &stop), asked.get()),
+        (count(&made, &declared, &[], 1, WHO, &stop), asked.get()),
         (None, 2),
         "a walk told to stop at its second folder went on, or said what it had \
          counted so far as the whole"
@@ -496,7 +589,7 @@ fn a_tree_deeper_than_a_walk_goes_is_said_and_not_walked() {
     made.file(&format!("{}/within", level(128)), 5)
         .file(&format!("{}/beyond", level(129)), 9);
     let declared = classes(&[("deep", &["/d"], false)]);
-    let walked = count(&made, &declared, 1, WHO, &|| false).unwrap();
+    let walked = count(&made, &declared, &[], 1, WHO, &|| false).unwrap();
     assert_eq!(
         held(&walked),
         (

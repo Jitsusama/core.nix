@@ -26,6 +26,13 @@
 //! never of its path: a root on another disk is another count's, and
 //! nothing put in a path's place between the asking and the walk is
 //! counted as this disk's.
+//!
+//! A folder is known by its filesystem and its number there, never by
+//! its name: one filesystem mounted at two places, as a home folder a
+//! machine also keeps beneath its data disk, gives every folder in it
+//! two names. A walk goes into each folder once, where it first meets
+//! it, and stops at another class's root by whichever name it comes to
+//! it.
 
 pub mod records;
 
@@ -85,6 +92,9 @@ pub trait Folders {
     fn open(&self, parent: &Self::Folder, name: &OsStr) -> io::Result<Self::Folder>;
     /// The filesystem `folder` is on.
     fn device(&self, folder: &Self::Folder) -> u64;
+    /// The number its filesystem knows `folder` by: with the
+    /// filesystem, what it is by whatever name it is reached.
+    fn id(&self, folder: &Self::Folder) -> u64;
     /// The disk `folder` is on, as its free space is shared: one for
     /// every filesystem that shares it.
     fn disk(&self, folder: &Self::Folder) -> io::Result<u64>;
@@ -158,9 +168,20 @@ struct Walk<'a, F: Folders> {
     folders: &'a F,
     /// The disk counted.
     on: u64,
-    /// Every class's roots: a walk stops at another root, which is
+    /// Every class's roots, and each swap file, which the account says
+    /// as a class of its own: a walk stops at another root, which is
     /// walked for its own class.
     roots: BTreeSet<&'a Path>,
+    /// Every root that opens as a folder, by filesystem and number,
+    /// with the first root declared that is it: a walk stops at one by
+    /// whatever name it comes to it.
+    stops: HashMap<(u64, u64), &'a Path>,
+    /// Every folder walked into beneath a root, by filesystem and
+    /// number: seventeen bytes a folder, so that one reached again by
+    /// another name is walked once.
+    entered: HashSet<(u64, u64)>,
+    /// How many folders were reached again, and the first.
+    again: (u64, Option<PathBuf>),
     stop: &'a dyn Fn() -> bool,
     places: Vec<Place>,
     /// Each clone met, by filesystem and number, with the place its
@@ -227,6 +248,35 @@ impl<F: Folders> Walk<'_, F> {
         }
     }
 
+    /// Opens and lists the folder `name` in `folder`, on the filesystem
+    /// `device`, as `path` names it; or why it isn't walked into, none
+    /// where nothing of it goes unsaid: it is another disk's, or a root
+    /// by another name, or walked into already.
+    fn enter(
+        &mut self,
+        folder: &F::Folder,
+        name: &OsStr,
+        path: &Path,
+        device: u64,
+    ) -> Result<(F::Folder, Vec<Entry>), Option<String>> {
+        let unread = |error: io::Error| Some(error.to_string());
+        let inner = self.folders.open(folder, name).map_err(unread)?;
+        if self.folders.device(&inner) != device {
+            return Err(self.crossed(&inner));
+        }
+        let known = known(self.folders, &inner);
+        if self.stops.contains_key(&known) {
+            return Err(None);
+        }
+        if !self.entered.insert(known) {
+            self.again.0 += 1;
+            self.again.1.get_or_insert_with(|| path.to_owned());
+            return Err(None);
+        }
+        let entries = self.folders.list(&inner).map_err(unread)?;
+        Ok((inner, entries))
+    }
+
     /// Walks `folder`, which `path` names and which holds `entries`,
     /// laying what it holds to `place`, or to an item each for the
     /// folders straight in it where `each` says so.
@@ -259,29 +309,19 @@ impl<F: Folders> Walk<'_, F> {
                 Kind::Folder if depth >= DEEPEST => {
                     self.missed(class, child, "too deep to walk".to_owned());
                 }
-                Kind::Folder => {
-                    let inner = self.folders.open(folder, &entry.name);
-                    let listed = inner.and_then(|inner| {
-                        if self.folders.device(&inner) != device {
-                            return Ok(Err(self.crossed(&inner)));
-                        }
-                        Ok(Ok((self.folders.list(&inner)?, inner)))
-                    });
-                    match listed {
-                        Ok(Ok((entries, inner))) => {
-                            let place = if each {
-                                let name = entry.name.to_string_lossy().into_owned();
-                                self.place(class, Some(name))
-                            } else {
-                                place
-                            };
-                            self.walk((&inner, entries), &child, place, false, depth + 1)?;
-                        }
-                        Ok(Err(None)) => {}
-                        Ok(Err(Some(why))) => self.missed(class, child, why),
-                        Err(error) => self.missed(class, child, error.to_string()),
+                Kind::Folder => match self.enter(folder, &entry.name, &child, device) {
+                    Ok((inner, entries)) => {
+                        let place = if each {
+                            let name = entry.name.to_string_lossy().into_owned();
+                            self.place(class, Some(name))
+                        } else {
+                            place
+                        };
+                        self.walk((&inner, entries), &child, place, false, depth + 1)?;
                     }
-                }
+                    Err(None) => {}
+                    Err(Some(why)) => self.missed(class, child, why),
+                },
             }
         }
         Ok(())
@@ -308,23 +348,50 @@ enum Fate {
     Elsewhere,
 }
 
+/// What a folder is by whatever name it is reached: its filesystem
+/// and its number there.
+fn known<F: Folders>(folders: &F, folder: &F::Folder) -> (u64, u64) {
+    (folders.device(folder), folders.id(folder))
+}
+
+/// What is said of a root that is another root's folder by another
+/// name.
+fn renamed(name: &str, root: &Path, first: &Path) -> String {
+    format!(
+        "{name}'s root {} is the folder {} by another name, and is counted there: \
+         declare it once",
+        root.display(),
+        first.display()
+    )
+}
+
 /// Counts what of `classes` lies on the disk `on` through `folders`,
-/// as `who` (the guard that walks): none where `stop` said to stop
+/// as `who` (the guard that walks), `swaps` the swap files the kernel
+/// lists, which no class is laid: none where `stop` said to stop
 /// before the walk's end.
 pub fn count<F: Folders>(
     folders: &F,
     classes: &BTreeMap<String, crate::config::Class>,
+    swaps: &[PathBuf],
     on: u64,
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> Option<Walked> {
+    let declared = || classes.values().flat_map(|class| &class.roots);
+    let mut stops = HashMap::new();
+    for root in declared() {
+        if let Ok(folder) = folders.root(root) {
+            let known = known(folders, &folder);
+            stops.entry(known).or_insert(root.as_path());
+        }
+    }
     let mut walk = Walk {
         folders,
         on,
-        roots: classes
-            .values()
-            .flat_map(|class| class.roots.iter().map(PathBuf::as_path))
-            .collect(),
+        roots: declared().chain(swaps).map(PathBuf::as_path).collect(),
+        stops,
+        entered: HashSet::new(),
+        again: (0, None),
         stop,
         places: Vec::new(),
         clones: HashMap::new(),
@@ -347,8 +414,18 @@ pub fn count<F: Folders>(
             match root_of(folders, root, on) {
                 Ok(None) => continue,
                 Ok(Some(Root::Folder(folder, entries))) => {
-                    let held = (&folder, entries);
-                    walk.walk(held, root, place, class.each, 0).ok()?;
+                    match walk.stops.get(&known(folders, &folder)) {
+                        Some(first) if *first != root => {
+                            notes.push(renamed(name, root, first));
+                        }
+                        _ => {
+                            let held = (&folder, entries);
+                            walk.walk(held, root, place, class.each, 0).ok()?;
+                        }
+                    }
+                }
+                Ok(Some(Root::File(..))) if swaps.contains(root) => {
+                    notes.push(crate::counting::said::twice(root, true));
                 }
                 Ok(Some(Root::File(device, entry))) => walk.tally(device, &entry, place),
                 Err(error) => {
@@ -368,6 +445,13 @@ pub fn count<F: Folders>(
             fate = Fate::Counted;
         }
         counted.push(fate);
+    }
+    if let (met, Some(first)) = &walk.again {
+        notes.push(format!(
+            "{met} of what lies beneath the roots was reached a second time by another \
+             name, the first {}: each is counted where it was first met",
+            first.display()
+        ));
     }
     let files = walk.files;
     Some(Walked {
