@@ -7,13 +7,13 @@
  *
  * Delegates to prompt/prompt-single.ts and prompt/prompt-tabbed.ts
  * for the interactive implementations. Shared layout helpers live in
- * panel/panel-layout.ts. A single prompt in a session whose pi draws
- * nothing is said rather than drawn, by panel/panel-said.ts.
+ * panel/panel-layout.ts. A single prompt that names its choices, in a
+ * session whose pi draws nothing, is said rather than drawn, by
+ * panel/panel-said.ts.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
-import { noPersonHere } from "../internal/session/no-person.ts";
 import { drawsNothing } from "../internal/session/no-screen.ts";
 import {
 	sessionWants,
@@ -87,20 +87,22 @@ function wantAfter(): number {
  * wants its person (see `lib/internal/session/wants.ts`): after a
  * glance's wait where somebody may be at its window, at once where
  * its window says nobody is. With no interface it answers as
- * cancelled, but in a session whose host bound it with no screen and
- * that has a person: there it is said whole with its want, and
- * answered by the want's id (`panel/panel-said.ts`).
+ * cancelled, but where it is a question whose asker named its choices
+ * and its session's host bound it with no screen: there it is said
+ * whole with its want, and answered by the want's id
+ * (`panel/panel-said.ts`).
  */
 export async function promptSingle(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 ): Promise<PromptResult | null> {
+	const ask = config.want?.ask;
 	if (!ctx.hasUI) {
-		return drawsNothing() && !noPersonHere() ? promptSaid(ctx, config) : null;
+		const said = ask && config.want?.kind === "question" && drawsNothing(ctx);
+		return said ? promptSaid(ctx, config, ask) : null;
 	}
 	const kind = config.want?.kind ?? "approval";
 	const said = config.want?.said ?? config.title ?? UNTITLED_WANT;
-	const ask = config.want?.ask;
 	const asked = config.want?.asked;
 	if (!ask) {
 		return waitedOn(

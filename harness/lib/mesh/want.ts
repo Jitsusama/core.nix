@@ -145,6 +145,10 @@ export function wantFrom(value: unknown): Want | undefined {
 			: undefined;
 	const firstSince = firstSinceOf(one.firstSince, began);
 	const panel = panelFrom(one.panel);
+	// A panel said and not read leaves its choices nothing to answer: no
+	// screen shows it, so they would be offered beside what nobody drew.
+	// A record that names none says null, as it says every word it lacks.
+	const unread = (one.panel ?? undefined) !== undefined && panel === undefined;
 	const parts = partsOf(one.parts);
 	return {
 		id: wantId(one.kind, began),
@@ -152,7 +156,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		since: began,
 		said,
 		...(asked === undefined ? {} : { asked }),
-		...(ask ? { ask } : {}),
+		...(ask && !unread ? { ask } : {}),
 		...(panel ? { panel } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),

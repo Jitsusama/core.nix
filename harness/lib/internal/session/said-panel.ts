@@ -18,6 +18,7 @@
  * lines it left out.
  */
 
+import { headOfText } from "../../mesh/looks/text.ts";
 import { unescaped } from "../../mesh/shown-line.ts";
 import { isRecord } from "../record.ts";
 
@@ -43,10 +44,12 @@ export const PANEL_TITLE_CHARS = 200;
 /**
  * What a line may not hold: a control or format character or a line or
  * paragraph separator, each but the tab, which a diff or a table is
- * laid by. What draws the line is then shown what its panel says, with
- * no mark turning it.
+ * laid by, so what draws the line is shown what its panel says, with
+ * no mark turning it. Nor half of a surrogate pair with no other half:
+ * written to a presence it is an escape a reader holding text to whole
+ * characters refuses, the presence with it.
  */
-const DROPPED = /(?!\t)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const DROPPED = /(?!\t)[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu;
 
 /** What ends a line inside a string a renderer gave as one. */
 const LINE_ENDS = /\r?\n/u;
@@ -89,11 +92,14 @@ export function panelSaid(
 	};
 }
 
-/** `text` held to `most`, ended with an ellipsis where it was cut. */
+/**
+ * `text` held to `most`, ended with an ellipsis where it was cut, and
+ * cut between two characters, never through a pair.
+ */
 function headOf(text: string, most: number): string {
 	return text.length <= most
 		? text
-		: `${text.slice(0, most - 1).trimEnd()}\u2026`;
+		: `${headOfText(text, most - 1).trimEnd()}\u2026`;
 }
 
 /** Whether `line` is one a panel says: plain, and one line. */

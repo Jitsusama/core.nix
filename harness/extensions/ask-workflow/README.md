@@ -30,7 +30,7 @@ pi's to answer in. There a single question is said at once, its
 words whole beside its choices, for the window that reads the
 session from its machine's node to draw, and what you pick or
 type there is taken the same way. Several questions at once are
-not said yet, and the agent is told no interface is there.
+not said yet, and the agent is told to ask them one at a time.
 
 A question never holds its session for long. Left unanswered
 five minutes, or asked while your screen is locked or you are

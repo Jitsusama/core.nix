@@ -160,15 +160,25 @@ describe("ask in a session bound with no screen", () => {
 		const answer = asked([SCOPE]);
 
 		const want = await standing();
-		answerWant(wantId(want.kind, want.since), { other: "Only today's rows" });
+		answerWant(
+			wantId(want.kind, want.since),
+			{ other: "Only today's rows" },
+			undefined,
+			want.ask?.raised,
+		);
 
 		await expect(answer).resolves.toBe("Q1: user wrote: Only today's rows");
 	});
 
-	it("still answers an error for several questions, which are not said yet", async () => {
+	it("tells the agent to ask several questions one at a time, which reaches the person", async () => {
 		boundWithNoScreen();
 
-		await expect(asked([SCOPE, ORDER])).resolves.toContain("UI not available");
+		const told = await asked([SCOPE, ORDER]);
+
+		expect(told).toContain("Ask each question in a call of its own");
+		expect(told, "not that nobody can be asked").not.toContain(
+			"UI not available",
+		);
 		expect(heard, "nothing is said that nobody could answer").toEqual([]);
 	});
 

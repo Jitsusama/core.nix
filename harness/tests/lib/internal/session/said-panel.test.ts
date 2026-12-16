@@ -25,11 +25,20 @@ describe("a panel made from what it draws", () => {
 			"\u001b]8;;https://tern.example\u0007a link\u001b]8;;\u0007",
 			"turned\u202e round",
 			"\tindented by a tab",
+			// Half a pair alone is an escape a strict reader refuses, the
+			// presence with it; a whole pair is a character like any other.
+			"half \ud83d a pair, and \ud83d\ude00 whole",
 		]);
 
 		expect(panel).toEqual({
 			title: "Commit",
-			body: ["+ added", "a link", "turned round", "\tindented by a tab"],
+			body: [
+				"+ added",
+				"a link",
+				"turned round",
+				"\tindented by a tab",
+				"half  a pair, and \ud83d\ude00 whole",
+			],
 		});
 	});
 
@@ -52,6 +61,10 @@ describe("a panel made from what it draws", () => {
 		const long = panelSaid("x".repeat(PANEL_TITLE_CHARS + 1), []).title;
 		expect(long).toHaveLength(PANEL_TITLE_CHARS);
 		expect(long).toMatch(/\u2026$/);
+		const pair = `${"x".repeat(PANEL_TITLE_CHARS - 2)}\ud83d\ude00 and on`;
+		expect(panelSaid(pair, []).title, "cut before a pair, not in it").toBe(
+			`${"x".repeat(PANEL_TITLE_CHARS - 2)}\u2026`,
+		);
 		expect(panelSaid("  ", []), "one that says nothing").toEqual({ body: [] });
 	});
 
@@ -84,6 +97,16 @@ describe("a panel read from outside", () => {
 		expect(panelFrom({ body: [] })).toEqual({ body: [] });
 	});
 
+	it("reads back whole a body its writer filled to the bound", () => {
+		// The two count alike: a reader one short would drop the panel.
+		const full = panelSaid(
+			undefined,
+			Array.from({ length: PANEL_BODY_CHARS + 5 }, () => "x"),
+		);
+
+		expect(panelFrom(full)).toEqual(full);
+	});
+
 	it("is none where its body is not plain lines within the bound", () => {
 		for (const body of [
 			undefined,
@@ -91,6 +114,7 @@ describe("a panel read from outside", () => {
 			[7],
 			["one\ntwo"],
 			["\u001b[1mbold"],
+			["half \ud83d a pair"],
 			["x".repeat(PANEL_BODY_CHARS)],
 		]) {
 			expect(panelFrom({ body }), JSON.stringify(body)?.slice(0, 20)).toBe(
@@ -147,9 +171,12 @@ describe("a want that carries a panel", () => {
 			...ask,
 			panel: { body: ["git push"] },
 		});
-		const over = wants.raise("approval", "Held: a call");
+		const over = wants.raise("approval", "Pull", undefined, ask);
 
-		expect(heard.at(-1), "an ask raised over it says none").not.toHaveProperty(
+		expect(heard.at(-1), "an ask raised over it says its own choices").toEqual(
+			expect.objectContaining({ said: "Pull", ask: expect.anything() }),
+		);
+		expect(heard.at(-1), "and no panel of another's").not.toHaveProperty(
 			"panel",
 		);
 		over();

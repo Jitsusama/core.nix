@@ -86,19 +86,29 @@ describe("a want", () => {
 	// its want, and a presence is where a node reads it.
 	it("reads its panel from outside, whole or not at all", () => {
 		const since = "2026-12-16T06:30:00Z";
+		const ask = { choices: [{ value: "keep", label: "Keep it" }] };
 		const read = (panel: unknown) =>
-			wantFrom({ kind: "approval", since, said: "Commit", panel });
-		const panel = { title: "Commit", body: ["fix(cache): drop rows"], cut: 2 };
+			wantFrom({ kind: "question", since, said: "Keep it?", ask, panel });
+		const panel = {
+			title: "Keep it?",
+			body: ["It is three days old."],
+			cut: 2,
+		};
 
-		expect(read(panel)?.panel).toEqual(panel);
-		expect(
-			read({ body: ["one\ntwo"] }),
-			"a line that is two",
-		).not.toHaveProperty("panel");
-		expect(read("Commit"), "one that is no panel").not.toHaveProperty("panel");
-		expect(read(undefined), "a session with a screen").not.toHaveProperty(
-			"panel",
-		);
+		expect(read(panel)).toMatchObject({ panel, ask });
+		// No screen shows a panel said, so one unread leaves its choices
+		// beside what nobody drew: they go with it.
+		for (const unread of [{ body: ["one\ntwo"] }, "Keep it?", 7]) {
+			const want = read(unread);
+			expect(want, JSON.stringify(unread)).not.toHaveProperty("panel");
+			expect(want, JSON.stringify(unread)).not.toHaveProperty("ask");
+		}
+		// Named by no word, or as a record names a word it lacks.
+		for (const none of [undefined, null]) {
+			const drawn = read(none);
+			expect(drawn, "a session with a screen").not.toHaveProperty("panel");
+			expect(drawn?.ask, "whose choices stand").toEqual(ask);
+		}
 	});
 
 	it("keeps its id as what it says changes", () => {

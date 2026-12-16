@@ -55,7 +55,9 @@
  *
  * A want raised by a session whose pi draws nothing carries its panel
  * whole too (said-panel.ts): no screen shows the panel, so the want is
- * all a window reading the session's node has to draw it from.
+ * all a window reading the session's node has to draw it from. Such an
+ * ask takes only an answer that names its raising, since nothing but
+ * the want says which panel its person read.
  *
  * Long because the order of a want's raisings, what it says and which
  * ask takes an answer are one closure's state, read from outside in the
@@ -594,7 +596,8 @@ export interface Wants {
 	 * Give the want `id` names an answer from away from its panel,
 	 * answering whether a panel took it. Nothing takes one for a want
 	 * that has ended, that is no ask, or whose ask offers no such answer,
-	 * nor one naming a raising the want doesn't say now. Wants a copy
+	 * nor one naming a raising the want doesn't say now, nor one naming
+	 * none where the ask says its panel. Wants a copy
 	 * from before raisings still holds after a reload read none named.
 	 */
 	answer?(id: string, given: GivenAnswer, raised?: number): boolean;
@@ -964,6 +967,10 @@ export function createWants(from = Date.now()): Wants {
 				// no ask raised since, or said again from beneath, takes it.
 				if (raised !== undefined && said?.raised !== raised) return false;
 				const ask = said?.ask;
+				// An ask that says its panel has no screen: the want is all
+				// its person was shown, so an answer naming no raising could
+				// be one to a panel said before it, and is refused.
+				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
 				ask.take(given);
 				return true;

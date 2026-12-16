@@ -1,22 +1,20 @@
 /**
- * A prompt in a session whose pi draws nothing is said whole with its
+ * A question in a session whose pi draws nothing is said whole with its
  * want, and answered by the want's id: its title, every line of its
- * content as written, and each thing it could be answered with. What is
- * checked is what the session says on its bus and what the prompt
- * answers its caller; the node and whatever draws the panel are stood
- * in for by the answer they would send.
+ * content as written, and the choices its asker named. What is checked
+ * is what the session says on its bus and what the prompt answers its
+ * caller; the node and whatever draws the panel are stood in for by
+ * the answer they would send. A prompt that names no choices, a gate,
+ * is not said, and answers as cancelled.
  */
 
 import {
 	createEventBus,
 	type ExtensionContext,
+	initTheme,
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	forgetNoPerson,
-	learnNoPerson,
-} from "../../../lib/internal/session/no-person.ts";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	boundWithNoScreen,
 	forgetNoScreen,
@@ -25,14 +23,18 @@ import { PANEL_BODY_CHARS } from "../../../lib/internal/session/said-panel.ts";
 import {
 	answerWant,
 	forgetWants,
+	type GivenAnswer,
 	onWants,
 	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
+import { renderMarkdown } from "../../../lib/ui/content-renderer.ts";
 import { closeEveryPanel } from "../../../lib/ui/panel/panel-registry.ts";
 import { promptSingle } from "../../../lib/ui/panel.ts";
 import { HSCROLL_CONTENT_WIDTH } from "../../../lib/ui/scroll-region.ts";
+import type { SinglePromptConfig } from "../../../lib/ui/types.ts";
+import { pinStdout } from "./pi-screen.ts";
 
 /** A theme that colours as a terminal's would, in escape sequences. */
 const coloured = {
@@ -53,7 +55,27 @@ const OPTIONS = [
 	{ label: "Keep it", value: "keep", description: "It stays as it is." },
 	{ label: "Roll it back", value: "back" },
 ];
+
+/** The choices a question's asker names, as `ask` names its own. */
+const ASK = {
+	choices: [
+		{ value: "keep", label: "Keep it", description: "It stays as it is." },
+		{ value: "back", label: "Roll it back" },
+	],
+};
+
+/** A question over `more`, its choices named as `ask` names them. */
+function question(more: Partial<SinglePromptConfig> = {}): SinglePromptConfig {
+	return {
+		content: () => [],
+		options: OPTIONS,
+		want: { kind: "question", ask: ASK },
+		...more,
+	};
+}
+
 let heard: WantEvent[] = [];
+let unpin: (() => void) | undefined;
 
 /** The want standing, as last said. */
 function standing(): Extract<WantEvent, { since: string }> {
@@ -62,11 +84,21 @@ function standing(): Extract<WantEvent, { since: string }> {
 	return last;
 }
 
-/** The id an answer names the standing want by. */
-function standingId(): string {
+/** Answer the standing want as its reader would, naming the raising it read. */
+function answer(given: GivenAnswer): boolean {
 	const want = standing();
-	return wantId(want.kind, want.since);
+	return answerWant(
+		wantId(want.kind, want.since),
+		given,
+		undefined,
+		want.ask?.raised,
+	);
 }
+
+beforeAll(() => {
+	// Prose is laid with pi's own theme for markdown.
+	initTheme();
+});
 
 beforeEach(() => {
 	forgetWants();
@@ -81,49 +113,44 @@ afterEach(() => {
 	closeEveryPanel();
 	forgetWants();
 	forgetNoScreen();
-	forgetNoPerson();
+	unpin?.();
+	unpin = undefined;
 });
 
-describe("a prompt in a session bound with no screen", () => {
+describe("a question in a session bound with no screen", () => {
 	it("says its panel whole at once and takes a choice by its want's id", async () => {
 		boundWithNoScreen();
-		const answer = promptSingle(screenless(), {
-			title: "Roll the cache back?",
-			content: (theme) => [
-				theme.fg("accent", "The cache is three days old."),
-				"",
-				`  It holds ${theme.bold("412")} entries.   `,
-			],
-			options: OPTIONS,
-			want: { kind: "question" },
-		});
+		const asked = promptSingle(
+			screenless(),
+			question({
+				title: "Roll the cache back?",
+				content: (theme) => [
+					theme.fg("accent", "The cache is three days old."),
+					"",
+					`  It holds ${theme.bold("412")} entries.   `,
+				],
+				want: {
+					kind: "question",
+					said: "Roll it back?",
+					asked: "Roll it back?\n\nIt is three days old.",
+					ask: { ...ASK, recommended: "keep" },
+				},
+			}),
+		);
 
 		expect(standing(), "said with no wait, as nobody is at a screen").toEqual({
 			kind: "question",
 			since: expect.any(String),
-			said: "Roll the cache back?",
-			ask: {
-				choices: [
-					{
-						value: "keep",
-						label: "Keep it",
-						description: "It stays as it is.",
-					},
-					{ value: "back", label: "Roll it back" },
-				],
-				raised: expect.any(Number),
-			},
+			said: "Roll it back?",
+			asked: "Roll it back?\n\nIt is three days old.",
+			ask: { ...ASK, recommended: "keep", raised: expect.any(Number) },
 			panel: {
 				title: "Roll the cache back?",
 				body: ["The cache is three days old.", "", "  It holds 412 entries."],
 			},
 		});
-		const raised = standing().ask?.raised;
-		expect(
-			answerWant(standingId(), { value: "back" }, undefined, raised),
-			"the prompt takes it",
-		).toBe(true);
-		await expect(answer, "answered as if picked").resolves.toEqual({
+		expect(answer({ value: "back" }), "the prompt takes it").toBe(true);
+		await expect(asked, "answered as if picked").resolves.toEqual({
 			type: "option",
 			value: "back",
 		});
@@ -133,209 +160,167 @@ describe("a prompt in a session bound with no screen", () => {
 		});
 	});
 
+	it("refuses a choice its asker didn't name, and an answer naming no raising", async () => {
+		boundWithNoScreen();
+		const asked = promptSingle(screenless(), question());
+		const want = standing();
+		const id = wantId(want.kind, want.since);
+
+		expect(answer({ value: "neither" })).toBe(false);
+		// With no screen the want is all its person read, so an answer
+		// that doesn't say which raising it read could be one to a
+		// question said before this one.
+		expect(answerWant(id, { value: "keep" })).toBe(false);
+		expect(answer({ value: "keep" })).toBe(true);
+		await expect(asked).resolves.toEqual({ type: "option", value: "keep" });
+	});
+
 	it("says each line as written, to be wrapped by whoever draws it", async () => {
 		boundWithNoScreen();
+		// A host started in a terminal: prose is held to the screen it is
+		// drawn on, and with none that would be this one.
+		unpin = pinStdout(40, 20);
+		const prose = Array.from({ length: 40 }, () => "seven").join(" ");
 		const widths: number[] = [];
-		const answer = promptSingle(screenless(), {
-			content: (_theme, width) => {
-				widths.push(width);
-				return ["a line"];
-			},
-			options: OPTIONS,
-		});
+		const asked = promptSingle(
+			screenless(),
+			question({
+				content: (theme, width) => {
+					widths.push(width);
+					return renderMarkdown(prose, theme, width);
+				},
+			}),
+		);
 
 		expect(widths, "laid at the width that wraps nothing").toEqual([
 			HSCROLL_CONTENT_WIDTH,
 		]);
-		answerWant(standingId(), { value: "keep" });
-		await answer;
-	});
-
-	it("offers Enter's approval and each action, answered by its key", async () => {
-		boundWithNoScreen();
-		const gate = () =>
-			promptSingle(screenless(), {
-				title: "Commit",
-				content: () => ["fix(cache): drop stale rows"],
-				actions: [{ key: "r", label: "Reject" }],
-			});
-
-		const approved = gate();
-		expect(standing()).toMatchObject({
-			kind: "approval",
-			said: "Commit",
-			ask: {
-				choices: [
-					{ value: "__enter__", label: "Approve" },
-					{ value: "r", label: "Reject" },
-				],
-				allowOther: true,
-			},
-		});
-		answerWant(standingId(), { value: "__enter__" });
-		await expect(approved).resolves.toEqual({
-			type: "action",
-			key: "__enter__",
-		});
-
-		const rejected = gate();
-		answerWant(standingId(), { value: "r" });
-		await expect(rejected).resolves.toEqual({ type: "action", key: "r" });
-
-		const redirected = gate();
-		answerWant(standingId(), { other: "Say why the rows went stale" });
-		await expect(redirected, "his words redirect it").resolves.toEqual({
-			type: "redirect",
-			note: "Say why the rows went stale",
-		});
+		expect(standing().panel?.body, "one paragraph, one line").toEqual([
+			` ${prose}`,
+		]);
+		answer({ value: "keep" });
+		await asked;
 	});
 
 	it("takes his words as typed into the option that opens an editor", async () => {
 		boundWithNoScreen();
-		const answer = promptSingle(screenless(), {
-			content: () => [],
-			options: [
-				...OPTIONS,
-				{ label: "Type something...", value: "__other__", opensEditor: true },
-			],
-			want: { kind: "question", said: "Keep the bar?" },
-		});
+		const asked = promptSingle(
+			screenless(),
+			question({
+				options: [
+					...OPTIONS,
+					{ label: "Type something...", value: "__other__", opensEditor: true },
+				],
+				want: { kind: "question", ask: { ...ASK, allowOther: true } },
+			}),
+		);
 
-		expect(standing().ask, "the editor's option is his words").toMatchObject({
-			choices: [{ value: "keep" }, { value: "back" }],
-			allowOther: true,
-		});
-		answerWant(standingId(), { other: "Shorter" });
-		await expect(answer).resolves.toEqual({
+		expect(answer({ other: "Shorter" })).toBe(true);
+		await expect(asked).resolves.toEqual({
 			type: "option",
 			value: "__other__",
 			editorText: "Shorter",
 		});
 	});
 
-	it("says the choices its asker named, as a prompt at a screen does", async () => {
-		boundWithNoScreen();
-		const ask = {
-			choices: [{ value: "keep", label: "Keep the cache" }],
-			recommended: "keep",
-		};
-		const answer = promptSingle(screenless(), {
-			content: () => ["One line."],
-			options: OPTIONS,
-			want: { kind: "question", said: "Which?", asked: "Which?\n\nWhy?", ask },
-		});
-
-		expect(standing()).toMatchObject({
-			said: "Which?",
-			asked: "Which?\n\nWhy?",
-			ask,
-			panel: { body: ["One line."] },
-		});
-		expect(
-			answerWant(standingId(), { value: "back" }),
-			"a choice the ask doesn't name is refused",
-		).toBe(false);
-		answerWant(standingId(), { value: "keep" });
-		await expect(answer).resolves.toEqual({ type: "option", value: "keep" });
-	});
-
 	it("stops at its bound and says how many lines it left out", async () => {
 		boundWithNoScreen();
 		const line = "x".repeat(999);
 		const fit = Math.floor(PANEL_BODY_CHARS / (line.length + 1));
-		const answer = promptSingle(screenless(), {
-			content: () => Array.from({ length: fit + 7 }, () => line),
-			options: OPTIONS,
-		});
+		const asked = promptSingle(
+			screenless(),
+			question({ content: () => Array.from({ length: fit + 7 }, () => line) }),
+		);
 
 		const panel = standing().panel;
 		expect(panel?.body.length, "every line that fits").toBe(fit);
 		expect(panel?.cut, "and the count of those that don't").toBe(7);
-		answerWant(standingId(), { value: "keep" });
-		await answer;
+		answer({ value: "keep" });
+		await asked;
 	});
 
 	it("answers as Escape would when its turn stops, and wants nothing more", async () => {
 		boundWithNoScreen();
 		const turn = new AbortController();
-		const answer = promptSingle(screenless(turn.signal), {
-			title: "Commit",
-			content: () => [],
-			actions: [],
-		});
-		const id = standingId();
+		const asked = promptSingle(screenless(turn.signal), question());
+		const want = standing();
 
 		turn.abort();
 
-		await expect(answer).resolves.toBeNull();
-		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
-		expect(answerWant(id, { value: "__enter__" }), "nothing takes one").toBe(
-			false,
-		);
+		await expect(asked).resolves.toBeNull();
+		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
+		expect(
+			answerWant(
+				wantId(want.kind, want.since),
+				{ value: "keep" },
+				undefined,
+				want.ask?.raised,
+			),
+			"nothing takes one",
+		).toBe(false);
+
+		// One asked after its turn stopped would wait on a signal that
+		// has already fired, with its want standing.
+		heard = [];
+		await expect(
+			promptSingle(screenless(turn.signal), question()),
+		).resolves.toBeNull();
+		expect(heard, "and says nothing").toEqual([]);
 	});
 
 	it("answers as Escape would when its session ends", async () => {
 		boundWithNoScreen();
-		const answer = promptSingle(screenless(), {
-			content: () => [],
-			options: OPTIONS,
-		});
+		const asked = promptSingle(screenless(), question());
 
 		expect(closeEveryPanel(), "it is one of the session's panels").toBe(1);
 
-		await expect(answer).resolves.toBeNull();
-		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
+		await expect(asked).resolves.toBeNull();
+		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
 	});
 
 	it("comes down unanswered when what closes it from outside fires", async () => {
 		boundWithNoScreen();
 		const parked = new AbortController();
 		let shown = 0;
-		const answer = promptSingle(screenless(), {
-			content: () => [],
-			options: OPTIONS,
-			closer: {
-				signal: parked.signal,
-				verdict: "parked",
-				shown: () => {
-					shown += 1;
+		const asked = promptSingle(
+			screenless(),
+			question({
+				closer: {
+					signal: parked.signal,
+					verdict: "parked",
+					shown: () => {
+						shown += 1;
+					},
 				},
-			},
-		});
+			}),
+		);
 		expect(shown, "counted as shown from when it is said").toBe(1);
 
 		parked.abort();
 
-		await expect(answer).resolves.toBeNull();
+		await expect(asked).resolves.toBeNull();
 	});
 });
 
-describe("a prompt with no interface that nobody would be shown", () => {
-	it("answers as cancelled where its session has no person, whose want none reads", async () => {
+describe("a prompt with no interface that is not said", () => {
+	it("answers as cancelled where it is a gate, whose approval no want offers", async () => {
 		boundWithNoScreen();
-		await learnNoPerson(
-			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
-			async () => true,
-		);
+		const gates: SinglePromptConfig[] = [
+			{ title: "Commit", content: () => ["never read"], actions: [] },
+			{ title: "Commit", content: () => ["never read"], options: OPTIONS },
+			// A gate that named choices would offer them to every reader of
+			// its want, one that draws no panel among them.
+			question({ want: { kind: "approval", ask: ASK } }),
+		];
 
-		const answer = promptSingle(screenless(), {
-			title: "Commit",
-			content: () => ["never read"],
-			actions: [],
-		});
-
-		await expect(answer).resolves.toBeNull();
+		for (const gate of gates) {
+			await expect(promptSingle(screenless(), gate)).resolves.toBeNull();
+		}
 		expect(heard).toEqual([]);
 	});
 
 	it("answers as cancelled in a session not bound with no screen, as before", async () => {
-		const answer = promptSingle(screenless(), {
-			title: "Commit",
-			content: () => ["never read"],
-			actions: [],
-		});
-
-		await expect(answer).resolves.toBeNull();
+		await expect(promptSingle(screenless(), question())).resolves.toBeNull();
 		expect(heard).toEqual([]);
 	});
 });
