@@ -356,6 +356,12 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        # Handed the commit this core is, as the NixOS module of its
+        # name is below, for a Mac that imports it to say the same.
+        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/darwin.nix {
+          commit = self.rev or null;
+          floor = self.lastModified or 0;
+        };
         mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;
@@ -648,6 +654,13 @@
       # it, with core's windowed patches: `core.lib.windowedPi pkgs` is that
       # pi, built from the pi pkgs gives.
       lib.windowedPi = pkgs: import ./modules/pi/windowed-pi { inherit pkgs; };
+
+      # How a repository built on core gives the machines its provider makes
+      # for mycelium the keeper of the keys their sshd lets in:
+      # `core.lib.nodeKeys pkgs` is node-keys, built with the pkgs the made
+      # machine is, which that machine runs as root before sshd starts
+      # (modules/node-keys/src/lib.rs says what it lets in).
+      lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;

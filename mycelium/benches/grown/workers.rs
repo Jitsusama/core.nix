@@ -109,6 +109,11 @@ impl Said {
         Ok(())
     }
 
+    /// How many presences a node refused.
+    pub const fn refused(&self) -> usize {
+        self.presences_refused
+    }
+
     /// What the nodes answered, as measures.
     pub fn measures(&mut self) -> Vec<Measure> {
         self.sends.sort_by(f64::total_cmp);

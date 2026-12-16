@@ -7,6 +7,8 @@ use serde_json::{Value, json};
 
 use super::super::read;
 
+mod told;
+
 /// What a machine declaring the share `lends` says of itself when it
 /// is written out again, as a node says it to its realm.
 fn said_with(lends: &str) -> Value {
