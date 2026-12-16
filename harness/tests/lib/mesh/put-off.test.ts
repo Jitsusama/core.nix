@@ -12,16 +12,16 @@ import { putOff, putOffSaid } from "../../../lib/mesh/put-off.ts";
 const NOW = Date.parse("2026-12-16T20:25:00Z");
 
 /** Each of `texts` said to put work off, named by its own words when it isn't. */
-function saysEach(texts: string[]): void {
+function saysEach(texts: string[], at = NOW): void {
 	for (const text of texts) {
-		expect(putOff(text, NOW), text).toBeDefined();
+		expect(putOff(text, at), text).toBeDefined();
 	}
 }
 
 /** Each of `texts` let go unsaid, named by its own words when it isn't. */
-function letsEachGo(texts: string[]): void {
+function letsEachGo(texts: string[], at = NOW): void {
 	for (const text of texts) {
-		expect(putOff(text, NOW), text).toBeUndefined();
+		expect(putOff(text, at), text).toBeUndefined();
 	}
 }
 
@@ -82,6 +82,35 @@ describe("work put off to a day or an hour", () => {
 		expect(words).toMatch(/\.\.\.$/);
 		expect(words.length).toBeLessThan(long.length);
 	});
+
+	// Found by a reader of the first cut: a cut that fell inside the
+	// words, before them, or in the middle of a character.
+	it("keeps the words that put off whole, however the line about them runs", () => {
+		expect(
+			putOff(
+				"The mend is mine by 18:00Z Mon 21 Dec(see-harness/lib/mesh/put-off.ts#L120-L180-for-rows).",
+				NOW,
+			),
+		).toContain("by 18:00Z Mon 21 Dec");
+		expect(
+			putOff(`${"x".repeat(120)}/tomorrow ${"y".repeat(60)}`, NOW),
+		).toContain("tomorrow");
+		const faces = putOff(
+			`I read the rest tomorrow.${"\u{1F642}".repeat(30)}`,
+			NOW,
+		);
+		expect(faces).toContain("tomorrow");
+		expect(faces?.isWellFormed(), "no half of a character").toBe(true);
+	});
+
+	it("is said of a day to come past midnight, but not of an hour under way", () => {
+		const late = Date.parse("2026-12-16T23:50:00Z");
+		saysEach(["It is mine by 18:00Z Thu 17 Dec."], late);
+		letsEachGo(
+			["I ask its gate for it by 00:10Z Thu 17 Dec and merge on pass."],
+			late,
+		);
+	});
 });
 
 describe("a time that puts nothing off", () => {
@@ -97,6 +126,39 @@ describe("a time that puts nothing off", () => {
 			"Tuesday's merge took the row out.",
 			"#ops from 9 Dec 22:13:46Z: 42 repeats.",
 			"I promised it on 14 Dec and it fell.",
+			"It was at its gate by 23:00Z Tue 15 Dec, as said.",
+			"It was at its gate by 18:00Z Tue, as said.",
+			"It merged by 19:00Z Tue.",
+			"MERGED 20 Dec 2025 as 7fe2445.",
+			"The flake was first seen 3 Jun 14:02Z; 42 repeats.",
+		]);
+	});
+
+	it("is one that has passed by a clock near a day's or a year's end", () => {
+		letsEachGo(["It merged by 23:40Z."], Date.parse("2026-12-17T00:10:00Z"));
+		letsEachGo(
+			[
+				"Pushed 20:02Z Wed 30 Dec, at its gate.",
+				"MERGED 7fe2445 at 23:58:10Z Thu 31 Dec.",
+			],
+			Date.parse("2027-01-02T10:00:00Z"),
+		);
+		// A Sunday, when Tuesday's is as near ahead as behind.
+		letsEachGo(
+			["Tuesday's merge took the row out."],
+			Date.parse("2026-12-20T12:00:00Z"),
+		);
+		saysEach(
+			["The mend is mine by Mon 4 Jan."],
+			Date.parse("2026-12-30T10:00:00Z"),
+		);
+	});
+
+	it("is no time at all: a count beside a word that opens like a month", () => {
+		letsEachGo([
+			"Marked 12 rows done in the ledger.",
+			"Decision 20 is still open with the hub.",
+			"30 Decisions logged.",
 		]);
 	});
 
@@ -109,6 +171,10 @@ describe("a time that puts nothing off", () => {
 			"The bucket drops it at 12 days, so today's sixteen are rewritten by some push about 28 Dec.",
 			"The hub's key lapses 19 Dec 00:00Z.",
 			"The grant runs to 24 Dec.",
+			"The grant runs to Thu 24 Dec.",
+			"The read grant on the hub ends Thu 24 Dec.",
+			"Do not put this off to tomorrow, do it now.",
+			"Did you mean tomorrow?",
 			"262 of the 267 have a key folder (by Tuesday morning's key list).",
 		]);
 	});
@@ -123,6 +189,7 @@ describe("a time that puts nothing off", () => {
 			"Your session is not to park before 01:00Z Thu.",
 			"One background bash that sleeps until 01:00Z Thu and ends by itself.",
 			"A hold of thirty minutes, until 23:55Z.",
+			"I wait on your answer until 22:00Z and take silence as a no.",
 		]);
 	});
 
@@ -140,6 +207,8 @@ describe("a time that puts nothing off", () => {
 			"From Z3U3FS, word for word: \u00abthe head is mine by 18:00Z Mon 21 Dec\u00bb.",
 			"The row read \u201cdue Tue 22 Dec\u201d and now names what it waits on.",
 			"The field `due: 2026-12-21` is gone, and `by Mon 21 Dec` with it.",
+			'Z3U3FS said: "The head is not built. It is mine by 18:00Z Mon 21 Dec."',
+			"Its line, whole: \u00abnot built.\nMine by 18:00Z Mon 21 Dec.\u00bb Read and kept.",
 		]);
 	});
 });
