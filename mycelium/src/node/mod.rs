@@ -27110,6 +27110,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what a telling of a presence costs, by what it moved.
+    mod words_passed;
     // And what its log is told of a mission that is not kept.
     mod missions_told;
     // And what a shut launcher's watch hears of a session that works.

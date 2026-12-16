@@ -1,0 +1,280 @@
+//! What a telling of a presence costs the node, by what it moved. A
+//! session writes its presence as its step, its footer and what it
+//! has used move, and each write was judged as any other: every hold
+//! listed, twice, the book of starts read and each row weighed. A
+//! telling that moves only words a session says for a viewer is
+//! passed on to whoever watches and judges nothing, and a judgement
+//! lists what is held once.
+
+use super::said_held::holds;
+use super::told_lost::started;
+use super::*;
+
+/// When each presence here says it was written.
+const AT: &str = "2026-12-16T04:00:00Z";
+
+/// The words a session says for a viewer alone, each with something
+/// said in it.
+fn for_a_viewer() -> [(&'static str, Value); 6] {
+    [
+        ("step", json!("reading")),
+        ("stepDetail", json!({"kind": "tool", "name": "read"})),
+        ("footer", json!({"parts": ["a branch", "a cost"]})),
+        ("usage", json!({"turns": {"today": 3}})),
+        ("strip", json!({"now": {"text": "rows the skiff"}})),
+        ("at", json!("2026-12-16T04:00:05Z")),
+    ]
+}
+
+/// What skiff's session `id` says: addressed `address`, the process
+/// `pid`.
+fn says(id: &str, address: &str, pid: u32) -> Value {
+    json!({"session": id, "addresses": [address], "groups": [], "busy": false,
+           "state": "listening", "title": "Rowing", "at": AT, "owner": {"pid": pid}})
+}
+
+/// What skiff's second session says, with `word` said as `said`.
+fn second(word: &str, said: &Value) -> Value {
+    let mut body = says("s-2", "OAR002", 7002);
+    body[word] = said.clone();
+    body
+}
+
+/// Skiff's node over `dir`, three sessions of its own in `store`
+/// judged once: `s-1` to `s-3`, the second held as `h-2`.
+fn judged(dir: &Path, store: &Memory) -> Shared<Memory> {
+    holds(dir, "h-2", 7002, &["pi"]);
+    store.start_here("s-1", says("s-1", "OAR001", 7001), true);
+    store.start_here("s-2", says("s-2", "OAR002", 7002), true);
+    store.start_here("s-3", says("s-3", "OAR003", 7003), true);
+    started(dir, store)
+}
+
+/// How many times `skiff`'s holds have been listed.
+fn listed(skiff: &Shared<Memory>) -> usize {
+    hold::counted::listings(&skiff.held)
+}
+
+/// Waits until no pass over `skiff`'s sessions runs.
+async fn settled(skiff: &Shared<Memory>) {
+    let ended = async {
+        while skiff.judging.asked().running {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let waited = tokio::time::timeout(PATIENCE, ended).await;
+    waited.expect("the pass over the sessions ends");
+}
+
+/// Tells `skiff` a presence moved, as its store does, and waits out
+/// what that begins: how many times its holds were listed for it.
+async fn told(skiff: &Shared<Memory>) -> usize {
+    let before = listed(skiff);
+    skiff.changed(Change::Presence);
+    settled(skiff).await;
+    listed(skiff) - before
+}
+
+/// The session `id` as `skiff` holds it.
+fn held_as(skiff: &Shared<Memory>, id: &str) -> Session {
+    let sessions = skiff.lock().state.sessions();
+    let found = sessions.into_iter().find(|session| session.id == id);
+    found.expect("a session held by that id")
+}
+
+// K205V7's count of a home's node, 16 December 2026: with 152
+// sessions and no hold moving, each judgement listed the holds for
+// the sessions and again to say whether the machine is at work.
+#[tokio::test]
+async fn a_judgement_lists_what_is_held_once() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let before = listed(&skiff);
+
+    let judging = skiff.judge_sessions_apart();
+    let judging = judging.expect("none was being judged");
+    judging.await.expect("the judging runs to its end");
+
+    assert_eq!(listed(&skiff) - before, 1, "one listing serves the pass");
+}
+
+// The same count: 231 tellings in a minute, nine in ten moving only
+// what a session says for a viewer, and a judgement begun at each.
+// Each such word alone lists nothing held, reaches whoever watches,
+// and leaves the session as a whole judgement would make it.
+#[tokio::test]
+async fn a_telling_of_words_for_a_viewer_alone_lists_nothing_held_and_passes_them_on() {
+    for (word, said) in for_a_viewer() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+        let (_, mut watched) = skiff.watch(None, 0);
+        while watched.try_recv().is_ok() {}
+
+        store.start_here("s-2", second(word, &said), true);
+        assert_eq!(told(&skiff).await, 0, "`{word}` alone lists no hold");
+
+        let passed = held_as(&skiff, "s-2");
+        assert_eq!(passed.presence[word], said, "`{word}` is held as said");
+        let sent = watched.try_recv();
+        let Ok(Event::SessionChanged { session }) = sent else {
+            panic!("`{word}` reaches whoever watches: {sent:?}");
+        };
+        assert_eq!(*session, passed, "`{word}` is sent as it is held");
+        skiff.read_sessions();
+        let whole = held_as(&skiff, "s-2");
+        assert_eq!(passed, whole, "`{word}` as a whole judgement makes it");
+    }
+}
+
+// What a judgement found of the hold a session stands in is kept
+// through the words passed on: the hold is not looked for again, and
+// the session is not told as held by none.
+#[tokio::test]
+async fn words_passed_on_keep_the_hold_the_last_judgement_found() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let held = held_as(&skiff, "s-2").held;
+    assert_eq!(held.as_deref(), Some("h-2"), "the judgement found its hold");
+
+    store.start_here("s-2", second("step", &json!("bailing")), true);
+    assert_eq!(told(&skiff).await, 0, "a step alone lists no hold");
+
+    let passed = held_as(&skiff, "s-2");
+    assert_eq!(
+        passed.step.as_deref(),
+        Some("bailing"),
+        "its step is passed on"
+    );
+    assert_eq!(passed.held.as_deref(), Some("h-2"), "and its hold is kept");
+}
+
+// A session another machine runs says its words through a link, and
+// they are passed on as this machine's own are.
+#[tokio::test]
+async fn the_words_of_a_session_on_another_machine_are_passed_on_too() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let far = |step: &str| {
+        let mut body = says("f-1", "TERN01", 9001);
+        body["step"] = json!(step);
+        body
+    };
+    store.start_elsewhere("f-1", "tern", far("reading"));
+    let skiff = judged(dir.path(), &store);
+
+    store.start_elsewhere("f-1", "tern", far("writing"));
+    assert_eq!(told(&skiff).await, 0, "a far step alone lists no hold");
+
+    let passed = held_as(&skiff, "f-1");
+    assert_eq!(
+        passed.step.as_deref(),
+        Some("writing"),
+        "its step is passed on"
+    );
+    assert_eq!(passed.machine, "tern", "as the far machine's session");
+}
+
+// Any other word a session says may move what a judgement makes of
+// it, so a telling that moves one judges whole, as before.
+#[tokio::test]
+async fn a_telling_that_moves_another_word_judges_whole() {
+    let others = [
+        ("title", json!("Bailing")),
+        ("busy", json!(true)),
+        ("state", json!("parked")),
+        ("waits", json!([{"on": "a job"}])),
+        ("quest", json!("QEST-20261216-SKIFF1")),
+        ("since", json!("2026-12-16T04:00:05Z")),
+    ];
+    for (word, said) in others {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+
+        store.start_here("s-2", second(word, &said), true);
+        assert_eq!(told(&skiff).await, 1, "`{word}` moved judges whole");
+
+        let judged = held_as(&skiff, "s-2");
+        assert_eq!(judged.presence[word], said, "`{word}` is held as said");
+    }
+}
+
+// A session that comes, and one whose process ended though its
+// presence moved only a word for a viewer, are judged whole. The
+// one that comes is another machine's: one come here has its line
+// kept too, which lists the holds for itself.
+#[tokio::test]
+async fn a_session_come_or_ended_judges_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+
+    store.start_elsewhere("f-4", "tern", says("f-4", "TERN04", 9004));
+    assert_eq!(told(&skiff).await, 1, "one more session judges whole");
+    assert_eq!(held_as(&skiff, "f-4").address, "TERN04", "and is held");
+
+    store.start_here("s-2", second("step", &json!("ending")), false);
+    assert_eq!(told(&skiff).await, 1, "one that ended judges whole");
+    let ended = held_as(&skiff, "s-2").state;
+    assert_eq!(ended, SessionState::Ended, "and is held as ended");
+}
+
+// An ask that waits for a judgement begun after it weighs who may
+// reopen what by it. Words passed on are no judgement: they take no
+// number, and the ask is answered by a whole one.
+#[tokio::test]
+async fn words_passed_on_take_no_number_and_an_ask_waits_for_a_whole_judgement() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let begun = || {
+        skiff
+            .judgements
+            .begun
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+    let numbered = begun();
+
+    store.start_here("s-2", second("step", &json!("reading")), true);
+    assert_eq!(told(&skiff).await, 0, "a step alone lists no hold");
+    assert_eq!(begun(), numbered, "and takes no judgement's number");
+
+    store.start_here("s-2", second("step", &json!("writing")), true);
+    let before = listed(&skiff);
+    assert!(skiff.judged_anew(PATIENCE).await, "the ask is answered");
+    settled(&skiff).await;
+    assert_eq!(begun(), numbered + 1, "by a judgement with a number");
+    assert_eq!(listed(&skiff) - before, 1, "that listed what is held");
+}
+
+// A telling that comes while a judgement reads is taken after it, as
+// one pass more, and that pass lists no hold where only words for a
+// viewer moved.
+#[tokio::test]
+async fn a_telling_while_a_judgement_runs_lists_no_hold_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let before = listed(&skiff);
+    let (begin, begins) = std::sync::mpsc::channel();
+    let reads = store.hold_presences(begin);
+    let judging = skiff.judge_sessions_apart();
+    let judging = judging.expect("none was being judged");
+    let _begins = begun(begins).await.expect("the judgement reads");
+
+    store.start_here("s-2", second("step", &json!("reading")), true);
+    skiff.changed(Change::Presence);
+    drop(reads);
+    judging.await.expect("the judging runs to its end");
+
+    assert_eq!(listed(&skiff) - before, 1, "the judgement alone listed");
+    let step = held_as(&skiff, "s-2").step;
+    assert_eq!(
+        step.as_deref(),
+        Some("reading"),
+        "and the step is passed on"
+    );
+}
