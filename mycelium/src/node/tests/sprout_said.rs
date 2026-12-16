@@ -475,9 +475,9 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
 
 // The id a sprout names for its quest to be made under is held as
 // the quest it names is: refused before who asks is read, in words
-// that say the word back, where it is none, and where it is said
-// beside a quest that stands. The log says one line of either, a
-// clause in the refusal's place.
+// that open on the node's machine, where it is none and where it is
+// said beside a quest that stands. The log says one line of either,
+// a clause in the refusal's place.
 #[tokio::test]
 async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_no_letter_of_it() {
     let line = "a sprout is refused at the node's socket: the id it names for its quest to be \
@@ -485,11 +485,11 @@ async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_n
     for (more, opens) in [
         (
             json!({"quest_as": "Typed;By its asker"}),
-            "\"Typed;By its asker\" is no id to make a quest under",
+            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: ",
         ),
         (
             json!({"quest_as": "QEST-20261207-K3STR1", "quest": "QEST-20261116-42P0R4"}),
-            "a sprout names a quest that stands, for its session to work, or the id one is",
+            "skiff takes `quest` or `quest_as` on a sprout, never both, so nothing was started: ",
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");

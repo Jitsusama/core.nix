@@ -10,14 +10,20 @@ use super::*;
 const UNDER: &str = "QEST-20261207-K3STR1";
 
 /// What the sprout of `words` on `tern` starts that says `more`
-/// beside them, as a socket reads it, or how it is refused.
+/// beside them, as a socket of osprey's node reads it, or how it
+/// is refused.
 fn started_saying(words: &[&str], more: &serde_json::Value) -> Result<Sprouted, Refusal> {
+    started_on("osprey", words, more)
+}
+
+/// As [`started_saying`], judged by the node of the machine `here`.
+fn started_on(here: &str, words: &[&str], more: &serde_json::Value) -> Result<Sprouted, Refusal> {
     let mut asked = serde_json::json!({"words": words, "folder": "src/rows", "on": "tern"});
     let said = asked.as_object_mut().expect("an object");
     said.extend(more.as_object().expect("an object").clone());
     let asked: Sprout = serde_json::from_value(asked).expect("a sprout may say this");
     let home = Path::new("/home/kestrel");
-    starting(&asked, home, home, "osprey", &Held::of(&[], &[]))
+    starting(&asked, home, home, here, &Held::of(&[], &[]))
 }
 
 // Whoever starts a cell can say its address only once its session
@@ -80,7 +86,8 @@ fn the_id_a_sprout_names_for_its_quest_goes_in_its_seed_and_nowhere_else() {
 
 // One names a quest that stands, which the session loads; the other
 // an id no quest has, which the session makes one under. A sprout
-// saying both asks for two quests, so it is refused whole.
+// saying both asks for two quests, so it is refused whole, by the
+// machine whose node read it.
 #[test]
 fn a_sprout_naming_a_quest_to_work_and_an_id_to_make_one_under_is_refused() {
     let both = serde_json::json!({"quest": "QEST-20261116-42P0R4", "quest_as": UNDER});
@@ -89,31 +96,27 @@ fn a_sprout_naming_a_quest_to_work_and_an_id_to_make_one_under_is_refused() {
     assert_eq!(refused.code, Code::NotACell, "by the code a launcher knows");
     assert_eq!(
         refused.why,
-        "a sprout names a quest that stands, for its session to work, or the id one is made \
-         under for it, and this one names both, so nothing was started: leave one of the two \
-         out",
+        "osprey takes `quest` or `quest_as` on a sprout, never both, so nothing was started: \
+         leave one out",
         "in these words whole"
     );
 }
 
 // The id goes into what a harness reads as a quest's id and says in
 // an address, so it is held to the shape a quest's id has, and one
-// that is none is refused whole, in the name of the key that said
-// it, shown by no more than its first letters, each backtick as its
-// code point.
+// that is none is refused whole, by the machine whose node read it
+// and in the name of the key that said it, shown by no more than
+// its first letters, each backtick as its code point.
 #[test]
 fn an_id_to_make_a_quest_under_that_is_none_is_refused_by_its_key_and_shown_in_part() {
-    let takes = "is no id to make a quest under, so nothing was started: the key quest_as \
-                 takes one to 40 letters, digits and dashes, no dash first: name one so \
-                 written, or leave it out and the session mints its own";
     let wide = "x".repeat(200);
     let ticked = format!("`{}", "y".repeat(60));
     for (under, shown) in [
         ("not an id", "\"not an id\"".to_owned()),
         ("-QEST-1", "\"-QEST-1\"".to_owned()),
         ("", "\"\"".to_owned()),
-        (wide.as_str(), format!("{:?}", "x".repeat(32))),
-        (ticked.as_str(), format!("\"\\u{{60}}{}\"", "y".repeat(31))),
+        (wide.as_str(), format!("{:?}", "x".repeat(22))),
+        (ticked.as_str(), format!("\"\\u{{60}}{}\"", "y".repeat(16))),
     ] {
         let refused = started_saying(&["tidy"], &serde_json::json!({"quest_as": under}))
             .expect_err("no id a quest is made under");
@@ -124,14 +127,35 @@ fn an_id_to_make_a_quest_under_that_is_none_is_refused_by_its_key_and_shown_in_p
         );
         assert_eq!(
             refused.why,
-            format!("{shown} {takes}"),
+            format!(
+                "osprey makes no quest under {shown}, so nothing was started: `quest_as` is \
+                 one to 40 letters, digits and dashes, no dash first. Name one so written, or \
+                 leave it out and the session mints its own"
+            ),
             "{under:?} is refused in these words whole"
         );
-        assert!(
-            refused.why.len() < 240,
-            "a refusal is under 240 characters: {}",
-            refused.why.len()
-        );
+    }
+}
+
+// A machine made for a session is named in 34 letters, and a
+// refusal is one line a reader takes whole, so each of the two
+// stays under 240 characters there, whatever word was said: one
+// shown at its longest, and one whose every letter is said back
+// as six.
+#[test]
+fn a_refusal_of_the_id_a_quest_is_made_under_is_under_240_where_its_machine_is_34_letters() {
+    let machine = "osprey-osprey-osprey-osprey-osprey";
+    assert_eq!(machine.len(), 34, "a machine named as one made is");
+    let both = serde_json::json!({"quest": "QEST-20261116-42P0R4", "quest_as": UNDER});
+    for more in [
+        both,
+        serde_json::json!({"quest_as": "x".repeat(200)}),
+        serde_json::json!({"quest_as": "`".repeat(200)}),
+    ] {
+        let refused = started_on(machine, &["tidy"], &more).expect_err("it may not be named");
+        let (opens, long) = (&refused.why[..35], refused.why.chars().count());
+        assert_eq!(opens, format!("{machine} "), "its machine opens it");
+        assert!(long < 240, "saying {more}, it is {long} characters");
     }
 }
 
