@@ -38,7 +38,7 @@ import {
 	readHandover,
 	sizeIn,
 } from "./handover.ts";
-import { archiveNamedIn } from "./scratch-laid.ts";
+import { ARCHIVE_ABSENT, archiveNamedIn } from "./scratch-laid.ts";
 
 const MIB = 1024 * 1024;
 
@@ -197,7 +197,8 @@ export function waitsUntil(waited: Waited): {
  * Why the archive `name` of `handover` wasn't laid where it isn't
  * beside its done file as the arrival lays it: the size its done
  * file gives it, which is the leaving session's word, so the session
- * knows what it lacks, and that one landing later stays unlaid.
+ * knows what it lacks, and that one landing later is laid by its own
+ * pi (scratch-late.ts).
  */
 export function absentSaid(handover: Handover, name: string): string {
 	const bytes = sizeIn(handover, name);
@@ -205,7 +206,7 @@ export function absentSaid(handover: Handover, name: string): string {
 		bytes === undefined
 			? "of a size its done file doesn't say"
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
-	return `the archive isn't here, ${size}, and nothing lays one that comes later`;
+	return `${ARCHIVE_ABSENT}, ${size}, and where it lands later the session's pi lays it as its next run begins`;
 }
 
 /**

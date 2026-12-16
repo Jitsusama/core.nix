@@ -173,6 +173,27 @@ The reading is given a minute, as any ask of those records is. One
 that runs past it leaves the session's next ask refused until it
 ends, five minutes at most, and that ask may be a carry's.
 
+A session that came on without its scratch's archive lays it once it
+has landed (`lib/internal/carry/scratch-late.ts`). An arrival waits a
+minute for that archive alone, then starts the session told the size
+it lacks; a slow share brings it minutes later, and nothing else
+looks for it. So as each run of the session begins, a pi that didn't
+turn it away looks beside the done file its newest arrival here read:
+once the archive is there, at the size that done file gives it, it is
+laid as the arrival would have laid it, the arrival's record is
+written anew with what was laid, the same goes home on a room, and
+the run that begins is told in a message of its own
+(`carry-scratch-laid-late`). It is read once: one that doesn't hold
+up is recorded with why, and the session told what it still lacks.
+
+What it gives: the session's notes and labs minutes after a slow
+share, and a record that stops saying its scratch wasn't laid, which
+is what keeps the machine it left from being stopped. What it costs:
+one look for a record in each hypha's scratch as a pi's first run of
+a session begins, and one look for the archive at each run until it
+is read. What it doesn't do: look while the session takes no run, so
+an idle session's archive lies unlaid until its next one.
+
 It says, and writes no record. The records are what a fence grants a
 session its trees by, and an arrival's record lies in the quest's
 scratch, where a fenced command can write one. So what a start does

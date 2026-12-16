@@ -62,6 +62,12 @@ export interface ArrivalRecord {
 	 */
 	readonly scratch?: ScratchLaid;
 	/**
+	 * When the archive of its scratch, landed after it came on without
+	 * it, was read by the session's pi (scratch-late.ts): `scratch` is
+	 * then that reading's word, and the rest the arrival's still.
+	 */
+	readonly scratchLate?: string;
+	/**
 	 * The trees its done file says its carry left where they stood, on
 	 * the machine it came from (trees-left.ts); absent where it named
 	 * none.

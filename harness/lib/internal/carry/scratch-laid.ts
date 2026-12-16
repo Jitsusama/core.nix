@@ -90,6 +90,13 @@ export interface ScratchLaid extends StayedSaid {
 	readonly packed?: StayedNames;
 }
 
+/**
+ * How an archive's why opens where it wasn't beside its done file as
+ * the arrival laid it: the one why a later landing mends
+ * (scratch-late.ts).
+ */
+export const ARCHIVE_ABSENT = "the archive isn't here";
+
 /** What laying an archive needs. */
 export interface Laying {
 	/** The archive, beside the done file that names it. */
@@ -246,7 +253,7 @@ function readInto(laying: Laying, laid: Laid): string | undefined {
 		archive = openSync(laying.archive, READ_AS_FILE);
 	} catch (error) {
 		return errnoOf(error) === "ENOENT"
-			? (laying.absent ?? "the archive isn't here")
+			? (laying.absent ?? ARCHIVE_ABSENT)
 			: `the archive couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
 	try {

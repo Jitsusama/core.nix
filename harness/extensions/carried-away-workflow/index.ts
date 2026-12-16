@@ -56,6 +56,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/host.ts";
 import { endConversation } from "../../lib/core/session/owner.ts";
+import { onRoom } from "../../lib/internal/away/room.ts";
 import {
 	lookedIn,
 	placedIn,
@@ -67,6 +68,10 @@ import {
 import { doubtSaid } from "../../lib/internal/carry/carry-failed.ts";
 import { followedFor } from "../../lib/internal/carry/crossing.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
+import {
+	LAID_LATE_TOLD,
+	lateArchives,
+} from "../../lib/internal/carry/scratch-late.ts";
 import {
 	byHand,
 	dropFailedCarries,
@@ -289,6 +294,29 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 		pi.on("agent_start", (_event, ctx) => {
 			if (turnedAway(ctx.sessionManager.getSessionId()) === undefined) return;
 			ctx.abort();
+		});
+		// A session that came on without its scratch's archive lays it once
+		// it has landed, as a run begins, and that run is told: an arrival
+		// waits a minute for it and nothing else looks after. Never in a pi
+		// that turned the session away, whose copy runs elsewhere.
+		const late = lateArchives({
+			workspaces: () => looking.workspaces ?? questWorkspacesRoot(),
+			now: looking.now ?? Date.now,
+			room: () => onRoom(looking.env ?? process.env),
+		});
+		pi.on("before_agent_start", (_event, ctx) => {
+			const session = ctx.sessionManager.getSessionId();
+			if (turnedAway(session) !== undefined) return undefined;
+			const said = late(session);
+			return said === undefined
+				? undefined
+				: {
+						message: {
+							customType: LAID_LATE_TOLD,
+							content: said,
+							display: true,
+						},
+					};
 		});
 	};
 }
