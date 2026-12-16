@@ -73,8 +73,8 @@ impl Merge {
 /// where it was and where it went: git's one name for a move, where it
 /// went, would read a file moved out of what a system builds as one the
 /// harness's install alone brings, and one moved out of a test as never
-/// having run. Asked of each merge by a git of its own, the 745 merges
-/// of 16 December were 745 gits every tick.
+/// having run. Asked of each merge by a git of its own, a day's merges
+/// were as many gits every tick.
 #[must_use]
 pub fn changed_each(since: &str) -> [&str; 9] {
     [
@@ -117,7 +117,9 @@ pub fn parse_times(log: &str) -> BTreeMap<String, i64> {
 
 /// What git is asked for the merges to main `core` doesn't hold, of
 /// those `since`, the `--since=` word they were listed with, picks:
-/// each of them `core` doesn't descend from, by name.
+/// each of them `core` doesn't descend from, by name. The core is
+/// given to git as it comes, so this is for one that names a commit:
+/// [`landed_on`] asks git of no other.
 #[must_use]
 pub fn lacked<'a>(since: &'a str, core: &'a str) -> [&'a str; 8] {
     [
@@ -146,9 +148,8 @@ fn names_a_commit(core: &str) -> bool {
 /// look that could count built, however many merges and looks name it;
 /// a core it couldn't say of holds nothing, and neither does one that
 /// names no commit, which it is never asked of. Asked of each merge and
-/// look in turn, a day of 745 merges cost a tick some 1,500 gits that
-/// each walked main's history, 14 to 18 s of processor every five
-/// minutes (16 December).
+/// look in turn, each ask walked main's history, and that was most of
+/// what a tick cost.
 #[must_use]
 pub fn landed_on(
     merges: &[Merge],
@@ -1069,9 +1070,8 @@ mod tests {
         }
     }
 
-    // On 16 December the day held 745 merges, and a tick asked git of
-    // each merge and look in turn: some 1,500 gits that each walked
-    // main's history, 14 to 18 s of processor every five minutes.
+    // Asked of each merge and look in turn, each ask walked main's
+    // history: most of what a tick cost on a day of many merges.
     #[test]
     fn a_core_is_asked_of_once_however_many_merges_and_looks_name_it() {
         let merges: Vec<Merge> = (0..40).map(|n| merged(&format!("m{n}"), 100 + n)).collect();

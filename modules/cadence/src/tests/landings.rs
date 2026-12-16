@@ -50,11 +50,10 @@ fn a_look(at: i64, core: &str) -> records::Look {
     }
 }
 
-// On 16 December main took 745 merges in a day, and each tick asked git
-// three times and more of every one: for its branch's time, for its
-// files, and of each look in turn whether its core held it. That was
-// over 2,200 gits a tick and 14 to 18 s of processor, every five
-// minutes, most of it some 1,500 walks of main's history.
+// Asked of each merge in turn, as `landings_asked` tells, a day's
+// landings cost a tick more gits than the day held merges. Of the
+// looks here, one built a core no clone holds, two built the same
+// core, and one, after the newest merge, built a core that lacks it.
 #[test]
 fn a_day_s_landings_ask_git_a_set_number_of_times_however_many_merges_it_holds() {
     let root = tempfile::tempdir().expect("a scratch folder");
@@ -63,8 +62,9 @@ fn a_day_s_landings_ask_git_a_set_number_of_times_however_many_merges_it_holds()
         looks: vec![
             a_look(BEGAN + 1250, &merges[1]),
             a_look(BEGAN + 2000, UNKNOWN),
+            a_look(BEGAN + 2500, &merges[1]),
+            a_look(BEGAN + 3650, &merges[3]),
             a_look(BEGAN + 3700, &merges[5]),
-            a_look(BEGAN + 3800, &merges[5]),
         ],
         ..records::Follower::default()
     };
@@ -80,10 +80,10 @@ fn a_day_s_landings_ask_git_a_set_number_of_times_however_many_merges_it_holds()
     .expect("the day's landings are read");
     assert_eq!(
         asked.get(),
-        6,
+        7,
         "git wasn't asked once for the merges, once for their files, once for their \
-         branches' times and once for each of the three cores a look built, whatever \
-         the six merges"
+         branches' times and once for each of the four cores a look built, whatever \
+         the six merges and the two looks of one core"
     );
     let read: Vec<_> = landings
         .iter()
@@ -97,14 +97,16 @@ fn a_day_s_landings_ask_git_a_set_number_of_times_however_many_merges_it_holds()
             )
         })
         .collect();
-    let late = Some(3700);
+    // The look at 3650 built the fourth merge, which lacks the two
+    // after it: they are on only from the look at 3700.
+    let (late, held) = (Some(3700), Some(3650));
     assert_eq!(
         read,
         [
             (merges[5].as_str(), 3600, Some(3300), "m5".to_owned(), late),
             (merges[4].as_str(), 3000, Some(2700), "m4".to_owned(), late),
-            (merges[3].as_str(), 2400, Some(2100), "m3".to_owned(), late),
-            (merges[2].as_str(), 1800, Some(1500), "m2".to_owned(), late),
+            (merges[3].as_str(), 2400, Some(2100), "m3".to_owned(), held),
+            (merges[2].as_str(), 1800, Some(1500), "m2".to_owned(), held),
             (
                 merges[1].as_str(),
                 1200,
@@ -121,7 +123,7 @@ fn a_day_s_landings_ask_git_a_set_number_of_times_however_many_merges_it_holds()
             ),
         ],
         "a merge's time, its branch's, its files or the first look whose core holds it \
-         wasn't what a git for each had said"
+         wasn't as the repository has them"
     );
 }
 
@@ -170,6 +172,32 @@ fn git_saying(
             Ok("aa 1700 p1 b1 Merge pull request #7 from x/y\n".to_owned())
         }
     }
+}
+
+// With no tip named, git's log says HEAD's line: the time of a commit
+// no merge brought.
+#[test]
+fn a_day_of_no_merges_asks_git_for_no_branch_s_time() {
+    let follower = records::Follower::default();
+    let mut asked = Vec::new();
+    let landings = landings_asked(
+        |args| {
+            asked.push(args.join(" "));
+            Ok(String::new())
+        },
+        0,
+        &follower,
+    )
+    .expect("the landings are read");
+    assert!(
+        landings.is_empty(),
+        "a day of no merges read as {} landings",
+        landings.len()
+    );
+    assert!(
+        asked.len() == 2 && !asked.iter().any(|ask| ask.contains("--no-walk")),
+        "git wasn't asked for the merges and their files alone: {asked:?}"
+    );
 }
 
 #[test]

@@ -834,15 +834,25 @@ fn landings_asked(
     ])?);
     let mut files = records::parse_changed(&git(&records::changed_each(&since))?);
     // Each branch's last commit is read alone, as `Core::commit_time`
-    // reads one, and with none named log would walk from HEAD.
+    // reads one, and with none named log would say HEAD's. The tips
+    // are parents of main's own merges, so a log that fails is no
+    // ordinary thing and is said: it costs every merge its time.
     let mut tips = vec!["log", "--no-walk=unsorted", "--format=%H %ct"];
     tips.extend(listed.iter().map(|(_, _, branch)| branch.as_str()));
     let times = if listed.is_empty() {
         BTreeMap::new()
     } else {
-        git(&tips)
-            .map(|log| records::parse_times(&log))
-            .unwrap_or_default()
+        match git(&tips) {
+            Ok(log) => records::parse_times(&log),
+            Err(why) => {
+                eprintln!(
+                    "cadence: git couldn't say when the day's merged branches were last \
+                     committed to ({why}), so this tick reads no merge's time from its \
+                     branch's last commit"
+                );
+                BTreeMap::new()
+            }
+        }
     };
     let merges = listed
         .into_iter()
