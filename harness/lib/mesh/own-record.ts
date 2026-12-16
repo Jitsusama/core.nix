@@ -27,9 +27,10 @@
 import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
+import { isSealedStatus } from "../internal/quest/status.ts";
 import { isRecord } from "../internal/record.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
-import { FROM_PERSON, isAddress } from "./address.ts";
+import { FROM_PERSON, isAddress, questAddress } from "./address.ts";
 import { isCurrent, type Lease } from "./lease.ts";
 import {
 	type OwnChange,
@@ -43,7 +44,7 @@ import {
 	openOnQuest,
 	questsListed,
 } from "./open-on-quest.ts";
-import { stretchOf } from "./own-flow.ts";
+import { type FlowSigns, stretchOf } from "./own-flow.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -202,30 +203,71 @@ export function ownLeft(
 	};
 }
 
+/** The most hyphae above one that are read for a seal. */
+const MOST_ABOVE = 16;
+
 /**
- * The stretch the mission of the session on `quest` sets before quiet
- * reads as a sign (own-flow.ts), in milliseconds: what its README
- * states, or a day where it states none. Nothing where its mission
- * stands by design, and nothing where that can't be told: for a
- * session on no quest, which is on no mission and is most often a
- * window the person opened; where the quest can't be read; and where
- * its README says its mission stands but states it not whole. Not
- * knowing leans toward saying nothing.
+ * The nearest sealed hypha at or above `quest` in `index`, by its
+ * tag: its own where that is concluded or retired, else the first one
+ * above it that is. A paused or blocked hypha is at rest, not sealed.
+ * What is above is read from the index's own account of what branches
+ * from what, so no field's name is leant on here.
  */
-export function ownStretch(
+function sealedAbove(index: QuestIndex, quest: string): FlowSigns["movedOn"] {
+	const aboveOf = (id: string) =>
+		[...index.children].find(
+			([above, under]) => above !== "" && under.includes(id),
+		)?.[0];
+	const seen = new Set<string>();
+	let at: string | undefined = quest;
+	while (at !== undefined && !seen.has(at) && seen.size <= MOST_ABOVE) {
+		seen.add(at);
+		if (isSealedStatus(index.quests.get(at)?.doc.frontMatter.status)) {
+			return { hypha: questAddress(at), own: at === quest };
+		}
+		at = aboveOf(at);
+	}
+	return undefined;
+}
+
+/**
+ * What the mission of the session on `quest` says of its end, read
+ * once from the records in `places`: the stretch it sets before quiet
+ * reads as a sign (own-flow.ts), in milliseconds, who its record names
+ * as asker, and the hypha at or above it that is sealed, where one is.
+ *
+ * The stretch is what its README states, or a day where it states
+ * none. Nothing where its mission stands by design, and nothing where
+ * that can't be told: for a session on no quest, which is on no
+ * mission and is most often a window the person opened; where the
+ * quest can't be read; and where its README says its mission stands
+ * but states it not whole. Not knowing leans toward saying nothing.
+ */
+export function ownMission(
 	places: Pick<OwnRecordPlaces, "quests">,
 	quest: string | undefined,
-): number | undefined {
-	if (quest === undefined) return undefined;
-	const { held } = questHeld(places.quests, quest);
-	if (held === undefined) return undefined;
+): {
+	readonly stretchMs: number | undefined;
+	readonly asker: Asker;
+	readonly movedOn?: NonNullable<FlowSigns["movedOn"]>;
+} {
+	if (quest === undefined) {
+		return { stretchMs: undefined, asker: { by: "no-quest" } };
+	}
+	const { asker, held, index } = questHeld(places.quests, quest);
+	if (held === undefined) return { stretchMs: undefined, asker };
 	const mission = missionOf(held.said);
 	const extra: unknown = held.said._extra;
 	const stands =
 		mission === undefined
 			? isRecord(extra) && "standing" in extra
 			: mission.end !== "condition";
-	return stretchOf(held.said._extra, stands);
+	const movedOn = index === undefined ? undefined : sealedAbove(index, quest);
+	return {
+		stretchMs: stretchOf(held.said._extra, stands),
+		asker,
+		...(movedOn === undefined ? {} : { movedOn }),
+	};
 }
 
 /**

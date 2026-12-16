@@ -4788,7 +4788,7 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
     before = opened_before()
     copies: list[Path] = []
     try:
-        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
+        on_a_looks_open(shell, None, "Two Replies", "a copy of its file, written here")
         shell.send_key("ret")
         asked = opened_since(before)
         assert [one.partition(":")[0] for one in asked] == ["reader"], (
@@ -4806,10 +4806,10 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         written = copies[0].read_text()
         assert written == words, f"the copy of a room's file reads {written!r}, not {words!r}"
         # Still waiting with its choices is that it was answered nothing: its walk ends on
-        # a look in To Look At that offers Post Both.
+        # a look in Needs You that offers Post Both.
         shell.launcher_closed()
         once = opened_before()
-        on_a_looks_open(shell, "To Look At", "Two Replies", "a copy of its file, written here")
+        on_a_looks_open(shell, None, "Two Replies", "a copy of its file, written here")
         assert "Post Both" in shell.showing()["rows"], shell.showing()["rows"]
         shell.send_key("ret")
         again = opened_since(once)
@@ -4825,15 +4825,21 @@ def test_a_rooms_file_look_opens_a_copy_of_its_words_written_here(shell: Shell) 
         left_the_node("s-filer")
 
 
-def on_a_looks_open(shell: Shell, group: str, title: str, opens: str) -> None:
-    """Walk For You to the look `title` under `group` and rest on its Open, among its acts.
+def on_a_looks_open(shell: Shell, group: str | None, title: str, opens: str) -> None:
+    """Walk For You to the look `title` and rest on its Open, among its acts.
 
-    On the way its drawer says `opens` of what its Open opens.
+    A look that asks nothing back stands under `group` in Might Interest You. One a
+    session raised with choices holds that session up, so it stands in Needs You by its
+    own title, under no group, and `group` is None. On the way its drawer says `opens`
+    of what its Open opens.
     """
-    in_interest(shell)
-    shell.launcher_until(lambda shown: group in shown["rows"])
-    shell.down_to(group)
-    shell.step_in()
+    if group is None:
+        in_needs(shell)
+    else:
+        in_interest(shell)
+        shell.launcher_until(lambda shown: group in shown["rows"])
+        shell.down_to(group)
+        shell.step_in()
     shell.launcher_until(lambda shown: title in shown["rows"])
     shell.down_to(title)
     shell.launcher_until(
@@ -5263,8 +5269,9 @@ def read_at_return(shell: Shell, address: str, title: str, since: str) -> None:
         f"{address}'s want was lowered, so its row left by that and not by his press"
     )
     shell.close_launcher()
+    # Stepped into, Might Interest You lists what it holds, and it may hold nothing by
+    # now: the looks that ask stand in Needs You, so no other row is waited for here.
     in_interest(shell)
-    shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
     if "To Read" in shell.showing()["rows"]:
         shell.down_to("To Read")
         shell.step_in()
@@ -5282,10 +5289,7 @@ def picked_by_a_return_of_its_own(shell: Shell, address: str, title: str) -> Non
     longer fresh, Return on the answer rested on is a press of its own, and answers.
     """
     told = steers(address)
-    in_interest(shell)
-    shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
-    shell.down_to("To Look At")
-    shell.step_in()
+    in_needs(shell)
     shell.launcher_until(lambda shown: title in shown["rows"])
     shell.down_to(title)
     shell.send_key("ret")
@@ -5340,10 +5344,8 @@ def test_return_on_a_look_that_asks_rests_on_its_answers_its_go_to_keeping_the_l
     steered = steers("ROOMER")
     try:
         heard_wanting(shell, [address for address, _ in laid], since)
-        in_interest(shell)
-        shell.launcher_until(lambda shown: "To Look At" in shown["rows"])
-        shell.down_to("To Look At")
-        shell.step_in()
+        # A look with choices holds its session up, so it stands in Needs You by its title.
+        in_needs(shell)
         shell.launcher_until(lambda shown: "Room Terminal" in shown["rows"])
         shell.down_to("Room Terminal")
         pressed = (shell.showing()["selected"] or {}).get("name")

@@ -136,7 +136,7 @@ class Sent:
             "the pass doesn't say the kept record is laid"
         )
         page = self.page.read_text()
-        when = f"The record below is kept on another machine, and came to this one {said(came)}."
+        when = f"The record below came {said(came)}."
         unshown = html.escape(f"One sent since can't be shown: {why}.")
         assert f"<p>{when} {unshown}</p>\n<pre>\n{RECORD}</pre>" in page
         assert (self.kept.read_text(), self.kept.stat().st_mtime) == (RECORD, came)
@@ -146,7 +146,7 @@ def a_record_is_laid_as_a_page_that_says_when_it_came(sent: Sent) -> None:
     sent.came(RECORD)
     ran = sent.run()
     page = sent.page.read_text()
-    told = f"The record below is kept on another machine, and came to this one {said(CAME)}."
+    told = f"The record below came {said(CAME)}."
     assert (ran.returncode, ran.stdout, ran.stderr) == (0, LAID, "")
     assert f"<body>\n<p>{told}</p>\n<pre>\n{RECORD}</pre>\n</body>\n</html>\n" in page
     assert page[:16] == "<!doctype html>\n"
@@ -200,7 +200,7 @@ def a_page_nobody_changed_is_not_written_again(sent: Sent) -> None:
     # A record that came again with the same words is another record: the page says when.
     os.utime(sent.record, (CAME + 300, CAME + 300))
     assert sent.run().stdout == LAID
-    assert f"came to this one {said(CAME + 300)}.</p>" in sent.page.read_text()
+    assert f"record below came {said(CAME + 300)}.</p>" in sent.page.read_text()
     assert sent.kept.stat().st_mtime == CAME + 300
     assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
 
@@ -210,7 +210,7 @@ def a_record_that_stopped_coming_is_said_to_have(sent: Sent) -> None:
     last = int(time.time()) - STOPPED - 60
     sent.came(RECORD, at=last)
     ran = sent.run()
-    assert f"came to this one {said(last)}.{SINCE}</p>" in sent.page.read_text()
+    assert f"record below came {said(last)}.{SINCE}</p>" in sent.page.read_text()
     said_so = f"no whole record has come since {said(last)}, which the page says\n"
     assert (ran.returncode, ran.stdout) == (0, f"{LAID}{said_so}")
     sent.came(RECORD, at=int(time.time()) - STOPPED + 60)
@@ -235,7 +235,7 @@ def a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is(sent: Sent) 
     assert sent.run().returncode == 0
     sent.came(RECORD[:60])
     ran = sent.run()
-    told = f"came to this one {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
+    told = f"below came {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
     assert (ran.returncode, ran.stdout.splitlines()[0]) == (1, KEPT_LAID.rstrip("\n"))
     assert f"{told}</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
     # The same refusal again writes no page: the one laid stands as it was.
@@ -375,7 +375,7 @@ def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
     last = int(time.time()) - STOPPED - 60
     os.utime(sent.kept, (last, last))
     assert sent.run().returncode == 0
-    assert f"came to this one {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
+    assert f"below came {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
 
 
 def a_record_the_page_shows_with_no_word_against_it_is_counted(sent: Sent) -> None:
@@ -556,7 +556,7 @@ def a_record_dated_before_any_came_or_ahead_of_the_clock_is_turned_away(sent: Se
     assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, ahead - 60)
     sent.came(RECORD, at=TOO_EARLY + 1)
     assert sent.run().returncode == 0
-    assert f"came to this one {said(TOO_EARLY + 1)}.{SINCE}</p>" in sent.page.read_text()
+    assert f"below came {said(TOO_EARLY + 1)}.{SINCE}</p>" in sent.page.read_text()
 
 
 def a_link_laid_where_the_page_goes_is_replaced(sent: Sent) -> None:

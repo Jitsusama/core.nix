@@ -58,6 +58,12 @@
  * last of them, cut to a line, and the person couldn't answer from the
  * launcher (KP0L6A, 24 November).
  *
+ * A want raised by a session whose pi draws nothing carries its panel
+ * whole too (said-panel.ts): no screen shows the panel, so the want is
+ * all a window reading the session's node has to draw it from. Such an
+ * ask takes only an answer that names its raising, since nothing but
+ * the want says which panel its person read.
+ *
  * Long because the order of a want's raisings, what it says and which
  * ask takes an answer are one closure's state, read from outside in the
  * shapes kept beside it, and a split would pass that state between
@@ -72,6 +78,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
+import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -99,6 +106,11 @@ export type WantEvent =
 			readonly asked?: string;
 			/** The choices it can be answered with, when it is an ask. */
 			readonly ask?: WantAsk;
+			/**
+			 * The panel it waits on, whole, where its session's pi draws
+			 * nothing and the panel is drawn from the want alone.
+			 */
+			readonly panel?: SaidPanel;
 			/**
 			 * Set where it is a call held while the person is away: it
 			 * waits for them to be back and asks nothing of them now, where
@@ -612,7 +624,8 @@ export interface Wants {
 	 * Give the want `id` names an answer from away from its panel,
 	 * answering whether a panel took it. Nothing takes one for a want
 	 * that has ended, that is no ask, or whose ask offers no such answer,
-	 * nor one naming a raising the want doesn't say now. Wants a copy
+	 * nor one naming a raising the want doesn't say now, nor one naming
+	 * none where the ask says its panel. Wants a copy
 	 * from before raisings still holds after a reload read none named.
 	 */
 	answer?(id: string, given: GivenAnswer, raised?: number): boolean;
@@ -625,6 +638,11 @@ export interface Wants {
 /** An ask's choices, and what takes an answer given away from it. */
 export interface AskedWant extends WantAsk {
 	take(given: GivenAnswer): void;
+	/**
+	 * The panel the ask stands for, where no screen shows it: said
+	 * with the want for as long as this ask is the one it says.
+	 */
+	readonly panel?: SaidPanel;
 }
 
 /** What one raising of a want says. */
@@ -761,6 +779,22 @@ function unscrubbed(look: WantLook | undefined): WantLook | undefined {
 	return { ...bare, text, ...(cut ? { cut: true as const } : {}) };
 }
 
+/**
+ * The panel as said on the bus, or none where the ask stands for none:
+ * scrubbed as the want's line and its whole are, since a presence is
+ * read by every peer and a panel's content can quote a credential. A
+ * mark can be longer than what it stands for, so the bound is held
+ * again.
+ */
+function panelOf(ask: AskedWant): { panel?: SaidPanel } {
+	const { panel } = ask;
+	if (panel === undefined) return {};
+	const title =
+		panel.title === undefined ? undefined : scrubSecrets(panel.title).text;
+	const body = scrubSecrets(panel.body.join("\n")).text.split("\n");
+	return { panel: panelSaid(title, body, panel.cut) };
+}
+
 /** Whether `ask` takes `given`: a choice it offers, or words it allows. */
 function offers(ask: WantAsk, given: GivenAnswer): boolean {
 	if ("value" in given) {
@@ -792,6 +826,7 @@ export function createWants(from = Date.now()): Wants {
 			said: now.said,
 			...(now.asked === undefined ? {} : { asked: now.asked }),
 			...(now.ask ? { ask: choicesOf(now.ask, now.raised) } : {}),
+			...(now.ask ? panelOf(now.ask) : {}),
 			...(now.held ? { held: true as const } : {}),
 			...(now.answer ? { answer: true as const } : {}),
 			...(want.first === undefined ? {} : { firstSince: want.first }),
@@ -978,6 +1013,10 @@ export function createWants(from = Date.now()): Wants {
 				// no ask raised since, or said again from beneath, takes it.
 				if (raised !== undefined && said?.raised !== raised) return false;
 				const ask = said?.ask;
+				// An ask that says its panel has no screen: the want is all
+				// its person was shown, so an answer naming no raising could
+				// be one to a panel said before it, and is refused.
+				if (ask?.panel !== undefined && raised === undefined) return false;
 				if (!(ask && offers(ask, given))) return false;
 				ask.take(given);
 				return true;

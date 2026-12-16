@@ -42,6 +42,7 @@ function bindsPi(file: string): boolean {
 const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
+	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
 	"scripts/declared-called.ts": () =>
@@ -58,6 +59,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/host-release.ts": () => import("../../../scripts/host-release.ts"),
 	"scripts/host-take-up.ts": () => import("../../../scripts/host-take-up.ts"),
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
+	"scripts/idle-cells-cache.ts": () =>
+		import("../../../scripts/idle-cells-cache.ts"),
 	"scripts/idle-cells-log.ts": () =>
 		import("../../../scripts/idle-cells-log.ts"),
 	"scripts/learning-sensor.ts": () =>

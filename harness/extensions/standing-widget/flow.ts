@@ -23,6 +23,13 @@
  * A session that put its remains to its web and heard nothing in two
  * hours is told that too, once, the same way: nothing else would start
  * the turn in which it puts them to the network (lib/mesh/remains.ts).
+ * It is not told where the mesh holds an answer from a cell they were
+ * put to, and is told whatever its strip says it waits on.
+ *
+ * Quiet is one sign of a cell's end and its web gives others, each
+ * read from a record: the hypha it works on or one above it sealed,
+ * the cell its record names as asker ended, a twin live on its own
+ * hypha. The first two cut its stretch to an hour; all are said.
  *
  * Not knowing leans toward saying nothing: a session on no quest, one
  * whose quest can't be read, and one whose pi began within the half
@@ -39,16 +46,18 @@ import { isRecord } from "../../lib/internal/record.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
 import {
 	type FlowLine,
+	type FlowSigns,
 	flowFolder,
 	flowInLog,
 	flowLine,
 	keepFlow,
 	type OwnFlow,
 	ownFlowSaid,
+	SHORTEST_STRETCH_MS,
 	stretchNow,
 	takeTurn,
 } from "../../lib/mesh/own-flow.ts";
-import { ownRecordCounted, ownStretch } from "../../lib/mesh/own-record.ts";
+import { ownMission, ownRecordCounted } from "../../lib/mesh/own-record.ts";
 import {
 	isUnansweredSaid,
 	type RemainsKept,
@@ -65,9 +74,6 @@ import type { ReadingPlaces } from "./reading.ts";
 
 /** How often a session at rest looks at its flow. */
 export const LOOK_EVERY_MS = 5 * 60_000;
-
-/** The shortest stretch a mission states, under which nothing is read. */
-const SHORTEST_STRETCH_MS = 60 * 60_000;
 
 /**
  * How long after its pi began a session is told nothing: a session
@@ -167,42 +173,53 @@ export async function flowAtRest(
 	const log = flowInLog(at.entries);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
-	if (quietMs < SHORTEST_STRETCH_MS || at.waitingOn) return undefined;
+	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
+	// A session that put its remains most often says in its strip that
+	// it waits on their answer, so that line holds no telling of them.
+	const left = unanswered(places.flow, at.session, at.entries, at.now);
+	if (left !== undefined) {
+		const put = { id: left.id, to: left.to };
+		const mesh = askOwnFlow(bus, at.session, undefined, put);
+		if (mesh === undefined || mesh.paused) return undefined;
+		if (mesh.taken === undefined) {
+			const line: UnansweredLine = {
+				kind: "unanswered",
+				session: at.session,
+				cell: mesh.cell,
+				at: new Date(at.now).toISOString(),
+				remains: left.id,
+			};
+			return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
+				? { line, said: unansweredSaid(left) }
+				: undefined;
+		}
+	}
+	if (at.waitingOn) return undefined;
 	const quest = await places.questOf(at.session);
 	const record = {
 		quests: quest === undefined ? "" : await places.questsOf(quest),
 		ownChanges: places.ownChanges,
 		waiting: places.waiting,
 	};
-	const left = unanswered(places.flow, at.session, at.entries, at.now);
-	if (left !== undefined) {
-		const mesh = askOwnFlow(bus, at.session, undefined);
-		if (mesh === undefined || mesh.paused) return undefined;
-		const line: UnansweredLine = {
-			kind: "unanswered",
-			session: at.session,
-			cell: mesh.cell,
-			at: new Date(at.now).toISOString(),
-			remains: left.id,
-		};
-		return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
-			? { line, said: unansweredSaid(left) }
-			: undefined;
+	const { stretchMs, asker, movedOn } = ownMission(record, quest);
+	if (stretchMs === undefined) return undefined;
+	const recorded = asker.by === "cell" ? asker.address : undefined;
+	const sealed: FlowSigns = { ...(movedOn ? { movedOn } : {}), twins: [] };
+	const due = stretchNow({ stretchMs, told: log.told, signs: sealed });
+	// Short of its stretch, only the end of the cell its record names as
+	// asker could still cut it, so only then is the mesh asked this early.
+	let early: ReturnType<typeof askOwnFlow>;
+	if (due === undefined || quietMs < due) {
+		if (recorded === undefined) return undefined;
+		early = askOwnFlow(bus, at.session, recorded);
+		if (early?.askerEnded !== true) return undefined;
 	}
-	const stretchMs = ownStretch(record, quest);
-	const due = stretchNow({ stretchMs, told: log.told });
-	if (stretchMs === undefined || due === undefined || quietMs < due) {
-		return undefined;
-	}
-	const { asker, open } = ownRecordCounted(record, quest, {
+	const { open } = ownRecordCounted(record, quest, {
 		unanswered: [],
 		waits: 0,
 	});
-	const named =
-		asker.by === "cell" && asker.address !== undefined
-			? asker.address
-			: await places.starter?.();
-	const mesh = askOwnFlow(bus, at.session, named);
+	const named = recorded ?? (await places.starter?.());
+	const mesh = early ?? askOwnFlow(bus, at.session, named);
 	if (mesh === undefined || mesh.paused) return undefined;
 	const rows =
 		quest === undefined
@@ -221,6 +238,11 @@ export async function flowAtRest(
 		},
 		web: mesh.web,
 		open,
+		signs: {
+			...sealed,
+			...(mesh.askerEnded && named !== undefined ? { askerEnded: named } : {}),
+			twins: mesh.twins,
+		},
 	};
 	const line = flowLine(flow, {
 		session: at.session,

@@ -42,8 +42,8 @@ listens, and nothing system-wide is kept.
 3. **It is carried** where it asks beyond: `lib/mesh/line-need.ts`
    builds the need's text from the record (the words whole between
    two marks, when, the session and quest typed to, the machine, how
-   it came, the sha256 of the words) and the mesh's door
-   (`lib/mesh/need-door.ts`) sends it as a finding to the one live
+   it came, the sha256 of the words) and the need's road
+   (`lib/mesh/need-road.ts`) sends it as a finding to the one live
    cell that works on what it is about, the road `mesh_send` takes
    for a need. It goes once: the same words that went already, from
    this session at any time or from any session of the machine in the
@@ -82,9 +82,48 @@ realm, so a machine says which realms' lines travel:
 - A session whose quest's record can't be read has none of its lines
   read either: it may be a quest kept home.
 
+A line that holds what reads as a secret, by the scrub every tool's
+answer passes (`lib/internal/secrets/secrets.ts`), is carried
+nowhere and kept in no quest's record, typed here or carried in: a
+need lands in a mesh message on other machines and in another
+cell's log, and a record travels wherever its quest is read. The
+session is told the line is its own to pass on with the secret left
+out, and the count says why.
+
 One session sends at most 8 lines as needs in an hour, lines on
 their way counted with those sent. A line past that goes nowhere, and
 the session is told to say so to the person and to send nothing.
+
+## Where a Line Is Kept Whole
+
+The quest whose work a line is holds it, in its own record, and
+nothing system-wide does (`held.ts`,
+`lib/internal/quest/documents/person-lines.ts`). The harness writes
+it as the message is read, so no session's summary stands between
+the person's words and the quest:
+
+- **A line that stays** with the session it was typed to is kept in
+  that session's quest: one judged its own, one nothing could judge,
+  and one that asked beyond and went nowhere.
+- **A line that went** is kept by the quest whose cell it reaches,
+  when that cell is handed the need by the mesh or is started with
+  it, read back from the need's own text with its sum checked. A
+  cell started for a need reads the line before it has a quest, so
+  the line waits, eight at the most, until the session has one.
+
+Each is an entry in this machine's file for the day beside the
+Journey's, `attachments/journey/lines-DAY-from-MACHINE.md`: its
+sha256, when and to which session it was typed, how, by what it came
+and the words in a fence. A line is held once in a quest, by its
+sum. No session writes the file by hand: the record's gate refuses
+it. The quest's cell sets one thing beside a line, a state, with
+`quest lines`: `live`, naming the machine a behaviour was read on,
+when, and the check that read it, or `dropped`, naming why and whose
+word. `quest show` says how many lines the quest holds and how many
+have nothing live against them.
+
+A line typed to a session with no quest, to a quest kept home, or to
+a session whose lines may not be carried is kept nowhere.
 
 ## What Is Counted
 
@@ -129,3 +168,13 @@ and whom it reached.
   count and no note, and stays with its session as every line did.
 - What the need is about is said to the session in its note, in the
   judge's words, which are drawn from the line.
+- A quest holds a carried line only where its cell was handed the
+  need whole. One the mesh showed it as a glance, cut short, is not
+  kept, and neither is one that reached a session that never came to
+  have a quest.
+- A cell that passes a need on as not its own holds the line still,
+  until it sets it dropped.
+- A secret is known by its shape or by being one the machine holds.
+  One of a shape the scrub does not know goes as any word does.
+- Live is checked for its three parts, not for its truth: nothing
+  runs the check a state names.

@@ -3597,7 +3597,7 @@ onLinux {
     # Kept in Nix because its flags and node come from this evaluation,
     # and a script of its own would only be handed them back as words.
     pkgs.runCommandLocal "mycelium-node-takes-its-flags" { } ''
-      ${mycelium} node --help > help
+      { ${mycelium} node --help && ${mycelium} --help; } > help # the root's lists what every command takes
       for flag in ${lib.escapeShellArgs flags}; do
         # The whole flag, so one dropped beside a longer one, as --ssh
         # beside --ssh-option, isn't taken as there.
@@ -6377,9 +6377,10 @@ onLinux {
   # stands while the reader does and, stopped, says the reader off to
   # every realm's node in the rounds' own words, so a reader taken away
   # isn't read as failing for as long as the login lasts. The rounds and
-  # their timer are part of that unit and ordered after it, so systemd
-  # ends a round in flight before the off is said, and a switch that only
-  # changes the unit keeps it standing, so a reader that stays is never
+  # their timer are part of that unit and the rounds ordered after it
+  # and needing it, so systemd ends a round in flight before the off is
+  # said and starts none after, and a switch that only changes the unit
+  # keeps it standing, so a reader that stays is never
   # said off. That is what systemd and sd-switch do given those words,
   # which nothing here runs (readers/default.nix says where each was read), so
   # the unit is held to what they rest on: no word of its own lets
@@ -6389,7 +6390,7 @@ onLinux {
   # stopped it starts it again.
   mycelium-changes-reader-makes-its-rounds =
     holds "mycelium-changes-reader-makes-its-rounds"
-      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds or their timer aren't stopped before that unit is, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
+      "A Linux machine opening a change to its cells' senses has no reader on a timer begun a minute after its units start and counted from its last round's end, the reader isn't told its hosts from the store or doesn't ask every realm's node, runs in a slice agents run in, doesn't load a host's credential by name, no unit started with the account's says the reader off to every realm's node as it stops, the rounds aren't stopped before that unit is or start without it, their timer isn't stopped with it or is ordered after anything, a switch that changes that unit restarts it or another unit's stop or restart takes it down, its stop is given less time than saying the reader off can take, the timer names a switch method, GitHub's program isn't first for github.com on a machine with the broker or is named on a Mac, a machine opening no change, one with no node, or a Mac, has a reader, or the switch doesn't warn of exactly the hosts it opens that no program reads."
       (
         let
           forge = "/run/current-system/sw/bin/forge-changes";
@@ -6564,20 +6565,15 @@ onLinux {
         && !patient (main + "    round.patience.saying = Duration::from_secs(300);\n")
         && stands.Service.Slice == "background.slice"
         && stands.Install.WantedBy == [ "default.target" ]
-        # A round in flight and the timer that would start another stop
-        # before the off is said, whatever begins the stop, and a switch
-        # that only changes the unit leaves it standing.
-        &&
-          lib.all
-            (
-              unit:
-              unit.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
-              && unit.Unit.After == [ "sense-reader-changes-stands.service" ]
-            )
-            [
-              services.sense-reader-changes
-              timers.sense-reader-changes
-            ]
+        # A round in flight stops before the off is said, whatever begins
+        # the stop, and none starts after; the timer stops with it, after
+        # nothing (../readers/ordered.sh); a switch that only changes the
+        # unit leaves it standing.
+        && services.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.After == [ "sense-reader-changes-stands.service" ]
+        && services.sense-reader-changes.Unit.Requisite == [ "sense-reader-changes-stands.service" ]
+        && timers.sense-reader-changes.Unit.PartOf == [ "sense-reader-changes-stands.service" ]
+        && !(timers.sense-reader-changes.Unit ? After)
         && stays stands.Unit
         && !stays (removeAttrs stands.Unit [ "X-SwitchMethod" ])
         && !stays (stands.Unit // { X-SwitchMethod = "restart"; })

@@ -188,11 +188,15 @@ reader.
   account, and removing it unread anywhere else, its log saying why
   and never the key
 - `helped.rs`: `mycelium --help` setting the command's commands under
-  headings that name what each set holds, a line to each and none
-  past eighty columns at a terminal with the width, within sixty
-  through a pipe and within a narrower terminal, and closing on the
-  next help to run; the same by each way it is asked; a command's own
-  help laid as it was, and bare `mycelium` saying what it said
+  headings that name what each set holds, none under a heading that
+  names nothing, a line to each and none past eighty columns at a
+  terminal with the width, within sixty through a pipe and within a
+  narrower terminal; every help opening with the line to type and
+  what it is for, its example ahead of its options, what it says at
+  length under them with no word gone, and closing on the next help
+  to run; the options every command takes listed at the root alone;
+  the same by each way it is asked, a group named alone getting the
+  same; and bare `mycelium` saying what it said
 - `refused.rs`: the refusal a command ends on, said through a pipe
   as its one line and at a terminal as what was refused under the
   failed mark with the rest of the sentence under it, wrapped within
@@ -393,7 +397,7 @@ reader.
   `holds self end` where one is named, as on a room, asking that
   socket once to end the hold its asker runs in and the node nothing
 - `one_line/`: what a command asked for JSON printed, read as the one
-  line it is, that `hyphae.rs` and `vita.rs` share
+  line it is, that `hyphae.rs`, `vita.rs` and `vita_humus.rs` share
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine
@@ -590,8 +594,8 @@ reader.
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
 - `socket_home/`: a temporary home with the path in it where a
-  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs` and
-  `vita_kept.rs` share
+  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs`,
+  `vita_humus.rs` and `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
@@ -853,12 +857,18 @@ reader.
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
   kept, and the numbers never read
+- `vita_humus.rs`: `mycelium vita` counting the sessions that ended
+  in the last day across the realm from the humus, by how each
+  ended in the mycelium's words, each session once by its last
+  line; a humus named read in place of the one beside its state;
+  a machine that keeps none saying so; the row a person reads; and
+  a follower keeping the same in each count
 - `vita_asked/`: `mycelium vita` as its own process, asked of a node
-  at a socket with its state under a temporary home, that `vita.rs`
-  and `vita_kept.rs` share
+  at a socket with its state under a temporary home, that `vita.rs`,
+  `vita_humus.rs` and `vita_kept.rs` share
 - `vita_node/`: a stand-in answering as a node does, each kind with
-  the records a test gives it, that `vita.rs` and `vita_kept.rs`
-  share
+  the records a test gives it, that `vita.rs`, `vita_humus.rs` and
+  `vita_kept.rs` share
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
   joined to its hold, waiting again as the last goes, ending its
