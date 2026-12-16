@@ -230,7 +230,7 @@ fn unaddressed(text: &str, longest: usize) -> String {
     let mut count = 0;
     let mut at = 0;
     while at < bytes.len() && count < longest {
-        if let Some(width) = address(bytes, at) {
+        if let Some(width) = address_at(bytes, at) {
             said.push_str(SAID);
             count += SAID.len();
             at += width;
@@ -250,7 +250,7 @@ fn unaddressed(text: &str, longest: usize) -> String {
 /// none starts there. Every form but six pairs joined stands alone, with
 /// no letter or digit beside it, so a number or a word that only holds
 /// hex digits is kept.
-fn address(bytes: &[u8], at: usize) -> Option<usize> {
+fn address_at(bytes: &[u8], at: usize) -> Option<usize> {
     let rest = bytes.get(at..)?;
     let rest = &rest[..rest.len().min(LONGEST_ADDRESS)];
     if rest.get(..17).is_some_and(hardware) {
@@ -280,19 +280,33 @@ fn address(bytes: &[u8], at: usize) -> Option<usize> {
     if bare && alone(12, b"") {
         return Some(12);
     }
-    // A dot that ends a sentence isn't the address's.
-    let mut four = run(rest, |byte| byte.is_ascii_digit() || byte == b'.');
-    while let Some(shorter) = four.strip_suffix(b".") {
-        four = shorter;
-    }
+    let four = unended(run(rest, |byte| byte.is_ascii_digit() || byte == b'.'));
     if numbers(four) && alone(four.len(), b".") {
         return Some(four.len());
     }
-    let six = run(rest, |byte| byte.is_ascii_hexdigit() || byte == b':');
+    // An IPv6 address may end in IPv4's form, as ::ffff:10.0.0.7 does.
+    let six = unended(run(rest, |byte| {
+        byte.is_ascii_hexdigit() || byte == b':' || byte == b'.'
+    }));
+    let six = match six.iter().rposition(|byte| *byte == b':') {
+        Some(last) if six.contains(&b'.') && !numbers(&six[last + 1..]) => {
+            run(rest, |byte| byte.is_ascii_hexdigit() || byte == b':')
+        }
+        _ => six,
+    };
     let colons = six.iter().filter(|byte| **byte == b':').count();
     let wide = (six.windows(2).any(|pair| pair == b"::") && six.iter().any(u8::is_ascii_digit))
         || colons >= 6;
     (wide && alone(six.len(), b":")).then_some(six.len())
+}
+
+/// `bytes` without the dots that end them: a dot that ends a sentence
+/// isn't the address's.
+fn unended(mut bytes: &[u8]) -> &[u8] {
+    while let Some(shorter) = bytes.strip_suffix(b".") {
+        bytes = shorter;
+    }
+    bytes
 }
 
 /// The longest start of `bytes` whose every byte is `kind`.
@@ -598,7 +612,7 @@ mod tests {
                 "priority": 3,
                 "event": "Lease 10.0.0.7. Router fe80::200:ff:fe00:e2 dotted 0200.0000.00e3 \
                            bare 0200000000E4 kept 10:58:59 v1.1 CM-QOS 123456789012345 \
-                           999.0.0.1 dead:beef",
+                           999.0.0.1 dead:beef mapped ::ffff:10.0.0.8.",
             },
         ]);
         let kept = logged(&log);
@@ -629,7 +643,7 @@ mod tests {
                 "priority": 3,
                 "event": "Lease (an address). Router (an address) dotted (an address) \
                            bare (an address) kept 10:58:59 v1.1 CM-QOS 123456789012345 \
-                           999.0.0.1 dead:beef",
+                           999.0.0.1 dead:beef mapped (an address).",
             }),
             "an IP address or a hardware address of another form was kept, a time, a \
              version or a number was taken for one, or a field was kept past its length"
