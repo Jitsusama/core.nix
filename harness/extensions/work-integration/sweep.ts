@@ -189,6 +189,7 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 				paths: [],
 				untilSpent: [],
 				idleMayTake: [],
+				idleMayTakePinned: [],
 				claimedBy: new Map(),
 				answering: [],
 			};
@@ -199,6 +200,9 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 				untilSpent: claims.untilSpent ?? [],
 				idleMayTake: claims.idleMayTake ?? [],
 				claimedBy: claims.claimedBy ?? new Map(),
+				...(claims.idleMayTakePinned?.length
+					? { idleMayTakePinned: claims.idleMayTakePinned }
+					: {}),
 				...(claims.unread === undefined ? {} : { unread: claims.unread }),
 			};
 		},
@@ -249,13 +253,15 @@ export type SweepEnd = "ran" | "partly" | "rested" | "skipped" | "failed";
 
 /**
  * The trees held for good, those held only until spent, of those the
- * ones their holders let idle rules take while they live, and the ids
- * of the quests that list each.
+ * ones their holders let idle rules take while they live and the ones
+ * whose claim keeps no clean snapshot, and the ids of the quests that
+ * list each.
  */
 export interface SweepHolds {
 	held: string[];
 	untilSpent: string[];
 	idleMayTake?: string[];
+	idleMayTakePinned?: string[];
 	claimedBy?: ReadonlyMap<string, readonly string[]>;
 	/** Why the claims couldn't all be read, where they couldn't. */
 	unread?: string;
@@ -695,6 +701,10 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// A run its count or time cut short says how many it left, so it
 		// reads apart from one that found no more idle.
 		...(outcome.idleLeft === undefined ? {} : { idleLeft: outcome.idleLeft }),
+		// The aged snapshots a claim alone kept, which no reason names.
+		...(outcome.idleClaimed === undefined
+			? {}
+			: { idleClaimed: outcome.idleClaimed }),
 		...(outcome.idleWorktreesLeft === undefined
 			? {}
 			: { idleWorktreesLeft: outcome.idleWorktreesLeft }),

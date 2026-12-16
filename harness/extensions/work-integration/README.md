@@ -1317,6 +1317,45 @@ of 16 trees that nothing recorded who cut them. The idle rules go by
 a tree's use and by who stands in it, never by who holds it, and the
 line says "its record naming no holder" of each taken so.
 
+A snapshot a live hypha claims stayed from that rule for as long as
+the hypha was unsealed, worked on or not: a hypha lists every
+snapshot a review round of its cut, and on 16 December one benched a
+month kept 75 on a Mac. A hypha with no living session for seven
+days (`sessionlessHyphaDays`) now keeps no clean snapshot pinned to
+a commit. Its holder names its trees in `idleMayTakePinned`
+(`extensions/quest-workflow/sessions/sessionless-claims.ts`), and the two
+rules for idle snapshots, git's and another provider's, judge a
+snapshot named there as one nobody claims; its line ends "and the
+hyphae that list it have had no living session for 7 days". Nothing
+else is lifted. A tree with a change, a file git doesn't know, a
+commit made in it, a process standing in it or a use within the
+idle window stays as any does; a worktree on a branch named there
+stays claimed, since only `idleMayTake` lets one go; and the rules
+for an ended session's trees still read the claim whole, so the
+work in such a tree is never put aside for it. A clean snapshot
+whose pin no remote branch holds goes too, and its line says the
+pin's sha whole, so it can be cut again. A tree a hypha with a
+living session lists too is never named, none is where a hypha was
+left out of the reading, and the holders are asked again as the idle
+phase begins, so a hypha a session came to since keeps its trees.
+The line's `idleClaimed` counts the aged snapshots a claim alone
+still kept, which no reason names, and the journal says "left N idle
+snapshots a claim keeps".
+
+Whether a hypha has a living session is read from what this machine
+holds and from no other machine, so "on any machine" means what this
+one can read (`lib/internal/quest/sessions/last-living.ts`). A
+session this machine holds a record of counts by that record: when
+it left the hypha, when it closed, a park among them, or its last
+heartbeat where the record stands open, so one a crash left open
+ages out. A session it holds no record of, another machine's, counts
+by the `started` its hypha's README gives it and by nothing else,
+whatever its status reads: a copy of a README can say `active` for
+good once the machine that wrote it is gone, and a snapshot on this
+disk serves only sessions here. So a session elsewhere that began
+over a week ago and still runs keeps no snapshot here, and a date
+that can't be read keeps every tree its hypha lists.
+
 Files deleted from a snapshot and not staged are no change to it:
 its commit holds each. A snapshot at its pin whose status names only
 such files (`onlyDeleted`) is judged as a clean one by the idle rule,

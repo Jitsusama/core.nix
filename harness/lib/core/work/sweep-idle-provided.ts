@@ -135,6 +135,9 @@ export async function* eachIdleProvided(
 		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
 		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
 	});
+	if (aged.length > unclaimed.length) {
+		choice.claimKept?.(aged.length - unclaimed.length);
+	}
 	if (unclaimed.length === 0) return;
 	const busy = await choice.busyAmong?.(unclaimed.map(({ path }) => path));
 	if (busy === undefined)

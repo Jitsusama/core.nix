@@ -28,5 +28,8 @@ of every session is here.
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the quest a session's start named, kept once for
   the life of its pi, which a spawn from inside a sandbox is held to.
+- `sessionless-claims.ts`: the trees of the hyphae that have had no
+  living session for a week, by these records, named for the work
+  sweep, whose idle rules a claim then keeps no clean snapshot from.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its quest left as it ended.

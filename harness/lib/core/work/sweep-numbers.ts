@@ -39,8 +39,20 @@ export const SWEEP_NUMBERS = {
 	 * wrote is told no further than this.
 	 */
 	takenLinesMost: 24,
+	/**
+	 * How many days a hypha goes with no living session before its claim
+	 * keeps no clean snapshot from the idle rules: a week, as a parked
+	 * session's folder keeps its tree, so work picked up after a weekend
+	 * finds every snapshot it left, and a hypha benched for a month keeps
+	 * none it can cut again by asking.
+	 */
+	sessionlessHyphaDays: 7,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
 export const PARKED_FOLDER_HOLDS_MS =
 	SWEEP_NUMBERS.parkedFolderDays * 24 * 60 * 60 * 1000;
+
+/** {@link SWEEP_NUMBERS.sessionlessHyphaDays} in milliseconds. */
+export const SESSIONLESS_HYPHA_MS =
+	SWEEP_NUMBERS.sessionlessHyphaDays * 24 * 60 * 60 * 1000;

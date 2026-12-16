@@ -141,6 +141,11 @@ export interface IdleChoice extends UseSigns {
 	 */
 	left?(count: number): void;
 	/**
+	 * Told how many aged snapshots a claim kept from being judged, when
+	 * it kept any, so a sweep says what its holders' lists keep.
+	 */
+	claimKept?(count: number): void;
+	/**
 	 * Whether to pass `tree` over now, asked of each before it is judged,
 	 * again after any pause, and once more after it is judged, so one
 	 * passed over costs none of `most`, and one passed over before its
@@ -256,6 +261,9 @@ export async function* eachIdleSnapshot(
 		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
 		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
 	});
+	if (aged.length > unclaimed.length) {
+		choice.claimKept?.(aged.length - unclaimed.length);
+	}
 	if (unclaimed.length === 0) return;
 	// Read before the cap too, so trees kept busy for days never fill it
 	// and starve every other.
