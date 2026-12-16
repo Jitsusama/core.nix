@@ -261,6 +261,32 @@ describe("stating a quest's mission", () => {
 		expect(stated()).toEqual(before);
 	});
 
+	it("lets a cell say once, with no word, one that held a coined name in words that read cold", async () => {
+		const COINED = "Land PLAN-20261216-ABC123 for the gates";
+		const { run, id, stated, journey } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: COINED, until: UNTIL }));
+
+		const coinedStill = refused(
+			await run({ action: "mission", note: "Land `gates.ts` instead" }),
+		);
+		const cold = succeeded(await run({ action: "mission", note: PURPOSE }));
+		const again = refused(
+			await run({ action: "mission", note: "Rebuild the net instead" }),
+		);
+
+		expect(coinedStill.guidance).toContain("changes only on a new word");
+		const SAID = `change 1: "${PURPOSE}"; done when "${UNTIL}". It read: "${COINED}"; done when "${UNTIL}". Into words that read cold, on no word.`;
+		expect(cold.message).toBe(
+			`${id} states its mission anew, by its cell, ${SAID}`,
+		);
+		expect(journey()).toContain(`Mission stated anew by its cell, ${SAID}`);
+		expect(again.guidance).toContain("changes only on a new word");
+		expect(stated()).toMatchObject({
+			purpose: PURPOSE,
+			"mission-changes": 1,
+		});
+	});
+
 	it("lets a cell take as its own a mission stated from outside the quest", async () => {
 		const { state, run, id, stated } = await loadedQuest();
 		succeeded(await run({ action: "unload" }));

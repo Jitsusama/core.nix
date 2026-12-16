@@ -34,6 +34,13 @@
  * word that made it. A session not on the quest states it freely,
  * being whoever asked, and a cell takes as its own, once, a mission
  * stated from outside.
+ *
+ * One change waits on no word: a mission that holds a name its cell
+ * coined (an id, an address, a path, code) said again in words that
+ * read cold (lib/internal/quest/fields/mission-cold.ts). The person
+ * can't read the first, so holding it would keep what he asked a
+ * cell to say; and what it is said into reads cold, so the next
+ * change waits on a word like any other.
  */
 
 import { readFileSync } from "node:fs";
@@ -52,6 +59,7 @@ import {
 	type Stated,
 	withMission,
 } from "../../../lib/internal/quest/fields/mission.ts";
+import { readsCold } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { wordCameIn } from "../../../lib/internal/session/word-came-in.ts";
 import { count } from "../../../lib/ui/count.ts";
@@ -151,20 +159,27 @@ function wordOf(
 		: { quote: quote.line, log };
 }
 
+/** What let a cell change the mission a cell stated. */
+type ChangedOn = "word" | "cold";
+
 /**
- * Whether a change to a mission `before` by `by` waits on a word:
- * only a cell changing what a cell stated does, and only while what
- * `word` quotes came in nowhere since.
+ * What lets `by` change the mission `before` into `stated`, or
+ * nothing where the change waits on a word. Only a cell changing
+ * what a cell stated waits; it is let on what `word` quotes having
+ * come in since, or on saying a mission that held a coined name in
+ * words that read cold. Any other change is free, and let on neither.
  */
-function waitsOnWord(
+function changedOn(
 	before: Mission | undefined,
+	stated: Stated,
 	by: Mission["by"],
 	word: Word,
-): before is Mission {
-	if (before?.by !== "cell" || by !== "cell") return false;
-	return (
-		word.quote === undefined || !wordCameIn(word.log, before.at, word.quote)
-	);
+): ChangedOn | "free" | undefined {
+	if (before?.by !== "cell" || by !== "cell") return "free";
+	if (word.quote !== undefined && wordCameIn(word.log, before.at, word.quote)) {
+		return "word";
+	}
+	return !readsCold(before) && readsCold(stated) ? "cold" : undefined;
 }
 
 /**
@@ -242,6 +257,7 @@ function stateIt(
 	let left = "";
 	let stated: Stated | undefined;
 	let changes: number | undefined;
+	let on: ReturnType<typeof changedOn>;
 	const outcome = mutateQuestFrontMatter(target.questDir, (fm) => {
 		before = missionFrom(fm._extra);
 		left = before === undefined ? lying(fm._extra ?? {}) : "";
@@ -251,7 +267,8 @@ function stateIt(
 		stated = { purpose, end };
 		const next = withMission(fm._extra, stated, by, new Date().toISOString());
 		if (next === undefined) return undefined;
-		if (waitsOnWord(before, by, word)) {
+		on = changedOn(before, stated, by, word);
+		if (on === undefined) {
 			held = before;
 			return undefined;
 		}
@@ -280,9 +297,11 @@ function stateIt(
 			: ` It takes the place of ${left}, which a hand left and which read as no mission.`;
 	// Said only where the change waited on it: a starter's is its own word.
 	const onWord =
-		before?.by === "cell" && by === "cell" && word.quote !== undefined
+		on === "word"
 			? ` On the word: ${JSON.stringify(word.quote)}.`
-			: "";
+			: on === "cold"
+				? " Into words that read cold, on no word."
+				: "";
 	const line =
 		before === undefined
 			? `by ${who}: ${now}.${took}`

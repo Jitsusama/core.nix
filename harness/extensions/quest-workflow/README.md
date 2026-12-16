@@ -129,8 +129,11 @@ shipped and tested.
   written and the cell is told to put work beyond its mission
   to the network as a need. A session not on the quest states
   it freely, and a cell takes one stated from outside as its
-  own once. It finds that the word came in, never who from; the
-  Journey keeps the word beside the change. A `create` that
+  own once. One that holds a name its cell coined (an id, an
+  address, a path, code) is said again in words that read cold on
+  no word, once, since what it is said into reads cold. It finds
+  that the word came in, never who from; the Journey keeps the
+  word beside the change. A `create` that
   puts its session on the new quest answers with how to state
   its mission before other work, and a peer's works-on line
   says the stated purpose in the summary's place.
