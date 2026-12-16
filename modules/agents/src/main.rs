@@ -132,10 +132,7 @@ fn help() -> Help {
         .option("--to-do SOCKET", "the to-do daemon's")
         .option("--windows SOCKET", "the windows daemon's")
         .option("--spend FILE", "spend-watch's collection")
-        .option(
-            "--orchestrators FILE",
-            "the harness's orchestrators, its measures beside",
-        )
+        .option("--orchestrators FILE", "the harness's orchestrators")
         .option("--restore FILE", "the sessions there are to reopen")
         .option("--kept FILE", "what was said of those, its own")
         .option("--landed FILE", "the landings read, its own")

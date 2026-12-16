@@ -343,9 +343,8 @@ fn changes_of_one_moment_are_named_live_first_and_one_with_no_moment_last() {
 
 /// The day's file in `folder` as the measure names it, `days` before
 /// the contract's moment.
-fn day_file(folder: &Path, days: i64) -> PathBuf {
-    let day = utc_day(contract::now_ms() - days * DAY_MS).expect("a day");
-    folder.join(format!("{day}.json"))
+fn day_file(folder: &Path, days: usize) -> PathBuf {
+    folder.join(["2026-12-14.json", "2026-12-13.json"][days])
 }
 
 /// Writes `file` at `path` as written `seconds` after 1970, so that no
@@ -427,7 +426,7 @@ fn the_newest_file_of_today_or_yesterday_that_is_the_measures_is_read() {
          yesterday's standing, until that is gone too"
     );
     assert_eq!(
-        followed.map(|file| file.is_some()),
+        followed.map(|file| file.is_ok()),
         Err(Some(libc::ELOOP)),
         "a link laid between the look and the read isn't followed either"
     );
@@ -455,5 +454,75 @@ fn a_file_is_read_again_only_once_its_moment_or_its_length_has_changed() {
         ["3 live", "3 live", "4 live", "4 live \u{b7} 7 open"],
         "the same moment and length is the file already read; another length at that \
          moment, and the same length at another, are each read again"
+    );
+}
+
+/// What `kept` journalled, each line from where it says why.
+fn journalled(kept: &Kept) -> Vec<String> {
+    let lines = kept.journalled.lock().expect("the lines");
+    let why = |line: &String| line.split("isn't read: ").nth(1).map(str::to_owned);
+    lines.iter().filter_map(why).collect()
+}
+
+#[test]
+fn a_file_seen_and_not_read_is_journalled_with_why_once_a_write() {
+    let (folder, kept) = measures("delivered-journalled");
+    let today = day_file(&folder, 0);
+    let mut read = Vec::new();
+    written(&today, &live(5, 0).replace("\"v\":2", "\"v\":1"), 100);
+    read.extend([said_of(&kept), said_of(&kept)]);
+    written(&today, "{\"v\":2,", 200);
+    read.extend([said_of(&kept), said_of(&kept)]);
+    fs::remove_file(&today).expect("the file goes");
+    let made = std::process::Command::new("mkfifo").arg(&today).status();
+    assert!(
+        made.is_ok_and(|made| made.success()),
+        "a pipe is laid where the day's file should be"
+    );
+    read.extend([said_of(&kept), said_of(&kept)]);
+    // Nobody writes to it: an open that waited would wait for good.
+    let opened = taken(&today).map_err(|why| why.kind());
+    let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
+    assert_eq!(
+        (read, journalled(&kept), opened),
+        (
+            vec!["\u{2026}".to_owned(); 6],
+            vec![
+                "it is of a version this doesn't read".to_owned(),
+                "it isn't JSON".to_owned(),
+                "it is no plain file".to_owned(),
+            ],
+            Ok(Err("it is no plain file")),
+        ),
+        "each is passed over at both askings and journalled at the first alone; a pipe \
+         put there between the look and the read opens at once and is refused"
+    );
+}
+
+#[test]
+fn a_file_that_couldnt_be_read_is_asked_for_again_and_journalled_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let (folder, kept) = measures("delivered-unreadable");
+    let today = day_file(&folder, 0);
+    written(&today, &live(2, 0), 100);
+    let allowed = |mode| {
+        let held = File::options().write(true).open(&today);
+        let mode = fs::Permissions::from_mode(mode);
+        fs::set_permissions(&today, mode).expect("its mode is set");
+        drop(held);
+    };
+    allowed(0o000);
+    // Root reads whatever its mode: nothing fails to read for it.
+    let shut = File::open(&today).is_err();
+    let mut read = vec![said_of(&kept), said_of(&kept)];
+    // The mode alone changed: its written time and its length stand.
+    allowed(0o644);
+    read.push(said_of(&kept));
+    let told = journalled(&kept).len();
+    let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
+    assert!(
+        !shut || (read == ["\u{2026}", "\u{2026}", "2 live"] && told == 1),
+        "a file that can't be opened says nothing at each asking, is journalled at the \
+         first alone, and is read once it can be: {read:?}, {told} journalled"
     );
 }

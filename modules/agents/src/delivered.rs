@@ -86,6 +86,8 @@ struct Held {
     stamp: SystemTime,
     length: u64,
     file: Option<Arc<Value>>,
+    /// It couldn't be opened or read, so it is asked for again.
+    again: bool,
 }
 
 /// Where the measure writes its files, and those of them last read.
@@ -96,6 +98,9 @@ pub struct Kept {
     /// A file laid by a case in place of the folder's.
     #[cfg(test)]
     laid: Option<Arc<Value>>,
+    /// What was journalled, for a case to read.
+    #[cfg(test)]
+    journalled: Mutex<Vec<String>>,
 }
 
 impl Kept {
@@ -115,7 +120,7 @@ impl Kept {
     #[must_use]
     pub fn saying(file: Value) -> Self {
         Self {
-            laid: Some(Arc::new(file)),
+            laid: versioned(file).ok(),
             ..Self::default()
         }
     }
@@ -140,8 +145,10 @@ impl Kept {
     /// and how long it was. The two last read are kept, today's and
     /// yesterday's, so a day whose file is refused doesn't have the
     /// other read at every making. A file that was there at the look
-    /// and failed to read is kept as nothing, and is asked for again
-    /// at the next making.
+    /// and couldn't be opened or read is asked for again at the next
+    /// making. One seen and not read is journalled with why, once for
+    /// each time it is written: read as no measure, it would else look
+    /// as though the measure never ran.
     fn read(&self, path: &Path) -> Option<Arc<Value>> {
         // A day the measure hasn't run has no file, and the folder is
         // absent on a machine whose harness is of before the measure:
@@ -150,17 +157,27 @@ impl Kept {
         let (stamp, length) = (about.modified().ok()?, about.len());
         let known =
             |held: &&Held| held.path == path && held.stamp == stamp && held.length == length;
-        if let Some(held) = self.held().iter().find(known) {
-            return held.file.clone();
+        let before = self
+            .held()
+            .iter()
+            .find(known)
+            .map(|held| (held.again, held.file.clone()));
+        if let Some((false, file)) = before {
+            return file;
         }
-        let file = if about.is_file() {
-            // It went, or was written over, between the look and the
-            // read: the measure writes by a rename, so the next making
-            // finds what took its place.
-            taken(path).ok()?
+        let read = if about.is_file() {
+            taken(path)
         } else {
-            refused(path, "it is no plain file")
+            Ok(Err("it is no plain file"))
         };
+        let (file, why, again) = match read {
+            Ok(Ok(file)) => (Some(file), None, false),
+            Ok(Err(why)) => (None, Some(why.to_owned()), false),
+            Err(failed) => (None, Some(format!("it couldn't be read ({failed})")), true),
+        };
+        if let Some(why) = why.filter(|_| before.is_none()) {
+            self.journal(path, &why);
+        }
         let mut held = self.held();
         held.retain(|held| held.path != path);
         held.push(Held {
@@ -168,11 +185,26 @@ impl Kept {
             stamp,
             length,
             file: file.clone(),
+            again,
         });
         if held.len() > 2 {
             held.remove(0);
         }
         file
+    }
+
+    /// Journals that the file at `path` was seen and not read, and why.
+    fn journal(&self, path: &Path, why: &str) {
+        let line = format!(
+            "agents: the daily measure's file {} isn't read: {why}",
+            path.display()
+        );
+        #[cfg(test)]
+        self.journalled
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(line.clone());
+        eprintln!("{line}");
     }
 
     /// The files last read, whatever became of a thread that held them.
@@ -181,39 +213,37 @@ impl Kept {
     }
 }
 
-/// What the file at `path` holds, none where it isn't the measure's to
-/// read, and the failure where it couldn't be opened or read. It is
+/// What the file at `path` holds, why not where it isn't the measure's
+/// to read, and the failure where it couldn't be opened or read. It is
 /// opened once and judged by what was opened, never by its path again,
 /// and no more than the largest read is taken: a pipe put there isn't
 /// waited on, a link isn't followed, and a file that grew since the
 /// look is still held to its bound.
-fn taken(path: &Path) -> std::io::Result<Option<Arc<Value>>> {
+fn taken(path: &Path) -> std::io::Result<Result<Arc<Value>, &'static str>> {
     let flags = libc::O_NONBLOCK | libc::O_NOFOLLOW;
     let file = File::options().read(true).custom_flags(flags).open(path)?;
     if !file.metadata()?.is_file() {
-        return Ok(refused(path, "it is no plain file"));
+        return Ok(Err("it is no plain file"));
     }
     let mut bytes = Vec::new();
     file.take(LARGEST + 1).read_to_end(&mut bytes)?;
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > LARGEST {
-        return Ok(refused(path, "it is longer than the most that is read"));
+        return Ok(Err("it is longer than the most that is read"));
     }
-    let parsed = serde_json::from_slice::<Value>(&bytes);
-    Ok(parsed.map_or_else(
-        |_| refused(path, "it isn't JSON"),
-        |file| Some(Arc::new(file)),
-    ))
+    let Ok(file) = serde_json::from_slice::<Value>(&bytes) else {
+        return Ok(Err("it isn't JSON"));
+    };
+    Ok(versioned(file))
 }
 
-/// Journals that the file at `path` was seen and not read, and why:
-/// once for each time it is written, since what it held is kept. Read
-/// as no measure, it would else look as though the measure never ran.
-fn refused(path: &Path, why: &str) -> Option<Arc<Value>> {
-    eprintln!(
-        "agents: the daily measure's file {} isn't read: {why}",
-        path.display()
-    );
-    None
+/// `file` where it is of the version this reads, and why not where it
+/// is of another.
+fn versioned(file: Value) -> Result<Arc<Value>, &'static str> {
+    if file["v"] == VERSION {
+        Ok(Arc::new(file))
+    } else {
+        Err("it is of a version this doesn't read")
+    }
 }
 
 /// The day of `ms` since 1970 as a drawer says one: where Joel is, as
@@ -229,12 +259,11 @@ fn utc_day(ms: i64) -> Option<String> {
     clock::text_of(ms).get(..10).map(str::to_owned)
 }
 
-/// Whether `file` is the measure's as this reads it and of today or
-/// yesterday, by the moment it says it was written.
+/// Whether `file` is of today or yesterday, by the moment it says it
+/// was written.
 fn current(file: &Value, now_ms: i64) -> bool {
     let at = file["at"].as_i64();
-    let young = at.is_some_and(|at| at.div_euclid(DAY_MS) >= now_ms.div_euclid(DAY_MS) - 1);
-    file["v"] == VERSION && young
+    at.is_some_and(|at| at.div_euclid(DAY_MS) >= now_ms.div_euclid(DAY_MS) - 1)
 }
 
 /// How many `row` counts under `key`, nought where it says no count.

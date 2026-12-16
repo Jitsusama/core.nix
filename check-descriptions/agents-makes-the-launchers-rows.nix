@@ -263,8 +263,9 @@
   passed over no log, a read begun within the last fifteen minutes, such
   a cell's own page saying none of each span where the sum counts it nothing, what
   a cell's own quest delivered said under its spend from the daily measure's newest
-  file of today or yesterday, its counts only of a quest read whole and the unread
-  mark with why of every other, a
+  file of today or yesterday, its counts only of a quest read whole, the unread mark
+  of one read short and of no file read, "not counted" of a cell on another's quest
+  and of a quest the file leaves out, each with why, a
   cell on its own quest read by that quest where spend-watch's book by quest names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying
