@@ -225,7 +225,7 @@ QtObject {
             const leads = Letters.followsSaid(answer.description);
             return Object.assign({}, row, { note: leads.note }, leads.aside === "" ? {} : {
                 thing: true,
-                drawer: () => ({ title: row.name, body: leads.aside })
+                drawer: () => ({ title: row.name, body: leads.aside, prose: true })
             });
         });
         return [first(thing, stood, acts)].concat(Letters.listed(thing.from, acts));
@@ -254,8 +254,8 @@ QtObject {
             letterSays: true,
             unnumbered: true,
             thing: true,
-            drawer: () => pile.cut ? { title: says.is, body: String(says.led ?? "").trim() }
-                : null,
+            drawer: () => pile.cut
+                ? { title: says.is, body: String(says.led ?? "").trim(), prose: true } : null,
             name: says.is,
             glyph: stood.glyph,
             hue: stood.hue,
@@ -351,6 +351,10 @@ QtObject {
     // and there Super+N closes.
     function next() {
         if (after(things().map(thing => thing.is)) !== "") {
+            // The chord is no key of the field's, so the foot is told to let go of what
+            // the key before said, as it does at any key: a Return held on the letter
+            // before said so, which is no word about this one.
+            now.launcher.say([]);
             step(1);
             return;
         }

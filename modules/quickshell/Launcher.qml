@@ -12845,6 +12845,8 @@ Scope {
             completion: root.completion,
             // What the field asks while nothing's typed.
             hint: prompt.hint,
+            // Whether that's drawn whole, as a letter's count always is.
+            hintWhole: prompt.hintWhole,
             // How many the find found, said after what's typed in normal.
             found: prompt.narrowSaid ? prompt.narrowed : "",
             held: root.held.map(step => step.row.chip ?? step.row.name),
@@ -18286,6 +18288,9 @@ Scope {
                         readonly property string asks: standsIn === null ? ""
                             : (standsIn.from?.heading ?? "") || (standsIn.ask ?? "")
                         hint: asks !== Words.anyAsk ? asks : ""
+                        // A letter's hint counts it among those waiting,
+                        // which its path never cuts (Prompt.qml).
+                        hintKept: root.letterSays !== null
                         ghost: root.completion
                         // An answer's headline, which y copies, is said in
                         // its ghost, so that flashes in its row's place.

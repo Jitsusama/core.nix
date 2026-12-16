@@ -1153,6 +1153,8 @@ def letter_opened(desktop: Desktop, name: str, says: str, shot: str = "") -> Jso
     desktop.machine.log(f"{name} {says!r} is waited for {since} s after the meeting began")
     shown = desktop.launcher_until(opened)
     assert shown["mode"] == "normal", shown
+    # Its count is said whole, however long the path before it.
+    assert shown["hintWhole"], shown
     if shot and desktop.values["shots"]:
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(opened))
     return shown
@@ -1181,6 +1183,11 @@ def context_stands(shown: Json) -> str:
     assert not shown["drawer"]["out"], shown["drawer"]
     # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
     assert shown["inView"] == {"top": 0, "bottom": 4}, shown
+    # Its path, too long for the line with its count, is cut from its root: never the menu
+    # it's filed in, and its own name not at all while what's before it can give way.
+    steps = shown["pathDrawn"]
+    assert [step["said"] for step in steps][:2] == ["\u2026", "Needs You"], steps
+    assert not steps[-1]["cut"], steps
     assert "Super+N next" in shown["hints"], shown["hints"]
     assert shown["gutter"]["numbers"][:2] == ["1", "2"], shown["gutter"]
     return str(head["led"])

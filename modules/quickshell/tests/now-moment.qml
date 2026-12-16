@@ -7484,7 +7484,8 @@ ShellRoot {
             ["Which trip does one count in?",
                 "Eleven of March's receipts name two trips. I stopped at the first.", "",
                 [["The First Trip", "recommended", "it counts in that trip alone", null],
-                    ["Both Trips", "", "", { title: "Both Trips", body: bothLead }]]]);
+                    ["Both Trips", "", "",
+                        { title: "Both Trips", body: bothLead, prose: true }]]]);
         // The head says whether it had to cut what led to it, and only then does the
         // row saying what it is hold a drawer, those words whole in their paragraphs.
         const uncut = second[0].drawer();
@@ -7495,8 +7496,8 @@ ShellRoot {
             + "that whole",
             [uncut, cutShort, place.verbs()[0].drawer()],
             [null, { title: "Which trip does one count in?",
-                body: "Eleven of March's receipts name two trips.\n\nI stopped at the first." },
-                null]);
+                body: "Eleven of March's receipts name two trips.\n\nI stopped at the first.",
+                prose: true }, null]);
         // What a want carries apart, what led to it and what it holds up, is said in
         // place of what its whole question and its session's name would say.
         const whole = agents.wants;
@@ -7510,11 +7511,14 @@ ShellRoot {
         same("Return on what it is answers nothing, though an answer is recommended",
             [Sessions.wentTo?.address ?? null, agents.answered.length], ["WANTG", 0]);
         Sessions.wentTo = null;
-        // Super+N again, on a letter it opened, goes on to the one after.
+        // Super+N again, on a letter it opened, goes on to the one after, and the foot
+        // lets go of what the key before said, which was about the letter left.
+        theLauncher.said = [["\u21b5", "again acts here"]];
         pile.next();
-        same("Super+N again on a letter opens the one after, the one left lying",
-            [pile.goesOn(), place.name, place.ask, theLauncher.ledOn.length],
-            [true, "Sign In", "\u00b7 3 of 5", 3]);
+        same("Super+N again on a letter opens the one after, the one left lying, the foot "
+            + "saying its keys again",
+            [pile.goesOn(), place.name, place.ask, theLauncher.ledOn.length, theLauncher.said],
+            [true, "Sign In", "\u00b7 3 of 5", 3, []]);
         // Shut, the pile is let go; stepped into by the launcher's own row for Super+N,
         // which opens the place by its name, its first letter is taken as opened.
         theLauncher.open = false;
