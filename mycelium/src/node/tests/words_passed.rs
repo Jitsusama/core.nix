@@ -267,6 +267,86 @@ async fn a_telling_that_moves_another_word_judges_whole() {
     }
 }
 
+/// How many judgements of `skiff`'s sessions have begun.
+fn numbered(skiff: &Shared<Memory>) -> u64 {
+    let begun = &skiff.judgements.begun;
+    begun.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// The words a judgement reads of a session here beside its title,
+/// whether it is at work, its state, its quest and since when,
+/// each said otherwise than [`says`] says it.
+fn read_by_a_judgement() -> [(&'static str, Value); 16] {
+    [
+        ("addresses", json!(["OAR002", "OAR009"])),
+        ("groups", json!(["rowers"])),
+        ("worksOn", json!("the oars")),
+        ("ended", json!(LATER)),
+        ("orchestratedBy", json!("OAR001")),
+        ("owns", json!(["QEST-20261216-SKIFF1"])),
+        (
+            "wants",
+            json!({"kind": "question", "since": LATER, "said": "which?"}),
+        ),
+        ("landings", json!([{"at": LATER, "title": "An oar mended"}])),
+        ("doing", json!({"next": "bail"})),
+        ("events", json!([{"at": LATER, "kind": "merge"}])),
+        ("terminal", json!({"driverId": "kitty", "value": "7"})),
+        ("hosted", json!({"host": "work", "conversation": "c-2"})),
+        ("mission", json!({"standing": "lead"})),
+        ("owner", json!({"pid": 7009})),
+        ("wake", json!("/run/held/h-9.wake")),
+        ("fence", json!("strict")),
+    ]
+}
+
+// Each word a judgement reads of a session moves what it makes of
+// it, or which hold it finds of it: one moved alone judges whole.
+#[tokio::test]
+async fn a_telling_that_moves_a_word_a_judgement_reads_judges_whole() {
+    for (word, said) in read_by_a_judgement() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+        let before = numbered(&skiff);
+
+        store.start_here("s-2", second(word, &said), true);
+        told(&skiff).await;
+
+        assert_eq!(numbered(&skiff), before + 1, "`{word}` judges whole");
+    }
+}
+
+// What a link writes into the presence of a session on another
+// machine, of its hold, its starter, the terminals joined to it,
+// the holds it stood in before and its return, is read as that
+// machine's word of it: one moved alone judges whole.
+#[tokio::test]
+async fn a_telling_that_moves_a_word_a_link_wrote_judges_whole() {
+    let written = [
+        ("heldAs", json!("h-7")),
+        ("startedByAs", json!("OAR001")),
+        ("joinedAs", json!({"joined": 1})),
+        ("heldBeforeAs", json!(["h-5"])),
+        ("returningAs", json!({"state": "returning"})),
+    ];
+    for (word, said) in written {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut far = says("f-1", "TERN01", 9001);
+        far["heldAs"] = json!("h-6");
+        store.start_elsewhere("f-1", "tern", far.clone());
+        let skiff = judged(dir.path(), &store);
+        let before = numbered(&skiff);
+
+        far[word] = said;
+        store.start_elsewhere("f-1", "tern", far);
+        told(&skiff).await;
+
+        assert_eq!(numbered(&skiff), before + 1, "`{word}` judges whole");
+    }
+}
+
 // A session that comes, and one whose process ended though its
 // presence moved only a word for a viewer, are judged whole. The
 // one that comes is another machine's: one come here has its line
