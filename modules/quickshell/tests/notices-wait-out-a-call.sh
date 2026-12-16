@@ -18,7 +18,7 @@ said=$logs/shell.log
 # How long, in tenths of a second, the shell may take to say each thing,
 # the ten seconds a file takes to go stale among them.
 saying=300
-heard=$XDG_RUNTIME_DIR/calls-heard
+heard=${XDG_RUNTIME_DIR:?}/calls-heard
 
 # Says whether a call is on as the keeper does: a fresh file moved over the
 # one before it.
