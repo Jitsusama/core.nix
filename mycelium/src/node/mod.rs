@@ -55494,7 +55494,7 @@ esac
         )
         .await;
         assert!(
-            forged.is_err_and(|why| why.contains("no pi host")),
+            forged.is_err_and(|why| why.contains("no spawner")),
             "a command below the host can't say the spawner for it"
         );
         let overlong = ask(

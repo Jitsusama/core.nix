@@ -4645,7 +4645,7 @@ mod tests {
         let mut unhosted = owners.clone();
         unhosted.push(("s-beside".to_owned(), 69));
         assert!(
-            says(69, 70, 70, "s-alone", &unhosted).is_err_and(|why| why.contains("no pi host")),
+            says(69, 70, 70, "s-alone", &unhosted).is_err_and(|why| why.contains("no spawner")),
             "a pi that is no host has no spawner to say"
         );
         assert!(
@@ -5026,22 +5026,22 @@ mod tests {
             "nor one started other than when the host read it, its id given again since"
         );
         assert!(
-            refused(says(78, 1, 82, 82, "s-three"), "no pi host"),
+            refused(says(78, 1, 82, 82, "s-three"), "no owner this node proves"),
             "nor speak for a session it can't prove"
         );
         assert!(
-            refused(says(87, 1, 88, 88, "s-two"), "no pi host"),
+            refused(says(87, 1, 88, 88, "s-two"), "no owner this node proves"),
             "a process the host started can't speak for the host"
         );
         started(procs.path(), 78, "node", 2);
         assert!(
-            refused(says(78, 1, 82, 82, "s-one"), "no pi host"),
+            refused(says(78, 1, 82, 82, "s-one"), "the kernel no longer tells"),
             "nor a process that took the host's id since"
         );
         started(procs.path(), 78, "node", 1);
         assert_eq!(says(78, 1, 87, 87, "s-one"), Ok(()), "a spawner for s-one");
         assert!(
-            refused(says(79, 1, 98, 98, "s-one"), "no pi host"),
+            refused(says(79, 1, 98, 98, "s-one"), "no owner this node proves"),
             "another host's word for a session it doesn't prove is refused"
         );
         fs::remove_dir_all(procs.path().join("90")).ok();
