@@ -13,6 +13,9 @@
 //! The ceiling holds git started below cadence's folder, as every read
 //! is. It doesn't hold git started in that folder itself: git always
 //! looks in the folder it is started in, whatever ceiling it is told.
+//! And none is named, with no word said, where the folder's path holds a
+//! colon, which git reads as the end of one ceiling: git then keeps only
+//! the ceiling it was started with.
 
 use std::env;
 use std::ffi::OsString;
@@ -70,13 +73,13 @@ fn git_by(var: impl Fn(&str) -> Option<OsString>) -> Command {
 
 /// The folders git may look no higher than: cadence's own, as `var`, the
 /// environment, names it ([`crate::state_home_by`]), ahead of any git was
-/// already held to. None where the environment names no state folder, or
-/// one git can't be told of: a ceiling is an absolute path, which a `HOME`
-/// that isn't one gives none of, and a colon in one would end it there.
+/// already held to. None where the environment names no state folder,
+/// which is an absolute path or none at all, as a ceiling must be, or
+/// one git can't be told of: a colon in it would end the ceiling there.
 /// Git then keeps whatever ceiling it was started with.
 fn ceiling(var: &impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
     let own = crate::state_home_by(var)?.join(crate::OWN);
-    if !own.is_absolute() || own.to_string_lossy().contains(':') {
+    if own.to_string_lossy().contains(':') {
         return None;
     }
     let mut all = own.into_os_string();
