@@ -67,7 +67,7 @@ import { bulkConcludeOrRetire } from "../../../lib/core/quest/verbs/structural.t
 import { dropKeptRowsOf, keptRowOf } from "../../../lib/guardian/kept-rows.ts";
 import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
-import { askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
+import { askerRead } from "../../../lib/internal/quest/fields/asker.ts";
 import {
 	journalSession,
 	setJournalSession,
@@ -259,7 +259,10 @@ function awaitingOne(
 	if (now - writtenAt(ownerFolder(dir, quest)) > LEFT_ASKED_FOR_MS) {
 		return undefined;
 	}
-	const said = askerSaid(index, quest);
+	// A record known by its split alone says nothing of who asked the
+	// start, and only a seal asks its node: here it is theirs.
+	const read = askerRead(index, quest);
+	const said = read?.split === true ? undefined : read?.asker;
 	const cell = said !== undefined && said !== FROM_PERSON;
 	try {
 		const changes = ownChanges(dir, quest);

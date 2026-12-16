@@ -1636,6 +1636,10 @@ describe("a sprouted session's start", () => {
 			entry?.doc.frontMatter._extra?.["split-from"],
 			"the sprouting cell, by address",
 		).toBe("TERN02");
+		expect(
+			entry?.doc.frontMatter._extra?.asker,
+			"and as who asked for it, where no node can be asked",
+		).toBe("TERN02");
 	});
 
 	it("records no split for a sprout no cell asked for, as the person's from the launcher", async () => {
