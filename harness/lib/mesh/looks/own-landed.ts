@@ -30,6 +30,14 @@
  * quest's, is on trunk and merged no earlier than it did; until then,
  * and where no such change is known or a host says no times, the count
  * says it merged beneath another.
+ *
+ * A quest's sessions run on more than one machine, and each machine
+ * keeps only what its own proposed. What the others said they proposed
+ * is kept beside this record, apart from it (changes-shared.ts), and a
+ * quest's changes are read with those laid over this machine's own:
+ * one only another machine keeps is among them, and one both keep
+ * stands as whichever read it last, a settled one before any. This
+ * machine's own record is never written from another's word.
  */
 
 import { readFileSync } from "node:fs";
@@ -37,7 +45,12 @@ import { endsOnOurTrailer } from "../../internal/guardian/commit-trailer.ts";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { type PullRef, pullOf } from "./github.ts";
-import { changeKeptIn, proposedFiles } from "./own-changes.ts";
+import {
+	changeKeptIn,
+	proposedFiles,
+	proposedKey,
+	saidElsewhereBeside,
+} from "./own-changes.ts";
 
 /** The version of a kept standing's shape. */
 const STANDS_VERSION = 1;
@@ -202,6 +215,15 @@ function standsIn(parsed: Record<string, unknown>): Stands | undefined {
 	};
 }
 
+/**
+ * The standing `value` says, as a file beside a change keeps one, or
+ * none where it holds none whole: for a reader of what another machine
+ * wrote of a change (`lib/internal/carry/shared-changes.ts`).
+ */
+export function standsSaid(value: unknown): Stands | undefined {
+	return isRecord(value) ? standsIn(value) : undefined;
+}
+
 /** The unanswered ask among what a file keeps, or none. */
 function unansweredIn(parsed: Record<string, unknown>): Unanswered | undefined {
 	const kept = parsed.unanswered;
@@ -246,10 +268,13 @@ const SETTLED = new Map<string, OwnChange>();
 const MOST_REMEMBERED = 2_000;
 
 /**
- * Every change kept as proposed under `owner`, with how each stands. A
- * record that is there and can't be listed throws (own-changes.ts).
+ * Every change this machine's own tools kept as proposed under `owner`,
+ * with how each stands: for what is this machine's alone to do with
+ * them, as saying a landing nobody said or writing them beside the
+ * quest's record. A record that is there and can't be listed throws
+ * (own-changes.ts).
  */
-export function ownChanges(dir: string, owner: string): OwnChange[] {
+export function changesKeptHere(dir: string, owner: string): OwnChange[] {
 	return proposedFiles(dir, owner).flatMap((file) => {
 		const remembered = SETTLED.get(file);
 		if (remembered) return [remembered];
@@ -262,6 +287,56 @@ export function ownChanges(dir: string, owner: string): OwnChange[] {
 		}
 		return [change];
 	});
+}
+
+/** Whether `said` is read in place of `mine`: settled, or read later, and `mine` not settled. */
+function saidLater(
+	said: Stands | undefined,
+	mine: Stands | undefined,
+): boolean {
+	if (said === undefined || settled(mine)) return false;
+	return mine === undefined || settled(said) || said.readAt > mine.readAt;
+}
+
+/**
+ * `here` with `said` laid over: each change only `said` holds among
+ * them, and each both hold standing as whichever was read later, kept
+ * in this machine's own file all the same.
+ */
+function laidOver(
+	here: readonly OwnChange[],
+	said: readonly OwnChange[],
+): OwnChange[] {
+	if (said.length === 0) return [...here];
+	const others = new Map(said.map((one) => [proposedKey(one.url), one]));
+	const own = here.map((mine) => {
+		const key = proposedKey(mine.url);
+		const other = others.get(key);
+		others.delete(key);
+		return other?.stands !== undefined && saidLater(other.stands, mine.stands)
+			? { ...mine, stands: other.stands }
+			: mine;
+	});
+	return [...own, ...others.values()];
+}
+
+/**
+ * Every change kept as proposed under `owner`, with how each stands:
+ * this machine's own ({@link changesKeptHere}), with what the quest's
+ * other machines said they proposed laid over. A record of this
+ * machine's that is there and can't be listed throws (own-changes.ts);
+ * what other machines said, unreadable, is left out.
+ */
+export function ownChanges(dir: string, owner: string): OwnChange[] {
+	const here = changesKeptHere(dir, owner);
+	let said: OwnChange[];
+	try {
+		said = changesKeptHere(saidElsewhereBeside(dir), owner);
+	} catch {
+		// Unreadable now: the quest reads as this machine alone knows it.
+		said = [];
+	}
+	return laidOver(here, said);
 }
 
 /** Write what is kept beside a change, whole. */

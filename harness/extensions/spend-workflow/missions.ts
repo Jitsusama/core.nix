@@ -21,12 +21,16 @@
  * rather than leaving a figure to be read as whole. Spend on other
  * machines is each session's own count as it said it on the mesh. The
  * record of what a quest proposed is kept on the machine its sessions
- * ran on when they proposed it, and no carry takes it along, so a row
- * with spend said from other machines may lack what those sessions
+ * ran on when they proposed it, and reaches this one only as a file
+ * that machine wrote beside the quest's record
+ * (lib/mesh/looks/changes-shared.ts). So a row with spend said from a
+ * machine whose file isn't here, or whose file says it holds less
+ * than its machine's sessions proposed, may lack what those sessions
  * proposed, and so may one whose sessions called the proposing tool
  * here while this machine keeps no change of theirs: both read «in
- * part», never as a mission that landed nothing. And live is a merge
- * held by the commit a machine is built from: a change in a
+ * part», never as a mission that landed nothing. A machine that is
+ * gone wrote no file, so its missions stay in part. And live is a
+ * merge held by the commit a machine is built from: a change in a
  * repository no machine here is built from stays not known, never
  * not live.
  */
@@ -58,8 +62,30 @@ export interface MissionSpend {
 	readonly here: number;
 	/** Dollars sessions on other machines said they took. */
 	readonly said: number;
+	/**
+	 * The machines whose sessions said those dollars; a machine with no
+	 * name is said as the empty name, which no file is ever from.
+	 */
+	readonly saidBy: readonly string[];
 	/** How many times its sessions called the proposing tool in logs here. */
 	readonly offers: number;
+}
+
+/** What a machine can read of the changes a quest proposed. */
+export interface MissionChanges {
+	/**
+	 * The changes: this machine's own with what the quest's other
+	 * machines said they proposed laid over; undefined where this
+	 * machine's record is there and couldn't be read.
+	 */
+	readonly changes: readonly OwnChange[] | undefined;
+	/** How many of them this machine's own tools kept. */
+	readonly here: number;
+	/**
+	 * The other machines whose file beside the quest's record says the
+	 * whole of what their sessions proposed.
+	 */
+	readonly filed: ReadonlySet<string>;
 }
 
 /** One change a mission landed, as a row names it. */
@@ -89,11 +115,12 @@ export interface MissionRow {
 	/** Changes it proposed whose host this machine has not yet read. */
 	readonly unread: number;
 	/**
-	 * Whether this machine's record is the whole of what the quest
-	 * proposed, as far as anything here tells: no session of it said
-	 * spend from another machine, the record could be read, and it
-	 * holds a change wherever the quest's sessions called the proposing
-	 * tool here.
+	 * Whether what this machine reads is the whole of what the quest
+	 * proposed, as far as anything here tells: its own record could be
+	 * read and holds a change wherever the quest's sessions called the
+	 * proposing tool here, and every machine whose sessions said spend
+	 * for it wrote a file beside the quest's record that says the whole
+	 * of what they proposed.
 	 */
 	readonly whole: boolean;
 }
@@ -135,18 +162,19 @@ function spentOn(row: Pick<MissionRow, "here" | "said">): number {
 }
 
 /**
- * The row of one quest: its spend, and of `changes`, the record of
- * what it proposed, those that reached trunk at or after `from` by how
- * far each has come. `changes` undefined is a record that is there and
+ * The row of one quest: its spend, and of the changes `read` of what
+ * it proposed, those that reached trunk at or after `from` by how far
+ * each has come. Changes undefined is a record that is there and
  * couldn't be read, which makes no row whole.
  */
 export function missionRow(
 	spend: MissionSpend & { readonly quest: string },
-	changes: readonly OwnChange[] | undefined,
+	read: MissionChanges,
 	held: readonly TrunkHeld[],
 	from: number,
 	title?: string,
 ): MissionRow {
+	const { changes } = read;
 	const landed = landingsReached(changes ?? [], held)
 		.filter((one) => one.at >= from)
 		.sort((a, b) => b.at - a.at);
@@ -167,8 +195,8 @@ export function missionRow(
 		unread: counted.filter((one) => one.stands === undefined).length,
 		whole:
 			changes !== undefined &&
-			spend.said === 0 &&
-			(spend.offers === 0 || changes.length > 0),
+			(spend.offers === 0 || read.here > 0) &&
+			spend.saidBy.every((machine) => read.filed.has(machine)),
 	};
 }
 
@@ -344,7 +372,7 @@ export function formatMissions(input: MissionsInput, limit: number): string {
 		...heldSaid(input),
 		`  ${count.missions} missions spent ${money(count.here + count.said)}: ${money(count.here)} in this machine's logs, ${money(count.said)} as sessions on other machines said it`,
 		`  nothing live: ${count.nothingLive.missions} missions, ${money(count.nothingLive.spent)}`,
-		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}; a row «in part» has sessions on other machines, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says`,
+		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}, with what each quest's other machines wrote beside it; a row «in part» had sessions on a machine that wrote no whole record of its changes here, as one that is gone, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says`,
 		...(input.unnamed > 0
 			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
 			: []),

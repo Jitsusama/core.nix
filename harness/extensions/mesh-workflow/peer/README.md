@@ -74,6 +74,15 @@ another in a circle.
   `review_offer merge` made, or of one more than a day old
   (`lib/mesh/looks/untold.ts`). A quest with no session left on the
   machine is read by nobody, so a merge of its is said by nobody.
+  As an ask ends the quest's changes are shared with its other
+  machines (`lib/mesh/looks/changes-shared.ts`): this machine's
+  written beside the quest's record as
+  `attachments/changes-from-<machine>.json`, theirs read from it
+  into a record apart from this machine's own, every five minutes a
+  quest, at once when a change is proposed or lands, and once a UTC
+  day for every quest the machine keeps changes for. What another
+  machine said is asked of and counted with this machine's own, and
+  its landing is never said from here.
 - `landing-heard.ts`: hearing that a change of the session's quest
   landed, said on any machine. Every landing a tool says is told to
   its repository's network (`../landing-notes.ts`), and a session

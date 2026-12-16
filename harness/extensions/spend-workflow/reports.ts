@@ -14,6 +14,7 @@ import type {
 } from "../../lib/core/observability/index.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import type { openSessionStore } from "../../lib/core/result/location.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { questsDir, stateDir } from "../../lib/internal/paths.ts";
 import { LEDGER_SCOPE } from "../../lib/ledger/index.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
@@ -204,6 +205,7 @@ async function missionsReport(
 			built: await from.built(),
 			gh: from.gh,
 			titleOf: questTitles(),
+			shared: { quests: questsDir(), machine: thisMachine() },
 		},
 	);
 	const rows = missionsOrdered(input.rows);

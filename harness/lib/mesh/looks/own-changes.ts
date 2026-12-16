@@ -138,6 +138,17 @@ export function ownChangesBeside(looks: string): string {
 	return join(dirname(looks), "own-changes");
 }
 
+/**
+ * Where what other machines said each quest proposed is kept, beside
+ * this machine's own record at `dir` and in its shape, so the two are
+ * never one: what a machine's file beside a quest's record says
+ * (`lib/internal/carry/shared-changes.ts`) is that machine's word, and
+ * this machine's own record holds only what its own tools proposed.
+ */
+export function saidElsewhereBeside(dir: string): string {
+	return `${dir}-said-elsewhere`;
+}
+
 /** The folder an owner's record is kept in: a quest's id or a session's. */
 export function ownerFolder(dir: string, owner: string): string {
 	return join(dir, owner.replace(/[^\w-]/g, "_"));

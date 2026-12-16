@@ -61,6 +61,17 @@ export const SEAT_SESSIONS_ATTACHMENT =
 	/^attachments\/sessions-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
 
 /**
+ * What a machine keeps of the changes a quest's sessions proposed on
+ * it and how each stands, for the others the quest is shared with, by
+ * its quest-relative path (`lib/internal/carry/shared-changes.ts`).
+ * The harness writes one for each machine the quest's sessions ran
+ * on, and no document need cite it: it is the quest's own account of
+ * what it put up there.
+ */
+export const SHARED_CHANGES_ATTACHMENT =
+	/^attachments\/changes-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
+
+/**
  * The whole file of a look, by its quest-relative path
  * (`extensions/mesh-workflow/look-copy.ts`): twelve of its hash, then
  * one plain name. Pi writes one itself so that the person's machine

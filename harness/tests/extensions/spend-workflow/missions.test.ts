@@ -24,9 +24,15 @@ import {
 	openLedgerReader,
 	openTurnStore,
 } from "../../../lib/core/observability/ledger/index.ts";
+import { sharedChangesFrom } from "../../../lib/internal/carry/shared-changes.ts";
 import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
 import { ownChanges, type Stands } from "../../../lib/mesh/looks/own-landed.ts";
 import { keepStanding } from "../../support/kept-changes.ts";
+import {
+	fileFrom,
+	mergedOnTrunk,
+	questHeld,
+} from "../../support/shared-changes.ts";
 
 const NOW = Date.parse("2026-12-16T06:00:00Z");
 const HOUR = 3_600_000;
@@ -72,6 +78,8 @@ const merged = (at: number, title?: string): Omit<Stands, "readAt"> => ({
 interface Spent {
 	readonly here?: Readonly<Record<string, number>>;
 	readonly said?: Readonly<Record<string, number>>;
+	/** What each machine's sessions said they took, by quest. */
+	readonly saidBy?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 	readonly offers?: Readonly<Record<string, number>>;
 	readonly unnamed?: number;
 }
@@ -81,7 +89,14 @@ const ledger = (spent: Spent) => async (sql: string) => {
 	const rows = (by: Readonly<Record<string, number>> = {}, column = "cost") =>
 		Object.entries(by).map(([quest, amount]) => ({ quest, [column]: amount }));
 	if (sql.includes("tool_calls")) return rows(spent.offers, "offers");
-	if (sql.includes("spend_elsewhere")) return rows(spent.said);
+	if (sql.includes("spend_elsewhere")) {
+		return [
+			...rows(spent.said),
+			...Object.entries(spent.saidBy ?? {}).flatMap(([quest, by]) =>
+				Object.entries(by).map(([machine, cost]) => ({ quest, machine, cost })),
+			),
+		];
+	}
 	return [
 		...rows(spent.here),
 		...(spent.unnamed ? [{ quest: null, cost: spent.unnamed }] : []),
@@ -220,6 +235,90 @@ describe("a mission's row", () => {
 	});
 });
 
+describe("a mission whose sessions ran on other machines", () => {
+	/** Sources on kestrel, which holds its quests under the test's folder. */
+	const onKestrel = () =>
+		sources({ shared: { quests: join(dir, "quests"), machine: "kestrel" } });
+
+	/** The folder kestrel holds `quest` in. */
+	const held = (quest: string) => questHeld(join(dir, "quests"), quest);
+
+	it("names what they merged there, from the file that machine wrote beside the quest", async () => {
+		fileFrom(
+			held(AWAY),
+			AWAY,
+			"osprey",
+			[{ url: pull(1), stands: mergedOnTrunk(NOW - DAY, "Draw the tide") }],
+			{ written: NOW - HOUR },
+		);
+
+		const input = await gatherMissions(
+			ledger({ saidBy: { [AWAY]: { osprey: 300 } } }),
+			onKestrel(),
+		);
+
+		expect([input.rows.map(read), input.rows[0]?.live]).toEqual([
+			[{ quest: AWAY, live: 1, merged: 0, unknown: 0, open: 0, whole: true }],
+			[{ url: pull(1), at: NOW - DAY, title: "Draw the tide" }],
+		]);
+	});
+
+	it("stays in part until every machine that said spend for it wrote a file that says the whole", async () => {
+		const landed = [{ url: pull(1), stands: mergedOnTrunk(NOW - DAY) }];
+		fileFrom(held(AWAY), AWAY, "osprey", landed, { written: NOW });
+		fileFrom(held(TALKS), TALKS, "osprey", landed, { written: NOW, more: 4 });
+		fileFrom(held(MERGES), MERGES, "osprey", [], {
+			written: NOW,
+			unkept: true,
+		});
+
+		const input = await gatherMissions(
+			ledger({
+				saidBy: {
+					[AWAY]: { osprey: 300, skiff: 20 },
+					[TALKS]: { osprey: 200 },
+					[MERGES]: { osprey: 100 },
+				},
+			}),
+			onKestrel(),
+		);
+
+		expect(missionsOrdered(input.rows).map(read)).toEqual([
+			{ quest: MERGES, live: 0, merged: 0, unknown: 0, open: 0, whole: false },
+			{ quest: AWAY, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+			{ quest: TALKS, live: 1, merged: 0, unknown: 0, open: 0, whole: false },
+		]);
+	});
+
+	it("says what this machine keeps beside each quest that spent here, for the others", async () => {
+		standing(SHIPS, pull(1), merged(NOW - DAY));
+		const ships = held(SHIPS);
+		const talks = held(TALKS);
+		const away = held(AWAY);
+
+		await gatherMissions(
+			ledger({
+				here: { [SHIPS]: 120, [TALKS]: 40 },
+				said: { [AWAY]: 300 },
+				offers: { [TALKS]: 12 },
+			}),
+			onKestrel(),
+		);
+
+		const said = (questDir: string, quest: string) =>
+			sharedChangesFrom(questDir, quest, "osprey", NOW).from.map((one) => [
+				one.machine,
+				one.changes.map((change) => change.url),
+				one.unkept,
+			]);
+		expect([said(ships, SHIPS), said(talks, TALKS), said(away, AWAY)]).toEqual([
+			[["kestrel", [pull(1)], false]],
+			[["kestrel", [], true]],
+			[],
+		]);
+	});
+});
+
 describe("the missions report", () => {
 	it("names the missions with nothing live first, the one that spent most first", async () => {
 		standing(SHIPS, pull(1), merged(NOW - DAY, "Draw the tide"));
@@ -241,7 +340,7 @@ describe("the missions report", () => {
 				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
 				"  3 missions spent $2,401: $1,201 in this machine's logs, $1,200 as sessions on other machines said it",
 				"  nothing live: 2 missions, $1,501",
-				"  rows this machine's record is the whole of: 2 of 3; a row «in part» has sessions on other machines, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says",
+				"  rows this machine's record is the whole of: 2 of 3, with what each quest's other machines wrote beside it; a row «in part» had sessions on a machine that wrote no whole record of its changes here, as one that is gone, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says",
 				"  spend whose session named no mission: $7.00",
 				"",
 				"Nothing live",

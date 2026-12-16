@@ -15,11 +15,21 @@
  *
  * The same read is where a merge made by any road is heard, so a
  * change found on trunk that nobody said landed is said here, once
- * (lib/mesh/looks/untold.ts says how each is judged).
+ * (lib/mesh/looks/untold.ts says how each is judged). Only a change
+ * this machine's own tools proposed is so said: one another machine's
+ * sessions proposed is that machine's to say.
+ *
+ * And as an ask ends, the quest's changes are shared with its other
+ * machines (lib/mesh/looks/changes-shared.ts): this machine's written
+ * beside the quest's record, theirs read from it, every few minutes a
+ * quest and at once when a landing was heard or a change proposed. The
+ * changes they said are then asked of with this machine's own.
  */
 
+import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { resolveReference } from "../../../lib/core/review/index.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
 import {
 	dropNote,
@@ -27,6 +37,10 @@ import {
 } from "../../../lib/internal/session/queued-notes.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { landingKept } from "../../../lib/mesh/landing-history.ts";
+import {
+	shareEveryQuests,
+	shareQuestChanges,
+} from "../../../lib/mesh/looks/changes-shared.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	ownChangesBeside,
@@ -34,6 +48,7 @@ import {
 	proposingQuest,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
+	changesKeptHere,
 	type Due,
 	dueToAsk,
 	keepStands,
@@ -205,6 +220,48 @@ async function askElsewhere(
 	});
 }
 
+/** How long a quest's changes go between two passes that share them. */
+export const SHARE_EVERY_MS = 5 * 60_000;
+
+/** When this process last shared each quest's changes. */
+const SHARED_AT = new Map<string, number>();
+
+/**
+ * Share `quest`'s changes with its other machines, where this machine
+ * keeps what its quests proposed: its own written beside the quest's
+ * record and theirs taken in, once in {@link SHARE_EVERY_MS} a quest
+ * unless `atOnce`. The first pass of a UTC day on the machine is made
+ * over every quest it keeps changes for, so what a quest with no
+ * session left here proposed goes too.
+ */
+export function shareThisQuests(
+	m: Pick<MeshState, "paths">,
+	quest: string,
+	atOnce = false,
+	now: number = Date.now(),
+	machine: string = thisMachine(),
+): void {
+	if (!m.paths.looks || !m.paths.quests) return;
+	const last = SHARED_AT.get(quest);
+	if (!atOnce && last !== undefined && now - last < SHARE_EVERY_MS) return;
+	SHARED_AT.set(quest, now);
+	const ownChanges = ownChangesBeside(m.paths.looks);
+	const { quests } = m.paths;
+	try {
+		shareEveryQuests({ ownChanges, quests, machine, now });
+		shareQuestChanges({
+			ownChanges,
+			questDir: join(quests, quest),
+			quest,
+			machine,
+			now,
+			ran: true,
+		});
+	} catch {
+		// A record unreadable now: shared at a later pass.
+	}
+}
+
 /**
  * Ask about the changes of the quest this session is on, where it is on
  * one and this machine keeps what its quests proposed. One ask a quest
@@ -237,6 +294,7 @@ export function askAboutThisQuests(
 		})
 		.then(() => {
 			asks.delete(quest);
+			shareThisQuests(m, quest, whoeversTurn);
 			if (mine.again) askAboutThisQuests(m, session, true, asking);
 		});
 }
@@ -332,7 +390,7 @@ async function judgeLanded(
 export async function sayUntold(pass: UntoldPass): Promise<void> {
 	const now = pass.now ?? Date.now();
 	try {
-		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now).filter(
+		const waiting = toJudge(changesKeptHere(pass.dir, pass.quest), now).filter(
 			(change) => (LEFT_UNTIL.get(change.file) ?? 0) <= now,
 		);
 		if (waiting.length === 0) return;
@@ -362,7 +420,7 @@ export function keepFaultRoad(
 	const url = `https://github.com/${pull.owner}/${pull.repo}/pull/${pull.number}`;
 	try {
 		const quest = proposingQuest(dir, url);
-		if (quest) keepByFault(ownChanges(dir, quest), url, now);
+		if (quest) keepByFault(changesKeptHere(dir, quest), url, now);
 	} catch {
 		// The record unreadable now: said untold all the same.
 	}
