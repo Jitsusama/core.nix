@@ -284,6 +284,13 @@ pub enum Frame {
         #[serde(default, deserialize_with = "crate::link::entries::asker_said")]
         #[serde(skip_serializing_if = "Option::is_none")]
         asker: Option<String>,
+        /// Whether the asking end's node judged that session to
+        /// run looser than strictly fenced, so the other end's
+        /// node may read it a session it may send. Left out when
+        /// not. An end from before the word passes over the key,
+        /// and its node reads the session only what it started.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        looser: bool,
     },
     /// What the entries asked of this end's machine say as its
     /// reader says them, how they ended last. No more pieces are

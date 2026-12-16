@@ -68,6 +68,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
+	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),

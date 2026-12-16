@@ -19,6 +19,8 @@ use super::super::entries_afar::as_session::{
 };
 use super::*;
 
+mod afar;
+
 /// The session skiff's pi [`P7001`] runs, which each case's book
 /// says asked the start of [`HOLD`].
 const OSPREY: &str = "s-osprey-01";
@@ -435,7 +437,7 @@ async fn a_session_elsewhere_is_asked_of_its_machine_as_the_session_that_asks() 
     (saying.send(crate::wire::Entered::Ended).await).expect("the ask waits on its end");
 
     assert_eq!(
-        asker.as_deref(),
+        asker.as_ref().map(|one| one.session.as_str()),
         Some(OSPREY),
         "wanted the ask to say which session asks, and never to go as the person's"
     );

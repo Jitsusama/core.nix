@@ -1,0 +1,362 @@
+/**
+ * What each mission spent in seven days, set against what it landed
+ * that is live where the person works: the rows, and how they read.
+ *
+ * Joel, 12 November: «is every dollar giving me value.» 16 December:
+ * «every time i try we make tiny progress and then burn tokens on not
+ * delivering anything.» The ledger knew what each quest cost and the
+ * record of what each quest proposed knew what it merged, and nothing
+ * set one against the other, or said whether a merge had reached a
+ * machine he works at. So a mission that spent the most and delivered
+ * nothing read the same as one that shipped.
+ *
+ * A row is a quest with spend in the window: its dollars in this
+ * machine's logs, its dollars as sessions on other machines said them,
+ * and its changes that reached trunk in the same window, by how far
+ * each has come (lib/mesh/looks/reach.ts): live, merged and not live,
+ * or not known. The missions with nothing live come first, the one
+ * that spent most first among them.
+ *
+ * Three things a row can't say, which the report says beside it
+ * rather than leaving a figure to be read as whole. Spend on other
+ * machines is each session's own count as it said it on the mesh. The
+ * record of what a quest proposed is kept on the machine its sessions
+ * ran on when they proposed it, and no carry takes it along, so a row
+ * with spend said from other machines may lack what those sessions
+ * proposed, and so may one whose sessions called the proposing tool
+ * here while this machine keeps no change of theirs: both read «in
+ * part», never as a mission that landed nothing. And live is a merge
+ * held by the commit a machine is built from: a change in a
+ * repository no machine here is built from stays not known, never
+ * not live.
+ */
+
+import {
+	type OwnChange,
+	repositoryOf,
+} from "../../lib/mesh/looks/own-landed.ts";
+import {
+	type Landed,
+	landingsReached,
+	type TrunkHeld,
+} from "../../lib/mesh/looks/reach.ts";
+
+/** How long the window a row counts runs. */
+export const MISSION_WINDOW_MS = 7 * 24 * 60 * 60_000;
+
+/** The most landings a row names under itself. */
+const MOST_NAMED = 3;
+
+/** The widest a quest's title is printed. */
+const TITLE_WIDTH = 44;
+
+/** What one quest's sessions took in the window, here and as said elsewhere. */
+export interface MissionSpend {
+	/** The quest, or null for spend whose session named none. */
+	readonly quest: string | null;
+	/** Dollars in this machine's own logs. */
+	readonly here: number;
+	/** Dollars sessions on other machines said they took. */
+	readonly said: number;
+	/** How many times its sessions called the proposing tool in logs here. */
+	readonly offers: number;
+}
+
+/** One change a mission landed, as a row names it. */
+export interface Delivered {
+	readonly url: string;
+	/** What its host calls it, where the record keeps that. */
+	readonly title?: string;
+	/** When it reached trunk, in milliseconds. */
+	readonly at: number;
+}
+
+/** One mission's row. */
+export interface MissionRow {
+	readonly quest: string;
+	/** The quest's title, where this machine holds the quest. */
+	readonly title?: string;
+	readonly here: number;
+	readonly said: number;
+	/** Landings in the window that a machine the person works at holds. */
+	readonly live: readonly Delivered[];
+	/** Landings in the window known to be merged and no further. */
+	readonly merged: readonly Delivered[];
+	/** Landings in the window nothing here can place. */
+	readonly unknown: readonly Delivered[];
+	/** Changes it proposed that are still open. */
+	readonly open: number;
+	/** Changes it proposed whose host this machine has not yet read. */
+	readonly unread: number;
+	/**
+	 * Whether this machine's record is the whole of what the quest
+	 * proposed, as far as anything here tells: no session of it said
+	 * spend from another machine, the record could be read, and it
+	 * holds a change wherever the quest's sessions called the proposing
+	 * tool here.
+	 */
+	readonly whole: boolean;
+}
+
+/** What a machine the person works at is built from, as the report says it. */
+export interface BuiltSaid {
+	readonly machine: string;
+	readonly commit: string;
+	/** When it first ran a system of that commit, in milliseconds. */
+	readonly since: number;
+}
+
+/** Everything the report is made of. */
+export interface MissionsInput {
+	/** The moment the window ends, in milliseconds. */
+	readonly now: number;
+	readonly rows: readonly MissionRow[];
+	/** Spend in the window whose session named no quest. */
+	readonly unnamed: number;
+	/** The machines that say what they are built from; undefined where no node answered. */
+	readonly built: readonly BuiltSaid[] | undefined;
+	/** What their builds hold of each repository's trunk. */
+	readonly held: readonly TrunkHeld[];
+}
+
+/** A landing as a row names it. */
+function delivered(landing: Landed): Delivered {
+	const title = landing.change.stands?.title;
+	return {
+		url: landing.change.url,
+		at: landing.at,
+		...(title === undefined ? {} : { title }),
+	};
+}
+
+/** What a row's spend comes to, here and said. */
+function spentOn(row: Pick<MissionRow, "here" | "said">): number {
+	return row.here + row.said;
+}
+
+/**
+ * The row of one quest: its spend, and of `changes`, the record of
+ * what it proposed, those that reached trunk at or after `from` by how
+ * far each has come. `changes` undefined is a record that is there and
+ * couldn't be read, which makes no row whole.
+ */
+export function missionRow(
+	spend: MissionSpend & { readonly quest: string },
+	changes: readonly OwnChange[] | undefined,
+	held: readonly TrunkHeld[],
+	from: number,
+	title?: string,
+): MissionRow {
+	const landed = landingsReached(changes ?? [], held)
+		.filter((one) => one.at >= from)
+		.sort((a, b) => b.at - a.at);
+	const of = (reach: Landed["reach"]) =>
+		landed.filter((one) => one.reach === reach).map(delivered);
+	const counted = (changes ?? []).filter(
+		(one) => one.stands?.state !== "closed",
+	);
+	return {
+		quest: spend.quest,
+		...(title === undefined ? {} : { title }),
+		here: spend.here,
+		said: spend.said,
+		live: of("reached"),
+		merged: of("merged-only"),
+		unknown: of("unknown"),
+		open: counted.filter((one) => one.stands?.state === "open").length,
+		unread: counted.filter((one) => one.stands === undefined).length,
+		whole:
+			changes !== undefined &&
+			spend.said === 0 &&
+			(spend.offers === 0 || changes.length > 0),
+	};
+}
+
+/**
+ * `rows` in the order they are read: the missions with nothing live
+ * first, then the rest, the one that spent most first in each, and
+ * the quest's id where two spent the same.
+ */
+export function missionsOrdered(rows: readonly MissionRow[]): MissionRow[] {
+	return [...rows].sort(
+		(a, b) =>
+			Number(a.live.length > 0) - Number(b.live.length > 0) ||
+			spentOn(b) - spentOn(a) ||
+			a.quest.localeCompare(b.quest),
+	);
+}
+
+/** What the rows come to, as the report's head and a day's count say it. */
+export interface MissionsCount {
+	readonly missions: number;
+	readonly here: number;
+	readonly said: number;
+	/** The missions with no landing live in the window, and their dollars. */
+	readonly nothingLive: { readonly missions: number; readonly spent: number };
+	/** The rows this machine's record is the whole of. */
+	readonly whole: number;
+}
+
+/** The count of `rows`. */
+export function missionsCounted(rows: readonly MissionRow[]): MissionsCount {
+	const dry = rows.filter((row) => row.live.length === 0);
+	const sum = (of: readonly MissionRow[], key: "here" | "said") =>
+		of.reduce((total, row) => total + row[key], 0);
+	return {
+		missions: rows.length,
+		here: sum(rows, "here"),
+		said: sum(rows, "said"),
+		nothingLive: {
+			missions: dry.length,
+			spent: sum(dry, "here") + sum(dry, "said"),
+		},
+		whole: rows.filter((row) => row.whole).length,
+	};
+}
+
+/** Dollars as the spend reports print them. */
+function money(value: number): string {
+	return value >= 100
+		? `$${Math.round(value).toLocaleString("en-US")}`
+		: `$${value.toFixed(2)}`;
+}
+
+/** The months as a day is said with one, January first. */
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** A moment's UTC day, as «13 Dec». */
+function dayOf(at: number): string {
+	const day = new Date(at);
+	return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
+}
+
+/** A moment as its UTC day and minute, as «16 Dec 02:14Z». */
+function minuteOf(at: number): string {
+	return `${dayOf(at)} ${new Date(at).toISOString().slice(11, 16)}Z`;
+}
+
+/** Text cut to `max` characters, the cut marked. */
+function elide(text: string, max: number): string {
+	return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+/** The words a host puts between a repository's name and a change's number. */
+const CHANGE_WORDS: ReadonlySet<string> = new Set([
+	"pull",
+	"pulls",
+	"merge_requests",
+	"c",
+	"-",
+]);
+
+/** A change as a row names it: its title, or its repository and number. */
+function named(change: Delivered): string {
+	if (change.title !== undefined) return `«${elide(change.title, 70)}»`;
+	const number = /\/(\d+)\/?$/.exec(change.url)?.[1];
+	const repository = repositoryOf(change.url)
+		.split("/")
+		.filter((part) => part !== "" && !CHANGE_WORDS.has(part))
+		.at(-1);
+	return number === undefined || repository === undefined
+		? change.url
+		: `${repository}#${number}`;
+}
+
+/** What is known of how far trunk is held, as the head says it. */
+function heldSaid(input: MissionsInput): string[] {
+	if (input.built === undefined) {
+		return [
+			"  no mycelium node answered, so nothing says what any machine is built from: every landing is not known",
+		];
+	}
+	if (input.built.length === 0) {
+		return [
+			"  no machine says what it is built from, so every landing is not known",
+		];
+	}
+	const machines = input.built.map(
+		(one) =>
+			`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
+	);
+	const points = input.held.map(
+		(one) => `${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
+	);
+	return [
+		`  live: merged onto trunk no later than the trunk held by ${machines.join(" and ")}`,
+		points.length > 0
+			? `  trunk held: ${points.join(", ")}; a change in any other repository is not known`
+			: "  the host of no landing here knows that commit, or it couldn't be asked: every landing is not known",
+	];
+}
+
+/** The landings a row names under itself, newest first, by how far each came. */
+function landingsSaid(row: MissionRow): string[] {
+	const lines = [
+		...row.live.map((one) => `live, merged ${dayOf(one.at)}: ${named(one)}`),
+		...row.merged.map(
+			(one) => `merged ${dayOf(one.at)}, not live: ${named(one)}`,
+		),
+		...row.unknown.map(
+			(one) => `merged ${dayOf(one.at)}, not known as live: ${named(one)}`,
+		),
+	];
+	const more = lines.length - MOST_NAMED;
+	return [
+		...lines.slice(0, MOST_NAMED),
+		...(more > 0 ? [`and ${more} more`] : []),
+	].map((line) => `      ${line}`);
+}
+
+/** One row, and under it the landings it names. */
+function rowSaid(row: MissionRow): string[] {
+	const spent =
+		row.said > 0
+			? `${money(row.here)} + ${money(row.said)} said`
+			: money(row.here);
+	const counts = [
+		`live ${row.live.length}`,
+		`merged, not live ${row.merged.length}`,
+		...(row.unknown.length > 0 ? [`not known ${row.unknown.length}`] : []),
+		`open ${row.open}`,
+		...(row.unread > 0 ? [`unread ${row.unread}`] : []),
+		...(row.whole ? [] : ["in part"]),
+	];
+	const title =
+		row.title === undefined ? "" : `  ${elide(row.title, TITLE_WIDTH)}`;
+	return [
+		`  ${row.quest}${title}`,
+		`      ${spent} · ${counts.join(" · ")}`,
+		...landingsSaid(row),
+	];
+}
+
+/**
+ * The report: what the window and the rows come to, what «live» was
+ * held against, then the rows, at most `limit` of them, the missions
+ * with nothing live first.
+ */
+export function formatMissions(input: MissionsInput, limit: number): string {
+	const rows = missionsOrdered(input.rows);
+	const count = missionsCounted(rows);
+	const from = input.now - MISSION_WINDOW_MS;
+	const head = [
+		`Missions with spend from ${minuteOf(from)} to ${minuteOf(input.now)}, against what each landed that is live`,
+		...heldSaid(input),
+		`  ${count.missions} missions spent ${money(count.here + count.said)}: ${money(count.here)} in this machine's logs, ${money(count.said)} as sessions on other machines said it`,
+		`  nothing live: ${count.nothingLive.missions} missions, ${money(count.nothingLive.spent)}`,
+		`  rows this machine's record is the whole of: ${count.whole} of ${count.missions}; a row «in part» has sessions on other machines, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says`,
+		...(input.unnamed > 0
+			? [`  spend whose session named no mission: ${money(input.unnamed)}`]
+			: []),
+	];
+	const shown = rows.slice(0, Math.max(0, limit));
+	const dry = shown.filter((row) => row.live.length === 0);
+	const wet = shown.filter((row) => row.live.length > 0);
+	const left = rows.length - shown.length;
+	return [
+		...head,
+		...(dry.length > 0 ? ["", "Nothing live", ...dry.flatMap(rowSaid)] : []),
+		...(wet.length > 0 ? ["", "Something live", ...wet.flatMap(rowSaid)] : []),
+		...(left > 0 ? ["", `${left} more, ask for a larger limit`] : []),
+	].join("\n");
+}

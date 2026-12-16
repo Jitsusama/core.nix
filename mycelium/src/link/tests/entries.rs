@@ -14,6 +14,7 @@
 use super::*;
 
 mod as_session;
+mod looser;
 
 /// What a node answers an ask for entries it takes: that its
 /// reader reads them here.
@@ -579,7 +580,7 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
             "the ask is put to the link, whose answer it waits on"
         );
     }
-    let by = Some("stays-asker".to_owned());
+    let by = Some(looser::asking("stays-asker", false));
     let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1"), by))
         .await
         .expect("the link answers the asker that stays in time")
@@ -597,9 +598,9 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     heard.extend(heard_until(&mut lines, ended).await);
     let asked: Vec<(u64, &str, Option<&str>)> = (heard.iter())
         .filter_map(|frame| match frame {
-            Frame::Entries { ask, asked, asker } => {
-                Some((*ask, asked.session.as_str(), asker.as_deref()))
-            }
+            Frame::Entries {
+                ask, asked, asker, ..
+            } => Some((*ask, asked.session.as_str(), asker.as_deref())),
             _ => None,
         })
         .collect();

@@ -7,14 +7,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
-	keepStands,
 	type OwnChange,
 	onTrunkSince,
 	ownChanges,
 	type Stands,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import { keepStanding } from "../../../support/kept-changes.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-08T12:00:00Z");
@@ -35,10 +34,7 @@ const kept = (): OwnChange[] => ownChanges(dir, QUEST);
 
 /** Keep `number` as the quest's, standing as `stands`, read at noon. */
 function standing(number: number, stands: Omit<Stands, "readAt">): void {
-	keepProposed(dir, QUEST, [pull(number)]);
-	const change = kept().find((one) => one.url === pull(number));
-	if (change === undefined) throw new Error(`${pull(number)} is not kept`);
-	keepStands(change, { ...stands, readAt: NOON });
+	keepStanding(dir, QUEST, pull(number), { ...stands, readAt: NOON });
 }
 
 describe("a quest's changes on trunk since a time", () => {
