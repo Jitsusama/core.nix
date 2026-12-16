@@ -44,6 +44,13 @@
 			"why": "How often a running spawner's session is said again to its node, the pace the node's protocol has a host say it."
 		},
 		{
+			"name": "CHEMOSENSE_PATIENCE_MS",
+			"where": "lib/mesh/chemosense.ts",
+			"number": 50,
+			"unit": "s",
+			"why": "How long a recall waits on its node to say which records hold a need's words. The node reads its own records inside twenty seconds and waits forty-five on the machine it hangs from, at the same time, so a shorter wait would read a slow link as silence."
+		},
+		{
 			"name": "ABOUT_LONGEST_WORD",
 			"where": "lib/mesh/need-start.ts",
 			"number": 32,
