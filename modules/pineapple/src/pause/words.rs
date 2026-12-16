@@ -78,7 +78,7 @@ fn typed(word: &str) -> String {
 pub const THIS_MACHINE: &str = "this machine";
 
 /// `text` as one word for sh, in single quotes.
-pub(super) fn quoted(text: &str) -> String {
+fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 

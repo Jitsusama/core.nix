@@ -460,7 +460,10 @@ pub fn refused_again(realms: &[String]) -> String {
 /// first said without the word as well, beside the stop kept
 /// afresh and after it. A daemon started anew since that look, or
 /// a look between that reads nothing of the pause, minds none of
-/// it, and says again.
+/// it, and says again. A look that finds the pause gone and keeps
+/// none afresh, as where it can't be written, counts no stop
+/// standing unless another stands, and forgets what looks refused:
+/// the look that then keeps one leaves the word off those realms.
 #[must_use]
 pub fn refused_afresh(realms: &[String]) -> String {
     refused_open(realms, "")
