@@ -323,7 +323,7 @@ mod tests {
     /// The file of the report no carried look puts to him, and of the one a
     /// look names as its worker machine holds it.
     const P: &str = "/r/RPRT-PPPPPP.md";
-    const MINE: &str = "/world/node/share/quests/QEST-20261116-MMMMMM/reports/RPRT-MMMMMM.md";
+    const MINE: &str = "/a-worker/node/share/quests/QEST-20261116-MMMMMM/reports/RPRT-MMMMMM.md";
 
     /// A look as a presence says one, 8 hours ago.
     fn standing(id: &str, target: &str, asks: bool, state: &str) -> Value {
