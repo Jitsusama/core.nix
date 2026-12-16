@@ -109,8 +109,13 @@ const PRINTS_ELSEWHERE = /^file\s*=\s*(?!sys\.(stdout|stderr)\b)/;
 const REACHES_NAMES =
 	/\b(globals|locals|vars|eval|exec|getattr|compile|__dict__|__import__)\b/;
 
-/** A command that feeds what its programs print to another: a pipe or a substitution. */
-const FEEDS_ON = /[|`]|\$\(|<\(/;
+/**
+ * A command that feeds what its programs print to another: a pipe, a
+ * substitution, or a `>` to a file, which may be run after. A `>` to
+ * another stream (`2>&1`, `>&2`, `>&-`) or to `/dev/null` feeds nothing.
+ */
+const FEEDS_ON =
+	/[|`]|\$\(|<\(|>(?![>&])(?!\s*\/dev\/null\b)|>&(?![\d-])(?!\s*\/dev\/null\b)/;
 
 /** Matches no call: nothing is taken to print. */
 const PRINTS_NOTHING = /(?!)/;
@@ -268,7 +273,8 @@ export interface GraveWritten {
 /**
  * The grave calls the text of the file at `path` writes, as {@link
  * programFindings}
- * reads them for a command that feeds what it prints on, or not (`fed`): how many places read as one, the line the first names
+ * reads them for a command that feeds what it prints on, or not
+ * (`fed`): how many places read as one, the line the first names
  * its cloud program on, and the bare words read there as the call,
  * without the marks a sentence ends on, {@link MOST_SAID} characters
  * of them at most and marked where they are cut, and whether the
@@ -332,7 +338,8 @@ function callWritten(text: string, at: number): string {
 
 /**
  * Whether `command` feeds what its programs print to another, by a
- * pipe or a substitution, so that a string one only prints may be run.
+ * pipe, a substitution or a `>` to a file, so that a string one only
+ * prints may be run.
  */
 export function feedsOn(command: string): boolean {
 	return FEEDS_ON.test(command);

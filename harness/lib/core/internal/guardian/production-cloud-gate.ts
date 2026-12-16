@@ -93,8 +93,8 @@ export interface CloudJudgement {
 	 */
 	readonly asMain?: boolean;
 	/**
-	 * Whether the command feeds what its programs print to another, by
-	 * a pipe or a substitution: a string a program only prints may be run.
+	 * Whether the command feeds what its programs print to another or
+	 * to a file: a string a program only prints may be run.
 	 */
 	readonly fed?: boolean;
 }

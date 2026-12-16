@@ -172,9 +172,11 @@ back ask first, and records the rest without stopping the work.
   program nowhere else runs unasked and unrecorded: a program
   that only printed a page naming a delete was held on 14
   December, and is not now. Where the command's own words
-  hold a `|`, a `$(`, a backtick or a `<(`, what a file
-  prints may be fed to a shell, as in `python3 gen.py | sh`,
-  and no string is taken to be only printed. Everywhere else a name counts
+  hold a `|`, a `$(`, a backtick, a `<(`, or a `>` to a file
+  and not to another stream or `/dev/null`, what a file
+  prints may be fed to a shell, as in `python3 gen.py | sh`
+  or `python3 gen.py > run.sh && sh run.sh`, and no string is
+  taken to be only printed. Everywhere else a name counts
   wherever it stands, in the middle of a string too, and the
   words after it are read with those places blanked. Any other
   language's file, one not read for sure, as where a quote is
@@ -1066,13 +1068,14 @@ gets past. It also misses:
   words, a string printed through a call that is not known
   to only make text, as `" ".join(...)`, one a function
   returns, one a python `f` string or a javascript template
-  fills in, and any string a javascript file keeps under a
-  name.
+  fills in, any string a javascript file keeps under a
+  name, and a string only printed where the command pipes
+  or writes what is printed anywhere.
 - **A python or javascript script whose printed words are run
   all the same** runs unasked where they name a cloud program
   nowhere else: a script the command runs, and not its own
-  words, pipes what the file prints into a shell; the
-  command writes it to a file and runs that after; a
+  words, pipes what the file prints into a shell or writes
+  it to a file run after; a
   standard stream or a logger is pointed at a shell
   by other means than `sys.stdout =`, `redirect_stdout` or
   `dup2`, a logger's handler among them; `log` or `logger` is
