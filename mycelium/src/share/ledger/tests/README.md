@@ -34,3 +34,19 @@ an area, each a module of that `tests` that shares its helpers:
   or as holding some of the quest; and every part of a ledger
   comes back as it was kept, each map changed under a key, with a
   key more and a key gone, and each part that is no map by itself.
+  And what moved of a ledger is kept as a
+  line beside its whole: a change of one file adds a line that
+  names the whole it follows and leaves the whole as it stood; a
+  process that read the ledger reads a line added since and
+  parses no whole; lines after a whole that names no number are
+  passed over, said once a whole in the log's own words, one
+  line as one, and taken away by the next keep; a last line cut
+  short is passed over, the next keep writes the whole and the
+  keep after it begins the lines anew; a change larger than half
+  the whole is
+  written into it; an end and a stop take the lines away, the
+  stop's mark holding what they held; a change kept soon is
+  written as a line; one held back is made again over a line
+  another process added; each whole names itself by a number no
+  whole before it had; and lines after another numbered whole
+  are passed over and said by none.

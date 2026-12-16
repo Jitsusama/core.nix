@@ -224,3 +224,372 @@ fn a_machine_first_named_stands_in_the_whole() {
         "the whole names a machine first said to hold some of the quest: {whole}"
     );
 }
+
+use crate::stand_in::ledgers::copied;
+
+/// The number `text` names where it opens with `opens`.
+fn number_in<'a>(text: &'a str, opens: &str) -> Option<&'a str> {
+    let rest = text.strip_prefix(opens)?;
+    rest.split(|byte: char| !byte.is_ascii_digit()).next()
+}
+
+/// Adds to the quest's lines under `dir`, as another process would,
+/// one saying that [`NOTES`] now holds `text`.
+fn line_added(dir: &Path, text: &str) {
+    use std::io::Write as _;
+    let held = serde_json::to_string(&holding(text)).expect("an entry is written as JSON");
+    let line = format!("{{\"files\":{{\"{NOTES}\":{held}}}}}\n");
+    let lines = fs::OpenOptions::new().append(true).open(lines_at(dir));
+    let mut lines = lines.expect("the lines opened");
+    lines.write_all(line.as_bytes()).expect("a line added");
+}
+
+/// Keeps one change of a ledger written whole just before, which
+/// is kept as a line.
+fn kept_with_a_line(ledgers: &Ledgers, dir: &Path) {
+    kept_notes(ledgers, "one");
+    kept_notes(ledgers, "two");
+    assert!(
+        lines_at(dir).exists(),
+        "a change of one file is kept as a line beside the whole"
+    );
+}
+
+#[test]
+fn a_keep_of_one_files_change_adds_a_line_and_leaves_the_whole_as_it_stood() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept(&ledgers, |ledger| {
+        for n in 0..200 {
+            let key = format!("record/attachments/{n}.md");
+            ledger.files.insert(key, holding("one"));
+        }
+    });
+    let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    kept_notes(&ledgers, "two");
+    let after = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    assert_eq!(
+        after, whole,
+        "the whole is written by no change of one file"
+    );
+    let lines = fs::read_to_string(lines_at(dir.path())).expect("the lines read");
+    let mut lines = lines.lines();
+    let named = number_in(&whole, "{\"whole\":");
+    assert!(
+        named.is_some(),
+        "the whole names itself by a number: {whole}"
+    );
+    assert_eq!(
+        lines
+            .next()
+            .and_then(|first| number_in(first, "{\"follows\":")),
+        named,
+        "the lines open with the number of the whole they follow"
+    );
+    let line = lines.next().unwrap_or_default();
+    assert!(
+        line.contains(NOTES),
+        "the one line after holds the file that moved: {line}"
+    );
+    assert!(line.len() < 1024, "and little else: {line}");
+    assert_eq!(lines.next(), None, "and no line more");
+}
+
+#[test]
+fn a_process_that_read_the_ledger_reads_a_line_added_since_and_no_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    line_added(dir.path(), "three");
+    let before = PARSED.with(std::cell::Cell::get);
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        read.files.get(NOTES),
+        Some(&holding("three")),
+        "what another process kept as a line is read"
+    );
+    assert_eq!(
+        PARSED.with(std::cell::Cell::get),
+        before,
+        "and the whole is parsed by none of it"
+    );
+}
+
+/// Has a mycelium that reads no lines write the ledger whole over
+/// `lines` lines, and holds what a read then takes and says: `passed`
+/// of them, in the log's own words.
+fn passed_and_said(lines: usize, passed: &str) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    for n in 1..lines {
+        kept_notes(&ledgers, &format!("more-{n}"));
+    }
+    // It writes the whole from the whole before, without the lines.
+    let mut older = Ledger::default();
+    older.files.insert(NOTES.to_owned(), holding("one"));
+    let staged = dir.path().join("staged.json");
+    let text = serde_json::to_vec(&older).expect("a ledger is written as JSON");
+    fs::write(&staged, text).expect("written");
+    fs::rename(staged, whole_at(dir.path())).expect("moved into place");
+    for _ in 0..2 {
+        let read = ledgers.look(QUEST).expect("looked");
+        assert_eq!(*read, older, "the ledger is the whole that stands");
+        // What is kept as read of it is let go, so the next look reads
+        // the whole and its lines again.
+        read_before().remove(&whole_at(dir.path()));
+    }
+    assert_eq!(
+        crate::lines::said_holding(QUEST),
+        [format!(
+            "{QUEST}: a mycelium older than the one that keeps a ledger's changes in lines \
+             beside it wrote this ledger whole, so {passed} lost on this machine"
+        )],
+        "the log says so once a whole"
+    );
+    kept_notes(&ledgers, "three");
+    assert!(
+        !lines_at(dir.path()).exists(),
+        "the next keep takes the passed lines away"
+    );
+    let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    assert!(
+        number_in(&whole, "{\"whole\":").is_some(),
+        "and writes the whole under a number: {whole}"
+    );
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("three")),
+        "holding what it kept"
+    );
+}
+
+#[test]
+fn lines_after_a_whole_that_names_no_number_are_passed_over_and_said_once() {
+    passed_and_said(
+        3,
+        "the 3 lines kept since the whole before it are passed over and what they held is",
+    );
+}
+
+#[test]
+fn one_line_after_a_whole_that_names_no_number_is_said_as_one() {
+    passed_and_said(
+        1,
+        "the 1 line kept since the whole before it is passed over and what it held is",
+    );
+}
+
+#[test]
+fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    kept(&ledgers, |ledger| {
+        ledger
+            .files
+            .insert("record/README.md".to_owned(), holding("late"));
+    });
+    // The machine stops as the second line is written.
+    let lines = fs::OpenOptions::new()
+        .write(true)
+        .open(lines_at(dir.path()));
+    let lines = lines.expect("the lines opened");
+    let len = lines.metadata().expect("their length").len();
+    lines.set_len(len - 3).expect("cut short");
+    drop(lines);
+    let other = copied(dir.path());
+    let ledgers = Ledgers::in_state(other.path());
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        read.files.get(NOTES),
+        Some(&holding("two")),
+        "the whole line before it is read"
+    );
+    assert_eq!(
+        read.files.get("record/README.md"),
+        None,
+        "the line cut short is passed over"
+    );
+    kept(&ledgers, |ledger| {
+        ledger
+            .files
+            .insert("record/PLAN.md".to_owned(), holding("new"));
+    });
+    assert!(
+        !lines_at(other.path()).exists(),
+        "the next keep adds to no file that ends short of a line's end"
+    );
+    let whole = fs::read_to_string(whole_at(other.path())).expect("the whole read");
+    kept(&ledgers, |ledger| {
+        ledger.files.insert(NOTES.to_owned(), holding("three"));
+    });
+    let lines = fs::read_to_string(lines_at(other.path())).expect("the lines read");
+    assert_eq!(
+        lines
+            .lines()
+            .next()
+            .and_then(|first| number_in(first, "{\"follows\":")),
+        number_in(&whole, "{\"whole\":"),
+        "and the keep after it begins the lines anew, following the whole it wrote"
+    );
+    let anew = on_disk(other.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get("record/PLAN.md")),
+        (Some(&holding("three")), Some(&holding("new"))),
+        "the two holding what was read and what each keep left"
+    );
+}
+
+#[test]
+fn lines_past_half_the_whole_are_written_into_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    kept(&ledgers, |ledger| {
+        for n in 0..2_000 {
+            let key = format!("record/attachments/{n}.md");
+            ledger.files.insert(key, holding("one"));
+        }
+    });
+    assert!(
+        !lines_at(dir.path()).exists(),
+        "a change larger than half the whole, and than 64 KiB, is kept as no line"
+    );
+    let anew = on_disk(dir.path(), QUEST);
+    assert_eq!(
+        (anew.files.len(), anew.files.get(NOTES)),
+        (2_001, Some(&holding("two"))),
+        "the whole holds it, and what the line before it held"
+    );
+}
+
+#[test]
+fn an_end_takes_the_lines_away_with_the_ledger() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    ledgers.end(QUEST).expect("ended");
+    assert_eq!(
+        (whole_at(dir.path()).exists(), lines_at(dir.path()).exists()),
+        (false, false),
+        "neither the whole nor its lines stand once the share has ended"
+    );
+}
+
+#[test]
+fn a_stop_takes_the_lines_away_and_its_mark_holds_what_they_held() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    ledgers.stop(QUEST).expect("stopped");
+    assert!(
+        !lines_at(dir.path()).exists(),
+        "no lines stand once a person stopped the share"
+    );
+    let mark = ledgers.kept_by_stop(QUEST).expect("the mark read");
+    assert_eq!(
+        mark.and_then(|mark| mark.files.get(NOTES).cloned()),
+        Some(holding("two")),
+        "the mark holds the ledger whole, the line's change in it"
+    );
+}
+
+#[test]
+fn a_change_kept_soon_is_written_as_a_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    unwritten_for_here(Duration::from_secs(3600));
+    kept_notes(&ledgers, "one");
+    let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    let mut held = ledgers.hold(QUEST).expect("held");
+    held.ledger.files.insert(NOTES.to_owned(), holding("two"));
+    let again = |ledger: &mut Ledger| {
+        ledger.files.insert(NOTES.to_owned(), holding("two"));
+    };
+    held.keep_soon(again).expect("kept soon");
+    drop(held);
+    ledgers.write_unwritten();
+    let after = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    assert_eq!(after, whole, "what was held back is written as no whole");
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("two")),
+        "and is on the disk all the same"
+    );
+}
+
+#[test]
+fn a_change_held_back_is_made_again_over_a_line_another_process_added() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    unwritten_for_here(Duration::from_secs(3600));
+    kept_with_a_line(&ledgers, dir.path());
+    let readme = "record/README.md";
+    let mut held = ledgers.hold(QUEST).expect("held");
+    held.ledger.files.insert(readme.to_owned(), holding("ours"));
+    let again = move |ledger: &mut Ledger| {
+        ledger.files.insert(readme.to_owned(), holding("ours"));
+    };
+    held.keep_soon(again).expect("kept soon");
+    drop(held);
+    line_added(dir.path(), "theirs");
+    drop(ledgers.hold(QUEST).expect("held again"));
+    let anew = on_disk(dir.path(), QUEST);
+    assert_eq!(
+        (anew.files.get(NOTES), anew.files.get(readme)),
+        (Some(&holding("theirs")), Some(&holding("ours"))),
+        "the disk holds the other's line and the change held back"
+    );
+}
+
+#[test]
+fn each_whole_names_itself_by_a_number_no_whole_before_it_had() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_notes(&ledgers, "one");
+    let first = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    kept(&ledgers, |ledger| {
+        ledger.scratch.insert("handover".to_owned());
+    });
+    let second = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
+    let (one, two) = (
+        number_in(&first, "{\"whole\":"),
+        number_in(&second, "{\"whole\":"),
+    );
+    assert!(one.is_some(), "the first whole names a number: {first}");
+    assert!(two.is_some(), "the second whole names a number: {second}");
+    assert_ne!(one, two, "and no two wholes the same");
+}
+
+#[test]
+fn lines_after_another_numbered_whole_are_passed_over_and_said_by_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    kept_with_a_line(&ledgers, dir.path());
+    // The machine stopped between a whole's write and the going of
+    // the lines before it: the whole holds what they held.
+    let mut newer = Ledger::default();
+    newer.files.insert(NOTES.to_owned(), holding("three"));
+    let held = serde_json::to_string(&newer).expect("a ledger is written as JSON");
+    let staged = dir.path().join("staged.json");
+    fs::write(&staged, held.replacen('{', "{\"whole\":1,", 1)).expect("written");
+    fs::rename(staged, whole_at(dir.path())).expect("moved into place");
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(*read, newer, "the ledger is the whole that stands");
+    assert_eq!(
+        crate::lines::said_holding(QUEST),
+        Vec::<String>::new(),
+        "nothing was lost, so the log says nothing"
+    );
+    kept_notes(&ledgers, "four");
+    assert!(
+        !lines_at(dir.path()).exists(),
+        "the next keep adds to no lines that follow another whole"
+    );
+    assert_eq!(
+        on_disk(dir.path(), QUEST).files.get(NOTES),
+        Some(&holding("four")),
+        "and the whole it writes holds what it kept"
+    );
+}
