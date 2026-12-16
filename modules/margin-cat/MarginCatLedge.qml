@@ -36,6 +36,7 @@ import "MarginCatMail.js" as Mail
 import "MarginCatPosts.js" as Posts
 import "MarginCatRests.js" as Rests
 import "MarginCatTrots.js" as Trots
+import "MarginCatWaits.js" as Waits
 import "../Pixels.js" as Pixels
 
 Item {
@@ -135,6 +136,9 @@ Item {
     // Its way to her seat to be where her way climbed, as last found
     // (Hops.heads), and that seat.
     property var leapt: null
+    // Her seat to be on the top the puppy waited on, where she turned
+    // back to it (Hops.back): its way to her is along that one top.
+    property string backed: ""
     // Whether the last thing it did of its own at rest was a larger one,
     // after which its next is small and its rest long (Rests.eases), and
     // when its last larger one ended, by the clock: lain down it lies on
@@ -241,6 +245,16 @@ Item {
             shows(Rests.turns(stands, turned, paced()));
     }
 
+    // Sat with its bag on as it waits for her, its head goes after her
+    // as she rises over its top and comes down (Waits.looks).
+    function gazes(now: var): void {
+        if (showing !== null || carded || unwatched || !now.place || drawnAt === null)
+            return;
+        const looked = Waits.looks(stands, (drawnAt.y - now.place.y) / lies.pixel, paced());
+        if (looked !== null)
+            shows(looked);
+    }
+
     // Her seat to be where the puppy can run after her to it in sight,
     // as she does `now`: the one her screen says, or the one it last
     // said once she has sat there, `laid`.
@@ -263,14 +277,27 @@ Item {
     // it nearer her than the bag's place is from her seat as it runs
     // after her, or before her: what her plan said of her way is only a
     // plan, and she may tarry on it. It's held in the drawing it's in
-    // until she's on, never in the air.
+    // until she's on, never in the air. On its own top yet, striding
+    // after her to the end she leaves by, it's held the same, whichever
+    // way that is, while she's on that top: until she has passed it,
+    // and then the bag's place behind her.
     function crowds(next: var): bool {
         const one = doing.bound ?? null;
         if (next.beat !== "follows" || one === null || !doing.place || lies === null
-            || drawnAt === null || !Letters.there(drawnAt, one)
-            || (next.puppy.lifted ?? 0) !== 0)
+            || drawnAt === null || !Letters.there(drawnAt, one))
             return false;
-        return next.puppy.x < puppyAt && next.puppy.x < ahead(doing.place) + Mail.OVER;
+        const her = ahead(doing.place);
+        const up = next.puppy.lifted ?? 0;
+        const inward = next.puppy.x < puppyAt && next.puppy.x < her + Mail.OVER;
+        if (up === 0)
+            return inward;
+        const way = Math.sign(next.puppy.x - puppyAt);
+        if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
+            || Math.abs((drawnAt.y - doing.place.y) / lies.pixel - up) >= 0.5)
+            return false;
+        if ((her - puppyAt - Letters.SQUARE / 2) * way <= 0)
+            return true;
+        return way > 0 ? next.puppy.x + Letters.SQUARE > her - Mail.OVER : inward;
     }
 
     // Whether she has changed her mind as the puppy runs after her, its
@@ -344,9 +371,29 @@ Item {
         // Joel, 2026-12-16: "the puppy, when moving across windows, needs
         // to jump like the kitty instead of disappearing and reappearing").
         const next = up && !set.here && onward === null ? bound(now, lay.laid) : null;
-        const heads = next?.tops && !apart ? Follows.heads(lies,
+        // She turned back to a seat on the top it waited on, which it
+        // stood on another top to reach: the ledge is drawn there, the
+        // puppy counted from it with no step, and it runs to her along
+        // that one top as along any (Hops.back).
+        const turned = next !== null && apart && packed ? Hops.back(lies,
             Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
-            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }, next.tops)
+            stands.puppy) : null;
+        if (turned !== null) {
+            backed = [next.x, next.y].join();
+            perch = null;
+            leapt = null;
+            drawnAt = { x: next.x, y: next.y };
+            drawnOn = next.column;
+            stood(Waits.relaid(stands, turned.side, turned.puppy));
+            later();
+            return;
+        }
+        if (backed !== "" && (next === null || backed !== [next.x, next.y].join()))
+            backed = "";
+        const tops = next === null ? null : next.tops ?? (backed === "" ? null : [next.column]);
+        const heads = tops && !apart ? Follows.heads(lies,
+            Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
+            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }, tops)
             : null;
         if (heads !== null && packed && drawnAt !== null && !Letters.there(drawnAt, next)) {
             drawnAt = { x: next.x, y: next.y };
@@ -377,7 +424,7 @@ Item {
             perch = perch ?? drawnOn;
             drawnAt = { x: bent.x, y: bent.y };
             drawnOn = bent.column;
-            stood(Leaps.raised(Mail.relaid(stands, hops.side, hops.puppy), hops.puppy.lifted));
+            stood(Waits.raised(Waits.relaid(stands, hops.side, hops.puppy), hops.puppy.lifted));
         } else if (hops === null && set.here && perch !== null) {
             perch = null;
         }
@@ -406,6 +453,8 @@ Item {
         if (wants === wantedFor) {
             if (set.here)
                 heeds(now);
+            else if (hops !== null && !lands)
+                gazes(now);
             return;
         }
         // Turned after her, it turns back to the pile first, and what's

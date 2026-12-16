@@ -383,6 +383,7 @@
         ../../margin-cat/MarginCatRests.js
         ../../margin-cat/MarginCatRounds.js
         ../../margin-cat/MarginCatTrots.js
+        ../../margin-cat/MarginCatWaits.js
       ];
     in
     pkgs.runCommandLocal "the-margins-things-stand-level" { } ''

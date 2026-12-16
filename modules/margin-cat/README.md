@@ -286,14 +286,33 @@ after her in sight all the same, by a leap from top to top
 screen says every tile whole on the glass beside her seat to be
 (`doing.bound.tiles`). Packed, the ledge is drawn at her seat to be
 and the puppy counted from there, `lifted` as far as its own top is
-over hers or under it; and it waits where it packed, turned the way
-she went: one wag, stood a second and a half, then sat with its bag
-on, since a dog that waits sits, still but for a wag about every three
-seconds (`Leaps.waits`). It sits tall before its pack, and a letter
-in its jaws goes with them, a row lower and two pixels on as it sits
-(`Leaps.SAT`'s `jaws`, typed from the drawings). Every hold of its wait is one the script may
-stop at, and the want's key changes as her square is whole on her new
-top, so it's up and away within a tenth of a second (`Leaps.goes`).
+over hers or under it.
+
+It waits at the end of its own top its way leaves by
+(`MarginCatWaits.js`), so its run there is over before she lands: down
+a stack on the laptop it halts beside her 4.9 s after she's whole on
+her new top by her end and 4.1 by the other, where waiting where it
+packed took 6.6. By the other end
+than hers it goes at its own gaits and, at a column's end, turns to
+face the window as its hop back wants. By hers it goes after her at
+her pace and stops the bag's place short of where her square leaves
+the top, its one distance from her everywhere, held there by the view
+where she tarries (`crowds`). It sits with its bag on where her plan
+has a second and a half left or more, since a dog that waits sits,
+and stands for less. Nothing it does there is by the clock (Joel,
+2026-12-16: "natural flow of what it does"): its head goes up after
+her as her square rises 20 pixels over its top and level under 8
+(`Waits.looks`), it blinks at most of its rests, and it wags once as
+she's whole on her new top, which is its "now", gets up and goes
+(`Waits.hails`, `Leaps.goes`). It sits tall before its pack, and a
+letter in its jaws goes with them, a row lower and two pixels on as
+it sits (`Waits.SAT`'s `jaws`, typed from the drawings). Every hold
+of its wait is one the script may stop at, and the want's key changes
+as her square is whole on her new top, so it's away within a tenth of
+a second. Where she turns back to a seat on the top it waits on, the
+ledge is drawn there and it runs to her along that top
+(`Hops.back`); for another window its way is found again from where
+it sits; with no way it goes by the air (`Leaps.quits`).
 
 - Down or up its own column it goes to the column's end that's the
   shorter way round, turns to face the window, stands, squats and hops

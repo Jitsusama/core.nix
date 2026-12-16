@@ -1381,7 +1381,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-ledge-view.qml`: "he's held where he'd come nearer her"
 - Held by `margin-cat-ledge-view.qml`: "in the air only over the gap"
 - Held by `margin-cat-leaps.qml`: "squat, back off it and down"
-- Held by `margin-cat-ledge-view.qml`: "he waits on his own top"
+- Held by `margin-cat-ledge-view.qml`: "he sits where his way leaves his own top"
 - Held by `margin-cat-letters.qml`: "go after her at once only as she's off for another window"
 - Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws"

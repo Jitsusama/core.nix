@@ -20,6 +20,7 @@
 .import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
+.import "MarginCatWaits.js" as Waits
 
 // It packs up: the letter it held out back in the bag, the pile slid in
 // after it, and the bag taken up. It keeps count of what it packed that
@@ -63,7 +64,7 @@ function packs(to, seen, keeps, hurried) {
 // her seat to be and it's told of her `chase`, runs after her in sight
 // (Follows.runs); or, her way climbing, waits there in sight until
 // she's whole on her new top and goes after her from top to top by the
-// `chase`'s `legs` (Leaps.waits, Leaps.goes).
+// `chase`'s `legs` (Waits.waits, Leaps.goes).
 // The letter it holds out goes with her in its jaws; with nothing left
 // for him that one is gone too, from its jaws where it stood with its
 // bag on already.
@@ -75,9 +76,15 @@ function leaves(to, wanted) {
     if (wanted.laid) {
         now.lie = [];
     }
-    if (now.puppy.set !== "laden") {
+    const laden = now.puppy.set === "laden";
+    if (!laden) {
         packs(to, seen, !wanted.laid, flies || runs);
-    } else if (wanted.laid && now.held !== null) {
+    } else if (wanted.laid || !(runs && to.chase?.legs)) {
+        // Sat as it waited for her, it's up before anything else but
+        // its way after her by its legs, which has it up itself.
+        Waits.unseats(to);
+    }
+    if (laden && wanted.laid && now.held !== null) {
         Mail.show(to, Mail.HELD.stands, "loads", { held: null, puppy: Mail.posed(
             Mail.DRAWN.posts[Trots.STOOD], now.puppy.x, "laden", now.puppy.faces) });
     }
@@ -90,7 +97,7 @@ function leaves(to, wanted) {
     } else if (runs) {
         if (to.chase?.legs && now.puppy.set === "laden") {
             if (to.chase.waits) {
-                Leaps.waits(to, to.chase.faces);
+                Waits.waits(to, to.chase);
             } else {
                 Leaps.goes(to, to.chase);
             }
@@ -264,6 +271,7 @@ function shows(from, wanted, at) {
             // mail, by the pile's.
             Rounds.comes(to, after ? wanted.enters * now.side : 1, wanted.waited);
         } else if (now.puppy.set === "laden") {
+            Waits.unseats(to);
             Rounds.follows(to);
             Rounds.unloads(to);
         }
@@ -400,7 +408,8 @@ function seats(to) {
 // (shows()): one of its own at ease or holding a letter out
 // (Rests.eases), a small one where it's `at.calm` after a larger;
 // lying, it dozes off and lies on for half a minute or so, and then
-// stirs and is up and sat again (Rests.dozes). Null where there's
+// stirs and is up and sat again (Rests.dozes); sat with its bag on as
+// it waits for her, it blinks (Waits.blinks). Null where there's
 // nothing to play: it's neither sat nor lying, dozes on, or looks up
 // at her.
 function idles(from, roll, at) {
@@ -408,6 +417,8 @@ function idles(from, roll, at) {
     const set = to.now.puppy?.set;
     if (set === "lying") {
         Rests.dozes(to, roll, at);
+    } else if (set === "laden") {
+        Waits.blinks(to, roll);
     } else if (set === "sat" || set === "offering") {
         Rests.eases(to, roll, at);
     }

@@ -63,6 +63,7 @@ onLinux {
           ./MarginCatStacked.js
           ./MarginCatTiles.js
           ./MarginCatTrots.js
+          ./MarginCatWaits.js
           ./MarginCatWays.js
           ./MarginCatYarn.js
           ./tests/Cases.js
