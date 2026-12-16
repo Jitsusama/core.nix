@@ -18,30 +18,36 @@ scratch=$(mktemp -d)
 trap 'rm -rf "${scratch}"' EXIT
 planted=${scratch}/tree
 mkdir -p "${planted}/modules/a" "${planted}/machines"
-# Each line a file of the planted tree holds is written as it stands.
-# shellcheck disable=SC2016 # so its ${core} reaches the file unexpanded.
+# Each file of the planted tree is written as it stands, nothing in it
+# expanded.
+cat >"${planted}/modules/a/home.nix" <<'EOF_HOME'
+{ core, base, inputs, score }:
 {
-  printf '%s\n' '{ core, base, inputs, score }:' '{' \
-    '  a = import "${core}/modules/calls/package.nix";' \
-    '  b = core + "/tests/lib/vm.nix";' \
-    '  c = builtins.readFile "${ inputs.base }/flake.lock";' \
-    '  d = core.outPath;' \
-    '  # e = "${core}/modules/gone.nix";' \
-    '  f = core.lib.clippy;' \
-    '  g = "${score}/modules/calls";' \
-    '  h = "${core.packages.x86_64-linux.guide}/bin/guide";' \
-    '  i = score + "/modules/calls";' \
-    '  j = score.outPath;' \
-    '  k = inputs.core' \
-    '    + "/modules/k.nix";' \
-    '  l = "${toString core}/modules/l.nix";' \
-    '  m = "${core.sourceInfo}" + "/modules/m.nix";' '}' \
-    >"${planted}/modules/a/home.nix"
-  printf '%s\n' '{ core }:' '"${core}/modules/b.nix"' >"${planted}/modules/a/held.nix"
-  printf '%s\n' '{ core }:' '"${core}/modules/b.nix"' >"${planted}/machines/fewer.nix"
-  printf '%s\n' '{ core }:' 'core.homeModules.git' >"${planted}/machines/none.nix"
-  printf '%s\n' 'cat ${core}/modules/b.nix' >"${planted}/machines/reads.sh"
+  a = import "${core}/modules/calls/package.nix";
+  b = core + "/tests/lib/vm.nix";
+  c = builtins.readFile "${ inputs.base }/flake.lock";
+  d = core.outPath;
+  # e = "${core}/modules/gone.nix";
+  f = core.lib.clippy;
+  g = "${score}/modules/calls";
+  h = "${core.packages.x86_64-linux.guide}/bin/guide";
+  i = score + "/modules/calls";
+  j = score.outPath;
+  k = inputs.core
+    + "/modules/k.nix";
+  l = "${toString core}/modules/l.nix";
+  m = "${core.sourceInfo}" + "/modules/m.nix";
 }
+EOF_HOME
+cat >"${planted}/modules/a/held.nix" <<'EOF_HELD'
+{ core }:
+"${core}/modules/b.nix"
+EOF_HELD
+cp "${planted}/modules/a/held.nix" "${planted}/machines/fewer.nix"
+printf '%s\n' '{ core }:' 'core.homeModules.git' >"${planted}/machines/none.nix"
+cat >"${planted}/machines/reads.sh" <<'EOF_READS'
+cat ${core}/modules/b.nix
+EOF_READS
 
 # The settings a planted tree is judged by, with the waiting list given.
 given() {
