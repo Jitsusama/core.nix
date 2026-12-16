@@ -49,10 +49,13 @@
 #   loads at the older main passes without that run, and a landing
 #   since that makes a host load the module leaves it unrun.
 #
-# Such a head is made again on main and run whole. A run over what
-# git makes of the two, which a kept run makes when it is asked for a
-# merged run, weighs the first of these alone: it runs the rules that
-# read the package whole, and no test:host.
+# Such a head's pass stands, where nothing here moved, beside a run
+# over what git makes of the two, which a kept run makes when it is
+# asked for a merged run, at each landing after. That run weighs the
+# first of these alone: it runs the rules that read the package
+# whole, and no test:host, so the second stays unrun until a later
+# run owes test:host. A head made again on main and run whole meets
+# both.
 
 # The gate itself: a kept run lays main's copy of this folder and runs
 # the head by it (hgate-run.sh, `git archive "$laying" scripts`), and

@@ -6,7 +6,6 @@
 gate-objects.sh: [[ $began_on =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
 gate-objects.sh: [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
 gate-objects.sh: asked_main=$main_id
-gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
@@ -26,7 +25,6 @@ gate-objects.sh: judges_unmoved "$began_on" "$asked_main" || return 1
 gate-objects.sh: lands=$(merged_of "$main_id" "$head_id") || landed=$?
 gate-objects.sh: local against=${rest%% *} began_on="" base=$asked_main judged
 gate-objects.sh: on_main=$(folder_of "$began_on") || return 1
-gate-objects.sh: on_main=$(stored rev-parse --verify --quiet "$main_id^{tree}") || return 1
 gate-objects.sh: said+=$'\n'$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" again 2>&1) ||
 gate-objects.sh: said=$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" 2>&1) || true
 gate-objects.sh: stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null ||
