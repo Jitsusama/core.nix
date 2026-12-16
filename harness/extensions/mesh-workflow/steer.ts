@@ -252,8 +252,10 @@ const quoted = (line: string): string => `"${line.replaceAll("]", ")")}"`;
  * yes to one question with nothing saying it was written to another.
  * The words are KP0L6A's ruling of 16 December 2026: where the
  * session still holds the earlier ask's line, their line is their
- * answer to that ask alone; where it holds none, it has no ask to
- * take them as answering, and they are leave for nothing.
+ * answer to that ask alone, and only where nothing the session has
+ * learned since they were shown it changes what the ask rested on
+ * (VV0WMB, the same day); where it holds none, it has no ask to take
+ * them as answering, and they are leave for nothing.
  */
 function earlierFrame({ to, asks }: WroteEarlier): string {
 	const none = to.asking === "none";
@@ -267,9 +269,13 @@ function earlierFrame({ to, asks }: WroteEarlier): string {
 		const kept = none ? "" : ": that ask stands as it is";
 		return `, in a line written to an earlier ask of yours, whose words this session no longer holds. ${stands}. Their line settles nothing you ask now and is leave for nothing${kept}. ${tell}`;
 	}
+	// They said yes to what they were shown, not to what it became: the
+	// session acts only where nothing learned since changes that.
+	const bound =
+		"only where nothing you have learned since they were shown it changes what it rested on; where something has, act on nothing, say so and ask them anew.";
 	const take = none
-		? "You ask them nothing now. Take their line as their answer to that earlier ask, where it still has something to act on, and as leave for nothing else."
-		: `What you ask them now is another ask${now}. Take their line as their answer to the earlier ask, where that ask still has something to act on; it settles nothing you ask now and is leave for nothing you ask now: that ask stands as it is.`;
+		? `You ask them nothing now. Take their line as their answer to that earlier ask ${bound} It is leave for nothing else.`
+		: `What you ask them now is another ask${now}. Take their line as their answer to the earlier ask ${bound} It settles nothing you ask now and is leave for nothing you ask now: that ask stands as it is.`;
 	return `, in a line written to an earlier ask of yours: ${quoted(to.was)}. ${take} ${tell}`;
 }
 

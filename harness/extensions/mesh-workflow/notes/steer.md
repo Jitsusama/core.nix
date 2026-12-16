@@ -140,7 +140,11 @@ and the line asked now, where the peer holds them, says their
 line is their answer to the earlier ask alone and leave for
 nothing asked now, or leave for nothing where no line of the
 earlier ask is held, and has the session tell them so in one
-sentence. A bracket in a quoted line is said as a parenthesis,
+sentence. The session is to act on that answer only where
+nothing it has learned since they were shown the ask changes
+what the ask rested on, and otherwise to act on nothing, say so
+and ask anew: they said yes to what they were shown, not to
+what it became. A bracket in a quoted line is said as a parenthesis,
 so the frame closes once. The talk said on the bus carries the
 same (`earlier`), by which away mode marks and ends nothing for
 `other` and `none`. Only `again` lifts a pause of theirs: to a

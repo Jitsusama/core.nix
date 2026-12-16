@@ -333,7 +333,10 @@ describe("the person's own words, written to an asking that has given way", () =
 		// session a yes to one question as if written to another.
 		expect(frame).toContain(`written to an earlier ask of yours: "${ASK}"`);
 		expect(frame).toContain(`What you ask them now is another ask: "${OTHER}"`);
-		expect(frame).toContain("their answer to the earlier ask");
+		// A yes to what they were shown is no yes to what it became.
+		expect(frame).toContain(
+			"Take their line as their answer to the earlier ask only where nothing you have learned since they were shown it changes what it rested on; where something has, act on nothing, say so and ask them anew.",
+		);
 		expect(frame).toContain("leave for nothing you ask now");
 		expect(frame).toContain("Tell them first, in one sentence");
 		expect(frame, "asks no answer to what stands").not.toContain(
@@ -414,7 +417,9 @@ describe("the person's own words, written to an asking that has given way", () =
 		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want, raised }]]);
 		expect(frame).toContain(`written to an earlier ask of yours: "${ASK}"`);
 		expect(frame).toContain("You ask them nothing now.");
-		expect(frame).toContain("leave for nothing else");
+		expect(frame).toContain(
+			"only where nothing you have learned since they were shown it changes what it rested on; where something has, act on nothing, say so and ask them anew. It is leave for nothing else.",
+		);
 	});
 
 	it("reach the session as an answer to the same ask where it was only said again", () => {

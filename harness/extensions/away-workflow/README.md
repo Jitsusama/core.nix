@@ -376,10 +376,12 @@ to a pick is not listed as answering you):
     the session asks something else now, or nothing, they settle
     nothing it asks now: no ask is marked or ended, and they are
     no typed line and lift no pause. The session is told to take
-    them as your answer to the ask you wrote to, where that
-    still has something to act on, and as leave for nothing
-    else, and to say to you, in one sentence, that your line
-    came for an earlier ask and what it did with it. What can't
+    them as your answer to the ask you wrote to only where
+    nothing it has learned since you were shown that ask changes
+    what the ask rested on, and otherwise to act on nothing, say
+    so and ask you anew; as leave for nothing else; and to say
+    to you, in one sentence, that your line came for an earlier
+    ask and what it did with it. What can't
     be shown the same is read as another: a line too long for a
     launcher to show whole, or an asking from before the session
     last reloaded or started, whose line it no longer holds, so
