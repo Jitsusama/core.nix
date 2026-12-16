@@ -7,8 +7,9 @@ use crate::giving_way_steps::{resting, room};
 use crate::surveying::after;
 use disk_guard::daemon::Guard;
 use std::fs;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 /// Set where a case runs again to say its lines, to the name of the
 /// telling it is to make.
@@ -273,26 +274,38 @@ pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, Stri
     all_said_through(named, does).map(|said| measures_said(&said))
 }
 
-/// A starter whose measure of what holds the disks has ended by the
-/// time the step that began it goes on, so the step after takes it in
-/// and no later one does. The guard's own thread reads at idle
-/// priority, and among a machine's busy tests ends whenever it is
-/// given a turn: a case that holds a later step to writing nothing
-/// would stand on that turn.
-fn ended() -> crate::holders_owed::Starter {
-    Arc::new(|job| {
-        let (done, ends) = std::sync::mpsc::channel::<()>();
-        let thread = std::thread::Builder::new().spawn(move || {
-            job();
-            drop(done);
-        })?;
-        // The sender gone is the word that it measured.
-        ends.recv().unwrap_or_default();
-        while !thread.is_finished() {
+/// The threads of the measures of what holds the disks a case's
+/// guard began, for the case to see ended.
+type Began = Arc<Mutex<Vec<JoinHandle<()>>>>;
+
+/// A starter that keeps each measure's thread for the case, which
+/// sees it ended (`ended`) once the step that began it has, so the
+/// step after takes the measure in and no later one does. The guard's
+/// own thread reads at idle priority, and among a machine's busy
+/// tests ends whenever it is given a turn: a case that holds a later
+/// step to writing nothing would stand on that turn. The guard is
+/// handed a thread that has ended, since all it asks of the thread is
+/// whether it has.
+fn kept() -> (crate::holders_owed::Starter, Began) {
+    let began = Began::default();
+    let keeps = Arc::clone(&began);
+    let starts: crate::holders_owed::Starter = Arc::new(move |job| {
+        let reads = std::thread::Builder::new().spawn(job)?;
+        keeps.lock().unwrap().push(reads);
+        let over = std::thread::Builder::new().spawn(|| {})?;
+        while !over.is_finished() {
             std::thread::yield_now();
         }
-        Ok(thread)
-    })
+        Ok(over)
+    });
+    (starts, began)
+}
+
+/// Sees each measure `began` holds ended.
+fn ended(began: &Began) {
+    for reads in began.lock().unwrap().drain(..) {
+        reads.join().unwrap();
+    }
 }
 
 /// All a guard's process says on its standard error as it does each
@@ -302,18 +315,21 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let (mut guard, free) = watching(&home);
-        guard.measure_started_by(ended());
+        let (starts, began) = kept();
+        guard.measure_started_by(starts);
         let mut beat = guard.beating();
         for does in does {
             match *does {
                 Does::Steps(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                    ended(&began);
                 }
                 Does::Unwritten(seconds, found) => {
                     free.store(found, Ordering::Relaxed);
                     let before = home.status();
                     guard.step(&after(start, seconds), &CALM).unwrap();
+                    ended(&began);
                     assert_eq!(
                         home.status(),
                         before,
