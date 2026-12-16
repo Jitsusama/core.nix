@@ -181,6 +181,25 @@ export const READ_ONLY = [
 	// he typed at its line and sought there is hidden besides, in two
 	// folders of it (`hiddenWithin`).
 	".local/state/portal",
+	// What the agents daemon keeps beside itself, among it each
+	// session's ask of the person that it holds while that session is
+	// unheard. The daemon reads that file back as its own at its next
+	// start and draws each ask in it on the person's list, so a fenced
+	// command that could write there laid an ask under a title and
+	// words of its choosing (the security desk's read, 15 December
+	// 2026). The daemon alone writes the folder, from outside the
+	// fence, and nothing a fence runs writes there, so an honest fenced
+	// session loses nothing. Made first where it is absent, so a
+	// command inside makes none, nor a link in its place: an empty
+	// folder, the person's alone, on a machine no such daemon runs on.
+	// As a folder: a link here has its holder, the home's whole state,
+	// bound read-only in its place, and what it leads to left as it
+	// was. Kept only at this name: a state folder that is itself a
+	// link, or one XDG_STATE_HOME names elsewhere, is not followed.
+	// What a command laid there before this entry stays until the
+	// folder is looked over once from outside a fence. Reading it is
+	// not closed: an ask's words are read by a fenced command still.
+	".local/state/agents",
 	".pi/agent",
 	".node_modules",
 	".node_libraries",
