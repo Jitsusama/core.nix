@@ -312,6 +312,15 @@ QtObject {
         Expect.same("the safe word knocks whatever holds",
             ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
             ["knocked", "knocked", "knocked", "knocked", "knocked"]);
+        // A call heard on this machine holds it, whatever else does: it
+        // asked the calls program as it played, so the shell never knew
+        // whether one sounded, said each as knocked, and made none for
+        // it once the call ended.
+        Expect.same("a call on holds a knock that would sound, and one held besides is "
+            + "said as held by the call; his safe word knocks in one",
+            [Knock.knock(false, "rung", true), Knock.knock(false, "locked", true),
+                Knock.knock(true, "rung", true), Knock.knock(false, "rung", false)],
+            ["called", "called", "knocked", "knocked"]);
         Expect.same("a knock is said for whom it was, by each notice's number, and one "
             + "held with why",
             [Knock.said("knocked", false, "", [7]), Knock.said("knocked", false, "", [7, 9]),
