@@ -12,7 +12,9 @@
 //! main's is built alone there too. The head merges where the rest
 //! pass and each of main's fails at the merge as it does at main, by
 //! the end of the builder's log as nix echoes it; a line then names
-//! main's red and quotes what nix said of it. Only nix saying a
+//! main's red and quotes what nix said of it. A check of held counts
+//! that ends another way there is main's still where no count is
+//! above main's (`held.rs` says how that is read). Only nix saying a
 //! builder failed is read as a check's failure: a nix that fails for
 //! a reason of its own, as a full disk, fails every build, and read as
 //! red it would pass every head unweighed.
@@ -31,7 +33,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::Instant;
 
-use super::{Build, Ended, Unbuilt};
+use super::{Build, Ended, Unbuilt, held};
 use crate::state::short;
 
 /// How long finding main's red may take over all its builds alone, in
@@ -166,15 +168,15 @@ fn mains_own_within<'a>(
         let beside = format!("; main's own red, {}, isn't what holds it", named(&names));
         return Found::Heads(beside, unbuilt);
     }
-    for (check, at_main, _) in &red {
+    for (check, at_main, mains) in &red {
         if let Some(late) = late(apart) {
             return late;
         }
         match build(lands, &[check]) {
             Err(Unbuilt {
                 ended: Ended::Builder(at_merge),
-                ..
-            }) if at_merge == *at_main => {}
+                said,
+            }) if at_merge == *at_main || held::no_higher(&said, mains) => {}
             Err(unbuilt) => {
                 let beside = format!(
                     "; {} fails at origin's main too, but not the same way, so this head \
@@ -209,9 +211,9 @@ fn named(red: &[&str]) -> String {
 pub(super) fn said(red: &[(&str, String)], commit: &str, main: &str) -> String {
     let names: Vec<&str> = red.iter().map(|(check, _)| *check).collect();
     let mut lines = vec![format!(
-        "main's own red: {} failed at origin's main, {}, and the same way at what {} lands \
-         as, which holds no head: nothing those checks hold is weighed for this one, and \
-         whoever broke main mends it",
+        "main's own red: {} failed at origin's main, {}, and the same way, or by a held \
+         count no higher, at what {} lands as, which holds no head: nothing those checks \
+         hold is weighed for this one, and whoever broke main mends it",
         named(&names),
         short(main),
         short(commit)
@@ -351,6 +353,35 @@ mod tests {
             ),
             "a check that passes alone at the merge was named as failing there"
         );
+    }
+
+    // As on 16 December: main was over the held count of repeated
+    // lines, and a head that raised none ended that check another way.
+    #[test]
+    fn a_head_that_fails_mains_held_count_no_higher_is_weighed_as_mains_red() {
+        let hash = "0".repeat(32);
+        for (at_merge, mains) in [(10776, true), (10770, true), (10777, false)] {
+            let (found, _) = found(&|at_main, checks| match (at_main, checks) {
+                (true, ["b"]) => Err(Unbuilt {
+                    said: nix_said(&hash, 10776),
+                    ended: Ended::Builder(1),
+                }),
+                (false, ["b"]) => Err(Unbuilt {
+                    said: format!(
+                        "{}       > vm-test-lines: 9 now, under its held 12.\n",
+                        nix_said(&hash, at_merge)
+                    ),
+                    ended: Ended::Builder(2),
+                }),
+                _ => Ok(()),
+            });
+            assert_eq!(
+                matches!(found, Found::MainsAlone(_)),
+                mains,
+                "a head counting {at_merge} behind a main counting 10776 was weighed \
+                 wrongly: {found:?}"
+            );
+        }
     }
 
     #[test]
@@ -509,9 +540,9 @@ mod tests {
         assert_eq!(
             said,
             "main's own red: a-check, b [2J failed at origin's main, fedcba987654, and the \
-             same way at what 0123456789ab lands as, which holds no head: nothing those \
-             checks hold is weighed for this one, and whoever broke main mends it\na-check at \
-             origin's main: one\nb [2J at origin's main: two",
+             same way, or by a held count no higher, at what 0123456789ab lands as, which \
+             holds no head: nothing those checks hold is weighed for this one, and whoever \
+             broke main mends it\na-check at origin's main: one\nb [2J at origin's main: two",
             "the lines don't name main's red, main and the head plainly, with what nix said"
         );
     }
@@ -544,8 +575,8 @@ mod tests {
             .unwrap_or_default();
         assert!(
             said.starts_with(&format!(
-                "main's own red: {} failed at origin's main, {}, and the same way at what {} \
-                 lands as,",
+                "main's own red: {} failed at origin's main, {}, and the same way, or by a \
+                 held count no higher, at what {} lands as,",
                 checks().join(", "),
                 short(&main),
                 short(&head)

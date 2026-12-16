@@ -258,6 +258,72 @@ fn a_bid_the_node_doesnt_keep_sends_no_answer_and_says_why() {
     );
 }
 
+/// The mark of a showing, as a node keeps one.
+const MARK: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+/// A session asking as [`bidding_want`]'s does, whose Post It names
+/// the showing its row shows by [`MARK`], and whose Don't Post It
+/// names none.
+fn marked_want() -> Value {
+    json!({"kind": wants::KIND, "address": "ABCDEF", "unheard": false,
+        "answers": {"want": "which", "choices": [
+            {"value": "post", "label": "Post It",
+                "bid": {"change": CHANGE, "mode": "post", "showing": MARK}},
+            {"value": "no", "label": "Don't Post It",
+                "bid": {"change": CHANGE, "mode": "decline"}}]}})
+}
+
+/// A bid that names the showing its row shows is the node's to keep
+/// with that showing, and his pick bids it only where his row showed
+/// him the same one: a pick whose row showed another showing, or
+/// none, or a showing where its choice names none, never reaches the
+/// node. A session could else show him one review and, keeping the
+/// change and the mode, have his key bid on another.
+#[test]
+fn a_pick_bids_the_showing_its_row_showed_and_no_other() {
+    let kept = r#"{"Ok":{"Bidding":{"change":"https://example.test/pull/7","mode":"post"}}}"#;
+    let laid = r#"{"Ok":{"Steered":{"machine":"skiff","surface":"launcher"}}}"#;
+    let bidding = Bidding::over("showing", &marked_want(), &[kept, laid]);
+    let shown = json!({"change": CHANGE, "mode": "post", "showing": MARK});
+    let posted = bidding.picks_shown("post", &shown, Some("launcher"));
+    let moved: Vec<(String, String)> = [
+        json!({"change": CHANGE, "mode": "post", "showing": MARK.replace('0', "1")}),
+        json!({"change": CHANGE, "mode": "post"}),
+    ]
+    .iter()
+    .map(|shown| unsent(&bidding.picks_shown("post", shown, Some("launcher"))))
+    .collect();
+    let unnamed = json!({"change": CHANGE, "mode": "decline", "showing": MARK});
+    let unnamed = unsent(&bidding.picks_shown("no", &unnamed, Some("launcher")));
+    let (asks, bidding) = bidding.ended();
+    let _ = std::fs::remove_dir_all(&bidding.folder);
+    assert_eq!(
+        asks.first(),
+        Some(
+            &json!({"Bid": {"change": CHANGE, "mode": "post", "by": "press",
+            "surface": "launcher", "showing": MARK}})
+        ),
+        "the node wasn't asked to keep the bid with the showing its choice names"
+    );
+    assert_eq!(
+        (asks.len(), &posted["steered"]["machine"]),
+        (2, &json!("skiff")),
+        "the node was asked other than the one bid and its answer, or the answer \
+         wasn't said steered: {asks:?} and {posted}"
+    );
+    assert_eq!(
+        moved,
+        vec![unbid("that answer bids on a change, and not as its row showed him"); 2],
+        "a pick whose row showed another showing than its choice names, or none, \
+         wasn't refused"
+    );
+    assert_eq!(
+        unnamed,
+        unbid("that answer bids on a change, and not as its row showed him"),
+        "a pick whose row showed a showing its choice names none of wasn't refused"
+    );
+}
+
 /// His pick for a session nothing hears bids at the node all the
 /// same, and is kept here only once the node keeps the bidding: one
 /// the node refuses is kept nowhere.

@@ -1,6 +1,7 @@
 //! A presence read as a session held on this machine: which hold of
-//! the machine's holds its session, or joins it, and what that hold
-//! says of the window it is in and the terminals joined to it.
+//! the machine's holds its session, joins it or tends it, and what
+//! that hold says of the window it is in and the terminals joined to
+//! it.
 
 use crate::record::Session;
 use crate::{hold, mesh, store};
@@ -8,13 +9,26 @@ use crate::{hold, mesh, store};
 /// A presence as a session, with what holds it here and the window it is
 /// in. A hosted session is held too when a holder here joins it, as
 /// Joel's own window does once its pi handed it to a host.
+#[cfg(test)]
 pub(super) fn session_held(
     presence: &store::Presence,
     machine: &str,
     held: &[hold::Held],
 ) -> Option<Session> {
+    session_held_by(presence, machine, hold_of(presence, held))
+}
+
+/// A presence as a session, with what `holding`, the hold found for
+/// it here, says of the window it is in: its own hold, one that
+/// joins it or one whose tender says it tends it
+/// ([`super::tends`]).
+pub(super) fn session_held_by(
+    presence: &store::Presence,
+    machine: &str,
+    holding: Option<&hold::Held>,
+) -> Option<Session> {
     let mut session = mesh::session(presence, machine)?;
-    if let Some(one) = hold_of(presence, held) {
+    if let Some(one) = holding {
         session.held = Some(one.id.clone());
         // A held session is in whichever window joined it last and is
         // still joined, or in none.

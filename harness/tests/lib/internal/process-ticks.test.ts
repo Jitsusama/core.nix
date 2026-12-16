@@ -559,6 +559,73 @@ describe("a holder whose record names no pid namespace", () => {
 	});
 });
 
+// The sweep outside every fence writes such an end on a row whose
+// process it saw gone, for the readers that can't see it themselves.
+describe("a row whose end a reader in the machine's own namespace wrote down", () => {
+	const ended = { ...seat(500, SEAT_B), ended: { at: 1, from: MACHINES_OWN } };
+
+	it("has ended to a reader in a seat beside it, which can't see for itself", async () => {
+		const beside = reader(SEAT_A, { 2: 900 });
+
+		expect(await holderStanding(ended, beside)).toBe("gone");
+		expect(await tickedStanding(ended, beside)).toBe("gone");
+	});
+
+	it("still runs to a reader that finds it below, whatever its record says", async () => {
+		const over = reader(SEAT_A, { 2: 900 }, async () =>
+			listing({ pid: 2, ticks: 500, pidSpace: SEAT_B }),
+		);
+
+		expect(
+			await tickedStanding(ended, over),
+			"a record is a file a fenced command can write, so it ends nobody a reader sees",
+		).toBe("running");
+	});
+
+	it("is not believed by the machine's own namespace, which reads the process", async () => {
+		const sees = reader(MACHINES_OWN, { 2: 7 }, async () =>
+			listing({ pid: 2, ticks: 500, pidSpace: SEAT_B }),
+		);
+		const blind = reader(MACHINES_OWN, { 2: 7 }, async () => ({
+			...listing(),
+			whole: false,
+		}));
+
+		expect(await tickedStanding(ended, sees)).toBe("running");
+		expect(
+			await tickedStanding(ended, blind),
+			"the reader that writes an end never takes one for what it couldn't see",
+		).toBe("unknown");
+	});
+
+	it("is read as the row alone where there is no pid namespace, as on a Mac", async () => {
+		const mac = reader(undefined, { 2: 500 });
+		const unread = reader(undefined, { 2: 900 }, async () => listing());
+
+		expect(await tickedStanding(ended, mac)).toBe("running");
+		expect(
+			await tickedStanding(ended, unread),
+			"a reader that can't read its own namespace may be the machine's own, which takes no word",
+		).toBe("unknown");
+	});
+
+	it("is no end where it names another reader than the machine's own, or no time", async () => {
+		const beside = reader(SEAT_A, { 2: 900 });
+		const row = seat(500, SEAT_B);
+
+		for (const said of [
+			{ at: 1, from: SEAT_A },
+			{ from: MACHINES_OWN },
+			true,
+		]) {
+			expect(
+				await tickedStanding({ ...row, ended: said } as SpacedOwner, beside),
+				`an end said as ${JSON.stringify(said)}`,
+			).toBe("unknown");
+		}
+	});
+});
+
 describe("this machine's own account of the processes below it", () => {
 	it.runIf(hasProc)("reads /proc into a listing", async () => {
 		const read = await tickFacts.nested?.(0);

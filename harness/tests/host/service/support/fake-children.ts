@@ -13,6 +13,7 @@ import type { HostIdentity } from "../../../../host/service/dispatch.ts";
 import { jsonLines } from "../../../../host/service/framing.ts";
 import type { SessionIdentity } from "../../../../host/service/protocol.ts";
 import type { RosterEntry } from "../../../../lib/core/session/roster.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 // How late a fake child listens after its unit starts, so the
 // supervisor has to wait for it as it waits for a real one.
@@ -209,7 +210,9 @@ async function runChild(
 			}
 		});
 	});
-	await new Promise<void>((resolve) => server.listen(slot.socket, resolve));
+	await new Promise<void>((resolve) =>
+		server.listen(socketName(slot.socket), resolve),
+	);
 	return child;
 }
 

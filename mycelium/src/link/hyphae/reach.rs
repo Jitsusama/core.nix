@@ -163,7 +163,7 @@ fn kept_from(here: &str) -> String {
 
 /// Whether `error` is of a whole line a node wrote that this build
 /// couldn't read, and not of a node that wrote none.
-fn unreadable(error: &io::Error) -> bool {
+pub(super) fn unreadable(error: &io::Error) -> bool {
     type Inner = dyn std::error::Error + Send + Sync;
     (error.get_ref()).is_some_and(Inner::is::<serde_json::Error>)
 }

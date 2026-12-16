@@ -62,6 +62,7 @@ import {
 	fromSays,
 	pastSays,
 } from "./beside.ts";
+import { countsItsDay } from "./idle-day.ts";
 import { timeCalls } from "./timing.ts";
 
 /** Result payload the observe_runs tool returns. */
@@ -82,6 +83,7 @@ export default function observabilityWorkflow(pi: ExtensionAPI) {
 	const beside = createBeside();
 
 	timeCalls(pi);
+	countsItsDay(pi);
 
 	pi.on("session_start", async (_event, ctx) => {
 		// Held so each record is stamped with the session current when

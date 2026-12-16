@@ -12,6 +12,7 @@ bundling cases stand on, with a git that can be stopped at one
 question, the judge of whether git's words turn its file monitor off,
 with an exec that notes each read of an index that left it on, a
 stand-in provider of trees that imports nothing that runs, for cases on
-fake timers, and a session's record and a host's roster written under a
-test's own state, which the cases of a session its node says ended
-share with the work extension's.
+fake timers, a fence's pi as an owner row names it, with the
+readers that judge it, for the cases of an ended row, and a session's
+record and a host's roster written under a test's own state, which the
+cases of a session its node says ended share with the work extension's.

@@ -165,6 +165,28 @@ pub fn step_waits(starts: Option<i64>, asked: bool, now: i64) -> bool {
     !asked && starts.is_some_and(|start| now >= start)
 }
 
+/// How long a wait a session names on its strip holds back its wake, and
+/// counts it as waiting in the hour's cells measure: until its
+/// orchestrator would hear of it. Only an ask on the person was read as
+/// a wait, so on 16 December HJFE43, its change merged and resting until
+/// a laptop update carried it, was woken at twenty minutes, and naming
+/// that wait on its strip would have spared it nothing. Past this the
+/// wait is stale or what it names is late, and the session is woken and
+/// told of as ever.
+pub const WAIT_HOLDS: i64 = IDLE_FOR;
+
+/// How far ahead of now a strip's wait may be stamped and still hold: a
+/// minute, as two machines' clocks differ. Stamped further ahead it holds
+/// nothing, or a wrong clock would hide its session until that moment.
+const WAIT_AHEAD: i64 = 60;
+
+/// Whether a wait a session named on its strip at `named` still holds at
+/// `now` (see `WAIT_HOLDS`); one naming none holds nothing.
+#[must_use]
+pub fn wait_holds(named: Option<i64>, now: i64) -> bool {
+    named.is_some_and(|at| (-WAIT_AHEAD..WAIT_HOLDS).contains(&(now - at)))
+}
+
 /// How many are woken in one tick. A host's restart brings dozens back at
 /// once, and each woken starts a turn, so the longest idle go first and
 /// the rest wait a tick: the background host ran out of memory at 03:23
@@ -257,6 +279,10 @@ pub struct Quiet {
     /// When its next step says it starts (see `dated`), in seconds: its
     /// spell begins no earlier.
     pub starts: Option<i64>,
+    /// When its strip last named what it waits on, in seconds, where it
+    /// names it (see `Presence::named_wait`): it is left unwoken while
+    /// that wait holds (see `wait_holds`).
+    pub waits: Option<i64>,
 }
 
 impl Quiet {
@@ -309,16 +335,21 @@ impl Quiet {
             spared: false,
             handed: None,
             starts: None,
+            waits: p.named_wait(),
         })
     }
 
     /// The step it would be woken to at `now`, its spell begun at `since`:
     /// its own next step, or none named on its quest, said as the empty
     /// step. None while background work of its own has run under
-    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it, and
-    /// while it is spared, so it is told of rather than woken.
+    /// `WORKS_AT_MOST` of the spell, since that work's end wakes it;
+    /// while it is spared, so it is told of rather than woken; and while
+    /// a wait it named on its strip holds.
     fn step(&self, since: i64, now: i64) -> Option<&str> {
-        if self.spared || (self.working() && now - since < WORKS_AT_MOST) {
+        if self.spared
+            || wait_holds(self.waits, now)
+            || (self.working() && now - since < WORKS_AT_MOST)
+        {
             return None;
         }
         self.named()
@@ -559,7 +590,7 @@ pub fn due(
             .map_or_else(String::new, |q| format!(" on {q}"));
         let woken = woken.map_or_else(String::new, |w| {
             let what = if w.next.is_empty() {
-                "its quest"
+                "its hypha"
             } else {
                 "its next step"
             };
@@ -585,12 +616,12 @@ pub fn due(
                 }),
                 true,
             ) => format!(
-                " It wasn't woken, as {by}, on another machine, is attached to {on}, a \
-                 sidequest beneath its quest, and so taken to carry it; if {by} doesn't, \
-                 detach its session {carrier} from {on} with `quest session-detach`."
+                " It wasn't woken, as {by}, on another machine, is attached to {on}, an \
+                 anastomosis beneath its hypha, and so taken to carry it; if {by} doesn't, detach \
+                 its session {carrier} from {on} with `hypha session-detach`."
             ),
-            (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
-                             another session on the quest names a step by its presence."
+            (None, true) => " It wasn't woken, as its hypha's README lists it detached, or \
+                             another session on the hypha names a step by its presence."
                 .to_owned(),
             (_, false) => String::new(),
         };
