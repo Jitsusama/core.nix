@@ -1206,6 +1206,17 @@ refuse some of them, and every run that reaches them gives in `idleMs`
 how long they took, its census of processes, its pauses and the dating
 of every live snapshot included.
 
+An idle snapshot pi's git won't run in is kept, and said: it is in
+`kept` with the ended trees kept for that, so the line's `keptFor`
+and `keptForGit` count it and `sweep-kept.json` names it. One git
+ran in and the rule kept is said nowhere, as before. On 16 December
+one cloud machine kept 264 clean snapshots for days, every git
+refused, on lines that read "took 0 trees, kept 2": the guard lists
+a tree's index in a shell it found by PATH, and the PATH of the
+unit that sweeps a cloud machine holds none. The listing now starts
+the system's own `sh` (`listingShell`), so a sweep reads its trees
+whatever PATH its runner was given.
+
 A snapshot another provider cut, as World's are, goes from a session
 still open too, once nobody has asked for it for a day: a session that
 stays open for weeks otherwise keeps every one it ever asked for (one

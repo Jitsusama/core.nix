@@ -18,6 +18,11 @@
  * submodules, which would fill the takes every sweep. Nothing at all
  * where the machine can't say what processes hold.
  *
+ * One pi's git won't run in is kept too, and said (`refused`): it was
+ * judged by nothing, where the others kept were read and found wanting.
+ * On 16 December a cloud machine's sweep had every git refused and kept
+ * 264 clean snapshots for days, its line naming none of them.
+ *
  * A session's ask is dated by its record's own file as well as its
  * `usedAt`, since every session on any code rewrites the record on every
  * ask, and one on code from before the dating carries a stale `usedAt`.
@@ -133,6 +138,12 @@ export interface IdleChoice extends UseSigns {
 	 */
 	heldBack?(tree: HeldTree): boolean;
 	/**
+	 * Told each aged snapshot passed over because pi wouldn't run git
+	 * there, with the refusal's words, so a sweep says which it kept
+	 * unjudged. One git ran in and kept is told to nobody.
+	 */
+	refused?(tree: HeldTree, said: string): void;
+	/**
 	 * Waited on once after each worktree given, before the next is judged,
 	 * so takes are spaced; none, by default.
 	 */
@@ -240,10 +251,10 @@ export async function* eachIdleSnapshot(
 		}
 		if (busyBefore.has(path)) continue;
 		const commit = pinnedCommit(tree.identity);
-		if (
-			commit === undefined ||
-			!(await untouched(choice.exec, tree.path, commit))
-		) {
+		if (commit === undefined) continue;
+		const read = await untouched(choice.exec, tree.path, commit);
+		if (read !== true) {
+			if (read !== false) choice.refused?.(tree, read.refused);
 			continue;
 		}
 		given += 1;
@@ -659,15 +670,18 @@ export function madeAgain(tree: string, line: string): boolean {
  * Not one git refuses to remove: locked, or holding submodules. The
  * status, read last as the dearest, takes no optional locks, so it
  * leaves the index as it was rather than marking the tree used.
+ * Where pi wouldn't run its first git at all, the refusal's words:
+ * such a tree was read by nothing.
  */
 async function untouched(
 	exec: Exec,
 	path: string,
 	commit: string,
-): Promise<boolean> {
+): Promise<boolean | { refused: string }> {
 	const git = (...args: string[]) =>
 		exec("git", ["-C", path, "--no-optional-locks", ...args]);
 	const head = await git("rev-parse", "HEAD");
+	if (head.code === GIT_REFUSED) return { refused: head.stderr };
 	if (head.code !== 0 || head.stdout.trim() !== commit) return false;
 	const reflog = await git("reflog", "--format=%H", "HEAD");
 	const been = reflog.stdout.split("\n").filter((line) => line !== "");

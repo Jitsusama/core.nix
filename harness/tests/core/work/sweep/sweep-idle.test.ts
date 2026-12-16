@@ -26,6 +26,7 @@ import {
 	IDLE_HELD_MS,
 	IDLE_TAKES_PER_SWEEP,
 } from "../../../../lib/core/work/sweep-idle.ts";
+import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	disposeAll,
@@ -693,6 +694,32 @@ describe("taking the snapshots a live session pinned and left", () => {
 			outcome.refused,
 			"a locked snapshot filled a take, refused only by git",
 		).toEqual([]);
+	});
+
+	it("says which it kept because pi's git wouldn't run there, and takes the rest", async () => {
+		// On 16 December a cloud machine's sweep had every git it asked of
+		// a tree refused, and kept 264 clean snapshots for days with a line
+		// that read "took 0 trees, kept 2" and named none of them.
+		const setup = await setUp();
+		const shut = await leftAlone(setup, "shut", IDLE + HOUR);
+		const open = await leftAlone(setup, "open", IDLE);
+		const said = `${shut.tree} is a worktree of ${setup.main}/.git, which the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox.`;
+
+		const outcome = await sweepWhileOpen(setup, {
+			exec: (command, args) =>
+				args[0] === "-C" && args[1] === shut.tree
+					? Promise.resolve({ code: GIT_REFUSED, stdout: "", stderr: said })
+					: exec(command, args),
+		});
+
+		expect(outcome.taken.map((one) => one.path)).toEqual([open.tree]);
+		expect(outcome.kept, "the one git was refused in").toEqual([
+			{ path: shut.tree, why: "pi won't run git there, so it can't be judged" },
+		]);
+		expect(outcome.gitWouldntRun, "with the refusal's words").toEqual([
+			{ path: shut.tree, said },
+		]);
+		expect(existsSync(shut.tree), `${shut.tree} went`).toBe(true);
 	});
 
 	it("takes another provider's spent tree and drops roots though judging open sessions' snapshots fails", async () => {
