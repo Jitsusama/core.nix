@@ -48,6 +48,7 @@ import {
 	type Wake,
 	type WakeBy,
 } from "./idle-cells-log.ts";
+import { type RealmIdle, readRealm, realmLine } from "./idle-cells-realm.ts";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -162,6 +163,11 @@ export interface IdleCells {
 	readonly at: string;
 	readonly cells: readonly CellDay[];
 	readonly sums: Sums;
+	/**
+	 * The realm's idle cells as they stood when it was counted, or why
+	 * the node didn't say; missing from a count that asked no node.
+	 */
+	readonly realm?: RealmIdle | string;
 	/** Logs written since the day began that couldn't be read. */
 	readonly logsUnread: number;
 	readonly knownWrong: readonly string[];
@@ -192,6 +198,7 @@ export function idleCells(opts: {
 	logs: ReadonlyMap<string, LogDay>;
 	live: readonly LiveCell[];
 	logsUnread?: number;
+	realm?: RealmIdle | string;
 }): IdleCells {
 	const from = Date.parse(`${opts.day}T00:00:00.000Z`);
 	const end = Math.min(opts.now, from + DAY_MS);
@@ -254,6 +261,7 @@ export function idleCells(opts: {
 		at: new Date(opts.now).toISOString(),
 		cells,
 		sums: sumsOf(cells, memoryGuessed),
+		...(opts.realm === undefined ? {} : { realm: opts.realm }),
 		logsUnread: opts.logsUnread ?? 0,
 		knownWrong: KNOWN_WRONG,
 	};
@@ -386,6 +394,7 @@ export function formatIdleCells(count: IdleCells): string {
 		"",
 		`- **At rest:** ${hours(s.idleHours)} cell-hours idle, ${hours(held)} of them holding a process and ${hours(s.parkedHours)} parked, holding none. The held hours kept ${s.gbHours.toFixed(1)} GiB-hours of memory.`,
 		`- **Now:** ${s.parkedNow} of ${s.idleNow} idle cells hold no process (${share(s.parkedNow, s.idleNow)}).`,
+		...(count.realm === undefined ? [] : [realmLine(count.realm)]),
 		`- **Wakes:** ${s.wakes}. ${s.cold.wakes} found the prompt cache cold and their first calls cost ${dollars(s.cold.cost)} (median ${dollars(s.coldMedian)}), ${dollars(s.coldWrite)} of it writing the cache again; ${s.warm.wakes} found it warm for ${dollars(s.warm.cost)} (median ${dollars(s.warmMedian)}).`,
 		`- **Cold after:** under five minutes of rest ${s.coldAfter.minutes.wakes} (${dollars(s.coldAfter.minutes.cost)}), five minutes to an hour ${s.coldAfter.anHour.wakes} (${dollars(s.coldAfter.anHour.cost)}), an hour or more ${s.coldAfter.longer.wakes} (${dollars(s.coldAfter.longer.cost)}).`,
 		`- **Wakes that came to nothing:** ${s.nothing.wakes} runs called no tool, for ${dollars(s.nothing.cost)}; ${s.waited.wakes} more only set a wait again, for ${dollars(s.waited.cost)}.`,
@@ -642,6 +651,7 @@ export async function countHere(day: string, now: number): Promise<IdleCells> {
 		machine,
 		logs,
 		logsUnread: unread,
+		realm: readRealm(),
 		live: liveCells(
 			join(stateDir("mesh-workflow"), "presence"),
 			join(stateDir("park-workflow"), "parked"),
