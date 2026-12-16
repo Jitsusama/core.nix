@@ -24,7 +24,6 @@ import {
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
 import {
-	machinesNaming,
 	standsHereUnrecorded,
 	treePlace,
 	treesHere,
@@ -63,6 +62,12 @@ import {
 	whyItStands,
 	whyWithheld,
 } from "./tree-ended.ts";
+import {
+	blockedMoved,
+	forceUntaken,
+	noForce,
+	releasedFromHere,
+} from "./tree-moved.ts";
 
 /**
  * A tree-add or tree-adopt answer, with the tree's repo rules said
@@ -473,11 +478,11 @@ export async function treeRelease(
 	);
 	if (!chosen.ok) return refuse(chosen.reason);
 	const target = chosen.tree;
-	// A tree moved here under the record of the machine it left goes
-	// through the release this machine's own does, and no record goes.
+	// A tree moved here under the record of the machine it left gets a
+	// plain release and no more (tree-moved.ts), and no record goes.
 	const moved = standsHereUnrecorded(target, listing.trees);
 	const refused = moved
-		? undefined
+		? forceUntaken(target, params.force === true)
 		: notOursToChange(target, "release", params.force === true);
 	if (refused) return refuse(refused);
 	// A tree whose folder is already gone, given back some other way,
@@ -507,10 +512,14 @@ export async function treeRelease(
 	}
 	const standing = () =>
 		sessionsWithin(state, target.path, () => readSessionsFromQuest(state));
+	const orForce = (takes: string) =>
+		moved
+			? noForce(target)
+			: `Passing force:true, after confirming with the person, ${takes}`;
 	const kept = (within: Within) =>
 		within.attached.length > 0 && !force && !gone
 			? refuse(
-					`Tree at ${displayPath(target.path)} is kept by the ${whyItStands(within)}. Passing force:true, after confirming with the person, takes it from under them and discards what it holds.`,
+					`Tree at ${displayPath(target.path)} is kept by the ${whyItStands(within)}. ${orForce("takes it from under them and discards what it holds.")}`,
 				)
 			: undefined;
 	const before = standing();
@@ -559,7 +568,7 @@ export async function treeRelease(
 	const another = gone ? undefined : keptForAnother(asked);
 	if (another !== undefined) {
 		return refuse(
-			`Tree at ${displayPath(target.path)} is kept: ${another}. Passing force:true, after confirming with the person, takes it from under what runs there and discards what it holds.`,
+			`Tree at ${displayPath(target.path)} is kept: ${another}. ${orForce("takes it from under what runs there and discards what it holds.")}`,
 		);
 	}
 	const end =
@@ -588,6 +597,19 @@ export async function treeRelease(
 		// of the worktree at its next `git worktree prune`.
 		if (gone) return forgetTree(state, target.path, told());
 		const message = error instanceof Error ? error.message : String(error);
+		// A moved tree is found again only by its folder, so one whose
+		// folder went as its provider failed could never be released
+		// again, and the note that it is blocked would stand for good.
+		if (moved && !existsSync(target.path)) {
+			const failed = ` Its provider failed once the folder had gone: ${message}`;
+			return releasedFromHere(
+				state,
+				target,
+				listing.trees,
+				failed + told(),
+				said,
+			);
+		}
 		const detectedAt = new Date().toISOString();
 		setPendingPrune(state.questDir, {
 			path: target.path,
@@ -601,6 +623,7 @@ export async function treeRelease(
 				`Releasing the tree at ${displayPath(target.path)} was stopped as its provider worked on it: ${message} Release it again.${told()}`,
 			);
 		}
+		if (moved) return refuse(`${blockedMoved(target, message)}${told()}`);
 		// A release refused though forced has no further force to offer.
 		// One refused unforced gets here only for a tree the quest cut.
 		// Whether to discard what it holds is its session's to judge
@@ -622,7 +645,7 @@ export async function treeRelease(
 		heard?.settled();
 	}
 	if (moved) {
-		return releasedFromHere(state, target.path, listing.trees, told(), said);
+		return releasedFromHere(state, target, listing.trees, told(), said);
 	}
 	const removal = removeTreeFromQuest(state.questDir, target.path);
 	if (!removal.ok) return refuse(`${removal.reason}${told()}`);
@@ -634,41 +657,6 @@ export async function treeRelease(
 		path: target.path,
 		prunesSaid: said,
 	});
-}
-
-/**
- * What is said of a tree released here that only other machines'
- * records name: its folder went and every record stays, each for its
- * own machine to release. A record that stays is not word that a
- * folder stands there, since the tree may have been moved from it, so
- * the answer says that too, for whoever reads the quest's trees next.
- */
-function releasedFromHere(
-	state: QuestState,
-	path: string,
-	trees: readonly QuestTree[],
-	also: string,
-	said: PruneSaid[],
-): QuestResult {
-	if (!state.questDir) return refuse("Load a quest first.");
-	const machines = machinesNaming(path, trees);
-	const named =
-		machines.length > 1
-			? `${machines.slice(0, -1).join(", ")} and ${machines.at(-1)}`
-			: machines[0];
-	const stay =
-		machines.length === 1
-			? `record of it on ${named} stays, its to release, though the folder it names`
-			: `records of it on ${named} stay, theirs to release, though the folder each names`;
-	setPendingPrune(state.questDir, null, { clearPath: path });
-	logHarnessEntry(
-		state,
-		`Released tree at ${path} from this machine; the quest's ${stay} may no longer stand there.`,
-	);
-	return ok(
-		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The quest's ${stay} may no longer stand there.${also}`,
-		{ path, prunesSaid: said, recordedOn: machines },
-	);
 }
 
 /**

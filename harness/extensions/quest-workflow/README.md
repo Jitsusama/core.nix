@@ -284,10 +284,14 @@ shipped and tested.
   machine, with no record of this machine's at its path, is
   released here. A tree moved between machines stands so wherever
   its path is the same on both, since only cutting or adopting one
-  writes a record. It goes through the release this machine's own
-  tree does; no record is dropped, and the answer names the
-  machines whose records stay and says the folder each names may
-  no longer stand there. `tree-expand` pointed at
+  writes a record. It gets a plain release and no more
+  (`verbs/tree-moved.ts`), since only its path says the folder
+  here is the tree the quest cut: force isn't taken for it, its
+  provider is never told its work has ended, and one its provider
+  refuses is answered with what to do that needs nobody's word.
+  No record is dropped, and the answer names the machines whose
+  records stay and says the folder each names may no longer stand
+  there. `tree-expand` pointed at
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing

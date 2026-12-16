@@ -6,7 +6,8 @@
  * A provider that hears `ended` may move a tree's uncommitted work to
  * files of its own and remove the tree, where it would otherwise
  * refuse. So the word is said only where all of this holds: the quest
- * scaffolded the tree, no other live quest tracks it, the provider
+ * scaffolded the tree, its record names this machine, no other live
+ * quest tracks it, the provider
  * asked is the one the tree's record names, the quest's sessions were
  * read whole, no session of it stands within the tree, and the machine
  * says nothing else does either, whoever's quest it is
@@ -55,10 +56,14 @@ import {
 	canonicalPath,
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import {
+	treePlace,
+	treesHere,
+} from "../../../lib/internal/quest/workspace/tree-place.ts";
 import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { noun } from "../../../lib/ui/count.ts";
 import type { QuestState } from "../state.ts";
+import { onPathAlone } from "./tree-moved.ts";
 import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
 
 /** The most of a provider's line the record keeps. */
@@ -358,6 +363,12 @@ export function prunesSaid(said: readonly PruneSaid[]): string | undefined {
  * Why a release of `tree` by `provider` isn't told its work has ended
  * by what the quest's own record says, or nothing where that part of
  * the header above holds.
+ *
+ * A tree released here under another machine's record (tree-place.ts's
+ * `standsHereUnrecorded`) is known to be the quest's by its path
+ * alone, which is less than a record of this machine's says. So its
+ * provider is never told its work has ended; nor would another live
+ * quest's record of it be seen, naming the machine it left as it does.
  */
 export function whyWithheld(
 	state: QuestState,
@@ -366,6 +377,7 @@ export function whyWithheld(
 	within: Within,
 ): string | undefined {
 	if (tree.origin !== "scaffolded") return "the quest didn't cut the tree";
+	if (treePlace(tree) === "elsewhere") return onPathAlone(tree);
 	if (tree.providerId !== provider.id) {
 		return `the tree's record doesn't name the provider asked, ${provider.id}`;
 	}

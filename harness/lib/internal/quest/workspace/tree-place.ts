@@ -62,10 +62,16 @@ export function treesHere(
  * it. So a release here takes the folder and leaves every record,
  * none being this machine's to drop.
  *
- * Only a tree the quest cut: a release of one it adopted or left
- * unmarked drops a record and no folder, and there is none of ours.
- * A record of this machine's at the path is the folder's own, so the
- * other machine's then says nothing of what stands here.
+ * Only a tree the quest cut: a release of one it adopted drops a
+ * record and no folder, and there is none of ours; an unmarked one
+ * may be a shared checkout, which another machine's word that it is
+ * the quest's doesn't make this machine's to take. A record of this
+ * machine's at the path is the folder's own, so the other machine's
+ * then says nothing of what stands here.
+ *
+ * The folder is known to be that tree by its path alone. So what a
+ * record of this machine's would allow beyond a plain release is
+ * withheld (the quest workflow's tree-moved.ts).
  */
 export function standsHereUnrecorded(
 	tree: QuestTree,
