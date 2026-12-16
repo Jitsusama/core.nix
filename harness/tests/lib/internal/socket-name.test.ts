@@ -1,12 +1,12 @@
 import {
 	chmodSync,
 	existsSync,
-	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readlinkSync,
 	rmSync,
+	statSync,
 	symlinkSync,
 } from "node:fs";
 import { createConnection, createServer, type Server } from "node:net";
@@ -126,9 +126,7 @@ describe.skipIf(shortRoot === undefined)("a socket's name", () => {
 
 		await listening(socketName(path, [short]), "reached");
 
-		expect(lstatSync(path).isSocket(), "the socket lies at its path").toBe(
-			true,
-		);
+		expect(statSync(path).isSocket(), "the socket lies at its path").toBe(true);
 		expect(await heard(socketName(path, [short]))).toBe("reached");
 	});
 
@@ -159,9 +157,7 @@ describe.skipIf(shortRoot === undefined)("a socket's name", () => {
 			children,
 		);
 		await listening(name, "reached");
-		expect(lstatSync(path).isSocket(), "the socket lies at its path").toBe(
-			true,
-		);
+		expect(statSync(path).isSocket(), "the socket lies at its path").toBe(true);
 		expect(await heard(socketName(path, folders))).toBe("reached");
 	});
 
@@ -242,7 +238,7 @@ describe.skipIf(shortRoot === undefined)("a socket's name", () => {
 		const name = socketName(path, [shared, grouped, linked, own]);
 
 		expect(dirname(dirname(name))).toBe(own);
-		expect(lstatSync(own).mode & 0o777, "made the account's alone").toBe(0o700);
+		expect(statSync(own).mode & 0o777, "made the account's alone").toBe(0o700);
 		expect(readdirSync(shared), "nothing is linked where others write").toEqual(
 			[],
 		);

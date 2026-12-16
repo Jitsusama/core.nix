@@ -705,6 +705,27 @@ describe("serveHost", () => {
 /** A runtime folder whose host's socket fits and a child's doesn't. */
 const LONG_RUN_BYTES = 60;
 
+/**
+ * A conversation a first host opened in `runtime` and left at its stop:
+ * its id, the places a second host shares with the first, and the units
+ * the second starts its children by.
+ */
+async function leftIn(runtime: string) {
+	await mkdir(runtime, { mode: 0o700 });
+	const at = { ...places(), runtimeDir: runtime };
+	const first = await serveHost({ ...at, engine: async (h) => engine(h) });
+	const reply = await opened(first.path, "a");
+	if (!reply.ok) throw new Error(reply.error.message);
+	const { sessionId } = parseOpenResult(reply.result);
+	await first.stop();
+	const key = "work-attended";
+	return {
+		at,
+		sessionId,
+		units: fakeUnits(slotFolder(runtime, key), key, report),
+	};
+}
+
 describe("serveHost with children", () => {
 	it("resumes a moved conversation in a child, leaves it running through a stop, and takes it up again", async () => {
 		const first = await serveHost({
@@ -1073,19 +1094,8 @@ describe("serveHost with children", () => {
 		// A Mac's host keeps its runtime in its cache folder, where a child's
 		// socket is 114 bytes; this folder puts the host's own past the limit
 		// too, on whatever TMPDIR the run has.
-		const long = join(run, "x".repeat(MAX_SOCKET_PATH_BYTES));
-		await mkdir(long, { mode: 0o700 });
-		const at = { ...places(), runtimeDir: long };
-		const first = await serveHost({ ...at, engine: async (h) => engine(h) });
-		const reply = await opened(first.path, "a");
-		if (!reply.ok) throw new Error(reply.error.message);
-		const { sessionId } = parseOpenResult(reply.result);
-		await first.stop();
-
-		const units = fakeUnits(
-			slotFolder(long, "work-attended"),
-			"work-attended",
-			report,
+		const { at, sessionId, units } = await leftIn(
+			join(run, "x".repeat(MAX_SOCKET_PATH_BYTES)),
 		);
 		const inHost = vi.fn();
 		const second = await serveHost({
@@ -1127,19 +1137,8 @@ describe("serveHost with children", () => {
 			);
 			// Long enough that a child's socket, 39 bytes further down than
 			// the host's, passes the limit while the host's still fits.
-			const long = join(short, "x".repeat(LONG_RUN_BYTES - short.length - 1));
-			await mkdir(long, { mode: 0o700 });
-			const at = { ...places(), runtimeDir: long };
-			const first = await serveHost({ ...at, engine: async (h) => engine(h) });
-			const reply = await opened(first.path, "a");
-			if (!reply.ok) throw new Error(reply.error.message);
-			const { sessionId } = parseOpenResult(reply.result);
-			await first.stop();
-
-			const units = fakeUnits(
-				slotFolder(long, "work-attended"),
-				"work-attended",
-				report,
+			const { at, sessionId, units } = await leftIn(
+				join(short, "x".repeat(LONG_RUN_BYTES - short.length - 1)),
 			);
 			const said: string[] = [];
 			const closed = vi.fn();

@@ -15,6 +15,7 @@ node's worker socket with a link opened to it, the words by which a
 program a test starts reaches a socket from inside its folder, however
 long the folder's path, the entry that tells a process started with an
 environment of its own where the run keeps its sockets' short names, a
+stand-in server listening at a path by its socket's name, a
 scratch folder a test
 and the lines of the firings file kept in one, and a two-session host for
 conversation isolation tests.
