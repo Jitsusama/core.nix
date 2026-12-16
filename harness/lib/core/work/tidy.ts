@@ -67,6 +67,12 @@ export interface WorktreeOnDisk {
 	commit?: string;
 	/** Whether it holds changes that are not committed anywhere. */
 	dirty?: boolean;
+	/**
+	 * The commit a snapshot was pinned at and still sits at, when its
+	 * only changes are files deleted and not staged: the commit holds
+	 * each, so it is judged as a clean one is. Never set beside `dirty`.
+	 */
+	deletedAt?: string;
 	/** Whether git failed to say, or ran out of time saying, if it is dirty. */
 	unread?: boolean;
 	/** Whether it was never asked, its caller's time for asking having run out. */
@@ -207,6 +213,12 @@ export interface Reclaimable {
 	 * no branch or tag holds it: what goes with the tree, knowingly.
 	 */
 	atPin?: string;
+	/**
+	 * The commit a snapshot sits at, its pin, where its only changes are
+	 * files deleted and not staged: git would refuse to remove it, and
+	 * it is removed all the same while that is still all it holds.
+	 */
+	deletedAt?: string;
 }
 
 /** A tree being left alone, and the reason. */
@@ -333,17 +345,19 @@ export function orphanedTrees(ask: OrphanAsk): OrphanPlan {
 			// ignore are taken like build output, as only a reader wrote them.
 			// A quest's tree may sit at a commit its session made and never
 			// pushed, which a local ref or the pin alone would let go.
+			const deleted =
+				tree.deletedAt === undefined ? {} : { deletedAt: tree.deletedAt };
 			if (claimed && !tree.pushed) {
 				keep(CLAIMED_UNHELD_COMMIT);
 			} else if (claimed && tree.leftUnpushed) {
 				keep(CLAIMED_UNHELD_HISTORY);
 			} else if (tree.commitKept) {
-				reclaimable.push({ path: tree.path });
+				reclaimable.push({ path: tree.path, ...deleted });
 			} else if (
 				tree.commit !== undefined &&
 				ask.stillPinned?.(tree.path, tree.commit)
 			) {
-				reclaimable.push({ path: tree.path, atPin: tree.commit });
+				reclaimable.push({ path: tree.path, atPin: tree.commit, ...deleted });
 			} else {
 				keep(KEPT_UNHELD_COMMIT, true);
 			}

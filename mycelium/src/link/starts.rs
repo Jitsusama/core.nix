@@ -774,15 +774,15 @@ impl Asks {
     }
 
     /// Asks `machine` for the entries `asked` names, of a session it
-    /// runs, through the link reaching it, answering what its reader
-    /// says as it comes and how it ended, or why it can't be asked.
-    /// Dropping what this answers lets the ask go there, which ends
-    /// that reader.
+    /// runs, through the link reaching it, as the session `by` where
+    /// one asks, answering what its reader says as it comes and how
+    /// it ended, or why it can't be asked. Dropping what this
+    /// answers lets the ask go there, which ends that reader.
     pub async fn entries(
         &self,
         machine: &str,
         asked: Entries,
-        by: Option<String>,
+        by: Option<super::entries::Asker>,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         let (entered, said) = mpsc::channel(crate::run::BACKLOG);
         let entries = super::entries::Wanted::by(by, asked);

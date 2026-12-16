@@ -124,6 +124,8 @@ export interface Local {
 	readonly asks?: string;
 	/** Where each group's bearing is kept on this machine (lib/mesh/bearing.ts). */
 	readonly bearings?: string;
+	/** The folder whose recalls/ keeps a day's recalls each (lib/mesh/recall-kept.ts). */
+	readonly recalls?: string;
 	/**
 	 * What this session remembers of telling its asks for as long as it
 	 * runs (tools/ask.ts): whose turn it is to tell of each thing, so a

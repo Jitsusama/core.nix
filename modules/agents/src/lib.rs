@@ -97,6 +97,7 @@
 //! - `beside`: where the two are found, and whether each is on this machine.
 //! - `causes`: why Health can't say Spec or Asked For, for its drawer.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
+//! - `node_cost`: what the node itself takes of each machine, in Footprint.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
 //! - `holds`: what each held session takes of this machine, by its scope.
@@ -152,6 +153,7 @@ pub mod network_page;
 pub mod network_repository;
 pub mod networks_place;
 pub mod node;
+pub mod node_cost;
 pub mod offers;
 pub mod open_work;
 pub mod page;

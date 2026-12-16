@@ -182,6 +182,33 @@ Pieces, so a change to one piece touches that piece's note.
   keeps nothing. A bearing is kept only for a group the hearer
   is in that keeps one, and never from a peer it stopped.
   Loaded on demand.
+- `mesh_recall`: find which cell holds context this one lacks,
+  live or ended, and read it in that cell's own words
+  (`lib/mesh/recall.ts`). Given what the context is about, it
+  reads the quests' records this machine holds (each quest's
+  summary, the entries of its journey, its plans, research,
+  briefs and reports) for a passage of at most 360 characters
+  saying the words together, and names up to five records that
+  hold it, best first: the quest, the passages it was found by,
+  the cells on the quest now to ask by address, and where none
+  is, what its last cell left in the humus. A need is counted
+  in things, an id such as `merge-gate` being one thing however
+  many words it joins, and a need of several things is held
+  only by a passage saying two or more, never by one shared
+  word; a thing counts for more the fewer records say it, and a
+  record holds the need only where one passage carries half its
+  weight. It sends nothing and costs no cell a turn. A need said
+  with an `about` that finds no live cell is answered the same
+  way at the end of its refusal, shorter: two records, read for
+  at most three seconds. A pass reads within bounds (twenty
+  seconds, each file's first 4 MB, a quest's newest sixty
+  journey days and forty documents) and opens only plain files,
+  never a link; its answer says how many quests were read, read
+  in part, left unread or could not be read. Each recall is kept
+  as a line of the day's count: of its words only those some
+  record says, and the records named, never a passage. Only
+  quests kept on this machine are read: on a room, those shared
+  with it.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
 - `mesh_end`: for an orchestrator, end a session of its
@@ -405,6 +432,12 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
   held no longer and told to the session, naming it and saying
   that nobody has it; one still unanswered when the session
   reloads or ends is in no folder.
+- `recalls/`: one file a UTC day, a line for each recall: who
+  asked, the need's words that a record says, each record named
+  with the cells on its quest then, how many records were read,
+  and whether the tool or a lost need asked
+  (`lib/mesh/recall-kept.ts`). No passage is kept. It goes with
+  the day's needs, a week on.
 - `bearings/`: one file per named group that keeps a bearing,
   `{ group, version, keeper, when, text }`, named for the group
   with a dot for each `/`, written whole and renamed into place

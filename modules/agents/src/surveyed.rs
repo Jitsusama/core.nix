@@ -27,7 +27,7 @@ use crate::session::Session;
 use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
     causes, cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
-    signs, spend_spans,
+    node_cost, signs, spend_spans,
 };
 
 /// A cell's name, as its row is named everywhere: what the harness
@@ -368,6 +368,7 @@ pub fn footprint(realm: &Realm, rest: &[String]) -> Option<Made> {
         [] => Some(footprint::place(survey)),
         ["machines"] => Some(footprint::machines(survey)),
         ["disk"] => Some(footprint::holds(survey)),
+        ["node"] => Some(node_cost::place(survey)),
         _ => None,
     })
 }
@@ -1380,6 +1381,7 @@ mod tests {
             "footprint",
             "footprint/machines",
             "footprint/disk",
+            "footprint/node",
             "health",
             "drawer:machine:heron",
         ];
@@ -2266,6 +2268,18 @@ mod tests {
     #[test]
     fn health_reads_as_the_contract_writes_it() {
         contract::holds("health", &[]);
+    }
+
+    #[test]
+    fn the_node_itself_by_machine_is_a_place_under_footprint() {
+        let list = made(&contract::inputs(), &["footprint/node"]);
+        let names = list.iter().filter_map(|row| row["row"]["name"].as_str());
+        assert_eq!(
+            names.collect::<Vec<_>>(),
+            ["harbour", "heron", "osprey", "tern"],
+            "the one over its bar, the one under it, then the two held to none: one with \
+             sessions busy and one in its first minute"
+        );
     }
 
     #[test]

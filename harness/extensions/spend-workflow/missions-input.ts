@@ -1,0 +1,264 @@
+/**
+ * Gathers what the missions report sets side by side, so the `spend`
+ * tool and the measure script read the same records the same way: the
+ * ledger's spend by quest, the record of what each quest proposed,
+ * and what the machines the person works at are built from.
+ *
+ * Two hosts are asked as it gathers, each through `gh` and each
+ * bounded. GitHub is asked how the pull requests of the quests with
+ * spend stand where this machine has not read them, or read them as
+ * still open: a quest whose sessions have ended has nobody asking any
+ * more, and its row would read «unread» for good. And it is asked
+ * where each machine's commit holds each trunk a landing is on
+ * (lib/mesh/looks/trunk-held.ts), once a commit. A host that can't be
+ * asked leaves the record as it was, so a row says less, never
+ * something else. Changes on other hosts are left to the sessions
+ * that read them through their review providers.
+ */
+
+import { sqlFile } from "../../lib/core/internal/sqlite/sql-file.ts";
+import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
+import {
+	dueToAsk,
+	keepStands,
+	landingsOf,
+	MOST_PULLS_ASKED,
+	type OwnChange,
+	ownChanges,
+	ownQueryFor,
+	repositoryOf,
+	saidStands,
+	standsFrom,
+} from "../../lib/mesh/looks/own-landed.ts";
+import type { TrunkHeld } from "../../lib/mesh/looks/reach.ts";
+import {
+	type RunGh,
+	type Trunk,
+	trunkHeldBy,
+} from "../../lib/mesh/looks/trunk-held.ts";
+import {
+	MISSION_WINDOW_MS,
+	type MissionSpend,
+	type MissionsInput,
+	missionRow,
+} from "./missions.ts";
+
+/** The most asks of GitHub one gathering makes about pull requests. */
+const MOST_PULL_ASKS = 4;
+
+/** One row of a ledger query's answer. */
+type Row = Readonly<Record<string, unknown>>;
+
+/** Answers one read-only query against the ledger with its rows. */
+export type MissionsQuery = (sql: string) => Promise<readonly Row[]>;
+
+/** Where and when to gather the missions report. */
+export interface MissionsSources {
+	/** The moment the window ends, in milliseconds. */
+	readonly now: number;
+	/** The folder of what each quest proposed (looks/own-changes.ts). */
+	readonly ownChanges: string;
+	/** The folder of what each commit holds of each trunk. */
+	readonly trunkHeld: string;
+	/**
+	 * The machines that say what they are built from, as the node told
+	 * them; undefined where no node answered.
+	 */
+	readonly built: readonly BuiltFrom[] | undefined;
+	/** Runs `gh`; one that answers nothing asks no host. */
+	readonly gh: RunGh;
+	/** A quest's title, where this machine holds the quest. */
+	readonly titleOf?: (quest: string) => string | undefined;
+}
+
+/** A query as its file says it, without the comment that opens it. */
+function statementOf(sql: string): string {
+	return sql
+		.split("\n")
+		.filter((line) => !line.startsWith("--"))
+		.join("\n");
+}
+
+/** The query for one side of the spend, since `from`. */
+function spendQuery(file: string, from: number): string {
+	return statementOf(sqlFile(new URL(file, import.meta.url), { from }));
+}
+
+/** The number each quest's rows say under `column`, summed by quest. */
+function byQuest(
+	rows: readonly Row[],
+	column: "cost" | "offers" = "cost",
+): Map<string | null, number> {
+	const summed = new Map<string | null, number>();
+	for (const row of rows) {
+		const quest = typeof row.quest === "string" ? row.quest : null;
+		const said = row[column];
+		const amount = typeof said === "number" && Number.isFinite(said) ? said : 0;
+		summed.set(quest, (summed.get(quest) ?? 0) + amount);
+	}
+	return summed;
+}
+
+/** Every quest's spend in the window, here and as said from other machines. */
+async function spendSince(
+	query: MissionsQuery,
+	from: number,
+): Promise<MissionSpend[]> {
+	const [here, said, offers] = await Promise.all([
+		query(spendQuery("./missions-here.sql", from)).then((rows) =>
+			byQuest(rows),
+		),
+		query(spendQuery("./missions-elsewhere.sql", from)).then((rows) =>
+			byQuest(rows),
+		),
+		query(spendQuery("./missions-offers.sql", from)).then((rows) =>
+			byQuest(rows, "offers"),
+		),
+	]);
+	return [...new Set([...here.keys(), ...said.keys()])]
+		.map((quest) => ({
+			quest,
+			here: here.get(quest) ?? 0,
+			said: said.get(quest) ?? 0,
+			offers: offers.get(quest) ?? 0,
+		}))
+		.filter((one) => one.here > 0 || one.said > 0);
+}
+
+/** What `quest` proposed, or undefined where its record can't be read. */
+function proposedBy(dir: string, quest: string): OwnChange[] | undefined {
+	try {
+		return ownChanges(dir, quest);
+	} catch {
+		// There and unreadable: the row says it is in part, not empty.
+		return undefined;
+	}
+}
+
+/**
+ * Ask GitHub how the pull requests among `changes` that are due stand,
+ * and keep what it says, {@link MOST_PULL_ASKS} asks at the most. One
+ * it gives no answer for is left as it was, for the quest's own
+ * sessions to ask of on their clock.
+ */
+async function readDue(
+	changes: readonly OwnChange[],
+	gh: RunGh,
+	now: number,
+): Promise<void> {
+	const due = dueToAsk(changes, now).pulls;
+	for (let ask = 0; ask < MOST_PULL_ASKS; ask++) {
+		const pulls = due.slice(
+			ask * MOST_PULLS_ASKED,
+			(ask + 1) * MOST_PULLS_ASKED,
+		);
+		if (pulls.length === 0) return;
+		const query = ownQueryFor(pulls.map((one) => one.pull));
+		const answer = await gh([
+			"api",
+			"graphql",
+			// The query names pull requests of github.com alone.
+			"--hostname",
+			"github.com",
+			"-f",
+			`query=${query}`,
+		]).catch(() => undefined);
+		if (answer === undefined || answer.trim() === "") return;
+		let said: unknown;
+		try {
+			said = JSON.parse(answer);
+		} catch {
+			// An answer cut short: asked again by whoever gathers next.
+			return;
+		}
+		standsFrom(pulls.length, said, now).forEach((answered, at) => {
+			const change = pulls[at];
+			if (change === undefined || !saidStands(answered)) return;
+			try {
+				keepStands(change, answered);
+			} catch {
+				// Unwritable now: read again by whoever gathers next.
+			}
+		});
+	}
+}
+
+/** The trunks the landings among `changes` are on, each repository once. */
+function trunksOf(changes: readonly OwnChange[]): Trunk[] {
+	const trunks = new Map<string, Trunk>();
+	for (const { change } of landingsOf(changes)) {
+		const stands = change.stands;
+		if (stands?.onTrunk !== true || stands.base === undefined) continue;
+		const repository = repositoryOf(change.url);
+		if (!trunks.has(repository)) {
+			trunks.set(repository, { repository, trunk: stands.base });
+		}
+	}
+	return [...trunks.values()];
+}
+
+/** What every machine in `built` holds of each of `trunks`. */
+async function heldBy(
+	sources: MissionsSources,
+	trunks: readonly Trunk[],
+): Promise<TrunkHeld[]> {
+	const held = await Promise.all(
+		(sources.built ?? []).map((one) =>
+			trunkHeldBy(
+				sources.trunkHeld,
+				one.commit,
+				trunks,
+				sources.gh,
+				sources.now,
+			),
+		),
+	);
+	return held.flat();
+}
+
+/** Gather the window's missions: their spend, and what each landed by how far it came. */
+export async function gatherMissions(
+	query: MissionsQuery,
+	sources: MissionsSources,
+): Promise<MissionsInput> {
+	const from = sources.now - MISSION_WINDOW_MS;
+	const spend = await spendSince(query, from);
+	const named = spend.flatMap((one) =>
+		one.quest === null ? [] : [{ ...one, quest: one.quest }],
+	);
+	const read = () =>
+		new Map(
+			named.map((one) => [
+				one.quest,
+				proposedBy(sources.ownChanges, one.quest),
+			]),
+		);
+	await readDue(
+		[...read().values()].flatMap((changes) => changes ?? []),
+		sources.gh,
+		sources.now,
+	);
+	const proposed = read();
+	const all = [...proposed.values()].flatMap((changes) => changes ?? []);
+	const held = await heldBy(sources, trunksOf(all));
+	const unnamed = spend.find((one) => one.quest === null);
+	return {
+		now: sources.now,
+		rows: named.map((one) =>
+			missionRow(
+				one,
+				proposed.get(one.quest),
+				held,
+				from,
+				sources.titleOf?.(one.quest),
+			),
+		),
+		unnamed: (unnamed?.here ?? 0) + (unnamed?.said ?? 0),
+		built: sources.built?.map(({ machine, commit, since }) => ({
+			machine,
+			commit,
+			since,
+		})),
+		held,
+	};
+}
