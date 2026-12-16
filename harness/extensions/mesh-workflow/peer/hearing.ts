@@ -368,6 +368,10 @@ export function createHearing(m: MeshState, f: Handing) {
 		}
 		if (drops.length > 0) f.handedOver(drops.map(([message]) => message));
 		if (vouched.length === 0 || !m.ctx) return;
+		// What is put to this peer by address is counted as it is heard, a
+		// catch-up's by when each was sent, and past the bar its own
+		// overload is put as a need (tools/strain-need.ts).
+		m.strained?.(vouched);
 		// A need of this peer's that the cell it reached turned away is sent
 		// on here, as that cell's word arrives and with no turn of the
 		// model, and what became of it is read under that word

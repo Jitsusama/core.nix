@@ -317,6 +317,12 @@ export interface MeshState {
 	 */
 	needOn?: (message: Message) => Promise<string | undefined>;
 	/**
+	 * Count `heard`, messages this peer was handed, toward its own
+	 * overload, and put that as a need once it stands
+	 * (tools/strain-need.ts). It answers at once and never throws.
+	 */
+	strained?: (heard: readonly Message[]) => void;
+	/**
 	 * Settles as work on what this peer heard next ends, or answers
 	 * nothing where none is under way (handing.ts); a Park steered in
 	 * waits on it, asking again until it answers nothing.
