@@ -8331,6 +8331,7 @@ fn sprout(
         words: asked.words,
         folder,
         from: asked.from,
+        asker: None,
         on: asked.on,
         needs: asked.needs,
         tolerates: asked.tolerates.clone(),

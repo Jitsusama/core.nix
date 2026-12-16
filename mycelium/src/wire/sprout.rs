@@ -36,6 +36,11 @@ pub struct Sprout {
     /// ([`crate::sprout::origin_cell`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+    /// The cell that asks it, by its address, where its asker says a
+    /// cell asks and not the person. A stand-in its tests build on:
+    /// nothing reads it yet.
+    #[serde(default)]
+    pub asker: Option<String>,
     /// The machine it starts on, by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on: Option<String>,
