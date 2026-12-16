@@ -13,6 +13,11 @@
 //! it isn't asked as it expects. Each way an ask failed is said the first
 //! time it fails so, since a run its unit ends before its last try never
 //! gets to say why it gave up.
+//!
+//! It takes the shape every command of ours does (docs/commands.md): its
+//! help, and a failure that says what failed and why. What it says as it
+//! goes stays a line under its own name, since the journal of the unit
+//! that runs it is where those are read.
 
 use node_keys::{follow, keep, keys, quotable, read, synced_above};
 use std::collections::HashSet;
@@ -20,6 +25,34 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::thread::sleep;
 use std::time::Duration;
+use terminal_kit::{Exit, Failure, Help};
+
+/// A line a unit may run it with, as its help and a wrong ask both show
+/// it, short enough that help sets it whole in the narrowest terminal.
+const ASKED: &str = "node-keys /run/attribute /var/lib/keys /bin/mycelium 60";
+
+/// What it says of itself, set as help and read by the check.
+fn help() -> Help {
+    Help::new(
+        "node-keys",
+        "keeps, once on the first boot, the keys sshd lets in on a machine a provider made",
+    )
+    .argument(
+        "<attribute>",
+        "the program printing the metadata attribute it's given",
+    )
+    .argument("<into>", "the folder the keys are kept in")
+    .argument("<mycelium>", "the program mycelium's key runs")
+    .argument(
+        "<tries>",
+        "how many times it asks the metadata, two seconds apart",
+    )
+    .example(ASKED, "what the machine's unit runs before sshd, as root")
+    .exit(
+        Exit::Failed,
+        "it kept nothing, so nobody is let in, or the folder above the keys won't sync",
+    )
+}
 
 /// The metadata's `name`, as ATTRIBUTE prints it.
 fn attribute(program: &str, name: &str) -> Result<Vec<u8>, String> {
@@ -35,14 +68,26 @@ fn attribute(program: &str, name: &str) -> Result<Vec<u8>, String> {
 }
 
 fn main() -> ExitCode {
-    let asked: Vec<String> = std::env::args().skip(1).collect();
-    let [program, into, mycelium, tries] = asked.as_slice() else {
-        eprintln!("node-keys: asked as node-keys ATTRIBUTE INTO MYCELIUM TRIES");
-        return ExitCode::from(64);
+    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+        keeps(&context.args)
+    })
+}
+
+/// The whole run over the words it was asked with, the shared flags taken.
+fn keeps(asked: &[String]) -> Result<(), Failure> {
+    let [program, into, mycelium, tries] = asked else {
+        return Err(Failure::new(
+            Exit::Usage,
+            "it takes the attribute's program, the folder, mycelium and the tries",
+        )
+        .try_this(ASKED));
     };
     let (Ok(tries @ 1..), true) = (tries.parse::<u32>(), quotable(mycelium)) else {
-        eprintln!("node-keys: TRIES is a count, and MYCELIUM a path sshd can quote");
-        return ExitCode::from(64);
+        return Err(Failure::new(
+            Exit::Usage,
+            "the tries are a count, and mycelium a path sshd can quote",
+        )
+        .try_this(ASKED));
     };
     let into = Path::new(into);
     if into.symlink_metadata().is_ok() {
@@ -67,30 +112,34 @@ fn main() -> ExitCode {
     let kept = match said {
         Ok(said) => keys(&said, mycelium),
         Err(why) => {
-            eprintln!("node-keys: nothing is kept, so nobody is let in: {why}");
-            return ExitCode::from(1);
+            return Err(
+                Failure::new(Exit::Failed, "nothing is kept, so nobody is let in").because(why),
+            );
         }
     };
     match keep(into, &kept) {
         Ok(true) => {}
         Ok(false) => return kept_earlier(into, mycelium),
         Err(error) => {
-            eprintln!("node-keys: keeping in {} failed: {error}", into.display());
-            return ExitCode::from(1);
+            return Err(Failure::new(
+                Exit::Failed,
+                format!("keeping in {} failed", into.display()),
+            )
+            .because(error.to_string()));
         }
     }
     for (account, line) in [("mycelium", &kept.mycelium), ("worker", &kept.worker)] {
         let by = if line.is_empty() { "no key" } else { "its key" };
         eprintln!("node-keys: {account} is let in by {by}");
     }
-    ExitCode::SUCCESS
+    Ok(())
 }
 
 /// What a run finding `into` already kept says: it stays as it is, but
 /// for mycelium's line, made to run `mycelium` ([`follow`]). A line that
 /// can't be made so still lets mycelium in, running what it ran, so that
 /// is said and the run ends well.
-fn kept_earlier(into: &Path, mycelium: &str) -> ExitCode {
+fn kept_earlier(into: &Path, mycelium: &str) -> Result<(), Failure> {
     match follow(into, mycelium) {
         Ok(Some(before)) => {
             eprintln!("node-keys: mycelium's line ran {before}, and now runs {mycelium}");
@@ -101,12 +150,15 @@ fn kept_earlier(into: &Path, mycelium: &str) -> ExitCode {
         ),
     }
     if let Err(error) = synced_above(into) {
-        eprintln!(
-            "node-keys: {} was kept earlier, but the folder above isn't synced: {error}",
-            into.display()
-        );
-        return ExitCode::from(1);
+        return Err(Failure::new(
+            Exit::Failed,
+            format!(
+                "{} was kept earlier, but the folder above isn't synced",
+                into.display()
+            ),
+        )
+        .because(error.to_string()));
     }
     eprintln!("node-keys: {} was kept earlier, and stays", into.display());
-    ExitCode::SUCCESS
+    Ok(())
 }
