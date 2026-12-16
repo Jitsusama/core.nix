@@ -2,18 +2,18 @@
 
 The page built by Nix, live in headless Chromium beside a stand-in node, as
 map-reads-live-test.py reads it, on node.json's small realm, through a server that answers
-the acting name and whose node feed takes the acts home.nix names for a machine (NODE_ACTS).
+the acting name and whose node feed takes the acts home.nix names for a machine (NODE_ACTS):
+a pause, a resume and a wake.
 
 Held here: that the map opened under a plain name goes to the acting name once, to the same
-cell, and draws there what he can do to it; that p asks the node to pause the session the
-open cell is, as a steer from him for its address and nothing more, and the foot says it was
-done and where; that x asks nothing at its first press but a second, and stops it at the
-second; that a press with the pointer acts as its key does; that what the node refuses is
-said in the node's own words; and that on a server that lets no page act the map stays
-where it is, draws no act and asks none at a key.
+cell, and draws there what he can do to it, and nothing the feed doesn't name; that p asks
+the node to pause the session the open cell is, as a steer from him for its address and
+nothing more, and the foot says it was done and where; that a press with the pointer acts as
+its key does; that the key of an act the feed doesn't name asks nothing; that what the node
+refuses is said in the node's own words; and that on a server that lets no page act the map
+stays where it is, draws no act and asks none at a key.
 """
 
-import re
 from typing import TYPE_CHECKING
 
 import pytest
@@ -29,8 +29,9 @@ if TYPE_CHECKING:
 # A session of node.json's realm, on kestrel, which asks something of him.
 CELL = "TERN02"
 
-# The acts drawn on a cell that runs, each with its key, as the page reads to him.
-OFFERED = ["Pause p", "Park z", "Stop x", "Close w"]
+# The acts drawn on a cell that runs, each with its key, as the page reads to him: of the
+# four such a cell could take, the one the node's feed names.
+OFFERED = ["Pause p"]
 
 
 def steer(act: str) -> dict[str, object]:
@@ -42,9 +43,9 @@ def steer(act: str) -> dict[str, object]:
 def acting(browser: Browser, acting_served: Served) -> Iterator[Page]:
     """Open the map on its cell under a plain name, and hand it over once it is where it acts."""
     with visiting(browser, home(acting_served, f"#cell={CELL}")) as tab:
-        expect(tab.page.locator("html"), "the map never drew its acts").to_have_class(
-            re.compile(r"\bacting\b")
-        )
+        expect(
+            tab.page.locator("#opened .acts button").first, "the map never drew its acts"
+        ).to_be_visible()
         at_rest(tab.page)
         yield tab.page
 
@@ -68,27 +69,22 @@ def test_a_key_pauses_the_open_cell_and_the_foot_says_where(acting: Page, node: 
     assert node.steers == [steer("pause")]
 
 
-def test_a_stop_asks_nothing_at_its_first_press_and_stops_at_its_second(
-    acting: Page, node: StandIn
-) -> None:
-    acting.keyboard.press("x")
-    expect(foot(acting), "a first press didn't ask for a second").to_contain_text(
-        "Press x again to stop it."
-    )
-    assert node.steers == [], "a stop was asked at its first press"
-    acting.keyboard.press("x")
-    expect(foot(acting), "the foot never said the stop was done").to_contain_text(
-        "Stopped on kestrel."
-    )
-    assert node.steers == [steer("stop")]
-
-
 def test_a_press_with_the_pointer_acts_as_its_key_does(acting: Page, node: StandIn) -> None:
-    acting.locator('#opened button[data-act="park"]').click()
-    expect(foot(acting), "the foot never said the park was done").to_contain_text(
-        "Parked on kestrel."
+    acting.locator('#opened button[data-act="pause"]').click()
+    expect(foot(acting), "the foot never said the pause was done").to_contain_text(
+        "Paused on kestrel."
     )
-    assert [asked["steer"]["act"] for asked in node.steers] == ["park"]  # type: ignore[index]
+    assert node.steers == [steer("pause")]
+
+
+def test_the_key_of_an_act_the_feed_does_not_name_asks_nothing(acting: Page, node: StandIn) -> None:
+    for key in ["x", "x", "w", "w", "z"]:
+        acting.keyboard.press(key)
+    acting.keyboard.press("p")
+    expect(foot(acting), "the foot never said the pause was done").to_contain_text(
+        "Paused on kestrel."
+    )
+    assert node.steers == [steer("pause")], "a key asked an act the feed doesn't name"
 
 
 def test_what_the_node_refuses_is_said_in_its_own_words(acting: Page, node: StandIn) -> None:
@@ -105,7 +101,7 @@ def test_a_map_that_may_not_act_stays_draws_no_act_and_asks_none(
         at_rest(tab.page)
         expect(tab.page.locator("#opened .name"), "the cell never opened").to_be_visible()
         assert tab.page.url == address, "a map told nowhere to act went somewhere"
-        expect(tab.page.locator("#opened .acts"), "an act is drawn it can't ask").to_be_hidden()
+        expect(tab.page.locator("#opened .acts"), "an act is drawn it can't ask").to_have_count(0)
         tab.page.keyboard.press("p")
         tab.page.keyboard.press("x")
         tab.page.keyboard.press("x")

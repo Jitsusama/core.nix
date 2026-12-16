@@ -79,11 +79,27 @@ struct Served {
     _mute: UnixListener,
 }
 
+impl Served {
+    /// The lines the server has kept of the acts asked of it, in the
+    /// order it kept them: each is written before its page is answered.
+    fn kept(&self) -> Vec<String> {
+        let said = std::fs::read_to_string(self.folder.join(SAID)).expect("what the server said");
+        let acts = said.lines().filter(|line| line.starts_with("act: "));
+        acts.map(str::to_owned).collect()
+    }
+}
+
 impl Drop for Served {
     fn drop(&mut self) {
         let ended = self.child.try_wait().ok().flatten();
         let _ = self.child.kill();
         let _ = self.child.wait();
+        if thread::panicking()
+            && let Ok(said) = std::fs::read_to_string(self.folder.join(SAID))
+        {
+            // What the server said goes with the failure it may explain.
+            let _ = write!(std::io::stderr(), "{said}");
+        }
         let _ = std::fs::remove_dir_all(&self.folder);
         if let Some(status) = ended
             && !thread::panicking()
@@ -128,6 +144,10 @@ fn served(name: &str) -> Served {
     }
     panic!("the server never listened, on {TRIES} ports");
 }
+
+/// The file in a server's folder that holds what it said on standard
+/// error, which a case reads the lines it keeps from (`Served::kept`).
+const SAID: &str = "said.txt";
 
 /// One server starting at a time, so no two are given the same free port.
 static STARTING: Mutex<()> = Mutex::new(());
@@ -177,9 +197,11 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
     });
     let file = folder.join("config.json");
     std::fs::write(&file, config.to_string()).expect("the config");
+    let said = std::fs::File::create(folder.join(SAID)).expect("where the server says");
     let child = Command::new(env!("CARGO_BIN_EXE_local-sites"))
         .arg("--config")
         .arg(&file)
+        .stderr(said)
         .spawn()
         .expect("the server starts");
     (child, port)

@@ -5,12 +5,17 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import { allow } from "../acts.ts";
 import { cellsOf } from "../cells.ts";
 import { type Opened, openedOf } from "../opened.ts";
 import { hung } from "../rows.ts";
 import { webOf } from "../web.ts";
 import { reading } from "./reading.ts";
 import { realm } from "./realm.ts";
+
+/** Every act the sites' server takes for a session, as a feed that names them all lets a page ask. */
+const EVERY = ["pause", "resume", "park", "wake", "stop", "close"];
+allow(EVERY);
 
 /** The one cell of a small web, opened, a session but for what `more` says. */
 function lone(more: Record<string, unknown>): Opened {
@@ -95,4 +100,17 @@ it("draws the acts after the ways out, each a press wearing its key and none a l
 it("draws no acts, and no word for them, on a cell offered none", () => {
   const drawn = hung(lone({ standing: "unreachable", machine: "kestrel" }));
   assert.ok(!drawn.includes("acts"), `a cell out of reach is drawn with acts: ${drawn}`);
+});
+
+it("offers a cell only what the server lets the page ask, and nothing until it has said", () => {
+  const running = { standing: "moving", machine: "kestrel" };
+  allow([]);
+  assert.deepEqual(offered(lone(running)), [], "an act is offered that the page may not ask");
+  allow(["pause", "resume", "wake"]);
+  assert.deepEqual(offered(lone(running)), ["Pause p"]);
+  assert.deepEqual(offered(lone({ standing: "paused" })), ["Resume p"]);
+  assert.deepEqual(offered(lone({ standing: "dormant" })), ["Wake z"]);
+  const drawn = hung(lone(running));
+  assert.ok(!drawn.includes('data-act="stop"'), `a stop is drawn that would be refused: ${drawn}`);
+  allow(EVERY);
 });

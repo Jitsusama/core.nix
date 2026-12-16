@@ -8,6 +8,7 @@
 //! a daemon may keep waiting. Before any of it a page's `hello` says what
 //! it may ask: the feed's acts on the acting name, none on a plain name
 //! with where it may, and none with nowhere on a feed that names none.
+//! And after each a line is kept: who asked what, and what came of it.
 
 use std::net::TcpStream;
 use std::time::{Duration, Instant};
@@ -346,6 +347,44 @@ fn what_the_node_refuses_is_told_with_its_why() {
     let mut page = live_page(&served, "acts");
     act(&mut page, 1, "wake", NOBODY_BY);
     assert_eq!(told(&mut page), error(1, "node-refused", NOBODY));
+}
+
+#[test]
+fn each_act_asked_is_kept_in_a_line_saying_who_asked_and_what_came_of_it() {
+    let served = served("kept");
+    let port = served.port;
+    let mut live = live_page(&served, "acts");
+    act(&mut live, 1, "pause", "skiff7");
+    told(&mut live);
+    act(&mut live, 2, "wake", NOBODY_BY);
+    told(&mut live);
+    let mut plain = own_page(&served, "acts");
+    // His words to a session are no part of the line, and a line's end a
+    // page says starts no line of its own.
+    ask(
+        &mut plain,
+        &json!({"id": 3, "ask": "act", "act": "stop\nact: close", "address": "SKIFF7",
+            "text": "his words"}),
+    );
+    told(&mut plain);
+    assert_eq!(
+        served.kept(),
+        [
+            format!(
+                "act: pause for SKIFF7, asked by a page at http://{LIVE}:{port}: \
+                 done on {MACHINE}"
+            ),
+            format!(
+                "act: wake for {NOBODY_BY}, asked by a page at http://{LIVE}:{port}: \
+                 node-refused: {NOBODY}"
+            ),
+            format!(
+                "act: stop act: close for SKIFF7, asked by a page at \
+                 http://localhost:{port}: refused: only a page at http://{LIVE}:{port} may act"
+            ),
+        ],
+        "the server didn't keep a line for each act asked of it"
+    );
 }
 
 #[test]
