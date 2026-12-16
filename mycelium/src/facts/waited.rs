@@ -49,5 +49,6 @@ pub(super) fn heard<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<Box<Waited>>, D::Error> {
     let said = crate::heard::misread::word("waited", said)?;
-    todo!("read {said} as runs that waited")
+    let heard = crate::heard::misread::mapped::<Box<Waited>>("waited", said);
+    Ok(heard.filter(|waited| waited.runs > 0))
 }
