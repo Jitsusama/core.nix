@@ -9,7 +9,7 @@
  * so the case doesn't hang on how long the test's machine has run.
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ import {
 import { sessionFolders } from "../../../lib/core/work/busy-among.ts";
 import { clearDiscoveryCache } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { questIn } from "../../lib/internal/quest/support/discovery-tree.ts";
+import { recordLeft } from "../../support/sessions-kept.ts";
 import { presence } from "../../support/worker-node.ts";
 
 let root: string;
@@ -48,28 +49,15 @@ function ended(
 	daysAgo = 30,
 	quest?: string,
 ): void {
-	const sessions = join(
-		root,
-		"state",
-		"pi",
-		"agentic-harness.pi",
-		"quest-workflow",
-		"sessions",
-	);
-	mkdirSync(sessions, { recursive: true });
 	const then = new Date(Date.now() - daysAgo * DAY_MS).toISOString();
-	writeFileSync(
-		join(sessions, `${sessionId}.json`),
-		JSON.stringify({
-			sessionId,
-			instanceId: "instance",
-			cwd: `/work/${sessionId}`,
-			openedAt: then,
-			closedAt: then,
-			endReason,
-			...(quest === undefined ? {} : { quest }),
-		}),
-	);
+	recordLeft(root, {
+		sessionId,
+		cwd: `/work/${sessionId}`,
+		openedAt: then,
+		closedAt: then,
+		endReason,
+		...(quest === undefined ? {} : { quest }),
+	});
 }
 
 /** Writes a quest's README under the stubbed data folder, at `status`. */

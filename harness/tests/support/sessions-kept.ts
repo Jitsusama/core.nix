@@ -24,11 +24,15 @@ export interface RecordLeft {
 	closedAt?: string;
 	/** How it ended: `died`, `parked` and the rest. */
 	endReason?: string;
+	/** When it opened, as an ISO time; left out, three days ago. */
+	openedAt?: string;
+	/** The quest it was on, by id. */
+	quest?: string;
 }
 
 /**
- * Writes a session's record under `root`, opened three days ago. Its
- * file is dated `written` where given, as one nothing wrote since.
+ * Writes a session's record under `root`. Its file is dated `written`
+ * where given, as one nothing wrote since.
  */
 export function recordLeft(
 	root: string,
