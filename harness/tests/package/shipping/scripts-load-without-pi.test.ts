@@ -48,6 +48,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
+	"scripts/counts-shared.ts": () => import("../../../scripts/counts-shared.ts"),
 	"scripts/declared-called.ts": () =>
 		import("../../../scripts/declared-called.ts"),
 	"scripts/fence-preflight.ts": () =>
