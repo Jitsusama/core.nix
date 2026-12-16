@@ -4514,7 +4514,9 @@ impl<S: Store> End<S> {
     /// node said under its name over a link that holds the worker to
     /// that name ([`Self::said_by_its_node`]); one signed with a name a
     /// session elsewhere answers to, between its presences or not, is
-    /// refused as it comes. One that waited already and is found so since may
+    /// refused as it comes, but an answer of a session that a proved
+    /// worker beside carried here ([`Self::came_after_its_sayer`]).
+    /// One that waited already and is found so since may
     /// wait on, to be refused here once somebody can be told
     /// ([`Named::untold`]).
     fn message_refused(
@@ -4591,7 +4593,7 @@ impl<S: Store> End<S> {
             return None;
         }
         let (its_own, taken) = self.speaks_as(from, presences);
-        if taken {
+        if taken && !self.came_after_its_sayer(id, body, from, presences) {
             let (told, for_name) = self.tell_refused(id, from, presences);
             let how = for_name.map_or_else(String::new, |why| {
                 format!(", each other only once for the name, since {why}")
@@ -4604,7 +4606,7 @@ impl<S: Store> End<S> {
             );
             return Some(Untaken::Dropped(why));
         }
-        if its_own {
+        if its_own || taken {
             return None;
         }
         // Judged last, so a name a session elsewhere holds now is
@@ -7162,6 +7164,7 @@ impl<S: Store> End<S> {
         .await
         .map_err(io::Error::other)?;
         self.parks_ended = ended;
+        self.last_words.arrived_from(&held, &self.other);
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
         // reach holds among them, whatever it is sent.
@@ -7169,7 +7172,7 @@ impl<S: Store> End<S> {
             HashMap::new()
         } else {
             held.iter()
-                .filter_map(|one| Some((one.id.clone(), joined_said(one)?)))
+                .filter_map(|one| Some((one.id.clone(), held_once::joined_said(one)?)))
                 .collect()
         };
         Ok((reading, living, read_first))
@@ -7402,20 +7405,6 @@ fn claimed(body: &Value, joined: Option<&Value>) -> Value {
         fields.insert(mesh::JOINED_AS.to_owned(), joined.clone());
     }
     body
-}
-
-/// What `held`, a holder's record, counts of the terminals joined to
-/// it, as it goes with its session's presence: how many are `joined`
-/// and, while none is, the `unjoined_since` it says. None of a holder
-/// from before the count.
-fn joined_said(held: &hold::Held) -> Option<Value> {
-    let joined = held.joined?;
-    let mut said = serde_json::Map::new();
-    said.insert("joined".to_owned(), joined.into());
-    if let Some(since) = held.unjoined_since.as_ref().filter(|_| joined == 0) {
-        said.insert("unjoined_since".to_owned(), since.clone().into());
-    }
-    Some(Value::Object(said))
 }
 
 fn now() -> i64 {
