@@ -6073,6 +6073,20 @@ ShellRoot {
         expect("an ask beside its session's first that was asked again is weighed from then",
             againWeighed() === againMeant, againWeighed());
         [Sessions.running, Sessions.beside] = besideWas;
+        // A session's move asks each session once what it asks beside its first: For
+        // You's rows of them and its count of them read one list, where each asked every
+        // session itself, so twice at each move of any, 29 of the 99 ms that ten moves
+        // among 170 sessions took in the keys lab (2026-12-16).
+        const movedWas = [Sessions.running, Sessions.parked];
+        Sessions.parked = [];
+        Sessions.running = [{ address: "MOVEA", title: "Move A", presence: {} }];
+        const askedFrom = Sessions.throughAsked.times;
+        Sessions.running = [{ address: "MOVEA", title: "Move A", presence: {} },
+            { address: "MOVEB", title: "Move B", presence: {} }];
+        const askedIn = Sessions.throughAsked.times - askedFrom;
+        [Sessions.running, Sessions.parked] = movedWas;
+        expect("a session's move asks each session once what it asks beside its first",
+            askedIn === 2, `${askedIn} asks of 2 sessions`);
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and

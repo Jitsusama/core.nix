@@ -86,6 +86,9 @@ pub struct Seen {
     pub left: bool,
     /// The machine it runs on now, when it runs anywhere.
     pub runs_on: Option<String>,
+    /// Whether the node of the machine it went to said, when last
+    /// asked, that the hold its arrival started in still runs there.
+    pub arriving: bool,
     /// Each machine it is seen ended on: the record this node keeps of
     /// it ending here and one another machine's node told of it ending
     /// there may both say so, and neither masks the other.
@@ -371,13 +374,11 @@ const FAILED: &str = "failed";
 /// it, its first and last [`WHY_KEPT`] characters where it is longer
 /// than both, which is all a telling of it says once it is escaped
 /// and cut: a node started again has it to say of a failure a stop
-/// left untold ([`untold`]), and a failure kept with none, as one a
-/// node kept before 9 December 2026, is told of by none. Where the
-/// node hands `asked`, who asked the carry as it judged them while
-/// the carry ran, the line keeps that too, as it is handed: a node
-/// started again has it to start the session as
-/// ([`Untold::asked`]), and until 9 December 2026 none was kept, so
-/// such a node brought back the session of its own carry alone.
+/// left untold ([`untold`]), and a failure kept with none is told of
+/// by none. Where the node hands `asked`, who asked the carry as it
+/// judged them while the carry ran, the line keeps that too, as it
+/// is handed: a node started again has it to start the session as
+/// ([`Untold::asked`]).
 #[must_use]
 pub fn failure(
     id: &str,
@@ -557,7 +558,8 @@ pub fn shown(kept: &Kept, since: jiff::Timestamp) -> bool {
 /// kept as failed ([`failed_at`]) stands so wherever else it would
 /// stand ordered, carrying or back by its quest alone: where its
 /// session runs still says it first, since a step may fail after its
-/// session started where it went, and one started again here is back.
+/// session started where it went, and one started again here is back;
+/// and while its arrival's hold still runs it stands carrying.
 #[must_use]
 pub fn standing(kept: &Kept, seen: &Seen) -> State {
     if let Some(why) = &seen.refused {
@@ -571,6 +573,7 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
         // its node kept of the carry that took it: failed, it would be
         // held as away no longer and could be opened here beside it.
         Some(machine) if machine != from => State::Carrying,
+        _ if failed_at(kept).is_some() && seen.arriving => State::Carrying,
         _ if failed_at(kept).is_some() => {
             State::Failed(failed_at(kept).unwrap_or_default().to_owned())
         }
@@ -1848,9 +1851,8 @@ mod tests {
         (record["state"].clone(), record["failed"].clone())
     }
 
-    // The first real carry off a person's machine, 8 December 2026: the
-    // node carried it on, its push failed, and it stood carrying, then
-    // stuck, its session read as on its way for an hour.
+    // A node carried a session on, its push failed, and it stood
+    // carrying, then stuck, its session read as on its way for an hour.
     #[test]
     fn a_carry_its_node_kept_as_failed_stands_failed_unless_its_session_is_seen() {
         let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
@@ -1968,8 +1970,7 @@ mod tests {
 
     // A carry kept as failed stood `failed`, so away no longer, though
     // its session was seen running on a third machine, where a carry
-    // the person made since had started it (council 000005 of 8
-    // December 2026).
+    // the person made since had started it.
     #[test]
     fn a_carry_kept_as_failed_whose_session_runs_on_a_third_machine_is_away_yet() {
         let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
@@ -2029,10 +2030,9 @@ mod tests {
         }
     }
 
-    // A term of the mover's turn-on (10 December 2026): a failed
-    // carry told of, whose session the person's stop then held
-    // closed, was left with nothing owed, so nothing brought the
-    // session back once the stop was let go.
+    // A failed carry told of, whose session the person's stop then
+    // held closed, was left with nothing owed, so nothing brought
+    // the session back once the stop was let go.
     #[test]
     fn a_failed_carry_held_back_once_told_of_is_left_untold_until_told_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");

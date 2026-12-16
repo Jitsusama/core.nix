@@ -304,7 +304,12 @@ The lines are:
    for any other group or for nobody from before the link is never
    that machine's to hear. That catch-up reads each line of the two
    hours from its file, and each it takes again as it is judged and
-   as it goes.
+   as it goes. A first link that ends before that catch-up, its
+   end leaving in order, reads them as it ends and names each it
+   would have taken in the record it keeps for the link after,
+   which judges them as it does every line the last link held
+   back: the machine is linked from its first link, so no link
+   after reads those two hours.
    A `Have` names at most 48 MiB of message ids, over a million as
    the mesh writes them: the newest that fit, by the time each id
    says it was sent, an id counted at the most it could take written

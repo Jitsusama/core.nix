@@ -42,6 +42,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
 | `address.test.ts`          | where an address lands, and what it says                   | `mycelium-site-holds`      |
 | `acts.test.ts`             | the acts a cell is offered by how it stands, and drawn     | `mycelium-site-holds`      |
+| `answers.test.ts`          | the choices a cell that asks is offered, drawn and said    | `mycelium-site-holds`      |
 | `acting.test.ts`           | where a page goes to act, a second press, what is said back, a browser proven once | `mycelium-site-holds`      |
 | `reach.test.ts`            | how the map judges whether it reaches every cell           | `mycelium-site-holds`      |
 | `health.test.ts`           | how a machine stands and why, and a balance's held flags   | `mycelium-site-holds`      |
@@ -63,7 +64,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
 | `lets-go-live-test.py`     | a cell let go, names hidden at a key, the balance drawn    | `mycelium-site-reads-live` |
 | `listens-live-test.py`     | a receptor's words on the page: who listens, said aside    | `mycelium-site-reads-live` |
-| `acts-live-test.py`        | a key pausing the open cell, a stop and a close at a second press, none unproven | `mycelium-site-reads-live` |
+| `acts-live-test.py`        | a key pausing the open cell, a stop, a close and a pick at a second press, none unproven | `mycelium-site-reads-live` |
 | `looks-live-test.py`       | a look that waits: counted, under its cell, gone once seen | `mycelium-site-reads-live` |
 | `out-of-reach-live-test.py` | a cell out of reach: its mark, its words, where it stands | `mycelium-site-reads-live` |
 | `one-network-live-test.py` | the map opened on one network: fitted, dimmed, let go       | `mycelium-site-reads-live` |

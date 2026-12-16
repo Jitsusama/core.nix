@@ -8,6 +8,8 @@
 import QtQuick
 import "Cases.js" as Cases
 import "Ledge.js" as Ledge
+import "MarginCat.js" as MarginCat
+import "MarginCatDrawings.js" as Drawings
 import "MarginCatFollows.js" as Follows
 import "MarginCatHops.js" as Hops
 import "MarginCatLeaps.js" as Leaps
@@ -110,7 +112,7 @@ QtObject {
         expect("down a stack he goes by the nearer end, turned there, and hops back off it",
             [down.side, down.puppy.lifted, legs(down), down.legs[0].runs, down.legs[1].lane,
                 Math.round(down.legs[1].ms)],
-            [-1, 434, ["turns", "backs", "runs"], 192, 224, 1159]);
+            [-1, 434, ["turns", "backs", "runs"], 192, 224, 1212]);
         const far = headed(packed("over", 500, { side: 1 }), "under", 440);
         expect("where the pile's end is the shorter way round he keeps to her side",
             [far.side, legs(far), far.legs[0].runs], [1, ["turns", "backs", "runs"], 216]);
@@ -193,10 +195,22 @@ QtObject {
                 Math.max(...air.map(on => on.x)), air[air.length - 1].x,
                 all.slice(lands).every((on, at, rest) => at === 0 || on.x <= rest[at - 1].x)],
             [true, true, 224, 192, true]);
-        expect("he hops five up, his bag never over the screen's top, and falls as a thing does",
-            [Math.max(...all.map(on => on.up)) - 434, 32 - 32 + 5, air.length,
-                air.filter(on => /Dropping/.test(on.pose)).length > air.length / 2],
-            [5, 5, 70, true]);
+        // The top window's top is one of his squares under the screen's:
+        // he rises only as far as his drawing has rows clear over him.
+        const clear = on => MarginCat.clearOver(Drawings.poses[`puppyPosting${on.pose}`]);
+        expect("he hops ten up, his head never over the screen's top, and falls as a thing does",
+            [Math.max(...all.map(on => on.up)) - 434, air.every(on => on.up - 434 <= clear(on)),
+                air.length, air.filter(on => /Dropping/.test(on.pose)).length > air.length / 2],
+            [10, true, 73, true]);
+        // The rows the rule counts clear over each drawing of a hop are
+        // the drawings' own, the fewer of his pack's and his pack with a
+        // letter; his jump's three share the fewest of theirs.
+        const drawn = { gathers: "Squatting", springs: "Springing", rises: "Leaping",
+            tucks: "Tucked", reaches: "Reaching", drops: "DroppingA", lands: "DroppingB" };
+        const least = part => Math.min(...["Posting", "Bearing"].map(worn =>
+            MarginCat.clearOver(Drawings.poses[`puppy${worn}${drawn[part]}`])));
+        expect("the rows he may rise past a screen's top are read off his drawings, none cut off",
+            Object.keys(drawn).map(part => least(part) - Leaps.CLEAR[part]), [0, 0, 0, 0, 1, 0, 0]);
         const down = all.slice(lands);
         expect("he lands whole on her top's end, five frames of landing, his bag settling",
             [down[0].x, down[0].up, down.slice(0, 5).every(on => on.pose === "Landing"),

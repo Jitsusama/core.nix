@@ -247,12 +247,12 @@ fn own<'a>(quest: Quest, asks: &'a [Ask], by_owner: &BTreeMap<&str, Vec<usize>>)
     at.into_iter().filter_map(|at| asks.get(at)).collect()
 }
 
-/// The soonest date still owed of any ask, after `now`: when a record made
-/// now would show a date that has passed, so it's made again then, though
-/// nothing else has moved.
+/// The soonest date a record made at `now` shows as still owed, of any
+/// ask, `now` itself among them: once it passes, that record shows a date
+/// that has passed, so it's made again then, though nothing else has moved.
 #[must_use]
 pub fn next_due(asks: &[Ask], now: i64) -> Option<i64> {
-    soonest(asks.iter(), now.saturating_add(1))
+    soonest(asks.iter(), now)
 }
 
 /// The soonest date of `asks` not landed and not passed by `now`, which
@@ -647,13 +647,18 @@ mod tests {
         );
         assert_eq!(
             next_due(&asks, soonest),
-            Some(ms("2026-11-22T18:00:00-05:00")),
-            "once it's here, the one after"
+            Some(soonest),
+            "a record made in its own millisecond still shows it"
         );
         assert_eq!(
-            next_due(&asks, ms(LATER)),
+            next_due(&asks, soonest + 1),
+            Some(ms("2026-11-22T18:00:00-05:00")),
+            "once it's passed, the one after"
+        );
+        assert_eq!(
+            next_due(&asks, ms(LATER) + 1),
             None,
-            "none once the last has come, nor a landed one's"
+            "none once the last has passed, nor a landed one's"
         );
     }
 
