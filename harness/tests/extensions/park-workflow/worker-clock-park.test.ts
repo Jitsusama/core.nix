@@ -1,26 +1,29 @@
 /**
  * The idle clock parking a session on a worker machine, through its
- * node, with no switch written: half an hour idle, two minutes where
- * the switch names it, never where the switch or PI_PARK says off, and
- * only where its node is a build that wakes a parked session for a
- * message, its wake is said to begin where its conversation was made
- * and no window is joined to it. On 16 December a session parked on one was woken by a
- * question to its address twice, in 20.2 s and 11.4 s, with what it
- * was told kept. Its person's own Park is room-park.test.ts's.
+ * node, where the machine's switch turns it on: half an hour idle, two
+ * minutes where the switch names it, and only where its node is a
+ * build that wakes a parked session for a message, its wake would come
+ * back as itself and no window is joined to it. On 16 December a
+ * session parked on one was woken by a question to its address twice,
+ * in 20.2 s and 11.4 s, with what it was told kept. Its person's own
+ * Park is room-park.test.ts's.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	OWES_PARK,
 	type Parkable,
-	WAKE_BEGINS_UNTOLD,
 	watch,
 } from "../../../extensions/park-workflow/watch.ts";
+import { WAKE_BEGINS_UNTOLD } from "../../../extensions/park-workflow/worker-clock.ts";
 import {
 	NAMED_PARK_AFTER_MS,
+	OLD_PARK_AFTER_MS,
+	OLD_PI_MS,
 	PARK_AFTER_MS,
 	PARK_ASK,
 	PARKED_EXIT,
@@ -55,11 +58,12 @@ let node: () => Promise<string | undefined>;
 /** Why its node wouldn't wake it for a message, and each ask of that. */
 let unwoken: string | undefined;
 let wakesAsked: number;
-/** What keeps it awake for a window joined to its hold, or nothing. */
+/** What keeps it awake for a window joined to its hold, and each ask. */
 let joined: string | undefined;
+let joinsAsked: number;
 
 beforeEach(() => {
-	folder = mkdtempSync(join(tmpdir(), "worker-clock-park-"));
+	folder = realpathSync(mkdtempSync(join(tmpdir(), "worker-clock-park-")));
 	events = createEventBus();
 	exits = [];
 	said = [];
@@ -68,7 +72,9 @@ beforeEach(() => {
 	unwoken = undefined;
 	wakesAsked = 0;
 	joined = undefined;
+	joinsAsked = 0;
 	writeFileSync(join(folder, "session.jsonl"), "");
+	writeFileSync(parkSwitch(folder), "on\n");
 });
 
 afterEach(() => {
@@ -77,7 +83,7 @@ afterEach(() => {
 
 const session = (): Parkable => ({
 	hasUI: true,
-	cwd: "/src/agentic-harness.pi",
+	cwd: folder,
 	isIdle: () => true,
 	hasPendingMessages: () => false,
 	shutdown: () => {},
@@ -93,15 +99,22 @@ const keepOwn: typeof keepOwnHold = async () => {
 	return node();
 };
 
-/** A session watched with a clock the case moves by hand. */
-const clocked = (env: NodeJS.ProcessEnv = WORKER) => {
+/**
+ * A session watched with a clock the case moves by hand, its pi begun
+ * as the watch is unless the case says how long before.
+ */
+const clocked = (
+	env: NodeJS.ProcessEnv = WORKER,
+	more: { args?: readonly string[]; ranMs?: number } = {},
+) => {
 	const clock = { at: 1_000 };
 	const watched = watch(session(), events, {
 		env,
-		args: [],
+		args: more.args ?? [],
 		switchPath: parkSwitch(folder),
 		folder,
 		startReads: folder,
+		startedAt: clock.at - (more.ranMs ?? 0),
 		now: () => clock.at,
 		exitWith: (code) => exits.push(code),
 		clock: false,
@@ -111,29 +124,28 @@ const clocked = (env: NodeJS.ProcessEnv = WORKER) => {
 			wakesAsked += 1;
 			return unwoken;
 		},
-		joined: () => joined,
+		joined: () => {
+			joinsAsked += 1;
+			return joined;
+		},
 	});
 	return { clock, watched };
 };
 
 describe("a worker machine's session, idle", () => {
 	it.each([
-		{ switched: "no switch written", line: undefined, afterMs: PARK_AFTER_MS },
-		{ switched: "a switch that says on", line: "on", afterMs: PARK_AFTER_MS },
-		{
-			switched: "a switch that names it",
-			line: SESSION,
-			afterMs: NAMED_PARK_AFTER_MS,
-		},
+		{ switched: "says on", line: "on", afterMs: PARK_AFTER_MS },
+		{ switched: "names it", line: SESSION, afterMs: NAMED_PARK_AFTER_MS },
 	])(
-		"is parked by the clock with $switched, once idle that rule's wait",
+		"is parked by the clock where its switch $switched, once idle that rule's wait",
 		async ({ line, afterMs }) => {
-			if (line !== undefined) writeFileSync(parkSwitch(folder), `${line}\n`);
+			writeFileSync(parkSwitch(folder), `${line}\n`);
 			const { clock, watched } = clocked();
 
 			clock.at += afterMs - 1;
 			expect(watched.look(), "short of its wait").toBe("not idle long enough");
 			expect(kept).toBe(0);
+			expect(wakesAsked + joinsAsked, "no program before it is due").toBe(0);
 
 			clock.at += 1;
 			expect(watched.look(), "once it is due").toBeUndefined();
@@ -143,11 +155,28 @@ describe("a worker machine's session, idle", () => {
 		},
 	);
 
+	it("is parked ten minutes idle once its pi is a day old, as a plain pi anywhere", async () => {
+		const { clock, watched } = clocked(WORKER, { ranMs: OLD_PI_MS });
+
+		clock.at += OLD_PARK_AFTER_MS - 1;
+		expect(watched.look()).toBe("not idle long enough");
+
+		clock.at += 1;
+		expect(watched.look()).toBeUndefined();
+		await until("it to exit as parked", () => exits.length > 0);
+	});
+
 	it.each([
-		{ how: "its switch says off", env: WORKER, line: "off\n" },
-		{ how: "PI_PARK says off", env: { ...WORKER, PI_PARK: "off" }, line: "" },
+		{ how: "no switch is written", env: WORKER, line: undefined },
+		{ how: "its switch says off alone", env: WORKER, line: "off\n" },
+		{
+			how: "PI_PARK says off",
+			env: { ...WORKER, PI_PARK: "off" },
+			line: "on\n",
+		},
 	])("is never parked by the clock where $how", ({ env, line }) => {
-		writeFileSync(parkSwitch(folder), line);
+		if (line === undefined) rmSync(parkSwitch(folder));
+		else writeFileSync(parkSwitch(folder), line);
 		const { clock, watched } = clocked(env);
 
 		// A day idle, far past every rule's wait.
@@ -161,15 +190,12 @@ describe("a worker machine's session, idle", () => {
 		unwoken = OLD_NODE;
 		const { clock, watched } = clocked();
 
-		clock.at += PARK_AFTER_MS - 1;
-		watched.look();
-		expect(wakesAsked, "not asked before it is due").toBe(0);
-
-		clock.at += 1;
+		clock.at += PARK_AFTER_MS;
 		expect(watched.look()).toBe(OLD_NODE);
 		clock.at += 60_000;
 		expect(watched.look(), "a minute on").toBe(OLD_NODE);
 		expect(wakesAsked, "its answer kept between looks").toBe(1);
+		expect(joinsAsked, "no join asked of a node that wouldn't wake it").toBe(0);
 		expect(kept).toBe(0);
 
 		// Its node was updated meanwhile, as a worker machine's is in place.
@@ -180,17 +206,20 @@ describe("a worker machine's session, idle", () => {
 		expect(wakesAsked).toBe(2);
 	});
 
-	it("is not parked while a window is joined to its hold, and is once it has left", async () => {
+	it("is not parked while a window is joined to its hold, asked once in five minutes, and is once it has left", async () => {
 		joined = WINDOW_JOINED;
 		const { clock, watched } = clocked();
 		clock.at += PARK_AFTER_MS;
 
 		expect(watched.look()).toBe(WINDOW_JOINED);
+		clock.at += 60_000;
+		expect(watched.look(), "a minute on").toBe(WINDOW_JOINED);
+		expect(joinsAsked, "its answer kept while it holds").toBe(1);
 		expect(kept).toBe(0);
 
 		joined = undefined;
-		clock.at += 60_000;
-		expect(watched.look(), "at its next look").toBeUndefined();
+		clock.at += 4 * 60_000;
+		expect(watched.look(), "five minutes on").toBeUndefined();
 		await until("it to exit as parked", () => exits.length > 0);
 	});
 
@@ -202,19 +231,34 @@ describe("a worker machine's session, idle", () => {
 		clock.at += PARK_AFTER_MS;
 
 		expect(watched.look()).toBe(WAKE_BEGINS_UNTOLD);
-		expect(wakesAsked, "its node's build was not asked").toBe(0);
+		expect(wakesAsked + joinsAsked, "no program was started").toBe(0);
 		expect(kept).toBe(0);
 	});
 
-	it("asks its node's build nothing while something else holds the park", () => {
+	it("is not parked where it was started with a flag its wake would drop", () => {
+		const { clock, watched } = clocked(WORKER, { args: ["-e", "./x.ts"] });
+		clock.at += PARK_AFTER_MS;
+
+		expect(watched.look()).toBe("its wake would drop -e");
+		expect(kept).toBe(0);
+	});
+
+	it("starts no program while something else holds the park, or its log isn't written", () => {
+		let refused = true;
 		events.on(PARK_ASK, (data) => {
-			(data as ParkAsk).refusals.push("peers wait on a hold it sent");
+			if (refused) {
+				(data as ParkAsk).refusals.push("peers wait on a hold it sent");
+			}
 		});
 		const { clock, watched } = clocked();
 		clock.at += PARK_AFTER_MS;
 
 		expect(watched.look()).toBe("peers wait on a hold it sent");
-		expect(wakesAsked).toBe(0);
+
+		refused = false;
+		rmSync(join(folder, "session.jsonl"));
+		expect(watched.look()).toBe("its log isn't written yet");
+		expect(wakesAsked + joinsAsked).toBe(0);
 	});
 
 	it("tells what else it asks that the park is the clock's on a worker machine", async () => {
@@ -228,7 +272,31 @@ describe("a worker machine's session, idle", () => {
 		watched.look();
 		await until("it to exit as parked", () => exits.length > 0);
 
-		expect(asks.at(0)?.clockOnWorker).toBe(true);
+		expect(asks.map((one) => one.clockOnWorker)).toEqual([true, true]);
+	});
+
+	it("is held by a window joined while its node was asked, and parks once it has left", async () => {
+		let answer: (stands: string) => void = () => {};
+		node = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		const { clock, watched } = clocked();
+		clock.at += PARK_AFTER_MS;
+		expect(watched.look()).toBeUndefined();
+		await until("its node to be asked", () => kept > 0);
+
+		joined = WINDOW_JOINED;
+		answer("its hold here is marked parked and named");
+		await until("it to say what holds it", () => said.length > 0);
+
+		expect(said).toEqual([`Not parked yet: ${WINDOW_JOINED}; ${OWES_PARK}.`]);
+		expect(exits).toEqual([]);
+
+		joined = undefined;
+		clock.at += 5 * 60_000;
+		expect(watched.look(), "once the window has left").toBeUndefined();
+		expect(exits).toEqual([PARKED_EXIT]);
 	});
 
 	it("asks its node once where its park is refused, not at every look", async () => {

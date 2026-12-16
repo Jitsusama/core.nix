@@ -46,14 +46,13 @@ import { quietFor, until } from "../../support/until.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /**
- * A room whose launcher keeps a seat's conversation across a start,
- * and begins one made again where it was made, so the clock's own
- * look says what else holds it.
+ * A room whose launcher keeps a seat's conversation across a start.
+ * It says nothing of where a wake begins, and the seat's folder is not
+ * there, either of which holds the idle clock and neither its person.
  */
 const ROOM = {
 	MYCELIUM_WORKER_SOCKET: "/run/mycelium/work-worker.sock",
 	PI_ROOM_KEEPS_SESSIONS: "1",
-	PI_ROOM_BEGINS_WHERE_HELD: "1",
 };
 /** What its node answers stands once the hold is named and marked. */
 const STANDS = "its hold here is marked parked and named";
@@ -127,9 +126,12 @@ const watching = (
 		clock: false,
 		say: (line) => said.push(line),
 		keepOwn,
-		// Its person's Park asks nothing of its node's build.
+		// Its person's Park asks nothing of its node's build or its joins.
 		nodeWakes: () => {
 			throw new Error("its node's build was asked");
+		},
+		joined: () => {
+			throw new Error("its hold's joins were asked");
 		},
 		endOwn: async (env) => {
 			ended.push(env);

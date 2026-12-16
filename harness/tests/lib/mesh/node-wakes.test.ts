@@ -8,11 +8,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-	nodeWakesNot,
-	type Ran,
-	WAKES_SINCE,
-} from "../../../lib/mesh/node-wakes.ts";
+import type { Ran } from "../../../lib/internal/reload/begins-asked.ts";
+import { nodeWakesNot, WAKES_SINCE } from "../../../lib/mesh/node-wakes.ts";
 
 let state: string;
 /** Each program asked, with its words. */
@@ -28,12 +25,19 @@ afterEach(() => {
 	rmSync(state, { recursive: true, force: true });
 });
 
+/** A day after the first build that wakes one, in milliseconds. */
+const NOW = (WAKES_SINCE + 86_400) * 1000;
+
 /** Why this machine's node wouldn't wake one, where the node answers `ran`. */
 const unwoken = (ran: Ran): string | undefined =>
-	nodeWakesNot({ XDG_STATE_HOME: state }, (program, words) => {
-		asked.push([program, ...words]);
-		return ran;
-	});
+	nodeWakesNot(
+		{ XDG_STATE_HOME: state },
+		(program, words) => {
+			asked.push([program, ...words]);
+			return ran;
+		},
+		() => NOW,
+	);
 
 /** The node's answer for a machine's row holding `row`. */
 const row = (machine: object): Ran => ({
@@ -50,7 +54,8 @@ describe("whether a worker machine's node wakes a parked session for a message",
 
 	it.each([
 		{ build: "the first build that does", revision: WAKES_SINCE },
-		{ build: "a later build", revision: WAKES_SINCE + 86_400 },
+		{ build: "a build of today", revision: NOW / 1000 },
+		{ build: "one a clock a day ahead cut", revision: NOW / 1000 + 86_400 },
 	])("is so on $build", ({ revision }) => {
 		expect(unwoken(row({ revision }))).toBeUndefined();
 	});
@@ -63,6 +68,10 @@ describe("whether a worker machine's node wakes a parked session for a message",
 
 	it.each([
 		{ said: "a row with no revision", ran: row({}) },
+		{
+			said: "a revision of 0, which mycelium reads as none",
+			ran: row({ revision: 0 }),
+		},
 		{ said: "a revision that is no number", ran: row({ revision: "new" }) },
 		{
 			said: "a list of machines",
@@ -80,8 +89,19 @@ describe("whether a worker machine's node wakes a parked session for a message",
 		);
 	});
 
-	it("is not so where the node didn't answer in time", () => {
-		expect(unwoken({ status: null, stdout: "" })).toContain("(exit none)");
+	it("is not so where the node says a build of more than a day from now, which mycelium believes nothing of", () => {
+		expect(unwoken(row({ revision: NOW / 1000 + 86_401 }))).toBe(
+			"its node says a build committed more than a day from now, so nothing shows it would wake a parked session for a message",
+		);
+	});
+
+	it.each([
+		{ how: "didn't answer in time", failed: "ETIMEDOUT" },
+		{ how: "is no program here", failed: "ENOENT" },
+	])("is not so where mycelium $how, saying which", ({ failed }) => {
+		expect(unwoken({ status: null, stdout: "", failed })).toBe(
+			`its node didn't say what build it runs (${failed}), so nothing shows it would wake a parked session for a message`,
+		);
 	});
 
 	it("is not so where what the node printed can't be read", () => {

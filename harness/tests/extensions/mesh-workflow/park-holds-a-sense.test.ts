@@ -50,18 +50,13 @@ async function started(branch: unknown[] = []) {
 }
 
 describe("a park asked of a session that holds a sense", () => {
-	it("is refused where the idle clock asks it on a worker machine, naming the sense", async () => {
+	it("is refused where the idle clock asks it on a worker machine, naming the sense, and goes where its person asks", async () => {
 		const emit = await started(SENSING);
 
 		expect(refusals(emit, { clockOnWorker: true })).toEqual([
 			`it holds a sense (${SAID.said}), and nothing yet shows word of one would wake it parked on a worker machine`,
 		]);
-	});
-
-	it("goes where its person asks it, or off a worker machine", async () => {
-		const emit = await started(SENSING);
-
-		expect(refusals(emit)).toEqual([]);
+		expect(refusals(emit), "its person's Park, or off one").toEqual([]);
 	});
 
 	it("goes on a worker machine where it holds none", async () => {
