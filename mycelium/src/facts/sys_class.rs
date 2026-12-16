@@ -115,11 +115,12 @@ fn listed(folder: &Path) -> Option<(Vec<linux::Supply>, bool)> {
 }
 
 /// The power supply whose folder is `folder`, and whether it is
-/// whole: each of its files that is there read. A peripheral's own
-/// battery is whole whatever its files answer: no measure says
-/// anything of one ([`linux::power`]), and a device that sleeps
-/// answers its charge with an error for as long as it does, which
-/// would else keep the machine's own supplies from ever being kept.
+/// whole: its kind said, and each of its files that is there read.
+/// One whose scope says it is a peripheral's own battery is whole
+/// whatever its other files answer: no measure says anything of one
+/// ([`linux::power`]), and a device that sleeps answers its charge
+/// with an error for as long as it does, which would else keep the
+/// machine's own supplies from ever being kept.
 fn supply(folder: &Path) -> (linux::Supply, bool) {
     let read = Cell::new(true);
     // A supply's folder holds the files of its kind alone, mains no
@@ -140,7 +141,11 @@ fn supply(folder: &Path) -> (linux::Supply, bool) {
         online: said("online") == "1",
         capacity: said("capacity").parse().ok(),
     };
-    let whole = read.get() || supply.scope == "Device";
+    // Every supply the kernel lists says its kind, so one that says
+    // none was caught as it came or went: its other files read as
+    // not there, which is no word of what it is.
+    let said_whole = read.get() || supply.scope == "Device";
+    let whole = !supply.kind.is_empty() && said_whole;
     (supply, whole)
 }
 

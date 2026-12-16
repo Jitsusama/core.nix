@@ -2008,8 +2008,11 @@ what it read last to each measure made between, so `power` and
 `accelerators` may be half a minute old and the length of their
 reading. Only a whole listing is kept: one that couldn't be made,
 that had an entry, a card's driver or a file past reading, a
-peripheral's own battery's aside, or that found no accelerator is
-said as it was found and read again at the next measure. Its
+peripheral's own battery's aside, that held a supply saying no
+kind, or that found no accelerator is said as it was found and
+read again at the next measure. A file past reading says nothing
+of its supply, so mains whose `online` can't be read count as not
+plugged in for that one measure. Its
 `booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came
