@@ -238,8 +238,13 @@ review is shown again, once; where the session's clock runs
 behind, a draft changed and shown again just after such a press
 can read as shown before it. A row laid by a harness that says
 the mark, pressed at a launcher from before it, keeps no bidding:
-that launcher can't read the bid and refuses the pick. A line is
-read as
+that launcher can't read the bid and refuses the pick. A press
+that names a showing lets go the draft of that mark in whichever
+session's log holds a showing of it, made before the press or
+after, and what one session's publish left is kept in that
+session's log alone: two sessions that each showed the same
+review of one change could each post it on the one press. A line
+is read as
 typed after a hold by the same two clocks. The later line, the
 showing and what a press's publish left are read from the
 session's own log, which the session's shell can write, as whether
