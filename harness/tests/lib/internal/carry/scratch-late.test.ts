@@ -435,14 +435,14 @@ describe("what a session is told of an archive read late", () => {
 	const told = (scratch: string) =>
 		laidLateSaid(SESSION, "kestrel", scratch, recorded(scratch));
 
-	it("says what was laid, as its record's word, and the row a hand ends for the machine it left", async () => {
+	it("says what was laid, as its record's word, and no row for a hand to end where it left", async () => {
 		const one = await cameOn();
 		one.lands();
 		one.lays();
 
 		expect(told(one.scratch)).toEqual({
 			at: iso(LANDED),
-			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive of that scratch landed after the session started here and was laid at ${iso(LANDED)}: 1 file, 4 bytes. That record is a file a command could have written, so look that what the session kept there is in place before relying on it. Where kestrel was being emptied, the machine that empties it may hold it back still: nothing there reads a late laying yet, so the row of its stayed-needed.tsv that names kestrel, this session and "all of it" or "${ARCHIVE}" is ended by hand, by a row of the same three whose why begins "laid:".`,
+			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive of that scratch landed after the session started here and was laid at ${iso(LANDED)}: 1 file, 4 bytes. That record is a file a command could have written, so look that what the session kept there is in place before relying on it.`,
 		});
 	});
 
