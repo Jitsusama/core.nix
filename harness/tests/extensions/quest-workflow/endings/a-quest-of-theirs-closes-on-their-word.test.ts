@@ -38,7 +38,7 @@ import {
 	waitingFile,
 	waitingFolder,
 } from "../../../../lib/mesh/waiting.ts";
-import { registerDraftProvider } from "../../../support/draft-provider.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";

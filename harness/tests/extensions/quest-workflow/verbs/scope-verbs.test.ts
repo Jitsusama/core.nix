@@ -22,8 +22,8 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
-import { registerDraftProvider } from "../../../support/draft-provider.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { createEnvGuard, fakeCtx, journeyOf, succeeded } from "../_helpers.ts";
 
 let tmpRoot: string;

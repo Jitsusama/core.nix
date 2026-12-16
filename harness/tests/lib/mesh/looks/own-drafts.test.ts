@@ -26,7 +26,7 @@ import {
 	keepStands,
 	ownChanges,
 } from "../../../../lib/mesh/looks/own-landed.ts";
-import { registerDraftProvider } from "../../../support/draft-provider.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 
 /** What a retire says last of the changes it left, as a conclude does. */
 const CLOSE_THE_REST =

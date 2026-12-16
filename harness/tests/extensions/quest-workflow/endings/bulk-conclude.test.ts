@@ -22,8 +22,8 @@ import {
 	keepProposed,
 	ownChangesBeside,
 } from "../../../../lib/mesh/looks/own-changes.ts";
-import { registerDraftProvider } from "../../../support/draft-provider.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
+import { registerDraftProvider } from "../../../support/stub-provider.ts";
 import { journeyOf } from "../_helpers.ts";
 
 let root: string;
