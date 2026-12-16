@@ -51,6 +51,11 @@ may write, since a node refuses a mesh that one may.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
+- `crossed.rs`: what crossed the links of a spread realm while it
+  was held, as each node counts what it sent (`mycelium health`):
+  the bytes a second the person's own line would carry were the
+  workers elsewhere, and how much of what the person's node sent was
+  one worker's words passed on to another.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `workers.rs`: a cell on a worker: its connection on the worker's

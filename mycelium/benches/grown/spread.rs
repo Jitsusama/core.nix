@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::bounds::Measure;
+use crate::crossed::{self, Crossed};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
 
 /// How long the person's node is waited on to hold every cell of the
@@ -104,6 +105,17 @@ impl Spread {
     /// The person's node's process.
     pub fn person(&self) -> u32 {
         self.person.pid()
+    }
+
+    /// How many workers' machines the realm is spread over.
+    pub fn machines(&self) -> usize {
+        self.workers.len()
+    }
+
+    /// What every node says it has sent over its links, read now.
+    pub fn crossed(&self, mycelium: &Path) -> Crossed {
+        let workers: Vec<&Home> = self.workers.iter().map(|(home, _)| home).collect();
+        crossed::read(&self.home, &workers, mycelium)
     }
 
     /// Each worker's socket for its sessions.

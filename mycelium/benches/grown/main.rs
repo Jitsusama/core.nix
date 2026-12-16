@@ -40,6 +40,7 @@
 
 mod bounds;
 mod cells;
+mod crossed;
 mod day;
 mod hearing;
 mod home;
@@ -305,6 +306,7 @@ fn held(
     let others = person
         .others
         .map(|spread| spread.sampled_until(Arc::clone(&done)));
+    let crossing = person.others.map(|spread| spread.crossed(mycelium));
     let hold = Duration::from_secs(asked.hold);
     let played = day::played(realm, day, hold, start, &hearing);
     // What was written last is given a while to be heard before the
@@ -315,6 +317,10 @@ fn held(
         (played, lost)
     });
     done.store(true, Ordering::Relaxed);
+    if let (Some(spread), Some(before)) = (person.others, &crossing) {
+        let after = spread.crossed(mycelium);
+        measures.extend(crossed::measures(before, &after, spread.machines()));
+    }
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
