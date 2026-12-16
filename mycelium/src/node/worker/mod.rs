@@ -610,10 +610,7 @@ impl<S: Store> Present<'_, S> {
     /// for the person wouldn't meet ([`crate::unlike`]): in this
     /// node's own folder, where it says one.
     fn unlike(&self, kind: Kind, holding: &Holding) {
-        if let Ok(keeps) = &*self.shared.keeps {
-            let kept = crate::unlike::kept_in(&keeps.state, &self.shared.realm);
-            crate::unlike::count_in(&kept, kind, holding.first.as_deref());
-        }
+        unlike::counted(self.shared, kind, holding.first.as_deref());
     }
 }
 
@@ -656,6 +653,7 @@ mod socket;
 mod sprout;
 pub(super) mod stands;
 mod unheld;
+mod unlike;
 mod unsaid;
 mod wanted;
 mod went;

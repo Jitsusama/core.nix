@@ -39,6 +39,16 @@ pub enum Kind {
     /// session of the machine would hear as steering it. A session on
     /// a machine made for the person answers there.
     Steer,
+    /// A run of a command on a machine named that is no worker machine
+    /// beside this one: the machine that made it, one its node keeps
+    /// no record of, one a person works at, or itself. A session on a
+    /// machine made for the person runs a command on any machine of
+    /// its realm.
+    RunThere,
+    /// A session started on a machine named that is no worker machine
+    /// beside this one, as [`Self::RunThere`] says. A session on a
+    /// machine made for the person starts one on any machine.
+    SproutThere,
     /// A start of a session on the machine asked, over a link, that is
     /// no gate, lend or arrival it answers a worker. A machine made
     /// for the person has any machine of its realm start one.
@@ -120,13 +130,15 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 28] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
         Self::SayToKind,
         Self::SayToReceptors,
         Self::Steer,
+        Self::RunThere,
+        Self::SproutThere,
         Self::LinkStart,
         Self::LinkSteer,
         Self::LinkUpdate,
@@ -161,6 +173,8 @@ impl Kind {
             Self::SayToKind => "socket:say-to-kind",
             Self::SayToReceptors => "socket:say-to-receptors",
             Self::Steer => "socket:steer",
+            Self::RunThere => "socket:run-there",
+            Self::SproutThere => "socket:sprout-there",
             Self::LinkStart => "link:start",
             Self::LinkSteer => "link:steer",
             Self::LinkUpdate => "link:update",
@@ -194,6 +208,8 @@ impl Kind {
             Self::SayToKind => &["message", "group", "kind"],
             Self::SayToReceptors => &["message", "receptors", "group"],
             Self::Steer => &["message", "steer", "machine", "answer"],
+            Self::RunThere => &["run", "command", "machine", "named"],
+            Self::SproutThere => &["sprout", "session", "machine", "named"],
             Self::LinkStart => &["link", "start", "session", "machine"],
             Self::LinkSteer => &["link", "steer", "session"],
             Self::LinkUpdate => &["link", "update", "machine", "build"],

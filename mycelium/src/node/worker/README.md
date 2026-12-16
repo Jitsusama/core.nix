@@ -37,6 +37,10 @@ What a session does with the hold it runs in:
   more, which the node says closed and names once in its log.
 - `restarts.rs`: the end such a session says, held and not written
   while its hold starts it again, unless it left for a carry.
+- `unlike.rs`: what the socket counts as a difference between a
+  worker's session and one on a machine made for the person, in the
+  file of the node's realm, and which kind a machine named and
+  refused is.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
   nothing said again, told once to whoever leads it.
 - `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
