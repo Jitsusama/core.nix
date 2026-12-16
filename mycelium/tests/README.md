@@ -254,6 +254,11 @@ reader.
   temporary folder of its own where it was given no other; and,
   refused for a folder that is gone or that its node won't read,
   ending by who is told of it
+- `no_folder_named.rs`: a program whose login names neither a
+  runtime folder nor a temporary one, or names each with no
+  letters, going no further: a command that looks for no node and
+  a node that serves no socket, its own socket named or not, each
+  ending refused (77) and told which variable names the folder
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
