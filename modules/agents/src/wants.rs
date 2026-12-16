@@ -2637,8 +2637,8 @@ mod tests {
         let since = "2026-12-12T01:26:11.000Z";
         let began = clock::ms_of(&json!(since)).expect("a time");
         let none: Vec<Value> = Vec::new();
-        let told = |ask: Value, off: bool| {
-            let look = json!({"kind": "approval", "id": format!("approval@{since}"),
+        let told_of = |kind: &str, ask: Value, off: bool| {
+            let look = json!({"kind": kind, "id": format!("{kind}@{since}"),
                 "said": "Look: the chart", "since": since, "ask": ask});
             let mut put_off = PutOff::default();
             if off {
@@ -2649,6 +2649,7 @@ mod tests {
             let _ = held.hold(none.iter(), began - 5_000);
             held.hold(made.iter(), began + 40)
         };
+        let told = |ask: Value, off: bool| told_of("approval", ask, off);
         let seen = json!({"value": "seen", "label": "Seen"});
         let no = json!({"value": "no", "label": "No"});
         let look = vec!["agents: a look of SKIFF reached here 40 ms after it began"];
@@ -2667,6 +2668,12 @@ mod tests {
             "what the journal is told of a look that asks nothing back, and of one \
              offering a choice beside seen, of one taking his words, each as it stands \
              and put off, and of one whose record counts a choice of no value"
+        );
+        assert_eq!(
+            told_of("question", json!({"choices": [seen]}), true),
+            ["agents: a want of SKIFF (question) reached here 40 ms after it began"],
+            "what the journal is told of a question put off that offers seen alone, which \
+             is no look, since a look is raised as an approval"
         );
     }
 
