@@ -9,7 +9,8 @@
  * line of its day (lib/mesh/recall-kept.ts), so whether cells find
  * context kept on a machine other than their own is counted from a
  * record and not judged from messages. It reads the lines and writes
- * nothing.
+ * nothing. A day's measure says the same count of the day before, as
+ * a section (measure.ts).
  *
  * Usage: node scripts/recalls-elsewhere.ts [--day YYYY-MM-DD] [--mesh DIR]
  *
@@ -146,6 +147,51 @@ export function formatRecallsCount(
 		);
 	}
 	return `${lines.join("\n")}\n`;
+}
+
+/** What the count leaves out, said under it in a day's measure. */
+const KNOWN_WRONG =
+	"Known wrong: it counts this machine's recalls alone, so the realm's count is each machine's added. A recall by a harness from before the line was kept leaves none, and a node from before the ask names no machine (`older`).";
+
+/** Whether `error` is a file that isn't there. */
+function isAbsent(error: unknown): boolean {
+	return isRecord(error) && error.code === "ENOENT";
+}
+
+/**
+ * What the recalls kept in `mesh` say of `day`, as the section a day's
+ * measure holds; this machine's mesh and name unless given. A day with
+ * no file is said as that, since a machine where nothing recalled
+ * keeps none, and a file that can't be read is said with why: the
+ * sections before it are made already.
+ */
+export function recallsSection(
+	day: string,
+	mesh: string = stateDir("mesh-workflow"),
+	machine: string = thisMachine(),
+): string {
+	let said: string;
+	try {
+		const file = recallsFile(mesh, Date.parse(`${day}T00:00:00Z`));
+		said = formatRecallsCount(
+			machine,
+			day,
+			recallsCounted(readFileSync(file, "utf8")),
+		);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		said = isAbsent(error)
+			? `No recall was kept on ${machine} on ${day} (UTC).`
+			: `Not counted for ${day}: ${why}`;
+	}
+	return [
+		"## Recalls That Named Another Machine's Record",
+		"",
+		said.trimEnd(),
+		"",
+		KNOWN_WRONG,
+		"",
+	].join("\n");
 }
 
 const USAGE =
