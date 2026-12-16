@@ -57,7 +57,7 @@ fn sessions(store: &Memory) -> Vec<String> {
 // a map, refused as any other map there, under that name as under
 // any other.
 #[tokio::test]
-async fn a_word_put_as_text_under_the_librarys_own_name_is_the_map_it_is() {
+async fn an_asks_word_put_as_text_under_the_librarys_own_name_is_the_map_it_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (store, worker, stop, node) = node(dir.path());
     let asking = tokio::task::spawn_blocking(move || {
