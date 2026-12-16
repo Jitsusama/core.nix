@@ -49,7 +49,8 @@ unless the person asked for that model by name.
 Anti-patterns, so don't reach for the fleet when:
 
 - The work is to be spread. Pieces that differ, each with an
-  outcome of its own, go to cells: `mesh_sprout`, or
+  outcome of its own, go to cells, which a session starts by
+  its own judgement, asking nobody: `mesh_sprout`, or
   `quest spawn` for a quest's subquest. A cell has a quest,
   shows the person where it stands and can be steered; a
   subagent has none of that. Joel, 11 December, of a session

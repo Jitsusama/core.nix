@@ -209,6 +209,43 @@ passed_over "a second of its quest beside it" \
 passed_over "a second of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
 
+# One of its quest that ended is no session a carry would find, on
+# this machine or a second: a helper that ended on another machine
+# would else keep its quest's one session from every carry. So the
+# one that runs is asked, and the ended one is
+# passed over as itself and asked nothing. One that ended and waits
+# parked for its holder to start it again is still there to carry,
+# and keeps the other from a carry as one that runs does.
+# CASE, then the ended session listed beside skiff.
+asked_beside() {
+	fresh
+	listing "$one" "$2"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-ONE carry Q-ONE" "$1"
+	says "moved skiff to osprey" "$1"
+	never_says "passes over skiff" "$1"
+}
+gone='{"state":"ended","presence":{"state":"listening"}}'
+gone_beside=$(session tern kestrel Q-ONE "$gone")
+gone_elsewhere=$(session tern heron Q-ONE "$gone")
+unsaid_elsewhere=$(session tern heron Q-ONE '{"state":"ended","presence":null}')
+case="an ended one of its quest beside it"
+asked_beside "$case" "$gone_beside"
+says "passes over tern: it ended and waits for no start, so a carry would find none of it" \
+	"$case"
+case="an ended one of its quest elsewhere"
+asked_beside "$case" "$gone_elsewhere"
+never_says "tern" "$case"
+asked_beside "an ended one of its quest that says no presence" "$unsaid_elsewhere"
+parked='{"state":"ended","presence":{"state":"parked"}}'
+parked_beside=$(session tern kestrel Q-ONE "$parked")
+parked_elsewhere=$(session tern heron Q-ONE "$parked")
+passed_over "a parked one of its quest beside it" \
+	"its quest has another session on this machine" '{}' Q-ONE "$parked_beside"
+passed_over "a parked one of its quest elsewhere" \
+	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
+
 # One spoken to more than a day ago, one whose every command out is
 # laid again where it arrives and, with --with-waits, one with any
 # command out are asked. So is one whose harness says what it leases:
