@@ -217,10 +217,11 @@ export async function indexSessionLogs(
 		const from = carried && "state" in carried ? carried : undefined;
 		if (from) resumed += 1;
 		else {
-			// By its name alone, as a refusal names one: its folder is
-			// named for the folder its session worked in. A log the
-			// ledger read before is marked: read whole again, every
-			// row it gives is one the ledger already holds.
+			// By its name alone, as a refusal names one: where it lies
+			// in a folder, that is named for the folder its session
+			// worked in. A log the ledger read before is marked: read
+			// whole again, every row it gives is one the ledger
+			// already holds.
 			readWhole.push({
 				log: name,
 				bytes: size,

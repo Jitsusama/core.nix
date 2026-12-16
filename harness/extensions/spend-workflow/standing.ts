@@ -202,9 +202,19 @@ export async function standingOf(
 	}
 }
 
-/** Every session log in pi's store `dir` written to since `since`. */
+/**
+ * Each session log the ledger reads in pi's store `dir` written to
+ * since `since`; none where the store can't be listed.
+ */
 export function logsSince(dir: string, since: number): string[] {
-	return storeLogs(dir).flatMap(({ path }) => {
+	let logs: ReturnType<typeof storeLogs>;
+	try {
+		logs = storeLogs(dir);
+	} catch {
+		// An audit of a machine with no store, or one unread, has no logs.
+		return [];
+	}
+	return logs.flatMap(({ path }) => {
 		try {
 			return statSync(path).mtimeMs >= since ? [path] : [];
 		} catch {

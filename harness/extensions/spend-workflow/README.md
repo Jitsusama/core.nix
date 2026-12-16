@@ -180,11 +180,13 @@ log here is 1.2 GB, past the ceiling on a JavaScript string, so anything
 reading a file in one piece cannot open it at all. The sizes are saved
 after every log, so a pass cut short keeps what it read.
 
-A pass reads every log in pi's store: each one in a folder named for
-the folder its session worked in, and each plain file lying directly in
-the store, where a host given the store as its session folder keeps
-them. The week's audit lists its logs the same way. A log at the store's
-top behind a link is passed by.
+A pass reads the logs in pi's store one folder deep, each in a folder
+named for the folder its session worked in, and each plain file lying
+directly in the store, where a host given the store as its session
+folder keeps them. The week's audit lists its logs the same way. A log
+at the store's top behind a link is passed by, and no folder deeper
+than one is listed. A pass over a store that stands and can't be listed
+fails, saying why; the audit reads such a store as holding no logs.
 
 ### Keeping It Current
 
