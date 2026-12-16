@@ -25,6 +25,13 @@ as if picked or typed here (the mesh workflow's `answer` steer).
 Several questions at once say only their words, so they are
 answered in the window.
 
+A session its host bound with no screen of pi's has no window of
+pi's to answer in. There a single question is said at once, its
+words whole beside its choices, for the window that reads the
+session from its machine's node to draw, and what you pick or
+type there is taken the same way. Several questions at once are
+not said yet, and the agent is told no interface is there.
+
 A question never holds its session for long. Left unanswered
 five minutes, or asked while your screen is locked or you are
 away from it, it parks: it comes off the screen, goes on your

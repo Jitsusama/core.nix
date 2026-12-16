@@ -19,6 +19,12 @@
  * minutes, or asked while the screen is locked or the person is away
  * from it, it parks on their look list and the session carries on
  * (see parking.ts), until the session takes up new work.
+ *
+ * In a session whose host bound it with no screen, one question is
+ * still asked: it is said whole with its want, for the window that
+ * reads the session from its node to draw, and answered by the want's
+ * id (lib/ui/panel/panel-said.ts). Several questions are not said yet,
+ * and answer the error a session with no interface always has.
  */
 
 import { join } from "node:path";
@@ -34,6 +40,7 @@ import {
 	noPersonHere,
 	noPersonSaid,
 } from "../../lib/internal/session/no-person.ts";
+import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import type { WantAsk } from "../../lib/internal/session/wants.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -384,7 +391,10 @@ export default function ask(pi: ExtensionAPI) {
 					details: { questions, answers: [], cancelled: false },
 				};
 			}
-			if (!ctx.hasUI) {
+			// With no interface a question is asked only where a window
+			// that is not pi's draws it, and only the one a prompt says whole.
+			const said = drawsNothing() && params.questions.length === 1;
+			if (!ctx.hasUI && !said) {
 				return errorResult(
 					"Error: UI not available (running in non-interactive mode)",
 				);
