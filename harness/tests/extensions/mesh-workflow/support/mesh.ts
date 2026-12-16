@@ -18,7 +18,6 @@ import {
 	type MeshPaths,
 	meshWorkflow,
 } from "../../../../extensions/mesh-workflow/index.ts";
-import type { HubTiming } from "../../../../extensions/mesh-workflow/tools/above.ts";
 import type { ExecResult } from "../../../../lib/core/exec/exec.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
 import {
@@ -164,8 +163,6 @@ export async function startSession(
 		on: (channel: string, handler: (data: unknown) => void) => void,
 	) => void = () => {},
 	lookAgainMs = 60_000,
-	// How often the hub from use is found again, left to the extension.
-	hubTiming: HubTiming = {},
 ) {
 	// No machine's owners file: a test reads only the one it writes.
 	env.PI_OWNERS_FILE ??= join(fixture.root, "no-owners.txt");
@@ -255,7 +252,6 @@ export async function startSession(
 		settling,
 		waitCheckMs,
 		lookAgainMs,
-		hubTiming,
 	)(pi as never);
 	early(pi.events.emit, pi.events.on);
 	const started = {

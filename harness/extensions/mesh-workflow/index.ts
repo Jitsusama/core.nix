@@ -59,7 +59,12 @@ import {
 } from "../../lib/subagent/events.ts";
 import { dropEmptyMessages } from "../../lib/ui/no-empty-messages.ts";
 import { SETTLING, type Settling } from "./acts.ts";
-import { advisory, MESH_ADVISORY, personsPath } from "./delivery.ts";
+import {
+	advisory,
+	MESH_ADVISORY,
+	markedAbove,
+	personsPath,
+} from "./delivery.ts";
 import { holdSessionLog } from "./held-log.ts";
 import { hearAgainSaid } from "./peer/again.ts";
 import { onBus } from "./peer/bus.ts";
@@ -76,7 +81,6 @@ import { onSessionStart } from "./peer/start.ts";
 import { createState } from "./peer/state.ts";
 import { createSteerer } from "./peer/steerer.ts";
 import { createWaits } from "./peer/waits.ts";
-import { type HubTiming, keptAbove } from "./tools/above.ts";
 
 export {
 	isEphemeral,
@@ -135,7 +139,6 @@ export function meshWorkflow(
 	settling: Settling = SETTLING,
 	waitCheckMs: number = WAIT_CHECK_MS,
 	lookAgainMs: number = LOOK_AGAIN_MS,
-	hubTiming: HubTiming = {},
 ) {
 	return (pi: ExtensionAPI) => {
 		// A conversation its host let go with its folder untrusted stays so
@@ -165,15 +168,7 @@ export function meshWorkflow(
 		declareGuards(GUARDS.meshEndHold, GUARDS.needCellSpend);
 		// A cell a need started is held to its spend bound (peer/need-cell.ts).
 		boundNeedCells(pi);
-		const m = createState(
-			pi,
-			paths,
-			env,
-			settling,
-			waitCheckMs,
-			lookAgainMs,
-			hubTiming,
-		);
+		const m = createState(pi, paths, env, settling, waitCheckMs, lookAgainMs);
 		// What to do with a delivery, said once rather than after each, and
 		// only to a peer: a session off the mesh gets no deliveries (round
 		// 000015 on #2668, C).
@@ -181,7 +176,7 @@ export function meshWorkflow(
 			m.peer === undefined
 				? null
 				: advisory(
-						keptAbove(m.peer.orchestratedBy, m.hub),
+						markedAbove(m.peer),
 						personsPath(m.peer),
 						workerSocket(env) !== undefined,
 					),

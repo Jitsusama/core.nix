@@ -44,9 +44,9 @@ import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isAddress, saidByNode } from "./address.ts";
-import { questChainOf } from "./hub-from-use.ts";
 import type { Message } from "./message.ts";
 import type { Presence } from "./presence.ts";
+import { questChainOf } from "./quest-chain.ts";
 import { unanswered } from "./unanswered.ts";
 
 /** The stretch a mission sets where it states none, in hours. */
@@ -234,8 +234,8 @@ const QUEST_GROUP = "#quest/";
  * its record names as asker. `own` is the
  * session's quest group, as `#quest/a/b`; a peer is kin where the quest
  * group its own work puts it in is that group, opens it or is opened
- * by it, never by a group it only joined to hear (hub-from-use.ts
- * reads a cell's chain the same way). Nobody is kin to a session on no
+ * by it, never by a group it only joined to hear (quest-chain.ts
+ * reads a cell's chain). Nobody is kin to a session on no
  * quest but its asker. `others` holds every peer but the session
  * itself that is there to read a message ({@link thereToRead}).
  */

@@ -35,7 +35,7 @@ const ASKING = "May Joel touch the key at 02:00? His acts: 1; the fewest: 1.";
 const askOf = (message: Message | undefined) =>
 	message === undefined ? undefined : askRead(message);
 
-/** The fixture's quest under an orchestrator's, whose session is there. */
+/** The fixture's quest under a marked one, whose session is there. */
 function orchestrated() {
 	onQuest();
 	writeFileSync(
@@ -76,19 +76,6 @@ describe("a question to the person", () => {
 		]);
 	});
 
-	// With no steward set the word reads as the orchestrator, which
-	// carries what needs the person as it did before stewards.
-	it("carries the record to the orchestrator where no steward is set", async () => {
-		orchestrated();
-		const { tools } = await startSession(noNode());
-
-		await send(tools, "person", "question", ASKING);
-
-		const [message] = kept();
-		expect(message?.to).toEqual(["@5GV2AH"]);
-		expect(askOf(message)).toMatchObject({ kind: "answer", words: ASKING });
-	});
-
 	it("says the record to a room's node on the send itself", async () => {
 		stewarded();
 		const held = await node(agreed());
@@ -108,6 +95,18 @@ describe("a question to the person", () => {
 });
 
 describe("what opens no ask", () => {
+	// Until 16 December the word read as the orchestrator where no
+	// steward was set, and the record rode to the cell marked above.
+	it("is a question to the person where no steward is set, marked above or not", async () => {
+		orchestrated();
+		const { tools } = await startSession(noNode());
+
+		const said = await send(tools, "person", "question", ASKING);
+
+		expect(said).toContain("Not sent: no steward is live for the person");
+		expect(kept()).toEqual([]);
+	});
+
 	// #2891's round, F21: the word alone opened an ask, so one rode on a
 	// message whose carrier to the person had been left out.
 	it("is a question whose steward stopped this peer, sent on to another", async () => {
