@@ -98,11 +98,17 @@ to the bundle's manifest or said in an answer.
 A command that fails, runs past its time, leaves something running
 that holds its output or prints what is no token sends nothing, and
 the read goes on without one: its answer, a manifest or a failure,
-ends on a note that names the host and the program. A rule that
+ends on a note that names the host and the program. Where this
+account's home folder, in which the command is run, can't be had, no
+command is asked and the note says the folder, not the program. A rule that
 can't be taken as written, a key of the section that is not read, or
 a section written beside `sections` sends no token anywhere, so a
 slip sends one nowhere it wasn't meant for: the window is told as a
-session starts, and each read's answer says so while it lasts. A
+session starts, and each read's answer says so while it lasts,
+though it failed before it asked for a token. A config that can't be
+read at all sends none either and each read says so, since one that
+stops being readable while a session runs is told to no window; one
+that isn't there says nothing. A
 token that was given and did not let the read in gets no note, and
 the page read is then most often a sign-in page. While a page is
 sent a token the browser's cache is off for it
