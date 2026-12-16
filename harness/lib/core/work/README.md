@@ -77,3 +77,6 @@ says why each exists and shows the section written out.
   `git.ts` is the general case, a git worktree of a checkout on
   disk, so the broker works before anything else registers; a
   downstream provider that knows a repo is more specific and wins.
+- `set-aside/`: what a sweep counts of the trees set aside whole,
+  the read with no git by which it takes one back, and the folders
+  in the work state folder that the harness never wrote.

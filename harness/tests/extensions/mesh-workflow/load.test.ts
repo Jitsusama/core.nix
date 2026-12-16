@@ -4,6 +4,7 @@
  * send it more.
  */
 
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { GLANCE } from "../../../extensions/mesh-workflow/delivery.ts";
@@ -135,6 +136,37 @@ describe("a session's load", () => {
 				shed: 1,
 			}),
 		);
+	});
+
+	it("glances at a landing's note to its repository's network once its hour has no room", async () => {
+		// Its folder is a checkout of widgets, so it owns the name and hears the network.
+		mkdirSync(join(fixture.root, ".git"));
+		writeFileSync(
+			join(fixture.root, ".git", "config"),
+			'[remote "origin"]\n\turl = https://example.com/acme/widgets.git\n',
+		);
+		const { sent, entries } = await startSession({}, { isIdle: () => false });
+		expect(ownPresence()?.owns).toContain("widgets");
+		await news(MOST_UNASKED_AN_HOUR, sent);
+
+		const landed = fromElsewhere({
+			from: "J6OCG0",
+			to: ["#repo/widgets"],
+			text: "J6OCG0 landed widgets#12, Count the Widgets Twice. https://example.com/acme/widgets/pull/12 Said by the mesh; feedback to J6OCG0.",
+		});
+		const mine = fromElsewhere({
+			from: "LUQ49E",
+			to: ["#repo/widgets"],
+			text: "widgets#13 moved what 7M6JKG is changing",
+		});
+
+		await vi.waitFor(() =>
+			expect(sent.at(-1)?.message.content).toContain(mine.text),
+		);
+		expect(sent).toHaveLength(MOST_UNASKED_AN_HOUR + 1);
+		expect(entries.find((entry) => entry.type === SHED)?.data).toEqual({
+			shed: [landed.id],
+		});
 	});
 
 	it("says in its presence at once that its hour is over a bar", async () => {

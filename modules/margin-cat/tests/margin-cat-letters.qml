@@ -159,15 +159,23 @@ QtObject {
             [Letters.wants(false, here, rows), Letters.wants(true, here, rows),
                 Letters.wants(true, away({}), rows), Letters.wants(true, away({ left: 1 }), rows),
                 Letters.wants(true, away({ stands: false }), rows)],
-            [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1 },
+            [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1,
+                after: false, along: null },
                 { laid: true, count: 4, waited: true, side: -1, gone: false, leaves: null,
-                    enters: -1 },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: null,
-                    enters: -1 },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: 1,
-                    enters: -1 },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: true, leaves: null,
-                    enters: -1 }]);
+                    enters: -1, after: false, along: null }]);
+        expect("he's to go after her at once only as she's off for another window",
+            [here, Object.assign({ off: true }, here), away({}), away({ off: true })]
+                .map(now => Letters.wants(true, now, rows).after), [false, false, false, true]);
+        expect("her way along level tops is wanted only as she's off, never laid beside her",
+            [Object.assign({ along: "sets" }, here), away({ off: true }),
+                away({ off: true, along: "sets" }), away({ off: true, along: "40,8" })]
+                .map(now => Letters.wants(true, now, rows).along), [null, null, "sets", "40,8"]);
         expect("and what lies on either is on what she keeps off",
             [Letters.covers([{ from: 415, to: 473 }], 440, 24),
                 Letters.covers([{ from: 415, to: 473 }], 391, 24),
@@ -201,7 +209,7 @@ QtObject {
             [taking.filter(on => on.stands.lie.length > 1).map(on => on.stands.lie[1]),
                 taking.filter(on => on.stands.held !== null).map(on => on.stands.held),
                 Array.from(new Set(Ledge.posed(taking)))],
-            [[47, 45, 43, 41, 39, 37, 35, 33], [0, -2].map(y => ({ x: 31, y, over: false })),
+            [[47, 45, 43, 41, 39, 37, 35, 33], [0, -2].map(y => ({ x: 31, y, over: true })),
                 ["puppyLoweringA"].concat(Mail.DRAWN.tugs)]);
         // Fewer, bigger gestures (Joel, 2026-12-16: "the puppy needs more
         // attention on the quality of its animations and natural flow of
@@ -299,6 +307,7 @@ QtObject {
         const square = [Mail.DRAWN.fronts, Mail.DRAWN.bearsAbout];
         const moves = [Mail.DRAWN.noses[1], Mail.DRAWN.lowers[1], Mail.DRAWN.tugs[1]];
         const broken = [];
+        const hidden = [];
         let furthest = 0;
         let backed = 0;
         // How long letters have slid with no nose on them, and whether he
@@ -331,6 +340,8 @@ QtObject {
                     && (Math.abs(now.held.x - was.held.x) > (far ? 4 : 2)
                         || Math.abs(now.held.y - was.held.y) > 2))
                     broken.push(`${told}: the letter in his jaws jumps`);
+                if (now.held && !now.held.over)
+                    hidden.push(told);
                 if (was.lie.length === now.lie.length) {
                     const slid = now.lie.map((out, at) => Math.abs(out - was.lie[at]));
                     if (slid.some(by => by > 2))
@@ -355,7 +366,7 @@ QtObject {
                 const jaws = laid === 1 && !now.held ? was.held
                     : laid === -1 && !was.held ? now.held : null;
                 const lain = (laid === 1 ? now : was).lie.slice(-1)[0];
-                if (jaws && !jaws.over && (Math.abs(lain - jaws.x) > 2 || Math.abs(jaws.y) > 2))
+                if (jaws && (Math.abs(lain - jaws.x) > 2 || Math.abs(jaws.y) > 2))
                     broken.push(`${told}: the letter jumps as it changes hands`);
                 was = now;
             }
@@ -366,6 +377,10 @@ QtObject {
             + "and a letter moves only in his jaws, by his nose, under it at his bag, or "
             + "for a third of a second as he moves with one in his jaws",
             broken, []);
+        // Under him its end was hidden behind his chest (Joel, 2026-12-16
+        // 16:33Z: "he holds a letter smaller than the ones that are put down").
+        expect("the letter in his jaws lies over him in every drawing, none of it hidden",
+            hidden, []);
         expect("he never backs more than eight pixels: any further he turns for",
             [furthest, Mail.BACKS], [8, 8]);
         const leaving = Ledge.drawn(Posts.shows(Ledge.plan(Mail.bare(), 1, false).done,
@@ -393,7 +408,7 @@ QtObject {
         expect("he fetches the pile's outermost letter, takes it up, and sits up holding it out",
             [Ledge.beats(waiting), waiting.done.lie, waiting.done.held, waiting.done.offers,
                 waiting.done.puppy],
-            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 65, y: -2, over: false }, true,
+            [["fetches", "lifts", "sits", "offers"], [14, 19], { x: 65, y: -2, over: true }, true,
                 { pose: Mail.DRAWN.sits, x: 76, faces: -1, set: "offering" }]);
         const carried = Ledge.posed(Ledge.drawn(waiting).filter(on => on.beat === "sits"));
         const veer = Mail.DRAWN.veers.letter;
@@ -674,6 +689,12 @@ QtObject {
         expect("a swipe let go back where it began is no move: the row goes on as it lay",
             Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
             { laid: home, drawn: home, here: true });
+        // Her screen says the slide over while she still reads as moving.
+        const back = Letters.slid({ on: true, moved: true },
+            doing({ back: true, moving: true, departing: true }));
+        expect("moved and back before the slide was done, the row that rode home goes on as it lay",
+            [Letters.lays(up, back), Letters.grounded(back), back.departing],
+            [{ laid: home, drawn: home, here: true }, true, false]);
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the

@@ -114,6 +114,35 @@ function recorded(): unknown[] {
 }
 
 describe("a session's flow reading, at rest", () => {
+	it("is said though a word put to a group at large came in since, and held by one put to its own address", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		const heardBy = (to: string) =>
+			flowAtRest(places, bus, {
+				session: SESSION,
+				entries: [
+					...quietFor(26),
+					{
+						type: "custom_message",
+						customType: "mesh",
+						timestamp: new Date(NOON - HOUR / 2).toISOString(),
+						details: {
+							messages: [
+								{ from: "HARBOR", to: [to], intent: "fyi", text: "x" },
+							],
+						},
+					},
+				],
+				waitingOn: false,
+				now: NOON,
+			});
+
+		const held = await heardBy("@ABC123");
+		const told = await heardBy("#repo/harness");
+
+		expect(held, "a word put to its hypha's address is flow").toBeUndefined();
+		expect(told?.said).toContain("for 26 hours");
+	});
+
 	it("is said to a session quiet past a day with nothing holding it", async () => {
 		seedQuest(questState(), "Calm Water", { id: QUEST });
 
@@ -521,6 +550,25 @@ describe("a session's look at its flow", () => {
 
 		expect(session.said).toEqual([]);
 		expect(recorded()).toEqual([]);
+	});
+
+	it("says it at the first look where its pi began by starting itself again, which nobody reopened", async () => {
+		const again = {
+			type: "custom",
+			customType: "reload-restarting",
+			data: { at: new Date(NOON - 60_000).toISOString() },
+		};
+		const session = watched(26, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => [...quietFor(26), again],
+			},
+		});
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
 	});
 
 	it.each<[string, Record<string, unknown>]>([

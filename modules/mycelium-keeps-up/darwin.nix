@@ -153,8 +153,9 @@ in
       '';
       description = ''
         The command told of a check that failed here twice running, of
-        an ask that failed twice or was given up, and of a pass given
-        up because the green was set back behind it, its words and then
+        an ask that failed twice or was given up, of a pass given up
+        because the green was set back behind it, and of a node that
+        `reads` finds not answering after an ask, its words and then
         the line on its standard input: the commit and what became of
         it, which is the failed tests' names, how the ask ended or that
         the green was set back behind it, and for the first two where
@@ -163,6 +164,27 @@ in
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
         by itself doesn't. Empty, each is kept in the record alone.
+      '';
+    };
+    reads = mkOption {
+      type = types.listOf types.str;
+      default = [ ];
+      example = lib.literalExpression ''
+        [ "/run/current-system/sw/bin/mycelium" "--realm" "work" "machines" ]
+      '';
+      description = ''
+        The command that reads whether the node answers, run once an
+        ask went through or one failed having said it was switching,
+        since either started the node again and what is told goes
+        through it: it ends successfully where the node answers. The
+        agent is no session, so name the realm where the command needs
+        one. It is given twenty seconds, killed five seconds on where
+        it doesn't end when told to, and is run again each ten seconds
+        while it ends otherwise, seven times in all; what it found is
+        kept in the record with what it came after, and a node that
+        doesn't answer is told as well. Empty, nothing reads the node after a move. Its
+        first word can't be `--`, which is what parts it from the
+        telling.
       '';
     };
   };
@@ -201,7 +223,10 @@ in
       # An ask waits for nobody at the Mac until the next look is due.
       (toString (cfg.every - 60))
     ]
-    ++ cfg.tells;
+    ++ cfg.tells
+    # Two dashes part the two commands, and stand only where the
+    # second is given.
+    ++ lib.optionals (cfg.reads != [ ]) ([ "--" ] ++ cfg.reads);
     RunAtLoad = true;
     StartInterval = cfg.every;
     # A look is the least of what the Mac does: launchd runs it, and its
@@ -218,6 +243,10 @@ in
     {
       assertion = cfg.every > 60;
       message = "jitsusama.mycelium-keeps-up.every is the seconds between two looks, and an ask waits for nobody at the Mac for a minute less: say more than 60.";
+    }
+    {
+      assertion = !lib.elem "--" cfg.tells;
+      message = "jitsusama.mycelium-keeps-up.tells holds a word `--`, which is what parts the telling from the command that reads the node, so what follows it would be run as that command.";
     }
   ]
   # What update-to-main must be told for an ask of this to move anything:

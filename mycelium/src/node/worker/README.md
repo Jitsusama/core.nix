@@ -36,11 +36,14 @@ What a session does with the hold it runs in:
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
 - `unheld.rs`: the parks a harness marked whose holder runs no
-  more, which the node says closed and names once in its log.
+  more, which the node says closed and names once in its log, those
+  one reading finds in one line.
 - `parks.rs`: which sessions are parked here, read once and kept
-  until a judgement, the markers' watch or the node's own mark says
-  they may have moved, by a node that watches both folders the
-  reading is made of; and the watch of those two folders.
+  until the markers' watch or the node's own mark says they may have
+  moved, or a judgement finds that a folder of holds they were read
+  of stands no more as it was listed, by a node that watches both
+  folders the reading is made of; and the watch of those two
+  folders.
 - `restarts.rs`: the end such a session says, held and not written
   while its hold starts it again, unless it left for a carry.
 - `unlike.rs`: what the socket counts as a difference between a
@@ -59,7 +62,8 @@ What a session reads where it can't open the node's own socket:
 - `cells.rs`: the cells of its own machine.
 - `reads.rs`, `reads/`: the realm, from a hold started looser than
   strict on a room.
-- `hyphae.rs`, `hyphae/`: the quests its node's store holds.
+- `hyphae.rs`, `hyphae/`: the quests its node's store holds, and
+  which of them say a need's words.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
 - `receptor_said.rs`: how a reader stands as a source's receptor,
   written by the node into its own receptors' folder.

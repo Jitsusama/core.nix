@@ -10,15 +10,17 @@
 // from the web alone, apart from the drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
+import { type Act, actsOf } from "./acts.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
+import type { Look } from "./looks.ts";
 import { brief, cut, repoName } from "./names.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
-type RowKind = "document" | "more" | "cell";
+type RowKind = "look" | "document" | "more" | "cell";
 
 /** A row inside an opened cell: what it names, what it says of it, and where it leads. */
 interface Row {
@@ -97,7 +99,12 @@ interface Opened {
   readonly asides: readonly Aside[];
   readonly facts: readonly string[];
   readonly ways: readonly Way[];
+  /** What he can do to it where it is, each by a key: none but for a session in reach. */
+  readonly acts: readonly Act[];
 }
+
+/** What a cell he paused, or a cell paused for him, says before how it stands. */
+const PAUSED = "paused";
 
 /** What a mark the node holds no cell for is called. */
 const ENDED = "A cell that has ended";
@@ -362,6 +369,21 @@ function keptRows(documents: readonly Document[]): Row[] {
     : rows;
 }
 
+/**
+ * A row for each look the cell pointed him at that still waits: its title and
+ * what it says happened, a session's words. It leads nowhere: his launcher
+ * opens a look, never this page.
+ */
+function lookRows(looks: readonly Look[]): Row[] {
+  return looks.map(({ title, says }) => ({
+    kind: "look",
+    what: title,
+    says,
+    quoted: true,
+    href: null,
+  }));
+}
+
 /** Whether what `cell` says asks something of him, or tells of trouble. */
 function toneOf(cell: Cell): Opened["tone"] {
   if (cell.standing === "asks") {
@@ -426,7 +448,8 @@ function standsOf(cell: Cell, at: string): string {
     return cell.out.parked ? `${reach}; ${HAD_PARKED}` : reach;
   }
   const since = sinceOf(cell, at);
-  return cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);
+  const stands = cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);
+  return cell.paused === true ? `${PAUSED}; ${stands}` : stands;
 }
 
 /** The one line of facts a session ends on: its context and its turns. */
@@ -474,6 +497,7 @@ const BARE = {
   purpose: UNSAID,
   asides: [],
   ways: [],
+  acts: [],
 } as const satisfies Partial<Opened>;
 
 /** What the mark at `id` opens to, or nothing where the web holds no such mark. */
@@ -521,10 +545,11 @@ function openedOf(web: Web, id: string): Opened | undefined {
     since: tone === "" ? "" : sinceOf(cell, web.at),
     when: age(cell.usage?.last_turn ?? cell.since, web.at),
     purpose: forage?.purpose ?? "",
-    rows: keptRows(forage?.documents ?? []),
+    rows: [...lookRows(web.looks.get(id) ?? []), ...keptRows(forage?.documents ?? [])],
     asides: [...talkAsides(web, id), ...placeAside(cell)],
     facts: factsOf(cell),
     ways: waysOf(cell),
+    acts: actsOf(cell),
   };
 }
 

@@ -49,6 +49,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "CallHeard.qml" = [ "NoticeLine.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -511,6 +512,10 @@
   "launcher/Spend.qml" = [
     "Fuzzy.js"
     "launcher/SpendNow.js"
+  ];
+  "launcher/StartsLeft.qml" = [
+    "Kept.js"
+    "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];

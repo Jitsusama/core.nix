@@ -35,6 +35,7 @@ import {
 	fenceReadRefusal,
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
+import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
 import type { WantChoice } from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
@@ -386,25 +387,38 @@ function threadOf(look: Look): string | undefined {
 	return look.thread?.trim() || undefined;
 }
 
-/** The look itself as its want says it, so a launcher draws it as one. */
+/**
+ * The look itself as its want says it, so a launcher draws it as one,
+ * with the kind of notice its session said it is where it asks nothing
+ * back: a look with choices, or one that takes the person's words,
+ * needs them by what it is, and a kind beside either would let a
+ * reader file an ask as something to read.
+ */
 function lookSaid(look: Look, carried: Carried | undefined): WantLook {
 	const thread = threadOf(look);
+	const asksNothing =
+		(look.choices?.length ?? 0) === 0 && look.wants?.words !== true;
 	return {
 		kind: look.kind,
 		target: look.target,
 		title: look.title,
 		...(thread === undefined ? {} : { thread }),
 		...carriedParts(carried),
+		...(asksNothing && isSaidNoticeKind(look.noticeKind)
+			? { noticeKind: look.noticeKind }
+			: {}),
 	};
 }
 
 /**
  * What a want's look shows the person, as one string to compare: all
- * it says but its title, so what it opens, its thread and what it
- * carries of its file.
+ * it says but its title and its kind of notice, so what it opens, its
+ * thread and what it carries of its file. The kind says where the
+ * person's list files the look, not what the look shows: one laid
+ * again under another kind is the look they already have.
  */
 function shownOf(said: WantLook): string {
-	return JSON.stringify({ ...said, title: "" });
+	return JSON.stringify({ ...said, title: "", noticeKind: undefined });
 }
 
 /** What is kept of `look` as it stands on the raising `lower` lowers. */
@@ -436,7 +450,8 @@ function keptOf(
  * nothing new to answer (14 December). The raising's count is what
  * holds a pick to the ask the person read, so it is kept only where
  * the look opens the same thing, carries the same of its file and
- * offers the same: its title and its lines alone are new. Any other
+ * offers the same: its title, its lines and its kind of notice alone
+ * are new. Any other
  * look is another ask, and is raised as one. Answers whether it was
  * said so; a raising that no longer stands, and wants from before a
  * look could change in place, say nothing.
@@ -457,7 +472,9 @@ function saidInPlace(
 	let shown = false;
 	const stood = wants.relook?.(was.lower, (said) => {
 		shown = shownOf(said) === shownOf(now);
-		return shown && said.title !== now.title ? now : said;
+		const reads =
+			said.title === now.title && said.noticeKind === now.noticeKind;
+		return shown && !reads ? now : said;
 	});
 	if (stood !== true || !shown) return false;
 	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));

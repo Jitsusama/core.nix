@@ -3612,12 +3612,39 @@ Provider {
         // none, and its words are made for no row then.
         const before = (want?.answeredAt ?? null) === null ? ""
             : forYouSaid(Date.now()).clock(want.answeredAt);
+        const put = askAnswered(session.address);
         wantsNow[session.address] = session;
         return keptAlike(wantsKept, session.address,
             [made, asked, resting, session.title, JSON.stringify(answers),
                 Sessions.wantKnown(session.address), session.presence?.wants?.kind,
-                Sessions.notReached(session), before],
-            () => madeWantRow(made, session, asked, resting, answers, undefined, before));
+                Sessions.notReached(session), before, put],
+            () => madeWantRow(made, session, asked, resting, answers, undefined, before, put));
+    }
+    // Whether the node has put his answer to what the session at `address` asks in its
+    // inbox, the session asking it still, as Super+N's pile reads it (Letters.answeredBy,
+    // by the answers Agents keeps for the session), so the pile, this row and the count
+    // can't part: the ask left the pile at the node's word while For You listed and
+    // counted it until its session stopped asking, one more than the pile for those
+    // seconds (E6N55C, 2026-12-16: "his count is one number everywhere"). A thing asked
+    // beside a session's first is never read so.
+    function askAnswered(address) {
+        const agents = source("agents");
+        const want = agents?.wantOf(address) ?? null;
+        return Letters.answeredBy(agents?.answeredTo?.[String(address).toUpperCase()],
+            want?.answers?.want, TalkAnswers.asksOf(want));
+    }
+    // The sessions whose ask he has answered so, their addresses as one line, which For
+    // You's items read: a line tells its readers only as it changes, where the wants and
+    // the kept answers it's read off are said again as they were at every hearing, and
+    // would have For You banded again for nothing each time.
+    readonly property string answeredAsks: sessions.map(session => String(session.address))
+        .filter(address => askAnswered(address)).join(" ")
+    readonly property var answeredNow: answeredAsks === "" ? [] : answeredAsks.split(" ")
+    // Whether `item` of For You's bands is among what needs him: all but a session's ask
+    // he has answered (askAnswered), whose row stands, saying so, until its session
+    // takes his answer.
+    function needsHim(item) {
+        return item.answered !== true;
     }
     readonly property var wantsKept: keeper()
     // What a session asks him beside its first (besideAsks), as a row of its own: Agents'
@@ -3654,12 +3681,13 @@ Provider {
     // question and for how many seconds it rides its machine's redial. `before`, where
     // given and not "", is when he answered the session's first ask before, the answer
     // lost with the daemon that held it (answerRow).
-    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before) {
+    function madeWantRow(made, madeFrom, asked, resting, answers, beside, before, put) {
         const seconds = beside ? beside.seconds : Sessions.notReached(madeFrom);
         if (seconds > 0)
             return notReachedRow(made, madeFrom, seconds, beside);
         if (answers !== null)
-            return answerRow(made, madeFrom, asked, resting, answers, beside, before ?? "");
+            return answerRow(made, madeFrom, asked, resting, answers, beside, before ?? "",
+                put === true);
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         // The ask this row shows, which Put It Off names (wantRow remakes
@@ -3810,7 +3838,7 @@ Provider {
     // until it serves For You's rows ready, as it does Agents'. `beside`, where given, is
     // a thing asked beside the session's first (madeWantRow's): the row stands under its
     // key, says its line, and puts off and answers that thing alone.
-    function answerRow(made, madeFrom, asked, resting, answers, beside, before) {
+    function answerRow(made, madeFrom, asked, resting, answers, beside, before, put) {
         const key = beside?.key ?? `on:waiting:want:${madeFrom.address}`;
         const address = madeFrom.address;
         const known = beside?.known ?? Sessions.wantKnown(address);
@@ -3896,7 +3924,10 @@ Provider {
             operands: () => provider.wantOperands(made, address, key, known),
             // One listing no choice says it takes his words, never a count of none
             // (0AC8C136, 2026-12-16: "it wants a line of its own for none").
-            side: lost(said.answerLost) || (count === 0 ? said.answerOwn ?? ""
+            // One he has answered, the node having put it, says so and that its session
+            // is yet to take it, in place of how many answers it has (askAnswered).
+            side: put ? said.answeredWaiting ?? ""
+                : lost(said.answerLost) || (count === 0 ? said.answerOwn ?? ""
                 : count === 1 ? said.answerOne ?? ""
                 : filledIn(said.answer ?? "", { count: String(count) })),
             // Its question whole as its body where the want says more than its short line,
@@ -4033,6 +4064,16 @@ Provider {
     // 2026-12-16). The moment is said as For You says every moment, so it
     // is kept by what that reads as, a day turning making it anew; a mark
     // that is no time is said as none (ForYou.js's when).
+    //
+    // One its session holds for its wake, parked or on its way back, says
+    // that in place of unheard, at its side, in its drawer, on its words'
+    // prompt and on the foot his answer leaves: the daemon's record says
+    // `parked` only for such a one (wants/kept.rs), and hands his answer
+    // to the node at once, which wakes the session. Said as unheard, the
+    // row read as one to wait out, and a session parked for hours waits
+    // on him alone (DM2UB0's shape, VV0WMB's ruling, 2026-12-16). Where
+    // the wake can't happen the record says no `parked`, and the row is
+    // as any unheard one.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
         const before = forYouSaid(Date.now()).clock(record.answeredAt);
@@ -4049,12 +4090,16 @@ Provider {
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
         const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
+        const wakes = record.parked === true || record.parked === false;
+        const stands = (record.parked === true ? said.sessionParked
+            : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
         const heard = label => reply => {
             const kept = reply?.kept !== undefined;
             const why = String(reply?.error?.message ?? "");
-            provider.launcher?.say([[kept ? filledIn(said.answerKept ?? "", { label })
+            const keeps = (wakes ? said.answerWakes : said.answerKept) ?? "";
+            provider.launcher?.say([[kept ? filledIn(keeps, { label })
                 : why !== "" ? why : said.answerNotKept ?? "", ""]], !kept);
         };
         // His alone, as an answer to a session that is heard is (Agents.qml's
@@ -4073,7 +4118,7 @@ Provider {
         const inside = () => (answers === null ? [] : answers.choices.map(choice)).concat(
             answers?.own ? [thing(Object.assign(waitingVerb("own"), {
                 key: `verb:on:waiting:own:${key}`,
-                ask: said.ownWordsKept ?? "",
+                ask: (wakes ? said.ownWordsWake : said.ownWordsKept) ?? "",
                 chip: title,
                 refusesWalks: true,
                 given: words => {
@@ -4088,7 +4133,7 @@ Provider {
             glyph: Words.glyph("verb:on:waiting:answer"),
             hue: "muted",
             forYou: { kind: "agent", source: "sessions" },
-            side: lost(said.answerLost) || (said.sessionUnheard ?? ""),
+            side: lost(said.answerLost) || stands,
             note: asked,
             operands: () => [putOffWant(address, key, known)],
             drawer: () => ({
@@ -4102,7 +4147,7 @@ Provider {
                             : one.label
                     })), before === "" ? [] : [fact("answeredBefore",
                         lost(said.answerLostWhole))],
-                    [fact("session", said.sessionUnheard ?? "")])
+                    [fact("session", stands)])
             }),
             returns: null,
             verb: "more",
@@ -4316,6 +4361,9 @@ Provider {
             // each ask below is (ForYouAsks.js's waitedSince).
             thing: { kind: "todo", blocks: 1, since: ForYouAsks.waitedSince(
                 session.presence?.wants?.kind, session.presence?.wants) },
+            // He has answered it and the node has put his answer, so it's counted among
+            // what needs him no more, its row standing until its session takes it.
+            answered: answeredNow.includes(String(session.address)),
             cell: () => session,
             make: () => {
                 const agents = provider.source("agents");
@@ -4738,8 +4786,8 @@ Provider {
     // one standing under its cell is a row among the bands, which the count
     // holds as one too, and never again as critical (Holding.js's joined),
     // so every row in the band is counted, once, and the two never differ.
-    readonly property int toDoCount: forYouBands.now.length + forYouBands.agent.length
-        + criticalShown.length
+    readonly property int toDoCount: forYouBands.now.filter(needsHim).length
+        + forYouBands.agent.filter(needsHim).length + criticalShown.length
     // How many need him now as the margin's tray says it, lit for these
     // alone: those to do, with the sessions to reopen read from the
     // sessions themselves and never from Agents' row. Agents makes that
@@ -4754,8 +4802,8 @@ Provider {
     readonly property int needsNow: {
         const bands = forYouBands;
         const row = ForYouGone.reopenItem();
-        return bands.now.filter(item => item.is !== row).length + bands.agent.length
-            + criticalShown.length
+        return bands.now.filter(item => item.is !== row && needsHim(item)).length
+            + bands.agent.filter(needsHim).length + criticalShown.length
             + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
     }
     Binding {
@@ -4777,7 +4825,8 @@ Provider {
         const asks = item => item.kind === "agent"
             || item.kind === "do" && Number(item.thing?.blocks ?? 0) > 0
             || item.kind === "look" && item.thing?.asks === true;
-        return forYouBands.all.filter(item => item.is !== row && asks(item)).length
+        return forYouBands.all.filter(item => item.is !== row && asks(item) && needsHim(item))
+            .length
             + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
     }
     Binding {
@@ -5070,7 +5119,7 @@ Provider {
         menuHolds.interest = lookRows.concat(tryRows, readRows);
         // What needs him is counted as For You's own row counts it (toDoCount), and
         // led by what home's Now row names, never Agents' own row or Later's.
-        const needing = bands.all.length + criticalShown.length;
+        const needing = bands.all.filter(needsHim).length + criticalShown.length;
         const seen = [kindHolds.look, kindHolds.try, kindHolds.read];
         const rows = [
             menuRow("needs", needing, needing === 0 ? ""
@@ -6039,7 +6088,8 @@ Provider {
     // at it (#7014's review, F2).
     function homeItems(clock = Date.now()) {
         const bands = bandsAt(clock);
-        const toDo = bands.now.length + bands.agent.length + criticalShown.length;
+        const toDo = bands.now.filter(needsHim).length + bands.agent.filter(needsHim).length
+            + criticalShown.length;
         if (toDo === 0) {
             // As For You's own row counts them (toLookAtCount).
             return ForYou.bandsRun({ look: bands.look.length + dueOf(bands, "look"),

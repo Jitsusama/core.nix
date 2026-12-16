@@ -47,8 +47,15 @@ export const LEGACY_BUNDLE_ROOTS: readonly string[] = [
 /** Bundle directories are private to the user who made them. */
 export const DIR_MODE = 0o700;
 
-/** Artifacts are readable only by their owner. */
-export const FILE_MODE = 0o600;
+/**
+ * An artifact's owner writes it and its group may read it. Where it is
+ * made nobody but its owner gets to it, the folder above being theirs
+ * alone; the group's read is for a copy laid elsewhere, which keeps
+ * these bits: one put in a folder shared by group, as a hypha's
+ * attachments are, is then read there, and at 0600 it never was. So
+ * what a page showed is as open as the folder it is copied into.
+ */
+export const FILE_MODE = 0o640;
 
 /** Somewhere to put what a response cannot carry. */
 export interface BundleSink {

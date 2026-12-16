@@ -464,6 +464,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
+        mycelium-tells-unlisted =
+          script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
+            { };
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
             { };
@@ -646,6 +649,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         programs = pkgs.callPackage ../../modules/programs/package.nix { };
         quarantine-at = quarantineList;
         quarantine-holds = quarantineList;
+        quest-backup = pkgs.callPackage ../../modules/quest-backup/package.nix { };
+        quest-backup-notice = script "quest-backup-notice" ../../modules/quest-backup/notice.sh { };
         quests = pkgs.callPackage ../../modules/quests/package.nix { };
         quickshell-hands-over = import ../../modules/quickshell/hands-over.nix { inherit pkgs; };
         reader = pkgs.callPackage ../../modules/reader/package.nix { };

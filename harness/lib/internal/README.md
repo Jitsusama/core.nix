@@ -159,7 +159,9 @@ no caller reads by.
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
   (`approvals.ts`); and whether a session's host bound it with no
-  screen of pi's (`no-screen.ts`), and the panel such a session says
+  screen of pi's (`no-screen.ts`), the variable a session is started
+  with to ask for that (`screen-variable.ts`), and the panel such a
+  session says
   whole with its want, for a window that reads its node to draw
   (`said-panel.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
@@ -186,6 +188,9 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`web/`**: the token a page is lent as the package's config
+  names its host, for a read and for a browser sent there, and what
+  each says of one that went unsent.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
@@ -206,6 +211,10 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`counts-folder.ts`**: the one folder of pi's state the day's
+  counts are written in for a strictly fenced run to read, named
+  once for the measure that writes it and the strict profile that
+  reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.
@@ -226,6 +235,15 @@ no caller reads by.
   afford, kept by a timer of its own: the mesh's routing and what a
   message concerns wait on a classifier no longer than that, and a
   review's changed paths wait on its host's diff no longer than that.
+- **`socket-name.ts`**: the name a Unix socket is bound and reached
+  by, short enough for an address whatever folder it lies in: its
+  path where that fits, else the same file through a link to its
+  folder, kept in the runtime folder's `pi-s` or in a folder
+  `PI_SOCKET_NAMES` names, never in a temp folder a fenced command
+  or another account writes. Where none gives a name the path comes
+  back for node to refuse, and `noSocketName` says why. Every bind
+  and connect to a path goes through it, as
+  `tests/package/code/sockets-go-by-their-name.test.ts` holds.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what

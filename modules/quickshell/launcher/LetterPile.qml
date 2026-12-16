@@ -74,7 +74,9 @@ QtObject {
     // nor is a piece people wait on that says no letter of its own, as
     // the meeting's does while the meeting it tells isn't the one they
     // wait in (modules/google/Starting.qml), so no letter names, times or
-    // joins another meeting than theirs.
+    // joins another meeting than theirs. A session's ask he has answered
+    // is none of it from the moment the node has put his answer, though
+    // its session asks it still until it takes that (answered).
     function things() {
         const from = item => item.kind === "agent" ? "session"
             : item.toDo !== undefined ? "todo" : item.kind;
@@ -87,7 +89,7 @@ QtObject {
             does: item.kind === "do",
             since: item.thing?.since ?? null,
             item
-        }));
+        })).map(thing => Object.assign(thing, { answered: answered(thing) }));
         const wanting = Facts.all.filter(fact => fact.entry.mark !== null
             && fact.entry.mark !== "forYou" && fact.piece?.present && fact.piece.active
             && fact.piece.wants);
@@ -101,6 +103,19 @@ QtObject {
                 fact
             }));
         return Letters.pile(ours.concat(pieces));
+    }
+
+    // Whether he has answered what a session asks (Letters.answeredBy), by
+    // the answers the shell keeps for that session. One the daemon keeps
+    // while its session is unheard is answered through the daemon, which
+    // says of it on its own row.
+    function answered(thing) {
+        if (thing.from !== "session" || (thing.item.unheard ?? null) !== null)
+            return false;
+        const asked = wantOf(thing).want;
+        const address = String(thing.item.cell().address).toUpperCase();
+        return Letters.answeredBy(now.source("agents")?.answeredTo?.[address],
+            asked?.answers?.want, TalkAnswers.asksOf(asked));
     }
 
     // The thing whose letter the place holds: the one opened while it
@@ -468,8 +483,13 @@ QtObject {
     // for the letter that left never goes into the next one's session or
     // joins its call (E6N55C, 2026-12-16, from Joel's "it is quite
     // dangerous", 2026-11-04, as Launcher.qml's unchosen quotes it whole).
-    // It holds after his own answer too, since when its session takes it
-    // is no moment he chose.
+    // It holds after his own answer too, since when the node says that's
+    // in its session's inbox is no moment he chose. Where the last left
+    // because he answered it, For You lists its ask until its session
+    // takes that, so the foot keeps what he did, as its answer said it,
+    // and says nothing more needs him only where that's so (E6N55C,
+    // 2026-12-16: "Two statements on one glass that deny each other is
+    // worse than either wrong alone").
     function followed() {
         const steps = now.launcher?.held ?? [];
         if (!up || on === "" || standing.includes(on)
@@ -477,7 +497,9 @@ QtObject {
             return;
         open();
         now.launcher.unchosen();
-        if (on === "")
+        const listed = now.forYouBands.all.some(item => item.kind === "agent"
+            && answered({ from: "session", item }));
+        if (on === "" && !listed)
             now.launcher.say([[said.none ?? "", ""]], true);
     }
 }

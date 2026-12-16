@@ -63,6 +63,10 @@ use crate::clock;
 /// started again still holds each one standing.
 pub const FILE: &str = "wants-kept.json";
 
+/// The key an entry of the file bears where its ask was held through
+/// a park of its session, and no entry else.
+const PARKED: &str = "heldThroughPark";
+
 /// How long an ask whose session was unheard still stands once that
 /// session is heard again without it: a session started again says its
 /// presence before it raises again what it was asking, and the shell
@@ -179,8 +183,9 @@ struct Stood {
 /// one; held now, a presence naming it as held for its session's wake
 /// as last weighed, that session `parked` or on its way back; or held
 /// before, so it rang before its park and rings no more for being
-/// said again. Not written to the file, so one said again after the
-/// daemon started anew rings once.
+/// said again. The file says of an ask only that it was held
+/// (`PARKED`), so a daemon started anew reads it as held before and
+/// rings no second time for it either.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Park {
     #[default]
@@ -243,6 +248,16 @@ fn first_asked(record: &Value) -> Option<&str> {
     record["firstSince"]
         .as_str()
         .or_else(|| record["since"].as_str())
+}
+
+/// Takes from a record kept that a line of his reached its session
+/// (`writtenTo`): the mark is the session's to say while it runs his
+/// words, and one parked or unheard runs none, so kept it held the
+/// ask out of his pile for as long as the park.
+fn unwritten(record: &mut Value) {
+    if let Some(said) = record.as_object_mut() {
+        let _ = said.remove("writtenTo");
+    }
 }
 
 /// The id a record's want is known to its session by, its kind and
@@ -442,14 +457,18 @@ impl Kept {
                 // an answer still owed, which a daemon started again
                 // reads as lost, and of one lost before.
                 let owed = one.answer.as_ref().filter(|_| one.owed());
-                json!({
+                let mut entry = json!({
                     "address": one.address,
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
                     "answeredAt": owed.and_then(|answer| answer["at"].as_i64()),
                     "lostAt": one.lost_at,
-                })
+                });
+                if one.park != Park::Never {
+                    entry[PARKED] = json!(true);
+                }
+                entry
             })
             .collect();
         let writing = path.with_extension("json.new");
@@ -815,7 +834,9 @@ impl Kept {
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
                     beside["rings"] = json!(false);
+                    unwritten(beside);
                 }
+                unwritten(&mut record);
                 all.push(record);
             }
         }
@@ -1154,7 +1175,11 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
         out: Out::No,
         words: 0,
-        park: Park::Never,
+        park: if said[PARKED] == true {
+            Park::Past
+        } else {
+            Park::Never
+        },
         woke_at: None,
     };
     Some((stood, held.is_some()))
@@ -1345,6 +1370,44 @@ mod tests {
             ],
             "an ask kept of an unheard session, first asked before another was made, \
              isn't served ahead of it saying when it was first asked"
+        );
+    }
+
+    /// An ask kept of an unheard session says no line of his came. The
+    /// mark is its session's to say while it runs his words, and a
+    /// session parked or gone runs none: served from what was kept, the
+    /// ask stood as written to, out of his pile, for as long as the
+    /// park.
+    #[test]
+    fn an_ask_kept_says_no_line_of_his_came() {
+        let mut kept = Kept::default();
+        let came = json!("2026-12-15T12:00:30.000Z");
+        let mut written = asks("SKIFF", AT, "aa");
+        written["writtenTo"] = came.clone();
+        written["also"] = json!([{"wants": "question", "since": AT, "writtenTo": came}]);
+        let marks = |served: &[Value]| -> Vec<(Value, Value, Value)> {
+            served
+                .iter()
+                .map(|one| {
+                    (
+                        one["unheard"].clone(),
+                        one["writtenTo"].clone(),
+                        one["also"][0]["writtenTo"].clone(),
+                    )
+                })
+                .collect()
+        };
+        let heard = served(&mut kept, &[written], Heard::Unheard, NOON);
+        assert_eq!(
+            marks(&heard),
+            [(Value::Null, came.clone(), came)],
+            "an ask its session says he wrote to isn't served saying so while it is heard"
+        );
+        let stood = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+        assert_eq!(
+            marks(&stood),
+            [(json!(true), Value::Null, Value::Null)],
+            "an ask kept of an unheard session still says a line of his came"
         );
     }
 

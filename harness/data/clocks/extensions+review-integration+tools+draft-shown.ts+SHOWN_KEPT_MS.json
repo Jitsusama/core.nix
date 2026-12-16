@@ -1,0 +1,7 @@
+{
+	"name": "SHOWN_KEPT_MS",
+	"where": "extensions/review-integration/tools/draft-shown.ts",
+	"number": 30,
+	"unit": "d",
+	"why": "How long the document of a review shown to the person on a row is kept: as long as a bidding stands at their node, past which no press on that row lets the review go, so nothing still reads it."
+}
