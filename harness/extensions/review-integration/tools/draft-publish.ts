@@ -53,6 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { shownOnRow, spentBy } from "./draft-shown.ts";
 import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
@@ -90,9 +91,13 @@ export async function planOrPublish(
 	}
 	const posting = await postingFor(bound, ctx, { draft: draft.state });
 	if (!posting.may) {
-		return posts
-			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
-			: refuse(posting.why);
+		if (!posts) return refuse(posting.why);
+		// What waits on their say is shown to them, on a row they press.
+		const shown =
+			posting.row === undefined
+				? undefined
+				: await shownOnRow(pi, posting.row, label, draft, ctx, signal);
+		return postRefused(GUARDS.reviewPublish.name, label, shown ?? posting.why);
 	}
 	// What lands is written down for the person, whatever let it go.
 	// The approval is read now, since what lands leaves the draft.
@@ -111,6 +116,8 @@ export async function planOrPublish(
 		};
 		keepPosted(ctx.sessionManager.getSessionId(), post);
 		sayPosted(pi, ctx.sessionManager.getEntries(), post);
+		// A press is spent by what it let go, whatever of it landed.
+		spentBy(pi, post, draft);
 		// An approval past the list is said where the person reads it.
 		sayApproved(pi, approved, outcomes);
 	};
@@ -379,10 +386,14 @@ export async function publishStack(
 		// gated or sent: a stack's changes can be by different authors.
 		const posting = await postingFor(at, ctx, { draft: one.state });
 		if (!posting.may) {
+			const shown =
+				posting.row === undefined
+					? undefined
+					: await shownOnRow(pi, posting.row, change.label, one, ctx, signal);
 			return postRefused(
 				GUARDS.reviewPublish.name,
 				change.label,
-				`${node.ref}: ${posting.why} Publish the stack's other changes one at a time.`,
+				`${node.ref}: ${shown ?? posting.why} Publish the stack's other changes one at a time.`,
 			);
 		}
 		on.set(node.ref, postedFacts(posting));
@@ -499,6 +510,7 @@ async function sendAcross(
 				};
 				keepPosted(ctx.sessionManager.getSessionId(), post);
 				sayPosted(pi, ctx.sessionManager.getEntries(), post);
+				if (sent?.draft) spentBy(pi, post, sent.draft);
 				said = sayApproved(
 					pi,
 					approved.get(one.ref),

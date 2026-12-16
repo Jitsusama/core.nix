@@ -74,6 +74,7 @@ import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
+import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
 /** Said on the bus when a want starts, changes or ends. */
@@ -157,13 +158,6 @@ export function firstSinceOf(
 	return Number.isFinite(at) && at < Date.parse(since)
 		? new Date(at).toISOString()
 		: undefined;
-}
-
-/** One answer an ask offers. */
-export interface WantChoice {
-	readonly value: string;
-	readonly label: string;
-	readonly description?: string;
 }
 
 /**
@@ -353,20 +347,9 @@ export function askFrom(value: unknown): WantAsk | undefined {
 	if (!Array.isArray(choices)) return undefined;
 	const read: WantChoice[] = [];
 	for (const one of choices) {
-		if (typeof one !== "object" || one === null) return undefined;
-		const {
-			value: chosen,
-			label,
-			description,
-		} = one as Record<string, unknown>;
-		if (typeof chosen !== "string" || typeof label !== "string") {
-			return undefined;
-		}
-		read.push({
-			value: chosen,
-			label,
-			...(typeof description === "string" ? { description } : {}),
-		});
+		const choice = choiceFrom(one);
+		if (!choice) return undefined;
+		read.push(choice);
 	}
 	return {
 		choices: read,
@@ -707,13 +690,7 @@ function sameSaid(one: Said | undefined, other: Said | undefined): boolean {
  */
 function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 	return {
-		choices: ask.choices.map((one) => ({
-			value: one.value,
-			label: one.label,
-			...(one.description === undefined
-				? {}
-				: { description: one.description }),
-		})),
+		choices: ask.choices.map(choiceSaid),
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),
 		...lookPart(unscrubbed(ask.look)),
