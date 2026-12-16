@@ -21,6 +21,7 @@ no framework, and nothing found by scanning the file tree.
 | `treefmt.nix`       | what `nix fmt` runs                                       |
 | `docs/`             | architecture, conventions, guides and decision records    |
 | `.agents/skills/`   | how to do this repository's recurring jobs, step by step  |
+| `.pi/merge-gate.json` | the gate the harness runs before it merges a change here |
 
 A file's name says its module system: `home.nix` (home-manager), `darwin.nix`
 (nix-darwin), `nixos.nix` (NixOS) or `system.nix` (both NixOS and

@@ -18,11 +18,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { chmod } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
-import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { tellHeldThrough } from "../../../../lib/guardian/wanted.ts";
+import type { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	forgetNoPerson,
@@ -38,11 +35,9 @@ import {
 	waitingFile,
 	waitingFolder,
 } from "../../../../lib/mesh/waiting.ts";
-import { fakePi } from "../../../support/fake-pi.ts";
-import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
+import { aHomeEachCase } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
-
-type Asked = Parameters<typeof handle>[3];
+import { theirSession } from "../support/their-session.ts";
 
 /** What a verb answered, as a refusal says it: nothing where it went. */
 const refusal = (result: Awaited<ReturnType<typeof handle>>) =>
@@ -82,24 +77,7 @@ const HALF_A_DAY_MS = 12 * 60 * 60 * 1000;
  * or not, and what the session is told of a pick.
  */
 const quest = async (lines: string[] = ["make it so"], shown = true) => {
-	const sessionManager = SessionManager.inMemory(root);
-	for (const content of lines) {
-		sessionManager.appendMessage({
-			role: "user",
-			content,
-			timestamp: Date.now(),
-		});
-	}
-	const ctx = {
-		cwd: root,
-		hasUI: false,
-		sessionManager,
-	} as unknown as Parameters<typeof handle>[2];
-	const state = createQuestState({ questsRoot: join(root, "quests") });
-	const { row, picks } = rowsHeard(shown);
-	const heard: string[] = [];
-	tellHeldThrough(ctx, (text) => heard.push(text));
-	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
+	const { state, act, row, picks, heard } = theirSession(root, lines, shown);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const readme = () =>
 		readFileSync(join(state.questDir ?? "", "README.md"), "utf8");

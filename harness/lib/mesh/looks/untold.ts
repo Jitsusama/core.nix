@@ -20,7 +20,10 @@
  *
  * - A landing of it is kept on this machine, or its merge commit ends
  *   on the trailer `review_offer merge` writes: somebody said it,
- *   here or on another machine, and nothing more is said.
+ *   here or on another machine, and nothing more is said. A session
+ *   that hears the mesh's note of its landing, said on any machine,
+ *   keeps the same judgement before the net reads the change
+ *   (extensions/mesh-workflow/peer/landing-heard.ts).
  * - A session that still runs keeps a note of queueing it: that
  *   session says it, with its own line, so it is left for a later
  *   pass.
@@ -42,6 +45,10 @@
  * (lib/internal/session/merge-faults.ts). It is marked beside the
  * change as its command ends clean and said untold `byFault`, so a
  * tool that fails often shows as the tool's to mend.
+ *
+ * A quest with no session left has nobody to read its changes or to
+ * say them, so the machine does both in code (left-quests.ts) and
+ * judges each by the same cases; a judgement it kept says so.
  */
 
 import { existsSync, writeFileSync } from "node:fs";
@@ -106,13 +113,25 @@ function judgedAlready(file: string): boolean {
  * Keep how the change `file` keeps was left, at `now`: true where
  * this call wrote it, and false where another session's did first or
  * it couldn't be written, so only one says the landing and a
- * judgement that can't be kept says none.
+ * judgement that can't be kept says none. `left` says the quest had
+ * no session left and the machine judged it, so the merges found
+ * past their day by that slower read can be counted apart.
  */
-export function keepJudged(file: string, how: Judged, now: number): boolean {
+export function keepJudged(
+	file: string,
+	how: Judged,
+	now: number,
+	left = false,
+): boolean {
 	try {
 		writeFileSync(
 			judgedFile(file),
-			`${JSON.stringify({ v: JUDGED_VERSION, how, at: now })}\n`,
+			`${JSON.stringify({
+				v: JUDGED_VERSION,
+				how,
+				at: now,
+				...(left ? { left: true } : {}),
+			})}\n`,
 			{ flag: "wx" },
 		);
 	} catch {
@@ -168,18 +187,27 @@ function mergedAt(change: Landed): number {
 }
 
 /**
+ * Whether `change` is on trunk, found there by a read that asked
+ * what it merged as, and not judged yet, however lately it merged.
+ */
+export function awaitsJudging(change: OwnChange): change is Landed {
+	return (
+		change.stands?.state === "merged" &&
+		change.stands.onTrunk === true &&
+		change.stands.mergeRead === true &&
+		!judgedAlready(change.file)
+	);
+}
+
+/**
  * The changes among `changes` the net has yet to judge at `now`: each
- * on trunk, found there by a read that asked what it merged as,
- * merged ten minutes ago or more, and not judged before.
+ * awaiting it ({@link awaitsJudging}) and merged ten minutes ago or
+ * more.
  */
 export function toJudge(changes: readonly OwnChange[], now: number): Landed[] {
 	return changes.filter(
 		(change): change is Landed =>
-			change.stands?.state === "merged" &&
-			change.stands.onTrunk === true &&
-			change.stands.mergeRead === true &&
-			now - mergedAt(change as Landed) >= UNTOLD_WAIT_MS &&
-			!judgedAlready(change.file),
+			awaitsJudging(change) && now - mergedAt(change) >= UNTOLD_WAIT_MS,
 	);
 }
 

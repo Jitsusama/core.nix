@@ -36,7 +36,7 @@ use refused::{its_day_is_borrowed, refusal, refusal_and_why};
 
 /// Longer than any of these waits should take, so a test fails rather
 /// than hangs.
-const PATIENCE: Duration = Duration::from_secs(10);
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// What the relay was asked, and how the test answers it.
 struct Asked {

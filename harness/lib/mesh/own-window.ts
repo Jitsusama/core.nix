@@ -7,7 +7,7 @@
  * it: his words waited behind an agent's, in the one place he was
  * working. A session he opened and types in is his; an agent that
  * wants an answer from it is asking him, and the path for that is the
- * person's steward or the quest's orchestrator.
+ * person's steward.
  *
  * So such a session takes what an agent puts to it as a paused one
  * does: whole, in its log, starting no turn and owing no answer until

@@ -25,7 +25,9 @@ The tests of what a machine says of itself past those in
   ahead of the clock, or none, say nothing. A count made a moment
   late is still of the ten minutes, a share of a core is never
   rounded up, and counts made before a clock was set back move no
-  rate. A record keeps a word heard in that shape, passes over
+  rate. The bar it says is raised by each session busy at once, and
+  no further than ruled. What its links received is unsaid across a
+  count of the hour that lacks it. A record keeps a word heard in that shape, passes over
   a key it doesn't know, and reads any other as none said, which
   costs the record only itself.
 - `says_what_it_was_built_from.rs`: what a machine says its system

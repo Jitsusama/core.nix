@@ -52,15 +52,21 @@ pub struct Walks {
     swept: Option<SystemTime>,
     /// What the walk under way couldn't go into.
     missed: Missed,
-    /// The folders the journal has heard can't be listed, each for as
-    /// long as it stands so.
+    /// The folders the journal has heard can't be listed and the logs
+    /// it has heard can't be read, each for as long as it stands so, or
+    /// until the next sweep: said once for a daemon's life, one that
+    /// stood for weeks was in no journal still kept.
     said: HashSet<PathBuf>,
 }
 
 /// How a read that couldn't list this machine's own sessions begins
-/// what it says, for the command line to tell it from the history's
-/// own trouble.
-pub const OWN_SESSIONS: &str = "this machine's own sessions";
+/// what it says.
+const OWN_SESSIONS: &str = "this machine's own sessions";
+
+/// The most lines one walk says of what it couldn't list or read, the
+/// rest counted in one more: a run's folder of a thousand dead links
+/// said each would bury the journal.
+const SAID_AT_ONCE: usize = 20;
 
 /// A folder's name as the journal is told it, a line's end or any
 /// other character that isn't shown written out, so that a name can't
@@ -69,8 +75,8 @@ fn named(dir: &Path) -> String {
     dir.to_string_lossy().escape_debug().to_string()
 }
 
-/// A folder a walk couldn't list, or an entry of one it couldn't read,
-/// with why.
+/// A folder a walk couldn't list, an entry of one it couldn't read, or
+/// a log a read failed on, with why.
 type Miss = (PathBuf, String);
 
 /// What a walk couldn't go into, so the read that follows it is not
@@ -80,6 +86,8 @@ struct Missed {
     /// The folders that couldn't be listed, entries of one that couldn't
     /// be read among them.
     folders: Vec<Miss>,
+    /// The logs the read after the walk failed on.
+    logs: Vec<Miss>,
     /// This machine's own sessions and why they couldn't be listed,
     /// where they couldn't.
     own: Option<Miss>,
@@ -156,6 +164,7 @@ impl Walks {
                 );
             }
             self.settled.clear();
+            self.said.clear();
             self.swept = Some(now);
         }
         self.settled
@@ -168,17 +177,26 @@ impl Walks {
         u64::try_from(self.missed.folders.len()).unwrap_or(u64::MAX)
     }
 
-    /// A line for each folder the last walk couldn't list that the
-    /// journal hasn't heard of since it last listed, this machine's own
-    /// sessions among them: one that never lists is walked at every
-    /// pass, and said at each it would fill the journal with one line.
+    /// A line for each folder the last walk couldn't list, and each log
+    /// the read after it failed on, that the journal hasn't heard of
+    /// since it last listed or read, this machine's own sessions among
+    /// them: one that never lists is walked at every pass, and said at
+    /// each it would fill the journal with one line. No more than
+    /// [`SAID_AT_ONCE`] are said of one walk, the rest counted.
     pub fn unsaid(&mut self) -> Vec<String> {
         let mut standing = HashSet::new();
         let mut lines = Vec::new();
-        for (dir, why) in &self.missed.folders {
-            if standing.insert(dir.clone()) && !self.said.contains(dir) {
-                lines.push(format!("listing {}: {why}", named(dir)));
+        let folders = self.missed.folders.iter().map(|miss| ("listing", miss));
+        let logs = self.missed.logs.iter().map(|miss| ("reading", miss));
+        for (doing, (at, why)) in folders.chain(logs) {
+            if standing.insert(at.clone()) && !self.said.contains(at) {
+                lines.push(format!("{doing} {}: {why}", named(at)));
             }
+        }
+        if let Some(more) = lines.len().checked_sub(SAID_AT_ONCE + 1) {
+            lines.truncate(SAID_AT_ONCE);
+            let more = more + 1;
+            lines.push(format!("and {more} more that couldn't be listed or read"));
         }
         if let (Some((dir, _)), Some(why)) = (&self.missed.own, self.own_unlisted())
             && standing.insert(dir.clone())
@@ -241,6 +259,11 @@ impl Walks {
                 .insert((pattern.to_owned(), PathBuf::from(top)), walked);
         }
         walks
+    }
+
+    /// Makes the six-hourly sweep due at the next walk.
+    pub fn sweep_due(&mut self) {
+        self.swept = SystemTime::now().checked_sub(SWEEP);
     }
 
     /// The folders settled, in order.
@@ -314,8 +337,11 @@ pub struct Pass {
 
 impl Pass {
     /// Adds what one log's read took, saying whether that log still waits
-    /// on its parent.
-    fn add(&mut self, found: &Found, one: Result<Pass, String>) -> bool {
+    /// on its parent. A read that failed is kept in `failed` with why,
+    /// for [`Walks::unsaid`] to say once while it stands so: said here,
+    /// a log that never reads wrote a line at every pass, its name as
+    /// it stood, line's ends and all.
+    fn add(&mut self, found: &Found, one: Result<Pass, String>, failed: &mut Vec<Miss>) -> bool {
         match one {
             Ok(one) => {
                 self.bytes += one.bytes;
@@ -324,7 +350,7 @@ impl Pass {
                 one.waiting
             }
             Err(error) => {
-                eprintln!("reading {}: {error}", found.path.display());
+                failed.push((found.path.clone(), error));
                 self.unread += 1;
                 false
             }
@@ -577,7 +603,9 @@ fn walk_under(
 /// shared caches and the Nix store, which hold no agent's log. A folder
 /// that can't be listed is kept in `missed`, as [`entries`] says, and so
 /// is one fitting the part whose kind can't be told, or a link that
-/// can't be followed though something is there.
+/// can't be followed though something is there, unless its own text
+/// leads out ([`leads_out`]). Only a name fitting the part is asked
+/// its kind, so nothing beside the runs is counted.
 fn step(
     at: &[PathBuf],
     part: &str,
@@ -595,8 +623,12 @@ fn step(
         }
         let led = entry.file_type().and_then(|kind| {
             if kind.is_symlink() {
-                let to = entry.path().canonicalize()?;
-                Ok(to.is_dir() && to.starts_with(root))
+                let link = entry.path();
+                match link.canonicalize() {
+                    Ok(to) => Ok(to.is_dir() && to.starts_with(root)),
+                    Err(_) if leads_out(&link, root) => Ok(false),
+                    Err(error) => Err(error),
+                }
             } else {
                 Ok(kind.is_dir())
             }
@@ -619,6 +651,18 @@ fn step(
     }
     missed.extend(refused);
     reached
+}
+
+/// Whether a link's own text names a place outside `root`, from the
+/// filesystem's top: such a link is left where it can be followed, so
+/// one that can't be, to a mount gone or a cache cleared, hides no log
+/// either. Counted, one dead link of a run long over kept that run
+/// unsettled and every read after it short of whole, for good. A link
+/// whose text is read from where it lies, or names a place under
+/// `root`, may lead in and is still counted.
+fn leads_out(link: &Path, root: &Path) -> bool {
+    // A link that can't be read is taken as one that may lead in.
+    std::fs::read_link(link).is_ok_and(|to| to.is_absolute() && !to.starts_with(root))
 }
 
 /// pi names a log by when it began, so by name is oldest first. Two logs
@@ -684,13 +728,27 @@ fn logs(dir: &Path, missed: &mut Vec<Miss>) -> std::io::Result<Vec<PathBuf>> {
     Ok(found)
 }
 
-/// Reads every log's new lines. One that can't be read is said and passed
-/// over, so the logs after it are still read; it's tried again next pass.
+/// Reads every log's new lines, as `scan_kept`, keeping nothing of the
+/// logs it couldn't read but their count.
+#[cfg(test)]
 pub fn scan(history: &History, logs: &[Found], reading: Reading) -> Result<Pass, String> {
+    scan_kept(history, logs, reading, &mut Walks::default())
+}
+
+/// Reads every log's new lines. One that can't be read is passed over
+/// and kept in `walks` with why, for [`Walks::unsaid`] to say, so the
+/// logs after it are still read; it's tried again next pass.
+pub fn scan_kept(
+    history: &History,
+    logs: &[Found],
+    reading: Reading,
+    walks: &mut Walks,
+) -> Result<Pass, String> {
     let mut total = Pass::default();
     let mut waiting = Vec::new();
+    let failed = &mut walks.missed.logs;
     for found in logs {
-        if total.add(found, scan_one(history, found, reading)) {
+        if total.add(found, scan_one(history, found, reading), failed) {
             waiting.push(found);
         }
     }
@@ -698,7 +756,7 @@ pub fn scan(history: &History, logs: &[Found], reading: Reading) -> Result<Pass,
     // every log has been read, so a parent read later in the same scan
     // never leaves this pass counting its turns under the copy as well.
     for found in waiting {
-        total.add(found, scan_one(history, found, reading));
+        total.add(found, scan_one(history, found, reading), failed);
     }
     Ok(total)
 }

@@ -77,6 +77,9 @@ use starting::{Starting, start};
 #[path = "main/taken.rs"]
 mod taken;
 use taken::{asks_worker, read_where_held};
+#[path = "main/vita.rs"]
+mod vita;
+use vita::{VitaAsked, unanswered, vita};
 
 /// What `mycelium starts` is asked to do.
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -149,6 +152,8 @@ mod tabled;
 use tabled::{print_line, write_line};
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/refused.rs"]
+mod refused;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -365,6 +370,14 @@ enum Action {
     /// JSON line as the node holds it.
     #[command(after_help = "Example:\n  mycelium unanswered")]
     Unanswered(Output),
+    /// Says whether the swarm is well, from the node's own records.
+    ///
+    /// How its cells stand, which ended and how, what waits, what its
+    /// receptors fed and what landed, each read now; under them the webs
+    /// holding a cell stuck or out of reach. A number no record says is
+    /// `not read`, and null in `-o json`'s one line, never 0.
+    #[command(after_help = "Example:\n  mycelium vita")]
+    Vita(VitaAsked),
     /// Prints what you said to sessions through this machine.
     ///
     /// Oldest first, with when each was taken up and answered, a JSON
@@ -3624,24 +3637,19 @@ fn main() -> ExitCode {
         Err(error) if reader_left(&error, io::stdout()) => ExitCode::SUCCESS,
         Err(error) => {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
-            // leaves it, the failure still ends as one rather than a panic.
-            // Its one line is what the tests and callers read, so it stays
-            // as it was, marked an error only where stderr is the
-            // journal's, which takes the mark off; it ends 1, the shared
-            // table's `failed`, or 64, its `usage`, where the words asked
-            // what can't be done. It is escaped whole, newlines too, since
-            // the error often quotes a far node's answer.
-            let mark = if Environment::here().journal {
-                "<3>"
-            } else {
-                ""
-            };
-            tell!("{mark}mycelium: {error}");
+            // leaves it, the failure still ends as one rather than a panic:
+            // 1, the shared table's `failed`, or 64, its `usage`, where the
+            // words asked what can't be done.
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
             } else {
                 Exit::Failed
             };
+            let (sentence, environment) = (error.to_string(), Environment::here());
+            if let Some(failure) = refused::drawn(&sentence, exit, &environment) {
+                return ended(&failure, &environment);
+            }
+            tell!("{}", refused::line(&sentence, &environment));
             ExitCode::from(exit.code())
         }
     }
@@ -4145,6 +4153,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Business(Lines) => print_business(&socket),
         Action::Rests(Lines) => print_rests(&socket),
         Action::Unanswered(output) => unanswered(reads, &output),
+        Action::Vita(asked) => vita(reads, &realm, &asked),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
         Action::Health { here, lines: Lines } => health(reads, via_worker.is_some(), here, realm),
         Action::HoldOff {
@@ -11669,18 +11678,6 @@ fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()
             write!(io::stdout().lock(), "{shown}")
         }
     }
-}
-
-/// Draws what waits on the mesh for a person, to the terminal's width,
-/// or whole into a pipe; or, asked for JSON, prints each record as the
-/// node holds it.
-fn unanswered(socket: &Path, output: &Output) -> io::Result<()> {
-    if output.json() {
-        return print_records(socket, mycelium::unanswered::KIND);
-    }
-    let records = mycelium::swarm::records(socket, mycelium::unanswered::KIND, SWARM_WITHIN)?;
-    let drawn = mycelium::unanswered::drawn(&records, &look());
-    io::stdout().lock().write_all(drawn.as_bytes())
 }
 
 /// Prints each record of `kind` the node holds, a JSON line each, oldest

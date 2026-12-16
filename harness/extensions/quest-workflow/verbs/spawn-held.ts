@@ -81,6 +81,7 @@ import {
 	type PlaceAnswer,
 } from "../../../lib/mesh/placement.ts";
 import { NOTHING_SHOWN, shownLines } from "../../../lib/mesh/shown-line.ts";
+import { countUnlike } from "../../../lib/mesh/worker-unlike.ts";
 import {
 	describePlan,
 	type OpenedTerminal,
@@ -1278,7 +1279,10 @@ export async function spawnHeld(
 	const onRoom = startsOnRoom(asked) && !here;
 	if (onRoom) {
 		const refusal = roomRefuses(asked);
-		if (refusal !== undefined) return { ok: false, refusal };
+		if (refusal !== undefined) {
+			countUnlike("harness:spawn");
+			return { ok: false, refusal };
+		}
 	}
 	const resolved =
 		(onRoom ? roomFolderFor(asked.cwd, asked.home) : undefined) ??

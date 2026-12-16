@@ -4,13 +4,14 @@
 //! at a terminal a table or a list set to its width.
 
 use std::fs;
-use std::io::{BufRead as _, BufReader, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+mod terminal;
 
 /// How long a command at a terminal is given to end.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -162,41 +163,12 @@ fn piped(knows: &Knows, words: &[&str]) -> String {
 }
 
 /// What `words` print at a terminal `columns` wide, asked of a node
-/// that `knows`, the command having ended well. All it says is read to
-/// its terminal's end on a thread of its own that reads before it runs:
-/// one system keeps what a program wrote for a reader that comes once it
-/// has gone, and another may not, or may hold the program until it is
-/// read.
+/// that `knows`, the command having ended well ([`terminal::ran`]).
 fn at_a_terminal(knows: &Knows, words: &[&str], columns: &str) -> String {
     let (home, worker) = home(knows);
-    let (mut terminal, its_end) = pty_process::blocking::open().expect("a terminal");
     let mut command = mycelium(home.path(), &worker, words);
     command.env("COLUMNS", columns);
-    let (tell, shown) = mpsc::channel();
-    std::thread::spawn(move || {
-        let (mut all, mut some) = (Vec::new(), [0; 4096]);
-        while let Ok(read @ 1..) = terminal.read(&mut some) {
-            all.extend_from_slice(&some[..read]);
-        }
-        let _ = tell.send(String::from_utf8_lossy(&all).replace('\r', ""));
-    });
-    let mut running = pty_process::blocking::Command::from(command)
-        .spawn(its_end)
-        .expect("the command runs at the terminal");
-    let deadline = Instant::now() + PATIENCE;
-    let code = loop {
-        if let Some(ended) = running.try_wait().expect("it is looked at") {
-            break ended.code();
-        }
-        if Instant::now() >= deadline {
-            running.kill().expect("it is ended");
-            panic!("{words:?} ran past {PATIENCE:?}");
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    };
-    let said = shown
-        .recv_timeout(PATIENCE)
-        .expect("its terminal ends as it does");
+    let (code, said) = terminal::ran(command, None, PATIENCE);
     assert_eq!(code, Some(0), "{words:?} ends well: {said}");
     said
 }

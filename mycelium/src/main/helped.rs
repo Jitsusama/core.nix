@@ -73,7 +73,7 @@ const HEADINGS: &[(&str, &[&str])] = &[
     (
         "Health",
         &[
-            "health", "watch", "timings", "business", "rests", "hold-off",
+            "vita", "health", "watch", "timings", "business", "rests", "hold-off",
         ],
     ),
     ("The node", &["node", "link", "ssh"]),

@@ -3,7 +3,9 @@
 Machines live in the machine repositories that build on core.nix, never in
 core.nix itself. This is how one is defined, changed and applied.
 [`examples/`][1] has a whole machine of each kind, evaluated by
-`nix flake check`.
+`nix flake check`, and `in-a-realm.nix`, what a machine adds so agents work
+on it: its realm, the pi its sessions start as and the agents daemon. A VM
+test boots that one from core's outputs alone.
 
 ## Defining One
 
@@ -210,7 +212,8 @@ home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
 
 A run due off the charger is skipped and never made up, and the timer keeps
 its beat. A unit naming `longestHours` runs anyway once it has rested that
-long, on a battery over half. The condition is the service's, so a start by
+long, on a battery over half, or over the `overCharge` it names, which is 0
+for a light unit other work depends on. The condition is the service's, so a start by
 hand is skipped too: a unit something starts and waits on isn't named. The
 option's own words in `modules/rests-on-battery/home.nix` say the rest.
 

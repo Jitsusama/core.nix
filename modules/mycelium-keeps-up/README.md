@@ -30,7 +30,8 @@ A Mac takes it by importing `darwinModules.mycelium-keeps-up` beside
   node is built from, which it pins for the node alone;
 - `jitsusama.update-to-main.follows.<input>` with `asked = true`, the
   repository and its signers, and its primary user among `askers`. A
-  machine that leaves either out doesn't evaluate.
+  machine that leaves either out, or imports this with no
+  update-to-main beside it, doesn't evaluate.
 
 The lock's pin of that input is then only the floor. update-to-main
 builds the input at a commit an ask names only where the commit is on its
@@ -46,10 +47,21 @@ four jobs of four cores; a pass is asked of update-to-main once nobody
 has touched the Mac for two minutes; a red is built once more at the
 next look, at whatever the green then is, and two reds running are kept,
 with the failed tests' names, and told. What passed is asked for at a
-later look whatever the green then is, with nothing built again. An ask
-update-to-main refuses or doesn't answer started nothing, and is asked
-again at each look; one that fails is a switch that went back, so it is
-asked once more, then kept and told. It builds nothing within six hours
+later look whatever the green then is, with nothing built again. One the
+green is behind is the ref taken back from under it: that pass is given
+up, kept in the record once, and never asked for, the green being
+weighed as any other inside the pace that pass began. An ask
+update-to-main refuses, or doesn't answer before a switch begins, is put
+off and asked again at each look. A refusal may be for good, as of a
+commit behind what the Mac now runs, and what passed is asked for ahead
+of every newer green, so one put off at each ask for six hours is given
+up, kept and told with update-to-main's last words, and the green after
+it is built. The six hours are of refusals: looks that asked nothing, as
+with someone at the Mac all day, refused nothing, so a put-off whose last
+refusal is over an hour old begins anew. An ask that fails is
+a switch that went back, and so is one whose daemon stops answering
+after it said a switch began, which is the daemon reloaded under it: it
+is asked once more, then kept and told. It builds nothing within six hours
 of its last pass, its last move or its last red kept, at a green behind
 the commit it last asked for, on battery, with less than 30,720 MiB free
 under `/nix` or a memory level under 25, while a cargo runs or while
@@ -87,6 +99,13 @@ person's as update-to-main reads it, and a pause refuses only the
 follower's. A hold on a commit (`update-to-main hold COMMIT`) refuses
 this ask as it does any.
 
+The look can't tell a refusal that is the machine's, as that hold or a
+call that is on, from one that is the commit's. So while such a hold
+stands, each green is built, put off for six hours, given up and told
+with the refusal's own words, and the green after it is built: one
+build in six hours, as with no hold, and a telling for each. The file
+above stops the builds too.
+
 ## What It Keeps
 
 Under `~/.local/state/mycelium/keeps-up`, within mycelium's own state,
@@ -97,15 +116,22 @@ green passed that didn't or lay a file there that git would run:
   (the commit, when, how it ended, the minutes, the disk and memory it
   began with and the failed tests' names), each `asked`, each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
-  twice;
+  twice or given up, with whether a switch began (`switch_began`);
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log` and
   `logs/<commit>.tell.log`, the build's words, update-to-main's and the
   telling's answer, for thirty days;
 - `cache`, Nix's cache for the build alone: the account's own is one a
   fenced command writes, and a flake or an evaluation laid there could
-  have another check read in this one's place;
-- `asked`, `passed`, `red`, `refused` and `waits`, a line each, which the
-  next look reads;
+  have another check read in this one's place. Nix removes nothing from
+  it, so the look makes it anew, whole, each thirty days, and the build
+  after reads the flake's inputs again; its size on a Mac is unread;
+- `cache-since`, whose age is the cache's: it lies beside the cache, so
+  a removal stopped part-way is finished by the next look;
+- `asked`, `passed`, `red`, `refused`, `put-off` and `waits`, a line
+  each, which the next look reads. `passed` is asked for as it was
+  kept, held again to nothing but a commit's shape and the green not
+  being behind it: it lies where no fenced command writes, and
+  update-to-main holds it to main and its signers before any switch;
 - `main.git`, the commits of the remote's main, about 50 MB.
 
 A look that finds the state, or anything one or two deep in it, to be a
@@ -130,7 +156,8 @@ while it still holds the look's own words. Two that find one dead
 holder's lock in the same instant can both take it; the look's wait for
 any cargo already running is what stands behind that. A lock whose
 folder is a link is never made, since it would be made and removed
-wherever the link names.
+wherever the link names; that is read as the look takes the lock, and
+not again as it removes it up to three hours later.
 
 What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`,
 each line under the time it was said.
@@ -139,7 +166,8 @@ each line under the time it was said.
 
 It tells nobody that it waits: a Mac on battery for a week, one a
 fenced command holds by laying a lock or naming a process cargo, or one
-whose every ask update-to-main refuses, says so only in its record. It
+whose ask update-to-main refuses, for its first six hours, says so only
+in its record. It
 judges no signature: it builds any commit the remote's main holds, and
 whoever can put a commit there can as well have the host sign a merge of
 it, so the signature is left to update-to-main, before anything is

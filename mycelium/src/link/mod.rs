@@ -1078,7 +1078,7 @@ async fn run_paced<S: Store>(
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let came = Arc::new(AtomicU64::new(0));
     let (mut frames, reader) = read_frames(
-        reading,
+        writing.hears(reading),
         (Arc::clone(&arrived), Arc::clone(&came)),
         Arc::clone(&skipped_shares),
     );
@@ -1565,7 +1565,7 @@ async fn run_paced<S: Store>(
     // keeping again what it took up of what waited, which it hasn't
     // judged and the store no longer keeps.
     if let Err(error) = opened {
-        end.keep_tally(&writing.tally);
+        end.keep_tally(&writing.tallied());
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -1668,7 +1668,7 @@ async fn run_paced<S: Store>(
     // both machines, and this end may hear that before it looks.
     drop(superseded);
     let result = takeover::left_for_a_newer(result, &store, &other_machine, asked_before);
-    end.keep_tally(&writing.tally);
+    end.keep_tally(&writing.tallied());
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
@@ -6189,7 +6189,7 @@ impl<S: Store> End<S> {
             }
         }
         self.hand_over(writing).await?;
-        self.keep_tally(&writing.tally);
+        self.keep_tally(&writing.tallied());
         Ok(())
     }
 
@@ -6564,8 +6564,8 @@ impl<S: Store> End<S> {
         self.told_first
             .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
-        let mut stubbed = self.stubs_into(&reading, &mut living);
-        stubbed.extend(self.beside_into(&reading, &mut living));
+        let told = self.stubs_into(&reading, &mut living);
+        let beside = self.beside_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
             .keys()
@@ -6608,7 +6608,7 @@ impl<S: Store> End<S> {
             }
             // A stub is cut to who its session is already, and one a
             // worker is told past those it is told whole is cut to that.
-            let stub = stubbed.contains(&session);
+            let stub = beside.contains(&session) || stubs::tells(told.as_deref(), &session);
             let light = self.light.contains(&session);
             let whole = Arc::clone(&body);
             let started_by = held
@@ -6980,14 +6980,13 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// node is nobody's worker ([`stubs`]), and answers what was told,
+    /// as kept for the link: none where it tells no stubs.
     /// Those left out are counted, each once for as long as the link
     /// stands, for a keep to say in a line of all of them with why
     /// ([`left_out`]).
-    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
-        if self.unstubbed.is_none() {
-            return HashSet::new();
-        }
+    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> Option<Arc<stubs::Told>> {
+        self.unstubbed.as_ref()?;
         let at = tokio::time::Instant::now();
         let held = self.linked.spared.held(at);
         let there = stubs::There {
@@ -7010,7 +7009,7 @@ impl<S: Store> End<S> {
         );
         self.chosen = chosen;
         self.stubs_lapse = told.lapses;
-        self.linked.spared.keep(told.linked, at);
+        self.linked.spared.keep(told.linked.clone(), at);
         if told.lapsed > 0 {
             said!(
                 "{} is told {} sessions ended that live on machines out of reach \
@@ -7019,22 +7018,17 @@ impl<S: Store> End<S> {
                 told.lapsed
             );
         }
-        for (session, why) in told.unsaid {
-            if self
-                .unstubbed
-                .as_mut()
-                .is_some_and(|unstubbed| unstubbed.insert(session))
-            {
-                self.left_out.add(&why);
+        for (session, why) in &told.unsaid {
+            let counted = |unstubbed: &mut HashSet<String>| {
+                !unstubbed.contains(session) && unstubbed.insert(session.clone())
+            };
+            if self.unstubbed.as_mut().is_some_and(counted) {
+                self.left_out.add(why);
             }
         }
-        let stubbed = told.stubs.keys().cloned().collect();
-        living.extend(
-            told.stubs
-                .into_iter()
-                .map(|(session, stub)| (session, (stub, None))),
-        );
-        stubbed
+        let stubs = told.stubs.iter();
+        living.extend(stubs.map(|(session, stub)| (session.clone(), (Arc::clone(stub), None))));
+        Some(told)
     }
 
     /// `session`'s `body` as the other end reads it: a worker, or a

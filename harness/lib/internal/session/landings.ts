@@ -252,28 +252,30 @@ export function isLanding(data: unknown): data is Landing {
 	);
 }
 
+/** What is said of a landing, before it is made one line each and timed. */
+export interface LandingSaid {
+	ref: string;
+	what: string;
+	person?: string;
+	noticeKind?: SaidNoticeKind;
+	undo?: string | undefined;
+	untold?: true;
+	byFault?: true;
+	url?: string;
+	commit?: string;
+	onto?: string;
+	areas?: readonly string[];
+	approval?: Approval;
+	posted?: Post;
+}
+
 /**
- * Say on `bus` that `ref` landed now, answering the landing as said.
- * An approval taken back is said again at the time it was first said,
- * so it reads as the same landing.
+ * The landing `landed` says, at `now`, said on no bus: what the
+ * machine keeps of a landing no session is left to say
+ * (lib/mesh/looks/left-quests.ts).
  */
-export function sayLanded(
-	bus: Pick<EventBus, "emit">,
-	landed: {
-		ref: string;
-		what: string;
-		person?: string;
-		noticeKind?: SaidNoticeKind;
-		undo?: string | undefined;
-		untold?: true;
-		byFault?: true;
-		url?: string;
-		commit?: string;
-		onto?: string;
-		areas?: readonly string[];
-		approval?: Approval;
-		posted?: Post;
-	},
+export function landingFrom(
+	landed: LandingSaid,
 	now: number = Date.now(),
 ): Landing {
 	const person = landed.person ? oneLine(landed.person) : "";
@@ -284,7 +286,7 @@ export function sayLanded(
 	// revision lookup.
 	const commit = COMMIT.test(said) ? said : "";
 	const onto = landed.onto?.trim() ?? "";
-	const landing: Landing = {
+	return {
 		at: new Date(now).toISOString(),
 		ref: landed.ref,
 		what: oneLine(landed.what),
@@ -302,6 +304,19 @@ export function sayLanded(
 		...(landed.approval ? { approval: landed.approval } : {}),
 		...(landed.posted ? { posted: landed.posted } : {}),
 	};
+}
+
+/**
+ * Say on `bus` that `ref` landed now, answering the landing as said.
+ * An approval taken back is said again at the time it was first said,
+ * so it reads as the same landing.
+ */
+export function sayLanded(
+	bus: Pick<EventBus, "emit">,
+	landed: LandingSaid,
+	now: number = Date.now(),
+): Landing {
+	const landing = landingFrom(landed, now);
 	try {
 		bus.emit(SESSION_LANDED, landing);
 	} catch {
