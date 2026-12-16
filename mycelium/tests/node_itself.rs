@@ -1,16 +1,18 @@
 //! A node counts what it itself takes of its machine from the moment
 //! it starts, keeps the counts beside its socket, and says with its
 //! machine what they come to: since when it runs, how long it has
-//! counted, the memory it holds where its kernel says it, and the bar
-//! it is held to at rest, with no rate while it has counted under a
-//! minute.
+//! counted, the memory it holds where its kernel says it, the disk
+//! its state takes, and the bar it is held to at rest, with no rate
+//! while it has counted under a minute.
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
 use std::process::Child;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::mpsc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use notify::{RecursiveMode, Watcher};
 use process::{made, mycelium};
 use serde_json::{Value, json};
 
@@ -43,6 +45,28 @@ fn said(home: &Path) -> Value {
         .unwrap_or(Value::Null)
 }
 
+/// What the node keeps at `counts` once it holds `key`, waited for up
+/// to `within`, hearing each change under `root`.
+fn kept_with(root: &Path, counts: &Path, key: &str, within: Duration) -> Value {
+    let (telling, told) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(telling).expect("a watcher");
+    watcher
+        .watch(root, RecursiveMode::Recursive)
+        .expect("the folder is watched");
+    let deadline = Instant::now() + within;
+    loop {
+        let kept = fs::read(counts).ok();
+        let kept = kept.and_then(|kept| serde_json::from_slice::<Value>(&kept).ok());
+        if let Some(kept) = kept.filter(|kept| kept.get(key).is_some()) {
+            return kept;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        assert!(!left.is_zero(), "the node's counts never held {key}");
+        // A watch that fails or times out has the counts read again.
+        let _ = told.recv_timeout(left);
+    }
+}
+
 /// This second, since 1970.
 fn now() -> u64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -71,8 +95,8 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
     let counts = beside.join("work.node.json");
     made(&home.join("r"), &counts, PATIENCE);
 
-    let kept = fs::read(&counts).expect("the counts it keeps");
-    let kept: Value = serde_json::from_slice(&kept).expect("its counts, whole, as JSON");
+    // Its state is sized once its first count is kept.
+    let kept = kept_with(&home.join("r"), &counts, "disk", PATIENCE);
     let first = &kept["counts"][0];
     assert!(
         first["at"].as_u64().is_some_and(|at| at >= began),
@@ -82,6 +106,16 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
         first["processor"].is_u64(),
         "and counts the processor time it has taken: {kept}"
     );
+    if Path::new("/proc/self/io").exists() {
+        assert!(
+            first["read_calls"].is_u64() && first["written"].is_u64(),
+            "and, where its kernel counts them, its read calls and what it wrote: {kept}"
+        );
+    }
+    assert!(
+        kept["disk"].as_u64().is_some_and(|taken| taken > 0),
+        "its state folder, which it has written to, takes some disk: {kept}"
+    );
 
     let said = said(home);
     let since = said["since"].as_u64();
@@ -89,10 +123,9 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
         since.is_some_and(|since| (began..=now()).contains(&since)),
         "it says since when it runs: {said}"
     );
-    assert!(
-        said["seconds"].as_u64().is_some_and(|counted| counted < 60),
-        "and how long it has counted, under a minute yet: {said}"
-    );
+    let counted = said["seconds"].as_u64();
+    let counted = counted.unwrap_or_else(|| panic!("it says how long it has counted: {said}"));
+    // A machine slow enough for a second count by now says rates.
     for rate in [
         "processor",
         "read",
@@ -100,8 +133,15 @@ fn a_node_counts_itself_from_its_start_and_says_so_with_its_machine() {
         "read_calls",
         "read_calls_bytes",
     ] {
-        assert_eq!(said.get(rate), None, "so it says no {rate}: {said}");
+        assert!(
+            counted >= 60 || said.get(rate).is_none(),
+            "under a minute counted it says no {rate}: {said}"
+        );
     }
+    assert_eq!(
+        said["disk"], kept["disk"],
+        "it says the disk its state takes as its node sized it: {said}"
+    );
     assert_eq!(
         said["bar"],
         json!({"processor": 0.05, "read": 10_000_000, "written": 1_000_000}),
