@@ -107,7 +107,6 @@ import { createOrderedCarrying, refuseInHandover } from "../ordered-carry.ts";
 import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
-import type { HubTiming } from "../tools/above.ts";
 import { uncountedTelling } from "../uncounted-told.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
@@ -124,7 +123,6 @@ export function createState(
 	settling: Settling,
 	waitCheckMs: number,
 	lookAgainMs: number,
-	hubTiming: HubTiming = {},
 ): MeshState {
 	const messages = join(paths.mesh, "messages");
 	// Its arrivals come through the node, so hearing one reads no file.
@@ -648,7 +646,6 @@ export function createState(
 		settling,
 		waitCheckMs,
 		lookAgainMs,
-		hubTiming,
 		transport,
 		asWrittenOff,
 		asWrittenOffNow,
@@ -708,13 +705,11 @@ export function createState(
 		settleClock: undefined,
 		onNoModelUntold: undefined,
 		toldOnNoModel: false,
-		endingsUntold: [],
 		classifier: undefined,
 		stopWatching: undefined,
 		caughtUpFrom: undefined,
 		front: createReadFront(),
 		lookClock: undefined,
-		hub: undefined,
 		looksClock: undefined,
 		steering: undefined,
 		steerRoot: undefined,

@@ -8,8 +8,10 @@ apart from it. A session's presence names the
 nearest steward above its quest as `stewardedBy`, walked up
 `parent` (`lib/internal/quest/fields/orchestration.ts`),
 while a live session signs with it, and the bare word
-`to: person` reaches it. With no live steward, `person` reads
-as `orchestrator`, so the word works the same on every quest.
+`to: person` reaches it. With no live steward, `person`
+reaches nobody and the sender is told to say it in its
+reply; until 16 December it then read as `orchestrator`,
+so what needed the person went to a cell above the sender.
 The delivery note has a session below a steward tell the
 person itself, on a last line starting `Needs you:` or with
 `mesh_wait`, and a question it ends its run on is listed in

@@ -53,13 +53,14 @@ for a field that doesn't hold: an id nobody has, another
 peer's message to replace, or what cannot be a group is left
 out and said. Four sends are refused for what they say: one to the home of a
 peer that stopped this one (see [Stop](stop.md)), and a question to the
-orchestrator that asks for the person's hands (a touch, a
+person's steward, by `person` or by its address, that asks
+for the person's hands (a touch, a
 paste, a sign-in, a sitting) without a line "his acts: N;
 the fewest: M", with a reason when N is more
 ([`joels-hands.ts`](../joels-hands.ts)). One sitting on 14
 November spread a paste over four approvals, uncounted.
 And a question to the
-orchestrator asking for an act of his (a post, a review, an
+steward asking for an act of his (a post, a review, an
 approval, a merge) that its record already says is done:
 the pull request or Slack place it names is read, each
 probe within five seconds, and anything unread lets the

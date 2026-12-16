@@ -22,9 +22,7 @@ extensions/mesh-workflow/peer/need-cell.ts 2
 extensions/mesh-workflow/peer/overlaps.ts 1
 extensions/mesh-workflow/peer/own-landed.ts 1
 extensions/mesh-workflow/steer.ts 2
-extensions/mesh-workflow/tells.ts 1
 extensions/mesh-workflow/tools.ts 13
-extensions/mesh-workflow/tools/above.ts 1
 extensions/mesh-workflow/tools/asks-true.ts 1
 extensions/mesh-workflow/tools/end-self.ts 5
 extensions/mesh-workflow/tools/end.ts 2
@@ -36,7 +34,7 @@ extensions/mesh-workflow/tools/person.ts 4
 extensions/mesh-workflow/tools/reach.ts 1
 extensions/mesh-workflow/tools/recall-far.ts 2
 extensions/mesh-workflow/tools/recall.ts 8
-extensions/mesh-workflow/tools/send.ts 3
+extensions/mesh-workflow/tools/send.ts 2
 extensions/mesh-workflow/tools/settle.ts 15
 extensions/mesh-workflow/tools/shared-look.ts 6
 extensions/mesh-workflow/tools/sprout.ts 4
@@ -203,7 +201,6 @@ lib/internal/shell/shell-habits.ts 2
 lib/internal/void-owner.ts 8
 lib/mesh/attention.ts 1
 lib/mesh/end.ts 4
-lib/mesh/hub-from-use.ts 5
 lib/mesh/hyphae.ts 1
 lib/mesh/led-areas.ts 1
 lib/mesh/line-need.ts 1

@@ -4,7 +4,7 @@
 `omni.ask/1` record (`lib/mesh/ask.ts`), so every face that
 shows what waits on him reads one shape. A question sent
 `to: person`, answering and replacing nothing, opens one where
-his carrier (the steward, else the orchestrator) is among where
+his carrier, the steward, is among where
 it goes, since the word alone asks nobody: its record rides on
 that message as `omni: {"ask": RECORD}`, the
 one field of a harness's own a node carries
