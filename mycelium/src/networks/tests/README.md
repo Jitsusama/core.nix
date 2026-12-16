@@ -20,3 +20,6 @@ that shares its helpers:
   a name that only holds another's being no twin of it. What is said
   of them names each, says that no word picks one, and says who is
   told.
+- `wanted.rs`: what a receptor's cell says its node counted of it:
+  the units cells want of its source, the cells that sense it and how
+  often it fed them, in its line and its row.
