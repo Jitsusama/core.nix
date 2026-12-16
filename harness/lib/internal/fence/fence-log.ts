@@ -116,6 +116,24 @@ export function loggerFolders(
 	return platform === "darwin" ? [...profiles, MACS_OWN] : [...profiles];
 }
 
+/** What finds one of the system's programs, among `folders` where given. */
+type Finder = (
+	program: string,
+	folders?: readonly string[],
+) => string | undefined;
+
+/**
+ * The logger a sandbox on `platform` writes its refusals with, as `find`
+ * finds it among `loggerFolders`: a refused command's shell is handed the
+ * one a Mac keeps outside every profile, as pi's own process is.
+ */
+export function loggerBy(
+	find: Finder,
+	platform: NodeJS.Platform,
+): string | undefined {
+	return find("logger", loggerFolders(platform));
+}
+
 /**
  * The system's own `logger`, or undefined when it has none: the first
  * of `folders` to hold one whose whole way is root's alone.
