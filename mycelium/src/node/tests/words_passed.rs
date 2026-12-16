@@ -242,15 +242,14 @@ async fn the_words_of_a_session_on_another_machine_are_passed_on_too() {
     assert_eq!(passed.machine, "tern", "as the far machine's session");
 }
 
-// Any other word a session says may move what a judgement makes of
-// it, so a telling that moves one judges whole, as before.
+// A word a judgement reads may move what it makes of the session,
+// so a telling that moves one judges whole, as before.
 #[tokio::test]
 async fn a_telling_that_moves_another_word_judges_whole() {
     let others = [
         ("title", json!("Bailing")),
         ("busy", json!(true)),
         ("state", json!("parked")),
-        ("waits", json!([{"on": "a job"}])),
         ("quest", json!("QEST-20261216-SKIFF1")),
         ("since", json!("2026-12-16T04:00:05Z")),
     ];
