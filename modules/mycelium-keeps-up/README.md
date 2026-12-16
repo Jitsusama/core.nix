@@ -73,9 +73,11 @@ the commit it last asked for, on battery, with less than 30,720 MiB free
 under `/nix` or a memory level under 25, while a cargo runs or while
 another build holds its lock.
 
-It tells four things, each once: a red kept, an ask kept or given up,
-a pass given up because the green was set back behind it, and a node
-that doesn't answer after an ask, where the machine has it read. What it
+It tells four things: a red kept, an ask kept or given up, a pass
+given up because the green was set back behind it, each once, and a
+node that doesn't answer where the machine has it read, once for each
+read: after an ask that went through, and after each of a commit's two
+asks that said it was switching and failed. What it
 tells goes to the command the machine names, within a minute,
 and what that answers is kept beside the build's words. The telling is
 judged by how the command ends, so a machine names one that ends
@@ -88,21 +90,34 @@ so one that didn't start would be told by nobody. A machine that names
 a command in `jitsusama.mycelium-keeps-up.reads`, one that ends well
 where its node answers, has the look run it once such an ask ends, and
 again each ten seconds while the node doesn't answer, seven times in
-all. Each read is given twenty seconds, so the whole takes a minute
-where each fails at once and three minutes and twenty seconds where
-each hangs. What it found is a line of the record beside the ask, which
-is where a node that didn't start is read; one that doesn't answer is
-said and told too, for what a telling through it is worth, and a
-command that couldn't be run is told as a node unread, with how it
-ended. The look says that it asks before it does, since an ask may take
+all. Each read is given twenty seconds and killed five seconds on where
+it doesn't end when told to, so the reads take a minute where each
+fails at once, three minutes and twenty seconds where each hangs and
+three minutes and fifty-five where each has to be killed; a telling of
+a node that doesn't answer, which goes through that node, may take a
+minute more. What it found is a line of the record, which says whether
+it came after an ask that went through (`asked`) or one that failed
+having said it was switching (`switching`), and which is where a node
+that didn't start is read; one that doesn't answer is said and told
+too, for what a telling through it is worth, a read stopped at its
+limit is told as one, and a command that couldn't be run is told as a
+node unread, with how it ended. A failed ask is kept before its read,
+so a look stopped while it reads doesn't forget the failure. The look
+says that it asks before it does, since an ask may take
 as long as a system's build and says nothing meanwhile.
 
 The read says less than it may seem to. An ask that went through may
 have moved nothing, as where the Mac was at the commit already, and the
-node is read all the same. What answers is whatever node holds the
-socket, and nothing reads which build it is. And it is made once, by the
-look that asked: a look stopped while it reads leaves no line, and a
-node that stops answering later is read by no look.
+node is read all the same. A failed switch is read from update-to-main's
+line that it was switching, which it writes before anything switches: a
+stop taken just after it switched nothing and is read as well. Where
+update-to-main's daemon stopped answering after that line, the switch
+may still run as the node is read, so a node that answers may be the
+one from before it; the commit's next ask reads again. What answers is
+whatever node holds the socket, and nothing reads which build it is.
+And it is made once, by the look that asked: a look stopped while it
+reads leaves no line, and a node that stops answering later is read by
+no look.
 
 The jobs and cores are all that bound the build. Nix's daemon runs it,
 at the daemon's own priority, so neither `nice` nor launchd's background
@@ -168,8 +183,8 @@ green passed that didn't or lay a file there that git would run:
 - `record.jsonl`, one line of JSON for each `start` and `end` of a build
   (the commit, when, how it ended, the minutes, the disk and memory it
   began with and the failed tests' names), each `asked`, each `read`
-  of the node after one (whether it `answers`, how the command ended
-  and at which of its `reads`), each `waits`,
+  of the node (what it came `after`, whether it `answers`, how the
+  command ended and at which of its `reads`), each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
   twice or given up, with whether its last ask said a switch began
   (`switch_began`);
