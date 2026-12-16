@@ -163,8 +163,28 @@ left Landed naming the change before.
   (mesh-workflow) as how it ends itself, and orders nothing.
   - Flow is read from the session's own log: the time of its newest
     message, a person's line, a peer's word or a turn of its own,
-    never a note the harness keeps for itself. So a session that works is never told, and one
-    parked has no process and is never woken to be.
+    never a note the harness keeps for itself. So a session that
+    works is never told.
+  - A parked session has no process to look, and idle sessions park
+    within the half hour, so nearly every starving one is parked long
+    before its stretch runs out: a day after the telling merged no
+    cell on the person's desktop had been told. So a session keeps a
+    will as it parks (`will.ts`, `lib/mesh/own-wake.ts`): the time
+    its quiet will have run its stretch, as `wakes_at` in a file of
+    its own under `fallow/wakes/`. It names none where the look would
+    say nothing: held, paused, on no hypha, or on a mission that
+    stands. Once that time has come, the look of any session awake on
+    the machine asks the parked one's holder to wake it, the one
+    whose time came first, no sooner than an hour after it parked,
+    under the tellings' pace and at most 24 in a UTC day, since a
+    wake is most often a turn on a whole context. Whoever wakes it
+    carries out its own word, judges nothing and ends nothing; its
+    own look tells it, at its first look, and it is not parked again
+    before that. Each wake is a line (`kind: "wake"`, `why:
+    "its-time"`). A session lets its will go as it starts, so it is
+    woken once and never after something else woke it. A seat in a
+    room names no file to be woken by, so its will waits for its
+    node to read.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that
     stands by design, for a quest that can't be read, or for a
