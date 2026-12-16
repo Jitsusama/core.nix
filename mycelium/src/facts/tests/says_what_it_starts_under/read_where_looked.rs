@@ -28,8 +28,9 @@ fn read_after(link: &Path, moves: impl FnOnce() + Send + 'static) -> String {
     };
     let read = BuiltFrom::starts_under_by(link, Duration::from_secs(30), look);
     let read = read.expect(
-        "a reading done and a commit read: none is, where the case's own move failed, the \
-         reading wasn't done within half a minute, or it said nothing of its build",
+        "a reading done and a commit read: none is, where the case's own move failed, no \
+         thread could be begun for the reading, it wasn't done within half a minute, or it \
+         said nothing of its build",
     );
     read.commit
 }
