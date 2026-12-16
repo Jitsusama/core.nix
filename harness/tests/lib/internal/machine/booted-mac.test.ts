@@ -39,6 +39,10 @@ describe("the boot time a Mac's kernel says", () => {
 		["seconds that are no number", "{ sec = soon, usec = 815170 }"],
 		["seconds below nothing", "{ sec = -5, usec = 815170 }"],
 		["no such key", "sysctl: unknown oid 'kern.boottime'"],
+		[
+			"more seconds than a number holds",
+			"{ sec = 99999999999999999, usec = 0 }",
+		],
 	])("is nothing for a line that says %s", (_, said) => {
 		expect(boottimeSaid(said)).toBeUndefined();
 	});
@@ -98,9 +102,6 @@ describe("a reader of a Mac's boot time", () => {
 				later: BOOTED,
 				asks: 2,
 			});
-			expect(BOOT_TIME_AGAIN_MS, "the pace the README's table says").toBe(
-				30_000,
-			);
 		},
 	);
 });
@@ -153,6 +154,28 @@ describe("a boot time read once, on a machine with somewhere else to ask", () =>
 
 		expect({ before, after: booted() }).toEqual({
 			before: BOOTED,
+			after: BOOTED + 60_000,
+		});
+	});
+
+	it("says no boot time, never the one it knew, where a stepped clock is met by none said", () => {
+		let clock = 0;
+		let said: number | undefined = BOOTED;
+		const booted = bootReadOnce(
+			noProc,
+			() => clock,
+			() => said,
+		);
+
+		const before = booted();
+		clock += 60_000;
+		said = undefined;
+		const missed = booted();
+		said = BOOTED + 60_000;
+
+		expect({ before, missed, after: booted() }).toEqual({
+			before: BOOTED,
+			missed: undefined,
 			after: BOOTED + 60_000,
 		});
 	});

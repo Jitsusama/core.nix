@@ -156,6 +156,19 @@ async function standingIn(): Promise<string[]> {
 	return folders.filter((folder) => folder !== undefined);
 }
 
+/**
+ * What a run's line says of the boot it judged by: when the machine
+ * says it began, or null where it says none, as a Mac whose sysctl
+ * gives no answer. A run with none keeps every park marker and every
+ * parked session's trees, so the line is where that shows.
+ */
+export function bootedSaid(
+	booted: Booted = machineBooted,
+): Record<string, unknown> {
+	const at = booted();
+	return { booted: at === undefined ? null : new Date(at).toISOString() };
+}
+
 /** When this boot began, where the machine will say. */
 function bootedAt(): { bootedAt?: number } {
 	const at = machineBooted();

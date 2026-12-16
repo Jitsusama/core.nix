@@ -111,12 +111,15 @@ export const BOOT_TIME_AGAIN_MS = 30_000;
  * whole seconds after its first `sec =`, as the node reads the same
  * line (`mycelium/src/node/standing.rs`), which is
  * `{ sec = 1796442559, usec = 815170 } Fri Dec  4 22:49:19 2026`.
- * Nothing for a line that says no such seconds.
+ * Nothing for a line that says no such seconds, or more of them than
+ * a number holds exactly, which the node reads as none too: a boot
+ * read as later than any marker would clear them all.
  */
 export function boottimeSaid(said: string): number | undefined {
 	const [, after] = said.split("sec =", 2);
 	const seconds = after?.split(",")[0]?.trim() ?? "";
-	return /^\d+$/.test(seconds) ? Number(seconds) * 1000 : undefined;
+	const at = /^\d+$/.test(seconds) ? Number(seconds) * 1000 : undefined;
+	return Number.isSafeInteger(at) ? at : undefined;
 }
 
 /** A Mac's kernel asked when it booted, through Apple's own sysctl. */

@@ -116,7 +116,7 @@ import {
 } from "../../lib/mesh/own-hold.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
-import { sweepOutlived } from "./outlived.ts";
+import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
 import { spokeAtIn, wroteLately } from "./spoke.ts";
@@ -528,7 +528,7 @@ export interface WatchOptions {
 	 * or a dead process did, from `folder`; {@link sweepOutlived} unless
 	 * given, which tests replace to see a failed sweep never stops a start.
 	 */
-	readonly sweep?: (folder: string | undefined) => void;
+	readonly sweep?: (folder: string | undefined, asks?: OutlivedAsks) => void;
 }
 
 /**
@@ -607,7 +607,7 @@ export function watch(
 	// a failed sweep never keeps it parked (F39); a clear that fails on
 	// its own still fails the start, as it always has (F7 on #2535).
 	try {
-		(options.sweep ?? sweepOutlived)(folder);
+		(options.sweep ?? sweepOutlived)(folder, { screen: options.tell });
 	} catch {
 		// What it couldn't sweep stays for the next start's sweep.
 	}

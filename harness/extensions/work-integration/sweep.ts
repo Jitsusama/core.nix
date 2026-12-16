@@ -74,7 +74,12 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
-import { type ParkedPassed, parkedSaid, useSigns } from "./use-signs.ts";
+import {
+	bootedSaid,
+	type ParkedPassed,
+	parkedSaid,
+	useSigns,
+} from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -488,7 +493,11 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			asks.rested?.(outcome.rested);
 			return "rested";
 		}
-		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
+		line = {
+			...said(outcome),
+			...parkedSaid(parkedPassed),
+			...bootedSaid(),
+		};
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder

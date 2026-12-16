@@ -441,10 +441,15 @@ to come, a run under way or a turn already asked reads them instead.
 
 A marker written before the machine booted is no park: its holder
 went with that boot, so nothing would start its session on a wake.
-Each session's start clears every such marker and says in the host's
-log, by session, which went ([`outlived.ts`](outlived.ts)), since a
-marker's going is not undone; each session still resumes from its
-log. A Mac says when it booted through `sysctl -n kern.boottime`
+Each session's start clears every such marker
+([`outlived.ts`](outlived.ts)). A marker's going is not undone, and
+the first start after a boot takes them all, so the line naming the
+boot it judged by and each session whose marker went is kept in
+`cleared.log` beside the markers, whichever session cleared them. It
+is written to standard error too where that is a log, a host's or a
+session's with no screen, and a session with a screen is told the
+count and the file in its window, never under it. Each session still
+resumes from its log, and its park keeps no tree from the sweep. A Mac says when it booted through `sysctl -n kern.boottime`
 (`lib/internal/machine/booted.ts`). Until 16 December 2026 it said
 nothing, a marker there read as this boot's for good, and one Mac
 held 48 of them, 43 of earlier boots.

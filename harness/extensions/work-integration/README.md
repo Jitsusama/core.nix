@@ -593,7 +593,11 @@ cut again at its branch when asked for, without what its builds
 left there. The log line's `parkedFolders` says the days, how many
 parked sessions' folders counted for nothing by being past them
 (`aged`) or on a finished quest (`sealed`), and the first five of
-those `sessions` by id.
+those `sessions` by id. Its `booted` says when the machine says it
+booted, the boot the run judged every marker by, or null where it
+says none: a run with none keeps every park marker and every parked
+session's trees, as a Mac did until that day and does again while
+its `sysctl` gives no answer.
 
 A host's own sweep paces its takes where no sweeper outside the hosts
 has said it starts on the machine (`host-paced.ts`). That sweeper is

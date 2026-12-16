@@ -21,7 +21,8 @@ booted, and whether it has room for heavy work now.
 ## Numbers
 
 The clocks and bounds `booted.ts` judges by, each said in source by
-the name beside it.
+the name beside it; the last is said in `../boot-token.ts`, whose
+ask of `sysctl` it bounds too.
 
 | Name                    | Number | What it bounds                                        |
 | ----------------------- | ------ | ----------------------------------------------------- |
@@ -32,9 +33,24 @@ the name beside it.
 A boot's time is the wall clock less the time since boot, on Linux
 and on a Mac alike, so a clock stepped forward moves it later by the
 step. Whatever this boot wrote less than the step after it began then
-reads as an earlier boot's: a park marker written then is cleared,
-though its session is parked and its holder runs. That is known
-wrong, of the step's own size, and not mended here. Whether a Mac's
-wake from sleep moves its `kern.boottime` by more than the clock's
-own correction is not known: the one Mac read, on 16 December 2026,
-had not slept since it booted.
+reads as an earlier boot's. For a park marker written then, no
+message wakes its session from that read on, and the next session to
+start removes the marker, though the session is parked and its
+holder runs: it waits until its person opens its window. The idle
+clocks that park a session are two minutes at the shortest, so a
+clock's ordinary correction, of seconds, reaches no park. That is
+known wrong, of the step's own size, and not mended here. The
+clearing's line names the boot it judged by, so a boot later than
+the machine's real one shows there
+(`extensions/park-workflow/outlived.ts`).
+
+Three things about a Mac are not known. Whether its wake from sleep
+moves `kern.boottime` by more than the clock's own correction: the
+one Mac read, on 16 December 2026, had not slept since it booted,
+and a move the size of a sleep would end every park made before the
+lid closed. Whether a wake reads as a stepped clock here, which asks
+`sysctl` once more in each process and costs no more than that. And
+whether the node, which reads the boot once for its whole life
+(`mycelium/src/node/standing.rs`), and this, which reads it again
+after a step, then judge one marker differently until the node
+starts again.
