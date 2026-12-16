@@ -176,13 +176,19 @@ QtObject {
         // daemon can tell one that needs him from one that's important.
         const stood = (one, time) => {
             const stands = Calendar.stands(one, time);
-            return [stands["x-meeting-others"], stands["x-meeting-begun"]];
+            return ["x-meeting-others", "x-meeting-begun"].map(name => stands[name] ?? "unsaid");
         };
         check("its notice says whether he's in it with others and whether it has begun",
             [stood(came, at(26, 15, 29)), stood(came, at(26, 15, 30)),
                 stood(invited, at(26, 15, 20)), stood(invited, at(26, 15, 31)),
-                stood(starts("alone", { answer: null, holds: true, guests: [] }), at(26, 15, 31))],
-            [[true, false], [true, true], [false, false], [false, true], [false, true]]);
+                stood(starts("alone", { answer: null, holds: true, guests: [] }), at(26, 15, 31)),
+                stood(starts("might", { answer: "maybe" }), at(26, 15, 29)),
+                stood(starts("own", { answer: null, holds: true, guests: guest }), at(26, 15, 31)),
+                stood(starts("listed", { answer: null, holds: false, guests: guest }),
+                    at(26, 15, 31)),
+                stood(null, now)],
+            [[true, false], [true, true], [false, false], [false, true], [false, true],
+                [true, false], [true, true], [false, true], ["unsaid", "unsaid"]]);
         // An invitation unanswered that starts with one he said yes to,
         // or just before, is the one told and doesn't hide it.
         const before = meeting("before", at(26, 15, 27), at(26, 15, 45), { answer: "waiting" });

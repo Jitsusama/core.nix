@@ -115,8 +115,12 @@ function awaited(meeting, now, cards) {
 // What its notice says of how it stands, each a yes or a no by its
 // hint's name, which the notices daemon tells its kind by (modules/
 // notices' judged.rs): whether he's in it with others, and whether it
-// has begun. With both it needs him, since they're waiting on him.
+// has begun. With both it needs him, since they're waiting on him. No
+// meeting says nothing.
 function stands(meeting, now) {
+    if (!meeting) {
+        return {};
+    }
     return {
         "x-meeting-others": attending(meeting),
         "x-meeting-begun": telling(meeting, now) === "start"
