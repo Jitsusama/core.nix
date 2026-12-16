@@ -12,6 +12,7 @@ import {
 	isBareId,
 	replyFrom,
 } from "../../../lib/mesh/worker-said.ts";
+import { charactersSearched } from "../../support/searched.ts";
 import { quietFor, until } from "../../support/until.ts";
 import {
 	agreed,
@@ -105,6 +106,39 @@ describe("a worker's link to its node", () => {
 			session.kept,
 			"kept as hosted, so its pid never makes it this session's",
 		).toEqual([heardAs(message("2-KP0L6A-7-bb"))]);
+	});
+
+	it("searches a long message that comes in many pieces once, not again at each piece", async () => {
+		const long = message(stamped(1000), "y".repeat(100_000));
+		const said = `${JSON.stringify({ Message: { message: long } })}\n`;
+		const PIECE = 2000;
+		await node((asked, on) => {
+			if (!("Watch" in asked)) return agreed()(asked, on);
+			let from = 0;
+			// Each piece once the last has gone and the loop has turned, so
+			// the reader takes it a piece or two at a read.
+			const next = () => {
+				if (from >= said.length || on.socket.destroyed) return;
+				on.socket.write(said.slice(from, from + PIECE), () =>
+					setImmediate(next),
+				);
+				from += PIECE;
+			};
+			setImmediate(next);
+			return ['{"Ok":"Watching"}'];
+		});
+		const session = linked();
+
+		const characters = await charactersSearched("\n", async () => {
+			link?.present(presence());
+			await until("the long message is kept", () => session.kept.length === 1);
+		});
+
+		expect(session.kept).toEqual([heardAs(long)]);
+		expect(
+			characters,
+			`the characters searched for the end of a ${said.length} character line`,
+		).toBeLessThan(said.length * 2);
 	});
 
 	it("tells the session which send the node refused, and why", async () => {
