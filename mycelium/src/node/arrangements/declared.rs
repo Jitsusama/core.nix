@@ -30,9 +30,9 @@ use crate::record::arrangement::{Arrangement, Key, Mode};
 /// made this one.
 pub(in crate::node) const BY: &str = "declared";
 
-/// The surface an arrangement the list declared names: no surface of
-/// the person's was proved for it.
-const SURFACE: &str = "list";
+/// The surface an arrangement the list declared names, whose file
+/// it is: no surface of the person's was proved for it.
+const SURFACE: &str = "root";
 
 /// The one account whose list is taken: root.
 pub(super) const ROOT: u32 = 0;
@@ -95,8 +95,8 @@ pub(super) fn read(file: &Path, declarers: &[u32], now: Timestamp) -> Vec<Arrang
     }
     if !left.is_empty() {
         said!(
-            "{} holds {} entries that read as no arrangement of their own; each is left \
-             out, and it covers nothing: counted from one, the list's {}",
+            "{}: {} of its entries read as no arrangement and are left out, covering \
+             nothing: entries {}, counted from one",
             file.display(),
             left.len(),
             left.join(", ")
@@ -216,7 +216,7 @@ mod tests {
         for one in &declared {
             assert_eq!(
                 (one.person.as_str(), one.by.as_str(), one.surface.as_str()),
-                ("person", "declared", "list"),
+                ("person", "declared", "root"),
                 "it is the person's, and says the list declared it"
             );
             assert_eq!(one.from, None, "it is made at this node");
@@ -297,11 +297,11 @@ mod tests {
             [("wren", Mode::Post)],
             "the one whole entry stands, the first of two by its key"
         );
-        let logged = crate::lines::said_holding("read as no arrangement of their own");
+        let logged = crate::lines::said_holding("of its entries read as no arrangement");
         assert!(
             logged
                 .iter()
-                .any(|line| line.ends_with("counted from one, the list's 1, 3, 4, 5, 6")),
+                .any(|line| line.ends_with("entries 1, 3, 4, 5, 6, counted from one")),
             "the log doesn't name the five left out by their places: {logged:?}"
         );
     }

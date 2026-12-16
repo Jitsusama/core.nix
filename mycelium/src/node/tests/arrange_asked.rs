@@ -323,10 +323,13 @@ async fn an_arrangement_the_record_cant_hold_is_refused_naming_its_field_or_its_
 async fn no_ask_at_the_socket_makes_an_arrangement_that_says_roots_list_declared_it() {
     let (skiff, _, _dir) = proving(By::Person);
     let why = refused(&skiff, asked(&skiff, with("by", json!("declared"))).await);
+    let here = &skiff.machine;
     assert_eq!(
         why,
-        "no arrangement is kept: `by` says `declared`, which only the list root lays for \
-         this node makes; say what the person did to arrange it, as `press`",
+        format!(
+            "{here} keeps no arrangement: `by` says `declared`, which only root's list on \
+             a machine makes; say what the person did, as `press`"
+        ),
         "an ask that says the list made it"
     );
     assert!(why.chars().count() < 240, "a refusal runs long: {why}");

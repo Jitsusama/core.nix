@@ -80,9 +80,11 @@ impl<S: Store> Shared<S> {
         }
         let maker = (self.shares.as_ref()).and_then(|shares| shares.maker().ok().flatten());
         if one.by == BY && maker.as_deref() != Some(from.as_str()) {
+            let here = &self.machine;
             return Err(format!(
-                "{NONE_KEPT}: what {from:?} told says root's list declared it, and this node \
-                 keeps one so declared only from the machine that made it"
+                "{here} keeps no arrangement: {from} says root's list declared it, and one \
+                 so declared is kept only from the machine that made {here}; declare it in \
+                 root's list there"
             ));
         }
         let held = (self.arrangements).arranged(one, &from, jiff::Timestamp::now());

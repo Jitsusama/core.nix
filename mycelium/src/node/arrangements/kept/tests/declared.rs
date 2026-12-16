@@ -16,7 +16,7 @@ const LATER: &str = "2026-12-14T16:00:00Z";
 fn declared(repository: &str, at: Timestamp) -> Arrangement {
     Arrangement {
         by: "declared".to_owned(),
-        surface: "list".to_owned(),
+        surface: "root".to_owned(),
         ..arranged(repository, State::Stands, at)
     }
 }

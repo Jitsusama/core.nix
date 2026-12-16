@@ -225,8 +225,10 @@ root's list for its realm declares. The list is the file
 `/etc/mycelium/arranged-<realm>.json`, which the machine's own
 configuration lays and no session writes: a list of
 `{"host", "author", "repository", "paths", "mode"}`, each field
-required, read as an ask to arrange reads it, and no other read. It
-holds 65536 bytes and 256 entries at the most.
+required, read as an ask to arrange reads it, and no other read, as
+`[{"host": "harbour.example", "author": "wren", "repository":
+"wren/oars", "paths": [], "mode": "post"}]`. It holds 65536 bytes
+and 256 entries at the most.
 
 The node reads it once, as it starts. It is taken only where no
 account but root can change what its way names, each folder on the
@@ -238,8 +240,9 @@ arrangement, or shares the key of one before it, is left out by
 itself, and the log names it by its place in the list.
 
 Each entry is kept as an arrangement of the person that stands, made
-at this node: `by` is `declared`, `surface` is `list`, since no
-surface was proved for it, and `at` is the start that first read it.
+at this node: `by` is `declared`, `surface` is `root`, whose file it
+is, since no surface was proved for it, and `at` is the start that
+first read it.
 A press and a declared one for the same author and repository are
 one arrangement, and the press's stands: the list writes over nothing
 a press made, standing or ended, here or at another machine, so the
@@ -256,14 +259,16 @@ machine the person's worker machines are made from reaches each of
 them when that node next starts, and a name taken out leaves each of
 them the same way, with nothing restarted there.
 
-Nothing else makes one. An ask to arrange whose `by` is `declared`
-is refused ``no arrangement is kept: `by` says `declared`, which only
-the list root lays for this node makes; say what the person did to
-arrange it, as `press` ``. One a link brought that says `declared` is
-kept only from the machine this node's record says made it, and
-refused from any other, a node no machine made keeping none: `no
-arrangement is kept: what "<from>" told says root's list declared it,
-and this node keeps one so declared only from the machine that made
-it`. A node from before this keeps one a link brought that says
-`declared` from whom it keeps any, reads no list, and refuses no ask
-for its `by`.
+Nothing else makes one, and the two refusals that hold that open
+with the node's own machine. An ask to arrange whose `by` is
+`declared` is refused, before its surface is proved, ``<machine>
+keeps no arrangement: `by` says `declared`, which only root's list on
+a machine makes; say what the person did, as `press` ``. One a link
+brought that says `declared` is kept only from the machine this
+node's record says made it, and refused from any other, a node no
+machine made keeping none: `<machine> keeps no arrangement: <from>
+says root's list declared it, and one so declared is kept only from
+the machine that made <machine>; declare it in root's list there`. A
+node from before this keeps one a link brought that says `declared`
+from whom it keeps any, reads no list, and refuses no ask for its
+`by`.

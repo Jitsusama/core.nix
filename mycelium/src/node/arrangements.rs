@@ -72,6 +72,14 @@ impl<S: Store> Shared<S> {
     /// arrangement holds it or `by` says root's list declared it, and
     /// where the node's file can't take it.
     pub(super) async fn arrange_asked(&self, asked: Arrange) -> Reply {
+        if asked.by == declared::BY {
+            return Err(format!(
+                "{} keeps no arrangement: `by` says `{}`, which only root's list on a \
+                 machine makes; say what the person did, as `press`",
+                self.machine,
+                declared::BY
+            ));
+        }
         let surface = self.surface_proved(asked.surface.clone(), &ARRANGE).await?;
         let now = jiff::Timestamp::now();
         let made = arrangement(&asked, &surface, now)?;
@@ -89,13 +97,6 @@ fn arrangement(
     surface: &str,
     now: jiff::Timestamp,
 ) -> Result<Arrangement, String> {
-    if asked.by == declared::BY {
-        return Err(format!(
-            "{NONE_KEPT}: `by` says `{}`, which only the list root lays for this node \
-             makes; say what the person did to arrange it, as `press`",
-            declared::BY
-        ));
-    }
     let said = serde_json::json!({
         "person": PERSON,
         "host": asked.host,
