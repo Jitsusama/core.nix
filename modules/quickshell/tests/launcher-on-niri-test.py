@@ -1487,6 +1487,39 @@ def test_return_typed_with_the_text_acts_on_what_it_found(shell: Shell) -> None:
     shell.close_launcher()
 
 
+# The one of For You's four menus that holds To Look At, by the name its row says
+# (launcher/words/on.json), and what its row reads as once it holds any.
+INTEREST = "Might Interest You"
+INTEREST_HOLDS = re.compile(rf"{INTEREST} \u00b7 \d+")
+
+
+def in_for_you_with_looks(shell: Shell) -> None:
+    """Step into For You by its words and wait for its looks, which its menu's count says.
+
+    The four menus stand whatever they hold, so a look heard is read off the count Might
+    Interest You says at its side, never off a row that comes.
+    """
+    typed_at_once(shell, "'for you' -k Return")
+    shell.launcher_until(
+        lambda shown: (
+            shown["path"][-1:] == ["For You"]
+            and any(INTEREST_HOLDS.match(one["reads"]) for one in shown["things"])
+        )
+    )
+
+
+def into_to_look_at(shell: Shell) -> None:
+    """Step from For You into Might Interest You and on into its To Look At."""
+    in_for_you_with_looks(shell)
+    shell.down_to(INTEREST)
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["path"][-1:] == [INTEREST] and "To Look At" in shown["rows"]
+    )
+    shell.down_to("To Look At")
+    shell.step_in()
+
+
 # How many letters a search gathers each place's rows from, so a notice is found at home.
 GATHERED_FROM = 2
 
@@ -1611,11 +1644,8 @@ def test_for_yous_filter_steps_into_a_kind_and_minus_comes_back_out(shell: Shell
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        typed_at_once(shell, "'for you' -k Return")
         # The look blocks nothing and isn't due, so For You holds it in To Look At.
-        shell.launcher_until(
-            lambda shown: shown["path"][-1:] == ["For You"] and "To Look At" in shown["rows"]
-        )
+        in_for_you_with_looks(shell)
         shell.normal()
         shell.send_chars(":filter look")
         shell.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter look")
@@ -1663,7 +1693,7 @@ def looks_listed(shell: Shell, *titles: str) -> list[str]:
     while not set(titles) <= set(names) and time.monotonic() < deadline:
         time.sleep(launcher_on_niri.POLL)
         # A place missed is answered with what it was missing among, rows left out.
-        shown = shown_to_terminal(shell, "now", "for you", "to look at")
+        shown = shown_to_terminal(shell, "now", "for you", INTEREST.lower(), "to look at")
         names = [row["name"] for row in shown.get("rows", [])]
     return names
 
@@ -1734,12 +1764,7 @@ def test_a_look_cleared_in_for_you_is_written_cleared(shell: Shell) -> None:
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        typed_at_once(shell, "'for you' -k Return")
-        shell.launcher_until(
-            lambda shown: shown["path"][-1:] == ["For You"] and "To Look At" in shown["rows"]
-        )
-        shell.down_to("To Look At")
-        shell.step_in()
+        into_to_look_at(shell)
         shell.launcher_until(lambda shown: shown["path"][-1:] == ["To Look At"])
         shell.normal()
         shell.down_to("Cleared Look")
@@ -1784,12 +1809,7 @@ def test_an_act_on_one_look_weighs_the_keys_of_no_other(shell: Shell) -> None:
     try:
         shell.as_account(shell.ipc("toggle"))
         shell.launcher_ready()
-        typed_at_once(shell, "'for you' -k Return")
-        shell.launcher_until(
-            lambda shown: shown["path"][-1:] == ["For You"] and "To Look At" in shown["rows"]
-        )
-        shell.down_to("To Look At")
-        shell.step_in()
+        into_to_look_at(shell)
         shell.launcher_until(
             lambda shown: (
                 shown["path"][-1:] == ["To Look At"] and len(shown["rows"]) >= LOOKS_WAITING
