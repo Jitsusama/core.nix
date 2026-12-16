@@ -197,6 +197,48 @@ async fn a_steer_its_maker_checked_is_marked_by_its_surface_before_any_of_it_is_
     );
 }
 
+// The word is the far node's to say, and believed as its `checked`
+// is: of a steer no node checked it is dropped, and so it is from
+// an end no key proved made this machine, whose node this one's
+// takes no mark from. Such a steer is delivered as it was before
+// the word: the node is asked nothing and the answer names none.
+#[tokio::test]
+async fn a_surface_said_with_no_check_or_by_no_maker_is_dropped_and_no_mark_asked() {
+    let a_cells = json!({"text": "the build is done", "from": "LANE01"});
+    let persons = persons_words();
+    let surface = json!({"surface": "launcher"});
+    let unproved = [
+        (HOME, false, &a_cells, "a steer its node didn't check"),
+        (BY_NO_KEY, true, &persons, "an end no key proved"),
+        (DESK, true, &persons, "a desk that made nothing here"),
+    ];
+    for (far, checked, said, what) in unproved {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let mut asks = node_in(kept.path(), Node::Marks);
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (kept.path(), true), far).await;
+        let frame = crossing(7, said, checked, &surface);
+        let answer = answered((&mut lines, &mut writing), 7, &frame).await;
+        assert_eq!(
+            surface_answered(&answer),
+            None,
+            "wanted no surface answered of {what}"
+        );
+        assert_eq!(
+            asked_to_mark(&mut asks),
+            Vec::new(),
+            "wanted the node asked for no mark of {what}"
+        );
+        let named: Vec<Value> = (held(kept.path()).into_iter())
+            .map(|(_, _, says)| says)
+            .collect();
+        assert_eq!(
+            named.as_slice(),
+            std::slice::from_ref(said),
+            "wanted {what} delivered all the same"
+        );
+    }
+}
+
 // A surface is a word of 1 to 32 lowercase letters. Anything else
 // said in its place is read as no word at all: an end from before
 // the word says none, so one that says it badly is heard as that
