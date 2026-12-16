@@ -10,8 +10,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
-import { arrivals, fakeClock, SESSION } from "./support/arriving.ts";
+import { join } from "node:path";
+import { arrivals, fakeClock, QUEST, SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
+import { wrote } from "./support/scratch-archive.ts";
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -32,12 +34,17 @@ const IN_PARTS = {
 	stayedNeeded: 0,
 };
 
-/** Arrives by a done file saying `scratch`; what it was told of it. */
-async function toldOf(scratch: Record<string, unknown>) {
-	const { from } = await carried();
+/**
+ * Arrives by a done file saying `scratch`, over what the carry of
+ * the scratch at `left` said where one is named; what it was told
+ * of it.
+ */
+async function toldOf(scratch: Record<string, unknown>, left?: string) {
+	const { from } = await carried(undefined, { scratch: left });
 	const file = doneFileOf(from, SESSION);
 	const done = JSON.parse(readFileSync(file, "utf8"));
-	writeFileSync(file, JSON.stringify({ ...done, scratch }));
+	const said = { ...done, scratch: { ...done.scratch, ...scratch } };
+	writeFileSync(file, JSON.stringify(said));
 	const told: ScratchLaid[] = [];
 	const { whole } = await arriveAt(
 		folder(made, "arriving"),
@@ -85,6 +92,32 @@ describe("a done file that says its scratch went in parts", () => {
 			"it went in 2 parts, which this machine's harness lays none of",
 			"it went in 1 part, which this machine's harness lays none of",
 			"it went in parts, which this machine's harness lays none of",
+		]);
+	});
+
+	// No carry writes both, and a done file is a fenced command's to
+	// write too: the archive that came is laid, the parts still said.
+	it("is told so beside the archive laid, where its done file names one too", async () => {
+		const left = join(folder(made, "left"), QUEST);
+		wrote(left, "labs/out.txt", "ran\n");
+
+		const { told } = await toldOf({ parts: IN_PARTS.parts }, left);
+
+		expect(told).toEqual([
+			{
+				laid: false,
+				files: 1,
+				bytes: 4,
+				stayed: [
+					{
+						path: "./",
+						why: "it went in 2 parts, which this machine's harness lays none of",
+						needed: true,
+					},
+				],
+				stayedNeeded: 1,
+				packed: { stayed: [] },
+			},
 		]);
 	});
 

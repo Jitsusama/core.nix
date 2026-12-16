@@ -2,10 +2,11 @@
  * A folder a cache's tag marks, in a scratch a carry packs
  * (lib/internal/carry/scratch-tagged.ts): it stays whole as made
  * again whatever it is named, with its bytes said, and an archive
- * that brings such a tag is laid no further.
+ * that brings such a tag is laid but for that folder from its tag
+ * on.
  */
 
-import { symlinkSync } from "node:fs";
+import { existsSync, readdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { packedSaidIn } from "../../../../lib/internal/carry/scratch-goes.ts";
@@ -85,6 +86,28 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 		]);
 	});
 
+	it("says no bytes of a folder once its time to weigh is past", async () => {
+		const at = places();
+		wrote(at.scratch, "small/a", "ab");
+		const ticks = [1000, 1000, 2001];
+		const now = () => ticks.shift() ?? 2001;
+
+		expect(
+			await bytesUnder(join(at.scratch, "small"), {
+				left: 10,
+				until: 2000,
+				now,
+			}),
+		).toBeUndefined();
+		expect(
+			await bytesUnder(join(at.scratch, "small"), {
+				left: 10,
+				until: 2002,
+				now,
+			}),
+		).toBe(2);
+	});
+
 	it("says no bytes of a folder it has no entries left to weigh", async () => {
 		const weighing = { left: 2 };
 		const at = places();
@@ -149,25 +172,78 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 		});
 	});
 
-	it("is laid no further where an archive brings such a tag", () => {
+	// A harness from before the tag was known packs such a folder under
+	// a name no rule knew, and machines hold different harnesses for
+	// days: its session must not lose the rest of its scratch to a cache.
+	it("is laid but for that folder from its tag on, where an archive brings such a tag", () => {
 		const at = places();
 		const archive = archiveOf(join(at.into, NAME), [
-			{ path: "notes.md", holds: "read\n" },
-			{ path: "work/", type: "5" },
-			{ path: "work/CACHEDIR.TAG", holds: TAG },
-			{ path: "work/kept.txt", holds: "kept\n" },
+			{ path: "a.md", holds: "first\n" },
+			{ path: "wt-target/", type: "5" },
+			{ path: "wt-target/A.txt", holds: "before the tag\n" },
+			{ path: "wt-target/CACHEDIR.TAG", holds: TAG },
+			{ path: "wt-target/debug/", type: "5" },
+			{ path: "wt-target/debug/y", holds: "built\n" },
+			{ path: "wt-target/x", holds: "built\n" },
+			{ path: "wt-target-2/", type: "5" },
+			{ path: "wt-target-2/kept.txt", holds: "kept\n" },
+			{ path: "z.md", holds: "last\n" },
 		]);
 
 		const laid = layScratch({ archive, scratch: at.scratch, now: Date.now() });
 
-		expect(laid).toMatchObject({ laid: false, files: 1 });
-		expect(laid.stayed).toEqual([
-			{
-				path: NAME,
-				why: `entry 3 of the archive "work/CACHEDIR.TAG" can't be laid (${CACHE}), so nothing after it was read`,
-				needed: true,
-			},
+		expect(laid).toEqual({
+			laid: true,
+			files: 4,
+			bytes: 6 + 15 + 5 + 5,
+			stayed: [{ path: "wt-target/", why: CACHE, needed: false }],
+			stayedNeeded: 0,
+		});
+		// What sorted before the tag in its folder was laid already.
+		expect(readdirSync(join(at.scratch, "wt-target"))).toEqual(["A.txt"]);
+		expect(readdirSync(at.scratch).sort()).toEqual([
+			"a.md",
+			"wt-target",
+			"wt-target-2",
+			"z.md",
 		]);
+		expect(existsSync(join(at.scratch, "wt-target-2", "kept.txt"))).toBe(true);
+	});
+
+	it("still holds an entry of that folder to the archive's bounds", () => {
+		const at = places();
+		const archive = archiveOf(join(at.into, NAME), [
+			{ path: "wt-target/", type: "5" },
+			{ path: "wt-target/CACHEDIR.TAG", holds: TAG },
+			{ path: "wt-target/x", holds: "built\n" },
+			{ path: "z.md", holds: "last\n" },
+		]);
+		const bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 20, entries: 2 };
+
+		const laid = layScratch({
+			archive,
+			scratch: at.scratch,
+			now: Date.now(),
+			bounds,
+		});
+
+		expect(laid).toMatchObject({ laid: false, files: 0 });
+		expect(laid.stayed.map((one) => one.why)).toEqual([
+			`entry 3 of the archive can't be laid (past 2 entries in all), so nothing after it was read`,
+			CACHE,
+		]);
+	});
+
+	it("lays a tag right in the scratch as the plain file a carry packs it as", () => {
+		const at = places();
+		const archive = archiveOf(join(at.into, NAME), [
+			{ path: "CACHEDIR.TAG", holds: TAG },
+			{ path: "notes.md", holds: "read\n" },
+		]);
+
+		expect(
+			layScratch({ archive, scratch: at.scratch, now: Date.now() }),
+		).toMatchObject({ laid: true, files: 2, stayed: [] });
 	});
 
 	it("lays a file of the tag's name that holds no signature", () => {
