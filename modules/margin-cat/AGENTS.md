@@ -1570,9 +1570,10 @@ knocked off the side it should unravel and disappear off the edge of the window 
 bottom of the screen where it disappears. the yarn ball itself looks too much like a soccer
 ball."
 
-His bag is now a satchel bigger than a letter both ways, worn on his back with every leg
-seen under it. At 16:33Z: "he holds a letter smaller than the ones that are put down which
-looks like shit". Its end lay hidden behind his chest; it's drawn over him now, whole.
+His bag was a satchel on his back; 19:24Z: "the bag on his back doesn't look great". It's
+a canvas pack now, across his trunk, bigger than a letter laid. At 16:33Z: "he holds a
+letter smaller than the ones that are put down which looks like shit". Its end lay hidden
+behind his chest; it's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
 - Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
