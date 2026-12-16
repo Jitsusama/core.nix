@@ -30,6 +30,10 @@ What `../facts.rs` keeps apart from itself for its length:
   graphics and neural processors, and what it runs on.
 - `keeps_unattended.rs`: whether a machine's node keeps a start as
   one nobody attends, as the program that would begin it says.
+- `kept_for.rs`: a reading kept for a span from when it ended, by
+  a clock handed in, and read anew only past it, one reading at a
+  time, for what a machine's system says that changes seldom and a
+  node would else read at every ask.
 - `known_here.rs`: a machine's state, whom it is held for, its
   accelerators and whether the person is at it, each read as the
   nearest this build can act on where it is said in a word this
@@ -53,6 +57,10 @@ What `../facts.rs` keeps apart from itself for its length:
   long it waits for a disk that may not answer, a second on a
   machine and half a minute for one a test measures from nowhere,
   and which queue's record speaks for its room.
+- `sys_class.rs`: what Linux says of a machine's power supplies
+  and of its accelerators' drivers under /sys/class, each read once
+  in half a minute by the clock that goes on through sleep, and
+  only a whole listing kept.
 - `stops_and_starts.rs`: which node stops and starts machines. The
   word a node that does says in its machine's record, when it last
   looked, and how another machine's node reads it; what a node

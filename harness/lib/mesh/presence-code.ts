@@ -24,7 +24,10 @@ export const CODE_CHARS = 200;
 
 /** What a session runs, as a presence holds it. */
 export interface Code {
-	/** The version it runs: a commit, or the name of the folder it loaded. */
+	/**
+	 * The version it runs: a commit, or the name of the folder it
+	 * loaded where nothing there says one.
+	 */
 	readonly runs: string;
 	/** Whether it follows its install; missing from one that follows none. */
 	readonly follow?: FollowState;

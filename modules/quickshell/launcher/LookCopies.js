@@ -10,10 +10,10 @@
 // (tests/look-cells.qml).
 .pragma library
 
-// A quest's id, as the harness mints one, long or, as each is from 9 Dec 2026, its six
+// A quest's id, as the harness mints one, long under either of its prefixes, or its six
 // letters alone (QuestId.js's SHAPE, said again here since look-cells copies this file
 // without that one's folder); the only words joined to the quests' folder.
-const QUEST = /^(?:QEST-\d{8}-)?[0-9A-Z]{6}$/u;
+const QUEST = /^(?:(?:QEST|HYPH)-\d{8}-)?[0-9A-Z]{6}$/u;
 // A file's sum as the harness says it: SHA-256, in small hex.
 const SUM = /^[0-9a-f]{64}$/u;
 // The longest path within a quest's folder the harness names.

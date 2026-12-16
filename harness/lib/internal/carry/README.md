@@ -58,7 +58,8 @@ for the machine it came to,
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
 list, which its done file names and arriving writes into the looks
-folder there),
+folder there, `proposed-along.ts` for the record of the changes its
+quest put up, kept beside that folder),
 where a start made again begins what arrived, or why no one folder is
 told (`begins.ts`), settling (`settle.ts`,
 `settle-tree.ts`), the notes and runs that go along (`notes.ts`,
