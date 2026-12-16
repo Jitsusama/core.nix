@@ -22,24 +22,30 @@
  * name counts only where this command gave it one of those values.
  *
  * A clock time is a time of day with or without its date, read as
- * UTC: every machine reads it alike, and reading it again later gives
- * the same second while it is still to come. A word counted from the
- * day it is read, as `tomorrow 08:00` is, would name another day after
- * midnight, so it is no such time and its command stays held.
+ * UTC, so every machine reads it alike. One with its date is the same
+ * second whenever it is read. One without is the day's it was first
+ * read on, and read again after midnight it would be the next day's:
+ * said again, it is given the date of the day its wait began. A word
+ * counted from the day it is read, as `tomorrow 08:00` is, has no such
+ * date to give, so it is no such time and its command stays held.
  *
  * One wait more is no time at all: a program the machine's setting
  * names as only waiting (wait-programs.ts), run by `bash` with the
  * work it waits on as one plain word and, at most, its limit in
  * seconds. It stands where the sleep would, and is run again with
- * what is left of the limit it was given.
+ * what is left of the limit it was given, never more than that.
  */
 
 import { timerOf, timerWithLeft } from "./only-timer.ts";
 
 const MS_PER_SECOND = 1000;
 
-/** A name this reads: lowercase, so none is one bash treats as special. */
-const NAME = "[a-z_][a-z0-9_]*";
+/**
+ * A name this reads: lowercase from its first letter, so none is one
+ * bash treats as special. `_` alone is one of those: bash gives it
+ * the last word of each command it runs.
+ */
+const NAME = "[a-z][a-z0-9_]*";
 
 /** The second it is now, as `date` says it. */
 const NOW = String.raw`\$\(date(?:[ \t]+-u)?[ \t]+\+%s\)`;
@@ -76,15 +82,37 @@ const UNTIL_THEN = new RegExp(
 	String.raw`^(?:while[ \t]+\[[ \t]+"${NOW}"[ \t]+-lt[ \t]+"${THEN}"|until[ \t]+\[[ \t]+"${NOW}"[ \t]+-ge[ \t]+"${THEN}")[ \t]+\]$`,
 );
 
-/** A loop's body: one plain sleep. */
-const LOOP_SLEEP = /^do[ \t]+sleep[ \t]+\d+(?:\.\d+)?[smhd]?$/;
+/** A loop's body: one plain sleep, its number in the first group. */
+const LOOP_SLEEP = /^do[ \t]+sleep[ \t]+(\d+(?:\.\d+)?)[smhd]?$/;
+
+/**
+ * The least a loop sleeps each time round: one that slept nothing
+ * would turn a core for as long as its time is to come, under a job
+ * that says it only waits.
+ */
+const LOOP_LEAST_SECONDS = 1;
 
 /**
  * A step that runs a program by its whole path, with one plain word
- * for the work it waits on and at most a limit in whole seconds.
+ * for the work it waits on and at most a limit in whole seconds, of
+ * no more digits than a number is still written out in full by.
  */
 const PROGRAM =
-	/^bash[ \t]+(\/[\w./-]+)[ \t]+([a-z0-9][a-z0-9-]*)(?:[ \t]+(\d+))?$/;
+	/^bash[ \t]+(\/[\w./-]+)[ \t]+([a-z0-9][a-z0-9-]*)(?:[ \t]+(\d{1,9}))?$/;
+
+/** A clock time with no date where `date` reads one, cut in three. */
+const UNDATED =
+	/(\$\(date[ \t]+-u[ \t]+-d[ \t]+['"])(\d\d?:\d\d(?::\d\d)?Z?['"][ \t]+\+%s\))/g;
+
+/**
+ * `command` with each clock time that names no date given the date,
+ * in UTC, of the day `startedMs` fell on: the day `date` read it on
+ * first, whichever day it is run again on.
+ */
+function dated(command: string, startedMs: number): string {
+	const day = new Date(startedMs).toISOString().slice(0, "2026-12-16".length);
+	return command.replace(UNDATED, `$1${day} $2`);
+}
 
 /** No program: what is named where a caller names none. */
 const NO_PROGRAMS = (): readonly string[] => [];
@@ -171,6 +199,8 @@ function worthOf(
 	arithmetic: string,
 	named: ReadonlyMap<string, Worth>,
 ): Worth | undefined {
+	// Brackets pair as a sum's do: unpaired, bash reads no sum there.
+	if (!balanced(arithmetic)) return undefined;
 	const words: string[] = [];
 	WORD.lastIndex = 0;
 	while (WORD.lastIndex < arithmetic.length) {
@@ -241,6 +271,12 @@ function shaped(
 ): TimedWait | undefined {
 	const steps = stepsOf(command);
 	if (steps === undefined) return undefined;
+	// Read once for the command, however many of its steps run one.
+	let read: readonly string[] | undefined;
+	const known = (path: string) => {
+		read ??= programs();
+		return read.includes(path);
+	};
 	const named = new Map<string, Worth>();
 	const says: string[] = [];
 	let wait: TimedWait | undefined;
@@ -266,14 +302,15 @@ function shaped(
 			};
 		} else if (
 			UNTIL_THEN.test(step.text) &&
-			LOOP_SLEEP.test(steps[at + 1]?.text ?? "") &&
+			Number(LOOP_SLEEP.exec(steps[at + 1]?.text ?? "")?.[1]) >=
+				LOOP_LEAST_SECONDS &&
 			looped?.text === "done"
 		) {
 			if (wait !== undefined) return undefined;
 			// It reads the clock each time round, so it is run again as it is.
 			wait = { again: () => command };
 			at += 2;
-		} else if (runs?.[1] !== undefined && programs().includes(runs[1])) {
+		} else if (runs?.[1] !== undefined && known(runs[1])) {
 			if (wait !== undefined) return undefined;
 			const [, path, work, limit] = runs;
 			wait = {
@@ -312,16 +349,23 @@ export function isTimedWait(
 }
 
 /**
- * `command` as any machine runs it again once `spentMs` of it is
- * spent, ending when it first would have; nothing when `command` is
- * no timed wait.
+ * `command` as any machine runs it again at `now` once `spentMs` of
+ * it is spent, ending when it first would have; nothing when
+ * `command` is no timed wait. What is spent is never less than
+ * nothing, so no record of a start still to come lengthens a wait.
  */
 export function timedWaitAgain(
 	command: string,
 	spentMs: number,
 	programs: () => readonly string[] = NO_PROGRAMS,
+	now: number = Date.now(),
 ): string | undefined {
-	return (
-		timerWithLeft(command, spentMs) ?? shaped(command, programs)?.again(spentMs)
-	);
+	const timer = timerWithLeft(command, spentMs);
+	if (timer !== undefined) return timer;
+	const spent = Number.isFinite(spentMs) ? Math.max(0, spentMs) : 0;
+	const again = shaped(command, programs)?.again(spent);
+	// A start before the clock's own is no day at all: held to its first.
+	return again === undefined
+		? undefined
+		: dated(again, Math.max(0, now - spent));
 }

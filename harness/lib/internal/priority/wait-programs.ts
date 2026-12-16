@@ -17,14 +17,17 @@
  * ```
  *
  * A program counts only where the file at that path on this machine
- * has that sum, so a command naming it is run again where a session
- * lands only if the same text waits there. Nothing is named by
- * default, and whoever names one says by it that what the program
- * waits on reaches the machine a session lands on.
+ * has the sum this machine's setting gives it. A command naming it is
+ * run again where a session lands only if that machine's own setting
+ * names the path and its file there has that setting's sum: a record
+ * carries no sum, so two machines that name one path with different
+ * texts each run their own. Nothing is named by default, and whoever
+ * names one says by it that what the program waits on reaches the
+ * machine a session lands on.
  */
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import {
 	type ConfigLoadResult,
@@ -46,6 +49,21 @@ const PLAIN_PATH = /^\/[\w./-]+$/;
 
 /** A SHA-256 sum as hex. */
 const SUM = /^[0-9a-f]{64}$/;
+
+/**
+ * The largest file read as a program: a wait script is a few lines,
+ * and this is read where a command is judged, on the harness's thread.
+ */
+const LARGEST_BYTES = 1024 * 1024;
+
+/** The text of the plain file at `path`, where it is no larger than one is. */
+function programText(path: string): Uint8Array {
+	const found = statSync(path);
+	// A pipe or a device would hold the read for as long as it liked.
+	if (!found.isFile() || found.size > LARGEST_BYTES)
+		throw new Error(`${path} is no program's text`);
+	return readFileSync(path);
+}
 
 /**
  * The programs `section` names. One written wrong is left out rather
@@ -74,7 +92,7 @@ export function readWaitPrograms(section: unknown): readonly WaitProgram[] {
  */
 export function waitProgramsHere(
 	load: () => ConfigLoadResult = loadPackageConfigSync,
-	textAt: (path: string) => Uint8Array = readFileSync,
+	textAt: (path: string) => Uint8Array = programText,
 ): readonly string[] {
 	const loaded = load();
 	if (!loaded.ok) return [];

@@ -7,6 +7,11 @@ import {
 /** A time spent that every case here cuts a plain sleep by. */
 const SPENT = 100_000;
 
+/** The second every case here is run again at, on 16 December. */
+const NOW = Date.parse("2026-12-16T07:00:00Z");
+
+const DAY = 24 * 60 * 60 * 1000;
+
 describe("a wait whose whole meaning is a time", () => {
 	it.each([
 		// A timer, as before.
@@ -16,7 +21,7 @@ describe("a wait whose whole meaning is a time", () => {
 		// An hourly tick, as one session wrote it on 16 December.
 		[
 			'now=$(date -u +%s); target=$(date -u -d "08:08" +%s); sleep $((target-now)); date -u; echo "hour tick 08:08Z: take the lines; pass the bar"',
-			'now=$(date -u +%s); target=$(date -u -d "08:08" +%s); sleep $(( (target-now) > 0 ? (target-now) : 0 )); date -u; echo "hour tick 08:08Z: take the lines; pass the bar"',
+			'now=$(date -u +%s); target=$(date -u -d "2026-12-16 08:08" +%s); sleep $(( (target-now) > 0 ? (target-now) : 0 )); date -u; echo "hour tick 08:08Z: take the lines; pass the bar"',
 		],
 		[
 			"now=$(date -u +%s); t=$(date -u -d '2026-12-16 07:30:40' +%s); sleep $((t-now)) && date -u",
@@ -30,7 +35,7 @@ describe("a wait whose whole meaning is a time", () => {
 		// No name at all.
 		[
 			"sleep $(( $(date -u -d '07:30' +%s) - $(date -u +%s) ))\ndate -u",
-			"sleep $(( ($(date -u -d '07:30' +%s) - $(date -u +%s)) > 0 ? ($(date -u -d '07:30' +%s) - $(date -u +%s)) : 0 ))\ndate -u",
+			"sleep $(( ($(date -u -d '2026-12-16 07:30' +%s) - $(date -u +%s)) > 0 ? ($(date -u -d '2026-12-16 07:30' +%s) - $(date -u +%s)) : 0 ))\ndate -u",
 		],
 		[
 			'then=$(date -u -d "2026-12-16T09:00Z" +%s); sleep "$(( $then - $(date +%s) ))"',
@@ -43,11 +48,11 @@ describe("a wait whose whole meaning is a time", () => {
 		],
 		[
 			'until [ "$(date +%s)" -ge "$(date -u -d \'07:30\' +%s)" ]; do sleep 5; done',
-			'until [ "$(date +%s)" -ge "$(date -u -d \'07:30\' +%s)" ]; do sleep 5; done',
+			'until [ "$(date +%s)" -ge "$(date -u -d \'2026-12-16 07:30\' +%s)" ]; do sleep 5; done',
 		],
 	])("reads %j as one, run again as %j", (command, again) => {
 		expect(isTimedWait(command), command).toBe(true);
-		expect(timedWaitAgain(command, SPENT)).toBe(again);
+		expect(timedWaitAgain(command, SPENT, undefined, NOW)).toBe(again);
 	});
 
 	it.each([
@@ -70,6 +75,11 @@ describe("a wait whose whole meaning is a time", () => {
 		"t=$(date -u -d '07:30' +%s); sleep $((t-now))",
 		"t=$(date -u -d '07:30' +%s); t=$(date +%s); sleep $((t-t))",
 		"NOW=$(date -u +%s); T=$(date -u -d '07:30' +%s); sleep $((T-NOW)); date -u",
+		// `_` is bash's own: the last word of the command before.
+		"t=$(date -u -d '07:30' +%s); _=$(date +%s); sleep $((t-_))",
+		"_x=$(date -u -d '07:30' +%s); sleep $(( _x - $(date +%s) ))",
+		// Brackets that pair across a sum, not in it: bash reads no sum.
+		"t=$(date -u -d '07:30' +%s); sleep $(( t) - ($(date +%s) ))",
 		// A value that could hold more than a number.
 		"t=$(date -u -d '07:30' +'a[$(touch x)]'); now=$(date +%s); sleep $((t-now))",
 		't=$(date -u -d "$when" +%s); now=$(date +%s); sleep $((t-now))',
@@ -90,6 +100,9 @@ describe("a wait whose whole meaning is a time", () => {
 		'while [ "$(date -u +%s)" -lt "$(cat due)" ]; do sleep 20; done',
 		'while [ "$(date -u +%s)" -lt "$(date -u -d \'08:04\' +%s)" ]; do sleep 20; touch x; done',
 		'while [ "$(date -u +%s)" -lt "$(date -u -d \'08:04\' +%s)" ]; do make; done',
+		// A loop that sleeps nothing, or next to it, turns a core.
+		'while [ "$(date -u +%s)" -lt "$(date -u -d \'08:04\' +%s)" ]; do sleep 0; done',
+		'until [ "$(date +%s)" -ge "$(date -u -d \'08:04\' +%s)" ]; do sleep 0.01; done',
 		// A step cut where bash cuts none: a substitution left open, in
 		// a quoted word or out of one.
 		"echo $(date; sleep 5; date)",
@@ -106,23 +119,61 @@ describe("a wait whose whole meaning is a time", () => {
 		expect(timedWaitAgain(command, SPENT)).toBeUndefined();
 	});
 
-	it("sleeps nothing where its clock time passed on the way", () => {
-		// The guard is bash's own arithmetic, so it is read where it runs.
-		const again = timedWaitAgain(
-			"sleep $(( $(date -u -d '2026-12-16 07:30' +%s) - $(date +%s) )); echo due",
-			SPENT,
-		);
-		expect(again).toContain(" > 0 ? ");
-		expect(again).toContain(" : 0 ))");
+	// `date` reads a time of day as today's: run again after midnight
+	// it would be the next day's, and a waker due at 23:10 a day late.
+	it("names the day its wait began, whichever day it is run again on", () => {
+		const command =
+			"t=$(date -u -d '23:10' +%s); sleep $(( t - $(date +%s) )); date";
+		const began = Date.parse("2026-12-16T22:30:00Z");
+		const said =
+			"t=$(date -u -d '2026-12-16 23:10' +%s); sleep $(( (t - $(date +%s)) > 0 ? (t - $(date +%s)) : 0 )); date";
+
+		expect(
+			timedWaitAgain(command, 10 * 60_000, undefined, began + 10 * 60_000),
+			"the same evening",
+		).toBe(said);
+		expect(
+			timedWaitAgain(
+				command,
+				2 * 60 * 60_000,
+				undefined,
+				began + 2 * 60 * 60_000,
+			),
+			"after midnight",
+		).toBe(said);
+		expect(
+			timedWaitAgain(command, 3 * DAY, undefined, began + 3 * DAY),
+			"days on, at a second landing",
+		).toBe(said);
 	});
 
-	it("is run again from its first words at every move", () => {
-		// What runs where it lands is no shape a carry keeps: the call's
-		// first command is, and it is read again at each landing.
+	it("leaves a time that names its date as it is", () => {
 		const command =
-			"t=$(date -u -d '07:30' +%s); sleep $(( t - $(date +%s) )); date";
-		const once = timedWaitAgain(command, SPENT) ?? "";
-		expect(timedWaitAgain(command, SPENT * 2)).toBe(once);
+			"sleep $(( $(date -u -d '2026-12-16 07:30' +%s) - $(date +%s) )); echo due";
+
+		expect(timedWaitAgain(command, 3 * DAY, undefined, NOW + 3 * DAY)).toBe(
+			"sleep $(( ($(date -u -d '2026-12-16 07:30' +%s) - $(date +%s)) > 0 ? ($(date -u -d '2026-12-16 07:30' +%s) - $(date +%s)) : 0 )); echo due",
+		);
+	});
+
+	// A record may say any start: one still to come spends nothing, and
+	// one before any clock's is the first day a clock has.
+	it("reads a start no record could have as the nearest one a wait can", () => {
+		const command = "t=$(date -u -d '07:30' +%s); sleep $(( t - $(date +%s) ))";
+		const left = "sleep $(( (t - $(date +%s)) > 0 ? (t - $(date +%s)) : 0 ))";
+
+		expect(
+			timedWaitAgain(command, -3 * DAY, undefined, NOW),
+			"a start still to come",
+		).toBe(`t=$(date -u -d '2026-12-16 07:30' +%s); ${left}`);
+		expect(
+			timedWaitAgain(command, 1e300, undefined, NOW),
+			"a start before any clock's",
+		).toBe(`t=$(date -u -d '1970-01-01 07:30' +%s); ${left}`);
+		expect(
+			timedWaitAgain(command, Number.NaN, undefined, NOW),
+			"a start that is no time",
+		).toBe(`t=$(date -u -d '2026-12-16 07:30' +%s); ${left}`);
 	});
 });
 
@@ -147,6 +198,16 @@ describe("a wait on a program the machine names", () => {
 		expect(timedWaitAgain(command, SPENT, named)).toBe(again);
 	});
 
+	// A record's start still to come would else add to the limit.
+	it("gives it no more than the limit it had, whatever a record says of its start", () => {
+		const command = `bash ${WAITS} tern-7 300`;
+
+		for (const spent of [-3 * DAY, Number.NaN, 0])
+			expect(timedWaitAgain(command, spent, named), String(spent)).toBe(
+				command,
+			);
+	});
+
 	it.each([
 		// Another program, or this one by another road.
 		"bash /srv/runs/other.sh skiff-build-1",
@@ -161,6 +222,8 @@ describe("a wait on a program the machine names", () => {
 		`bash ${WAITS} "skiff build"`,
 		`bash ${WAITS} ../ended 300`,
 		`bash ${WAITS} skiff-build-1 5m`,
+		// A limit too long to be written out in full where it is said again.
+		`bash ${WAITS} skiff-build-1 9999999999999999999999`,
 		`bash ${WAITS} skiff-build-1 > out`,
 		`bash ${WAITS} skiff-build-1 | tail -1`,
 		// More than a wait: a read after it, a second wait, a name set.
@@ -195,5 +258,18 @@ describe("a wait on a program the machine names", () => {
 		isTimedWait("now=$(date +%s); sleep 5", counted);
 
 		expect(asked).toBe(0);
+	});
+
+	// Each asking reads the machine's setting and its files from disk.
+	it("asks once for a command, however many of its steps run one", () => {
+		let asked = 0;
+		const counted = () => {
+			asked += 1;
+			return [WAITS];
+		};
+
+		isTimedWait(`bash ${WAITS} tern-7; bash ${WAITS} skiff-build-1`, counted);
+
+		expect(asked).toBe(1);
 	});
 });

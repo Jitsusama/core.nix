@@ -275,6 +275,7 @@ describe("a timer taken up where its session lands", () => {
 		]);
 	});
 
+	// The day is the one its wait began on, as the cases' clock has it.
 	it("sleeps to its clock time again, the limit it had left over it", () => {
 		const landed = runner(STARTED + 1000 * SECOND);
 		const taking = takeUpTimer(
@@ -289,7 +290,7 @@ describe("a timer taken up where its session lands", () => {
 		expect(landed.ran).toEqual([
 			{
 				command:
-					'now=$(date -u +%s); target=$(date -u -d "08:08" +%s); sleep $(( (target-now) > 0 ? (target-now) : 0 )); date -u',
+					'now=$(date -u +%s); target=$(date -u -d "1970-01-01 08:08" +%s); sleep $(( (target-now) > 0 ? (target-now) : 0 )); date -u',
 				timeout: 2600,
 			},
 		]);
@@ -324,6 +325,31 @@ describe("a timer taken up where its session lands", () => {
 				timeout: undefined,
 			},
 		]);
+	});
+
+	// Judged as it is taken up and again as it starts, the setting read
+	// each time: what it wrote is never run on the first reading alone.
+	it("runs nothing where the landing machine names its program no longer as it starts", () => {
+		const command = "bash /srv/runs/wait.sh skiff-build-1 3000";
+		let named = ["/srv/runs/wait.sh"];
+		const landed = runner(STARTED + 1000 * SECOND);
+		const taking = takeUpTimer(timer(command), {
+			...landed.runner,
+			programs: () => named,
+		});
+		const { job, outcomes } = jobOf();
+
+		named = [];
+		taking?.start(job);
+
+		expect(taking, "taken up while it was named").toBeDefined();
+		expect(landed.ran).toEqual([]);
+		expect(outcomes).toHaveLength(1);
+		expect(outcomes[0]).toMatchObject({ failed: true });
+		expect(outcomes[0]?.summary).toMatch(
+			/no longer reads as a wait here, so it was not run again/,
+		);
+		expect(taking?.carry?.anywhere?.(), "nothing to carry on").toBeUndefined();
 	});
 
 	it("takes up no wait on a program the landing machine does not name", () => {

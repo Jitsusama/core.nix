@@ -169,8 +169,18 @@ export function takeUpTimer(
 				});
 				return;
 			}
-			const command =
-				timedWaitAgain(work.command, spent, programs) ?? work.command;
+			const command = timedWaitAgain(work.command, spent, programs, at);
+			if (command === undefined) {
+				// Judged a wait as it was taken up and no longer one now, as
+				// where the machine's setting changed between: never run as
+				// the record wrote it.
+				ended = true;
+				job.finish({
+					summary: `\`${label}\` was waiting when this session moved here, but it no longer reads as a wait here, so it was not run again.`,
+					failed: true,
+				});
+				return;
+			}
 			under = job.signal;
 			const running = runner.run(
 				command,
