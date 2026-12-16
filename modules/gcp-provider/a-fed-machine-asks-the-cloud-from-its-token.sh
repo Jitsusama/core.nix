@@ -63,6 +63,12 @@ kept=$(find "${XDG_STATE_HOME}" -name 'made-gcp-machine-fedtwo-*' -print -quit)
 [[ -z "${kept}" ]] || fail "it kept a place though it has no token"
 "${no_token}" offers >/dev/null ||
   fail "it offered nothing for want of a token, though an offer asks the cloud nothing"
+# Nor is its help, which asks the cloud nothing either, by either word.
+for word in --help -h; do
+  said=$("${no_token}" "${word}" 2>&1) ||
+    fail "it refused ${word} for want of a token, though its help asks the cloud nothing"
+  [[ "${said}" = "gcp-provider  "* ]] || fail "its ${word} with no token said no help: ${said}"
+done
 
 # Nor is anything asked by its other words, each of which asks the
 # cloud: the refusal is of every word but `offers`, not of a make alone.

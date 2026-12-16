@@ -58,7 +58,11 @@ let
     # Where the realm's necromass gatherer is linked below, run before
     # each release deletes a VM: linked, not named by its store path,
     # since the gatherer is built from the node's providers, this one
-    # among them.
+    # among them. For the same reason it is named whether or not one is
+    # linked there: whether the account has a gatherer is read from the
+    # node's providers, so the provider can't be built on the answer.
+    # The path is under the account's configuration, which core's fence
+    # lets no fenced command write.
     gather = "${config.xdg.configHome}/gcp-provider/necromass-gather";
   };
 in
@@ -130,12 +134,14 @@ in
     };
     stateFolder = mkOption {
       type = types.str;
-      default = "gcp-provider";
+      example = "kept-apart/gcp-provider";
       description = ''
         The folder of the account's state the provider keeps its places,
-        their keys and its logs under, from that state's top. One a fence
-        empties for a fenced command keeps a machine's private keys from
-        what runs there.
+        their keys and its logs under, from that state's top. Name one
+        the machine's fence empties for a fenced command, as a row of
+        `jitsusama.pi.harness.settings`' hidden places does: in any
+        other, what runs fenced reads each machine's private keys and
+        writes the files the provider decides who may ask by.
       '';
     };
     image = mkOption {
@@ -155,7 +161,7 @@ in
       '';
     };
     imageLandedAs = mkOption {
-      type = types.str;
+      type = types.strMatching "[a-z0-9_-]{1,32}";
       example = "landed";
       description = ''
         The name each line of the image's make log says by the commit the
@@ -172,11 +178,12 @@ in
       '';
     };
     from = mkOption {
-      type = types.str;
+      type = types.strMatching "[a-z0-9][a-z0-9-]*";
       example = "desk";
       description = ''
         This machine's name in the realm its node is of, which a made
-        machine knows its maker by.
+        machine knows its maker by: small letters, digits and hyphens,
+        since a made machine keeps no maker of another shape.
       '';
     };
     tokenFile = mkOption {
@@ -233,11 +240,12 @@ in
       '';
     };
     dataDisk = mkOption {
-      type = types.strMatching "[a-z][a-z0-9-]{0,15}";
+      type = types.strMatching "[a-z][a-z0-9]{0,15}";
       default = "data";
       description = ''
         Each machine's second disk's name, which its image mounts: the
-        device's name and, after the machine's, the disk's. A file of
+        device's name and, after the machine's, the disk's, as one word
+        of small letters and digits. A file of
         that name and `-snapshot` in the provider's state names the
         snapshot each is made of.
       '';
@@ -323,7 +331,9 @@ in
       description = ''
         A folder put first on the provider's path, for the gcloud that
         makes, finds and deletes machines, where a node's path holds
-        none. None leaves the path as it's found.
+        none. Name one that holds gcloud alone: whatever else is in it
+        is run before the provider's own tools. None leaves the path as
+        it's found.
       '';
     };
     package = mkOption {

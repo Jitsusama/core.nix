@@ -236,7 +236,13 @@ let
       ];
     }
   ];
-  providers = given.config.home-manager.users.someone.jitsusama.mycelium.providers;
+  account = given.config.home-manager.users.someone.jitsusama;
+  inherit (account.mycelium) providers;
+  # What the account's provider is told, as the lines its script opens
+  # with say each: the settings given above, not package.nix's own or
+  # another account's.
+  told = builtins.unsafeDiscardStringContext account.gcp-provider.package.text;
+  tells = name: value: lib.hasInfix "export ${name}='${value}'\n" told;
 in
 # The provider's masters and tunnels are Linux's, as its checks' stand-ins
 # are.
@@ -350,6 +356,29 @@ onLinux {
       roomReadsCache = true;
       roomAccount = null;
     }) "package.nix took a room reading the cache with no account to make it as";
+    assert lib.assertMsg (lib.all (from: refusesDisk { inherit from; }) [
+      ""
+      "Desk"
+      "desk.lan"
+      "my_desk"
+      "desk,room-wake=off"
+    ]) "package.nix took a maker's name a made machine would keep no maker by";
+    assert lib.assertMsg
+      (lib.all (imageLandedAs: refusesDisk { inherit imageLandedAs; }) [
+        ""
+        "Landed"
+        "landed from"
+      ])
+      "package.nix took a field of the image's log that the image's make would write under no such name";
+    assert lib.assertMsg (lib.all (dataDisk: refusesDisk { inherit dataDisk; }) [
+      ""
+      "big-data"
+      "Data"
+    ]) "package.nix took a data disk's name that isn't one word, which a read would pass over";
+    assert lib.assertMsg (refusesDisk {
+      namePrefix = "a-name-as-long-as-one-may-be-";
+      dataDisk = "sixteenletters16";
+    }) "package.nix took names that put a disk's copy past Compute Engine's 63 characters";
     pkgs.runCommandLocal "a-made-machine-is-spot-and-holds-no-account" inputs ''
       ${spot ./provider.sh}
       ${onDisk ./provider.sh}
@@ -411,5 +440,12 @@ onLinux {
   gcp-provider-is-one-of-its-nodes-providers =
     holds "gcp-provider-is-one-of-its-nodes-providers"
       "an account given gcp-provider's module names ${toString providers} as its node's providers, not the one gcp-provider"
-      (lib.length providers == 1 && lib.hasSuffix "/bin/gcp-provider" (lib.head providers));
+      (
+        providers == [ "${account.gcp-provider.package}/bin/gcp-provider" ]
+        && tells "GCP_PROVIDER_PROJECT" madeUp.project
+        && tells "GCP_PROVIDER_PREFIX" madeUp.namePrefix
+        && tells "GCP_PROVIDER_STATE" madeUp.stateFolder
+        && tells "GCP_PROVIDER_IMAGE_LANDED" madeUp.imageLandedAs
+        && tells "GCP_PROVIDER_REALM" "made-up"
+      );
 }

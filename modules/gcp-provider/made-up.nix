@@ -23,6 +23,18 @@ let
       exec "$@"
     '';
   };
+  # The gcloud a provider built on these settings finds first, which
+  # asks nothing of any cloud and says why.
+  refuses = pkgs.writeTextFile {
+    name = "gcloud-asks-no-cloud";
+    destination = "/bin/gcloud";
+    executable = true;
+    text = ''
+      #!${pkgs.runtimeShell}
+      echo "gcloud: this provider is built on made-up settings and asks no cloud" >&2
+      exit 69
+    '';
+  };
   # What a made machine's node declares, made up in the shape one takes:
   # where it reaches, that it costs, and how each kind of fence runs a
   # command there.
@@ -90,7 +102,8 @@ let
     # The second image the check's logs hold an id and a landed commit
     # for, so a log's first falls below it.
     imageFloor = 2;
-    imageLandedAs = "landed";
+    # Not the word a provider that read no setting would guess.
+    imageLandedAs = "landed-from";
     inherit declared;
     realm = "work";
     from = "home";
@@ -108,6 +121,10 @@ let
       "c3-standard-22-room"
     ];
     feeders = [ "Feeder_1" ];
+    # A provider built on these as they stand asks no cloud: its project
+    # is made up but in a real one's shape, so it could be somebody's.
+    # The checks that run it put their stand-ins here instead.
+    gcloudPath = "${refuses}/bin";
   };
 in
 settings

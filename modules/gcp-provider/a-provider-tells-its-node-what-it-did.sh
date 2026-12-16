@@ -30,7 +30,7 @@
 #   releases whatever it ends, writing one that didn't end 0 down in
 #   `stops`; one with none linked gathers nothing.
 # - A release asks a forge to remove no key, even with a forge's command
-#   on its path, gh or dt: a key gone from a forge leaves every commit
+#   on its path, gh or glab: a key gone from a forge leaves every commit
 #   it signed unverified, and a VM released can't sign one again.
 #
 #   bash a-provider-tells-its-node-what-it-did.sh PROVIDER GATHERING-PROVIDER
@@ -175,11 +175,11 @@ for ends in 0 75; do
     fail "a gatherer ending ${ends} was written down ${owed} times in stops"
 done
 
-# A release with a forge's commands on its path, gh and dt: each
+# A release with two forges' commands on its path, gh and glab: each
 # stand-in writes down whatever it is asked, so a release that asked a
 # forge for anything shows.
 mkdir -p "${work}/forge"
-for command in gh dt; do
+for command in gh glab; do
   {
     printf '#!%s\n' "${BASH}"
     # shellcheck disable=SC2016 # the stand-in's own words, expanded as it runs.

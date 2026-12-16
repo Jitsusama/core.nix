@@ -672,6 +672,8 @@
       # homeModules.gcp-provider's program is built from.
       lib.gcpProviderWrittenIn = [
         ./modules/gcp-provider/provider.sh
+        ./modules/gcp-provider/keep.sh
+        ./modules/gcp-provider/list.sh
         ./modules/gcp-provider/package.nix
       ];
 

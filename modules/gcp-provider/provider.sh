@@ -109,7 +109,7 @@ realm=${GCP_PROVIDER_REALM:?package.nix names the realm}
 from=${GCP_PROVIDER_FROM:?package.nix names this machine}
 declared=${GCP_PROVIDER_DECLARED:?package.nix names what a node declares}
 tunnel_gcloud=${GCP_PROVIDER_TUNNEL_GCLOUD:-gcloud}
-# The light tunnel, iap-tunnel.nix's Go program, which takes gcloud's
+# The light tunnel, a program package.nix may name, which takes gcloud's
 # own words and acts as the account gcloud impersonates. It holds the
 # tunnel only to a place whose `tunnel` file says `iap-tunnel`, so it
 # is tried on one place before the rest, and taking that file away
@@ -263,8 +263,8 @@ disk_type=${GCP_PROVIDER_DISK_TYPE:?package.nix names the kind of the boot disk}
 # hold 1,000 of pd-ssd, for many sessions' trees and the read rate
 # above. It's never smaller than the snapshot's own disk.
 data_disk=${GCP_PROVIDER_DATA_DISK:?package.nix names the data disk}
-[[ "${data_disk}" =~ ^[a-z][a-z0-9-]{0,15}$ ]] || {
-  printf 'gcp-provider: %s\n' "GCP_PROVIDER_DATA_DISK is ${data_disk}, not a short name of small letters, digits and hyphens" >&2
+[[ "${data_disk}" =~ ^[a-z][a-z0-9]{0,15}$ ]] || {
+  printf 'gcp-provider: %s\n' "GCP_PROVIDER_DATA_DISK is ${data_disk}, not one short word of small letters and digits" >&2
   exit 1
 }
 data_gib=${GCP_PROVIDER_DATA_GIB:?package.nix names the size of the data disk}
@@ -767,11 +767,11 @@ make_machine() {
   [[ "${seconds}" =~ ^[1-9][0-9]*$ ]] || fail "${seconds} isn't a number of seconds"
   # A machine made for one purpose says so from its make, so no hand
   # lays it after and none forgets it (GEC99M, 15 December): --no-seats
-  # WHY lays room-no-seats, which room-kept reads into the marker that
-  # keeps the machine without seats and off the fleet's list of machines
-  # to let go (room-kept.sh, node-said.sh); --builder lays room-builder
-  # too, which room-mark reads into a builder of the person's systems
-  # (room-mark.sh), and gives the reason where no --no-seats does. WHY
+  # WHY lays room-no-seats, which the made machine reads into the marker
+  # that keeps it without seats and off the fleet's list of machines to
+  # let go; --builder lays room-builder too, which the made machine
+  # reads into a builder of the person's systems, and gives the reason
+  # where no --no-seats does. Both are its image's to read. WHY
   # is one word of small letters, digits and dashes, so no comma ends
   # it early in --metadata. The person's own machines take neither:
   # they seat his sessions.
@@ -2898,11 +2898,13 @@ unread_place() {
   printf '%s %s %s unread %s%s\n' "${at}" "${name}" "${asker}" "${from}" "${as}" >>"${stops}"
 }
 
-# Every word but `offers` asks the cloud. Where package.nix names a
+# Every word but `offers`, `masters` and its help asks the cloud. Where
+# package.nix names a
 # token's file and none is there, or an empty one, nothing is asked:
 # gcloud would look for a login of its own, and on a machine holding
 # one the calls would start from that instead.
-[[ "${1:-}" = offers || "${1:-}" = masters || -z "${token_file}" || -s "${token_file}" ]] ||
+[[ "${1:-}" = offers || "${1:-}" = masters || "${1:-}" = --help || "${1:-}" = -h ||
+  -z "${token_file}" || -s "${token_file}" ]] ||
   fail "no access token is at ${token_file}, where package.nix says this machine is fed one, so nothing is asked of the cloud"
 
 # Its help, in the shape every command here takes (docs/commands.md), by
@@ -2934,6 +2936,8 @@ USAGE
 
 EXIT
   0 done · 1 refused or failed, with why on stderr
+  2 a keep refused for good · 3 system: another than at
+  its stop · 69 the machine is stopped
 EOF
 }
 

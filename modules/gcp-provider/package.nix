@@ -8,6 +8,10 @@
   writeShellApplication,
   writeText,
   coreutils,
+  findutils,
+  gawk,
+  gnugrep,
+  gnused,
   jq,
   openssh,
   util-linux,
@@ -47,8 +51,10 @@
   networkTag,
   # The folder of the account's state it keeps its places, keys and logs
   # under, from that state's top: one a fence empties for a fenced
-  # command keeps a machine's private keys from it.
-  stateFolder ? "gcp-provider",
+  # command keeps a machine's private keys from it. It has no folder of
+  # its own to fall to, since one nobody named is one no fence was told
+  # to empty.
+  stateFolder,
   # The file this machine is fed an access token in, which every call
   # starts from and still acts as `actsAs`, for a machine with no login
   # of gcloud's; or none, which leaves gcloud its own login
@@ -181,19 +187,21 @@ let
     GCP_PROVIDER_ROOM_ACCOUNT = if roomAccount == null then "" else roomAccount;
     GCP_PROVIDER_FEEDERS = lib.concatStringsSep " " feeders;
     GCP_PROVIDER_DECLARED = "${writeText "declared.json" (builtins.toJSON declared)}";
-    # Both said on every build, blank where none is named: left unsaid,
-    # the provider would read each from whoever runs it, and the script
-    # is root's on every machine it makes.
+    # Each said on every build, blank where none is named: left unsaid,
+    # the provider would read it from whoever runs it, and the script
+    # is root's on every machine it makes, as a tunnel's program is what
+    # ssh runs to reach one.
     GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
     GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
     GCP_PROVIDER_GATHER = if gather == null then "" else gather;
-  }
-  // lib.optionalAttrs (tunnelGcloud != null) {
-    GCP_PROVIDER_TUNNEL_GCLOUD = "${tunnelGcloud}/bin/gcloud";
-  }
-  // lib.optionalAttrs (iapTunnel != null) {
-    GCP_PROVIDER_IAP_TUNNEL = lib.getExe iapTunnel;
+    GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
+    GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
   };
+  # The longest name a disk of a machine's may take: its opening, an
+  # asker's sixteen letters, a hyphen and the ten digits of its time,
+  # then a hyphen and the data disk's name, and the `-read` a copy of it
+  # for another machine ends with.
+  longestDisk = lib.stringLength namePrefix + 27 + 1 + lib.stringLength dataDisk + 5;
   # Each said in the script's own words, in single quotes, rather than
   # as writeShellApplication's runtimeEnv, which writes a plain word
   # bare: shellcheck reads a bare word with dashes in it, as a project's
@@ -230,6 +238,23 @@ assert lib.assertMsg (!roomReadsCache || roomAccount != null)
 # of other letters is no VM's name; provider.sh reads it into patterns.
 assert lib.assertMsg (builtins.match "[a-z][a-z0-9-]{0,30}-" namePrefix != null)
   "gcp-provider's namePrefix is ${builtins.toJSON namePrefix}, not small letters, digits and hyphens ending at a hyphen";
+# The data disk's name is one word: a read copies a machine's disks by
+# its name and one word after it, and would pass over a disk of two.
+assert lib.assertMsg (builtins.match "[a-z][a-z0-9]{0,15}" dataDisk != null)
+  "gcp-provider's dataDisk is ${builtins.toJSON dataDisk}, not one short word of small letters and digits";
+# Compute Engine names nothing past 63 characters, and would refuse the
+# disk at a make or its copy at a read, for an asker of a long name alone.
+assert lib.assertMsg (longestDisk <= 63)
+  "gcp-provider's namePrefix and dataDisk would name a disk's copy in ${toString longestDisk} characters, past Compute Engine's 63";
+# The made machine keeps a maker only by a plain name, and lets in no key
+# said by another, so one it would refuse is refused before a machine is
+# made and billed that nothing then reaches.
+assert lib.assertMsg (builtins.match "[a-z0-9][a-z0-9-]*" from != null)
+  "gcp-provider's from is ${builtins.toJSON from}, not a plain name of small letters, digits and hyphens, which a made machine keeps its maker by";
+# The field is read into jq as a name, and the image's make holds it to
+# this shape where it writes it.
+assert lib.assertMsg (builtins.match "[a-z0-9_-]{1,32}" imageLandedAs != null)
+  "gcp-provider's imageLandedAs is ${builtins.toJSON imageLandedAs}, not a field's name of small letters, digits, hyphens and underscores";
 assert lib.assertMsg
   (builtins.match "[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*" stateFolder != null)
   "gcp-provider's stateFolder is ${builtins.toJSON stateFolder}, not a folder's path from the top of the account's state";
@@ -242,6 +267,10 @@ writeShellApplication {
   # own_scope); a Mac has none, and dials its masters bare.
   runtimeInputs = [
     coreutils
+    findutils
+    gawk
+    gnugrep
+    gnused
     jq
     openssh
     util-linux

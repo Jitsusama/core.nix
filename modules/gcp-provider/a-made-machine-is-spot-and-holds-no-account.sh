@@ -8,7 +8,7 @@
 # apart already (a-kept-machine-is-the-persons.sh).
 #
 # - It offers its four shapes, each a line of JSON with the facts a node
-#   reads, in bytes, and what declared.nix says, its strict fence's
+#   reads, in bytes, and what its build declares, its strict fence's
 #   `runs` the store's strict launcher as worker, then `--`, letting
 #   in no builder, forge or secret and saying it holds no agent's
 #   session, its fenced agents' fence the same but for that word, and
@@ -1899,7 +1899,7 @@ left=$(find "${places}" -mindepth 1 -maxdepth 1 ! -name .making)
 # naming its own image with no id refuses as before (HBZALA ca8fb19e).
 landed_commit=0123456789abcdef0123456789abcdef01234567
 logged_from() {
-  printf '{"image":"%s","id":"%s","landed":"%s"}' "$1" "$2" "${3-${landed_commit}}"
+  printf '{"image":"%s","id":"%s","landed-from":"%s"}' "$1" "$2" "${3-${landed_commit}}"
 }
 older_id=2718281828459045235
 older_line=$(logged_from made-gcp-machine-node-older "${older_id}")
@@ -2090,8 +2090,14 @@ for bad in $'AAAAC3NzaC1lZDI1NTE5AAAAIStandInHostKeyStandInHostKeyStandInHostKey
   fi
   [[ ! -e "${places}/${fresh}/known_hosts" ]] || fail "it kept the host key ${bad}"
 done
-"${provider}" link --realm work "${fresh}" </dev/null || fail "its fresh link failed"
-[[ -s "${places}/${fresh}/known_hosts" ]] || fail "its fresh link kept no host key"
+# One said whole, its kind before it, as a node that publishes its own
+# key says it, is kept as it was said, with no kind written twice.
+whole="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI$(printf 'b%.0s' {1..43})"
+HOST_KEY=${whole} "${provider}" link --realm work "${fresh}" </dev/null ||
+  fail "its fresh link failed, on a host key said with its kind"
+kept_whole=$(cut -d' ' -f2- "${places}/${fresh}/known_hosts")
+[[ "${kept_whole}" = "${whole}" ]] ||
+  fail "its fresh link didn't keep the host key said with its kind as it was said"
 # A glob no file matches stays as it was written, which names nothing:
 # the bash a check runs in has no compgen to ask.
 partial=("${places}/${fresh}"/known_hosts.*)

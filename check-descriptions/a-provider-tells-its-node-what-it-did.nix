@@ -7,6 +7,6 @@
   with its store hash and writes it in `stops`, stopping still where it can't read one, while
   `system` says the system the place runs beside its stop's, ending 0 on the same, 3 on another and
   1 on none read, each of the last two written down; and a release asks a forge to remove no key,
-  even with gh or dt on its path; and a release runs a linked necromass gatherer first, leaving its
+  even with gh or glab on its path; and a release runs a linked necromass gatherer first, leaving its
   place, by one word the gatherer takes, `gcp-provider-for-ASKER`
 ''
