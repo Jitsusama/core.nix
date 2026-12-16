@@ -2,12 +2,15 @@
  * A snapshot the way the disk guard leaves one whose commit tracks a
  * file in a folder it empties: detached at its commit, with that one
  * tracked file deleted from it and not staged. For the cases of what
- * takes such a tree back and what still keeps it; and the identity a
- * snapshot's record is written under, for a case that writes one.
+ * takes such a tree back and what still keeps it; the identity a
+ * snapshot's record is written under, for a case that writes one; and
+ * such a snapshot among the sweep's live records.
  */
 
-import { realpathSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { TreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	type TreeIdentity,
 	treeIdentity,
@@ -26,6 +29,40 @@ export function snapshotAt(commit: string): TreeIdentity {
 		purpose: "review",
 		commit,
 	});
+}
+
+/** The folder a commit of {@link snapshotHolding} keeps its file in. */
+export const INSTALL = join("fixture", "node_modules");
+
+/**
+ * A snapshot named `name` among a sweep set-up's records, held by
+ * `owner`, pinned at a commit of its own on main that holds one file
+ * under a folder named `node_modules`.
+ */
+export async function snapshotHolding(
+	setup: { main: string; state: string; memory: TreeMemory },
+	name: string,
+	owner: { pid: number; startedAt: number },
+): Promise<{ tree: string; commit: string }> {
+	mkdirSync(join(setup.main, INSTALL), { recursive: true });
+	writeFileSync(join(setup.main, INSTALL, "test_module.js"), `// ${name}\n`);
+	await git(setup.main, "add", "-f", join(INSTALL, "test_module.js"));
+	await git(setup.main, "commit", "-q", "-m", `a fixture for ${name}`);
+	const commit = (await git(setup.main, "rev-parse", "HEAD")).trim();
+	const tree = join(setup.state, name);
+	await git(setup.main, "worktree", "add", "-q", "--detach", tree, commit);
+	setup.memory.remember({
+		identity: snapshotAt(commit),
+		path: tree,
+		providerId: "git-worktree",
+		owners: [owner],
+	});
+	return { tree, commit };
+}
+
+/** Empty the folder a tree's commit keeps a file in, as the guard does. */
+export function emptied(tree: string): void {
+	rmSync(join(tree, INSTALL), { recursive: true });
 }
 
 /** Where an emptied snapshot and its repository are, and its commit. */

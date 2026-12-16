@@ -9,7 +9,7 @@ both, in the person's login or a unit of theirs, and asks the first
 | File            | What it holds                                            |
 | --------------- | -------------------------------------------------------- |
 | `a-machine.sh`  | the program: what it is asked, the order it asks in and  |
-|                 | where it stops; it reads the four parts below from its   |
+|                 | where it stops; it reads the five parts below from its   |
 |                 | own folder, and ends 69 naming one it can't read         |
 | `judges.sh`     | its part that says which machine is fit and which        |
 |                 | session is asked, from the node's lists                  |
@@ -20,6 +20,9 @@ both, in the person's login or a unit of theirs, and asks the first
 |                 | lines                                                    |
 | `carries.sh`    | its part that asks a carry and looks at those out at     |
 |                 | once, each beside the others, until each came in         |
+| `a-quest.sh`    | its part that takes the sessions of one quest as the one |
+|                 | carry the node makes of them: those gathered, what is    |
+|                 | said and kept of each, and a carry made in part          |
 | `checks.nix`    | the check that runs the program's cases                  |
 | `package.nix`   | the program built as a command, with what it runs        |
 
@@ -32,10 +35,13 @@ carry brought of a session's scratch,
 says of letting the machine go,
 `../tests/empties-a-machine-again.sh` to how it goes round its sessions
 again, `../tests/empties-a-machine-at-once.sh` to how many carries it
-has out at once and `../tests/empties-a-machine-refused.sh` to what it
-says of a carry that failed at a step, each on
+has out at once, `../tests/empties-a-machine-together.sh` to how it
+moves the sessions of one quest together and
+`../tests/empties-a-machine-refused.sh` to what it says of a carry that
+failed at a step, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
-`../tests/a-node-an-emptying-asks.sh`, and
+`../tests/a-node-an-emptying-asks.sh`, and all run in turn by
+`../tests/empties-a-machine-cases.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
 No machine's configuration takes the command: whoever runs it builds
 `package.nix` or runs `a-machine.sh` from this folder, taken whole.
@@ -76,6 +82,17 @@ says nothing of one, and how many paths stayed on the machine left, so
 that every session moved isn't read as nothing of theirs left there. A
 list of the node's that can't be read, or that it answers with no list
 in it, ends the run at 69, and the count is said there too.
+
+The sessions of one quest on the machine left go in one carry, as the
+node carries them: the quest is given once and its carry asked once,
+naming them all, and each is then read back by itself, by its own
+arrival's file. Each counts toward the carries out at once, and a quest
+of more sessions than that goes with no other carry out. Where the node
+says it made the carry in part, those it told are read back and the
+rest are asked again as the run next goes round, the ones it took
+standing on the landing machine by then. A carry whose answer names an
+address the run asked no carry of stops the asking, since nothing here
+reads that one back.
 
 ## What Bars a Release
 
@@ -134,14 +151,22 @@ between. A release is decided from that file, runs later.
   its harness doesn't say it lays again where the session arrives (an entry
   of `presence.waits` with no `laidAgain: true`), one a terminal is joined
   to, one whose presence the list doesn't hold, one with no quest, one
-  that ended and waits for no start and one whose quest has a second
-  session, on the machine or on another, is passed over with a line
-  saying why. A session that ended is no second session of its quest,
-  unless it waits parked for its holder to start it again: a carry
-  leaves one that ended for good where it lies. A lease a session holds
+  that ended and waits for no start and one whose quest has a session
+  on a second machine is passed over with a line saying why. A session
+  that ended is no session of its quest for that, unless it waits parked
+  for its holder to start it again: a carry leaves one that ended for
+  good where it lies. One on the landing machine that this program asked
+  a carry of is none either: it is where the rest are going. A lease a
+  session holds
   is in no list: its carry is refused by the session itself, and nothing
   moves. A carry that failed at a step is said with the line it ended on
   and that step's own words after it.
+- **It moves a quest whole or not at all, and nobody it wasn't asked
+  to.** The sessions of one quest on the machine left are judged as
+  one: where one isn't at rest they all wait, where one is passed over
+  they all are, each with a line naming which of them and why, and
+  where one of them isn't named to a run asked for some, none goes and
+  the line says to name it too.
 - **It moves a session with something standing to the person only onto a
   machine that lays it again.** One whose presence lists a question, an
   approval or a block for them (an entry of `presence.wanting` with
@@ -262,8 +287,7 @@ between. A release is decided from that file, runs later.
 ## What It Leaves to Others
 
 It chooses neither machine: both are named to it. It makes no unit and no
-timer, and nothing in core runs it. It moves a quest's sessions only where
-the quest has one, since the node carries a quest's one session. It reads
+timer, and nothing in core runs it. It reads
 no session's sense, and brings nothing a carry doesn't: a folder outside a
 held tree, a session's temporary folder and its running commands stay
 behind. An arrival's file is written on the landing machine by the account

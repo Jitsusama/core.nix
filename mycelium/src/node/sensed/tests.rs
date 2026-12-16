@@ -21,6 +21,7 @@ mod bounds;
 mod fences;
 mod held;
 mod kept;
+mod kept_moved;
 mod keys;
 mod links;
 mod machines;

@@ -408,7 +408,8 @@ more, and the gate names and keeps each case that passed only then
 builder's run ask each case once. A run that is stopped removes its
 checkout and
 scratch, and one killed outright has them swept by a later run, three
-hours on. That is all it holds against a session: on a room today a
+hours on, with the list of changed paths and the copy it judged.
+That is all it holds against a session: on a room today a
 session runs as the account the gate runs as, with no fence between
 them, so one can write the gate's store and reach into a run under way,
 and the head's own code runs there as that account. A check run on a
@@ -418,7 +419,21 @@ session can write. The same holds for a run a machine that is no room asks
 for, since the node runs it on a room as that account. Both scripts
 still take a pass nix-offload's keeper kept where a machine runs one,
 which the gate no longer reaches from such a machine and a later
-change removes. The runs take minutes, so a
+change removes.
+
+What a run said is taken away by a later run too, and by no timer. A
+refusal names its file, so it is kept while a branch of the origin it
+was run for still names the commit and main doesn't hold it, seven
+days at the longest (`GATE_SAID_KEPT_DAYS`), and never taken in its
+first three hours. A file opens with the origin its run was for, and
+only that origin's branches say its commit has moved: one that names
+another origin, or none, lies out its seven days unless main holds its
+commit. So `here/` holds the last three hours' runs and the heads
+still standing unmerged. The gate's store beside it holds origin's
+history once, as any clone does, and grows only as the repository
+does.
+
+The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
 that asks one alike:
 

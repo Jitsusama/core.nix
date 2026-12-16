@@ -32,16 +32,16 @@ module:
   It goes to no worker whose lane only shares that address with the
   session that gave it, which lives here.
 - `entries.rs`: a session's entries asked over a link. An end says in
-  its hello that it answers them, hands an ask its key proved to its
+  its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
   node's reader says, no more than a window past what its asker took
   and two asks at once, with eight that follow apart from them. An
   ask a session makes is handed that node as the session's, a
   worker's too, and one whose asker is no session's id is refused;
   a session's asks take turns of their own (`entries/`).
-  An end no key proved, a worker whose ask names no session that
-  asks, and a node that answers amiss are each refused or failed in
-  this end's words. The asking end says no ask whose asker left
+  An end its link didn't prove, a worker whose ask names no session
+  that asks, and a node that answers amiss are each refused or failed
+  in this end's words. The asking end says no ask whose asker left
   before its loop took it.
 - `fed_runs/`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
