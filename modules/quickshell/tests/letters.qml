@@ -267,13 +267,23 @@ QtObject {
                 [{ name: "Save Power", into: "" }]]);
         const long = "It counts in both totals, which doubles March's spend in the summary "
             + "until the split is mended.";
-        check(failures, "what follows an answer is said after its name where it's a phrase, "
-            + "and at the side, whole and only there, where a row would cut it",
-            [Letters.followsSaid("it counts in that trip alone"),
-                Letters.followsSaid(`  ${long.replace("which", "\n which")} `),
-                Letters.followsSaid(""), Letters.followsSaid(undefined)],
-            [{ note: "it counts in that trip alone", aside: "" }, { note: "", aside: long },
-                { note: "", aside: "" }, { note: "", aside: "" }]);
+        check(failures, "what follows an answer is said on one line, as a row says it",
+            [Letters.oneLine("it counts in that trip alone"),
+                Letters.oneLine(`  ${long.replace("which", "\n which")} `),
+                Letters.oneLine(""), Letters.oneLine(undefined)],
+            ["it counts in that trip alone", long, "", ""]);
+        const labels = { options: "Options: {part}.", chooses: "I'd choose: {part}." };
+        const apart = { options: "the first trip; both trips", recommended: "the first trip" };
+        check(failures, "an ask that serves no answers says the options its session listed "
+            + "and the one it would choose under what led to it, each a paragraph ended as "
+            + "a sentence, one that ends its own keeping its end",
+            [Letters.ledWith("Eleven name two trips.", apart, labels),
+                Letters.ledWith("", { options: " keep it; drop it? " }, labels),
+                Letters.ledWith("Eleven name two trips.", null, labels),
+                Letters.ledWith("Eleven name two trips.", {}, labels)],
+            ["Eleven name two trips.\n\nOptions: the first trip; both trips.\n\n"
+                + "I'd choose: the first trip.", "Options: keep it; drop it?",
+                "Eleven name two trips.", "Eleven name two trips."]);
     }
 
     function run() {

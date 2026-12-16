@@ -124,6 +124,14 @@ Rectangle {
     // its words and the say leave, giving way first by whole items from
     // its end (VKCF3Z, 2026-11-09 [6918348b]).
     property string note
+    // Whether its note stands off the cursor too, as an answer's says
+    // where it leads on every row at once (E6N55C, 2026-12-16). One that
+    // stands is said whole or not at all: given way by words, as the
+    // cursor's is, it would read on each row as all there was to say.
+    property bool noteStands: false
+    // Whether its note isn't said whole on the row, so the launcher says
+    // it whole at the row's side (its drawerOf).
+    readonly property bool noteCut: note !== "" && noteWhole !== note
     // A word after the name, muted: "here" beside a workspace.
     property string count
     // Whether its side is its need, as a player's "paused \u00b7 0:00 of
@@ -468,7 +476,8 @@ Rectangle {
             return "";
         const room = row.noteEnd - row.noteFrom
             - (row.noteApart === "" ? 0 : row.wordsAdvanced(row.noteApart));
-        return Reading.noteFitted(row.note, room, row.wordsMeasured);
+        const fitted = Reading.noteFitted(row.note, room, row.wordsMeasured);
+        return row.noteStands && fitted !== row.note ? "" : fitted;
     }
 
     Text {

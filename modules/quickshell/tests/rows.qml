@@ -398,6 +398,16 @@ ShellRoot {
             Choice { id: notingLong; width: root.panel; name: root.long + root.long
                 side: "not answering"; sides: 60; note: "a password"; glyph: "$"
                 selected: true }
+            // A note that stands off the cursor: whole where the row holds
+            // it, and none of it where it doesn't, the cursor's row or not.
+            Choice { id: standingShort; width: root.panel; name: "The First Trip"
+                side: "recommended"; note: "it counts in that trip alone"; noteStands: true
+                glyph: "$" }
+            Choice { id: standingLong; width: root.panel; name: "Both Trips"
+                note: `${root.sentence} ${root.long}`; noteStands: true; glyph: "$" }
+            Choice { id: standingLongOn; width: root.panel; name: "Both Trips"
+                note: `${root.sentence} ${root.long}`; noteStands: true; glyph: "$"
+                selected: true }
             // A home row's names, its room set below to what Qt draws them
             // in with a pixel to spare, as a row's are measured, and one more.
             Choice { id: namesDrawn; width: root.panel; name: "Home"; glyph: "$"
@@ -1232,6 +1242,17 @@ ShellRoot {
             notingLong.nameCut && notingLong.noteWhole === ""
                 && longTexts.every(t => !t.text.includes("a password")),
             said(longTexts));
+        const stood = drawn(standingShort, []);
+        expect("a note that stands is drawn whole off the cursor, and says it isn't cut",
+            standingShort.noteWhole === standingShort.note && !standingShort.noteCut
+                && stood.some(t => t.text.includes("it counts in that trip alone")),
+            said(stood));
+        const unstood = drawn(standingLong, []).concat(drawn(standingLongOn, []));
+        expect("one its row can't say whole isn't said there at all, on the cursor or off, "
+            + "and says it's cut",
+            [standingLong, standingLongOn].every(row => row.noteWhole === "" && row.noteCut)
+                && unstood.every(t => !t.text.includes("billed")),
+            said(unstood));
     }
 
     function sayHolds() {

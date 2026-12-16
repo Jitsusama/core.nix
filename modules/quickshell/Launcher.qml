@@ -11720,10 +11720,15 @@ Scope {
         if (told && typeof row.drawerUnread === "function" && row.drawerUnread())
             told.unread = true;
         const drawer = own ? own : Showing.composed(row);
-        // One that would only repeat its row is never shown (Showing.adds);
-        // one shown lists its row's acts and their keys (Showing.acted),
-        // but not `bare`, as drawerWanted asks it (drawerActed).
-        if (!Showing.adds(drawer, row))
+        // One that would only repeat its row is never shown (Showing.adds),
+        // but the cursor row's whose note the row couldn't say whole, which
+        // is then said whole here and nowhere else (Showing.saysCutNote,
+        // cursorNoteCut). One shown
+        // lists its row's acts and their keys (Showing.acted), but not
+        // `bare`, as drawerWanted asks it (drawerActed).
+        const noteAside = row === selected
+            && Showing.saysCutNote(drawer, row, cursorNoteCut);
+        if (!Showing.adds(drawer, row) && !noteAside)
             return null;
         if (bare)
             return Object.assign({}, drawer, { actsToCome: true });
@@ -11739,6 +11744,13 @@ Scope {
         return wanted?.actsToCome === true && actsListed(drawerRow)
             ? Showing.acted(wanted, drawerRow) : wanted;
     }
+
+    // Whether the cursor row's note isn't said whole on its row (Choice's
+    // noteCut), as its delegate says while it's selected. drawerOf is
+    // asked of rows with no delegate too, the terminal's show among them,
+    // and a delegate asked by its index tells no binding when its fit
+    // moves, so the row says it here (Y2YBTS, 2026-12-16).
+    property bool cursorNoteCut: false
 
     // Whether a row's verbs are its acts: a place's, and a row whose
     // Return steps into what it holds, are the rows inside it, which its
@@ -12962,6 +12974,10 @@ Scope {
             // it's said.
             stands: foot.saidStands,
             noted: list.itemAtIndex(root.current)?.drawnRow.noteWhole ?? "",
+            // Whether that note isn't said whole there, so its side says it.
+            noteCut: root.cursorNoteCut,
+            // The notes that stand on rows off the cursor, by each row's name.
+            notesStanding: list.notesStanding(),
             glance: standing.said,
             // Where Return's key starts, which holds still as the arrows go.
             keysAt: Math.round(foot.returnAt),
@@ -19794,6 +19810,19 @@ Scope {
                                 return drawn;
                             }
 
+                            // The notes that stand off the cursor as each
+                            // is drawn, by its row's name, for the report:
+                            // "" for one that didn't fit whole.
+                            function notesStanding() {
+                                const said = {};
+                                for (let at = 0; at < root.matches.length; at += 1) {
+                                    const drawn = list.itemAtIndex(at)?.drawnRow ?? null;
+                                    if (drawn?.noteStands && at !== root.current)
+                                        said[drawn.name] = drawn.noteWhole;
+                                }
+                                return said;
+                            }
+
                             // Whether the selection's ground, as drawn
                             // (picked, which follows no row's opacity), is
                             // partly outside the list's box, so a check
@@ -19981,6 +20010,16 @@ Scope {
                                 // words' place from.
                                 readonly property alias drawnRow: choice
 
+                                // The cursor's row says whether it said its
+                                // note whole, for its drawer (cursorNoteCut).
+                                Binding {
+                                    target: root
+                                    property: "cursorNoteCut"
+                                    value: choice.noteCut
+                                    when: choice.selected
+                                    restoreMode: Binding.RestoreNone
+                                }
+
                                 Choice {
                                     id: choice
                                     anchors.bottom: parent.bottom
@@ -20058,8 +20097,13 @@ Scope {
                                     say: selected ? foot.saidStands : ""
                                     // Its note, after its name and what it
                                     // holds, giving way first (VKCF3Z,
-                                    // 2026-11-09 [6918348b]).
-                                    note: selected ? foot.saidNote : ""
+                                    // 2026-11-09 [6918348b]). The cursor
+                                    // row's is the foot's, held through the
+                                    // card's hand-over; one that stands says
+                                    // off the cursor what it says under it.
+                                    noteStands: entry.modelData.noteStands === true
+                                    note: selected ? foot.saidNote
+                                        : noteStands ? entry.modelData.note ?? "" : ""
                                     also: entry.modelData.byWord ? root.saidAs(entry.modelData) : ""
                                     // Gone since it was shown, it stays dimmed
                                     // in its place until a key (Steady.js).
