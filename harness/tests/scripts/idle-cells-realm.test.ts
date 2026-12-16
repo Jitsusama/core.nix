@@ -57,7 +57,7 @@ describe("idle cells across the realm, as its sessions stand now", () => {
 		);
 	});
 
-	it("names the eight machines holding most and counts the rest", () => {
+	it("names the four machines holding most and counts the rest", () => {
 		const many = {
 			Ok: {
 				Sessions: Array.from({ length: 10 }, (_, at) =>
@@ -66,7 +66,7 @@ describe("idle cells across the realm, as its sessions stand now", () => {
 			},
 		};
 		expect(realmLine(realmIdle(many))).toBe(
-			"- **Across the realm now:** 0 of 55 idle cells on 10 machines hold no process (0%). Holding a process, by machine: m9 10 of 10, m8 9 of 9, m7 8 of 8, m6 7 of 7, m5 6 of 6, m4 5 of 5, m3 4 of 4, m2 3 of 3, and 2 more machines.",
+			"- **Across the realm now:** 0 of 55 idle cells on 10 machines hold no process (0%). Holding a process, by machine: m9 10 of 10, m8 9 of 9, m7 8 of 8, m6 7 of 7, and 6 more machines.",
 		);
 	});
 
@@ -84,14 +84,22 @@ describe("idle cells across the realm, as its sessions stand now", () => {
 				readRealm(() => ({ status: null, stdout: "", failed: "ENOENT" })),
 				readRealm(() => ({ status: 0, stdout: "not json" })),
 				readRealm(() => ({ status: 0, stdout: '{"Ok":{}}' })),
-			].map((why) => (typeof why === "string" ? why.slice(0, 44) : why)),
+			].map((why) =>
+				typeof why === "string" ? why.replace(/ \(.*\)$/, " (why)") : why,
+			),
 			"each says why, and none throws",
 		).toEqual([
-			"the node didn't list the realm's sessions (ex",
-			"the node didn't list the realm's sessions (EN",
-			"the node's list of sessions couldn't be read ",
+			"the node didn't list the realm's sessions (why)",
+			"the node didn't list the realm's sessions (why)",
+			"the node's list of sessions couldn't be read (why)",
 			"the node's answer lists no sessions",
 		]);
+		expect(readRealm(() => ({ status: 1, stdout: "" }))).toBe(
+			"the node didn't list the realm's sessions (exit 1)",
+		);
+		expect(
+			readRealm(() => ({ status: null, stdout: "", failed: "ENOENT" })),
+		).toBe("the node didn't list the realm's sessions (ENOENT)");
 		expect(realmLine("the node's answer lists no sessions")).toBe(
 			"- **Across the realm now:** not read: the node's answer lists no sessions.",
 		);

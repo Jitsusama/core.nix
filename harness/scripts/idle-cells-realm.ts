@@ -42,7 +42,7 @@ const AT_REST: ReadonlySet<unknown> = new Set([
 ]);
 
 /** How many machines the line names: those holding most, since a realm has dozens. */
-const NAMED = 8;
+const NAMED = 4;
 
 /** How long the node gets to list the realm's sessions. */
 const REALM_ANSWERS_MS = 20_000;
