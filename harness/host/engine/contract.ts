@@ -208,4 +208,11 @@ export interface HostEngine extends ConversationEngine {
 	 * of the host's cgroup, and write them down for the next host.
 	 */
 	keepCarried(): Promise<void>;
+	/**
+	 * Contain what the conversation `sessionId` threw where nothing caught
+	 * it, where the engine bound it with no interface, so it has no screen
+	 * to contain it in: reported, and it and the host carry on. False for
+	 * any other conversation.
+	 */
+	faulted(sessionId: string, error: unknown): boolean;
 }

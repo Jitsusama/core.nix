@@ -1351,6 +1351,7 @@ async fn run_paced<S: Store>(
         said!("{placed}");
     }
     let mut end = End {
+        _stuck_mirrored: presence::told::stuck::mirrored(starting.as_ref(), &store),
         store,
         here: membership.hello().machine,
         realm: membership.hello().realm,
@@ -3163,6 +3164,8 @@ struct End<S: Store> {
     /// Each living session's presence as last heard, so a patch the other
     /// end sends of one is made whole.
     heard_bodies: patch::Heard,
+    /// The watch an end apart from its node reads that node's word of sessions stuck by.
+    _stuck_mirrored: Option<presence::told::stuck::Mirrored>,
     /// When each session's presence last went, and those held back
     /// until their pace allows.
     pacing: paced::Pacing,
@@ -6499,7 +6502,8 @@ impl<S: Store> End<S> {
         }
         self.ask_starters(&living);
         let now = tokio::time::Instant::now();
-        let (pass, due) = self.judging(interest.as_ref(), &carried, now);
+        let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
+        due.extend(self.stuck_moved(&reading));
         // Those a Have left unnamed are ended at the other end until
         // it hears of them, so they go ahead of the rest, in the order
         // they would have been named, which lets no id longer than a
@@ -6538,21 +6542,13 @@ impl<S: Store> End<S> {
             } else {
                 carried.get(&session).cloned().unwrap_or_default()
             };
-            let joined = (held.as_deref())
-                .and_then(|held| self.joined.get(held))
-                .cloned();
-            // What its node says of its return goes only beside a hold.
-            let returned = (held.as_deref())
-                .and_then(|_| self.returns.of(&session))
-                .cloned();
-            let mut said = Sent::of(body, read, leases, held, started_by)
-                .joined(joined)
-                .returned(returned);
+            let said = Sent::of(body, read, leases, held, started_by);
+            let mut said = self.with_its_nodes_words(&session, said, &reading);
             said.judge(&whole, pass);
             // A session new, or whose leases, holder or starter moved,
             // or what its node says of its return or of the holds it
-            // stood in before, goes at once; one whose far read moved
-            // goes when its pace allows, and one that only ticked when
+            // stood in before, goes at once; one whose far read moved,
+            // or its node's word of it stuck, when its pace allows, and one that only ticked when
             // a minute does, or ten
             // to a worker, which reads a far `at` older by that much more
             // (`paced` says what by it), each as it then reads; one the
@@ -6582,12 +6578,12 @@ impl<S: Store> End<S> {
     }
 
     /// The frame that says `said` of `session`: its presence, or, to
-    /// an end that takes patches, of a session it was said, what
-    /// moved of it since ([`patch`]).
+    /// an end that takes patches, of a session it was said, what moved
+    /// of it since ([`patch`]), but where its node's word of it stuck did.
     fn saying(&self, session: &str, said: &Sent) -> Frame {
         let body = claimed(&said.body, said.joined.as_ref());
         let moved = (self.sent.get(session))
-            .filter(|_| self.said.patches)
+            .filter(|before| self.said.patches && before.stuck == said.stuck)
             .map(|before| claimed(&before.body, before.joined.as_ref()))
             .and_then(|before| patch::between(&before, &body));
         match moved {
@@ -8031,6 +8027,7 @@ mod tests {
     mod read_as_here;
     mod refused_ids;
     mod refused_roads;
+    mod said_stuck;
     mod stands;
     mod started_keys;
     mod starts_of;
