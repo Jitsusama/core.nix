@@ -1,7 +1,7 @@
 /**
  * A session's own sweep asking its holders which trees a claim keeps
  * no clean snapshot by, handing the library what they name, and
- * writing how many aged snapshots a claim alone kept. The library's
+ * writing how many aged snapshots a claim kept unjudged. The library's
  * sweep is stood in for, so only what the extension asks, hands it and
  * writes of its outcome is read here.
  */
@@ -145,7 +145,7 @@ describe("a session's own sweep, of the trees a claim keeps no clean snapshot by
 		expect(line()).not.toHaveProperty("idleClaimed");
 	});
 
-	it("writes how many aged snapshots a claim alone kept", async () => {
+	it("writes how many aged snapshots a claim kept from being judged", async () => {
 		more = { idleClaimed: 75 };
 
 		await firstSweep();

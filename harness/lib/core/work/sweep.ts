@@ -130,6 +130,7 @@ import {
 	keptStanding,
 	letGoBy,
 	saidOfPinned,
+	staysForIgnored,
 	stillLetGo,
 } from "./sweep-let-go.ts";
 import { lightReads, type Walked, whyTooHeavy } from "./sweep-light.ts";
@@ -664,7 +665,8 @@ export interface SweepOutcome {
 	idleProvidedLeft?: number;
 	/**
 	 * How many aged snapshots, git's and other providers', a claim kept
-	 * from the idle rules, so a run says what its holders' lists keep.
+	 * from being judged, whatever else would have kept them, so a run
+	 * says the most its holders' lists keep.
 	 */
 	idleClaimed?: number;
 	/**
@@ -1789,6 +1791,7 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				claimKept: (count: number) => {
 					outcome.idleClaimed = (outcome.idleClaimed ?? 0) + count;
 				},
+				staysClean: staysForIgnored(deps.exec, sessionless),
 				now,
 				askedAt,
 				spent,

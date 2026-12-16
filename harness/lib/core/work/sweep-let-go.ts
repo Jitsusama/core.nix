@@ -8,8 +8,10 @@
  * claim keeps a snapshot pinned to a commit no more
  * (`idleMayTakePinned`), as those of a hypha a week with no living
  * session. The second came on 16 December, when one benched hypha's
- * list alone kept 75 snapshots on a Mac: a snapshot is cut again at
- * its commit by asking, so a claim nobody works under keeps none.
+ * list named 75 snapshots that stood on a Mac: a snapshot is cut again
+ * at its commit by asking, so a claim nobody works under keeps none.
+ * That list is named from a reading of every hypha and every session
+ * record, so it counts only where the holders read every claim.
  *
  * Holders choose as the run begins, and minutes may pass before its
  * idle phase, so those that can be asked again are, and only what both
@@ -17,9 +19,11 @@
  */
 
 import { existsSync } from "node:fs";
+import type { Exec } from "../exec/index.ts";
 import type { HeldTree } from "./broker.ts";
 import { resolvedPath as resolved } from "./in-use.ts";
 import type { SweepClaims, SweepDeps, SweepOutcome } from "./sweep.ts";
+import { madeAgain } from "./sweep-idle.ts";
 import { IDLE_SESSIONLESS } from "./sweep-why.ts";
 
 /** What holders let the idle rules take of the trees they claim. */
@@ -30,12 +34,18 @@ export interface LetGo {
 	readonly pinned: ReadonlySet<string>;
 }
 
-/** What `asked`, the holders' answer, lets the idle rules take. */
+/**
+ * What `asked`, the holders' answer, lets the idle rules take. No
+ * snapshot's claim is let go where the answer says a claim went
+ * unread: the hypha left out may list any of them, with a session
+ * living on it.
+ */
 export function letGoBy(asked: SweepClaims): LetGo {
 	const said = "held" in asked ? asked : undefined;
+	const whole = said?.unread === undefined;
 	return {
 		trees: new Set(said?.idleMayTake ?? []),
-		pinned: new Set(said?.idleMayTakePinned ?? []),
+		pinned: new Set((whole && said?.idleMayTakePinned) || []),
 	};
 }
 
@@ -78,17 +88,18 @@ export async function stillLetGo(
 		const again = letGoBy(await ask());
 		const both = (before: ReadonlySet<string>, now: ReadonlySet<string>) =>
 			new Set([...before].filter((path) => now.has(path)));
-		const still = both(trees, again.trees);
-		if (trees.size > 0 && still.size === 0) {
+		const still = {
+			trees: both(trees, again.trees),
+			pinned: both(pinned, again.pinned),
+		};
+		if (still.trees.size === 0 && still.pinned.size === 0) {
 			outcome.idleLetGoNone = "asked again, the holders let none of them go";
 		}
-		return { trees: still, pinned: both(pinned, again.pinned) };
+		return still;
 	} catch (error) {
 		// Nobody answered again, so nobody let anything go again.
 		const why = error instanceof Error ? error.message : String(error);
-		if (trees.size > 0) {
-			outcome.idleLetGoNone = `asking the holders again failed: ${why}`;
-		}
+		outcome.idleLetGoNone = `asking the holders again failed: ${why}`;
 		return { trees: new Set(), pinned: new Set() };
 	}
 }
@@ -127,5 +138,38 @@ export function saidOfPinned(
 				path.startsWith(`${one}/`),
 		);
 		return named ? IDLE_SESSIONLESS : "";
+	};
+}
+
+/**
+ * Whether a snapshot read clean stays all the same: one whose claim
+ * `said` names as let go, holding a file git ignores that no build
+ * makes again. The snapshot rule reads no ignored file, since a
+ * snapshot nobody claims was cut for a reading; but until a hypha's
+ * claim was let go it kept its snapshot whole, and an ignored file may
+ * be a `.env` or notes found only there, as the worktree rule says of
+ * its own. A status that fails keeps.
+ */
+export function staysForIgnored(
+	exec: Exec,
+	said: (tree: HeldTree) => string,
+): (tree: HeldTree) => Promise<boolean> {
+	return async (tree) => {
+		if (said(tree) === "") return false;
+		const status = await exec("git", [
+			"-C",
+			tree.path,
+			"--no-optional-locks",
+			"status",
+			"--porcelain=v1",
+			"--untracked-files=all",
+			"--ignored=matching",
+		]);
+		return (
+			status.code !== 0 ||
+			status.stdout
+				.split("\n")
+				.some((line) => line.startsWith("!! ") && !madeAgain(tree.path, line))
+		);
 	};
 }

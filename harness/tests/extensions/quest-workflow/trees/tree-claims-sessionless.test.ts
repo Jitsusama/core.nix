@@ -8,11 +8,12 @@ import {
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
+	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerTreeClaims } from "../../../../extensions/quest-workflow/claims.ts";
@@ -25,10 +26,7 @@ import {
 	WORK_TREE_CLAIMS,
 } from "../../../../lib/core/work/index.ts";
 import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
-import {
-	clearDiscoveryCache,
-	discoverQuests,
-} from "../../../../lib/internal/quest/discovery/discovery.ts";
+import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-living.ts";
 import { sessionRegistryDir } from "../../../../lib/internal/quest/sessions/loaded.ts";
 import {
@@ -100,6 +98,11 @@ function hypha(
 	);
 }
 
+/** Where this machine keeps a realm's own folders, beside the home realm's. */
+function realmsDir(): string {
+	return join(dirname(dirname(sessionRegistryDir())), "realms");
+}
+
 /** A record of session `id` on `quest`, opened long ago. */
 function recordOf(id: string, quest: string) {
 	return openRecord({
@@ -113,24 +116,42 @@ function recordOf(id: string, quest: string) {
 
 /**
  * What a holder under the quests root answers an asker that offers the
- * list, this machine holding the records `seen`.
+ * list and waits, this machine holding the records `seen`, the latest
+ * of those it couldn't read touched at `unreadAt`, and `runs` saying
+ * whether a session with no record may still run here.
  */
-function asked(
+async function asked(
 	seen: readonly RecordSeen[] = [],
-	claims: TreeClaims = { paths: [], untilSpent: [], idleMayTakePinned: [] },
-): TreeClaims {
+	claims: TreeClaims = {
+		paths: [],
+		untilSpent: [],
+		idleMayTakePinned: [],
+		answering: [],
+	},
+	unreadAt = Number.NEGATIVE_INFINITY,
+	runs = false,
+): Promise<TreeClaims> {
 	const events = createEventBus();
 	answerTreeClaims({ events } as never, root);
 	answerSessionlessClaims({ events } as never, root, {
-		records: () => seen,
+		records: () => ({ seen, unreadAt }),
 		now: () => NOW,
+		mayRun: () => runs,
 	});
 	events.emit(WORK_TREE_CLAIMS, claims);
+	await Promise.all(claims.answering ?? []);
 	return claims;
 }
 
+/** The trees a holder names, as {@link asked} hears them. */
+async function named(
+	...given: Parameters<typeof asked>
+): Promise<string[] | undefined> {
+	return (await asked(...given)).idleMayTakePinned;
+}
+
 describe("the trees a hypha a week with no living session keeps no snapshot by", () => {
-	it("are those of one whose every session started over a week ago, with no record here, whatever its status reads", () => {
+	it("are those of one whose every session started over a week ago, with no record here, whatever its status reads", async () => {
 		hypha(
 			BENCHED,
 			[
@@ -140,7 +161,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 			["/trees/snapshot-a", "/trees/snapshot-b"],
 		);
 
-		const claims = asked();
+		const claims = await asked();
 
 		expect(claims.idleMayTakePinned).toEqual([
 			"/trees/snapshot-a",
@@ -152,7 +173,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		).toEqual(["/trees/snapshot-a", "/trees/snapshot-b"]);
 	});
 
-	it("are none of one with a session that started inside the week", () => {
+	it("are none of one with a session that started inside the week", async () => {
 		hypha(
 			WORKED,
 			[
@@ -162,23 +183,21 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 			["/trees/snapshot-a"],
 		);
 
-		expect(asked().idleMayTakePinned).toEqual([]);
+		expect(await named()).toEqual([]);
 	});
 
-	it("go by this machine's record of a session: its close, not when it started", () => {
+	it("go by this machine's record of a session: its close, not when it started", async () => {
 		hypha(WORKED, [{ id: "here", started: LONG_AGO }], ["/trees/snapshot-a"]);
 		const record = recordOf("here", WORKED);
 		const closed = (at: string): RecordSeen[] => [
 			{ record: closeRecord(record, "quit", new Date(at)) },
 		];
 
-		expect(asked(closed(INSIDE_THE_WEEK)).idleMayTakePinned).toEqual([]);
-		expect(asked(closed(OVER_A_WEEK_AGO)).idleMayTakePinned).toEqual([
-			"/trees/snapshot-a",
-		]);
+		expect(await named(closed(INSIDE_THE_WEEK))).toEqual([]);
+		expect(await named(closed(OVER_A_WEEK_AGO))).toEqual(["/trees/snapshot-a"]);
 	});
 
-	it("are none while a session's record stands open and beats, and all once a crash left it open a week", () => {
+	it("are none while a session's record stands open and beats, and all once a crash left it open a week", async () => {
 		hypha(
 			WORKED,
 			[{ id: "here", started: LONG_AGO, status: "active" }],
@@ -190,11 +209,38 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		];
 		const stopped = [{ record, heartbeatAt: OVER_A_WEEK_AGO }];
 
-		expect(asked(beating).idleMayTakePinned).toEqual([]);
-		expect(asked(stopped).idleMayTakePinned).toEqual(["/trees/snapshot-a"]);
+		expect(await named(beating)).toEqual([]);
+		expect(await named(stopped)).toEqual(["/trees/snapshot-a"]);
 	});
 
-	it("are never a tree a hypha with a living session lists too", () => {
+	it("are none of one whose attached session has no record here and may still run on this machine", async () => {
+		hypha(
+			BENCHED,
+			[{ id: "headless", started: LONG_AGO, status: "active" }],
+			["/trees/snapshot-a"],
+		);
+
+		expect(await named([], undefined, undefined, true)).toEqual([]);
+		expect(await named([], undefined, undefined, false)).toEqual([
+			"/trees/snapshot-a",
+		]);
+	});
+
+	it("are none where a record that wouldn't read was touched inside the week, since its session may be any hypha's", async () => {
+		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
+
+		expect(await named([], undefined, Date.parse(INSIDE_THE_WEEK))).toEqual([]);
+		expect(
+			await named([], undefined, Number.POSITIVE_INFINITY),
+			"a registry that couldn't be listed",
+		).toEqual([]);
+		expect(
+			await named([], undefined, Date.parse(OVER_A_WEEK_AGO)),
+			"one untouched for over a week tells of no session since",
+		).toEqual(["/trees/own"]);
+	});
+
+	it("are never a tree a hypha with a living session lists too", async () => {
 		hypha(
 			BENCHED,
 			[{ id: "far", started: LONG_AGO }],
@@ -202,10 +248,10 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		);
 		hypha(WORKED, [{ id: "new", started: INSIDE_THE_WEEK }], ["/trees/shared"]);
 
-		expect(asked().idleMayTakePinned).toEqual(["/trees/own"]);
+		expect(await named()).toEqual(["/trees/own"]);
 	});
 
-	it("are none of a sealed hypha's, which claims nothing", () => {
+	it("are none of a sealed hypha's, which claims nothing", async () => {
 		hypha(
 			BENCHED,
 			[{ id: "far", started: LONG_AGO }],
@@ -213,92 +259,105 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 			"concluded",
 		);
 
-		const claims = asked();
+		const claims = await asked();
 
 		expect(claims.untilSpent).toEqual([]);
 		expect(claims.idleMayTakePinned).toEqual([]);
 	});
 
-	it("are none where a hypha was left out of the reading, which may list any of them", () => {
+	it("are none where a hypha was left out of the reading, which may list any of them", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 		mkdirSync(join(root, WORKED));
 		writeFileSync(join(root, WORKED, "README.md"), `---\nid: ${WORKED}\n`);
 
-		expect(asked().idleMayTakePinned).toEqual([]);
+		expect(await named()).toEqual([]);
 	});
 
-	it("are said to no asker that offers no list for them", () => {
+	it("are none where a realm is reached through a link, which no reading of the realms follows", async () => {
+		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
+		mkdirSync(realmsDir(), { recursive: true });
+		symlinkSync(root, join(realmsDir(), "linked"));
+
+		try {
+			expect(await named()).toEqual([]);
+		} finally {
+			rmSync(realmsDir(), { recursive: true, force: true });
+		}
+	});
+
+	it("are said to no asker that offers no list for them, or that doesn't wait for the records to be read", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 
-		const claims = asked([], { paths: [], untilSpent: [] });
+		const listless = await asked([], { paths: [], untilSpent: [] });
+		const hasty = await asked([], {
+			paths: [],
+			untilSpent: [],
+			idleMayTakePinned: [],
+		});
 
-		expect(claims.untilSpent).toEqual(["/trees/own"]);
-		expect(Object.keys(claims).sort()).toEqual(["paths", "untilSpent"]);
+		expect(listless.untilSpent).toEqual(["/trees/own"]);
+		expect(Object.keys(listless).sort()).toEqual(["paths", "untilSpent"]);
+		expect(hasty.idleMayTakePinned).toEqual([]);
 	});
 
-	it("read the records this machine keeps, by each one's file for its heartbeat", () => {
+	it("read the records every realm on this machine keeps, by each one's file for its heartbeat", async () => {
 		hypha(
 			WORKED,
 			[{ id: "here", started: LONG_AGO, status: "active" }],
 			["/trees/snapshot-a"],
 		);
-		mkdirSync(sessionRegistryDir(), { recursive: true });
-		const file = join(sessionRegistryDir(), "here.json");
+		// The session ran in another realm, whose registry holds its record.
+		const registry = join(realmsDir(), "work", "quest-workflow", "sessions");
+		mkdirSync(registry, { recursive: true });
+		const file = join(registry, "here.json");
 		writeFileSync(file, JSON.stringify(recordOf("here", WORKED)));
 		const events = createEventBus();
 		answerSessionlessClaims({ events } as never, root);
-		const ask = (): string[] | undefined => {
-			const claims: TreeClaims = { paths: [], idleMayTakePinned: [] };
+		const ask = async (): Promise<string[] | undefined> => {
+			const claims: TreeClaims = {
+				paths: [],
+				idleMayTakePinned: [],
+				answering: [],
+			};
 			events.emit(WORK_TREE_CLAIMS, claims);
+			await Promise.all(claims.answering ?? []);
 			return claims.idleMayTakePinned;
 		};
 
 		try {
-			expect(ask(), "its record written a moment ago").toEqual([]);
+			expect(await ask(), "its record written a moment ago").toEqual([]);
 			const stopped = new Date(Date.now() - WEEK - 60_000);
 			utimesSync(file, stopped, stopped);
-			expect(ask(), "its record untouched over a week").toEqual([
+			expect(await ask(), "its record untouched over a week").toEqual([
 				"/trees/snapshot-a",
 			]);
+			writeFileSync(join(registry, "torn.json"), '{"sessionId": "to');
+			expect(await ask(), "a record torn a moment ago beside it").toEqual([]);
 		} finally {
-			rmSync(file, { force: true });
+			rmSync(realmsDir(), { recursive: true, force: true });
 		}
 	});
 
-	it("are read from the hyphae on disk for a sweep in a process of its own", () => {
+	it("are read from the hyphae on disk for a sweep in a process of its own", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 		hypha(WORKED, [{ id: "new", started: INSIDE_THE_WEEK }], ["/trees/kept"]);
 
 		expect(
-			sessionlessHyphaTrees(root, { records: () => [], now: () => NOW }),
+			await sessionlessHyphaTrees(root, {
+				records: () => ({ seen: [], unreadAt: Number.NEGATIVE_INFINITY }),
+				now: () => NOW,
+			}),
 		).toEqual(["/trees/own"]);
 	});
 });
 
 describe("on a host, the trees a sessionless hypha keeps no snapshot by", () => {
-	it("are said from each store signed afresh to an asker that waits, and at once only from stores walked", async () => {
+	it("are said from each store signed afresh, a store this host never walked among them", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 		const host = installTestHost();
 
 		try {
-			expect(
-				asked().idleMayTakePinned,
-				"a store this host never walked",
-			).toEqual([]);
-			const waits = asked([], {
-				paths: [],
-				untilSpent: [],
-				idleMayTakePinned: [],
-				answering: [],
-			});
-			await Promise.all(waits.answering ?? []);
-			expect(waits.idleMayTakePinned, "an asker that waits").toEqual([
-				"/trees/own",
-			]);
-			discoverQuests(root);
-			expect(asked().idleMayTakePinned, "once it is walked").toEqual([
-				"/trees/own",
-			]);
+			expect(await named()).toEqual(["/trees/own"]);
 		} finally {
 			host.dispose();
 		}

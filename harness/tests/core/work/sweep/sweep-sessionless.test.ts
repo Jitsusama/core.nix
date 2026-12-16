@@ -5,14 +5,20 @@
  * A hypha lists every snapshot a session of its cut, and its claim kept
  * each from the idle rules for as long as the hypha stayed unsealed,
  * whether or not any session still worked on it: on 16 December one
- * benched hypha's list alone kept 75 snapshots on a Mac. So a holder
+ * benched hypha's list named 75 that stood on a Mac. So a holder
  * names, beside the trees it holds until spent, those whose hyphae have
  * had no living session for a week, and a snapshot among them is judged
  * as one nobody claims: taken once it is clean at its pin and unused,
  * kept by every rule that keeps any other.
  */
 
-import { existsSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { SweepClaims } from "../../../../lib/core/work/sweep.ts";
@@ -34,9 +40,11 @@ import {
 	disposeAll,
 	elsewhere,
 	exec,
+	machine,
 	machineWithUs,
 	pinnedWhereNoRefHolds,
 	RUNNING,
+	settleWork,
 	setUp,
 } from "../support/sweep-live.ts";
 
@@ -142,6 +150,60 @@ describe("a snapshot only hyphae with no living session claim", () => {
 		}
 	});
 
+	it("stays with a file git ignores, and goes with only what a build makes again", async () => {
+		const setup = await setUp();
+		writeFileSync(join(setup.main, ".git", "info", "exclude"), "*.env\n");
+		const secret = await leftAlone(setup, "secret");
+		writeFileSync(join(secret.tree, "local.env"), "found only here\n");
+		const built = await leftAlone(setup, "built");
+		mkdirSync(join(built.tree, "target"));
+		writeFileSync(join(built.tree, "target", "out.o"), "made again\n");
+		const trees = [secret.tree, built.tree];
+		for (const tree of trees) await untouchedFor(tree, IDLE);
+
+		const outcome = await sweepWhileOpen(setup, {
+			claims: claiming(trees, trees),
+		});
+
+		expect(outcome.taken.map((one) => one.path)).toEqual([built.tree]);
+		expect(existsSync(join(secret.tree, "local.env")), "the file").toBe(true);
+	});
+
+	it("stays where its holders couldn't read every claim", async () => {
+		const setup = await setUp();
+		const { tree } = await leftAlone(setup, "half-read");
+
+		const outcome = await sweepWhileOpen(setup, {
+			claims: {
+				...claiming([tree], [tree]),
+				unread: "a store of hyphae is unread by this session",
+			},
+		});
+
+		expect(outcome.taken).toEqual([]);
+		expect(existsSync(tree), `${tree} went`).toBe(true);
+	});
+
+	it("stays where asking its holders again fails, and the run says so", async () => {
+		const setup = await setUp();
+		const { tree } = await leftAlone(setup, "unanswered");
+		let asks = 0;
+
+		const outcome = await sweepWhileOpen(setup, {
+			claims: () => {
+				asks += 1;
+				if (asks > 1) throw new Error("the bus is down");
+				return claiming([tree], [tree]);
+			},
+		});
+
+		expect(outcome.taken).toEqual([]);
+		expect(existsSync(tree), `${tree} went`).toBe(true);
+		expect(outcome.idleLetGoNone).toBe(
+			"asking the holders again failed: the bus is down",
+		);
+	});
+
 	it("stays while it was used within the idle window, or a process works in it", async () => {
 		const setup = await setUp();
 		const used = await leftAlone(setup, "used", IDLE_HELD_MS - HOUR);
@@ -174,6 +236,35 @@ describe("a snapshot only hyphae with no living session claim", () => {
 		expect(asks, "the holders were asked again").toBe(2);
 		expect(outcome.taken).toEqual([]);
 		expect(existsSync(tree), `${tree} went`).toBe(true);
+		expect(outcome.idleLetGoNone).toBe(
+			"asked again, the holders let none of them go",
+		);
+	});
+
+	it("keeps its claim whole once its session ended: its work is not put aside", async () => {
+		const setup = await setUp();
+		const tree = join(setup.state, "ended");
+		await pinnedWhereNoRefHolds(setup.main, setup.memory, tree);
+		writeFileSync(join(tree, "notes.txt"), "found only here\n");
+		await settleWork(tree, "notes.txt");
+
+		const outcome = await sweepEndedTrees({
+			exec,
+			memory: setup.memory,
+			claims: {
+				...claiming([tree], [tree]),
+				claimedBy: new Map([[tree, ["QEST-20261101-AAAAAA"]]]),
+			},
+			lockPath: setup.lockPath,
+			facts: machine,
+			liveSessions: async () => new Set<string>(),
+			// Only a runner that paces its removals puts work aside.
+			betweenIdleTakes: async () => {},
+		});
+
+		expect(outcome.taken).toEqual([]);
+		expect(existsSync(join(tree, "notes.txt")), "its file").toBe(true);
+		expect(outcome.kept.map((one) => one.path)).toEqual([tree]);
 	});
 
 	it("lets no worktree on a branch go, which only what its holder lets idle rules take does", async () => {

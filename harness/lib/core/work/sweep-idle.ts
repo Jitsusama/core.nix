@@ -146,6 +146,11 @@ export interface IdleChoice extends UseSigns {
 	 */
 	claimKept?(count: number): void;
 	/**
+	 * Whether a snapshot read clean stays all the same, asked before it
+	 * is given, so one that stays costs none of `most`. None, by default.
+	 */
+	staysClean?(tree: HeldTree): Promise<boolean>;
+	/**
 	 * Whether to pass `tree` over now, asked of each before it is judged,
 	 * again after any pause, and once more after it is judged, so one
 	 * passed over costs none of `most`, and one passed over before its
@@ -296,6 +301,7 @@ export async function* eachIdleSnapshot(
 		const read = await untouched(choice.exec, tree.path, commit);
 		if (typeof read === "object") choice.refused?.(tree, read.refused);
 		if (read !== "clean" && read !== "emptied") continue;
+		if (await choice.staysClean?.(tree)) continue;
 		given += 1;
 		const emptied = read === "emptied" ? { emptied: true as const } : {};
 		yield { tree, commit, usedAt, ...emptied };

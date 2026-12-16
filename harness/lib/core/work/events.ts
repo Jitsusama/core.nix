@@ -99,10 +99,11 @@ export interface TreeClaims {
 	 * among them is judged as one nobody claims, taken once it is clean
 	 * at its pin and unused, and a worktree on a branch among them stays
 	 * as before. Offered by an asker whose idle rules take snapshots,
-	 * and one list for every holder, as {@link idleMayTake} is: a holder
-	 * names only trees it knows no other holder keeps. A quest holder
-	 * names the trees whose every listing hypha has had no living
-	 * session for a week.
+	 * and one list for every holder, as {@link idleMayTake} is, so a
+	 * tree named here is let go whichever holder claims it. The holder
+	 * of the hyphae is the only one that names any: the trees whose
+	 * every listing hypha has had no living session for a week. A
+	 * second holder that keeps snapshots needs a list of its own.
 	 */
 	idleMayTakePinned?: string[];
 	/**

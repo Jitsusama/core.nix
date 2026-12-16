@@ -441,10 +441,10 @@ export async function sweepOutside({
 	}
 	call.start();
 	const end = await sweepAndLog({
-		claimed: () => ({
+		claimed: async () => ({
 			held: [],
 			...liveQuestClaims(questsRoot),
-			idleMayTakePinned: sessionlessHyphaTrees(questsRoot),
+			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
 		}),
 		swept: (paths, branchesGone, asides) =>
 			forgetTrees(questsRoot, paths, branchesGone, asides),

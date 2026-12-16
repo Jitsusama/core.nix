@@ -701,7 +701,7 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// A run its count or time cut short says how many it left, so it
 		// reads apart from one that found no more idle.
 		...(outcome.idleLeft === undefined ? {} : { idleLeft: outcome.idleLeft }),
-		// The aged snapshots a claim alone kept, which no reason names.
+		// The aged snapshots a claim kept unjudged, which no reason names.
 		...(outcome.idleClaimed === undefined
 			? {}
 			: { idleClaimed: outcome.idleClaimed }),
