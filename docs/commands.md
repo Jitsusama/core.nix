@@ -1344,8 +1344,13 @@ beside its crate, as core's commands do: its Cargo.toml says
 `terminal-kit = { path = "../terminal-kit" }`, and its Nix package puts
 `core.lib.terminalKit`, the kit's manifest and source at the commit its
 lock names, at that path in the crate's source. The kit and the check that
-holds its commands to this page are then one version, and a new lock moves
-both with no hash to keep.
+holds its commands to this page are then one version, and a new flake lock
+moves both with no hash to keep in Nix. The crate's own Cargo.lock still
+names what the kit depends on, so it's made again when a new kit asks for
+something else. The kit is at that path only inside the build: cargo run by
+hand wants a link there to a checkout of core's `modules/terminal-kit`,
+and `core.lib.everyLockAgreesWithItsManifests`, which follows each path a
+manifest names, wants a tree with the kit laid there too.
 
 One that doesn't takes the kit from core's git, pinned to a commit of
 main, since the kit isn't published to crates.io:

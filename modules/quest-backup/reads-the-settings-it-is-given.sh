@@ -10,7 +10,13 @@
 # nothing, and has to get as far as finding that no identity it was told
 # of is there, which it says with 64 and only once the settings read. The
 # first is asked with a shared flag before the command, where the kit
-# takes one, so the command names its settings wherever the word stands.
+# takes one, so the command names its settings however the line is typed.
+#
+# The command names them in the environment, so a settings file typed by
+# hand is read in their place, as a restore into a scratch home needs: one
+# naming no remote is refused for that, 78, where the account's own would
+# have got as far as the identities. And a line that asks for help reaches
+# the program as it was typed.
 #
 # usage: reads-the-settings-it-is-given.sh <watched command> <unwatched command>
 set -euo pipefail
@@ -46,6 +52,19 @@ reads_its_settings() {
 
 reads_its_settings "$watched" --color never restore --from another --dry-run
 reads_its_settings "$unwatched" restore --from another --dry-run
+
+jq -n --arg root "$work" '{
+  quests: ($root + "/q"), rules: ($root + "/r.json"),
+  memory: ($root + "/m.db"), repository: ($root + "/b.git")
+}' > "$work/own.json"
+status=0
+"$watched/bin/quest-backup" restore --config "$work/own.json" --from another --dry-run \
+  2> "$work/said" || status=$?
+cat "$work/said"
+[ "$status" -eq 78 ] || fail "a restore told settings of its own ended $status, not 78"
+grep -q 'restoring needs a remote' "$work/said" \
+  || fail "a restore told settings of its own read the account's in their place"
+"$watched/bin/quest-backup" --help > /dev/null || fail "the command's help ended $?"
 
 told='.remote == "https://git.example/someone/quests.git"
   and .recipients == ["age1someone"]
