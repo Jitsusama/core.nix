@@ -18,8 +18,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	boundWithNoScreen,
 	forgetNoScreen,
-} from "../../../lib/internal/session/no-screen.ts";
-import { PANEL_BODY_CHARS } from "../../../lib/internal/session/said-panel.ts";
+} from "../../../../lib/internal/session/no-screen.ts";
+import { PANEL_BODY_CHARS } from "../../../../lib/internal/session/said-panel.ts";
 import {
 	answerWant,
 	forgetWants,
@@ -28,13 +28,13 @@ import {
 	sessionWants,
 	type WantEvent,
 	wantId,
-} from "../../../lib/internal/session/wants.ts";
-import { renderMarkdown } from "../../../lib/ui/content-renderer.ts";
-import { closeEveryPanel } from "../../../lib/ui/panel/panel-registry.ts";
-import { promptSingle } from "../../../lib/ui/panel.ts";
-import { HSCROLL_CONTENT_WIDTH } from "../../../lib/ui/scroll-region.ts";
-import type { SinglePromptConfig } from "../../../lib/ui/types.ts";
-import { pinStdout } from "./pi-screen.ts";
+} from "../../../../lib/internal/session/wants.ts";
+import { renderMarkdown } from "../../../../lib/ui/content-renderer.ts";
+import { closeEveryPanel } from "../../../../lib/ui/panel/panel-registry.ts";
+import { promptSingle } from "../../../../lib/ui/panel.ts";
+import { HSCROLL_CONTENT_WIDTH } from "../../../../lib/ui/scroll-region.ts";
+import type { SinglePromptConfig } from "../../../../lib/ui/types.ts";
+import { pinStdout } from "../pi-screen.ts";
 
 /** A theme that colours as a terminal's would, in escape sequences. */
 const coloured = {
