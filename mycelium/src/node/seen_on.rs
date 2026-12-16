@@ -1,7 +1,7 @@
 //! Where a node's sessions are seen, for judging carries: read of
 //! the sessions as the node holds them, so none is copied to tell
-//! which machine runs it. With it, what only this machine's handover
-//! shows of a carry.
+//! which machine runs it. With it, what only this machine knows of
+//! a carry it kept.
 
 use std::borrow::Borrow;
 
@@ -11,22 +11,32 @@ use crate::record::Session;
 use crate::store::{self, Store};
 
 impl<S: Store> Shared<S> {
-    /// What only this machine's handover shows of `carry`: whether its
-    /// session refused, saying why, and whether it left.
+    /// What only this machine knows of `carry`. By its handover:
+    /// whether its session refused, saying why, and whether it left.
+    /// By what the node of the machine it went to answered when this
+    /// node last asked after it ([`Self::ask_unbegun`]): whether the
+    /// hold its arrival started in still runs there. A carry kept as
+    /// failed is asked after only at its answer step, and a node
+    /// started again knows no answer until it has asked once more.
     pub(super) fn handed(&self, carry: &kept::Kept) -> kept::Seen {
+        let arriving = self.unbegun.arriving(&carry.id);
         let session = carry.said("session");
         let Some(handover) = self
             .scratch
             .as_ref()
             .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
         else {
-            return kept::Seen::default();
+            return kept::Seen {
+                arriving,
+                ..kept::Seen::default()
+            };
         };
         kept::Seen {
             refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
                 said!("a carry's refusal couldn't be read: {error}");
             }),
             left: through::left(&handover, session, carry.at),
+            arriving,
             ..kept::Seen::default()
         }
     }
