@@ -309,6 +309,10 @@ enum Action {
         /// itself for `--why`.
         #[arg(long, requires = "why")]
         itself: bool,
+        /// Carries its sessions though nothing shows them to be the
+        /// realm's work, which only the person's own login may say.
+        #[arg(long, conflicts_with = "why")]
+        though_unshown: bool,
     },
     /// Prints every session the node knows of.
     ///
@@ -4108,6 +4112,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             to,
             why,
             itself,
+            though_unshown,
         } => {
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
@@ -4131,20 +4136,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
-            let asked = match (why.as_deref(), itself) {
-                (None, _) => carry::Asked::Person(false),
-                (Some(why), false) => carry::Asked::Ordered(why),
-                (Some(why), true) => carry::Asked::Itself {
-                    session: session.as_deref().ok_or_else(|| {
-                        io::Error::new(
-                            io::ErrorKind::InvalidInput,
-                            "a session carries itself from its own pi, which names it in \
-                             PI_SESSION_ID",
-                        )
-                    })?,
-                    why,
-                },
-            };
+            let said = (why.as_deref(), itself, though_unshown);
+            let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),

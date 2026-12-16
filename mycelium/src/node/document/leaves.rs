@@ -29,13 +29,28 @@
 //! record and log; what a road says to the one it refuses is the
 //! road's own, and should tell no asker which quest a session is
 //! on or what to write in one.
+//!
+//! A session carried to another machine leaves whole, so a carry
+//! is a road too ([`Shared::session_may_be_carried`]): each carry
+//! a node keeps and tells, and the person's own that it only
+//! tells, asked on a machine nothing made.
 
 use std::fs;
 use std::io::Read as _;
 
 use super::{README_READ, judged, opened};
+use crate::facts;
 use crate::node::Shared;
+use crate::record::Session;
+use crate::steer::Steer;
 use crate::store::Store;
+use crate::wire::By;
+
+/// The key of an ask for a carry by which the person says a session
+/// goes though nothing shows it to be the realm's work: `true`, said
+/// beside the carry on this node's own socket. It is no word of a
+/// steer, so it is written to no session and crosses no link.
+const THOUGH: &str = "though_unshown";
 
 /// A road a session's words leave this machine by, as the judge
 /// is asked and its record names it.
@@ -44,6 +59,9 @@ pub(in crate::node) enum Road {
     /// A session of another machine reading what one here wrote,
     /// over a link ([`crate::node::entries`]).
     Entries,
+    /// The session itself carried to another machine, by the node
+    /// or at the person's word ([`Shared::session_may_be_carried`]).
+    Carry,
 }
 
 impl Road {
@@ -51,6 +69,7 @@ impl Road {
     const fn name(self) -> &'static str {
         match self {
             Self::Entries => "entries",
+            Self::Carry => "carry",
         }
     }
 
@@ -58,6 +77,7 @@ impl Road {
     const fn said(self) -> &'static str {
         match self {
             Self::Entries => "a read across a link",
+            Self::Carry => "a carry",
         }
     }
 }
@@ -101,13 +121,6 @@ impl Stays {
 }
 
 impl<S: Store> Shared<S> {
-    /// Whether `to` is one of the person's own lasting machines:
-    /// none is held so yet.
-    #[cfg(test)]
-    pub(in crate::node) fn is_the_persons_own(&self, to: &str) -> bool {
-        to.is_empty() && self.machine.is_empty()
-    }
-
     /// Whether what `session` wrote may be sent to another machine
     /// by `road`: this node's record lists it on a quest whose
     /// README names this node's realm and whose documents this
@@ -122,6 +135,147 @@ impl<S: Store> Shared<S> {
         let answered = self.shown_to_leave(session);
         self.judged_once(road, session, answered.err());
         answered
+    }
+
+    /// Whether the session `address` names, `session` by its id,
+    /// may be carried off this machine to `to`, and the carry's
+    /// refusal where not: one line for every reason, as a read's
+    /// is. It is asked only of a carry that takes a session from a
+    /// machine nothing made to one something made, since only that
+    /// one takes what a person keeps off their own machines.
+    ///
+    /// A machine nothing made is the one kind that keeps sessions
+    /// that are none of its realm's work, a person's own among
+    /// them, since a session presents to the first realm unless it
+    /// is told another. What runs on a machine made to work was
+    /// started there by the realm's own nodes or was judged as it
+    /// left another, and that machine's store holds a quest's
+    /// README only once its share has crossed, so a judge there
+    /// would refuse the carries that empty it for a file that is
+    /// seconds late. This machine is one made only where its store
+    /// names the machine that made it and it declares itself a
+    /// worker: where either can't be read, the carry is judged.
+    /// And a carry to another of the person's own machines
+    /// ([`Self::is_the_persons_own`]) takes nothing off them,
+    /// whoever asks it.
+    ///
+    /// # Errors
+    ///
+    /// What the carry is refused with.
+    pub(in crate::node) fn session_may_be_carried(
+        &self,
+        address: &str,
+        session: &str,
+        to: &str,
+    ) -> Result<(), String> {
+        if self.carry_takes_nothing_unshown(session, to) {
+            return Ok(());
+        }
+        let there = match to {
+            "" => "elsewhere".to_owned(),
+            to => format!("on {}", to.escape_debug()),
+        };
+        Err(self.not_carried(address, &format!("start a new session {there} instead")))
+    }
+
+    /// Whether a carry of `session` to `to` takes off a person's
+    /// own machines nothing that isn't shown to be the realm's
+    /// work, as [`Self::session_may_be_carried`] says it: the judge
+    /// is asked, and its answer kept, only where this machine is
+    /// none made and `to` is none of the person's own.
+    fn carry_takes_nothing_unshown(&self, session: &str, to: &str) -> bool {
+        let made = (self.shares.as_deref())
+            .is_some_and(|places| matches!(places.maker(), Ok(Some(_))))
+            && crate::declared::kept(&self.declared)
+                .is_some_and(|said| said.is_worker(&self.guarded));
+        made || self.is_the_persons_own(to) || self.words_may_leave(Road::Carry, session).is_ok()
+    }
+
+    /// What a carry of the session at `address` is refused with
+    /// where nothing shows it to be the realm's work, ending on
+    /// `way`, what its asker may do.
+    fn not_carried(&self, address: &str, way: &str) -> String {
+        format!(
+            "{} doesn't carry {address}: its node finds it on no quest its realm shares, so \
+             nothing shows its words may leave: {way}",
+            self.machine
+        )
+    }
+
+    /// Whether `to` is one of the person's own lasting machines, by
+    /// what this node itself holds of it and never by a record
+    /// alone: a link spoke of it since this node began, so the node
+    /// holds how it was reached; that was not as a worker, one a
+    /// provider made; the node holds it for no agents to share;
+    /// and it declares nothing a worker is held by (a cost, an end,
+    /// a network this node guards). One this node keeps nothing of,
+    /// one unheard this run and one that declares nothing is none.
+    pub(in crate::node) fn is_the_persons_own(&self, to: &str) -> bool {
+        let guarded = self.guarded.word();
+        let own = |one: &facts::Machine| {
+            one.heard.is_this_run()
+                && !one.worker
+                && one.held_for != facts::HeldFor::Agents
+                && (one.declared.as_ref()).is_some_and(|said| !said.held_as_worker(guarded))
+        };
+        let known = self.as_heard(self.others());
+        known.iter().any(|one| one.name == to && own(one))
+    }
+
+    /// [`Self::session_may_be_carried`] of each of `sessions` that
+    /// stands on this machine, where `steer` tells it a carry: the
+    /// person's own, which this node only tells and the session's
+    /// own steps make, so it is judged as it is told, before
+    /// anything is kept. One that ended here is told nothing, so
+    /// it is asked of none.
+    ///
+    /// The person alone has a door past the judge, so that its
+    /// refusal is no dead end for work whose quest never said its
+    /// realm (the steward's ruling of 16 December 2026): `asked`,
+    /// the ask as it came, saying [`THOUGH`] `true`. It is their
+    /// word only where this node itself judged the asking process
+    /// their own login, so the key in an agent's ask, a unit's, or
+    /// one a link's end vouches for is passed over, and each
+    /// session so carried is a line of the day's record
+    /// ([`judged::PERSONS_WORD`]), every use of it.
+    ///
+    /// # Errors
+    ///
+    /// What the carry is refused with: to the person's own login,
+    /// in words that end on that door.
+    pub(in crate::node) async fn told_carry_may_go(
+        &self,
+        steer: &Steer,
+        asked: &serde_json::Value,
+        sessions: &[Session],
+    ) -> Result<(), String> {
+        let said = |word: &str| steer.body.get(word).and_then(serde_json::Value::as_str);
+        let (carries, to) = (said("act") == Some("carry"), said("to").unwrap_or_default());
+        let unshown: Vec<&Session> = (sessions.iter())
+            .filter(|one| carries && one.machine == self.machine && crate::node::stands(one))
+            .filter(|one| !self.carry_takes_nothing_unshown(&one.id, to))
+            .collect();
+        let Some(first) = unshown.first() else {
+            return Ok(());
+        };
+        let persons = steer.checked && matches!(self.judged_charging().await, Ok((By::Person, ..)));
+        if !persons {
+            return self.session_may_be_carried(&steer.address, &first.id, to);
+        }
+        if asked.get(THOUGH) != Some(&serde_json::Value::Bool(true)) {
+            let way = "ask again with --though-unshown to carry it all the same";
+            return Err(self.not_carried(&steer.address, way));
+        }
+        for one in unshown {
+            said!(
+                "leaves: session {} is carried off this machine to {} though nothing shows it \
+                 to be its realm's work: the person's own login asked it so",
+                one.id,
+                to.escape_debug()
+            );
+            self.keep_answer((Road::Carry, &one.id, judged::PERSONS_WORD));
+        }
+        Ok(())
     }
 
     /// [`Self::words_may_leave`], keeping nothing of its answer. A
@@ -172,8 +326,17 @@ impl<S: Store> Shared<S> {
             return;
         }
         said!("{line}; said once a day");
-        let folder = self.carries.with_file_name(judged::FOLDER);
         let answer = stays.map_or(judged::MAY_LEAVE, Stays::name);
+        self.keep_answer((road, session, answer));
+    }
+
+    /// Keeps `answer`, given of `session` on `road`, as a line of
+    /// this day's record, saying once where the day's file is full
+    /// and each time where it can't be written.
+    fn keep_answer(&self, (road, session, answer): (Road, &str, &str)) {
+        let now = jiff::Timestamp::now();
+        let day = judged::day_of(now);
+        let folder = self.carries.with_file_name(judged::FOLDER);
         match judged::keep(&folder, now, (road.name(), session, answer)) {
             Ok(true) => {}
             Ok(false) => {

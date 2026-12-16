@@ -16184,8 +16184,7 @@ impl<S: Store> Shared<S> {
             .collect();
         // What refusing gives: a carry is kept, and told together with
         // others, by the address its session is listed by, so one kept
-        // under another would be found by no carry told with it. It was
-        // refused before too, as a name none went by.
+        // under another would be found by no carry told with it.
         let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
         if carries
             && let Some(one) = sessions
@@ -16244,6 +16243,7 @@ impl<S: Store> Shared<S> {
         // line is this carry's.
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await?;
+        self.told_carry_may_go(&steer, said, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
@@ -19372,9 +19372,7 @@ impl<S: Store> Shared<S> {
         // sessions it holds, and of any other machine only the start
         // is placed, once the session has left. So one bound where
         // that start would be refused as full is refused here,
-        // before it is kept. A room's own carry to ease itself is a
-        // seat's, not taken here: it is refused a full room sooner
-        // (`has_room`, as its quest is read).
+        // before it is kept.
         if matches!(for_whom, ForWhom::Itself)
             && let Some(there) = &there
             && let Some(most) = self.full_now(there)
@@ -19450,9 +19448,8 @@ impl<S: Store> Shared<S> {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
-        if let Some(why) = there.as_ref().and_then(tainted) {
-            return Err(why);
-        }
+        there.as_ref().and_then(tainted).map_or(Ok(()), Err)?;
+        self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
         ordered_as_judged(&mut body, by, declared);
         let steer = Steer::new(&address, &serde_json::Value::Object(body))?;

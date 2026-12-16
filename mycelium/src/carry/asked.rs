@@ -76,7 +76,10 @@ impl<'a> Asked<'a> {
     /// told as it always was.
     pub(super) fn steer(&self, to: &str) -> Value {
         match *self {
-            Self::Person(_) => json!({"act": "carry", "to": to, "from": "person"}),
+            Self::Person(false) => json!({"act": "carry", "to": to, "from": "person"}),
+            Self::Person(true) => {
+                json!({"act": "carry", "to": to, "from": "person", "though_unshown": true})
+            }
             Self::Ordered(why) => json!({"act": ordered::ACT, "to": to, "why": why}),
             Self::Itself { why, .. } => json!({"act": ordered::ITSELF, "to": to, "why": why}),
         }
