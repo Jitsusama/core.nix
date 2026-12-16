@@ -646,22 +646,23 @@ offers `power standby` again, never the bare key or a wake.
   ask for; instead each app's own page on 8001, which needs no token,
   answers its id with the app's name and whether it's running and on
   screen, or a 404 where it isn't installed. net asks after each id in
-  `television/apps.txt`, the community's list, four at a time, each at
-  most a second, following no redirect and read to 4 KiB, which takes
-  about a second on the home network. A name with a control in it, or
-  past 100 characters, is no app's, since it's said on a terminal. A
-  TV that says nothing of any app within ten seconds, or fails the
-  first ask of each four with none answered, is listed again, with a
-  wait shown, for up to 45 seconds, but only where its own page, giving
-  its hardware address, says it's on, since a TV just woken says nothing
-  of its apps for ten to forty seconds after its page says so. A TV in
-  standby, off or not the TV is listed once, so it fails in seconds. A
-  list is listed again only while some id went unasked or failed for a
+  `television/apps.txt`, four at a time, each at most a second,
+  following no redirect and read to 4 KiB. A name with a control in it,
+  or past 100 characters, is no app's. A TV that says no app within
+  ten seconds, or fails the first ask of each four with none
+  answered, is listed again for up to 45 seconds, but only where its
+  own page, giving its hardware address, says it's on, since a TV just
+  woken says no apps for 10 to 40 seconds after that. A TV in
+  standby, off or not the TV is listed once, so it fails in seconds; a
+  box whose answer isn't a TV's page is refused unasked. A list is
+  listed again only while some id went unasked or failed for a
   reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
-  one refused or answered otherwise at every id. Still silent, it fails the
-  list as a TV in standby, offering `wake`; one that says some lists them, and
-  says how many ids net didn't learn either way of, refused, cut short or not
-  reached in time. Away from home nothing is asked. They're said with
+  one refused or answered otherwise at every id. Still silent, it fails as
+  its page said: on, offering `apps` again; another hardware address, as
+  maybe not the TV (a cabled TV gives its Wi-Fi one); else `wake`. One
+  that says some lists them, and says how many ids net didn't learn
+  either way of, refused, cut short or not reached in time. Away from
+  home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
   An app not in the list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
