@@ -1,13 +1,36 @@
 //! Where a node's sessions are seen, for judging carries: read of
 //! the sessions as the node holds them, so none is copied to tell
-//! which machine runs it.
+//! which machine runs it. With it, what only this machine's handover
+//! shows of a carry.
 
 use std::borrow::Borrow;
 
-use super::{SessionState, stands};
-use crate::carry::kept;
+use super::{SessionState, Shared, stands};
+use crate::carry::{kept, through};
 use crate::record::Session;
-use crate::store;
+use crate::store::{self, Store};
+
+impl<S: Store> Shared<S> {
+    /// What only this machine's handover shows of `carry`: whether its
+    /// session refused, saying why, and whether it left.
+    pub(super) fn handed(&self, carry: &kept::Kept) -> kept::Seen {
+        let session = carry.said("session");
+        let Some(handover) = self
+            .scratch
+            .as_ref()
+            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
+        else {
+            return kept::Seen::default();
+        };
+        kept::Seen {
+            refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
+                said!("a carry's refusal couldn't be read: {error}");
+            }),
+            left: through::left(&handover, session, carry.at),
+            ..kept::Seen::default()
+        }
+    }
+}
 
 /// Where `sessions`, and the sessions other machines ran that were let go
 /// here as `gone`, are seen, for judging carries: each running or parked,

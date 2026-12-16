@@ -12312,26 +12312,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// What only this machine's handover shows of `carry`: whether its
-    /// session refused, saying why, and whether it left.
-    fn handed(&self, carry: &kept::Kept) -> kept::Seen {
-        let session = carry.said("session");
-        let Some(handover) = self
-            .scratch
-            .as_ref()
-            .map(|scratch| through::handover(scratch, carry.said("quest"), &self.hostname))
-        else {
-            return kept::Seen::default();
-        };
-        kept::Seen {
-            refused: through::refused(&handover, session, carry.at, &self.unreadable, |error| {
-                said!("a carry's refusal couldn't be read: {error}");
-            }),
-            left: through::left(&handover, session, carry.at),
-            ..kept::Seen::default()
-        }
-    }
-
     /// Whether a link carried `machine` here since `since`, or carries it
     /// now: a link just made keeps its mark where it began, maybe days
     /// back, until it has stood a minute past its catch-up, and what the
