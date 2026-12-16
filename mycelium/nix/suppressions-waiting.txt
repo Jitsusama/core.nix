@@ -21,7 +21,8 @@ src/node/mod.rs 6
 src/node/starts.rs 1
 src/open_files.rs 2
 src/place.rs 2
-src/placement.rs 3
+src/placement.rs 2
+src/placement/judgement.rs 1
 src/receptor.rs 1
 src/room.rs 1
 src/run.rs 1
