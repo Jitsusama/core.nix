@@ -51,6 +51,7 @@ import {
 	type CarriedShell,
 	isCarriedShell,
 	stopCarried,
+	timerOfCarried,
 	watchCarried,
 } from "../../lib/internal/shell/carried.ts";
 import { isMarkedCarried } from "../../lib/internal/shell/kept.ts";
@@ -243,16 +244,21 @@ export function sayCarried(
 	bus.emit(JOBS_CARRIED, said);
 }
 
-/** Say on `bus` a carried job this session takes up. */
+/**
+ * Say on `bus` a carried job this session takes up, and that it only
+ * `waits` where it is taken up as work any machine takes up.
+ */
 export function sayTakenUp(
 	bus: { emit(channel: string, data: unknown): void },
 	job: CarriedJob,
+	waits = false,
 ): void {
 	const said: JobTakenUp = {
 		jobId: job.id,
 		kind: job.kind,
 		label: job.label,
 		...(job.toolCallId !== undefined ? { toolCallId: job.toolCallId } : {}),
+		...(waits ? { waits } : {}),
 	};
 	bus.emit(JOBS_TAKEN_UP, said);
 }
@@ -271,10 +277,17 @@ function isEntry(entry: unknown, type: string): boolean {
 	);
 }
 
+/** A job's id as a host gives one: letters, digits, `_` and `-`. */
+const PLAIN_ID = /^[\w-]{1,64}$/;
+
 function isCarriedJob(value: unknown): value is CarriedJob {
 	const work = field(value, "work");
+	const id = field(value, "id");
 	return (
-		typeof field(value, "id") === "string" &&
+		// Its id names the file its output is kept in, so it is a plain
+		// word: one from a log a fenced command wrote could climb folders.
+		typeof id === "string" &&
+		PLAIN_ID.test(id) &&
 		typeof field(value, "kind") === "string" &&
 		typeof field(value, "label") === "string" &&
 		typeof field(work, "kind") === "string"
@@ -369,8 +382,11 @@ export interface TakingUp {
 	 * extension that started it, asked on the bus (lib/jobs/take-up.ts).
 	 */
 	readonly offer?: (work: CarriedWork) => Taking | undefined;
-	/** Hears each job taken up, before its work is looked at. */
-	readonly taken?: (job: CarriedJob) => void;
+	/**
+	 * Hears each job taken up, before its work is looked at, and whether
+	 * it is taken up as work any machine takes up, which only waits.
+	 */
+	readonly taken?: (job: CarriedJob, waits: boolean) => void;
 }
 
 /** Take up what a move carried here, under the ids it had. */
@@ -391,7 +407,7 @@ export function takeUp(carried: Carried, into: TakingUp): void {
 		}
 		const taking = into.offer?.(job.work);
 		if (taking) {
-			into.taken?.(job);
+			into.taken?.(job, taking.carry?.anywhere?.() !== undefined);
 			const adopted = into.jobs.adopt(job.id, {
 				kind: job.kind,
 				label: job.label,
@@ -418,6 +434,8 @@ function takeUpShell(
 ): void {
 	let watching: ReturnType<typeof watchCarried> | undefined;
 	let ended = false;
+	// A timer is still one here: any machine runs it again (timer-work.ts).
+	const timer = timerOfCarried(work);
 	const adopted = into.jobs.adopt(job.id, {
 		kind: job.kind,
 		label: job.label,
@@ -430,12 +448,13 @@ function takeUpShell(
 				disownKeptJob(work.keep);
 				watching?.handed();
 			},
+			...(timer ? { anywhere: () => (ended ? undefined : timer) } : {}),
 		},
 	});
 	// Its files go once its end is said, or once it is stopped and so said.
 	adopted.onDelivered(() => void removeKept(work.keep));
 	// Before the first look, which may find it already ended.
-	into.taken?.(job);
+	into.taken?.(job, timer !== undefined);
 	watching = (into.watch ?? watchCarried)(work, adopted.signal);
 	watching.ended.then((end) => {
 		ended = true;
@@ -456,7 +475,9 @@ function outcomeOf(
 	session: string,
 	at: number,
 ): JobOutcome | undefined {
-	const took = spoken(at - work.startedAt);
+	// A timer run again counts from its first start, on whichever
+	// machine that was, as the run that took it up there would have.
+	const took = spoken(at - (timerOfCarried(work)?.startedAt ?? work.startedAt));
 	// The command doesn't travel, so its output is read as a dump when the
 	// process that started it said it prints one, when its label does, or
 	// when its own lines read as one; a credential by its value or shape.

@@ -458,9 +458,10 @@ export interface Surroundings {
 	 */
 	readonly onSetAside?: (groups: readonly string[]) => void;
 	/**
-	 * The senses its log kept on another machine, which it was carried
-	 * from (senses-kept.ts): they stand in place of any its presence here
-	 * last held, which is older than its time there.
+	 * The senses its log kept that it takes up (senses-kept.ts): on
+	 * another machine, which it was carried from, or here, where no
+	 * presence of it is left. They stand in place of any its presence
+	 * here last held, which is older than its time there.
 	 */
 	readonly carriedSenses?: readonly Sense[];
 	/**
@@ -840,7 +841,8 @@ export function localPeer(at: Surroundings): Peer {
 	const forPerson = (want: Want) => wantsThePerson(want.kind);
 	const personal = () => [...wanting.values()].filter(forPerson);
 	// What it wants word of from outside, as its last presence said it,
-	// or as its log kept it on the machine it was carried from.
+	// or as its log kept it: on the machine it was carried from, or
+	// here where no presence of it is left.
 	const senses = new Map<string, Sense>(
 		(at.carriedSenses ?? sensesIn(before?.wanting)).map((one) => [one.id, one]),
 	);
