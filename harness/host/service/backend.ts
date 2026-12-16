@@ -17,6 +17,7 @@ import type { HostChanges } from "../engine/session-host.ts";
 import { attachWaits, shownByPi } from "./attach-waits.ts";
 import { CHILD_SAID_UNSETTLED, leftRunning } from "./child-requests.ts";
 import { oneReadAtOnce, PSS_WAIT_MS } from "./children.ts";
+import { closedLeftovers } from "./closed-leftovers.ts";
 import { endedLine } from "./conversation-events.ts";
 import {
 	askedBy,
@@ -393,6 +394,12 @@ export function hostBackend(options: {
 	 * B).
 	 */
 	handOffsUnsettled?: readonly RosterEntry[];
+	/**
+	 * Takes what a conversation closed for good kept on disk for its
+	 * tools, and answers the journal's line of it; closed-leftovers.ts's
+	 * unless given.
+	 */
+	leftovers?: (sessionId: string) => Promise<string | undefined>;
 }): HostBackend {
 	const { host, roster, engine, children } = options;
 	const now = options.now ?? (() => new Date());
@@ -1203,6 +1210,17 @@ export function hostBackend(options: {
 			if (why === "released") engine.handsOn?.(sessionId);
 			if (running) await host.close(sessionId, asked, why === "released");
 			await roster.drop(sessionId);
+			// A close for good, its hold dropped: what its tools kept goes with
+			// it. Not awaited, since a large folder's removal would hold the
+			// close's answer; a release hands both folders on with it.
+			if (why === "closed")
+				void (options.leftovers ?? closedLeftovers)(sessionId)
+					.then((line) => {
+						if (line !== undefined) options.say?.(line);
+					})
+					// A journal that can't take the line: what went is gone and
+					// what stands is some session's next start's to reap.
+					.catch(() => undefined);
 			// A hand-off it came back from and couldn't be held again from
 			// keeps its note, which would bring it back at the next start: an
 			// end settles it (council 000013, B).

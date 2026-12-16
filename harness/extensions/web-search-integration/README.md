@@ -32,11 +32,24 @@ A plain-pi quit with no read under way removes the caller's
 bundles. Every other ending keeps them: a reload, a switch, a fork
 or a rollover carries a conversation on whose manifests name them,
 a read the job host carried on may still be writing them, and a
-hosted quit is a host stop that will resume its conversations. Session
+hosted quit is a host stop that will resume its conversations. A
+hosted conversation's bundles go when its host closes it for good,
+once its hold is dropped (`host/service/closed-leftovers.ts`), never
+at a release, which hands them on. Session
 start reaps a folder only when its owner is proven gone and, for a
 hosted conversation, no host holds it; unknown ownership is kept
 rather than guessed from age. The old temp-dir layouts are still
 swept.
+
+A capture also goes a week after anything was last written in it,
+whoever owns its folder (`lib/core/web/aging.ts`): a conversation a
+host holds for weeks would else keep every page it read. A session's
+start runs the pass, awaited by nothing and at most once a day for
+the machine, by a stamp in the root. It takes whole captures only,
+the folders a read makes, never a session's folder or its ownership
+record, and at most 20,000 entries or 256 MiB a pass, the rest an
+hour on. The cost is a manifest's path, cited over a week ago in a
+session still open, naming a file that is gone: read the page again.
 
 ## Tokens
 

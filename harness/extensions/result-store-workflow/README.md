@@ -42,7 +42,11 @@ when available, plus the hosted conversation. Proven dead plain-pi owners
 are reaped; missing or corrupt ownership is preserved. A dead hosted owner's
 results are reaped only when every host roster reads cleanly and none
 holds the conversation; a missing, unreadable or malformed roster keeps
-them.
+them. A conversation its host closes for good takes its results with
+it at that close, once its hold is dropped
+(`host/service/closed-leftovers.ts`); a release hands them on, and a
+conversation that ended itself inside pi leaves them to the reaping
+above.
 
 Startup copies only branch-cited handles from the old pid-only and
 pid/session layouts. Originals remain for other pre-upgrade conversations
@@ -65,8 +69,8 @@ over several starts, not at one. The cost is a handle
 cited over a week ago, in a session still open, answering that it
 is no longer available.
 
-A handle can expire after plain-pi quit, proven abandonment, quota
-eviction or a week unused. The query reports expiration rather than
+A handle can expire after plain-pi quit, a host's close for good,
+proven abandonment, quota eviction or a week unused. The query reports expiration rather than
 an empty answer that reads like "no data".
 
 ## Why `-workflow`
