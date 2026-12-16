@@ -1146,7 +1146,9 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     """
     desktop.down_to("Start New Work")
     desktop.step_in()
-    desktop.launcher_until(lambda shown: shown["rows"] == ["From a Link", "On a Quest"])
+    desktop.launcher_until(
+        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Quest"]
+    )
     desktop.down_to("On a Quest")
     desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])

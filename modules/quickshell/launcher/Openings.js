@@ -8,7 +8,7 @@
 // another start's end.
 
 // The names a word of Start New Work's may fill.
-const FILLED = /\{(machine|title|minutes)\}/gu;
+const FILLED = /\{(address|machine|title|minutes)\}/gu;
 
 // `word` of Start New Work's words, `said`, with each name FILLED takes
 // filled from `fills` by a function, so a title's `$&` is only text, and a
@@ -141,6 +141,32 @@ function toldWhere(told, waits) {
         where[waits(each.one) ? "foot" : "notice"].push(each.text);
     }
     return where;
+}
+
+// How a start come up ends, as the journal's line says it after its machine: its cell
+// opened where Joel is, taking the keys, or only its address said, on its act and as a
+// notice that offers Go To, since he had moved on and nothing may move under him.
+const OPENED = "its cell is opened where he is";
+const SAID = "its address is said, nothing moved under him";
+
+// The milliseconds in a second, which the line counts in.
+const SECOND_MS = 1000;
+
+// The journal's one line at a start's end, which a count of starts reads by its words
+// whatever door asked (the portal's says the same after its own name): how many seconds
+// before `now` its Return was (`asked`), then `end`: `{ address, machine, how }` for one
+// whose cell stands, `how` OPENED or SAID; `{ machine, minutes }` for one started whose
+// cell didn't stand in the minutes watched; else `{ why }`, one not started, in the
+// node's words and never Joel's.
+function endLine(asked, now, end) {
+    const before = `new work asked ${Math.max(0, Math.round((now - asked) / SECOND_MS))} s before`;
+    if (typeof end.address === "string") {
+        return `${before} is ${end.address} on ${end.machine}: ${end.how}`;
+    }
+    if (typeof end.minutes === "number") {
+        return `${before} started on ${end.machine}, but no cell stood in ${end.minutes} min`;
+    }
+    return `${before} wasn't started: ${end.why}`;
 }
 
 // The word said of `one` come up and left for Go To: "upLater", naming

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import shlex
 import time
 from typing import TYPE_CHECKING, Any
@@ -1020,6 +1021,80 @@ def test_a_link_no_checkout_is_of_begins_in_a_folder_of_its_own(
         began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
         presents(desktop, "sprouted", "SPROUT", {"cwd": began})
         opened_focused(desktop, before)
+    finally:
+        desktop.launcher_left_closed()
+        # Its window too, opened or not by the time a failure came, so the next walk has none.
+        sprout_swept(desktop, before)
+        desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
+
+
+def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Desktop) -> None:
+    """Words given to With No Repository start their work, and nothing asks where.
+
+    Joel, 2026-12-10: "it is possible that I will sometimes need to sprout something with no
+    repo associated with it". Start New Work listed a link, a quest and his folders, so a
+    few words that name no place had no row of their own. Here they begin under the node's
+    own root, pi told them and that it works in no repository, its window opens holding the
+    keys, and the shell's journal says the start's end once: its address, where it runs,
+    that its cell opened where he is, and the seconds since his Return.
+    """
+    machine = desktop.machine
+    # Words no other case gives: the launcher starts the same words on one act only once.
+    words = "tally the harbour moorings"
+    own = "/home/jitsusama/.local/state/mycelium-sprouts/"
+    opened = "$XDG_RUNTIME_DIR/pi-opened"
+    first = "$XDG_RUNTIME_DIR/pi-first-text"
+    desktop.as_account(f"rm -f {opened} {first} && touch $XDG_RUNTIME_DIR/pi-stays")
+    before = {window["id"] for window in desktop.windows()}
+    since = desktop.mark()
+    try:
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_ready()
+        desktop.type_in("new work", selecting="Start New Work")
+        machine.send_key("ret")
+        desktop.launcher_until(lambda shown: "With No Repository" in shown["rows"])
+        desktop.down_to("With No Repository")
+        desktop.step_in("ret")
+        desktop.launcher_until(lambda shown: shown["mode"] == "insert")
+        machine.send_chars(words)
+        machine.send_key("ret")
+        machine.wait_until_succeeds(
+            desktop.in_session(f"grep -q '^{own}' {opened} && grep -qF '{words}' {first}"),
+            timeout=dt.timedelta(seconds=120),
+        )
+        told = desktop.as_account(f"cat {first} 2>/dev/null; true")
+        assert "asked for with no repository" in told, (
+            f"pi wasn't told it works in no repository: {told!r}"
+        )
+        machine.wait_until_succeeds(
+            desktop.in_session("test -s $XDG_RUNTIME_DIR/pi-owner-sprouted"),
+            timeout=dt.timedelta(seconds=30),
+        )
+        began = desktop.as_account(f"cut -d' ' -f1 {opened}").strip()
+        presents(desktop, "sprouted", "SPROUT", {"cwd": began})
+        opened_focused(desktop, before)
+        ended = re.compile(
+            r"^launcher: new work asked \d+ s before is SPROUT on \S+: "
+            r"its cell is opened where he is$",
+            re.MULTILINE,
+        )
+        read: list[str] = [""]
+
+        def journalled(last: bool) -> bool:
+            read[0] = desktop.as_account(
+                "journalctl --user --unit=quickshell --no-pager --output=cat"
+                f" --after-cursor={shlex.quote(since)}"
+            )
+            said = ended.findall(read[0])
+            if last:
+                assert len(said) == 1, f"the start's end wasn't journalled once: {read[0]}"
+            return len(said) == 1
+
+        retry(journalled, timeout=dt.timedelta(seconds=10))
+        assert words not in read[0], f"the journal kept his words: {read[0]}"
+        assert "asking where it starts" not in read[0], (
+            f"words alone were asked where they start: {read[0]}"
+        )
     finally:
         desktop.launcher_left_closed()
         # Its window too, opened or not by the time a failure came, so the next walk has none.

@@ -430,13 +430,20 @@ QtObject {
         const opened = ["opening", "up", "upLater", "unopened", "lost"];
         Expect.same("each word an opening says is written",
             opened.filter(key => String(written[key] ?? "").trim() === ""), []);
-        Expect.same("each said once it's up names its session",
-            ["up", "upLater"].filter(key => !String(written[key]).includes("{title}")), []);
-        const full = { machine: "kestrel", title: "Olga's access", minutes: "15" };
-        // Agents.qml's said() gives every word a title, empty until the session is up, so
-        // only the up words may name one, or a word said before would show it blank.
-        Expect.same("only an up word names the title it's given", opened.filter(key =>
-            String(written[key]).includes("{title}")), ["up", "upLater"]);
+        const names = ["{address}", "{title}"];
+        const upSaid = ["opening", "up", "upLater"];
+        Expect.same("each said once it's up names its session, by its address and what it's for",
+            upSaid.filter(key => !names.every(name => String(written[key]).includes(name))), []);
+        Expect.same("one left for him says which act opens it", ["up", "upLater"].filter(
+            key => !String(written[key]).includes("Go To opens it")), []);
+        const full = { address: "TIDE01", machine: "kestrel", title: "Olga's access",
+            minutes: "15" };
+        // Agents.qml's said() gives every word an address and a title, empty until the
+        // session is up, so only the words said then may name one, or a word said before
+        // would show it blank.
+        Expect.same("only a word said once it's up names the address and title it's given",
+            opened.filter(key => names.some(name => String(written[key]).includes(name))),
+            upSaid);
         Expect.same("each is filled whole", opened.filter(key =>
             Openings.filled(written, key, full).includes("{")), []);
 
@@ -446,6 +453,28 @@ QtObject {
             "a $& b $$ is up on k");
         Expect.same("a name not given is filled with nothing",
             Openings.filled({ lost: "{minutes} min" }, "lost", {}), " min");
+        Expect.same("an up word says its session's address before what it's for", Openings.filled(
+            written, "up", full).startsWith("TIDE01 \u00b7 Olga's access "), true);
+        // The journal's one line at a start's end, which a count of starts reads by its
+        // words: the seconds since his Return, then which of the ends it was.
+        const endOf = Openings.endLine;
+        const stands = how => ({ address: "TIDE01", machine: "kestrel", how: how });
+        Expect.same("a start whose cell opened where he is says its address, its machine and so",
+            endOf(1000, 5400, stands(Openings.OPENED)),
+            "new work asked 4 s before is TIDE01 on kestrel: its cell is opened where he is");
+        Expect.same("one he had left says its address was said and nothing moved",
+            endOf(1000, 61000, stands(Openings.SAID)),
+            "new work asked 60 s before is TIDE01 on kestrel: "
+                + "its address is said, nothing moved under him");
+        Expect.same("one started whose cell never stood is a line of its own, not silence",
+            endOf(0, 900000, { machine: "kestrel", minutes: 15 }),
+            "new work asked 900 s before started on kestrel, but no cell stood in 15 min");
+        Expect.same("one not started says why, in the node's words",
+            endOf(2000, 2400, { why: "nowhere: skiff is out of reach" }),
+            "new work asked 0 s before wasn't started: nowhere: skiff is out of reach");
+        Expect.same("a clock set back since his Return counts no time before it",
+            endOf(5000, 1000, { why: "its node's answer couldn't be read" }),
+            "new work asked 0 s before wasn't started: its node's answer couldn't be read");
         Expect.same("an act unpressed since says", Openings.saysOnAct({ a: 100 }, "a", 200),
             true);
         Expect.same("an act never pressed says", Openings.saysOnAct({}, "a", 200), true);
