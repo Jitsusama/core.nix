@@ -26,16 +26,9 @@
  */
 
 import { appendFileSync, mkdirSync } from "node:fs";
-import { readdir, readlink } from "node:fs/promises";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { sessionSlot, withSession } from "../../lib/core/session/index.ts";
-import {
-	busyAmong,
-	LOST_HOLDS_FOR_MS,
-	presentNow,
-	sessionFolders,
-} from "../../lib/core/work/busy-among.ts";
 import {
 	type SweptAside,
 	type SweptTrees,
@@ -43,7 +36,6 @@ import {
 	WORK_TREE_CLAIMS,
 	WORK_TREES_SWEPT,
 } from "../../lib/core/work/events.ts";
-import type { UseSigns } from "../../lib/core/work/in-use.ts";
 import { createTreeMemory } from "../../lib/core/work/memory.ts";
 import { mergedPullHeads } from "../../lib/core/work/merged-branch.ts";
 import { listTreeProviders } from "../../lib/core/work/register.ts";
@@ -66,20 +58,12 @@ import {
 	createTally,
 	talliedExec,
 } from "../../lib/core/work/sweep-tally.ts";
-import {
-	type Booted,
-	machineBooted,
-} from "../../lib/internal/machine/booted.ts";
-import { everyRealmsDir, stateDir } from "../../lib/internal/paths.ts";
-import { discoverQuests } from "../../lib/internal/quest/discovery/discovery.ts";
-import { sessionsNobodyClosed } from "../../lib/internal/quest/sessions/loaded.ts";
-import { isSealedStatus } from "../../lib/internal/quest/status.ts";
+import { machineBooted } from "../../lib/internal/machine/booted.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
+import { questSealed } from "../../lib/internal/quest/discovery/sealed.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
-import type { Presence } from "../../lib/mesh/presence.ts";
-import { endedHereSign } from "./ended-here.ts";
-import { nodeSigns } from "./node-stands.ts";
 import { rememberStatuses } from "./status-memory.ts";
 import {
 	ON_A_CALL,
@@ -89,6 +73,7 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { type ParkedPassed, parkedSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -393,6 +378,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let holds: SweepHolds | undefined;
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
+	const parkedPassed: ParkedPassed = new Map();
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -474,7 +460,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			...(asks.betweenIdleTakes === undefined
 				? {}
 				: { treesDir: cutTreeDir() }),
-			...useSigns(),
+			...useSigns(machineBooted, parkedPassed),
 		});
 		// Only a sweep that asked saves: one that rested or found another
 		// running asked nothing. One that stood down part way saves too:
@@ -491,7 +477,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			asks.rested?.(outcome.rested);
 			return "rested";
 		}
-		line = said(outcome);
+		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder
@@ -637,102 +623,7 @@ export function logSweep(line: Record<string, unknown>, at = Date.now()): void {
 function inFinishedQuest(gitDir: string): boolean {
 	const within = relative(questWorkspacesRoot(), gitDir);
 	if (within.startsWith("..") || isAbsolute(within)) return false;
-	const id = within.split(sep)[0] ?? "";
-	// Scratch folders are the machine's, and their quest may be any realm's.
-	for (const dir of everyRealmsDir("data", "quest-workflow")) {
-		const { index } = discoverQuests(join(dir, "quests"));
-		const status = index.quests.get(id)?.doc.frontMatter.status;
-		if (status !== undefined) return isSealedStatus(status);
-	}
-	return false;
-}
-
-/**
- * What tells a tree is in use on this machine beyond its record's
- * owners, for whatever takes trees whose owners have ended.
- */
-export function useSigns(booted: Booted = machineBooted): UseSigns {
-	// One census for both signs, since each asks every presence again,
-	// and one reading of every process's folder for the sweep.
-	let present: Promise<readonly Presence[]> | undefined;
-	let standing: Promise<string[]> | undefined;
-	const onTheMesh = () => {
-		present ??= presentNow();
-		return present;
-	};
-	return {
-		liveSessions: () => liveSessions(onTheMesh, booted),
-		sessionFolders: () => sessionFolders(onTheMesh),
-		standingIn: () => {
-			standing ??= standingIn();
-			return standing;
-		},
-		busyAmong,
-		...bootedAt(),
-		...nodeSigns(),
-		...endedHereSign(() => liveSessions(onTheMesh, booted)),
-	};
-}
-
-/**
- * The sessions that still hold their trees, by session id: those on
- * the mesh now, those nobody closed, which restore brings back, and
- * those parked before the machine `booted`, which a wake brings back.
- */
-async function liveSessions(
-	onTheMesh: () => Promise<readonly Presence[]>,
-	booted: Booted,
-): Promise<ReadonlySet<string>> {
-	const [present, unclosed] = await Promise.all([
-		onTheMesh(),
-		// A session the machine's shutdown or a closed window took away is
-		// one restore brings back, and it comes back to the trees it had;
-		// so does one a boot found parked, once it is woken.
-		Promise.all(
-			everyRealmsDir("state", "quest-workflow").map((dir) =>
-				sessionsNobodyClosed(
-					join(dir, "sessions"),
-					Date.now() - LOST_HOLDS_FOR_MS,
-					booted,
-				),
-			),
-		),
-	]);
-	return new Set([
-		...present.map((one) => one.session),
-		...unclosed.flatMap((ids) => [...ids]),
-	]);
-}
-
-/**
- * The working folder of every process the kernel lists, which on a
- * machine without `/proc` is none. Each is read off the event loop,
- * which reading a thousand at once in one step held for 469 ms in a
- * shared host (OSPHT4, 14 November 2026).
- */
-async function standingIn(): Promise<string[]> {
-	let pids: string[];
-	try {
-		pids = (await readdir("/proc")).filter((name) => /^\d+$/.test(name));
-	} catch {
-		// No /proc, as on macOS: the other guards still stand.
-		return [];
-	}
-	const folders = await Promise.all(
-		pids.map((pid) =>
-			readlink(join("/proc", pid, "cwd")).catch(
-				// Ended since the listing, or another user's: nothing to read.
-				() => undefined,
-			),
-		),
-	);
-	return folders.filter((folder) => folder !== undefined);
-}
-
-/** When this boot began, where the machine will say. */
-function bootedAt(): { bootedAt?: number } {
-	const at = machineBooted();
-	return at === undefined ? {} : { bootedAt: at };
+	return questSealed(within.split(sep)[0] ?? "");
 }
 
 /** Bytes by name as whole megabytes by name. */

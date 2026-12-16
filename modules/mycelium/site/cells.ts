@@ -84,6 +84,7 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
     machine: host,
     plan: record["plan"],
     subjects: record["subjects"],
+    hypha: record["hypha"],
     quest: record["quest"],
     repo: record["repo"],
     trees: record["trees"],
