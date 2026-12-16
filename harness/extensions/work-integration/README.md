@@ -817,7 +817,42 @@ realm's node's socket or of home's are asked, a machine in two
 realms having a node for each there; that folder must be its
 owner's alone to write and no link, each socket a socket and no
 link, and only on Linux, where the fence leaves a command nowhere
-to serve a socket in a node's place. Every node must answer whole,
+to serve a socket in a node's place. A Mac lays no worker socket
+either, and its node serves in its own folder of the account's
+cache folder and of its temporary one, which a fenced command
+could write until 16 December, when one bound a new name beside the
+node's socket there. The Mac's fence now makes both folders first
+and keeps each from a command's writes, and it and every folder
+above it from being renamed or removed
+(`lib/internal/fence/fence-node-folders.ts`). A run it can't keep
+them from doesn't start, since no sweep could see that it went
+without: where the system's getconf won't name an account folder,
+where that folder's own name is a link, and where what stands at a
+node folder's name is no folder or is spelled otherwise on the
+disk. So on a Mac the word
+frees where every socket asked lies, links followed, in one of
+those two folders as the system names them, never as the session's
+variables do; the folder a folder at its own name, spelled as the
+fence's rule spells it and its owner's alone to write, each socket
+a socket and no link. On any other system the word only keeps. A pi
+lays that fence from the code it loaded, so one started before
+this still lets its commands write there, and the sweep can't see
+it: until the install that carries this has restarted every pi on
+a Mac, a command of such a pi could serve a socket there and have
+a live claimed tree's work put aside, which comes back whole from
+its ref, and no more while `nodeWordFrees` is off. The fence keeps
+what is in those folders as well as what isn't, so a socket such a
+command bound there before that install stays, served for as long
+as its process lives, and no fenced command can remove it or one a
+dead node left. So that switch
+is turned on for a Mac only after that install, after
+`pi-fence --kind fence` there is refused a bind in the node's
+folder, and after every `*.sock` in the two folders is seen to be
+one a node holds open (`lsof -U`), the rest removed from outside
+any fence. The first sweep on a Mac on this code is the first there
+to put claimed trees' work aside and to tell their providers those
+sessions ended: read that run's line before the next. Every node
+must answer whole,
 so a socket file a dead node left in that folder fails its read and
 nothing is spent until it is gone. A machine in two realms was
 never whole before its second node's socket counted as its own, so
