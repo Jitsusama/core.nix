@@ -550,7 +550,7 @@ struct Day {
 
 /// What became of a read asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Read {
+enum Taken {
     Kept,
     /// Refused, `first` where it's the first of its kind refused since
     /// the day began or this started, which is said.
@@ -563,7 +563,7 @@ impl Day {
     /// Whether a read made on `day`, which `loss` asked for or not, is
     /// kept: one of the first `READS_A_DAY` in its day's file, and of
     /// loss's, one of its first `LOSS_A_DAY`.
-    fn read(&mut self, day: u64, loss: bool) -> Read {
+    fn read(&mut self, day: u64, loss: bool) -> Taken {
         if day != self.day {
             *self = Day {
                 day,
@@ -573,14 +573,14 @@ impl Day {
         if self.reads < READS_A_DAY && (!loss || self.losses < LOSS_A_DAY) {
             self.reads += 1;
             self.losses += u32::from(loss);
-            return Read::Kept;
+            return Taken::Kept;
         }
         let said = if loss {
             &mut self.loss_said
         } else {
             &mut self.due_said
         };
-        Read::Refused {
+        Taken::Refused {
             first: !std::mem::replace(said, true),
         }
     }
@@ -602,9 +602,9 @@ fn reading(at: &str, mut day: Day, (asked, tell): (&Receiver<()>, &Sender<Value>
         };
         last = Some(Instant::now());
         match day.read(super::now_ms() / MS_A_DAY, why == "loss") {
-            Read::Kept => {}
-            Read::Refused { first: false } => continue,
-            Read::Refused { first: true } => {
+            Taken::Kept => {}
+            Taken::Refused { first: false } => continue,
+            Taken::Refused { first: true } => {
                 if tell.send(refused(super::now_ms(), why)).is_err() {
                     return;
                 }
@@ -852,7 +852,7 @@ mod tests {
             ..Day::default()
         };
         let kept = (0..READS_A_DAY + 5)
-            .filter(|_| day.read(7, false) == Read::Kept)
+            .filter(|_| day.read(7, false) == Taken::Kept)
             .count();
         assert_eq!(
             kept,
@@ -861,7 +861,7 @@ mod tests {
         );
         assert_eq!(
             day.read(8, false),
-            Read::Kept,
+            Taken::Kept,
             "a read the next day wasn't kept"
         );
         let mut restarted = Day {
@@ -872,7 +872,7 @@ mod tests {
         let reads = [restarted.read(7, false), restarted.read(7, false)];
         assert_eq!(
             reads,
-            [Read::Kept, Read::Refused { first: true }],
+            [Taken::Kept, Taken::Refused { first: true }],
             "a restart kept a read past the day's, or the day's last wasn't kept"
         );
     }
@@ -885,19 +885,19 @@ mod tests {
             day: 7,
             ..Day::default()
         };
-        let losses: Vec<Read> = (0..LOSS_A_DAY + 3).map(|_| day.read(7, true)).collect();
-        let kept = losses.iter().filter(|read| **read == Read::Kept).count();
+        let losses: Vec<Taken> = (0..LOSS_A_DAY + 3).map(|_| day.read(7, true)).collect();
+        let kept = losses.iter().filter(|read| **read == Taken::Kept).count();
         assert_eq!(
             (kept, losses[kept], losses[kept + 1]),
             (
                 usize::try_from(LOSS_A_DAY).expect("a count"),
-                Read::Refused { first: true },
-                Read::Refused { first: false }
+                Taken::Refused { first: true },
+                Taken::Refused { first: false }
             ),
             "loss kept past its share, or its first refusal wasn't said once"
         );
         let due = (0..READS_A_DAY)
-            .filter(|_| day.read(7, false) == Read::Kept)
+            .filter(|_| day.read(7, false) == Taken::Kept)
             .count();
         assert_eq!(
             due,
