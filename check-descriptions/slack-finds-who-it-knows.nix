@@ -43,8 +43,8 @@
   naming all of it; journals how Slack has them all set as soon as that's read, and one
   channel where it told him of a post that names neither him nor any group, by its id and
   each setting's name, sixteen at most with the rest counted, and how loud it is, once and
-  again only as that changes, with no word he wrote and none of another sign-in's; keeps a wait Slack asks of one notice's
-  ask through the next notice's, his
+  again only as that changes, with no word he wrote and none of another sign-in's; keeps a
+  wait Slack asks of one notice's ask through the next notice's, his
   unreads and what he set read all the same, and a wait asked of reading what he set from
   costing a notice its answer; and reads for the cells that sense Slack
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
