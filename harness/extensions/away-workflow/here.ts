@@ -92,6 +92,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
+import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
 	blockedLine,
 	endingOf,
@@ -139,9 +140,19 @@ export interface HereWants {
 	 * whether they wait on the reply as on a typed line's: a pick's
 	 * reply answers no line of theirs, and is listed as none. `toLook`
 	 * is whether the words are their answer to a look: a question that
-	 * another look still asks is left for that look's own answer.
+	 * another look still asks is left for that look's own answer. `to`
+	 * is what became of the asking they wrote to, where it gave way
+	 * before their words arrived: the same ask said again is marked or
+	 * ended, and nothing beside it; another ask, or none, leaves all
+	 * that stands as it is, since a yes to one question settles no
+	 * other, and the session is told what they wrote to.
 	 */
-	wrote(at: number, awaited?: boolean, toLook?: boolean): readonly KeptKind[];
+	wrote(
+		at: number,
+		awaited?: boolean,
+		toLook?: boolean,
+		to?: Earlier,
+	): readonly KeptKind[];
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
@@ -452,7 +463,14 @@ export function hereWants(
 		if (unread) wanting.settle("question");
 	};
 	return {
-		wrote(at, awaited = true, toLook = false) {
+		wrote(at, awaited = true, toLook = false, to = undefined) {
+			// Written to an asking that gave way to another ask, or to
+			// none: they answer nothing asked now.
+			if (to !== undefined && to.asking !== "again") {
+				wanting.earlier(to);
+				if (awaited) heard(answering, at);
+				return [];
+			}
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
@@ -466,15 +484,19 @@ export function hereWants(
 				const look = toLook ? wanting.standing(kind)?.look : undefined;
 				return look !== undefined && asks(look);
 			};
-			const answered = KEPT_KINDS.filter(
-				(kind) => answers(kind) && !anothers(kind),
+			// Written to an earlier asking of one ask, said again since:
+			// that ask alone, though it was said again after they wrote.
+			const answered = KEPT_KINDS.filter((kind) =>
+				to === undefined
+					? answers(kind) && !anothers(kind)
+					: kind === to.kind && wanting.standing(kind) !== undefined,
 			);
 			for (const kind of answered) {
 				// Their line closes no question of the session's own: it
 				// stands, marked, and the reply to the line settles it. A
 				// block ends at their line, as does an answer they had not
 				// read and a question a look asks.
-				const stands = kind === "question" && wanting.written(new Date(at));
+				const stands = kind === "question" && wanting.written(new Date(at), to);
 				if (!stands) wanting.endedByWord(kind, new Date(at));
 			}
 			if (awaited) heard(answering, at);

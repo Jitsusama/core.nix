@@ -107,13 +107,29 @@ under way or as a turn of its own, and said on the bus as their
 talk, so what the session asked of them ends. The ask takes no
 words itself, and only the person's own are handed on: a peer's,
 the machine's or a program's under their name reach nothing, as
-do a pick, blank words, and words for a want the session no
-longer says or a raising it has since replaced. The window then
-says the answer came for a question no longer asked, and its
-talk, where it has one, is said failed. A launcher names no
-raising for such an ask, since a session that parked with it
-standing numbers its raisings anew as it starts. A panel's own
-ask of no choices takes its words as before.
+do a pick and blank words. The window then says the answer came
+for a question no longer asked, and its talk, where it has one,
+is said failed. A launcher names no raising for such an ask,
+since a session that parked with it standing numbers its
+raisings anew as it starts. A panel's own ask of no choices
+takes its words as before.
+
+The person's own words for a question or a block the session no
+longer says, or for a raising it has since replaced, are handed
+on the same way and never lost: the session asked again, or
+asked something else, before their answer arrived. The peer
+keeps what each asking of the session's said, its newest
+thirty-two, for as long as its process lives
+([`lib/internal/session/askings.ts`](../../../lib/internal/session/askings.ts)),
+and the talk said on the bus carries what became of the asking
+they wrote to (`earlier`): `again`, the same ask said again;
+`other`, another ask, or one that can't be shown the same, as
+after a start; or `none`, nothing of its kind. Only `again`
+lifts a pause of theirs, since words to another ask or to none
+are leave for nothing asked now. Each is written to the
+session's log as a `mesh-words-to-earlier-asking` entry with
+the want and the raising named, so the three can be counted.
+The talk is said taken in all three.
 
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
