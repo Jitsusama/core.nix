@@ -1,7 +1,10 @@
 //! `mycelium carry QUEST --to` the machine it is typed on, run as its
 //! own process against a stand-in node: with no `--why` it asks that
 //! node the one-act carry a launcher asks and runs no step, and with
-//! one, or to another machine, it asks no such carry.
+//! one, or to another machine, it asks no such carry. Said with a
+//! reason of a quest whose sessions run, it asks its node the carry
+//! with that reason where they run on another machine or no session
+//! runs the command, and runs its own steps where a session does.
 //!
 //! Round council-20261208T112535582-000001 (F1, F3, F7, F24): the
 //! ask and the words were tested apart, and nothing ran the line that
