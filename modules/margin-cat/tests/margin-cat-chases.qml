@@ -312,17 +312,23 @@ QtObject {
             [all[0].yarn.x, all[0].yarn.within], [1001, { left: 0, right: 1000 }]);
         expect("to come down two cells short of its paws as the cat sits",
             [of("notices")[0].yarn.x, of("waits")[0].pose], [110, "sitting"]);
-        expect("drawn as a butterfly, its wings beating as it flies and spread as it rests",
-            [Array.from(new Set(all.map(frame => frame.yarn.pose))).sort(),
-                Array.from(new Set(of("follows").map(frame => frame.yarn.pose))).sort(),
-                of("eyes").every(frame => frame.yarn.pose === "butterfly")],
-            [["butterfly", "butterflyUp"], ["butterfly", "butterflyUp"], true]);
+        const flying = ["butterflyHalf", "butterflyOpen", "butterflyUp"];
+        const perched = ["butterfly", "butterflyFanned"];
+        const shown = these => Array.from(new Set(these.map(frame => frame.yarn.pose))).sort();
+        expect("drawn as a butterfly, its wings beating as it flies",
+            [shown(all), shown(of("follows"))], [[...perched, ...flying], flying]);
+        // Joel, 2026-12-16: "it often still reminds me of a beetle" (it rested
+        // seen from above, its wings spread flat on the ground).
+        expect("perched its wings are shut over its back, parted a moment, never spread flat",
+            [shown([...of("notices"), ...of("eyes"), ...of("wiggles")]),
+                held([...of("notices"), ...of("eyes")], frame => frame.yarn.pose)],
+            [perched, [500, 240, 50]]);
         expect("it flies six cells off the ground, up from where it rested and down to rest",
             [Math.min(...of("follows").map(frame => frame.yarn.y)), of("follows")[0].yarn.y,
                 of("eyes").every(frame => frame.yarn.y === 20),
                 all.some(frame => frame.yarn.thread !== undefined)], [14, 20, true, false]);
         // Flying in and off it's up already as it crosses its room's edge, never
-        // along the ground there, and its wings beat by the clock, 90 ms a
+        // along the ground there, and its wings beat by the clock, 60 ms a
         // drawing or within half of that, so it never glides on still wings
         // as it slows (a review, 2026-12-15).
         const inRoom = of("sends").filter(frame => frame.yarn.x < 1000);
@@ -338,7 +344,7 @@ QtObject {
             longest = Math.max(longest, run);
         }
         expect("off the ground its wings never hold still longer than a beat and a half",
-            longest <= 135, true);
+            longest <= 90, true);
         const lands = of("lands");
         const landed = [lands[0], lands[lands.length - 1]];
         expect("it flits three of the cat's lengths on each time, and no nearer",
@@ -384,9 +390,9 @@ QtObject {
         const shades = ".#=@+'o-w";
         const whole = pixels => pixels.length === 32 && pixels.every(row => row.length === 32
             && Array.from(row).every(letter => shades.includes(letter)));
-        expect("the butterfly is drawn, its wings spread and up, 32 pixels square",
-            ["butterfly", "butterflyUp"]
-                .map(name => whole(Drawings.pixels[name])), [true, true]);
+        expect("the butterfly is drawn, perched and flying, 32 pixels square",
+            ["butterfly", "butterflyFanned", "butterflyHalf", "butterflyOpen", "butterflyUp"]
+                .map(name => whole(Drawings.pixels[name])), Array(5).fill(true));
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",
             [...gallop, "licking", "washing", "scratchingA", "scratchingB", "yawning"]
                 .map(name => whole(Drawings.poses[name])), Array(9).fill(true));
@@ -406,17 +412,24 @@ QtObject {
         expect("and a paw raised, fore and hind, a wash's top, a bat's middle and a swat to her tail",
             ["pawRaised", "hindRaised", "washingUp", "battingMid", "battingRight"]
                 .map(name => whole(Drawings.poses[name])), Array(5).fill(true));
-        // At rest it's a butterfly and no beetle (Joel, 2026-12-15: "the
-        // butterflies resting state look like a beetle"): down some column
-        // on each side of its body its pale wing is drawn twice, an upper
-        // and a lower with its outline between them.
-        const wings = (rows, x) => rows.map(row => "w'".includes(row[x]) ? "w" : row[x])
+        // It's a butterfly and no beetle (Joel, 2026-12-15: "the butterflies
+        // resting state look like a beetle"): spread, down some column on
+        // each side of its body its pale wing, spots and all, is drawn
+        // twice, an upper and a lower with its outline between them; and
+        // perched it's taller than it's long, a wing stood up over a body.
+        const wings = (rows, x) => rows.map(row => "w'#".includes(row[x]) ? "w" : row[x])
             .join("").split(/[^w]+/).filter(run => run !== "").length;
-        const rests = Drawings.pixels.butterfly;
-        const middle = rests.find(row => row.includes("o")).indexOf("o");
-        expect("resting, each side of its body shows two wings, an upper and a lower",
-            [-1, 1].map(side => [3, 4, 5, 6].some(off => wings(rests, middle + side * off) === 2)),
+        const spread = Drawings.pixels.butterflyOpen;
+        const middle = spread.find(row => row.includes("o")).indexOf("o");
+        expect("flying, each side of its body shows two wings, an upper and a lower",
+            [-1, 1].map(side => [3, 4, 5, 6].some(off => wings(spread, middle + side * off) === 2)),
             [true, true]);
+        const pale = Drawings.pixels.butterfly.map(row => Array.from(row)
+            .map((letter, x) => (letter === "w" ? x : -1)).filter(x => x >= 0));
+        const across = pale.reduce((all, row) => all.concat(row), []);
+        expect("perched, its wing stands taller over its back than it's long",
+            [pale.filter(row => row.length > 0).length,
+                Math.max(...across) - Math.min(...across) + 1], [11, 10]);
     }
 
     // When each comes: only once he's left the keys, each walking it back

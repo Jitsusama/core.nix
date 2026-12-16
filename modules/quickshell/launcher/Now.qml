@@ -4089,7 +4089,10 @@ Provider {
             wants: record.wants,
             is: ForYouAsks.wantNamed(record.address, record.wants, record.since),
             thing: { kind: "todo", blocks: 1, since: record.since || null },
+            // No session is heard behind it, so what reads an ask's session
+            // reads its record instead (LetterPile.qml's wantOf).
             cell: () => null,
+            unheard: record,
             make: () => provider.unheardRow(record)
         })), WaitingOnYou.now.map(each => ({
             kind: "do",

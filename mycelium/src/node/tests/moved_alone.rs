@@ -45,14 +45,14 @@ fn judged(dir: &Path, store: &Memory) -> Shared<Memory> {
 
 /// Has `skiff` judge its sessions again: how many it made from their
 /// presences, and how many it gave the state to compare.
-fn judged_again(skiff: &Shared<Memory>) -> (usize, usize) {
+pub(super) fn judged_again(skiff: &Shared<Memory>) -> (usize, usize) {
     judged_tally::taken();
     skiff.read_sessions();
     judged_tally::taken()
 }
 
 /// The session `id` as `skiff` holds it.
-fn held_as(skiff: &Shared<Memory>, id: &str) -> Session {
+pub(super) fn held_as(skiff: &Shared<Memory>, id: &str) -> Session {
     let sessions = skiff.lock().state.sessions();
     let found = sessions.into_iter().find(|session| session.id == id);
     found.expect("a session held by that id")

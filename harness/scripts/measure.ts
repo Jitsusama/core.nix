@@ -12,6 +12,9 @@
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
+ * day's measure ends with the runs this machine's mycelium node began
+ * the UTC day before, by the pair of machines each was asked from and
+ * ran on, and each reason one failed or was refused. A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -56,6 +59,7 @@ import { stateDir } from "../lib/internal/paths.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { runsSection } from "./runs-by-pair.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -181,6 +185,7 @@ export async function measure(opts: {
 		"",
 		sensed.trimEnd(),
 		"",
+		...(opts.span === "day" ? [runsSection(opts.now).trimEnd(), ""] : []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);

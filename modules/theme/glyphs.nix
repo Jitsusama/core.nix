@@ -1441,10 +1441,12 @@ in
   };
   # The margin cat's ball of yarn, a thing of its own rather than the cat:
   # a ball fourteen pixels across on the ground line, in the middle of its
-  # square, lit from its upper left, its windings shaded across it and a
-  # belt of them wound the other way through its middle, so it reads as
-  # yarn at 1x rather than a note beside the bar's music (VKCF3Z,
-  # edf2b2c2). It's drawn at the cat's size, a pixel of its a pixel of
+  # square, lit from its upper left, wound in strands a pixel or so wide,
+  # light and dark by turns: a bundle of them across its middle, pinched
+  # where a cap of them wound another way lies over it each side, so it
+  # reads as wound yarn at 1x. Its windings were broad bands with a belt
+  # through them (Joel, 2026-12-16: "the yarn ball itself looks too much
+  # like a soccer ball"). It's drawn at the cat's size, a pixel of its a pixel of
   # hers, under half her height as she sits, and stands on her ground
   # line (Joel, 2026-12-14: "we need to spend an insane amount of
   # attention on every pixel of her and of everything else"). No loose
@@ -1465,6 +1467,8 @@ in
   # for each stretch of ground it's on, so it turns as it goes rather
   # than sliding and lies as it stopped. Four are a half turn, which is
   # the whole of it, since its windings look the same turned end for end.
+  # At each eighth every strand is level, upright or on a clean diagonal,
+  # so none of them crawls as it turns.
   yarnRollingA = {
     glyph = nerd "f0507";
     console = "o";
@@ -1494,24 +1498,75 @@ in
     means = "the margin cat's ball of yarn";
     pixels = animals.yarnThread;
   };
+  # The ball as it unwinds, eleven pixels across, eight and five, turned
+  # an eighth on each time: it pays its thread out as it falls, so it's
+  # smaller the further it's gone (Joel, 2026-12-16: "it should unravel
+  # and disappear off the edge of the window down to the bottom of the
+  # screen where it disappears").
+  yarnUnwindingA = {
+    glyph = nerd "f0507";
+    console = "o";
+    means = "the margin cat's ball of yarn";
+    pixels = animals.yarnUnwindingA;
+  };
+  yarnUnwindingB = {
+    glyph = nerd "f0507";
+    console = "o";
+    means = "the margin cat's ball of yarn";
+    pixels = animals.yarnUnwindingB;
+  };
+  yarnUnwindingC = {
+    glyph = nerd "f0507";
+    console = "o";
+    means = "the margin cat's ball of yarn";
+    pixels = animals.yarnUnwindingC;
+  };
   # The margin cat's butterfly, a thing of its own as its yarn is, which
   # she runs after and never catches (Joel, 2026-12-14: "chasing
   # string"; and of the string that was drawn for it, a line lying in
   # waves: "there was also something that looked like a snake or
-  # something? not a fan of that"). Seen from above as it rests on the
-  # ground line, its four wings open, the upper pair wide and swept up
-  # and the lower pair small, with the notch between them that a
-  # butterfly is known by (Joel, 2026-12-15: "the butterflies resting
-  # state look like a beetle"), pale against her, its body the darkest,
-  # fifteen pixels across, under half her height.
+  # something? not a fan of that"). Perched, it's seen side on as she is,
+  # facing left, its wings shut upright over its back as a butterfly holds
+  # them and a beetle can't: a tall forewing with a spot, the hindwing's
+  # lobe behind and below it, a thin body under them, its feelers out
+  # ahead (Joel, 2026-12-15: "the butterflies resting state look like a
+  # beetle"; 2026-12-16, of it seen from above with its wings spread on
+  # the ground: "it often still reminds me of a beetle"). Pale against
+  # her, thirteen pixels tall, under half her height.
   butterfly = {
     glyph = nerd "f1589";
     console = "%";
     means = "the margin cat's butterfly";
     pixels = animals.butterfly;
   };
-  # Its wings up, the other half of a beat of them: flying, it's this and
-  # `butterfly` by turns, and the shell lifts it off the ground line.
+  # Perched still, its wings parted a little, the far one showing behind
+  # the near: the shell shows it a moment between longer holds of
+  # `butterfly`, as one perched fans its wings.
+  butterflyFanned = {
+    glyph = nerd "f1589";
+    console = "%";
+    means = "the margin cat's butterfly";
+    pixels = animals.butterflyFanned;
+  };
+  # Flying, it's seen from behind, where its four wings show: the upper
+  # pair wide, the lower small, the notch between them that a butterfly
+  # is known by, each wing spotted, its body thin and the darkest. Spread
+  # flat here, fifteen pixels across; half up in `butterflyHalf`; and up
+  # over its back in `butterflyUp`. The shell plays up, half, spread and
+  # half by turns and lifts it off the ground line, so spread it's never
+  # on the ground.
+  butterflyOpen = {
+    glyph = nerd "f1589";
+    console = "%";
+    means = "the margin cat's butterfly";
+    pixels = animals.butterflyOpen;
+  };
+  butterflyHalf = {
+    glyph = nerd "f1589";
+    console = "%";
+    means = "the margin cat's butterfly";
+    pixels = animals.butterflyHalf;
+  };
   butterflyUp = {
     glyph = nerd "f1589";
     console = "%";
