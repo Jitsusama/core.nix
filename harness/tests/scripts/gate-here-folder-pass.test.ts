@@ -163,7 +163,7 @@ function folderPass(PKG: string): void {
 	/** Holds `answered` to a refusal of `sha` that says to ask again and leaves no folder `out`. */
 	const asksAgain = (
 		answered: { code: number; said: string },
-		[sha, before, out]: string[],
+		[sha, before, out]: [string, string, string],
 	): void => {
 		expect(answered.code, answered.said).toBe(1);
 		expect(answered.said).toContain(refusal(sha, before));
