@@ -2028,21 +2028,30 @@ began. It says what the next session on that machine starts under,
 never what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
 reads them then of one link: the link its node was told its
-sessions' harness stands at (`--harness-link`), and that link
-alone; or, told of none, the profile `node-harness` its takes of
-the harness move. The commit is read from
+sessions' harness stands at (`--harness-link`, or
+`MYCELIUM_HARNESS_LINK` in its unit), and that link alone; or, told
+of none or of one not named whole from the root, the profile
+`node-harness` its takes of the harness move. Where the node is
+silent and the end of its link to another machine measures the
+machine itself, that end was told of no harness link and reads the
+profile. The commit is read from
 `share/agentic-harness/commit` in the build that link names where
 that file stands, forty of 0-9 and a-f and no more than a line's
-end after them, and otherwise from the last part of that build's
-own name where it is such a forty; the second is the link's own
-time, never its build's. `since` is absent where the link's time
-can't be read. `starts_under` itself is absent where no such link
-stands, where its build is gone, and where its build names no
-commit by its file or by its name; where the file names no
-commit whole, which the node's log is told as it is of the system's
-files; from a node built before the word; and where a node hears a
-word that names no commit whole. A reader takes its absence as not
-known. It is the machine's own word of itself, as `built_from` is.
+end after them, and otherwise from the last part of the link's own
+target, its first hop, where it is such a forty; the second is the
+link's own time, never its build's. The file is read through every
+hop of the link, and within the build only by a way that stays in
+it. `since` is absent where the link's time can't be read.
+`starts_under` itself is absent where no such link stands, where
+its build is gone, and where its build names no commit by its file
+or by its name; where the file names no commit whole, or a part of
+the way to it is a link that leads out of the build or nowhere,
+which the node's log is told as it is of the system's files; from a
+node built before the word; and where a node hears a word that
+names no commit whole. A reader takes its absence as not known. It
+is the machine's own word of itself, as `built_from` is. Where its
+node was told a link, it is the word of whoever may write that link
+or the build it leads to.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
