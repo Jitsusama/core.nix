@@ -74,7 +74,7 @@ mod late;
 mod leaving;
 mod line;
 pub mod membership;
-mod messages;
+pub(crate) mod messages;
 pub mod moved;
 mod node_away;
 mod other_words;

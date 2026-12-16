@@ -132,12 +132,15 @@ impl Afar {
         let mut lines = Whole::within(room);
         let asked = loop {
             let had = lines.came;
+            let from = wire.last.clone();
             let asked = lines.hears(&mut wire, answer)?;
             // More than was asked for is a whole log, said by a
             // reader that knows no word for less: one cut short is
             // asked on after the last entry read whole, for as long
-            // as each answer brings any.
-            let on = !asked.whole && lines.came > NEWEST.max(had);
+            // as each answer brings any and ends on a later entry
+            // than it was asked on after, since a node that says
+            // the same again would be asked for ever.
+            let on = !asked.whole && lines.came > NEWEST.max(had) && wire.last != from;
             if !on {
                 break asked;
             }
@@ -598,6 +601,20 @@ mod tests {
         let stopped = stopped.unwrap_or_default();
         assert!(stopped.contains("stopped before the end"), "{stopped}");
         assert_eq!(node.asked().len(), 2, "asked on the once");
+    }
+
+    #[test]
+    fn a_node_that_says_a_log_again_where_asked_on_after_a_cut_is_asked_no_further() {
+        let last = NEWEST + 1;
+        let cut = json!({"Cut": {"after": format!("e{last}"), "why": "32 MiB an answer"}});
+        let again = vec![entering(), said(0..last + 1), cut.to_string()];
+        // The last is what a third ask would be answered.
+        let rest = vec![entering(), said(last + 1..last + 3), ENDED.to_owned()];
+        let node = Node::of("talk-afar-whole-again", vec![again.clone(), again, rest]);
+        let stopped = read(&node).err().map(|why| why.to_string());
+        let stopped = stopped.unwrap_or_default();
+        assert!(stopped.contains("stopped before the end"), "{stopped}");
+        assert_eq!(node.asked().len(), 2, "asked on the once and no further");
     }
 
     #[test]

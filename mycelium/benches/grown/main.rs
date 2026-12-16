@@ -223,7 +223,7 @@ fn measured(
             laying.elapsed().as_secs_f64(),
             "s",
         ));
-        let node = home::Node::started(&home, mycelium, home::MACHINE, &[], cells)?;
+        let node = home::Node::started(&home, mycelium, home::MACHINE, &home.serves()?, cells)?;
         measures.push(node.took_to_answer());
         let person = Person {
             home: &home,

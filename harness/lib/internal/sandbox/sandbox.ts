@@ -895,9 +895,10 @@ function offLinux(
  * Makes each folder the fence keeps within a home entry, where that
  * entry is there: the deeper read-only paths, the hidden folders
  * within them and the caches within read-only entries, which nothing
- * inside could make. A machine's own folder row a command could
- * write at is made too, where each folder above it stands and none
- * is a link (`rowsMadeFirst`, `plainAbove`). `hidden` is the fence's
+ * inside could make. A folder row a command could write at, a
+ * machine's own or the package's few named for it, is made too,
+ * where each folder above it stands and none is a link
+ * (`rowsMadeFirst`, `plainAbove`). `hidden` is the fence's
  * list, read from the machine's config where it isn't handed.
  */
 export function makeFoldersFirst(
@@ -924,8 +925,9 @@ export function makeFoldersFirst(
 			mkdirSync(path, { mode: 0o700 });
 		} catch {
 			// There already, as a folder mostly, or not to be made: what
-			// stands at a row's place is judged each time its rows are
-			// read, the next time where they were read before this.
+			// stands at a machine's row's place is judged each time its
+			// rows are read, the next time where they were read before
+			// this. At the package's row nothing judges it (`fence-home.ts`).
 		}
 	}
 }
