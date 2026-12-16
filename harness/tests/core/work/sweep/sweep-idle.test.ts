@@ -697,9 +697,9 @@ describe("taking the snapshots a live session pinned and left", () => {
 	});
 
 	it("says which it kept because pi's git wouldn't run there, and takes the rest", async () => {
-		// On 16 December a cloud machine's sweep had every git it asked of
-		// a tree refused, and kept 264 clean snapshots for days with a line
-		// that read "took 0 trees, kept 2" and named none of them.
+		// On 16 December a cloud machine's sweep had had every git it asked
+		// of a tree refused for two days, and kept a clean snapshot 46 hours
+		// idle on a line that read "took 0 trees, kept 2" and named none.
 		const setup = await setUp();
 		const shut = await leftAlone(setup, "shut", IDLE + HOUR);
 		const open = await leftAlone(setup, "open", IDLE);

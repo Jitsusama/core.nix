@@ -20,8 +20,9 @@
  *
  * One pi's git won't run in is kept too, and said (`refused`): it was
  * judged by nothing, where the others kept were read and found wanting.
- * On 16 December a cloud machine's sweep had every git refused and kept
- * 264 clean snapshots for days, its line naming none of them.
+ * On 16 December a cloud machine's sweep had had every git refused for
+ * two days, its line naming no snapshot it kept for that, while another
+ * machine held 264 clean snapshots that nothing took.
  *
  * A session's ask is dated by its record's own file as well as its
  * `usedAt`, since every session on any code rewrites the record on every
