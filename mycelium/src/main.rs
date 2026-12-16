@@ -1033,7 +1033,7 @@ enum Action {
     /// the new session is present, and says how to join it.
     #[command(after_help = "Example:\n  mycelium fork HARBOR -- try the other way")]
     Fork(Forking),
-    /// Begins a session again under a new hold: what ran in its old one is lost.
+    /// Begins a session again: what its old hold ran is lost.
     ///
     /// For a session of this machine that is gone: its hold ended, or
     /// runs a program that was not presenting. It comes back as itself,
