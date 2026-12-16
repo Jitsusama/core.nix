@@ -7,8 +7,7 @@
  * Against a real repository and remote, as the other ended cases are.
  */
 
-import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	ENDED_ON_BRANCH,
@@ -18,8 +17,8 @@ import { git } from "../../../support/git-fixture.ts";
 import {
 	disposeAll,
 	landed,
+	leftWithWork,
 	settle,
-	settleWork,
 	setUp,
 } from "../support/sweep-live.ts";
 
@@ -31,17 +30,6 @@ const bounded = { betweenIdleTakes: async () => {}, pacedTakes: 2 };
 /** What a tree past the bound is kept saying. */
 const PAST_THE_BOUND =
 	"this run paces at most 2 takes, so the next run judges it";
-
-/** A pushed, settled ended tree with a change nobody committed. */
-async function leftWithWork(
-	cut: Parameters<typeof landed>[0],
-	branch: string,
-): Promise<string> {
-	const tree = await landed(cut, branch);
-	writeFileSync(join(tree, "README.md"), "changed and never committed\n");
-	await settleWork(tree, "README.md");
-	return tree;
-}
 
 describe("a paced run given a bound", () => {
 	it("takes that many trees holding work, and the rest the run after", async () => {
