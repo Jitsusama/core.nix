@@ -3,13 +3,13 @@
 use super::standing::pain;
 use super::*;
 
-const WRONG: &str = "the record page looks wrong on the wide screen";
-const WRONG_AGAIN: &str = "record page looks wrong on the wide screen btw";
+pub(super) const WRONG: &str = "the record page looks wrong on the wide screen";
+pub(super) const WRONG_AGAIN: &str = "record page looks wrong on the wide screen btw";
 const KEEP_SAYING: &str = "why do we keep running into this. i keep saying we need cloud \
     machines able to build";
 
 /// A pain said `ago` before the hour and sent to `to`.
-fn said(entry: &str, words: &str, ago: i64, to: &str) -> Heard {
+pub(super) fn said(entry: &str, words: &str, ago: i64, to: &str) -> Heard {
     let mut heard = pain(entry, words, 1);
     heard.at = AT - ago;
     heard.to = Some(to.into());
@@ -18,7 +18,7 @@ fn said(entry: &str, words: &str, ago: i64, to: &str) -> Heard {
 
 /// One said `ago` before the hour, sent to `fix001`, that a landing was
 /// seen to close `closed_ago` before the hour.
-fn closed(entry: &str, words: &str, ago: i64, closed_ago: i64) -> Heard {
+pub(super) fn closed(entry: &str, words: &str, ago: i64, closed_ago: i64) -> Heard {
     let mut heard = said(entry, words, ago, "fix001");
     heard.closed_by = Some("255494bb414c".into());
     heard.closed_at = Some(AT - closed_ago);

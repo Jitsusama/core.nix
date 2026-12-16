@@ -229,10 +229,13 @@ fn get(port: u16, host: &str, path: &str) -> (String, String) {
 }
 
 /// What `ask`, a method and a path, with `extra` header lines is answered:
-/// its status line, its header lines and its body.
+/// its status line, its header lines and its body. The request is written
+/// whole in one write: a server with no thread reads a connection once
+/// before it answers, and would read a request in pieces without its name.
 fn asked(port: u16, host: &str, ask: &str, extra: &str) -> (String, String, String) {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).expect("it connects");
-    write!(stream, "{ask} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n").expect("it asks");
+    let request = format!("{ask} HTTP/1.1\r\nHost: {host}\r\n{extra}\r\n");
+    stream.write_all(request.as_bytes()).expect("it asks");
     let mut answer = String::new();
     stream.read_to_string(&mut answer).expect("it's answered");
     let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));

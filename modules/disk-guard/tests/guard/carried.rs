@@ -7,7 +7,7 @@
 use crate::discover::{dir, file};
 use crate::parked::{going, left_lately};
 use crate::survey::{DAY, config, offers, real, written_ago};
-use disk_guard::carried::{Here, holds};
+use disk_guard::carried::{Held, Here, holds, marks};
 use disk_guard::config::Config;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -431,4 +431,68 @@ fn what_a_carry_marked_since_its_survey_is_kept_at_the_pass() {
          did, or one of a quest marked since in another machine's folder alone; or \
          one marked in the folder a name recorded since the survey names went"
     );
+}
+
+// What two sources' marks hold is counted together: the quests, their
+// bytes and the entries of no known size summed, the oldest mark of
+// all, each mark written more than fourteen days before the survey,
+// and whether any source's machine couldn't be named. A mark fourteen
+// days old to the second is not yet named, and of one quest's marks
+// the oldest is kept wherever it comes among them.
+#[test]
+fn what_the_marks_of_two_sources_hold_is_counted_together() {
+    let kept = tempfile::tempdir().unwrap();
+    let home = real(kept.path());
+    file(&home.join("record"), "home\n");
+    let (named, any) = (
+        Here::named(Some(&home.join("record")), "host"),
+        Here::default(),
+    );
+    let at = crate::whole(crate::survey::now());
+    let marked = |quest: &str, mark: &str, days: f64| {
+        let mark = home.join(quest).join("handover/home").join(mark);
+        file(&mark, "");
+        dated(&mark, at - days * DAY);
+        mark
+    };
+    marked("young", "s-1.going", 2.0);
+    marked("young", "s-2.going", 14.0);
+    let old = marked("old", "s-2.done.json", 30.0);
+    marked("old", "s-3.going", 1.0);
+    let mut held = Held::default();
+    held.count(marks(&home.join("young"), &named), &named, (10, 1), at);
+    let alone = held.clone();
+    let mut other = Held::default();
+    other.count(marks(&home.join("old"), &any), &any, (5, 2), at);
+    held.add(other);
+    let whole = Held {
+        quests: 2,
+        bytes: 15,
+        unknown: 3,
+        oldest: Some(at - 30.0 * DAY),
+        old: vec![old],
+        untold: Vec::new(),
+        any_folder: true,
+    };
+    assert_eq!(
+        (held, alone.oldest, alone.old.len(), alone.any_folder),
+        (whole, Some(at - 14.0 * DAY), 0, false),
+        "two quests' marks counted together, and the first alone: one quest's written \
+         fourteen days and two days before the survey, the other's thirty days and a day"
+    );
+}
+
+/// Sets when the file at `path` was last written to the wall time `at`,
+/// a whole second, so a mark's age is what its case gives it.
+pub(crate) fn dated(path: &Path, at: f64) {
+    use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
+    let at = Timespec {
+        tv_sec: crate::whole_seconds(at),
+        tv_nsec: 0,
+    };
+    let times = Timestamps {
+        last_access: at,
+        last_modification: at,
+    };
+    utimensat(CWD, path, &times, AtFlags::SYMLINK_NOFOLLOW).unwrap();
 }

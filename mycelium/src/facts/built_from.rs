@@ -78,6 +78,10 @@ const MOST: u64 = 4096;
 /// enough that a file rewritten wrong each minute fills no log.
 const FAULTS_SAID: usize = 8;
 
+/// How many lines an hour tell the log of a harness's file that is
+/// not read, on a list of that file's own ([`says_harness_fault`]).
+const HARNESS_FAULTS_SAID: usize = 8;
+
 impl BuiltFrom {
     /// What the system whose files are `files` says it was built
     /// from. None where no file names a commit, which is no fault: a
@@ -135,6 +139,7 @@ impl BuiltFrom {
                 }
             },
             || named_by(link),
+            says_harness_fault,
         )?;
         Some(Self {
             commit,
@@ -253,15 +258,17 @@ fn told<R>(
     so: &str,
     reads: impl FnOnce(&str) -> Result<R, &'static str>,
 ) -> Option<R> {
-    told_or(file, text(file).map_err(Unread::from), so, reads, || None)
+    let held = text(file).map_err(Unread::from);
+    told_or(file, held, so, reads, || None, says_fault)
 }
 
 /// Why a file is not read: the words the log is told and its lines
 /// are paced by, and where a way out of a build ends, which a line
 /// says after them and no pace reads. Whoever writes where such a
 /// way leads chooses that place, so paced by it each place would
-/// be a line of its own, and spend the lines an hour that the
-/// system's files share ([`says_fault`]).
+/// be a line of its own. The place a line says is where the way
+/// ended when that line was first said: a way moved to another end
+/// within the hour is told again only once the hour turns.
 struct Unread {
     why: String,
     ends: Option<PathBuf>,
@@ -275,13 +282,15 @@ impl From<String> for Unread {
 
 /// [`told`] of what the file `file` was found to hold, `held`, and
 /// what `unlaid` makes of it where no file stands there: never where
-/// one stands and is not read.
+/// one stands and is not read. Whether the log is told a line now
+/// is `says`'s to say, each kind of file by a list of its own.
 fn told_or<R>(
     file: &Path,
     held: Result<Option<String>, Unread>,
     so: &str,
     reads: impl FnOnce(&str) -> Result<R, &'static str>,
     unlaid: impl FnOnce() -> Option<R>,
+    says: fn(&str) -> bool,
 ) -> Option<R> {
     let Unread { why, ends } = match held {
         Ok(None) => return unlaid(),
@@ -292,7 +301,7 @@ fn told_or<R>(
         Err(unread) => unread,
     };
     let at = file.display();
-    if says_fault(&format!("{at} {why}, {so}")) {
+    if says(&format!("{at} {why}, {so}")) {
         let ends = ends.map(|ends| format!(", to {}", ends.display()));
         said!("{at} {why}{}, {so}", ends.unwrap_or_default());
     }
@@ -380,18 +389,24 @@ fn since_said(said: &str, commit: &str) -> Result<u64, &'static str> {
     }
 }
 
-/// Whether the log is to be told `line` now, of a file here that is
-/// not read: once an hour each, and [`FAULTS_SAID`] of them. The list
-/// is these files' own, so they spend no line another fact is told
-/// by.
+/// Whether the log is to be told `line` now, of a system's file
+/// that is not read: once an hour each, and [`FAULTS_SAID`] of them.
+/// The list is these files' own, so they spend no line another fact
+/// is told by.
 fn says_fault(line: &str) -> bool {
-    #[cfg(not(test))]
-    static SAID: super::SaidOfLate = std::sync::Mutex::new(super::UnknownStates::new(FAULTS_SAID));
-    #[cfg(test)]
-    thread_local! {
-        static SAID: std::cell::RefCell<super::UnknownStates> =
-            const { std::cell::RefCell::new(super::UnknownStates::new(FAULTS_SAID)) };
-    }
+    super::said_of_late!(SAID, FAULTS_SAID);
+    super::says_by(&SAID, line)
+}
+
+/// As [`says_fault`], of a harness's file: once an hour each, and
+/// [`HARNESS_FAULTS_SAID`] of them, a ninth told once the hour
+/// turns where it stands still. The list is that file's own.
+/// Whoever writes where a link of its build leads chooses the kind
+/// of fault among more kinds than a list holds, and on one list
+/// with the system's files would spend the lines theirs are told
+/// by.
+fn says_harness_fault(line: &str) -> bool {
+    super::said_of_late!(SAID, HARNESS_FAULTS_SAID);
     super::says_by(&SAID, line)
 }
 

@@ -61,7 +61,10 @@ import {
 	OLD,
 	PINNED,
 	PRESET,
+	PROCESS_TEST,
 	packageJson,
+	processTestNamed,
+	RETRY,
 	RULE_OFF_LINE,
 	SKIP_LIST,
 	STRICT,
@@ -70,6 +73,7 @@ import {
 	TIGHTER_CONFIG,
 	TSCONFIG,
 	tooled,
+	vitestConfig,
 } from "./support/merge-gate-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
 // it runs changes alone: merge-gate.sh, from its path below, and the
@@ -1431,6 +1435,42 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		}
 	});
 
+	// A rule that makes a folder to try a helper of its own in makes it
+	// where os.tmpdir() says, which is the gate's to say.
+	it("has main's rules make what they make in its room, never under TMPDIR", async () => {
+		const checkout = await harness();
+		const rule = `${CODE_RULES}/linters-stay-on.test.ts`;
+		writeFileSync(
+			join(checkout, rule),
+			[
+				'import { tmpdir } from "node:os";',
+				'import { it } from "vitest";',
+				'it("says where it would make a folder", () => {',
+				'\tthrow new Error("a rule makes its folder under " + tmpdir());',
+				"});",
+				"",
+			].join("\n"),
+		);
+		await git(checkout, "commit", "-q", "-m", "a rule that says", rule);
+		await git(checkout, "push", "-q", "origin", "HEAD:main");
+		const sha = await change(checkout, {
+			"lib/tidy.ts": "export const tidy = 1;\n",
+		});
+		const temp = folder(made, "tmp");
+		const state = stateHome();
+
+		const answered = await gate(checkout, sha, {
+			TMPDIR: temp,
+			XDG_STATE_HOME: state,
+		});
+
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(
+			`a rule makes its folder under ${roomOf(state)}`,
+		);
+		expect(answered.said).not.toContain(`its folder under ${temp}`);
+	});
+
 	it("leaves no copy in its room after a run, passed or refused", async () => {
 		const checkout = await harness();
 		const state = stateHome();
@@ -2667,6 +2707,12 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 	// The rule's own cases try each setting it holds; these show the gate
 	// runs it, over both files it reads. `strict` is the flag turned here
 	// since it is the one the settings will never drop.
+	// A check the gates run by name passes whatever the name runs, and
+	// vitest whatever its lanes take in, so the rule beside it holds
+	// those: the last four show the gate runs that one too, and runs
+	// main's copy of it, whatever the head made of its own. A row that
+	// changes the config says its files only as it runs, so a config
+	// that has lost the line it changes fails that row alone.
 	it.each([
 		[
 			"turns a flag of the type check off",
@@ -2675,12 +2721,44 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		],
 		[
 			"has the type check run something else",
-			{ "package.json": packageJson(PINNED, "true") },
+			{ "package.json": packageJson(PINNED, { typecheck: "true" }) },
 			"typecheck",
+		],
+		[
+			"has a check the gates run by name run nothing",
+			{ "package.json": packageJson(PINNED, { knip: "true" }) },
+			"scripts.knip is no longer knip --no-progress",
+		],
+		[
+			"has a failed test asked again",
+			() => ({
+				"vitest.config.ts": vitestConfig(
+					RETRY,
+					"retry: HOST_CASE_RETRIES + 2,",
+				),
+			}),
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"takes a test out of the process lane",
+			() => ({ "vitest.config.ts": vitestConfig(PROCESS_TEST, "") }),
+			"vitest.config.ts is not as this rule holds it",
+		],
+		[
+			"empties a check and rewrites the rule to allow it",
+			{
+				"package.json": packageJson(PINNED, { "load-check": "true" }),
+				[`${CODE_RULES}/the-checks-stay-whole.test.ts`]:
+					'import { it } from "vitest";\n\nit("passes", () => {});\n',
+			},
+			"scripts.load-check is no longer node ",
 		],
 	])("refuses a change that %s", async (_, files, named) => {
 		const checkout = await harness();
-		const sha = await change(checkout, files);
+		const sha = await change(
+			checkout,
+			typeof files === "function" ? files() : files,
+		);
 
 		const answered = await gate(checkout, sha);
 
@@ -2726,6 +2804,25 @@ describe("merge-gate.sh", { timeout: GATE_TIMEOUT_MS }, () => {
 		const answered = await gate(checkout, sha);
 
 		expect(answered.code, answered.said).toBe(0);
+	});
+
+	// The config is a file the hosts' tests are owed for, so the gates
+	// after this one take the change up: what is shown is that this
+	// gate's rules let it by.
+	it("lets a change by its rules that names one more test at the process lane's end", async () => {
+		const checkout = await harness();
+		const sha = await change(checkout, {
+			"vitest.config.ts": processTestNamed(
+				"tests/host/fenced/one-more.test.ts",
+			),
+			"tests/host/fenced/one-more.test.ts":
+				'import { it } from "vitest";\n\nit("passes", () => {});\n',
+		});
+
+		const answered = await gate(checkout, sha);
+
+		expect(answered.said).toContain("no count that only falls has risen");
+		expect(answered.said).not.toContain("main's count rules refuse");
 	});
 
 	// The rule's own cases try each setting it holds; these show the gate
