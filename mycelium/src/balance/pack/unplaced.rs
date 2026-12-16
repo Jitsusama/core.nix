@@ -8,8 +8,9 @@
 //!
 //! It is what machines say: one silent, or on a build that says no
 //! such thing, counts as none, so the sum is a floor. A machine that
-//! isn't ready counts as none too. Those whose words made the sum are
-//! named beside it, so a reader tells whose word moved a verdict.
+//! is stopped, or out of reach for more than a look, counts as none
+//! too. Those whose words made the sum are named beside it, so a
+//! reader tells whose word moved a verdict.
 //! Their cores raise how many machines more a reading says only
 //! where one of them says what its placer's list is short of: a
 //! word that names no list asks for one more and no number. One
@@ -25,7 +26,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Pack, may_fill};
-use crate::facts::{Machine, Readiness};
+use crate::facts::Machine;
 
 /// How far from now, in seconds either way, a machine's word of what
 /// it holds unplaced may be said and one fewer still stand on it:
@@ -92,12 +93,14 @@ impl Unplaced {
     }
 }
 
-/// What those of `machines` that are ready say as of `now` that they
+/// What those of `machines` that are counted say as of `now` that they
 /// hold unplaced, summed, whether they are weighed or not: a machine
-/// that places runs need cost nothing. None where none says it.
+/// that places runs need cost nothing, and one out of reach for a
+/// look is counted by the last it said ([`super::reached::counted`]).
+/// None where none says it.
 pub(super) fn read(machines: &[Machine], now: jiff::Timestamp) -> Option<Unplaced> {
-    let ready = |one: &&Machine| one.state == Readiness::Ready;
-    let said = machines.iter().filter(ready);
+    let counted = |one: &&Machine| super::reached::counted(one, now);
+    let said = machines.iter().filter(counted);
     let mut said = said
         .filter_map(|one| Some((&one.name, one.unplaced.as_deref()?)))
         .peekable();

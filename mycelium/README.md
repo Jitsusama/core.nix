@@ -291,8 +291,8 @@ The harness mesh's messages and presence, carried between machines:
   didn't weigh, which the next reading weighs as it stands. Each
   is left out of a line where it says nothing.
   `unplaced` is what machines SAY they hold for placing on others,
-  summed as `runs`, `cores` and `longest_seconds` over each ready
-  machine that says it, weighed or not: a machine silent, or on a
+  summed as `runs`, `cores` and `longest_seconds` over each machine
+  counted that says it, weighed or not: a machine silent, or on a
   build that says no such thing, counts as none, so the figure is a
   floor, and a line leaves it out where none says it. `said_by`
   names the machines whose words made the sum, in the order read,
@@ -347,7 +347,13 @@ The harness mesh's messages and presence, carried between machines:
   reads is kept again, or no run in hand is left whose cores nothing
   says or covers. Its `weighed`
   names the machines weighed, in order, those in `unsaid` among
-  them. A reading acts on
+  them. A machine out of reach is counted by the last it said
+  while that is no older than may be placed by, two and a half
+  minutes, and its node hasn't said it left: it is weighed, named
+  as refusing or summed in `unplaced` as if it were ready, its row
+  saying `ready` false the while, so a node that starts again on a
+  new build moves no verdict. One stopped is never counted.
+  A reading acts on
   nothing, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
   `held` says what the follower's watch holds of it, as `{"verdict":
