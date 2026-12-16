@@ -24,7 +24,9 @@
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
   that it knows no channel by a name not yet held, a notice short of a line being a post only
-  as the whole of one; says what Joel set in Slack, his names and by name each channel he set
+  as the whole of one, and whether that post names Joel by his id or a group he's in, nobody
+  until what he set was asked for; says what Joel set in Slack, his names and by name each
+  channel he set
   to tell him every message, one since deleted, a group's and a person's left out, each
   channel's name asked once; keeps a wait Slack asks of one such ask through the next, his
   unreads read all the same; and reads for the cells that sense Slack

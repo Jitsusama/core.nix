@@ -41,7 +41,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 
 use daemon_serve::asks::{Domain, error};
 use daemon_serve::serve::{self, Own, Shared};
@@ -81,6 +83,10 @@ const ITS_OWN: &[&str] = &["search", "around", "posted", "addressed"];
 /// How many of a channel's newest messages `posted` reads: a post told a
 /// moment ago is among them however busy the channel.
 const NEWEST: &str = "15";
+
+/// How long the groups Joel is in stand before they're read again: they
+/// change seldom, and Slack answers with every group's people.
+const GROUPS_STAND: Duration = Duration::from_secs(3600);
 
 /// Every record what Slack last said makes, in its order: what's unread,
 /// those wanting Joel first, then what he read last, then each message
@@ -258,6 +264,12 @@ struct Asking {
     /// follows, so without it a busy thread would ask on through a
     /// wait, a line in the journal each time.
     rest: Rest,
+    /// The ids of the groups he's in and when they were last asked for,
+    /// by which a post that mentions one is told.
+    groups: Mutex<Option<(Instant, Vec<String>)>>,
+    /// Whether what he set last couldn't be read, so the journal says
+    /// it once as it begins and not at each ask while it lasts.
+    unread: AtomicBool,
 }
 
 /// Listens on `socket`, on threads of its own, for as long as the
@@ -343,7 +355,9 @@ impl Asking {
     /// nothing for tells him every message too, `everyUnset`, those he
     /// set otherwise are `notEvery`. It's read from Slack at each ask,
     /// so what he changes there holds from the next; only a channel's
-    /// name and his own id are asked once and kept.
+    /// name and his own id are asked once and kept. The groups he's in
+    /// are read with it, an hour apart, for `posted` to tell a post that
+    /// mentions one by.
     fn addressed(&self) -> Value {
         let Some(account) = Account::read(&self.credentials) else {
             return error(&Value::Null, "signed-out", "nobody is signed in to Slack");
@@ -351,16 +365,53 @@ impl Asking {
         let Some(slack) = self.rested() else {
             return error(&Value::Null, "refused", "Slack asked to be left alone");
         };
-        match self.set(&slack, &account) {
+        let set = self.set(&slack, &account);
+        let unread = self.unread.swap(set.is_err(), Ordering::Relaxed);
+        match set {
             Ok(set) => set,
             Err(Refused::SignedOut) => {
                 error(&Value::Null, "signed-out", "Slack refused the sign-in")
             }
             Err(Refused::Unreachable(why)) => {
-                eprintln!("<4>couldn't read what Joel set in Slack: {why}");
+                if !unread {
+                    eprintln!("<4>couldn't read what Joel set in Slack: {why}");
+                }
                 error(&Value::Null, "refused", "Slack couldn't be reached")
             }
         }
+    }
+
+    /// Reads the groups `me` is in where they weren't asked for this
+    /// hour. Where Slack can't say, those last read stand, none at
+    /// first, and it's asked again an hour on: a post is then told by
+    /// his own id alone, and what he set is still said.
+    fn keep_groups(&self, slack: &Slack, account: &Account, me: &str) {
+        let kept = || self.groups.lock().unwrap_or_else(PoisonError::into_inner);
+        let stand = |(read, _): &(Instant, Vec<String>)| read.elapsed() < GROUPS_STAND;
+        if kept().as_ref().is_some_and(stand) {
+            return;
+        }
+        let said = slack.ask(account, "usergroups.list", &[("include_users", "true")]);
+        let read = said.and_then(|said| settings::groups(&said, me));
+        let mut groups = kept();
+        let ids = match read {
+            Ok(ids) => ids,
+            Err(why) => {
+                eprintln!("<4>couldn't read the groups Joel is in: {why:?}");
+                groups.take().map(|(_, ids)| ids).unwrap_or_default()
+            }
+        };
+        *groups = Some((Instant::now(), ids));
+    }
+
+    /// Whether a post names him in Slack's own markup, by his id and
+    /// the groups he's in as `addressed` last read them: nobody, until
+    /// it has.
+    fn names(&self, post: &Value) -> bool {
+        let me = self.me.lock().unwrap_or_else(PoisonError::into_inner);
+        let groups = self.groups.lock().unwrap_or_else(PoisonError::into_inner);
+        let groups = groups.as_ref().map_or(&[][..], |(_, ids)| ids);
+        posted::names(post, me.as_deref().unwrap_or(""), groups)
     }
 
     /// Slack as the notices daemon's asks reach it, or none while it
@@ -375,6 +426,7 @@ impl Asking {
         let every = settings::every(&slack.ask(account, "users.prefs.get", &[])?)?;
         let me = self.me(slack, account)?;
         let names = settings::names(&slack.ask(account, "users.info", &[("user", &me)])?)?;
+        self.keep_groups(slack, account, &me);
         let told = self.named(slack, account, every.channels(true))?;
         let untold = if every.unset {
             self.named(slack, account, every.channels(false))?
@@ -386,10 +438,11 @@ impl Asking {
         }))
     }
 
-    /// Slack's id for whoever is signed in.
+    /// Slack's id for whoever is signed in. It's kept while Slack isn't
+    /// asked, so `posted`, which reads it, never waits on this.
     fn me(&self, slack: &Slack, account: &Account) -> Result<String, Refused> {
-        let mut me = self.me.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(me) = me.as_ref() {
+        let kept = || self.me.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(me) = kept().as_ref() {
             return Ok(me.clone());
         }
         let said = slack.ask(account, "auth.test", &[])?;
@@ -398,7 +451,7 @@ impl Asking {
             .and_then(Value::as_str)
             .filter(|id| !id.is_empty())
             .ok_or_else(|| Refused::Unreachable("Slack named nobody signed in".into()))?;
-        Ok(me.insert(id.to_owned()).clone())
+        Ok(kept().insert(id.to_owned()).clone())
     }
 
     /// What the channels of `ids` are called, without the `#`. A group's
@@ -435,7 +488,9 @@ impl Asking {
     /// Whether the notice asked of, by its `channel`'s name, its `words`
     /// and `at`, when it came in milliseconds since the epoch, was one of
     /// the channel's posts, as `{"post": true}`, read from its newest
-    /// messages. Nobody signed in is said first, since no round names a
+    /// messages, and whether that post names him in Slack's own markup,
+    /// `named`, which its words may not show. Nobody signed in is said
+    /// first, since no round names a
     /// channel then and the notices daemon asks again of one said
     /// unknown, a channel no round has named yet, as it doesn't of any
     /// other error.
@@ -458,7 +513,11 @@ impl Asking {
         let at = said.get("at").and_then(Value::as_f64).unwrap_or_default() / 1000.0;
         let query = [("channel", id.as_str()), ("limit", NEWEST)];
         match slack.ask(&account, "conversations.history", &query) {
-            Ok(history) => json!({"post": posted::posted(&history, text("words"), at)}),
+            Ok(history) => {
+                let post = posted::post(&history, text("words"), at);
+                let named = post.is_some_and(|post| self.names(post));
+                json!({"post": post.is_some(), "named": named})
+            }
             Err(why) => {
                 // By its id: a channel's name is a word of Slack's, which
                 // the journal holds none of.

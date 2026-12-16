@@ -25,26 +25,40 @@ pub const NEAR: f64 = 120.0;
 /// where this says it was a post.
 const MATCHED: usize = 40;
 
-/// Whether `history`, Slack's `conversations.history` answer for the
-/// channel, holds a top-level post near `at`, in seconds since the epoch,
-/// whose words are the notice's `words`, the text after its sender's name.
+/// The top-level post `history`, Slack's `conversations.history` answer
+/// for the channel, holds near `at`, in seconds since the epoch, whose
+/// words are the notice's `words`, the text after its sender's name; or
+/// none, where the notice was a reply in a thread.
 #[must_use]
-pub fn posted(history: &Value, words: &str, at: f64) -> bool {
+pub fn post<'a>(history: &'a Value, words: &str, at: f64) -> Option<&'a Value> {
     let told = letters(&unnamed(&unmarked_notice(words)));
-    let Some(messages) = history
+    let messages = history
         .get("messages")
         .and_then(Value::as_array)
-        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true))
-    else {
-        return false;
-    };
-    messages.iter().any(|message| {
+        .filter(|_| history.get("ok").and_then(Value::as_bool) == Some(true))?;
+    messages.iter().find(|message| {
         let when = field(message, "ts").parse::<f64>();
         let near = when.is_ok_and(|when| (when - at).abs() <= NEAR);
         let reply = field(message, "subtype") == "thread_broadcast";
         let text = letters(&unnamed(&unmarked_post(field(message, "text"))));
         near && !reply && same(&text, &told)
     })
+}
+
+/// Whether a post names Joel in Slack's own markup, which its notice's
+/// words may not show: himself by his id, `me`, as `<@U1>`, or one of
+/// the `groups` he's in by its id, as `<!subteam^S1|@devs>`. The notice
+/// says a group by its handle and him by a name, and Slack hands some
+/// sign-ins no group's handle, so only the post's text tells.
+#[must_use]
+pub fn names(post: &Value, me: &str, groups: &[String]) -> bool {
+    let text = field(post, "text");
+    let marked = |mark: &str| {
+        text.match_indices(mark)
+            .any(|(at, _)| text[at + mark.len()..].starts_with(['>', '|']))
+    };
+    let group = |id: &String| marked(&format!("<!subteam^{id}"));
+    (!me.is_empty() && marked(&format!("<@{me}"))) || groups.iter().any(group)
 }
 
 /// A message's field as text, or none.
@@ -155,6 +169,35 @@ mod tests {
 
     fn history(messages: &Value) -> Value {
         json!({"ok": true, "messages": messages})
+    }
+
+    /// Whether the notice was one of the channel's posts.
+    fn posted(history: &Value, words: &str, at: f64) -> bool {
+        post(history, words, at).is_some()
+    }
+
+    #[test]
+    fn a_post_names_him_by_his_id_or_a_group_of_his_in_slacks_markup() {
+        let named = |text: &str| {
+            let groups = ["S1".to_owned(), "S22".to_owned()];
+            names(&json!({"text": text}), "U1", &groups)
+        };
+        assert!(named("<@U1> the deploy is out"), "his id");
+        assert!(named("the deploy is out <@U1|ada>"), "his id with a name");
+        assert!(named("<!subteam^S22|@devs> the deploy is out"), "a group");
+        assert!(named("<!subteam^S1> the deploy is out"), "a group, bare");
+        // Another's id that only begins as his, a group he isn't in,
+        // and his id as plain words name him in nothing.
+        for other in [
+            "<@U12> hi",
+            "<!subteam^S2|@ops> hi",
+            "<!subteam^S222> hi",
+            "U1 S1",
+        ] {
+            assert!(!named(other), "{other:?} read as naming him");
+        }
+        // With nobody known signed in, an empty id matches no mention.
+        assert!(!names(&json!({"text": "<@> <@|x>"}), "", &[]), "nobody");
     }
 
     #[test]

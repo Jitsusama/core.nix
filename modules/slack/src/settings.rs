@@ -12,6 +12,11 @@
 //! what he set for that one (`desktop`) and whether he muted it. Only
 //! what a setting is and which conversation it's for is read; nothing of
 //! it is kept past the answer, and no message's words are read at all.
+//!
+//! The groups he's in are read too, by their ids alone, from
+//! `usergroups.list`: a post that mentions one names him, and Slack
+//! hands some sign-ins no group's handle, so a mention is told by the
+//! group's id in the post's own text (posted.rs's `names`).
 
 use std::collections::BTreeMap;
 
@@ -109,10 +114,48 @@ pub fn names(said: &Value) -> Result<Vec<String>, Refused> {
     Ok(names)
 }
 
+/// The ids of the groups `me` is in, from Slack's answer to
+/// `usergroups.list` asked with each group's people; one since deleted
+/// is none he's in.
+///
+/// # Errors
+///
+/// Slack's refusal, and an answer that lists no groups at all.
+pub fn groups(said: &Value, me: &str) -> Result<Vec<String>, Refused> {
+    let listed = answered(said)?
+        .get("usergroups")
+        .and_then(Value::as_array)
+        .ok_or_else(|| Refused::Unreachable("Slack listed no groups".into()))?;
+    let his = listed.iter().filter(|group| {
+        let gone = group.get("date_delete").and_then(Value::as_u64) > Some(0);
+        let people = group.get("users").and_then(Value::as_array);
+        !gone && people.is_some_and(|people| people.iter().any(|one| one == me))
+    });
+    let id = |group: &Value| group.get("id").and_then(Value::as_str).map(str::to_owned);
+    Ok(his.filter_map(id).collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn the_groups_he_is_in_are_said_by_their_ids_and_one_deleted_is_none() {
+        let said = json!({"ok": true, "usergroups": [
+            {"id": "S1", "handle": "", "date_delete": 0, "users": ["U9", "U1"]},
+            {"id": "S2", "date_delete": 0, "users": ["U9"]},
+            {"id": "S3", "date_delete": 1_700_000_000, "users": ["U1"]},
+            {"id": "S4", "users": ["U1"]},
+            {"id": "S5"},
+        ]});
+        assert_eq!(groups(&said, "U1").expect("it reads"), ["S1", "S4"]);
+        let none = json!({"ok": true, "usergroups": []});
+        assert_eq!(groups(&none, "U1").expect("it reads"), Vec::<String>::new());
+        assert!(groups(&json!({"ok": true}), "U1").is_err(), "none listed");
+        let refused = json!({"ok": false, "error": "missing_scope"});
+        assert!(groups(&refused, "U1").is_err(), "a refusal read as none");
+    }
 
     /// Slack's answer holding `kept` as his notification settings.
     fn prefs(kept: &Value) -> Value {

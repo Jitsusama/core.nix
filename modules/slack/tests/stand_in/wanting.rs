@@ -135,8 +135,9 @@ fn posting(line: &str) -> String {
 
 /// Slack as it answers for what Joel set: #random to tell him every
 /// message, #launcher only mentions, one since deleted, a group's
-/// direct message and a person's every message too, and what wants
-/// him, as `wants_joel` does.
+/// direct message and a person's every message too; the groups, one of
+/// them his; #random's newest, a post that mentions that group; and
+/// what wants him, as `wants_joel` does.
 fn setting(line: &str) -> String {
     if line.contains("users.prefs.get") {
         let kept = serde_json::json!({
@@ -159,6 +160,19 @@ fn setting(line: &str) -> String {
             r#""profile": {"display_name": "Joel", "real_name": "Joel G"}}}"#
         )
         .into()
+    } else if line.contains("usergroups.list") {
+        concat!(
+            r#"{"ok": true, "usergroups": [{"id": "S1", "date_delete": 0, "users": ["U1"]},"#,
+            r#"{"id": "S2", "date_delete": 0, "users": ["U9"]}]}"#
+        )
+        .into()
+    } else if line.contains("conversations.history") && line.contains("channel=C3") {
+        concat!(
+            r#"{"ok": true, "messages": [{"ts": "1730300000.000100", "user": "U9","#,
+            r#""text": "<!subteam^S1> lunch at noon?"}, {"ts": "1730299990.000100","#,
+            r#""user": "U9", "text": "<!subteam^S2> standup moved"}]}"#
+        )
+        .into()
     } else if line.contains("conversations.info?channel=C8") {
         concat!(
             r#"{"ok": true, "channel": {"id": "C8", "is_mpim": true,"#,
@@ -179,6 +193,18 @@ fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
     let run = path.with_extension("addressed");
     let mut program = unreads(&stand_in, &path, &run);
     until("the socket never came", || socket(&run).exists());
+    let posted = |words: &str| {
+        let ask = serde_json::json!({"id": 9, "ask": "posted", "channel": "#random",
+            "words": words, "at": 1_730_300_001_000_u64});
+        asked(&run, &ask)
+    };
+    until("#random was never named", || {
+        posted("lunch at noon?").get("error").is_none()
+    });
+    // Until what he set is asked for, nobody is known to be named.
+    let early = posted("@devs lunch at noon?");
+    assert_eq!(early["post"], true, "{early}");
+    assert_eq!(early["named"], false, "{early}");
     let set = asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
     assert_eq!(
         set["names"],
@@ -198,6 +224,13 @@ fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
     let times = |what: &str| heard.iter().filter(|one| one.line.contains(what)).count();
     assert_eq!(times("users.prefs.get"), 2, "his settings");
     assert_eq!(times("conversations.info?channel=C9"), 1, "one gone");
+    assert_eq!(times("usergroups.list"), 1, "his groups, within the hour");
+    // A post that mentions a group of his names him, and another's not.
+    let his = posted("@devs lunch at noon?");
+    assert_eq!(his["named"], true, "{his}");
+    let others = posted("@ops standup moved");
+    assert_eq!(others["post"], true, "{others}");
+    assert_eq!(others["named"], false, "{others}");
     program.stop();
     forget(&path);
 }
