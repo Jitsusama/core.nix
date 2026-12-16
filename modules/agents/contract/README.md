@@ -862,7 +862,15 @@ On a cell's page as the daemon makes it today:
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read.
+  in Talks' words, and names nothing to read. Where its presence says
+  when he last wrote in it (`spoken_at`), the drawer says Last Spoke,
+  a moment the shell words: straight after what the cell needs him for
+  or is doing, ahead of what it waits on, landed, spent and holds of
+  its context. Where an ask at length took the glance it leads those
+  in the fold (`nerd`) instead. A presence that says no such moment,
+  or one that is no time or is ahead of the clock, has no such fact: a
+  harness of before the key and a cell he never wrote in can't be told
+  apart, so neither is said to be never.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
