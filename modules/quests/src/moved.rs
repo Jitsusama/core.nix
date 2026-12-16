@@ -20,7 +20,7 @@
 //! looked that it stamps before, or stamp one ahead of the clock. Each
 //! open quest with an ask moved is one entry: named by the quest, about
 //! its summary, its note what landed, else that a date moved, else what
-//! it took on, and its side the next date still due.
+//! it took on, and its side the next date he set that is still to come.
 
 use std::collections::BTreeMap;
 
@@ -299,9 +299,9 @@ fn entries<'a>(
 /// A quest's entry: what landed, else that a date moved, else that one
 /// was given, else what it took on, each of the kind at once with how
 /// many more, so a backlog is said in one look rather than one a look;
-/// and the next date it still owes: the soonest still to come, since a
-/// date passed unlanded is a slip its keeper dates again, never the next
-/// one owed; with the asks its note names.
+/// and the next date he set for it: the soonest still to come, since a
+/// date passed unlanded is a slip to be said, never the next one due;
+/// with the asks its note names.
 fn entry<'a>(
     quest: Quest,
     own: &[&'a Ask],
