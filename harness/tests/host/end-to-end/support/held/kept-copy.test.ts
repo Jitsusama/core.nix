@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type Holds, keptCopy } from "./kept-copy.ts";
+import { type Holds, keptCopy, keptScripts, readOf } from "./kept-copy.ts";
 
 const MB = 1024 * 1024;
 
@@ -78,6 +78,34 @@ describe("a copy kept at a reload", () => {
 	it("is a run that read nothing, which judged no version", () => {
 		expect(keptCopy({ heap: [183.4 * MB], holds: [] })).toBe(
 			"no replaced version was read",
+		);
+	});
+});
+
+describe("the scripts replaced versions keep between them", () => {
+	it("are none where each holds only what node loaded", () => {
+		expect(keptScripts([holding("two"), holding("three")])).toBe(0);
+	});
+
+	it("are those of every version together", () => {
+		const holds = [
+			holding("two", ["a.ts"]),
+			holding("three", ["a.ts", "b.ts"]),
+		];
+		expect(keptScripts(holds)).toBe(3);
+	});
+});
+
+describe("what a run read, as its line", () => {
+	it("says each version's count, then the heap as judging nothing", () => {
+		const run = {
+			heap: [183.4 * MB, 183.9 * MB, 192.3 * MB],
+			holds: [holding("two"), holding("three", ["lib/mesh/mirror.ts"])],
+		};
+		expect(readOf(run)).toBe(
+			"two holds 0 script(s) of its own and 5 node loaded, " +
+				"three holds 1 script(s) of its own and 5 node loaded; " +
+				"the heap, which judges nothing, read 183.4 MB, 183.9 MB, 192.3 MB",
 		);
 	});
 });
