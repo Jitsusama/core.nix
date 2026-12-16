@@ -7,20 +7,28 @@
 //! happened to read the rate. A list should be within the hour, so the
 //! target is none stale.
 //!
-//! No measure is made where spend-watch's collection reads and says it
-//! rents nothing: a config that rents nothing has no list to go stale,
-//! and a line unjudged every hour there would leave the hour's fall
-//! measure unjudged for the week after it first showed (round 000526,
-//! F14, F22). A collection that didn't read says no such thing, and
-//! neither does a hold that writes no rent and doesn't say it rents
-//! nothing: there the measure is made, unjudged, so a miss whose check
-//! names it stays held and an ask about it stays open until a list is
-//! read within the hour (round 000541, F1, F6, F16).
+//! No measure is made where a pass of spend-watch's, under a watch that
+//! beats, says it rents nothing: a config that rents nothing has no
+//! list to go stale, and a line unjudged every hour there would leave
+//! the hour's fall measure unjudged for the week after it first showed
+//! (round 000526, F14, F22). Nothing else says so. A collection that
+//! didn't read, one that isn't spend-watch's writing, one no beating
+//! watch stands behind and any hold's make the measure, unjudged, so a
+//! miss whose check names it stays held and an ask about it stays open
+//! until a list is read within the hour (rounds 000541 and 000572):
+//! unmade, the miss was told fixed for good on a file's word that the
+//! other measures of this read wouldn't take.
+//!
+//! Still wrong: a machine with cadence and no spend-watch at all gives
+//! no collection either, so it carries the line unjudged each hour and
+//! holds a miss or an ask on this key until one is closed by hand.
+//! Telling it from a watch whose file didn't read needs a word that
+//! outlives the runtime folder, which nothing hands the hour yet.
 
 use serde_json::{Map, Value};
 
 use super::Measure;
-use super::unbilled::{beating, of_watch};
+use super::unbilled::{current, of_watch};
 
 /// The measure's key, from one hour to the next.
 pub const KEY: &str = "machines-list-stale";
@@ -40,8 +48,11 @@ const HELD: &str = "held";
 /// What the measure says.
 const SAYS: &str = "lists of rented machines over an hour old (by spend-watch)";
 
-/// What the measure says when rent is there and can't be judged.
-const UNREAD: &str = " (spend-watch stopped, on hold, or its rent unread)";
+/// What the measure says when it can't be judged: the collection
+/// didn't read, the watch stopped or holds, or its rent is unread. The
+/// budgets' line opens the same way, so the two agree on a machine
+/// where both go unjudged for one cause.
+const UNREAD: &str = " (spend-watch unread, stopped, on hold, or its rent unread)";
 
 /// What is behind where rent is read and nothing dates its last list.
 /// spend-watch leaves the stamp empty before a first sample, while the
@@ -55,9 +66,10 @@ const UNDATED: &str = "spend-watch dates no list of the rented machines";
 /// over an hour old at `now`, in seconds, by the line that says how old,
 /// or can't be dated. `collection` and `status` are spend-watch's
 /// `collection.json` and `status.json`. None, no measure at all, where
-/// the collection reads and says it rents nothing. A collection that
-/// doesn't read, a heartbeat stale or missing, a watch on hold and rent
-/// unread leave it unjudged rather than in.
+/// a pass's collection under a heartbeat of now says it rents nothing.
+/// A collection that doesn't read, a heartbeat stale or missing, a
+/// watch on hold and rent unread leave it unjudged rather than in, and
+/// rather than unmade.
 #[must_use]
 pub fn listed(
     collection: Option<&str>,
@@ -65,22 +77,21 @@ pub fn listed(
     now: i64,
     owner: &str,
 ) -> Option<Measure> {
-    let read = collection.and_then(|text| serde_json::from_str::<Value>(text).ok());
-    let read = read.filter(Value::is_object);
-    let behind = match read.as_ref().map(|read| (read, rent_of(read))) {
-        Some((read, None)) if !unsaid(read) => return None,
-        Some((read, Some(rent))) if beating(status, now) && !held(read) && summed(rent) => {
-            Some(match age(rent, now) {
-                Age::Undated => vec![UNDATED.to_owned()],
-                Age::Seconds(age) if age > WITHIN => vec![format!(
-                    "the rented machines were last listed {} ago",
-                    span(age / 60)
-                )],
-                Age::Seconds(_) => Vec::new(),
-            })
-        }
-        _ => None,
-    };
+    let read = current(collection, status, now);
+    if read.as_ref().is_some_and(rentless) {
+        return None;
+    }
+    let rent = read.as_ref().filter(|read| !held(read)).and_then(rent_of);
+    let behind = rent
+        .filter(|rent| summed(rent))
+        .map(|rent| match age(rent, now) {
+            Age::Undated => vec![UNDATED.to_owned()],
+            Age::Seconds(age) if age > WITHIN => vec![format!(
+                "the rented machines were last listed {} ago",
+                span(age / 60)
+            )],
+            Age::Seconds(_) => Vec::new(),
+        });
     Some(of_watch(KEY, (SAYS, UNREAD), owner, behind))
 }
 
@@ -90,14 +101,24 @@ fn rent_of(read: &Value) -> Option<&Map<String, Value>> {
     Some(rent)
 }
 
-/// Whether a collection that holds no rent leaves unsaid whether its
-/// config rents: a hold's that doesn't say `rents` false. A watch built
-/// before unread rent writes no rent on hold and says no `rents`, which
-/// nothing tells from a hold over a config that rents nothing
-/// (spend-watch's guide), so rent is said unread there, as the agents
-/// daemon's reader says it.
-fn unsaid(read: &Value) -> bool {
-    held(read) && read.get("rents").and_then(Value::as_bool) != Some(false)
+/// Whether a collection is a pass's that says its config rents nothing:
+/// spend-watch's own writing, which always lists its `findings`, with
+/// no `rent` key at all and no hold. A `rent` there of any type is rent
+/// that didn't read, and a `hold` that is no plain false is no pass's.
+/// A hold says nothing here whatever its `rents`: that key is the held
+/// watch's own config speaking, which may be older than the account's
+/// renting (spend-watch's guide), and unmade on its word a miss was
+/// told fixed for good where the agents daemon's reader, which takes
+/// it, only draws a figure that recovers.
+///
+/// Still wrong: until a run's first pass that works has written, the
+/// last run's collection stands, so a run whose config newly rents and
+/// whose passes fail leaves the measure unmade under its own beat.
+fn rentless(read: &Value) -> bool {
+    let hold = read.get("hold");
+    let pass = hold.is_none_or(|hold| hold.as_bool() == Some(false));
+    let findings = read.get("findings");
+    findings.is_some_and(Value::is_array) && read.get("rent").is_none() && pass && !held(read)
 }
 
 /// Whether a collection is a watch on hold's: by the key of its own, or
@@ -353,9 +374,57 @@ mod tests {
             );
             assert!(
                 m.says
-                    .ends_with(" (spend-watch stopped, on hold, or its rent unread)"),
+                    .ends_with(" (spend-watch unread, stopped, on hold, or its rent unread)"),
                 "{collection} didn't say why it wasn't judged: {}",
                 m.says
+            );
+        }
+    }
+
+    // «Rents nothing» is the one answer that unmakes the measure, and a
+    // miss whose check names the key is then told fixed for good, so it
+    // is taken only from a pass's own collection under a watch that
+    // beats. The last run's rent-less file stands until this run's
+    // first pass writes (spend-watch's guide), so under a stale beat or
+    // none it says nothing of now. A hold's `rents` false is the held
+    // watch's own config speaking, which may be older than the
+    // account's renting. And an object that holds no `findings` list is
+    // no collection of spend-watch's, as a `rent` or a `hold` of
+    // another type is not its writing: none of them says the config
+    // rents nothing (round 000572).
+    #[test]
+    fn rents_nothing_is_taken_only_from_a_pass_under_a_watch_that_beats() {
+        let beating = beat();
+        let stopped = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, NOW - 16 * 60);
+        let rentless = r#"{"findings": []}"#;
+        for (collection, status) in [
+            (rentless, None),
+            (rentless, Some(stopped.as_str())),
+            (
+                r#"{"findings": [{"key": "held"}], "hold": true, "rents": false}"#,
+                Some(beating.as_str()),
+            ),
+            ("{}", Some(beating.as_str())),
+            (r#"{"error": "x"}"#, Some(beating.as_str())),
+            (r#"{"findings": {}}"#, Some(beating.as_str())),
+            (r#"{"findings": [], "rent": null}"#, Some(beating.as_str())),
+            (r#"{"findings": [], "rent": []}"#, Some(beating.as_str())),
+            (
+                r#"{"findings": [], "rent": "unread"}"#,
+                Some(beating.as_str()),
+            ),
+            (
+                r#"{"findings": [], "hold": "true"}"#,
+                Some(beating.as_str()),
+            ),
+            (r#"{"findings": [], "hold": 1}"#, Some(beating.as_str())),
+        ] {
+            let m = listed(Some(collection), status, NOW, "WCJQSG");
+            assert_eq!(
+                m.map(|m| (m.key, m.target, m.behind.len())),
+                Some((KEY.to_owned(), None, 0)),
+                "{collection} under {status:?} was taken to say the config rents nothing, \
+                 or was judged"
             );
         }
     }
@@ -383,7 +452,7 @@ mod tests {
         ] {
             let m = listed(collection, Some(&beating), NOW, "WCJQSG");
             let m = m.map(|m| (m.key, m.target, m.behind.len(), m.says));
-            let says = format!("{SAYS} (spend-watch stopped, on hold, or its rent unread)");
+            let says = format!("{SAYS} (spend-watch unread, stopped, on hold, or its rent unread)");
             assert_eq!(
                 m,
                 Some((KEY.to_owned(), None, 0, says)),
@@ -393,17 +462,17 @@ mod tests {
         }
     }
 
-    // A collection that reads and holds no rent is a config that rents
-    // nothing, and so is a hold that says `rents` false: no list can go
-    // stale there, and no measure is made, where one unjudged each hour
-    // would leave the hour's fall measure unjudged for a week.
+    // A pass's collection that holds no rent, under a watch that beats,
+    // is a config that rents nothing: no list can go stale there, and no
+    // measure is made, where one unjudged each hour would leave the
+    // hour's fall measure unjudged for a week. A pass says `hold` false
+    // or, built before that key, leaves it out.
     #[test]
-    fn a_collection_read_that_holds_no_rent_makes_no_measure() {
+    fn a_pass_that_holds_no_rent_under_a_beat_makes_no_measure() {
         let beating = beat();
         for collection in [
-            Some("{}"),
-            Some(r#"{"findings": [], "rent": null}"#),
-            Some(r#"{"findings": [{"key": "held"}], "hold": true, "rents": false}"#),
+            Some(r#"{"findings": []}"#),
+            Some(r#"{"v": 1, "findings": [{"key": "burn"}], "hold": false}"#),
         ] {
             let m = listed(collection, Some(&beating), NOW, "WCJQSG");
             assert_eq!(
