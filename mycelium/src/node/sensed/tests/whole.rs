@@ -130,6 +130,48 @@ fn a_named_unit_is_told_to_a_sense_of_that_very_unit_and_to_none_above_it() {
     );
 }
 
+#[test]
+fn a_named_unit_only_a_sense_above_was_of_is_told_by_its_next_reading_and_no_earlier_one() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let tray = tray_of_refs(dir.path());
+    let above = || cells(&[("aaaaaa", cell("AAAAAA", &[LIBRARY]))]);
+    let both = || {
+        let mut both = above();
+        both.extend(cells(&[("bbbbbb", cell("BBBBBB", &[BRANCH]))]));
+        both
+    };
+    tray.stand(&both(), 1_000);
+    found_refs(&tray, &[head_of(BRANCH)], 61);
+    // The cell that named the branch lets go, and the repository's
+    // sense stays: no reader reads a branch for a sense above it.
+    tray.stand(&above(), 62_000);
+    tray.stand(&both(), 122_000);
+    assert_eq!(
+        told_to(&tray, "bbbbbb", "BBBBBB"),
+        [(BRANCH.to_owned(), vec![])],
+        "a sense taken of a branch only a sense above was of is told no head read for an \
+         earlier asker: nothing read the branch meanwhile"
+    );
+    let found = found_refs(&tray, &[head_of(BRANCH)], 181);
+    assert_eq!(
+        (found.moved, found.same),
+        (0, 1),
+        "the next reading holds what the last did"
+    );
+    let fed: Vec<&str> = found.fed.iter().map(String::as_str).collect();
+    assert_eq!(fed, ["BBBBBB"], "and feeds the cell that named the branch");
+    assert_eq!(
+        told_to(&tray, "bbbbbb", "BBBBBB"),
+        [(BRANCH.to_owned(), vec![BRANCH.to_owned()])],
+        "which is told then how its branch stands"
+    );
+    assert_eq!(
+        told_to(&tray, "aaaaaa", "AAAAAA"),
+        [(LIBRARY.to_owned(), vec![])],
+        "and the sense above is told nothing of it"
+    );
+}
+
 #[tokio::test]
 async fn a_named_unit_is_kept_for_a_worker_machine_that_asks_of_that_very_unit() {
     let dir = tempfile::tempdir().expect("a folder");
