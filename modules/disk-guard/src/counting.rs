@@ -521,8 +521,13 @@ pub fn let_go_where(account: &Path, ours: &Path, old: &dyn Fn(&Path) -> bool) {
         // Asked again once the lock is held: a count of that disk that
         // ended between the first look and the lock left a fresh note
         // and fresh runs, which are no longer old.
-        if rustix::fs::flock(&lock, asked).is_ok() && old(&folder) {
-            emptied(&folder);
+        if rustix::fs::flock(&lock, asked).is_err() {
+            continue;
+        }
+        // Let go as a count lets its own disk go.
+        let held = Alone { folder, lock };
+        if old(&held.folder) {
+            emptied(&held.folder);
         }
     }
 }

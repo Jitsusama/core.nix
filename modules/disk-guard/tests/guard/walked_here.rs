@@ -220,41 +220,65 @@ fn this_machine_s_walk_counts_the_disk_it_was_handed_whatever_the_name_says_sinc
 }
 
 #[test]
-fn this_machine_s_walk_stands_aside_while_another_count_holds_its_disk() {
+fn this_machine_s_walk_holds_its_disk_while_it_walks_and_no_longer() {
     use disk_guard::counting::said::{Answer, answer};
+    use std::cell::{Cell, RefCell};
     let dir = tempfile::tempdir().unwrap();
     let dir = fs::canonicalize(dir.path()).unwrap();
     fs::create_dir(dir.join("a")).unwrap();
     filled(&dir.join("a/file"));
     let classes = BTreeMap::from([("a".to_owned(), class(&dir.join("a")))]);
     let state = tempfile::tempdir().unwrap();
-    let count = || {
-        let asked = opened(&dir);
-        disk_guard::walked::disk(
-            &asked,
-            &dir,
-            &classes,
-            &[],
-            state.path(),
-            "this case",
-            &|| false,
-        )
+    let count = |stop: &dyn Fn() -> bool| {
+        let (asked, state) = (opened(&dir), state.path());
+        disk_guard::walked::disk(&asked, &dir, &classes, &[], state, "this case", stop)
     };
-    let first = count().unwrap().unwrap();
-    // The lock that count left, held as a count under way holds it.
-    let folder = state.path().join(format!("account/{:016x}", first.disk));
-    let lock = fs::File::open(folder.join("lock")).unwrap();
-    rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive).unwrap();
-    let second = count().unwrap_err();
+    // A walk is asked whether to stop at each folder it walks, so a
+    // count asked from there is asked while the first one walks.
+    let walked = Cell::new(false);
+    let beside = RefCell::new(None);
+    let first = count(&|| {
+        beside.borrow_mut().get_or_insert_with(|| {
+            count(&|| {
+                walked.set(true);
+                false
+            })
+        });
+        false
+    });
+    let beside = beside.into_inner().expect("a walk asks whether to stop");
     assert_eq!(
-        answer(&second),
-        Some(Answer::UnderWay),
-        "a walk of a disk another count holds wasn't answered as one under way: {second}"
+        (beside.as_ref().err().and_then(answer), walked.get()),
+        (Some(Answer::UnderWay), false),
+        "a count asked while a walk of its disk ran wasn't answered as one under way, or \
+         walked before it was answered: {beside:?}"
     );
-    rustix::fs::flock(&lock, rustix::fs::FlockOperation::Unlock).unwrap();
-    let third = count();
     assert!(
-        matches!(third, Ok(Some(_))),
-        "a walk didn't count its disk once the other count let it go: {third:?}"
+        matches!(first, Ok(Some(_))),
+        "the walk another count was asked beside didn't count its disk: {first:?}"
+    );
+    let after = count(&|| false);
+    assert!(
+        matches!(after, Ok(Some(_))),
+        "a walk didn't count its disk once the count before it had ended: {after:?}"
+    );
+}
+
+#[test]
+fn a_count_lets_its_disk_go_though_a_command_begun_meanwhile_holds_its_files() {
+    let state = tempfile::tempdir().unwrap();
+    let account = state.path().join("account");
+    let held = disk_guard::counting::alone(&account, 7).unwrap();
+    // As a command the guard starts stands between its beginning and
+    // its becoming its program: with a copy of every file open then.
+    let copies = super::locks::Forked::now();
+    drop(held);
+    let again = disk_guard::counting::alone(&account, 7);
+    drop(copies);
+    assert!(
+        again.is_ok(),
+        "a disk a count had let go was still held, by the copy of its lock a command \
+         begun meanwhile holds: {:?}",
+        again.err()
     );
 }

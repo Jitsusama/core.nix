@@ -53,7 +53,7 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
             Ok(count) => entries.extend(records::read(&answer, count)?),
         }
         if entries.len() > room {
-            return Err(super::wide());
+            return Err(super::wide(room));
         }
     }
 }

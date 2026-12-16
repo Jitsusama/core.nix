@@ -35,7 +35,7 @@ parts live; it does not name every file.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
-| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
+| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/roots.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
@@ -4117,11 +4117,15 @@ let go thirty days on, as any disk's not counted since is.
   the disk is answered that one is under way and walks nothing.
 - **What it keeps at once.** So that no tree an account makes beneath a root grows the guard
   without end, a walk keeps eight million files of several names, clones and folders in mind
-  and holds two million entries of folders listed, a few hundred megabytes at the most where
-  a count of two million files kept some twenty. A file of several names or a clone's copy
-  met past the first is laid to no class, and a folder met past it, or wider than the room
-  left to list it, isn't walked: the count's notes say how many, how much at most, and the
-  first folder.
+  and holds two million entries of folders listed: those of the root it walks and of each
+  folder on the way down from it, a root at a time. Both count entries, not bytes: some
+  hundreds of megabytes on a disk as disks are, past a gigabyte only where every entry is a
+  clone or bears the longest of names. Past the first, what a file of several names holds or
+  a clone's copy shares is laid to no class and a folder isn't walked into; a folder wider
+  than the room left to list it isn't listed, the note saying the room there was. The
+  count's notes say each apart: how often and how much at most, or how many folders and the
+  first. A swap file whose folder is wider than a walk lists is said as counted in its class
+  too.
 
 For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
 given and the roots read.

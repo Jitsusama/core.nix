@@ -76,7 +76,7 @@ pub(super) fn list(folder: &Folder, room: usize) -> io::Result<Vec<Entry>> {
             continue;
         }
         if entries.len() >= room {
-            return Err(super::wide());
+            return Err(super::wide(room));
         }
         let said = rustix::fs::statat(&folder.fd, name, AtFlags::SYMLINK_NOFOLLOW);
         entries.extend(entry(

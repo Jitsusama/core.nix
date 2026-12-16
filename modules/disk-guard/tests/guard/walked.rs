@@ -97,7 +97,7 @@ impl Made {
     }
 
     /// A folder that opens and refuses its listing with `error`.
-    fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
+    pub(super) fn unlisted(&mut self, path: &str, error: i32) -> &mut Self {
         self.unlisted.insert(PathBuf::from(path), error);
         self.folder(path, 1)
     }
@@ -216,7 +216,7 @@ impl Folders for Made {
         }
         let entries = &self.folders[folder].as_ref().unwrap().1;
         if entries.len() > room {
-            return Err(disk_guard::walked::wide());
+            return Err(disk_guard::walked::wide(room));
         }
         Ok(entries.clone())
     }
