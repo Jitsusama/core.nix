@@ -6,13 +6,13 @@
 gate-objects.sh: [[ $began_on =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
 gate-objects.sh: [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
 gate-objects.sh: asked_main=$main_id
+gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
 gate-objects.sh: gate_own() { echo "$asked_main..$asked_id"; }
 gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
 gate-objects.sh: if ! holds "$main_id" "refs/gate/commits/$main_id"; then
-gate-objects.sh: if ! judged=$(judged_from "$against" "$began_on"); then
 gate-objects.sh: if ! of_main=$(folder_of "$main_id"); then
 gate-objects.sh: if ! { holds "$main_id" "refs/gate/commits/$main_id" && whole "$main_id"; }; then
 gate-objects.sh: if ! { holds "$main_id" "refs/gate/commits/$main_id" && whole "$main_id"; }; then
@@ -21,14 +21,17 @@ gate-objects.sh: if [[ $line =~ ^([0-9a-f]{40}|[0-9a-f]{64})[[:space:]]refs/head
 gate-objects.sh: if [[ -z $main_id ]]; then
 gate-objects.sh: if listed=$(signing_in ls-remote "$url" refs/heads/main); then
 gate-objects.sh: judged="$judged against $against as the whole gate began, and as $head_id against $main_id by the last gate, which began after origin's main moved to $asked_main"
+gate-objects.sh: judged=$(judged_from "$against" "$began_on") || unjudged=$?
 gate-objects.sh: judges_unmoved "$began_on" "$asked_main" || return 1
 gate-objects.sh: lands=$(merged_of "$main_id" "$head_id") || landed=$?
-gate-objects.sh: local against=${rest%% *} began_on="" base=$asked_main judged
+gate-objects.sh: local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
 gate-objects.sh: on_main=$(folder_of "$began_on") || return 1
+gate-objects.sh: on_main=$(stored rev-parse --verify --quiet "$main_id^{tree}") || return 1
 gate-objects.sh: said+=$'\n'$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" again 2>&1) ||
 gate-objects.sh: said=$(fetched signing_in "$url" "$main_id" "refs/gate/commits/$main_id" 2>&1) || true
 gate-objects.sh: stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null ||
 gate-objects.sh: stored -c core.commitGraph=false merge-base --is-ancestor "$began_on" "$asked_main" 2> /dev/null ||
+gate-objects.sh: stored diff --quiet --no-renames "$head_id^" "$main_id" -- "${named[@]}" 2> /dev/null ||
 gate-there-run.sh: elif ! git cat-file -e "$main:scripts/merge-gate.sh" 2> /dev/null; then
 gate-there-run.sh: from=$main
 gate-there-run.sh: from=$main:$folder
@@ -55,7 +58,8 @@ hgate-run.sh: theirs=$(package_tree "$main") || theirs=
 hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$HEAD_SHA" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
 hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
 host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
-host-gate.sh: if walking read-tree "$main_id" 2>> "$walked/said" &&
+host-gate.sh: if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi
+host-gate.sh: walks=("$main_id")
 judged-main.sh: bring "$remote" "$tip" refs/heads/main \
 judged-main.sh: said=$(git ls-remote "$remote" "$REF" refs/heads/main "*/$REF" "*/$REF/HEAD" 2> /dev/null) \
 judged-main.sh: tip=$(names refs/heads/main <<< "$said")

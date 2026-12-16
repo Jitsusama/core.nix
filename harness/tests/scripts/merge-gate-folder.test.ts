@@ -411,10 +411,10 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			);
 		});
 
-		// A head cut on another is gated while that one lands. The check
-		// the head carries moves origin's main to the commit under it, so
-		// the first two gates judge beside the main of before and the last
-		// beside one that holds what lay under it, or another's change.
+		// A head is gated while another lands: the one it was cut on, or
+		// one it doesn't hold. The check the head carries moves origin's
+		// main to that commit, so the first two gates judge beside the
+		// main of before and the last beside the main that holds it.
 		const standsFrom = async (cutOn: (under: string) => string) => {
 			const on = await judging();
 			const main = await git(on.checkout, "rev-parse", "origin/main");
