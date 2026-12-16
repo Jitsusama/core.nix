@@ -3,9 +3,9 @@
 The parts of `../holder.rs` kept apart from it:
 
 - `began.rs`: what a holder tells the program it starts of who began
-  the start: a start the node began, which runs through the node's
-  login shell, is told that no terminal of the person's did, in the
-  word pi reads, and one a terminal began is never told so.
+  the start: a start that resumes a session and that nobody is sure
+  to watch is told so, in the word pi reads, by what woke it or else
+  by who began its hold, and every other start is never told so.
 - `proxy.rs`: where the agents' proxy's socket is, the one agent a
   held program may sign with: in the runtime folder the person's
   environment names, else the holder's own.

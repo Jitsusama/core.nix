@@ -528,12 +528,18 @@ fn not_started(folder: &Path, error: io::Error) -> io::Error {
 }
 
 /// How `command` starts, as `holding` says, told its wake, next-command
-/// and steers files.
+/// and steers files, and whether nobody is sure to watch it, by what
+/// `woke` it if anything did.
 fn starting(
     holding: &Holding<'_>,
     command: &[String],
     files: &Files,
+    woke: Option<Woke>,
 ) -> io::Result<tokio::process::Command> {
+    // Only the node gives a start words to run through, and its words
+    // end in the person's login shell: a terminal's hold has none.
+    let by_the_node = !holding.through.is_empty();
+    let unwatched = began::said(by_the_node, woke, turn::resumed(command).is_some());
     let words: Vec<&String> = holding.through.iter().chain(command).collect();
     let Some((program, arguments)) = words.split_first() else {
         return Err(io::Error::other("there is nothing to start"));
@@ -571,10 +577,8 @@ fn starting(
     for variable in WINDOW_VARIABLES {
         command.env_remove(variable);
     }
-    // A start through the node's login shell is one the node began.
-    let by_the_node = !holding.through.is_empty();
     let said = agents(proxy.as_deref(), by_the_node);
-    for (variable, value) in said.into_iter().chain([began::said(by_the_node)]) {
+    for (variable, value) in said.into_iter().chain([unwatched]) {
         match value {
             Some(value) => command.env(variable, value),
             None => command.env_remove(variable),
@@ -670,8 +674,8 @@ pub async fn hold(
     let (pty, end, starts) = ChildEnd::open(FIRST_SIZE, first)?;
     // The holder keeps the terminal's other end, so a parked program's
     // terminal outlives it and the program starts again on the same one.
-    let start = |command: &[String], size: Size| {
-        end.start(starting(holding, command, &files)?, size)
+    let start = |command: &[String], size: Size, woke: Option<Woke>| {
+        end.start(starting(holding, command, &files, woke)?, size)
             .map_err(|error| not_started(holding.folder, error))
     };
     let running = |child: &tokio::process::Child| child.id().unwrap_or_default();
@@ -681,7 +685,7 @@ pub async fn hold(
         .and_then(|node| Some((node, turn::resumed(&command)?)));
     let first = match waits {
         Some(_) => None,
-        None => Some(start(&command, FIRST_SIZE)?),
+        None => Some(start(&command, FIRST_SIZE, None)?),
     };
     let since = jiff::Timestamp::now().to_string();
     let held = Held {
@@ -753,7 +757,7 @@ pub async fn hold(
                 Some(()) => {
                     resuming.finished("turn");
                     let drawn = shown.drew.subscribe();
-                    let child = match start(&command, terminal.size()) {
+                    let child = match start(&command, terminal.size(), None) {
                         Ok(child) => child,
                         Err(error) => {
                             resuming.finished("start");
@@ -964,7 +968,7 @@ pub async fn hold(
                 }
                 // Heard from before it starts, so its first drawing is.
                 let drawn = shown.drew.subscribe();
-                let started = start(&command, terminal.size());
+                let started = start(&command, terminal.size(), woke);
                 if let Some(mut resuming) = resuming {
                     resuming.finished("start");
                     let drawn = started.is_ok().then_some(drawn);
