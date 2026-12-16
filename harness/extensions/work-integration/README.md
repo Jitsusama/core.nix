@@ -993,6 +993,37 @@ stands; and a row with no quests may be one whose quests went
 unread, which `read` shows as no claims. A run that stood down
 leaves the last file, whose `at` says its age, and a file that
 can't be written is said in the run's journal.
+A sweep tells whoever listed a tree what it took as it ends, and a
+host's sweep tells them through the load that started it, which pi
+refuses once that conversation reloads or closes. A run of minutes
+can outlive its load: on 16 December a host reloaded a minute before
+a session's sweep ended, and the 35 trees and 7 deleted branches it
+had taken were told to nobody, for good, its line saying
+`unforgotten`. So a tell that throws keeps what the run took in a
+file of its own under `sweep-untold/` beside the log
+(`sweep-untold.ts`), its line saying `waitsFor`. Every sweep that
+comes to run, in any pi on the machine, says what waits there
+before it begins, one that then rests included: each sweep's takes
+by themselves, the oldest first, each file removed once said, with
+a line of `retold`. One stood down before it runs, for a call or
+for the sweeper outside the hosts, says nothing, and a retell that
+throws counts what still waits as `unretold`. A runner with a
+journal has both said there too, and `unkept` where the takes
+couldn't be kept.
+Holders so hear of a take late, from a sweep in another
+conversation, and twice where two pis tell at one moment, which
+costs a quest nothing: it forgets a tree it no longer lists, keeps
+one cut again at that path and journals a ref once. Told is a tell
+that returned, as before. What this leaves: a pi that quits while
+its sweep runs, or a run that fails after it took trees, knows no
+takes to keep; a pi with no holder loaded says them to nobody; and
+a holder that fails after it heard, or can't write a quest, says so
+in its journal and is not told again. The machine rests 90 minutes
+after a sweep, so the takes may wait on a sweep that rests, which
+says them all the same. The claims go through the same handle: a
+sweep whose first ask of them throws fails with nothing taken, and
+its second, before the idle phase, lets none of the holders' let-go
+trees go.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal
@@ -1045,8 +1076,8 @@ reason, and `othersStood` on the line says how many. On 10 December
 a run's whole share went on one tree's status running out its
 minute, which the next run to reach it would have read again. Only
 a keep is remembered, so a tree since spent waits out the day or
-its next move; a quick judging, and one that threw, is asked every
-run. A branch trunk holds, settled, can go one run
+its next move; a quick judging, one that threw, and one whose keep
+its provider says only waits its turn, is asked every run. A branch trunk holds, settled, can go one run
 sooner where the other providers' tree that had it out went first.
 A provider's call that hangs in a leading share costs the ended
 worktrees that run, where it cost them nothing before; `ledBy`,
@@ -1494,7 +1525,13 @@ finishes the removal and cuts it afresh, and the run takes no more of
 them. One its provider keeps is logged with why and remembered in
 `provided-kept.json`, beside the lock, at the use it was judged at; a
 later run passes it over unasked while that reads the same, for a week
-at most, and `idleProvidedStood` says how many. They go last, oldest
+at most, and `idleProvidedStood` says how many. A keep its provider
+says only waits its turn to be judged (`waitsItsTurn`, a provider's
+own word of a reason its `whyKept` gave) is logged the same and
+remembered by nothing, so the next run asks of the tree again
+(`keep-waits.ts`): a provider that reads a few trees a run answers
+the rest so, and on 11 December 24 snapshots told once to wait were
+never asked of again. They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 

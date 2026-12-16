@@ -229,25 +229,15 @@ fn worth_a_look(network: &Network, pen: &Pen, room: Room) -> Vec<Vec<String>> {
     blocks
 }
 
-/// `net`: whether each source answers, what the devices do, what's worth
-/// a look, and the commands that go further.
+/// `net status`: whether each source answers, what the devices do and
+/// what's worth a look. It ends there: where to look next is help's to
+/// say (docs/commands.md, Every Line Is an Answer).
 pub fn home(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
     let sources: Vec<Vec<String>> = network
         .sources
         .iter()
         .map(|source| source_row(source, now))
         .collect();
-    let further = [
-        (
-            "net devices",
-            "every device, what it does and where it's reached",
-        ),
-        (
-            "net devices NAME",
-            "one device in full, from each of its sources",
-        ),
-    ]
-    .map(|(command, shows)| vec![command.to_owned(), shows.to_owned()]);
     let mut blocks = vec![
         head(network, now, pen),
         layout::table_in(&SOURCES, &sources, pen, room, &[2]),
@@ -255,13 +245,6 @@ pub fn home(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
     ];
     blocks.extend(offline::line(network, now, pen, room));
     blocks.extend(worth_a_look(network, pen, room));
-    blocks.push(layout::table_in(
-        &[("further", Align::Left), ("shows", Align::Left)],
-        &further,
-        pen,
-        room,
-        &[],
-    ));
     layout::joined(blocks)
 }
 
@@ -400,7 +383,10 @@ mod tests {
                 ),
                 "{text}"
             );
-            assert!(text.contains("net devices NAME"), "{text}");
+            assert!(
+                !text.contains("net devices"),
+                "the page ends on other places to look, which are help's to say: {text}"
+            );
         }
     }
 

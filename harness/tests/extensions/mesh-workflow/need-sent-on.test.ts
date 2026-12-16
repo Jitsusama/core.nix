@@ -23,6 +23,7 @@ import {
 	needPutOmni,
 	notMineOmni,
 } from "../../../lib/mesh/need-onward.ts";
+import { findNeedRoad } from "../../../lib/mesh/need-road.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import { until } from "../../support/until.ts";
 import {
@@ -275,6 +276,32 @@ describe("a need its taker says is not its work", () => {
 			fit: next,
 			notMine: [took],
 		});
+	});
+
+	it("goes on saying what it bore: a line the person typed is one still", async () => {
+		peer("session-c", ["5HJZ8Z"], []);
+		peer("session-k", ["K205V7"], []);
+		const env = await node(
+			[asker, FIRST, NEXT],
+			[tiedTo("5HJZ8Z"), tiedTo("K205V7", { strength: 1 })],
+		);
+		const { emit, sent } = await startSession(env);
+		await findNeedRoad({ emit })?.({
+			about: "carry",
+			text: "Does a carry keep its tree?",
+		});
+		const need = needSent();
+		const took = need.to[0]?.slice(1) ?? "";
+
+		const word = turnedAway(need, took);
+
+		await until(
+			"the word is handed over",
+			() => handed(sent, word).length === 1,
+		);
+		const [, onward] = ownSent();
+		expect(need.bears).toBe("typed-line");
+		expect(onward).toMatchObject({ text: need.text, bears: "typed-line" });
 	});
 
 	it("goes straight to the cell its taker names, where that cell is there", async () => {

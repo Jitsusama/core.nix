@@ -9,7 +9,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `arrange.rs`: what the person arranges with an author, as a
   surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
-  it, and how those words are read.
+  it, with whether that node kept a carry the start is the arrival
+  of, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
 - `business.rs`: what a node has on the machines it links itself,
@@ -43,6 +44,9 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `saying.rs`: what a client asks its node to send, a session's
+  line or one a program that is no session has its node say, with
+  what a program's label may be.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it.
 - `started.rs`: a program started held, as a node answers the start

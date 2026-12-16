@@ -24,6 +24,7 @@ import {
 	repositoryKey,
 	repositoryName,
 	scopesOf,
+	sharedRepositories,
 } from "../../../lib/mesh/scope.ts";
 
 describe("a peer's scopes", () => {
@@ -51,6 +52,22 @@ describe("a peer's scopes", () => {
 				repositories: ["agentic-harness.pi", "core.nix", "agentic-harness.pi"],
 			}),
 		).toEqual(["#repo/agentic-harness-pi", "#repo/core-nix"]);
+	});
+
+	it("say which names a peer owns are repositories every peer working there owns alike", () => {
+		const scopes = scopesOf({
+			questChain: ["QEST-20261021-5GV2AH"],
+			repositories: ["agentic-harness.pi", "core.nix"],
+		});
+
+		expect(
+			sharedRepositories(
+				["QEST-20261021-5GV2AH", "core.nix", "agentic-harness.pi", "harness"],
+				scopes,
+			),
+		).toEqual(["core.nix", "agentic-harness.pi"]);
+		// A name is a repository only while the work is in it.
+		expect(sharedRepositories(["core.nix"], ["#quest/5gv2ah"])).toEqual([]);
 	});
 
 	it("are only ever groups the mesh can read", () => {

@@ -10,6 +10,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	classOfItsOwn,
 	columnFor,
@@ -48,7 +49,7 @@ async function socketAnswering(
 			if (reply !== undefined) stream.write(`${reply}\n`);
 		});
 	});
-	await new Promise<void>((done) => server?.listen(path, done));
+	await new Promise<void>((done) => server?.listen(socketName(path), done));
 	return path;
 }
 
