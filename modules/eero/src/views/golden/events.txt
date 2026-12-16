@@ -1,6 +1,6 @@
 home · 5 events · 5 notices · read 1 m 7 s ago
 
-day         at        seen by       kind      what happened
+DAY         AT        SEEN BY       KIND      WHAT HAPPENED
 2026-11-07  17:42:35  eero          Device    tablet 1 connected to Den eero Pro 6 on 5.2 GHz channel 52.
             17:42:35  eero          Device    tablet 1 disconnected from Study eero Pro 6.
             17:31:41  eero          Device    phone 1 connected to Den eero Pro 6 on 5.8 GHz channel 149.

@@ -47,6 +47,7 @@ use tokio::time::Instant;
 use super::super::Shared;
 use super::acts::{self, Acting, Ended};
 use super::armed::{self, ARMED, May, Outside};
+use super::starts::{self, Starting};
 use super::{Line, keep_as};
 use crate::balance::{Act, Reading, moves};
 use crate::store::Store;
@@ -421,6 +422,8 @@ pub(super) struct Hands {
     pub(super) emptying: Acting,
     /// The machines emptied that it has yet to stop.
     pub(super) emptied: Emptied,
+    /// Its starts of the machines it stopped.
+    pub(super) starting: Starting,
     /// Why it empties nothing though root's file stands, as its log
     /// was last told, so it is told once as that changes.
     untaken: Option<String>,
@@ -624,6 +627,9 @@ impl<S: Store> Shared<S> {
     ) {
         let ended = (self.stop_left_nothing(&machine, outside.as_ref(), &folder)).await;
         acting.end(&machine, Instant::now());
+        if ended == Ended::Stopped {
+            starts::stopped_now(&folder, &machine).await;
+        }
         let waits = matches!(&ended, Ended::Kept(keeps)
             if keeps.iter().all(|one| PASSES.contains(&one.as_str())));
         if !waits {

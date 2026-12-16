@@ -1900,7 +1900,14 @@ The lines are:
     writes it there itself, since a steer is only a file. `checked`,
     left out when false, says the sending end's node saw the person's
     own process ask; without it the other end refuses a steer that
-    claims the person, saying so. A steer with an `id`
+    claims the person, saying so. A steer whose own words say
+    `"typed": true`, that the person typed them at a surface of
+    theirs (The Socket, `Steer`), is written bearing that word only
+    where `checked` is said and the sending end is the machine that
+    made this one, over a link a key proved, as a here-mark is kept;
+    from any other end, or without `checked`, it is refused whole,
+    saying so, and nothing of it written. An end from before 16
+    December 2026 writes the steer without the word. A steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
     they wait for that turn to end. A steer may be heard ahead of the
@@ -2008,9 +2015,41 @@ The lines are:
     out, which no way it keeps speaks against. A hand's line holds
     its far end to the place written, by a host key as far as the
     options SSH dials with say, and to the name first said over it,
-    whatever name its file gives the line. Of two machines only one
-    dials, so either asks the other. A link that came in by no
-    pinned key, a dial that pins no name, a provider's program, and a
+    whatever name its file gives the line. The far end is proved too of
+    that node's own dial over SSH of a word of its start (`--ssh`), past
+    any `user@`, where it says that very word as its name: whoever wrote
+    the word wrote the name, and SSH held the far end to a host key
+    only as far as the options it dials with say, as it holds a hand's
+    line's. Such a dial pins no name: each link over the word
+    is judged afresh, and a far end that says another name is let in as
+    one nothing proved. A word with a dot or a colon in it, as a
+    domain's name and most addresses have, is said by no far end, since
+    a hello says a mesh name; and the dial held to a file of keys proves
+    nothing by its word, its far end a worker. No key is pinned by that
+    proof, so a run over it alone is taken as a fenced agent's at the
+    least, whoever the asking machine says asks: the person's own is
+    kept as one they asked (`asked_by`), one said as strictly fenced is
+    left so, and the asker of the person's own reads so first on the
+    run's error output, `mycelium: HERE takes this as a fenced agent's,
+    whoever asked it: it knows OTHER only by the name it dialled, and
+    takes a run as the person's only over a link a key or a line of its
+    SSH file proved the other end of`; an agent's asker reads nothing,
+    since the node fences an agent's run over any link. An act that
+    names no command is left as it was said: it runs what the machine
+    declares, in no fence, whoever asks. A secret's value is taken over
+    no such link, since it runs the one command the person approved:
+    `HERE takes a secret's value only over a link a key or a line of its
+    SSH file proved the other end of, and the name it dialled is all
+    that proved this one`. Every other ask this page gives only to a
+    link that proved its far end is given over this proof too, with
+    nothing weighed for it: an ask for a session's entries, for how
+    sessions stand or whether an arrival began, a quest's ask, a lend
+    and a build, and between two worker machines a run, a start and
+    its ending, a take and a lend. Nothing a key
+    or a line proved is taken stricter for it. Of two machines only one
+    dials, so either asks the other. A link that came in by no pinned
+    key, a dial of such a word whose far end says another name, a
+    provider's program, and a
     line of the file written from the ways a node holds whose name
     no way bears out prove nothing, and a run asked over one is
     refused `HERE runs only what is asked over a
@@ -3270,7 +3309,9 @@ The lines are:
     that machine's node said it. The other end asks its node only
     where its link proved which machine asked, by the pinned key it
     came in by or by that node's own dial of a line of its SSH
-    file: of two worker machines only one dials, so the key alone would
+    file or of a word of its start that the far end says as its
+    name (item 15): of two worker machines only one dials, so the
+    key alone would
     have the machine that dialled answer the other nothing. It asks then
     whatever that machine is to its own: the machine that made it,
     a machine beside it or any other, since the answer names no
@@ -3399,7 +3440,9 @@ The lines are:
     worker, only from the machine that made it`; only where
     something proved which machine sent it, `HERE takes a secret's
     value only over a link something proved the other end of,
-    which this one isn't`; and only where what it names is within
+    which this one isn't`, and more than the name its node dialled
+    did (item 15 says those words); and only where what it names is
+    within
     its bounds, `HERE takes no secret's value sent so: WHY` (The
     Socket, below, says each). Its log says `OTHER sent a secret's
     value, refused: WHY` once a reason while the link stands, and
@@ -4780,7 +4823,16 @@ Three seams shape a link:
   proven, since this node's own dial reached that worker under the
   name held to the dial; the node books it so, and takes that
   worker's end of it for its starter (frame 18,
-  `{"Starter": address}`). The machine that keeps copies, a worker
+  `{"Starter": address}`). A node where a person works begins such
+  a lane only while fewer than four of that worker's lanes go on
+  its machine: the holds that still run whose newest start the
+  worker relayed, and its starts still beginning, an arrival and
+  a parked hold counted as neither. The bound is each worker's
+  own, with none for all workers together, and one past it is
+  refused as
+  `<machine> begins no more lanes for <worker>, which it dialled: 4
+  of them run there now, the most at once, so sprout again once one
+  ends, or on another machine`. The machine that keeps copies, a worker
   by its way in too, is let neither. Each other of a worker's
   starts, and its steers, updates, carries, ends and takes are
   refused (what it asks: a carry to a worker is Carrying a Quest's

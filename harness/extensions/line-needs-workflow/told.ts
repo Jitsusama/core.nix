@@ -1,7 +1,8 @@
 /**
  * What the session a line was typed to is told of it: that it went as
  * a need and to whom, that it asks beyond the session's mission and
- * nothing took it, or that the harness held it back on purpose.
+ * nothing took it, that it holds a secret and so went nowhere, or
+ * that the harness held it back on purpose.
  *
  * The words name the line by when it was typed and never say it again:
  * the session holds the line itself, and a second copy in the
@@ -49,6 +50,23 @@ export function toldStayed(at: string, about: string, why: string): string {
 		`send it as a need: ${why}. It stays with this session, so it is yours ` +
 		"to pass on in the person's own words, whole: to the cell that owns " +
 		"that work, or to a cell started for it.]"
+	);
+}
+
+/**
+ * The note for a line that asks beyond and holds what reads as a
+ * secret: it went nowhere, and what its session passes on leaves the
+ * secret out and says so.
+ */
+export function toldSecret(at: string, about: string): string {
+	return (
+		`${opening(at)}it asks for something beyond this session's mission, as ` +
+		`the harness judged it (about "${about}"), and the harness sent ` +
+		"nothing: the line holds what reads as a secret, which goes to no " +
+		"other cell or machine and is kept in no quest's record. It stays " +
+		"with this session, so it is yours to pass on in the person's own " +
+		"words with the secret left out, saying that you left it out: to the " +
+		"cell that owns that work, or to a cell started for it.]"
 	);
 }
 
