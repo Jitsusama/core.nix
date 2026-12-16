@@ -4,6 +4,9 @@ import {
 	detectDeleteBranchOnMerge,
 	detectInlineBody,
 	detectMergeOutsideReview,
+	type FaultedMerge,
+	faultRoadCommand,
+	mergeByFaultRoad,
 } from "../../../lib/core/github-cli/index.ts";
 
 // A create carrying a label or an assignee was refused, with the
@@ -140,6 +143,93 @@ describe("a merge typed in the shell", () => {
 		"git commit -m 'say why gh pr merge is refused'",
 	])("leaves alone what merges nothing: %s", (command) => {
 		expect(detectMergeOutsideReview(command, noHost)).toBeNull();
+	});
+
+	// Where review_offer merge itself broke, the one merge it was making
+	// goes through, so the person types nothing to let it (Joel, 10
+	// December: "we can't have things waiting on me that i can't
+	// interact with"). Only as the tool's answer writes it: by its
+	// page, held to the head the tool's merge was.
+	describe("after the tool's merge of that change failed", () => {
+		const fault: FaultedMerge = {
+			owner: "acme",
+			repo: "widgets",
+			number: 12,
+			head: "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f",
+		};
+		const page = "https://github.com/acme/widgets/pull/12";
+		const held = `--match-head-commit ${fault.head}`;
+
+		it("is written by its page and held to that head", () => {
+			expect(faultRoadCommand(fault)).toBe(
+				`gh pr merge ${page} --merge ${held}`,
+			);
+			expect(faultRoadCommand(fault, "squash")).toBe(
+				`gh pr merge ${page} --squash ${held}`,
+			);
+		});
+
+		it.each([
+			faultRoadCommand(fault),
+			faultRoadCommand(fault, "squash"),
+			faultRoadCommand(fault, "rebase"),
+			`gh pr merge ${page}/ --match-head-commit=${fault.head} -m`,
+			`gh pr merge https://github.com/Acme/Widgets/pull/12 --match-head-commit ${fault.head.toUpperCase()} --merge`,
+			`cd repo && ${faultRoadCommand(fault)}`,
+		])("goes through as the tool's answer writes it: %s", (command) => {
+			expect(mergeByFaultRoad(command, [fault])).toEqual(fault);
+			expect(detectMergeOutsideReview(command, noHost, [fault])).toBeNull();
+		});
+
+		it.each([
+			["by its number", `gh pr merge 12 --merge ${held}`],
+			["held to no head", `gh pr merge ${page} --merge`],
+			[
+				"held to another head",
+				`gh pr merge ${page} --merge --match-head-commit ${"0".repeat(40)}`,
+			],
+			["of another change", faultRoadCommand({ ...fault, number: 13 })],
+			["in another repository", faultRoadCommand({ ...fault, repo: "gears" })],
+			["past what its host asks", `${faultRoadCommand(fault)} --admin`],
+			["left to merge later", `${faultRoadCommand(fault)} --auto`],
+			["taking its branch", `${faultRoadCommand(fault)} --delete-branch`],
+			["two ways at once", `${faultRoadCommand(fault)} --squash`],
+			[
+				"beside another merge",
+				`${faultRoadCommand(fault)} && gh pr merge 13 --merge`,
+			],
+			["by the API", "gh api -X PUT repos/acme/widgets/pulls/12/merge"],
+		])("is still refused %s, and told the command", (_, command) => {
+			expect(mergeByFaultRoad(command, [fault])).toBeUndefined();
+			const refused = detectMergeOutsideReview(command, noHost, [fault]);
+
+			expect(refused).toContain("Blocked: merge with review_offer merge.");
+			expect(refused).toContain(
+				`review_offer merge failed in this session, as a fault and not a refusal, and what it was merging goes through here once, within 5 minutes of that failure, typed exactly so and alone, with --squash or --rebase in place of --merge where the repository takes no merge commit:\n${faultRoadCommand(fault)}\nThe person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+			);
+		});
+
+		it("is sent back to the tool where the tool's merge failed too long ago", () => {
+			const refused = detectMergeOutsideReview(
+				faultRoadCommand(fault),
+				noHost,
+				[],
+				[fault],
+			);
+
+			expect(refused).toContain("Blocked: merge with review_offer merge.");
+			expect(refused).toContain(
+				"review_offer merge of that change failed in this session more than 5 minutes ago, too long ago for its merge to go through here: the shell holds a merge to its head and not to the base the tool's gate read, which may have moved since. Call review_offer merge again.",
+			);
+			expect(refused).not.toContain("goes through here once");
+		});
+
+		it("is refused as ever where no merge of the tool's failed", () => {
+			const refused = detectMergeOutsideReview(faultRoadCommand(fault), noHost);
+
+			expect(refused).toContain("Blocked: merge with review_offer merge.");
+			expect(refused).not.toContain("failed in this session");
+		});
 	});
 
 	it("is refused by the check every gh command passes", () => {
