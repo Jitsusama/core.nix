@@ -331,7 +331,7 @@ mod tests {
     fn resting_on(address: &str, line: Value) -> Value {
         let mut c = session(address, "listening", 600, "MOVING");
         c["doing"] = json!({"next": "read it at home"});
-        c["presence"]["strip"] = json!({ "waitingOn": line });
+        c["presence"]["strip"]["waitingOn"] = line;
         c
     }
 
