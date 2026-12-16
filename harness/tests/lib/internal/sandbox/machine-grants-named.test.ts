@@ -4,8 +4,8 @@
  * close the network.
  *
  * On 16 December 2026 the one grants file of a worker machine handed
- * every strict command there its person's GitHub login and Delta
- * token, with the network open, so a strict session that runs a
+ * every strict command there its person's GitHub login and a second
+ * forge's token, with the network open, so a strict session that runs a
  * stranger's code needed a file that grants less. The launcher names
  * it by a word, never a path, and a name that reads wrong or names a
  * file that isn't there grants nothing, never the wider file.
@@ -49,9 +49,9 @@ function disk(
 const BOTH = {
 	[MACHINE_GRANTS]: JSON.stringify({
 		read: ["/run/user/1001/github"],
-		write: ["/world/trees"],
+		write: ["/work/trees"],
 	}),
-	[STRANGER]: JSON.stringify({ read: ["/world/src"], write: [] }),
+	[STRANGER]: JSON.stringify({ read: ["/work/src"], write: [] }),
 };
 
 describe("the grants file a session's launcher names", () => {
@@ -82,7 +82,7 @@ describe("the grants file a session's launcher names", () => {
 		const given = disk(BOTH);
 
 		expect(machineGrants(PLACE, STRANGER, given)).toEqual({
-			read: ["/world/src"],
+			read: ["/work/src"],
 			write: [],
 		});
 	});
@@ -147,7 +147,7 @@ describe("a grants file that closes the network", () => {
 
 	it("grants nothing where network is neither true nor false", () => {
 		const given = disk({
-			[STRANGER]: JSON.stringify({ read: ["/world/src"], network: "no" }),
+			[STRANGER]: JSON.stringify({ read: ["/work/src"], network: "no" }),
 		});
 
 		expect(machineGrants(PLACE, STRANGER, given)).toEqual({
