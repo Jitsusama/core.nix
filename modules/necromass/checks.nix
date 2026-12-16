@@ -18,7 +18,10 @@ onLinux {
   # until thirty days unwritten drop it, writes a newer line for one resumed
   # and ended again, counts a fork's own entries only, carries the last its
   # session was told of its own record, by when it was said and never from a
-  # line the harness wouldn't write or a day older than one unread, gets past a log, a
+  # line the harness wouldn't write or a day older than one unread, says a
+  # session that ended itself unfinished, as the harness's fallow record
+  # holds its end, ended by autolysis and where what it held went, never
+  # from an end it carried on past or one another made, gets past a log, a
   # state file or a humus line it can't read, holds little however long a
   # line runs, counts a day's cells ended and those that left their own
   # words, and writes the line of a log from elsewhere when asked

@@ -242,6 +242,20 @@ class Far:
             record.write(json.dumps(said | kept) + "\n")
         return kept
 
+    def ended_itself(self, number: int, at: float) -> dict[str, object]:
+        """Have the harness's fallow record here hold a session's own end, and give it.
+
+        As its line carries it: when, by which cell, and where what it held went.
+        """
+        kept: dict[str, object] = {"at": stamp(at), "cell": "A-CELL", "put_by": "web"}
+        kept |= {"taken_by": "B-CELL", "his_say": 0}
+        said = {"kind": "end", "session": session(number), "by": "itself", "quest": QUEST}
+        day = self.home / ".local/state/pi/agentic-harness.pi/fallow" / f"{stamp(at)[:10]}.jsonl"
+        day.parent.mkdir(parents=True, exist_ok=True)
+        with day.open("a") as record:
+            record.write(json.dumps(said | kept | {"put_to": ["B-CELL"]}) + "\n")
+        return kept | {"put_to": 1}
+
     def says(self, what: str, *lines: str, once: bool = False) -> None:
         """Have this machine answer `what` with these lines, whatever it is asked.
 
@@ -1443,6 +1457,7 @@ def a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass(realm:
     far.log(1, turns=2)
     far.closed(1)
     told = far.told(1, ENDED - 120, 4)
+    ended_itself = far.ended_itself(1, ENDED - 30)
     other = realm.machine("far-two")
     other.log(2, written=LONG_QUIET)
     assert set(realm.became().values()) == {"wrote"}
@@ -1451,6 +1466,11 @@ def a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass(realm:
     machines = ("far-one", "far-two")
     said = {name: [line["last_reading"] for line in realm.humus(name)] for name in machines}
     assert said == {"far-one": [told], "far-two": [None]}, said
+    # An end a session made of itself, which the harness keeps beside its state there,
+    # comes with its line the same way, and says how it ended.
+    ends = {name: [line["own_end"] for line in realm.humus(name)] for name in machines}
+    assert ends == {"far-one": [ended_itself], "far-two": [None]}, ends
+    assert [line["how"] for line in realm.humus("far-one")] == ["autolysis"]
     # Each machine holds its own cell's line as this one's humus has it, and no other's.
     kept = days_of(realm.root / "humus")
     assert sorted(day.split("/")[0] for day in kept) == ["far-one", "far-two"], kept

@@ -610,6 +610,38 @@ fn a_portals_sprout_says_its_own_surface_whatever_its_line_says() {
 }
 
 #[test]
+fn the_shells_sprout_says_which_of_its_doors_asked_and_no_door_of_anothers() {
+    // Each door the shell's ask may say, the surface proved of what asked,
+    // and the word the node is then sent.
+    let doors = [
+        (json!("line"), LAUNCHER, "line"),
+        (json!("launcher"), LAUNCHER, LAUNCHER),
+        (json!("portal"), LAUNCHER, LAUNCHER),
+        (json!("command"), LAUNCHER, LAUNCHER),
+        (json!(["line"]), LAUNCHER, LAUNCHER),
+        (json!("line"), PORTAL, PORTAL),
+    ];
+    for (nth, (door, proved, sent)) in doors.into_iter().enumerate() {
+        let (socket, asked) = node(&format!("door-{nth}"), STARTED);
+        let said = ask(&json!({"surface": door}));
+        assert_eq!(
+            answer(&said, Ok(proved), Some(&socket)),
+            json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
+            "a start that says {door} is answered as any is"
+        );
+        let line = asked.join().expect("the node stood in");
+        let _ = std::fs::remove_file(&socket);
+        let line: Value = serde_json::from_str(&line).expect("one line of JSON");
+        assert_eq!(
+            line["Sprout"]["surface"],
+            json!(sent),
+            "an ask proved the {proved}'s that says {door} is sent as {sent}'s: only the \
+             shell's own doors are its to say"
+        );
+    }
+}
+
+#[test]
 fn a_sprout_for_this_nodes_own_realm_is_asked_and_one_for_another_is_not() {
     let (socket, asked) = node("realm", STARTED);
     let own = socket

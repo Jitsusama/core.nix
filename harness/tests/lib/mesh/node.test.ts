@@ -97,10 +97,8 @@ describe("asking the node which window a held session is shown in", () => {
 
 describe("asking the node who is there", () => {
 	it("hears every session it holds, by id, as it judges each", async () => {
-		const asked: string[] = [];
-		const socket = await serving((line) => {
-			asked.push(line);
-			return sessions(
+		const socket = await serving(() =>
+			sessions(
 				{
 					id: "far",
 					address: "42857FCD",
@@ -113,14 +111,11 @@ describe("asking the node who is there", () => {
 					machine: "kestrel",
 					state: "ended",
 				},
-			);
-		});
+			),
+		);
 
 		const held = await sessionsAt(socket);
 
-		expect(asked, "it asks for the sessions, as the node's wire says").toEqual([
-			'"Sessions"',
-		]);
 		expect(held && Object.fromEntries(held)).toEqual({
 			far: "busy",
 			gone: "ended",

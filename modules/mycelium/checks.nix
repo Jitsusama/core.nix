@@ -23,7 +23,7 @@ let
     ]);
   linux = linking bareNixos self.nixosModules.workstation;
   mac = linking bareDarwin self.darwinModules.workstation;
-  # The links to its kits a home lays among its packages (kits.nix): none
+  # The links to its kits a home lays among its packages (kits/given.nix): none
   # where its nodes are given no link.
   kitLinks = home: lib.filter (build: (build.name or null) == "mycelium-kits") home.home.packages;
 
@@ -337,6 +337,18 @@ let
     in
     builtins.deepSeq words words;
   macNode = (mac links).launchd.agents.mycelium.config.ProgramArguments;
+  # A Mac's node's own words, from its build on: one given its kit by a
+  # link is started through what roots that kit and then becomes the
+  # node (kits/roots-its-kit.sh), whose words come first, up to a `--`.
+  nodesOwn =
+    words:
+    let
+      at = lib.lists.findFirstIndex (word: word == "--") null words;
+    in
+    if at != null && lib.hasSuffix "/bin/roots-its-kit" (lib.head words) then
+      lib.drop (at + 1) words
+    else
+      words;
   # A node's words before its realm's kit, which every node is given last.
   unkitted =
     words:
@@ -949,6 +961,30 @@ onLinux {
     touch "$out"
   '';
 
+  # A node given its kit by a link roots, as it starts, the folder that
+  # link leads to, since no word of it names that folder and the node
+  # goes on naming it to its runs for as long as it runs: the step
+  # before a Linux node's start, and what a Mac's node is started
+  # through, which then becomes the node (kits/roots-its-kit.sh). The program
+  # a unit runs, over a stand-in store, is held to each case in
+  # tests/roots-its-kit.sh: a kit that can't be rooted never keeps a
+  # node down. That each unit runs it is read where the units are
+  # (mycelium-lends-from-the-store, mycelium-carries-the-realms-kit).
+  mycelium-node-roots-the-kit-its-link-leads-to =
+    let
+      # A store whose nix-store says what it was asked and fails on
+      # request, in the real one's place.
+      store = pkgs.writeShellScriptBin "nix-store" ''
+        echo "$*" > "$STORE_SAID"
+        [[ -z ''${STORE_FAILS:-} ]]
+      '';
+      roots = pkgs.callPackage ./kits/roots-its-kit.nix { nix = store; };
+    in
+    pkgs.runCommandLocal "mycelium-node-roots-the-kit-its-link-leads-to" { } ''
+      bash ${./tests/roots-its-kit.sh} ${lib.getExe roots}
+      touch "$out"
+    '';
+
   # Everything a Mac's node is started from, its declared file and each
   # word and variable of its launch agents, is built reading no build of
   # pi-fence and none of the harness's programs: a Mac starts its node
@@ -1051,8 +1087,10 @@ onLinux {
   # it: the links a home adds to its packages, gathered by the paths the
   # system links as it gathers an account's, hold the realm's kit at
   # share/mycelium/kits, a link into the store whose bin holds mycelium.
-  # That the node's start roots those links is held where its root step
-  # is read (mycelium-lends-from-the-store), and that the system hands
+  # That the node's start roots the folder such a link leads to is held
+  # where its root step is read (mycelium-lends-from-the-store), and by
+  # the program that roots it
+  # (mycelium-node-roots-the-kit-its-link-leads-to), and that the system hands
   # the account's packages to that gathering is home-manager's and
   # NixOS's, read by no check here.
   mycelium-links-the-realms-kit =
@@ -1242,7 +1280,7 @@ onLinux {
             .systemd.user.services.mycelium-other.Service.ExecStart
         ))
         &&
-          lib.drop 1 (unkitted macNode) == [
+          lib.drop 1 (unkitted (nodesOwn macNode)) == [
             "--realm"
             "personal"
             "node"
@@ -1494,7 +1532,7 @@ onLinux {
         lib.hasInfix (word keyedFor) linuxNode
         && lib.hasInfix (word named) apartStart
         && !(lib.hasInfix (word keyedFor) apartStart)
-        && lib.head macApart == lib.getExe named
+        && lib.head (nodesOwn macApart) == lib.getExe named
         && lib.elem keyedFor apart.home.packages
         && !(lib.elem named apart.home.packages)
         && carriesIn easingLinux
@@ -1630,14 +1668,15 @@ onLinux {
   # reader named by no path is refused, as is a list of no words or a
   # word a unit or a shell would read as more than a word, and a node
   # built from a source that names no such flag isn't told, with the
-  # switch warning of it. A word that names a path outside the store and
-  # the system a switch built, whole or after an `=`, or one that climbs
-  # out of either, is warned of by name and handed all the same. It
+  # switch warning of it. A word that names a path outside the store,
+  # the system a switch built and the accounts' packages as the system
+  # lays them, whole or after an `=`, or one that climbs out of any, is
+  # warned of by name and handed all the same. It
   # proves what the node is handed, not that the reader runs or what it
   # reads.
   mycelium-recalls-only-where-told =
     holds "mycelium-recalls-only-where-told"
-      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, a reader's path outside the store and the system a switch built goes unwarned or one inside either is warned of, or the locked mycelium names no such flag."
+      "A machine told a reader of what its sessions wrote doesn't hand its home realm's node the reader's words as one JSON list, on Linux or on a Mac, a further realm's node is handed one, a machine told none hands one, a reader named by no absolute path isn't refused, a list of no words or a word a unit would rewrite is taken, a node built from a source that names no such flag is told all the same or the switch doesn't warn, a reader's path outside the store, the system a switch built and the accounts' packages as the system lays them goes unwarned or one inside any is warned of, or the locked mycelium names no such flag."
       (
         let
           reader = [
@@ -1645,12 +1684,15 @@ onLinux {
             "--a-word=said"
             "--a-file=${builtins.storeDir}/a-harness/a-file"
             "/run/current-system/sw/a-harness/pi-recall.ts"
+            "/etc/profiles/per-user/someone/share/mycelium/readers/recalls"
           ];
           # A reader with words that name a path a session might write,
           # between words that name none.
           strays = [
             "/home/tern/harness/pi-recall.ts"
             "/run/current-system/../../home/tern/reader"
+            "/etc/profiles/per-user/../../../home/tern/reader"
+            "/etc/profiles/a-reader"
             "${builtins.storeDir}-beside/reader"
             "--a-file=/home/tern/a-file"
             "${builtins.storeDir}/a-harness/.."
@@ -4145,15 +4187,19 @@ onLinux {
   # session and run it starts finds first on its path: the shared ones, and
   # whatever the machine adds, as one folder in the store, since its tools go
   # first for agents too and nothing an agent writes may change them. A
-  # Linux node whose system links its account's packages is given the kit
-  # by the link that system writes to the folder, a path only root
-  # repoints: a switch that changes the kit moves the link and no word of
-  # the node, so a session the node holds, which is told the kit by that
-  # path, finds the tools laid since. A Mac's node, and a Linux one whose
-  # home can't ask its system, are given the folder itself.
+  # node whose system links its account's packages, a Mac's as a Linux
+  # machine's, is given the kit by the link that system writes to the
+  # folder, a path only root repoints: a switch that changes the kit
+  # moves the link and no word of the node, so a session the node holds,
+  # which is told the kit by that path, finds the tools laid since, and
+  # a Mac's node, which a switch starts again when a word of it moves, is
+  # started again by no change to a kit. A Mac's node so given is started
+  # through what roots the folder its link leads to, in its own state
+  # folder, and then becomes the node. A node whose home can't ask its
+  # system is given the folder itself.
   mycelium-carries-the-realms-kit =
     holds "mycelium-carries-the-realms-kit"
-      "A machine's node, in its home realm or a further one, isn't given its realm's kit last among its words (a Linux node whose system links its account's packages by the link under /etc/profiles/per-user, and any other by the kit's folder in the store), the system doesn't link the folder the kits' links lie in, a changed kit moves a word of a linked node or leaves its links as they were, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
+      "A machine's node, in its home realm or a further one, isn't given its realm's kit last among its words (a node whose system links its account's packages, on Linux or on a Mac, by the link under /etc/profiles/per-user, and any other by the kit's folder in the store), the system of either doesn't link the folder the kits' links lie in, a changed kit moves a word of a linked node or leaves its links as they were, a Mac's node given a link isn't started through what roots the folder that link leads to in its own state folder under its agent's name, the kit lacks the shared tools (a curl speaking wss:// among them) or what the machine adds, it takes git or gh from an account that may wrap its own, or a machine emptying its kit gives one anyway."
       (
         let
           stored = realm: "${builtins.storeDir}/[a-z0-9]{32}-mycelium-kit-${realm}";
@@ -4171,18 +4217,32 @@ onLinux {
             untold
           ]);
           holdsMore = linux (links // { kit = [ pkgs.hello ]; });
-          # A Mac whose system links its accounts' packages and the
-          # folder the kits' links would lie in, as one set by hand.
-          macLinking = account (bareDarwin [
-            self.darwinModules.workstation
-            {
-              home-manager.users.someone.jitsusama.mycelium = links;
-              home-manager.useUserPackages = true;
-              environment.pathsToLink = [ "/share/mycelium" ];
-            }
-          ]);
+          macHoldsMore = mac (links // { kit = [ pkgs.hello ]; });
+          macStart = home: agent: home.launchd.agents.${agent}.config.ProgramArguments;
+          # What a Mac's node given its kit by a link is started
+          # through: the program that roots what the link leads to, the
+          # root in the node's state folder under its agent's name, the
+          # link, and then the node's own words.
+          rootsFirst =
+            home: agent: realm:
+            let
+              words = macStart home agent;
+            in
+            lib.hasPrefix "${builtins.storeDir}/" (lib.head words)
+            && lib.hasSuffix "/bin/roots-its-kit" (lib.head words)
+            &&
+              lib.take 3 (lib.tail words) == [
+                "${home.xdg.stateHome}/mycelium/${agent}.kit"
+                (linked realm)
+                "--"
+              ]
+            && lib.hasSuffix "/bin/mycelium" (lib.elemAt words 4);
           linuxSystem = bareNixos [
             self.nixosModules.workstation
+            { home-manager.users.someone.jitsusama.mycelium = links; }
+          ];
+          macSystem = bareDarwin [
+            self.darwinModules.workstation
             { home-manager.users.someone.jitsusama.mycelium = links; }
           ];
           # Tools by name, since the machines here are Linux ones whatever
@@ -4220,18 +4280,19 @@ onLinux {
         in
         kitted (linked "personal") linuxNode
         && kitted (linked "other") otherNode
-        && kitted (stored "personal") (toString macNode)
-        && kitted (stored "other") (
-          toString (mac both).launchd.agents.mycelium-other.config.ProgramArguments
-        )
-        && kitted (stored "personal") (toString macLinking.launchd.agents.mycelium.config.ProgramArguments)
+        && kitted (linked "personal") (toString macNode)
+        && kitted (linked "other") (toString (macStart (mac both) "mycelium-other"))
+        && rootsFirst (mac links) "mycelium" "personal"
+        && rootsFirst (mac both) "mycelium-other" "other"
         && kitted (stored "personal") (start asksNothing)
         && lib.elem "/share/mycelium" linuxSystem.config.environment.pathsToLink
+        && lib.elem "/share/mycelium" macSystem.config.environment.pathsToLink
         && start holdsMore == linuxNode
+        && macStart macHoldsMore "mycelium" == macNode
         && laid (linux links) != [ ]
         && laid holdsMore != laid (linux links)
-        && laid (mac links) == [ ]
-        && laid macLinking == [ ]
+        && laid (mac links) != [ ]
+        && laid macHoldsMore != laid (mac links)
         && laid asksNothing == [ ]
         && shares "x86_64-linux" (linux links).jitsusama.mycelium.kit
         && shares "aarch64-darwin" (mac links).jitsusama.mycelium.kit
@@ -4244,6 +4305,116 @@ onLinux {
           toString
             (linux (links // { kit = lib.mkForce [ ]; })).systemd.user.services.mycelium.Service.ExecStart
         ))
+      );
+
+  # A machine that names a build for its nodes apart from the core its
+  # modules come from (`nodeFrom`) means its nodes to stay as they are
+  # while core moves: a Mac's node is started again by any switch that
+  # moves a word of it, and whatever starts a Linux node again at a
+  # switch reads its unit to tell whether it moved. So a move of the
+  # modules that changes neither the node's build nor what it declares
+  # leaves the unit of each node as it was, whole: here the modules are
+  # built from a mycelium whose command is another build, as every change
+  # to the crate makes it, with a tool more in each kit, and the node is
+  # told pi's reader by the link the system lays, as such a machine says
+  # it. On a Mac no word of the node names the store but what roots its
+  # kit, its own build and what it declares. A machine whose home can't
+  # ask its system is given each by its store path and is moved, which
+  # shows the move is one. What a move of the harness does to the reader
+  # is read from its words alone, which name no store path, and a move
+  # of nixpkgs, which moves the programs a unit runs, is no part of this.
+  mycelium-a-module-move-starts-no-named-node =
+    holds "mycelium-a-module-move-starts-no-named-node"
+      "A machine that names a build for its nodes, built from modules whose own mycelium command is another build and whose kits hold a tool more, has another unit for its home realm's node or a further one's than before, on Linux or on a Mac, though the node's build and what it declares are as they were; a Mac's node there names the store in a word that isn't what roots its kit, its own build or what it declares; the kits laid are no others, so nothing moved; or a machine whose home can't ask its system, given each by its store path, keeps its start."
+      (
+        let
+          # The modules' own mycelium with its command another build on
+          # every system, as a change to the crate leaves it.
+          moved = self.lib.mycelium // {
+            packages = lib.mapAttrs (
+              _: builds:
+              builds
+              // {
+                default = builds.default.overrideAttrs (_: {
+                  MOVED = "1";
+                });
+              }
+            ) self.lib.mycelium.packages;
+          };
+          reader = [ "/etc/profiles/per-user/someone/share/mycelium/readers/recalls" ];
+          # What a machine holding its nodes apart says: the build, and
+          # the reader by the link.
+          named = both // {
+            nodeFrom = self.lib.mycelium;
+            recallsWith = reader;
+            declares = declaring;
+          };
+          # The same with a tool more in each realm's kit.
+          more = named // {
+            kit = [ pkgs.hello ];
+            alsoJoins.other = both.alsoJoins.other // {
+              kit = [ pkgs.cowsay ];
+            };
+          };
+          before = bare: role: account (machineFrom bare role self.lib.mycelium named);
+          after = bare: role: account (machineFrom bare role moved more);
+          linuxBefore = before bareNixos self.nixosModules.workstation;
+          linuxAfter = after bareNixos self.nixosModules.workstation;
+          macBefore = before bareDarwin self.darwinModules.workstation;
+          macAfter = after bareDarwin self.darwinModules.workstation;
+          # A machine whose home asks its system nothing, before and after.
+          alone =
+            input: settings:
+            account (bareNixos [
+              self.nixosModules.workstation
+              {
+                home-manager.users.someone = {
+                  disabledModules = [ (toString ./home.nix) ];
+                  imports = [ (lib.modules.importApply ./home.nix { mycelium = input; }) ];
+                  jitsusama.mycelium = settings;
+                };
+              }
+              untold
+            ]);
+          laid = home: map (build: build.outPath) (kitLinks home);
+          unit = home: name: home.systemd.user.services.${name};
+          agent = home: name: home.launchd.agents.${name}.config;
+          # Each word of a Mac's node that names the store, by what it is.
+          stored =
+            home: name:
+            map (
+              word:
+              if lib.hasSuffix "/bin/roots-its-kit" word then
+                "roots"
+              else if lib.hasSuffix "/bin/mycelium" word then
+                "node"
+              else if lib.hasSuffix "-mycelium-declared.json" word then
+                "declared"
+              else
+                word
+            ) (lib.filter (lib.hasInfix "${builtins.storeDir}/") (agent home name).ProgramArguments);
+        in
+        unit linuxBefore "mycelium" == unit linuxAfter "mycelium"
+        && unit linuxBefore "mycelium-other" == unit linuxAfter "mycelium-other"
+        && agent macBefore "mycelium" == agent macAfter "mycelium"
+        && agent macBefore "mycelium-other" == agent macAfter "mycelium-other"
+        && lib.elem (builtins.toJSON reader) (agent macAfter "mycelium").ProgramArguments
+        && lib.hasInfix " --recalls-with ${lib.escapeShellArg (builtins.toJSON reader)} " (
+          toString (unit linuxAfter "mycelium").Service.ExecStart
+        )
+        &&
+          stored macAfter "mycelium" == [
+            "roots"
+            "node"
+            "declared"
+          ]
+        && laid linuxBefore != [ ]
+        && laid macBefore != [ ]
+        && laid linuxBefore != laid linuxAfter
+        && laid macBefore != laid macAfter
+        &&
+          (unit (alone self.lib.mycelium named) "mycelium").Service.ExecStart
+          != (unit (alone moved more) "mycelium").Service.ExecStart
       );
 
   # The tools of the kit a machine of this system is given build here and
@@ -6550,30 +6721,41 @@ onLinux {
             && lib.all (word: !(node.Unit ? ${word})) stoppedWithAnother;
           # A kept node roots what its start names, under its own name in
           # the state folder, from a file holding its start word for word,
-          # so every store path the start names is kept, and on a line
-          # after it, where its words name its kit by a link, the links
-          # HOME lays to its kits, which lead to the kit it checked; a
+          # so every store path the start names is kept; where its words
+          # name its kit by a link, a second step roots the folder that
+          # link leads to then, under its own name too, and names the
+          # link alone, so no kit laid since moves a word of the unit; a
           # failed or stuck root never stops it starting, and its stop
-          # lets the root go.
+          # lets each root go.
           roots =
-            home: services: name:
+            services: name:
             let
               service = services.${name}.Service;
               words = toString service.ExecStart;
-              root = toString (service.ExecStartPre or "");
+              steps = lib.toList (service.ExecStartPre or [ ]);
+              root = if steps == [ ] then "" else lib.head steps;
               free = toString (service.ExecStopPost or "");
               running = "%S/mycelium/${name}.running";
-              led = lib.optionals (lib.hasInfix " --kit /etc/profiles/per-user/" words) (
-                map toString (kitLinks home)
-              );
-              start = machine.pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" ([ words ] ++ led));
+              kept = "%S/mycelium/${name}.kit";
+              link = builtins.match ".* --kit (/etc/profiles/per-user/[^ ]+)" words;
+              start = machine.pkgs.writeText "${name}-holds" words;
               said = "/bin/nix-store --add-root ${running} --realise ${start}";
+              kit = builtins.match "-${builtins.storeDir}/[a-z0-9]{32}-roots-its-kit/bin/roots-its-kit (.*)" (
+                lib.last steps
+              );
             in
             lib.hasPrefix "-/nix/store/" root
             && lib.hasInfix "/bin/timeout -k 5 30 /nix/store/" root
             && lib.hasSuffix said root
             && lib.hasPrefix "-/nix/store/" free
-            && lib.hasSuffix "/bin/rm -f ${running}" free;
+            && (
+              if link == null then
+                lib.length steps == 1 && lib.hasSuffix "/bin/rm -f ${running}" free
+              else
+                lib.length steps == 2
+                && kit == [ "${kept} ${lib.head link}" ]
+                && lib.hasSuffix "/bin/rm -f ${running} ${kept}" free
+            );
           # The node's service with ITS words over its own, which `roots`
           # must refuse, so it is shown to read each step it is given.
           unrooted =
@@ -6582,7 +6764,7 @@ onLinux {
               services = home.systemd.user.services;
               node = services.mycelium;
             in
-            !roots home (
+            !roots (
               services
               // {
                 mycelium = node // {
@@ -6594,7 +6776,24 @@ onLinux {
           unrootedFrom =
             edit:
             let
-              rooting = node: node // { ExecStartPre = edit (toString node.ExecStartPre); };
+              rooting =
+                node:
+                node
+                // {
+                  ExecStartPre = [ (edit (lib.head node.ExecStartPre)) ] ++ lib.tail node.ExecStartPre;
+                };
+            in
+            unrooted rooting;
+          # The same of the step that roots its kit, the last.
+          unrootedKitFrom =
+            edit:
+            let
+              rooting =
+                node:
+                node
+                // {
+                  ExecStartPre = lib.init node.ExecStartPre ++ [ (edit (lib.last node.ExecStartPre)) ];
+                };
             in
             unrooted rooting;
           # The node's unit with ITS words over its own, which `kept` must
@@ -12508,13 +12707,17 @@ onLinux {
         && kept bothLinux "mycelium-other"
         # Each kept node roots what it starts with, which no generation
         # keeps once five newer ones and a collection have passed.
-        && roots home home.systemd.user.services "mycelium"
-        && roots home home.systemd.user.services "mycelium-other"
-        && roots bothOn bothLinux "mycelium"
-        && roots bothOn bothLinux "mycelium-other"
+        && roots home.systemd.user.services "mycelium"
+        && roots home.systemd.user.services "mycelium-other"
+        && roots bothLinux "mycelium"
+        && roots bothLinux "mycelium-other"
         && unrooted (service: removeAttrs service [ "ExecStopPost" ])
         && unrootedFrom (lib.removePrefix "-")
         && unrootedFrom (lib.replaceStrings [ "-k 5 " ] [ "" ])
+        && unrooted (service: service // { ExecStartPre = lib.init service.ExecStartPre; })
+        && unrootedKitFrom (lib.removePrefix "-")
+        && unrootedKitFrom (lib.replaceStrings [ ".kit " ] [ ".running " ])
+        && unrootedKitFrom (step: "${step}-of-yesterday")
         && unrooted (service: service // { ExecStart = "${toString service.ExecStart} --more"; })
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])
         && unkept (unit: unit // { X-SwitchMethod = "restart"; })
@@ -17951,8 +18154,8 @@ onLinux {
     # The words core's own programs hand mycelium, beyond the node's
     # flags, the link key's, the changes reader's and omni's routes, which
     # the checks above and omni's hold, so far as callers.nix lists them:
-    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
-    # start, pain-points' sessions and send, system's machines and health)
+    # calls with no row yet (nix-offload's share and its start, pain-points'
+    # sessions and send, system's machines and health)
     # aren't asked. Each call callers.nix lists is asked
     # of the locked mycelium for its help, each caller's apart. Help shows
     # what mycelium's parser refuses (a command, a flag or a value of a

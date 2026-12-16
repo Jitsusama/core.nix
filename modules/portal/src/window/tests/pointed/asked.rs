@@ -33,6 +33,14 @@ fn gate_asks(raised: u64) -> Told {
     gate_wants(&asks(raised))
 }
 
+/// The gate's session asking that as one that takes words of his
+/// own too.
+fn gate_asks_words(raised: u64) -> Told {
+    let mut wants = asks(raised);
+    wants["ask"]["allowOther"] = json!(true);
+    gate_wants(&wants)
+}
+
 /// Runs `:Answer` over the gate and hears the node say `asks`.
 fn answers(opened: &mut Opened, asks: Told) {
     runs(opened, "Answer");
@@ -83,7 +91,7 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
             address: "GATE01".to_owned(),
             names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
             raised: Some(2),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: "no".to_owned(),
                 label: "No".to_owned(),
             })),
@@ -117,6 +125,73 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
     opened.returns(went + Duration::from_secs(6));
     notes(&opened, &["that question is gone: nothing was sent"]);
     assert_eq!(told(&opened), [], "a question he didn't read was answered");
+}
+
+#[test]
+fn answer_and_his_words_over_a_question_he_reads_tell_its_session_those_words() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let told = |opened: &Opened| opened.lowered.try_iter().collect::<Vec<Tell>>();
+    let floats = |opened: &Opened| !opened.starting("Run it now?").is_empty();
+    let says = "Answer wait for the tide";
+    // With no question before him his words go nowhere: it floats,
+    // as `:Answer` alone floats it, for him to read first.
+    runs(&mut opened, says);
+    opened.window.hear(gate_asks_words(2)).expect("it hears");
+    assert!(floats(&opened), "the question he hadn't read didn't float");
+    assert_eq!(told(&opened), [], "words went to one he hadn't read");
+    // Over its answers they are told its session as his own, by
+    // the want's name and the raising he read, and the list goes.
+    runs(&mut opened, says);
+    let words = answer::Pick::Words("wait for the tide".to_owned());
+    let his = Tell {
+        answer: answer::Answer {
+            address: "GATE01".to_owned(),
+            names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
+            raised: Some(2),
+            picked: Some(Box::new(words)),
+        },
+        by: "Gate on a Room".to_owned(),
+    };
+    assert_eq!(told(&opened), [his], "his words went untold");
+    assert!(in_normal(&opened), "the list stayed after his words");
+    notes(
+        &opened,
+        &["telling Gate on a Room you said \"wait for the tide\""],
+    );
+    // Once the node has handed them on the line says them still
+    // as words he said, and never as a choice he picked.
+    let handed = answer::Lowered {
+        by: "Gate on a Room".to_owned(),
+        went: Ok("t-7".to_owned()),
+        picked: Some("wait for the tide".to_owned()),
+    };
+    let heard = Told::Opened(Pointed::Said(handed));
+    opened.window.hear(heard).expect("it hears");
+    notes(
+        &opened,
+        &["telling Gate on a Room you said \"wait for the tide\""],
+    );
+    // The question he answered is his no more.
+    answers(&mut opened, gate_asks_words(2));
+    assert!(!floats(&opened), "an answered question floated again");
+    // One that takes no words of his is told none.
+    answers(&mut opened, gate_asks(3));
+    runs(&mut opened, says);
+    notes(
+        &opened,
+        &["Gate on a Room takes no words of yours: nothing was sent"],
+    );
+    // One raised again while he reads it is another.
+    answers(&mut opened, gate_asks_words(4));
+    opened.window.hear(gate_asks_words(5)).expect("it hears");
+    runs(&mut opened, says);
+    notes(
+        &opened,
+        &["Gate on a Room asks something else now: nothing was sent"],
+    );
+    assert_eq!(told(&opened), [], "words went to one he didn't read");
 }
 
 #[test]
@@ -264,7 +339,7 @@ fn return_on_a_cell_that_needs_him_goes_in_to_the_answers_to_what_it_asks() {
             address: "MIRROR".to_owned(),
             names: answer::Names::Want("question@2026-12-08T11:00:00.250Z".to_owned()),
             raised: Some(2),
-            picked: Some(Box::new(answer::Pick {
+            picked: Some(Box::new(answer::Pick::Choice {
                 value: "yes".to_owned(),
                 label: "Yes".to_owned(),
             })),

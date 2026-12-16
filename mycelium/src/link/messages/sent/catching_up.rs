@@ -2,14 +2,16 @@
 //! a catch-up judges, which may cross this link, where each one's
 //! readers live, and the sending itself.
 
+use crate::link::messages::sent::held_back::HELD_FOR;
 use crate::link::messages::sent::theirs::LeftToTheirs;
 use crate::link::tally::Counted;
 use crate::link::{
-    End, Frame, HEARD_FROM, Passing, heard_over_a_link, is_filed, now, said_on, send, unmarked,
-    usable,
+    End, Frame, HEARD_FROM, Passing, heard_over_a_link, is_filed, millis, now, said_on, send,
+    unmarked, usable,
 };
 use crate::mesh;
 use crate::store::Store;
+use crate::store::folders::sent_since;
 use crate::wire::Fare;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -34,7 +36,9 @@ impl<S: Store> End<S> {
     /// is forgotten behind the sending ([`FarHas::forget`]), but
     /// what was set aside past its hour, which is judged again
     /// however old it is, and what the other end said in the last
-    /// ten minutes.
+    /// ten minutes. The first catch-up of the first link to a
+    /// worker this end reached judges, of the two hours before it,
+    /// what names peers alone ([`Self::owed_from_before`]).
     ///
     /// [`REACH`]: crate::link::messages::sent::have::REACH
     /// [`FarHas::forget`]: crate::link::messages::sent::far_has::FarHas::forget
@@ -44,7 +48,9 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let week = self.has.reads_from();
-        let mut ids = self.store.message_ids(self.reach.max(week));
+        let first = self.held_back.take_first_from();
+        let mut ids = first.map_or_else(Vec::new, |from| self.owed_from_before(from.max(week)));
+        ids.extend(self.store.message_ids(self.reach.max(week)));
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = (self.held_back.ids())
             .filter(|id| !within.contains(id))
@@ -60,6 +66,27 @@ impl<S: Store> End<S> {
         let aged = &self.held_back.aged;
         self.has.forget(week, |id| aged.contains(id));
         Ok(())
+    }
+
+    /// The lines sent since `from` and before this link's reach
+    /// that a session come to live at the other end may be owed
+    /// ([`usable::Aim::owed_from_before`]): an answer, or a line
+    /// sent within the hour a line is held ([`HELD_FOR`]), that
+    /// names peers alone. Each line sent since `from` is read from
+    /// its file for it, and each it takes again as it is judged
+    /// and as it goes; a link does so once
+    /// ([`HeldBack::kept_for`]).
+    ///
+    /// [`HeldBack::kept_for`]: crate::link::messages::sent::held_back::HeldBack::kept_for
+    fn owed_from_before(&self, from: i64) -> Vec<String> {
+        let hour = now() - millis(HELD_FOR);
+        let owed = |id: &String| {
+            let body = self.store.message(id);
+            body.is_some_and(|body| usable::Aim::owed_from_before(&body, sent_since(id, hour)))
+        };
+        let mut ids = self.store.message_ids(from);
+        ids.retain(|id| !sent_since(id, self.reach) && owed(id));
+        ids
     }
 
     /// `ids` where a line may cross this link, and none where the
@@ -270,7 +297,8 @@ impl<S: Store> End<S> {
     /// judged again at the next catch-up, unless a keep comes first
     /// that finds the message sent over an hour before ([`HELD_FOR`],
     /// counted from when it was sent and read at the keep, however
-    /// lately it was held): the keep after a minute's own catch-up,
+    /// lately it was held; two hours for an answer that may yet go
+    /// after its sender): the keep after a minute's own catch-up,
     /// or the one as the link ends, sets it aside, and a link that
     /// follows judges it only within its own reach. And what it
     /// sends that a judging then would hold back, for a peer gone

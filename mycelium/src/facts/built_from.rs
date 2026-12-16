@@ -5,11 +5,26 @@
 //! under declared. The same is said of the harness its sessions
 //! start under, from the build one link names: the link its node
 //! was told of, or its harness's profile where it was told none.
+//! That link and its build are read on a thread of their own and
+//! waited for a second, so a place that doesn't answer holds a
+//! measure that long and no longer.
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
+
+use super::work_disk::in_time::Reads;
+
+mod at_start;
+
+/// The readings of a harness's link that are out
+/// ([`Reads::within`]).
+static OUT: Reads<Option<Looked>> = Reads::none();
+
+/// What the log knows the link a measure reads as.
+const LINK: &str = "the link of this machine's sessions' harness";
 
 /// The commit of core a machine's system was built from, or the
 /// harness its sessions start under. Neither is its node's: a
@@ -42,6 +57,9 @@ pub struct SystemFiles {
     /// profile a take of the harness moves, or the link its node was
     /// told of ([`super::Sources::taking`]).
     pub harness: PathBuf,
+    /// How long a measure waits for its reading of that link, which
+    /// is made on a thread of its own ([`BuiltFrom::starts_under`]).
+    pub harness_within: Duration,
 }
 
 impl SystemFiles {
@@ -54,17 +72,21 @@ impl SystemFiles {
             since: "/var/lib/mycelium-system/since".into(),
             harness: (crate::take::harness::Places::here().profiles)
                 .join(crate::take::harness::NAME),
+            harness_within: at_start::WITHIN,
         }
     }
 
     /// Files that stand nowhere, so a machine measured from them
-    /// says nothing of what it was built from.
+    /// says nothing of what it was built from. A reading of the
+    /// harness's link is waited for half a minute, so a case that
+    /// lays a link there is read on a busy machine too.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
             harness: "/nowhere/node-harness".into(),
+            harness_within: Duration::from_secs(30),
         }
     }
 }
@@ -86,6 +108,20 @@ const FAULTS_SAID: usize = 8;
 const HARNESS_FAULTS_SAID: usize = 8;
 
 impl BuiltFrom {
+    /// The line the node of `machine` says as it starts of `link`,
+    /// the link it was told its sessions' harness stands at by a
+    /// flag or by `variable` in its unit: how the link stood at one
+    /// look ([`at_start::Stood`]). The look is held to a second
+    /// ([`at_start::WITHIN`]), so a place that never answers holds
+    /// the node's start that long for its look and as long again
+    /// for its first measure ([`Self::starts_under`]), and no more,
+    /// and the line says that no answer came.
+    #[must_use]
+    pub fn told_link(machine: &str, link: &Path, variable: &str) -> String {
+        use at_start::{Stood, WITHIN};
+        Stood::within(link, WITHIN, Stood::at).said(machine, link, variable)
+    }
+
     /// What the system whose files are `files` says it was built
     /// from. None where no file names a commit, which is no fault: a
     /// Mac lays none, nor does a system built from no commit. None
@@ -119,16 +155,46 @@ impl BuiltFrom {
     /// and its name is never read past it. It says what the next
     /// session there starts under, and nothing of a session that
     /// runs there.
-    pub(super) fn starts_under(link: &Path) -> Option<Self> {
-        if !is_link(link) {
-            return None;
-        }
-        // The real place is read, never the path told: read by
-        // that, a way moved between the look and the read would be
-        // followed anew, and on a way that stands still no case
-        // could tell the two apart.
-        let held = stands_at(link)
-            .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
+    ///
+    /// All of it is read within the wait `files` names, a second
+    /// on a machine, or none is said ([`Reads::within`]): the link
+    /// and its build are read on a thread of its own, so a place
+    /// that doesn't answer holds a measure that long once, and no
+    /// measure after it while that reading is out. A reading done
+    /// late is let go and the link read anew, so a place that
+    /// answers past the wait each time says nothing while it does,
+    /// and holds each measure that begins a reading that wait. A
+    /// reading no thread can be begun for says nothing, and the
+    /// measure tells the log nothing of it. Measures made at once
+    /// each wait for a reading of their own, side by side, and
+    /// none is begun while one known to be late is out.
+    pub(super) fn starts_under(files: &SystemFiles) -> Option<Self> {
+        Self::starts_under_by(&files.harness, files.harness_within, Looked::at)
+    }
+
+    /// [`Self::starts_under`] of `link`, read by `look` where that
+    /// is another than the system's own way ([`Looked::at`]), and
+    /// waited for `within`. What the reading found is told to the
+    /// log here, by whoever measures, never by the reading's own
+    /// thread.
+    pub(super) fn starts_under_by(
+        link: &Path,
+        within: Duration,
+        look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
+    ) -> Option<Self> {
+        let read = {
+            let link = link.to_owned();
+            move || look(&link)
+        };
+        let asked = (within, Instant::now());
+        let looked = OUT.within(LINK, link, asked, read)??;
+        Self::said_by(link, looked)
+    }
+
+    /// What a reading of `link` that found `looked` says, the log
+    /// told why where its build's file stands and is not read.
+    fn said_by(link: &Path, looked: Looked) -> Option<Self> {
+        let Looked { held, named, since } = looked;
         let commit = told_or(
             &link.join(HARNESS_COMMIT),
             held,
@@ -141,11 +207,42 @@ impl BuiltFrom {
                     Err("names no commit of forty of 0-9 and a-f alone")
                 }
             },
-            || named_by(link),
+            || named,
             says_harness_fault,
         )?;
+        Some(Self { commit, since })
+    }
+}
+
+/// What one reading of a harness's link found: what its build's
+/// file holds or why that is not read, the commit the link's own
+/// target is named by where the build lays no file, and the link's
+/// own time. It is all the file work of a measure's word of the
+/// harness, done on one thread and saying nothing, so a place that
+/// doesn't answer holds that thread alone.
+pub(super) struct Looked {
+    held: Result<Option<String>, Unread>,
+    named: Option<String>,
+    since: Option<u64>,
+}
+
+impl Looked {
+    /// What stands at `link`, or none where no link does, a folder
+    /// in its place being none.
+    pub(super) fn at(link: &Path) -> Option<Self> {
+        if !is_link(link) {
+            return None;
+        }
+        // The real place is read, never the path told: read by
+        // that, a way moved between the look and the read would be
+        // followed anew, and on a way that stands still no case
+        // could tell the two apart.
+        let held = stands_at(link)
+            .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
+        let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
-            commit,
+            held,
+            named,
             since: pointed(link),
         })
     }

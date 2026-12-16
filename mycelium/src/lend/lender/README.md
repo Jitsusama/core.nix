@@ -27,7 +27,8 @@ A lend from the ask to its end, in the order it goes:
   its answer says it used; and spend-watch's word on a budget.
 - `relay.rs`: a lend as it crosses to its budget's upstream and comes
   back, its answer's head and body streamed to the borrower.
-- `refusal.rs`: a refusal as it is said to the borrower.
+- `refusal.rs`: a refusal as it is said to the borrower, and the
+  difference it is counted as where it is one (`../../unlike.rs`).
 - `drain.rs`: the lends in flight, counted so the node's stop lets each
   end before the node does.
 

@@ -34,8 +34,8 @@ fi
 # grep exits 1 where it finds none, which is an answer here.
 grep -a -o -E 'notices: (knocked for|held the knock for|couldn.t read) [^[:cntrl:]]*' heard \
   > said || true
-held="notices: held the knock for a message to Joel, since"
-knocked="notices: knocked for a message to Joel"
+held="notices: held the knock for notice 7, which needs Joel, since"
+knocked="notices: knocked for notice 7, which needs Joel"
 word="notices: knocked for Joel's safe word"
 taken="so this knock is inside no burst and begins none"
 clock="notices: couldn't read the knock's clock"

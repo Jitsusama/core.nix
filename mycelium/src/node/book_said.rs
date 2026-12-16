@@ -8,6 +8,8 @@ use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
+mod relayed;
+
 impl<S: Store> Shared<S> {
     /// The cell this node's book says started each session held here
     /// under one of `held` ([`crate::wire::Request::StartedBy`]),
@@ -102,19 +104,26 @@ impl<S: Store> Shared<S> {
     /// in it, and by the strictest fence among them
     /// ([`super::starts::Starts::strictest`]). The book is this node's
     /// own writing; no word of the other machine's is weighed.
+    ///
+    /// A hold the book holds no start of reads as here. The link's
+    /// end asks only of a machine whose name was proved, so the
+    /// machine is the person's whichever book began the hold: a
+    /// session a carry's arrival began on another machine, one begun
+    /// by hand and one whose start the book let go would each be
+    /// refused every quest otherwise, and ask a session at home to
+    /// read for them. What a yes opens is a read of a quest's
+    /// documents, which sends no scratch and writes nothing.
     pub(super) fn reads_as_here(&self, asked: &ReadsAsHere) -> Response {
         let ReadsAsHere {
             machine,
             held,
             session,
         } = asked;
-        let here = &self.machine;
         let read = match self.starts.strictest(machine, held, session.as_deref()) {
-            None => ReadsAs::No(format!("{here}'s book holds no start of that hold")),
             Some(fence) if fence >= Kind::Strict => {
                 ReadsAs::No("that hold was started strict".to_owned())
             }
-            Some(_) => ReadsAs::Yes,
+            Some(_) | None => ReadsAs::Yes,
         };
         Response::ReadsAsHere(read)
     }

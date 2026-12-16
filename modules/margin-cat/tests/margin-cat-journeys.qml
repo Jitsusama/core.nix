@@ -7,6 +7,7 @@
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatPaths.js" as Paths
+import "MarginCatStacked.js" as Stacked
 import "Seated.js" as Seated
 
 QtObject {
@@ -27,9 +28,51 @@ QtObject {
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
         journeys(expect);
+        fullWidth(expect);
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);
+    }
+
+    // Joel's own layout, 16 December: columns the screen's width less a gap
+    // each side, the gaps as wide as she is, so the strip at the screen's
+    // edge is the side of the window in view and of the one past the edge
+    // alike ("i still see the cat climbing up the side of the screen instead
+    // of the window often"). A session's window, narrower, has a workspace
+    // of its own.
+    function fullWidth(expect) {
+        const spring = { damping: 1, stiffness: 1600, epsilon: 0.001 };
+        const tile = (left, width, column) => ({ id: column + 1, left, top: 32, width,
+            height: 836, column, row: 1 });
+        const three = [tile(-1376, 1376, 0), tile(32, 1376, 1), tile(1440, 1376, 2)];
+        const at = more => Object.assign({ cell: 2, grain: 1, ratio: 2, wide: 32, tall: 32,
+            air: 0, across: 1440, height: 900, facing: 1, pause: 0, slowdown: 1, spring,
+            ahead: 42, frame: 1000 / 60, floats: [], cols: Paths.columns(three, 0) }, more);
+        const frames = way => {
+            const all = [];
+            for (let t = 0; t < way.ends; t += 1000 / 60)
+                all.push(Paths.frame(way, t));
+            return all;
+        };
+        // Hung by the middle window's left side her paws are to her right,
+        // a quarter turn back; by its right side, a quarter turn on.
+        const hung = (way, x) => frames(way).filter(one => one.beat === "climbs"
+            && Math.abs(one.x - x) < 0.5).map(one => one.turn)
+            .filter((turn, i, all) => all.indexOf(turn) === i);
+        const seat = { x: 704, y: 0 };
+        const up = Stacked.moves(seat, seat, at({ way: -1, now: three,
+            was: [tile(384, 672, 0)] }));
+        expect("up a workspace by the screen's edge, she climbs the window in view, paws on it",
+            hung(up, 0), [-1]);
+        expect("from the floor she climbs the window in view by either edge of the screen",
+            [hung(Stacked.walkAlong({ x: 300, y: 868 }, seat, at()), 0),
+                hung(Stacked.walkAlong({ x: 1100, y: 868 }, seat, at()), 1408)], [[-1], [1]]);
+        expect("caught hanging in that strip, she climbs on by the window in view",
+            hung(Stacked.walkAlong({ x: 0, y: 600 }, seat, at()), 0), [-1]);
+        const down = frames(Stacked.walkAlong(seat, { x: 300, y: 868 }, at()));
+        expect("down its side to the floor she lands on her feet and walks it upright",
+            [down.some(one => one.beat === "climbs"), down.filter(one => one.y > 867
+                && one.turn !== 0).length, down[down.length - 1].x], [true, 0, 300]);
     }
 
     // Journeys thrown at it, the same each run: layouts of one to four
@@ -83,6 +126,7 @@ QtObject {
         const wrong = [];
         const climbs = [];
         const corners = [];
+        const leapt15 = [];
         const strode = { off: 0, up: 0, wrong: [] };
         const sided = { strode: 0, stood: 0, wrong: [] };
         const turnedBack = { seen: 0, wrong: [] };
@@ -91,10 +135,10 @@ QtObject {
         const reached = { seen: 0, wrong: [] };
         // Where her nose points in a frame, in degrees round from level to her right:
         // level in a stride, a stand or a crouch, 20 up stretched, 35 down reaching, a
-        // third of a quarter turn more in each drawing bent over a corner, and a quarter
+        // sixth of a quarter turn more in each drawing bent over a corner, and a quarter
         // on for each quarter she's turned onto a side.
-        const leans = { leaping: 20, falling: -35, roundingA: -30, roundingB: -60,
-            roundingC: -90 };
+        const leans = { leaping: 20, falling: -35, roundingA: -15, roundingB: -30,
+            roundingC: -45, roundingD: -60, roundingE: -75, roundingF: -90 };
         const nose = one => {
             const lean = (leans[one.pose] ?? 0) * Math.PI / 180;
             const level = [one.facing * Math.cos(lean), -Math.sin(lean)];
@@ -220,15 +264,14 @@ QtObject {
             // so at her pace; from less she's as good as stood, and gathers first.
             journey.beats.forEach((beat, i) => {
                 const [was, next, third] = [-1, 1, 2].map(by => journey.beats[i + by]);
-                // Bent over the corner she covers her own length of ground, however far her
-                // square goes as each drawing is set against the corner.
+                // Bent over the corner she covers the ground her square goes, along the top
+                // and down the side, wherever each drawing is set against the corner.
                 const bends = beat.stages?.[0]?.x !== undefined;
                 const off = beat.name === "over" && was?.kind === "goes"
                     && beat.to.y > beat.from.y - 0.01 && (bends || next?.name === "tips");
                 const up = beat.name === "mantles" && was?.kind === "climbs"
                     && was.to.y < was.from.y;
-                const went = bends ? at.wide / at.cell / ((beat.ends - beat.begins) / 1000)
-                    : pace(beat);
+                const went = pace(beat);
                 if (!(off || up) || !seenOn(beat) || !seenOn(was) || Math.abs(was.to.x - was.from.x)
                     + Math.abs(was.to.y - was.from.y) < at.wide)
                     return;
@@ -348,6 +391,13 @@ QtObject {
                     const down = one.turn === 0;
                     bent.seen[`${down ? "down" : "up"} ${down ? one.facing : one.turn}`] = true;
                 }
+                // And each drawing of it is a small step on from the one before, none
+                // passed over, so she's never seen to jump between two (Joel, 2026-12-16:
+                // "the corners are better, but not good enough").
+                if (round && before !== null && rounding.includes(before.beat)
+                    && swung(one, before) > 15.5)
+                    leapt15.push(`${said} turns ${Math.round(swung(one, before))} degrees into `
+                        + `${one.drawing} at ${Math.round(t)} ms, from ${before.drawing}`);
                 if (shown && Seated.cornered(one) && before?.drawing === one.drawing
                     && before.beat === one.beat
                     && Math.hypot(one.x - before.x, one.y - before.y) > 0.01)
@@ -494,8 +544,8 @@ QtObject {
                 left.stages.map(one => one.pose), left.to, left.was.turn, left.turn,
                 Paths.setOffFrom(halfway).rounding === left, hung.rest,
                 Paths.setOffFrom(hung).rounding],
-            ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC"], bend.to, -1,
-                -1, true, null, null]);
+            ["over", 50, 1, ["pouncing", "roundingA", "roundingB", "roundingC", "roundingD",
+                "roundingE", "roundingF"], bend.to, -1, -1, true, null, null]);
         // Set off again while she's set against a corner, back to where she came from or
         // on to where she was going, she finishes it first, in the drawings left of it and
         // planted where they were: cut off midway she was shoved out of the window crouched
@@ -558,6 +608,8 @@ QtObject {
             climbs.slice(0, 5), []);
         expect("round each corner her nose leads, no drawing 60 degrees on, no leap past a run",
             corners.slice(0, 5), []);
+        expect("bent over a corner each drawing is at most 15 degrees on from the one before",
+            leapt15.slice(0, 5), []);
         expect("off a top's end and down its side, or up one and over its top, she keeps her pace",
             [strode.off > 0, strode.up > 0, strode.wrong.slice(0, 5)], [true, true, []]);
         expect("over each end of a top, down it and up it, she's bent over its corner and planted",

@@ -533,10 +533,12 @@ pub fn delete(
                 stale: false,
             });
         }
+        // Whatever follows the path: Nix says it is still alive, and
+        // Determinate Nix what refers to it or has it in use.
         let revived = said
             .split("Cannot delete path '")
             .nth(1)
-            .and_then(|rest| rest.split_once("' since it is still alive"))
+            .and_then(|rest| rest.split_once('\''))
             .map(|(path, _)| path.to_owned())
             .filter(|path| left.contains(&path));
         match revived {

@@ -64,6 +64,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a word of a place as a shell and the command read it: every
   place after two dashes, and one that opens with an equals sign
   between quotes.
+- `relayed_ended.rs`: how the holds of relayed starts ended, as the
+  socket reads each and writes it back: the ask for them with the
+  machine that relayed the starts or none, a word a later build adds
+  read past; the answer, which leaves out what it says none of; and
+  the telling of them, which is no ask without the machine they
+  ended on.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

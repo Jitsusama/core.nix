@@ -17,11 +17,31 @@ const SPACES = /\s+/g;
 const WHY_MOST = 120;
 
 // Whether a notice is due a knock: only one the notices daemon says
-// chimes, a message to Joel himself, or alarms, someone stopping his
-// agents with his safe word; and only with a sound set. Asked apart from
+// chimes, which needs Joel, a message to him or a meeting he's in with
+// others starting, or alarms, someone stopping his agents with his safe
+// word; and only with a sound set. Asked apart from
 // what holds one, so what holds it is read only for one that is due.
 function due({ chimes, alarms, sound }) {
     return (chimes || alarms) && sound !== "";
+}
+
+// What a notice just heard asks of the knock, `now` being the notice as
+// the history has it, `was` what it was when last heard, none for one
+// new to the shell, and `came` whether it's first heard open after the
+// daemon's first whole answer, so it came while the shell was hearing.
+// One that came knocks where the daemon says it chimes or alarms. One
+// `raised` since it was last heard knocks where it chimes, as a meeting
+// said in place does when it starts, and never as the shell first hears
+// it, so a restart raises none and knocks for none. It lived in
+// Notices.qml's took, where no check ran it (councils, 2026-12-15 and
+// 2026-12-16).
+function heard(was, now, came) {
+    const raised = Boolean(was && now.raisedAt && now.raisedAt !== was.raisedAt);
+    return {
+        raised,
+        chimes: (came || raised) && Boolean(now.chimes),
+        alarms: came && Boolean(now.alarms)
+    };
 }
 
 // The kind a knock is, by which its burst is kept, `became` being what
@@ -181,11 +201,20 @@ function knock(alarms, held) {
 // The journal's line for what became of a knock (`became`, knock's word),
 // `since` being why one was held, in the words the bell's own line says
 // it (SessionLines.js's heldSince). One held is said: with no line, a
-// knock that failed read the same as one held on purpose.
-function said(became, alarms, since) {
-    if (became !== "knocked") {
-        return `notices: held the knock for a message to Joel, ${since}`;
+// knock that failed read the same as one held on purpose. It said "a
+// message to Joel" of every knock, a meeting's too, so a knock at a
+// meeting's start read as a message that never came (a council,
+// 2026-12-16). It says which notices it was for, `ids`, by their
+// numbers and no word of theirs, so a knock is counted by what it was
+// for against each notice's own record.
+// His safe word's line names none and reads none, so it is said
+// whatever came with it.
+function said(became, alarms, since, ids) {
+    if (became === "knocked" && alarms) {
+        return "notices: knocked for Joel's safe word";
     }
-    return alarms ? "notices: knocked for Joel's safe word"
-        : "notices: knocked for a message to Joel";
+    const those = ids.length === 1 ? `notice ${ids[0]}, which needs Joel`
+        : `notices ${ids.join(", ")}, which need Joel`;
+    return became === "knocked" ? `notices: knocked for ${those}`
+        : `notices: held the knock for ${those}, ${since}`;
 }

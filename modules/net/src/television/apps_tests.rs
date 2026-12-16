@@ -704,8 +704,9 @@ fn a_failing_look_says_no_app_on_screen_keeps_its_apps_and_the_last_and_is_said_
 }
 
 // A failing look keeps only the apps the last look answered as apps, not
-// its asks held to make again, and only through a busy few minutes; a
-// look that answers again starts the count afresh.
+// its asks held to make again, and only through five looks, whatever
+// reason each gives, and none from the sixth on; a look that answers
+// again starts the count afresh.
 #[test]
 fn a_failing_look_keeps_the_apps_answered_and_those_only_a_few_looks() {
     let mut screens = Screens::default();
@@ -725,16 +726,49 @@ fn a_failing_look_keeps_the_apps_answered_and_those_only_a_few_looks() {
         names.join(" ")
     };
     let (mut said, mut wanted) = (vec![apps(Ok(()))], vec!["YouTube"]);
-    for _ in 0..KEPT_THROUGH {
-        said.push(apps(Err("timed out")));
+    let reasons = ["timed out", "it refused to say: 403"];
+    for why in reasons.into_iter().cycle().take(5) {
+        said.push(apps(Err(why)));
         wanted.push("YouTube");
     }
-    said.extend([apps(Err("timed out")), apps(Ok(())), apps(Err("timed out"))]);
-    wanted.extend(["", "YouTube", "YouTube"]);
+    said.extend([
+        apps(Err("timed out")),
+        apps(Err("it refused to say: 500")),
+        apps(Ok(())),
+        apps(Err("timed out")),
+    ]);
+    wanted.extend(["", "", "YouTube", "YouTube"]);
     assert_eq!(
         said, wanted,
-        "a failing look named a held ask, kept the apps past a few looks, or a look \
-         answering didn't start the count afresh"
+        "a failing look named a held ask, kept the apps past five looks or a changed \
+         reason, or a look answering didn't start the count afresh"
+    );
+}
+
+// The look that drops a TV's apps says so once, and forgets which it
+// answered, so the next look to answer asks after each again rather than
+// serving the list Home has just said isn't known.
+#[test]
+fn the_look_that_drops_a_tvs_apps_says_so_once_and_forgets_what_they_answered() {
+    let (mut screens, looks) = (Screens::default(), Mutex::new(0));
+    screens.look(&mut [on()], false, netflix(&looks));
+    let failing = |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
+    let said: Vec<String> = (0..7)
+        .flat_map(|_| screens.look(&mut [on()], false, failing))
+        .collect();
+    let line = |end: &str| format!("net: the TV {}'s {end}", tv::MAC);
+    assert_eq!(
+        said,
+        [
+            line("screen couldn't be looked at: timed out"),
+            line("apps aren't known after 5 failed looks in a row, until a look answers"),
+        ],
+        "the drop wasn't said, or was said more than once"
+    );
+    assert!(
+        !screens.shown.is_empty() && screens.shown.values().all(|screen| screen.has.is_empty()),
+        "the dropped apps were still held as answered: {:?}",
+        screens.shown
     );
 }
 

@@ -160,9 +160,12 @@ impl Watch {
         // client that says anything more or hangs up meanwhile ends
         // the watch as it does later, and the walk it left reads no
         // file after the one it is in. The log says so once a minute,
-        // however many leave ([`Left`]).
+        // however many leave ([`Left`]). It is still sent the sessions,
+        // of which it says nothing: each thing it is sent is when it
+        // asks whether its session is held yet, so one whose session
+        // left ends at the next change of any session.
         let mut held = Vec::new();
-        let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), |state| {
+        let (id, mut events) = shared.watch_from(Some(&Pattern::everything()), false, |state| {
             if recent > 0 {
                 held = state.shared_messages();
             }

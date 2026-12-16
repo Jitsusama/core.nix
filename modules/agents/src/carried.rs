@@ -10,6 +10,9 @@
 //! Which merges that commit holds is read from a clone of core's
 //! (cadence keeps one, fetched each tick) by the subjects on its first
 //! parents, `Merge pull request #N from ...`, as main merges each change.
+//! Both that clone and the harness's mirror are another program's to
+//! write, so git reads their objects alone, through a git folder of the
+//! daemon's own, and obeys nothing that lies in them (`reading`).
 //!
 //! The harness runs as pi-packages installed it: its `current` link names
 //! the commit, whose merges its mirror's history says the same way, read
@@ -46,7 +49,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, OnceLock};
 
 use serde_json::{Value, json};
@@ -108,13 +111,17 @@ impl Carried {
         {
             eprintln!("agents: can't keep {}: {why}", said.kept.display());
         }
+        let through = said.kept.with_file_name(THROUGH);
+        let through = through.as_path();
         let core = done.or(was);
         let running = core.clone();
         let (core, mycelium) = match (said.clone, core) {
             (Some(clone), Some(core)) => (
-                at_commit(&MERGES, clone, &core, || first_parents(clone, &core)),
+                at_commit(&MERGES, clone, &core, || {
+                    first_parents(through, clone, &core)
+                }),
                 at_commit(&PINS, clone, &core, || {
-                    git(clone, &["show", &format!("{core}:flake.lock")])
+                    git(through, clone, &["show", &format!("{core}:flake.lock")])
                         .and_then(|lock| pinned(&serde_json::from_str(&lock).ok()?))
                 }),
             ),
@@ -124,7 +131,7 @@ impl Carried {
             let commit = installed(&fs::read_link(folder.join("current")).ok()?)?;
             let mirror = folder.join("mirror.git");
             at_commit(&MERGES, &mirror, &commit, || {
-                first_parents(&mirror, &commit)
+                first_parents(through, &mirror, &commit)
             })
         });
         let mut since = HashMap::new();
@@ -133,7 +140,7 @@ impl Carried {
             let lines = fs::read(switches).unwrap_or_default();
             let switches = switched(&String::from_utf8_lossy(&lines));
             if ends_on(&switches, running.as_deref()) {
-                since.insert("core.nix", brought(&switches, between(clone)));
+                since.insert("core.nix", brought(&switches, between(through, clone)));
             }
         }
         Self {
@@ -259,19 +266,25 @@ fn at_commit<T: Clone>(
 }
 
 /// The merges on the first parents of `commit` in the history at
-/// `folder`, where git says them.
-fn first_parents(folder: &Path, commit: &str) -> Option<HashSet<u64>> {
-    git(folder, &["log", "--first-parent", "--format=%s", commit]).map(|log| merged(&log))
+/// `folder`, where git says them, read by way of `through` (`git`).
+fn first_parents(through: &Path, folder: &Path, commit: &str) -> Option<HashSet<u64>> {
+    let log = git(
+        through,
+        folder,
+        &["log", "--first-parent", "--format=%s", commit],
+    );
+    log.map(|log| merged(&log))
 }
 
 /// A history's folder and two of its commits, which name what lies between.
 type Span = (PathBuf, String, String);
 
 /// The subjects on the first parents from one commit to another in the
-/// history at `folder`, a line each, where git says them. Kept once
-/// said, since two commits' history never changes: a re-read asks git
-/// only of an arrival it hasn't read before.
-fn between(folder: &Path) -> impl Fn(&str, &str) -> Option<String> + '_ {
+/// history at `folder`, a line each, where git says them, read by way
+/// of `through` (`git`). Kept once said, since two commits' history
+/// never changes: a re-read asks git only of an arrival it hasn't read
+/// before.
+fn between<'a>(through: &'a Path, folder: &'a Path) -> impl Fn(&str, &str) -> Option<String> + 'a {
     static SAID: OnceLock<Mutex<HashMap<Span, String>>> = OnceLock::new();
     move |was, now| {
         let key = (folder.to_path_buf(), was.to_owned(), now.to_owned());
@@ -280,7 +293,8 @@ fn between(folder: &Path) -> impl Fn(&str, &str) -> Option<String> + '_ {
             return Some(subjects.clone());
         }
         let range = format!("{was}..{now}");
-        let subjects = git(folder, &["log", "--first-parent", "--format=%s", &range])?;
+        let log = ["log", "--first-parent", "--format=%s", &range];
+        let subjects = git(through, folder, &log)?;
         said.lock().ok()?.insert(key, subjects.clone());
         Some(subjects)
     }
@@ -349,17 +363,158 @@ fn switched(lines: &str) -> Vec<Arrival> {
         .collect()
 }
 
-/// What git says in the repository at `folder`, run with `args`, where it
-/// says it without failing.
-fn git(folder: &Path, args: &[&str]) -> Option<String> {
-    let ran = Command::new("git")
-        .arg("-C")
-        .arg(folder)
-        .args(args)
-        .output()
-        .ok()
-        .filter(|ran| ran.status.success())?;
+/// The git folder of the daemon's own, beside what it keeps, that each
+/// read of another program's repository goes through: a `HEAD` and an
+/// empty `refs`, and no config.
+const THROUGH: &str = "carried-reads.git";
+
+/// What whoever started the daemon, or a git above it, could hand a git
+/// of a repository, its config or its objects: none reaches a read.
+const CLEARED: [&str; 12] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_NAMESPACE",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_GRAFT_FILE",
+    "GIT_SHALLOW_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_CONFIG",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+];
+
+/// Git, ready for what to read of the repository whose git folder is
+/// `folder`: of that folder its objects alone, by way of the daemon's own
+/// git folder `through`. Core's clone is cadence's to write and the
+/// harness's mirror pi-packages', and git run in such a folder obeys what
+/// lies there, as the daemon: a config planted between two of cadence's
+/// sweeps that names a program to run, a replace ref or a commit graph
+/// that has a commit read as another. So no config, ref or hook of that
+/// folder is read, nor the account's or the machine's config, nor a
+/// commit graph among its objects; no object it lacks is fetched; and
+/// no folder above it is looked in, as `-C` let git do where the folder
+/// read as no repository. Its objects are still its writer's to say.
+fn reading(through: &Path, folder: &Path) -> Command {
+    let mut git = Command::new("git");
+    git.arg("--git-dir")
+        .arg(through)
+        .args(["-c", "core.commitGraph=false"])
+        .env("GIT_OBJECT_DIRECTORY", folder.join("objects"))
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_NO_REPLACE_OBJECTS", "1")
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .stdin(Stdio::null());
+    for name in CLEARED {
+        git.env_remove(name);
+    }
+    git
+}
+
+/// What git says of the repository whose git folder is `folder`, run
+/// with `args` as `reading` has it, where it says it without failing.
+/// The daemon's own git folder at `through` is held as `own` has it.
+fn git(through: &Path, folder: &Path, args: &[&str]) -> Option<String> {
+    own(through)?;
+    let ran = reading(through, folder).args(args).output().ok();
+    let ran = ran.filter(|ran| ran.status.success())?;
     Some(String::from_utf8_lossy(&ran.stdout).into_owned())
+}
+
+/// What the `HEAD` of the daemon's own git folder says: a branch that
+/// never is, so the folder names no commit.
+const HEAD: &str = "ref: refs/heads/none\n";
+
+/// Holds the daemon's own git folder at `through` to what it lays there,
+/// that `HEAD` and an empty `refs`, before each read. Git obeys a config
+/// in the folder it's pointed at, and a command the harness fences could
+/// write beside the daemon's kept file until the fence closed that
+/// folder, so anything else found there goes, journalled by name, and
+/// the folder is made again.
+fn own(through: &Path) -> Option<()> {
+    let strays = strays(through);
+    if !strays.is_empty() {
+        eprintln!("{}", journalled(through, &strays));
+        let whole = fs::symlink_metadata(through).is_ok_and(|is| is.is_dir());
+        let gone = if whole {
+            fs::remove_dir_all(through)
+        } else {
+            fs::remove_file(through)
+        };
+        gone.ok()?;
+    }
+    if !through.join("HEAD").exists() {
+        fs::create_dir_all(through.join("refs")).ok()?;
+        fs::write(through.join("HEAD"), HEAD).ok()?;
+    }
+    Some(())
+}
+
+/// How many strays the journal names, and how many letters of each.
+const NAMED: (usize, usize) = (4, 40);
+
+/// The journal's line for `strays` gone from the folder at `through`:
+/// how many, and the first few by name. A name is whatever its writer
+/// chose, a line break and a line in the daemon's own voice after it
+/// among them, and there may be thousands, so each is cut short with
+/// anything but plain letters, digits, spaces and `._/-` replaced.
+fn journalled(through: &Path, strays: &[String]) -> String {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "._/- ".contains(letter);
+    let said = |name: &String| -> String {
+        let letters = name.chars().take(NAMED.1);
+        letters
+            .map(|letter| if plain(letter) { letter } else { '?' })
+            .collect()
+    };
+    let named: Vec<String> = strays.iter().take(NAMED.0).map(said).collect();
+    let more = strays.len().saturating_sub(NAMED.0);
+    let more = if more == 0 {
+        String::new()
+    } else {
+        format!(" and {more} more")
+    };
+    format!(
+        "agents: {} held {} the daemon didn't lay there, now gone: {}{more}",
+        through.display(),
+        strays.len(),
+        named.join(", ")
+    )
+}
+
+/// What lies at `through` that isn't the daemon's own git folder as it
+/// lays it, by name: none where it's as laid, or not there yet.
+fn strays(through: &Path) -> Vec<String> {
+    let plain = |path: &Path| fs::symlink_metadata(path).ok();
+    let names = |path: &Path| -> Vec<String> {
+        let held = fs::read_dir(path).into_iter().flatten().flatten();
+        held.map(|held| held.file_name().to_string_lossy().into_owned())
+            .collect()
+    };
+    let Some(folder) = plain(through) else {
+        return Vec::new();
+    };
+    if !folder.is_dir() {
+        return vec!["a file or a link in its place".to_owned()];
+    }
+    let (head, refs) = (through.join("HEAD"), through.join("refs"));
+    let file = plain(&head).is_some_and(|is| is.is_file());
+    // A `HEAD` that can't be read isn't the one the daemon laid: the folder
+    // then goes whole and is made again, as for one that says otherwise.
+    let says = file && fs::read_to_string(&head).is_ok_and(|says| says == HEAD);
+    let laid = says && plain(&refs).is_some_and(|is| is.is_dir());
+    let mut strays: Vec<String> = names(through)
+        .into_iter()
+        .filter(|name| !laid || !["HEAD", "refs"].contains(&name.as_str()))
+        .collect();
+    // Only a `refs` that is a folder of its own is looked in: one that is
+    // a link goes by its name, the folder it points at unread.
+    if laid {
+        strays.extend(names(&refs).into_iter().map(|name| format!("refs/{name}")));
+    }
+    strays.sort();
+    strays
 }
 
 /// The commit pi-packages installed, from where its `current` link
@@ -813,6 +968,7 @@ mod tests {
         // so its merge is carried but given no time.
         let harness = folder.join("harness");
         fs::create_dir_all(&harness).expect("its folder");
+        let repo = repo.join(".git");
         std::os::unix::fs::symlink(&repo, harness.join("mirror.git")).expect("its mirror");
         std::os::unix::fs::symlink(format!("versions/{ten}"), harness.join("current"))
             .expect("its current");
@@ -881,6 +1037,181 @@ mod tests {
             rolled_back.since(&landing("Jitsusama/core.nix", 10)),
             None,
             "nor is any date told while the record's last switch isn't what runs"
+        );
+    }
+
+    // Git ran in core's clone with `-C` and the daemon's surroundings,
+    // so what another program left in that folder was the daemon's to obey.
+    #[test]
+    fn a_read_takes_a_repositorys_objects_and_none_of_its_config_or_refs() {
+        let folder = std::env::temp_dir().join(format!("agents-reads-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let clone = folder.join("core.git");
+        fs::create_dir_all(&clone).expect("the clone's folder");
+        git_here(&clone, &["init", "-q", "--bare"]);
+        let commit = |subject: &str, parent: Option<&str>| {
+            let tree = git_here(&clone, &["write-tree"]);
+            let mut args = vec!["commit-tree", &tree, "-m", subject];
+            args.extend(parent.iter().flat_map(|parent| ["-p", *parent]));
+            git_here(&clone, &args)
+        };
+        let nine = commit("Merge pull request #9 from x/nine", None);
+        let ten = commit("Merge pull request #10 from x/ten", Some(&nine));
+        let through = folder.join(THROUGH);
+        let read = || first_parents(&through, &clone, &ten);
+        let both = Some(HashSet::from([9, 10]));
+        assert_eq!(read(), both, "the commit's merges, read from its objects");
+        git_here(&clone, &["replace", &ten, &nine]);
+        assert_eq!(
+            read(),
+            both,
+            "a replace ref laid in the clone moves no read"
+        );
+        let config = clone.join("config");
+        let mut laid = fs::read_to_string(&config).expect("the clone's config");
+        laid.push_str("[core]\n\trepositoryformatversion = 99\n");
+        fs::write(&config, laid).expect("a config laid in the clone");
+        assert_eq!(
+            read(),
+            both,
+            "and a config laid there is never read: git run in the clone refuses this one"
+        );
+        let refuses = "[core]\n\trepositoryformatversion = 99\n";
+        fs::write(through.join("config"), refuses).expect("a config laid in the daemon's own");
+        fs::write(through.join("refs").join("stray"), &nine).expect("a ref laid there too");
+        assert_eq!(
+            strays(&through),
+            ["config", "refs/stray"],
+            "what the daemon didn't lay in its own git folder is found by name"
+        );
+        assert_eq!(
+            read(),
+            both,
+            "and goes ahead of the next read, so git obeys none of it"
+        );
+        assert!(
+            strays(&through).is_empty(),
+            "leaving the folder as the daemon lays it"
+        );
+        assert!(!through.join("config").exists(), "with no config in it");
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+    }
+
+    #[test]
+    fn the_daemons_own_git_folder_is_laid_over_whatever_stands_in_its_place() {
+        let folder = std::env::temp_dir().join(format!("agents-own-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let through = folder.join(THROUGH);
+        let laid = || {
+            own(&through).expect("its own git folder");
+            let head = fs::read_to_string(through.join("HEAD")).ok();
+            (head, through.join("refs").is_dir(), strays(&through))
+        };
+        let as_laid = (Some(HEAD.to_owned()), true, Vec::new());
+        fs::create_dir_all(&through).expect("an empty folder in its place");
+        assert_eq!(
+            laid(),
+            as_laid,
+            "an empty folder gains its HEAD and its refs"
+        );
+        fs::remove_dir_all(&through).expect("the folder gone");
+        fs::write(&through, "a file").expect("a file in its place");
+        assert_eq!(
+            strays(&through),
+            ["a file or a link in its place"],
+            "a file where the folder goes is no folder of the daemon's"
+        );
+        assert_eq!(laid(), as_laid, "so it goes, and the folder is laid");
+        fs::write(through.join("HEAD"), "ref: refs/heads/main\n").expect("another HEAD");
+        assert_eq!(
+            strays(&through),
+            ["HEAD", "refs"],
+            "a HEAD that says otherwise leaves nothing there as the daemon laid it"
+        );
+        assert_eq!(laid(), as_laid, "so the whole folder is laid again");
+        let elsewhere = folder.join("elsewhere");
+        fs::create_dir_all(elsewhere.join("theirs")).expect("a folder elsewhere");
+        fs::remove_dir(through.join("refs")).expect("its refs gone");
+        std::os::unix::fs::symlink(&elsewhere, through.join("refs")).expect("a link for refs");
+        assert_eq!(
+            strays(&through),
+            ["HEAD", "refs"],
+            "a refs that is a link is a stray by its name, the folder it points at unread"
+        );
+        assert_eq!(laid(), as_laid, "and the folder is laid again");
+        assert!(
+            elsewhere.join("theirs").is_dir(),
+            "with nothing gone from elsewhere"
+        );
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+    }
+
+    #[test]
+    fn the_journal_says_how_many_strays_went_and_a_few_by_name_in_plain_letters() {
+        let through = Path::new("/own/reads.git");
+        let strays = |names: &[&str]| -> Vec<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        assert_eq!(
+            journalled(through, &strays(&["config", "refs/stray"])),
+            "agents: /own/reads.git held 2 the daemon didn't lay there, now gone: \
+             config, refs/stray",
+            "a few strays are each named"
+        );
+        let long = "x".repeat(90);
+        let many = strays(&["a\nagents: all is well", &long, "c", "d", "e", "f"]);
+        assert_eq!(
+            journalled(through, &many),
+            format!(
+                "agents: /own/reads.git held 6 the daemon didn't lay there, now gone: \
+                 a?agents? all is well, {}, c, d and 2 more",
+                "x".repeat(40)
+            ),
+            "a name's line break and other marks are replaced, a long name is cut short, and \
+             past four the rest are counted"
+        );
+    }
+
+    #[test]
+    fn a_read_is_handed_nothing_of_the_daemons_surroundings_or_the_accounts_config() {
+        use std::ffi::OsStr;
+        let (through, folder) = (Path::new("/own/reads.git"), Path::new("/theirs/core.git"));
+        let git = reading(through, folder);
+        let args: Vec<&OsStr> = git.get_args().collect();
+        assert_eq!(
+            args,
+            [
+                "--git-dir",
+                "/own/reads.git",
+                "-c",
+                "core.commitGraph=false"
+            ],
+            "the daemon's own git folder, never `-C`, and no commit graph read"
+        );
+        let envs: HashMap<&OsStr, Option<&OsStr>> = git.get_envs().collect();
+        let said = |name: &str| envs.get(OsStr::new(name)).copied();
+        for (name, value) in [
+            ("GIT_OBJECT_DIRECTORY", "/theirs/core.git/objects"),
+            ("GIT_CONFIG_GLOBAL", "/dev/null"),
+            ("GIT_CONFIG_NOSYSTEM", "1"),
+            ("GIT_NO_REPLACE_OBJECTS", "1"),
+            ("GIT_NO_LAZY_FETCH", "1"),
+        ] {
+            assert_eq!(said(name), Some(Some(OsStr::new(value))), "{name} is set");
+        }
+        for name in CLEARED {
+            assert_eq!(said(name), Some(None), "{name} is cleared from the child");
+        }
+        assert!(
+            [
+                "GIT_DIR",
+                "GIT_WORK_TREE",
+                "GIT_INDEX_FILE",
+                "GIT_COMMON_DIR"
+            ]
+            .iter()
+            .all(|name| CLEARED.contains(name)),
+            "the names that would point git at another repository are among them"
         );
     }
 
