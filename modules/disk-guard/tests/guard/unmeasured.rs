@@ -273,6 +273,28 @@ pub(crate) fn said_through(named: &str, does: &[Does]) -> Option<Vec<(bool, Stri
     all_said_through(named, does).map(|said| measures_said(&said))
 }
 
+/// A starter whose measure of what holds the disks has ended by the
+/// time the step that began it goes on, so the step after takes it in
+/// and no later one does. The guard's own thread reads at idle
+/// priority, and among a machine's busy tests ends whenever it is
+/// given a turn: a case that holds a later step to writing nothing
+/// would stand on that turn.
+fn ended() -> crate::holders_owed::Starter {
+    Arc::new(|job| {
+        let (done, ends) = std::sync::mpsc::channel::<()>();
+        let thread = std::thread::Builder::new().spawn(move || {
+            job();
+            drop(done);
+        })?;
+        // The sender gone is the word that it measured.
+        ends.recv().unwrap_or_default();
+        while !thread.is_finished() {
+            std::thread::yield_now();
+        }
+        Ok(thread)
+    })
+}
+
 /// All a guard's process says on its standard error as it does each
 /// of `does` in the case `named`, its module among the name. None in
 /// the process that does them.
@@ -280,6 +302,7 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
     if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
         let (home, start) = (Home::new(), wall());
         let (mut guard, free) = watching(&home);
+        guard.measure_started_by(ended());
         let mut beat = guard.beating();
         for does in does {
             match *does {
