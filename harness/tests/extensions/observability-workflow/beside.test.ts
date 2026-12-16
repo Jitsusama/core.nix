@@ -103,6 +103,7 @@ function besideAs(machine: string, onQuest = true, worker = false): Beside {
 		lock: (quest) => join(root, "state", quest),
 		worker: () => worker,
 		workspaces: () => join(root, worker ? "room-scratch" : "home-scratch"),
+		everyMs: 0,
 	});
 }
 
@@ -398,6 +399,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 	} {
 		let writes = 0;
 		const room = createBeside({
+			everyMs: 0,
 			...more,
 			record: async () => ({ quest: QUEST, dir: questDir }),
 			machine: () => "room-4",
@@ -498,6 +500,7 @@ describe("a session's runs, kept beside its quest's record", () => {
 			machine: () => "room-4",
 			log: (_dir, line) => logged.push(line),
 			lock: (quest) => join(root, "state", quest),
+			everyMs: 0,
 		});
 		const reader = (quest: string, dir: string) =>
 			createBeside({

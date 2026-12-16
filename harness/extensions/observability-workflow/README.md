@@ -24,7 +24,11 @@ from real data rather than by re-parsing CLI args.
   `attachments/runs-from-<machine>.json`
   (`lib/internal/carry/shared-runs.ts`), which rides the
   record to the quest's other machines as a machine's notes
-  do. A room's own table goes with the room, so until this a
+  do. A session writes the table once in 60 s at the most
+  (`KEEP_EVERY_MS` in `beside.ts`), the runs recorded
+  meanwhile in the one write, and once more as it ends: the
+  table is written whole, and a worker's is then taken home
+  whole. A room's own table goes with the room, so until this a
   round run on a room was never seen at home, and a room's
   session asked how a round at home did found nothing. Each
   machine writes its own file and reads the others'.
