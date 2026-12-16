@@ -965,7 +965,15 @@ while it waits its turn leaves without running.
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
-  raised again dated and worded as it was, and answered once. A
+  raised again dated and worded as it was, and answered once.
+  Where the changes it merged that no machine of theirs holds
+  are all that is open, no row is raised, with a `reason` or
+  without, since no word of theirs puts a change on a machine,
+  and five such rows rang on 16 December: the session alone is
+  told each change and the machine it is not on, and that the
+  same call concludes the hypha once they are there. Such a
+  call lowers a row that stood from before, as does any seal
+  that goes on, a cell's hypha among them. A
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,
