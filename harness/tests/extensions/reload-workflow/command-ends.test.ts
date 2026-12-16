@@ -125,19 +125,29 @@ function layAnother(): void {
 	symlinkSync(store("now"), harness.link);
 }
 
-/** A node that names each start asked of it, and takes each naming back. */
-const naming = () =>
-	node((asked) => [
-		"AgainOwn" in asked
-			? '{"Ok":{"Named":{"held":"hold-3"}}}'
-			: '{"Ok":{"Unnamed":{"held":"hold-3"}}}',
-	]);
+/**
+ * A node that takes each naming back, and names each start asked of
+ * it where it `starts` them.
+ */
+const naming = (starts = true) =>
+	node((asked) => {
+		if (!("AgainOwn" in asked)) return ['{"Ok":{"Unnamed":{"held":"hold-3"}}}'];
+		return [
+			starts
+				? '{"Ok":{"Named":{"held":"hold-3"}}}'
+				: '{"Err":"the asker runs in no hold"}',
+		];
+	});
+
+/** What its node was asked, in order. */
+const asks = (heard: Awaited<ReturnType<typeof naming>>): unknown[] =>
+	heard.connections.map((on) => Object.keys(on.said[0] ?? {})[0]);
 
 /**
  * One pi on `log` with both workflows loaded: what it sent to start a
- * turn, and each code its quit would exit with.
+ * turn, and each code its quit would exit with, where pi `quits`.
  */
-function load(log: Entry[] = []) {
+function load(log: Entry[] = [], quits = true) {
 	const armedBefore = new Set(process.listeners("exit"));
 	const hooks = new Map<string, Hook[]>();
 	const turns: string[] = [];
@@ -174,6 +184,7 @@ function load(log: Entry[] = []) {
 		// pi's quit ends the process: here it reads the code armed for
 		// that exit, by running what this pi added for it.
 		shutdown: async () => {
+			if (!quits) throw new Error("pi couldn't quit");
 			for (const hook of process.listeners("exit"))
 				if (!armedBefore.has(hook)) Reflect.apply(hook, process, [0]);
 			exits.push(process.exitCode);
@@ -186,15 +197,20 @@ function load(log: Entry[] = []) {
 		for (const hook of hooks.get(name) ?? []) await hook(event, ctx);
 	};
 	/** A command handed to the background, which nothing carries. */
-	const command = (): Job => {
-		const job = findJobHost(pi.events)?.start({
-			kind: "shell",
-			label: "make gate",
-		});
+	const command = (label = "make gate"): Job => {
+		const job = findJobHost(pi.events)?.start({ kind: "shell", label });
 		if (job === undefined) throw new Error("no job host answered");
 		return job;
 	};
-	return { log, turns, exits, fire, command };
+	/** The turn it started last runs: the session reads it, and settles. */
+	const read = async () => {
+		await fire("agent_start");
+		await fire("message_end", {
+			message: { role: "user", content: turns.at(-1) },
+		});
+		await fire("agent_settled");
+	};
+	return { log, turns, exits, fire, command, read };
 }
 
 /** The results `log` holds for its next start to say. */
@@ -206,10 +222,11 @@ const written = (log: readonly Entry[]): unknown[] =>
 /**
  * A session whose one command out ends once its node has laid another
  * harness, followed until it quits to start again or starts a turn.
+ * Its node `starts` it again and pi `quits`, unless said otherwise.
  */
-async function endsWithAnotherLaid() {
-	const asked = await naming();
-	const pi = load();
+async function endsWithAnotherLaid({ starts = true, quits = true } = {}) {
+	const asked = await naming(starts);
+	const pi = load([], quits);
 	await pi.fire("session_start", { reason: "startup" });
 	const job = pi.command();
 	layAnother();
@@ -235,10 +252,10 @@ describe("a session whose last command out ends with another harness laid", () =
 			expect(pi.exits, "the code that has its node start it again").toEqual([
 				PARKED_EXIT,
 			]);
-			expect(
-				pi.asked.connections.map((on) => Object.keys(on.said[0] ?? {})[0]),
-				"its node is asked to start it again",
-			).toEqual(["UnnameOwn", "AgainOwn"]);
+			expect(asks(pi.asked), "its node is asked to start it again").toEqual([
+				"UnnameOwn",
+				"AgainOwn",
+			]);
 			expect(written(pi.log)).toEqual([
 				{ jobId: "j1", label: "make gate", text: ENDED },
 			]);
@@ -264,9 +281,7 @@ describe("a session whose last command out ends with another harness laid", () =
 			expect(again.turns.every(isOutboxMessage), "as a result is said").toBe(
 				true,
 			);
-			await again.fire("message_end", {
-				message: { role: "user", content: again.turns[0] },
-			});
+			await again.read();
 			await again.fire("session_shutdown", { reason: "quit" });
 
 			const later = load(was.log);
@@ -274,4 +289,50 @@ describe("a session whose last command out ends with another harness laid", () =
 			expect(later.turns, "a later start says it no more").toEqual([]);
 		},
 	);
+
+	// Known wrong, pinned: only the last command's end is such a moment,
+	// so two that overlap for good never give one.
+	it(
+		"says an end at once while another command is out, and goes at the last",
+		SLOW,
+		async () => {
+			const asked = await naming();
+			const pi = load();
+			await pi.fire("session_start", { reason: "startup" });
+			const [gate, build] = [pi.command(), pi.command("a build")];
+			layAnother();
+
+			gate.finish({ summary: ENDED });
+
+			expect(pi.turns, "the first end starts its turn").toHaveLength(1);
+			expect(asks(asked), "its node is asked nothing").toEqual([]);
+			await pi.read();
+
+			build.finish({ summary: "`a build` exited 0 after an hour." });
+
+			await until("it to quit", () => pi.exits.length > 0);
+			await pi.fire("session_shutdown", { reason: "quit" });
+			expect(pi.turns, "the last end starts none").toHaveLength(1);
+			expect(written(pi.log)).toEqual([
+				expect.objectContaining({ jobId: "j2", label: "a build" }),
+			]);
+		},
+	);
+
+	// The outbox looks again a second on, which is when a result kept
+	// back for a start that didn't come is said.
+	it.each([
+		["its node won't start it again", { starts: false }],
+		["pi's quit doesn't hold", { quits: false }],
+	])("says the end itself, once, where %s", SLOW, async (_what, stays) => {
+		const pi = await endsWithAnotherLaid(stays);
+
+		await until("the end to be said", () => pi.turns.length > 0);
+		await pi.read();
+		await pi.fire("session_shutdown", { reason: "quit" });
+
+		expect(pi.turns.map(isOutboxMessage), "said here, once").toEqual([true]);
+		expect(asks(pi.asked), "its node was asked").toContain("AgainOwn");
+		expect(written(pi.log), "nothing is left for a start to say").toEqual([]);
+	});
 });

@@ -297,9 +297,22 @@ loads the install and the install is `main`.
     which: a room's pi runs in a pid space of its own that ends
     with it, so a call there can't be known to outlive its quit.
     So does every job where the job workflow on its bus is from
-    before it carried. Known wrong: a session that keeps a command
-    out, laid again as each ends, still keeps the code it runs; no
-    pi was started again with a wait out on a real machine; a wait
+    before it carried. A session that keeps a command out, laid
+    again as each ends, was busy at every look, since each end
+    started a turn at once: on 16 December 2026 such sessions ran
+    harnesses many lays old. So the job workflow asks, before it
+    says a result that would start a turn, whether the session
+    starts again ahead of it (`startsAhead`, in the same file), and
+    at the end of its last command out it does, by the same checks
+    and whatever its place in the spread: the result stays unsent,
+    the quit writes it in the log, and the start says it, once, so
+    its turn runs on the harness laid. An end that finds another
+    command out, its person at its window or its node unwilling is
+    said as before, a second later at most. Known wrong: a command
+    that never ends and two that overlap for good leave no such
+    moment, so a session with either still keeps the code it runs;
+    no pi was started again at a command's end on a real machine,
+    nor with a wait out; a wait
     still holds a park, and the park watch's own start again; and
     a record that can't be written at the quit leaves a wait
     stopped and unsaid, where a bash call's end would be said.

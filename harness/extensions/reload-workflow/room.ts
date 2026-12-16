@@ -37,6 +37,16 @@
  * same checks, whatever its place, saying whether it is leaving or
  * what keeps it.
  *
+ * A session that always has a command out is busy at every look: each
+ * command's end starts a turn, and the turn lays the next command. So
+ * the follower also answers the job workflow, which asks before it
+ * says a result that would start a turn (restart-carries.ts's
+ * `startsAhead`): by the same checks, whatever its place, it starts
+ * again ahead of that turn. The result stays unsent, the quit writes it
+ * in the log, and the start made again says it, so its turn runs on
+ * the harness laid. Known wrong: a command that never ends, and two
+ * that overlap for good, leave no such moment.
+ *
  * Long because the seat's one decision reads every hold and every miss
  * that would leave its start nothing to open, each before its node is
  * asked and again once it answers, and the two readings stay in step
@@ -107,6 +117,7 @@ import {
 } from "../../lib/internal/session/quit-asker.ts";
 import { sitsInRemoved } from "../../lib/internal/session/remade-folder.ts";
 import {
+	answerStartsAhead,
 	lostAtStart,
 	startsAgainOn,
 } from "../../lib/internal/session/restart-carries.ts";
@@ -144,6 +155,13 @@ const BEGINS_KEPT_MS = 5 * 60_000;
  * (Joel, 13 December 2026, of a session that went as he typed in it).
  */
 export const AT_ITS_WINDOW_MS = 10 * 60_000;
+
+/**
+ * How long after a start ahead of a result was tried and didn't go the
+ * next results are said unasked: a few of the job outbox's one-second
+ * looks, so the result that try kept back is said at the next.
+ */
+const AHEAD_AGAIN_MS = 3_000;
 
 /** Who asks pi to quit as the seat starts again. */
 const QUIT_BY = "reload-workflow, starting again on the harness its node laid";
@@ -358,11 +376,17 @@ export function followLaid(
 	// from the run's own events.
 	// `afterRun` reads it as the run under way would leave it: the run
 	// reads the messages that wait and answers the prompt it opened.
-	const held = (settled: boolean, afterRun = false): string | undefined =>
+	// `ahead` reads it ahead of the results its job workflow holds
+	// unsent, which the quit writes in the log: no loss, then.
+	const held = (
+		settled: boolean,
+		afterRun = false,
+		ahead = false,
+	): string | undefined =>
 		whatHolds({
 			agentIdle: afterRun || (!underWay() && (settled || ctx.isIdle())),
 			pendingMessages: !afterRun && ctx.hasPendingMessages(),
-			...lostAtStart(pi.events, session),
+			...lostAtStart(pi.events, session, ahead),
 			prompting: !afterRun && prompting(),
 			typed: ctx.ui.getEditorText().trim() !== "",
 		}) ??
@@ -371,13 +395,17 @@ export function followLaid(
 
 	// Asks its node to start it again and quits as parked, running
 	// `before` just ahead of the quit; answers why it stays, where it does.
+	// `ahead` of results kept unsent, they are no loss at any of its looks.
 	const startAgain = async (
 		laid: string,
 		settled: boolean,
 		before?: () => void,
 		own = true,
+		ahead = false,
 	): Promise<string | undefined> => {
 		asking = true;
+		// What starting again now would lose, or whose eyes it would take.
+		const keptBy = () => held(settled, false, ahead) ?? watched(own);
 		try {
 			const sessionFile = ctx.sessionManager.getSessionFile();
 			const unwritten = logWritten(sessionFile ?? "");
@@ -416,7 +444,7 @@ export function followLaid(
 				const back = await takeBack(socket);
 				if (!back.ok) return refused(back.why);
 				clear = true;
-				const holds = held(settled) ?? watched(own);
+				const holds = keptBy();
 				if (holds !== undefined) return holds;
 			}
 			// The conversation is named by its id and the start keeps only its
@@ -445,7 +473,7 @@ export function followLaid(
 				clear = false;
 				// What began while the node was asked goes on: the naming is
 				// taken back, and the next look or the run's end asks again.
-				const holds = held(settled) ?? watched(own);
+				const holds = keptBy();
 				if (holds !== undefined) {
 					clear = (await takeBack(socket)).ok;
 					return holds;
@@ -583,10 +611,12 @@ export function followLaid(
 	// keeps the seat from starting again on it now, where something does.
 	// `asked` is a question of where it would stand as the run under
 	// way ends: it writes nothing, tells nothing and moves no clock.
+	// `ahead` is read as `held` reads it.
 	const judge = (
 		settled: boolean,
 		asked = false,
 		own = !asked,
+		ahead = false,
 	): { laid?: string; why?: string } => {
 		const laid = laidElsewhere(running().root, link);
 		if (laid === undefined) {
@@ -669,7 +699,7 @@ export function followLaid(
 				}
 				return { laid, why };
 			}
-			const holds = held(settled, asked) ?? watched(own);
+			const holds = held(settled, asked, ahead) ?? watched(own);
 			// A run under way is left unsaid: its own end asks again, and
 			// every look of a working seat would otherwise write of it.
 			if (holds !== undefined) {
@@ -726,13 +756,38 @@ export function followLaid(
 			: { leaving: false, why: stayed };
 	};
 
+	// The job workflow's ask, as a result is free to go and would start
+	// a turn: whether the session starts again ahead of it. Asked as each
+	// command out ends, so the last to end finds nothing out that a quit
+	// would lose, and the session goes now, as at a run's end. The
+	// result is kept back while its node is asked and once it is on its
+	// way out. A try that didn't go lets the results of the next looks
+	// be said, or one would wait on a try made over and over.
+	let aheadStayedAt: number | undefined;
+	const aheadOfResult = (): boolean => {
+		if (asking || done) return true;
+		const since = now() - (aheadStayedAt ?? Number.NaN);
+		if (since >= 0 && since < AHEAD_AGAIN_MS) return false;
+		const { laid, why } = judge(false, false, true, true);
+		if (laid === undefined || why !== undefined) return false;
+		void startAgain(laid, false, undefined, true, true).then((stayed) => {
+			aheadStayedAt = stayed === undefined ? undefined : now();
+		});
+		return true;
+	};
+
 	const look = setInterval(() => consider(), lookMs);
 	look.unref?.();
 	const stop = () => clearInterval(look);
+	const unanswer = answerStartsAhead(
+		pi.events,
+		(asked) => asked === session && aheadOfResult(),
+	);
 	// Stopped from outside, it answers no ask either. Only what this
 	// follower left is withdrawn: off a room another's lies in the cell.
 	sessionCell<Unwatch>(ROOM_CELL, ctx).set(() => {
 		stop();
+		unanswer();
 		withdrawStartAgain(ctx);
 	});
 	offerStartAgain({ now: startNow }, ctx);
