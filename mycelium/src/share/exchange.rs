@@ -47,6 +47,7 @@ use crate::node::document::{
 use crate::record::Intent;
 use crate::wire::Draft;
 
+mod above_kept;
 mod asked_given;
 mod begun_listed;
 mod carry_named;
@@ -63,6 +64,7 @@ mod session_shared;
 mod spent;
 mod taken_up;
 
+use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
 pub use begun_listed::BegunListed;
 use carry_named::names_read;
@@ -1196,183 +1198,6 @@ impl Places {
         self.keep_above(worker, id)?;
         self.give_held(worker, id)?;
         fs::write(self.given_to(worker).join(id), WRITES)
-    }
-
-    /// Keeps which quests stand above quest `id` as worker `worker`
-    /// is newly given it to write or as a session, for one that holds
-    /// this machine's gifts: the README alone of each is served that
-    /// worker while the gift stands ([`Self::above_given`]). They
-    /// are this machine's own word and never the worker's: a worker
-    /// that writes a quest writes its README, so a walk upward from
-    /// the README once the gift stood would let it name any quest
-    /// as the one above. So where another worker writes the quest
-    /// now, as the worker a session is moved from does, what was kept as
-    /// one of them was given it is kept for this one
-    /// ([`Self::kept_for`]), and nothing where none kept any; where
-    /// none does, the READMEs here are
-    /// walked as far as they are this machine's to say
-    /// ([`Self::above_ours`]), but of no quest a worker began
-    /// ([`Self::begun_read`]), whose README was a worker's from the
-    /// first, nor of one where that can't be read. A README a
-    /// worker wrote under a gift taken back since is walked as it
-    /// stands. The nearest [`ABOVE_KEPT`] are kept; with none,
-    /// nothing kept before is left.
-    fn keep_above(&self, worker: &str, id: &str) -> io::Result<()> {
-        // The gift itself refuses such a name, so no folder is named by it.
-        if !(may_be_machine(worker) && is_quest(id)) {
-            return Ok(());
-        }
-        let pair = self.carry_from(worker, id);
-        let writers = self.writers_of(id, worker);
-        let above = if !writers.is_empty() {
-            self.kept_for(&writers, id)
-        } else if self.begun_read(id).unwrap_or(true) {
-            // One whose marks can't be looked at keeps nothing either.
-            Vec::new()
-        } else {
-            self.above_ours(id)
-        };
-        if above.is_empty() {
-            return match fs::remove_file(pair.join(ABOVE)) {
-                Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-                _ => Ok(()),
-            };
-        }
-        let kept: Vec<&str> = above.iter().take(ABOVE_KEPT).map(String::as_str).collect();
-        fs::create_dir_all(&pair)?;
-        fs::write(pair.join(ABOVE), kept.join("\n") + "\n")
-    }
-
-    /// The quests above quest `id` by this machine's own word: its
-    /// READMEs are walked up their `parent` ([`Self::above`]) as far
-    /// as the first quest that a worker is given to write or as a
-    /// session, or began, whose README is that worker's to write. That
-    /// quest is kept, being named by a README that is none, and past
-    /// it only what was kept above it as its writer was given it
-    /// ([`Self::above_given`]): nothing where nothing was, where a
-    /// worker began it, or where who began it can't be read.
-    fn above_ours(&self, id: &str) -> Vec<String> {
-        let mut ours = Vec::new();
-        for above in self.above(id) {
-            let writers = self.writers_of(&above, "");
-            let theirs = !writers.is_empty() || self.begun_read(&above).unwrap_or(true);
-            let past = self.kept_for(&writers, &above);
-            ours.push(above);
-            if theirs {
-                ours.extend(past);
-                break;
-            }
-        }
-        ours
-    }
-
-    /// What was kept above quest `id` as one of `writers`, workers
-    /// given it to write or as a session, was given it
-    /// ([`Self::above_given`]): the first of them, in the order
-    /// given, that kept any, each being this machine's own word, so
-    /// one whose gift kept nothing, as a mark from before this rule
-    /// did, hides no other's.
-    fn kept_for(&self, writers: &[String], id: &str) -> Vec<String> {
-        let kept = writers.iter().map(|writer| self.above_given(writer, id));
-        kept.into_iter()
-            .find(|kept| !kept.is_empty())
-            .unwrap_or_default()
-    }
-
-    /// The workers but `but` given quest `id` to write or as a session,
-    /// in the order of their names: those whose marks can be read,
-    /// under names a machine may have.
-    fn writers_of(&self, id: &str, but: &str) -> Vec<String> {
-        let holds = |name: &String| {
-            name != but
-                && may_be_machine(name)
-                && (self.given_to_write(name, id) || self.given_a_session(name, id))
-        };
-        self.given_machines().into_iter().filter(holds).collect()
-    }
-
-    /// Whether a gift that stands, to any worker, of a quest shared
-    /// here still, keeps quest `id` as one above the quest given
-    /// ([`Self::above_kept_for`]): such a quest stays shared for
-    /// that worker though no README names it above any longer.
-    /// Where what was kept can't be listed it is taken to keep the
-    /// quest, so a fault of the disk ends no quest's sharing.
-    fn kept_above(&self, id: &str) -> bool {
-        let workers = match fs::read_dir(self.state.join("siblings")) {
-            Ok(workers) => workers,
-            Err(error) => return error.kind() != io::ErrorKind::NotFound,
-        };
-        let names = workers.filter_map(|worker| worker.ok()?.file_name().into_string().ok());
-        names.into_iter().any(|worker| {
-            let Ok(kept) = self.above_kept_for(&worker) else {
-                return true;
-            };
-            kept.iter().any(|above| above == id)
-        })
-    }
-
-    /// Every quest kept above one that worker `worker` is given to
-    /// write or as a session ([`Self::above_given`]), while the quest
-    /// given is shared here still: one a person stopped sharing
-    /// serves nothing above it, whatever mark stands. They are
-    /// found from the folders of what stands between this machine
-    /// and the worker ([`Self::carry_from`]), a few, and never by
-    /// asking of each of its marks: a worker given many quests only to
-    /// read would cost each look of its link a read of every one.
-    ///
-    /// # Errors
-    ///
-    /// When those folders are there and can't be listed.
-    fn above_kept_for(&self, worker: &str) -> io::Result<BTreeSet<String>> {
-        let mut above = BTreeSet::new();
-        if !may_be_machine(worker) {
-            return Ok(above);
-        }
-        let pairs = match fs::read_dir(self.state.join("siblings").join(worker)) {
-            Ok(pairs) => pairs,
-            // A file where a worker's folder would be holds nothing.
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
-                ) =>
-            {
-                return Ok(above);
-            }
-            Err(error) => return Err(error),
-        };
-        let ledgers = self.ledgers();
-        for pair in pairs {
-            let Ok(id) = pair?.file_name().into_string() else {
-                continue;
-            };
-            let kept = self.above_given(worker, &id);
-            if !kept.is_empty() && ledgers.shares(&id) {
-                above.extend(kept);
-            }
-        }
-        Ok(above)
-    }
-
-    /// The quests above quest `id` whose README alone worker
-    /// `worker` is served, nearest first: those kept as it was given
-    /// the quest to write or as a session ([`Self::keep_above`]), while
-    /// that gift stands, each a quest's id, and none where the gift
-    /// stands no longer or nothing was kept.
-    #[must_use]
-    pub fn above_given(&self, worker: &str, id: &str) -> Vec<String> {
-        if !(may_be_machine(worker) && is_quest(id)) {
-            return Vec::new();
-        }
-        let kept = fs::read_to_string(self.carry_from(worker, id).join(ABOVE));
-        let kept = kept.unwrap_or_default();
-        // The mark is read only where something was kept.
-        let stands = || self.given_to_write(worker, id) || self.given_a_session(worker, id);
-        if kept.is_empty() || !stands() {
-            return Vec::new();
-        }
-        let above = kept.lines().filter(|above| is_quest(above));
-        above.take(ABOVE_KEPT).map(str::to_owned).collect()
     }
 
     /// Whether quest `id` was given to worker `worker` to write, whole
@@ -2668,15 +2493,7 @@ impl Places {
         }
         let above = above.unwrap_or_else(|| self.above(quest));
         // A parent shared only for the quests under it stops once none is.
-        for parent in &above {
-            let new = !ledgers.shares(parent);
-            let mut held = ledgers.hold(parent)?;
-            held.ledger.above |= new;
-            if new {
-                ledgers.start_from_stopped(parent, &mut held.ledger, self.has_readme(parent));
-            }
-            held.keep()?;
-        }
+        self.share_above(&above)?;
         let folders = ledgers.hold(quest)?.ledger.scratch;
         let some = !folders.is_empty();
         let with = if folders.is_empty() {
@@ -3159,17 +2976,6 @@ const ASKED: &[u8] = b"seat for a carry\n";
 /// ([`Places::give_to_write_for_a_carry`]): what that one carry
 /// goes by, until it or a person says the gift stands.
 const CARRYS_GIFT: &str = "carrys-gift";
-
-/// The name, beside what else stands between this machine and a
-/// worker of a quest ([`Places::carry_from`]), of what keeps the
-/// quests above that quest as this machine named them when it gave
-/// the worker the quest to write or as a session
-/// ([`Places::keep_above`]), nearest first, one id a line.
-const ABOVE: &str = "above";
-
-/// How many quests above one are kept so at most, the nearest: a
-/// worker is served the README of no more.
-const ABOVE_KEPT: usize = 16;
 
 /// The second line of a carry's mark under `asking` where its ask
 /// marked the machine carried to as beginning the quest too
@@ -5203,8 +5009,8 @@ impl Exchange {
     }
 
     /// Whether quest `id` stands above one the other end, a worker,
-    /// is given to write or as a session, by this machine's own word
-    /// kept as that gift was made ([`Places::above_given`]), as the
+    /// is given to write or as a session, by what this machine's
+    /// READMEs last named ([`Places::above_given`]), as the
     /// link's last look found it ([`Self::finds_above`]): it is said
     /// and served to the worker as a quest given it only to read
     /// is, its README alone ([`Self::above_alone`]), so a session
@@ -12912,6 +12718,9 @@ impl Exchange {
             self.readme_ended.remove(id);
         }
         let taken = self.take_whole(id, key, theirs, body, mode);
+        if taken.is_ok() {
+            self.readme_taken(id, key);
+        }
         // One asked for that can't be taken is still waited on, and asked
         // again as the other end next says it holds it, as an unanswered
         // ask is. One never asked for isn't waited on. One whose copy
@@ -15733,6 +15542,9 @@ struct Untaken {
     /// Each way the worker spoke of an id shaped as no quest's that it
     /// said: once a link for each, whatever the ids.
     unshaped: BTreeSet<Spoke>,
+    /// Each quest it said the worker named others above, in a README
+    /// it wrote ([`Exchange::readme_taken`]): once a link for each.
+    named_above: BTreeSet<String>,
     /// The READMEs of the worker's not taken for the mark that keeps a
     /// quest's documents home, each put beside this end's.
     mark: MarkKept,
