@@ -110,7 +110,7 @@ mod tests {
     }
 
     #[test]
-    fn the_core_vocabulary_names_every_word_the_summary_says() {
+    fn the_core_vocabulary_names_every_word_quests_says() {
         let words = Words::from_vocabulary(include_str!("../../quickshell/launcher/words.json"))
             .expect("core's vocabulary reads");
         let moved = [
@@ -124,7 +124,9 @@ mod tests {
             "moved-taken-more",
             "moved-next",
         ];
-        for key in ["empty", "open", "driving"].into_iter().chain(moved) {
+        let unworked = ["unworked-written", "unworked-taken"];
+        let summary = ["empty", "open", "driving"];
+        for key in summary.into_iter().chain(unworked).chain(moved) {
             assert_ne!(
                 words.fill(key, &[]),
                 "",

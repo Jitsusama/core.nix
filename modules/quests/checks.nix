@@ -18,9 +18,11 @@ onLinux {
   # row in Quests' order, open before ended by priority and rank, then
   # the newest, then A to Z with numbers as numbers; a row says its kind,
   # its priority or the day it ended, and the session holding it, running
-  # before parked; a quest in both lists is the open one; the summary says
-  # how many are open and driving; and a change tells a watch only the
-  # rows that read differently.
+  # before parked; one open that no session works on comes last of those
+  # open, says so with the day it last moved in place of its priority, and
+  # counts as driving nothing; a quest in both lists is the open one; the
+  # summary says how many are open and driving; and a change tells a
+  # watch only the rows that read differently.
   quests-makes-the-launchers-rows = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the quests daemon, its tests included.
   quests-passes-clippy = passesClippy "quests-passes-clippy" (pkgs.callPackage ./package.nix { });
