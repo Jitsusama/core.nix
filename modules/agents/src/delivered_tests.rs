@@ -457,11 +457,10 @@ fn a_file_is_read_again_only_once_its_moment_or_its_length_has_changed() {
     );
 }
 
-/// What `kept` journalled, each line from where it says why.
-fn journalled(kept: &Kept) -> Vec<String> {
-    let lines = kept.journalled.lock().expect("the lines");
+/// What the case's thread journalled, each line from where it says why.
+fn journalled() -> Vec<String> {
     let why = |line: &String| line.split("isn't read: ").nth(1).map(str::to_owned);
-    lines.iter().filter_map(why).collect()
+    JOURNALLED.with_borrow(|lines| lines.iter().filter_map(why).collect())
 }
 
 #[test]
@@ -484,7 +483,7 @@ fn a_file_seen_and_not_read_is_journalled_with_why_once_a_write() {
     let opened = taken(&today).map_err(|why| why.kind());
     let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
     assert_eq!(
-        (read, journalled(&kept), opened),
+        (read, journalled(), opened),
         (
             vec!["\u{2026}".to_owned(); 6],
             vec![
@@ -518,7 +517,7 @@ fn a_file_that_couldnt_be_read_is_asked_for_again_and_journalled_once() {
     // The mode alone changed: its written time and its length stand.
     allowed(0o644);
     read.push(said_of(&kept));
-    let told = journalled(&kept).len();
+    let told = journalled().len();
     let _ = fs::remove_dir_all(folder.parent().expect("the harness's folder"));
     assert!(
         !shut || (read == ["\u{2026}", "\u{2026}", "2 live"] && told == 1),

@@ -98,9 +98,13 @@ pub struct Kept {
     /// A file laid by a case in place of the folder's.
     #[cfg(test)]
     laid: Option<Arc<Value>>,
-    /// What was journalled, for a case to read.
-    #[cfg(test)]
-    journalled: Mutex<Vec<String>>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What this thread journalled, for a case to read.
+    static JOURNALLED: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 impl Kept {
@@ -176,7 +180,7 @@ impl Kept {
             Err(failed) => (None, Some(format!("it couldn't be read ({failed})")), true),
         };
         if let Some(why) = why.filter(|_| before.is_none()) {
-            self.journal(path, &why);
+            journal(path, &why);
         }
         let mut held = self.held();
         held.retain(|held| held.path != path);
@@ -191,20 +195,6 @@ impl Kept {
             held.remove(0);
         }
         file
-    }
-
-    /// Journals that the file at `path` was seen and not read, and why.
-    fn journal(&self, path: &Path, why: &str) {
-        let line = format!(
-            "agents: the daily measure's file {} isn't read: {why}",
-            path.display()
-        );
-        #[cfg(test)]
-        self.journalled
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(line.clone());
-        eprintln!("{line}");
     }
 
     /// The files last read, whatever became of a thread that held them.
@@ -234,6 +224,17 @@ fn taken(path: &Path) -> std::io::Result<Result<Arc<Value>, &'static str>> {
         return Ok(Err("it isn't JSON"));
     };
     Ok(versioned(file))
+}
+
+/// Journals that the file at `path` was seen and not read, and why.
+fn journal(path: &Path, why: &str) {
+    let line = format!(
+        "agents: the daily measure's file {} isn't read: {why}",
+        path.display()
+    );
+    #[cfg(test)]
+    JOURNALLED.with_borrow_mut(|lines| lines.push(line.clone()));
+    eprintln!("{line}");
 }
 
 /// `file` where it is of the version this reads, and why not where it
