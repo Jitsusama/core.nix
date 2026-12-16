@@ -8225,6 +8225,34 @@ def into_needs(shell: Shell) -> None:
     in_menu(shell, NEEDS)
 
 
+def test_needs_you_opens_by_its_name_through_for_you_and_minus_climbs_out(shell: Shell) -> None:
+    """Asked for by its name, Needs You opens inside For You holding what needs him.
+
+    Super+N asks for it so on a thing that opens where it came from, since what needs him
+    stands inside For You's first menu (launcher/LetterPile.qml). Now leads the name
+    through For You (Now.qml's leadsTo), which a walk only passes, so the menu is listed for
+    the walk rather than as For You is stepped into; and - climbs back onto For You's menus.
+    What the pile asks of the launcher is tests/now-moment.qml's; this is the path through it.
+    """
+    wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
+    lay("NAMED", "Named Quest", {"state": "listening", "busy": False, "wants": wants})
+    try:
+        shell.as_account(shell.ipc("collection", "needsYou"))
+        shell.launcher_ready()
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["now", "For You", NEEDS] and "Agents" in shown["rows"]
+        )
+        shell.normal()
+        shell.send_chars("-")
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["now", "For You"] and NEEDS in shown["rows"]
+        )
+    finally:
+        (PRESENCE / "named.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-named")
+
+
 def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(shell: Shell) -> None:
     """D on Agents in For You takes the row out, what it holds off the count, until a new ask.
 
