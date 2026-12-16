@@ -23,6 +23,14 @@ pub fn pool(path: &Path) -> io::Result<u64> {
     crate::linux::pool(path)
 }
 
+/// The pool the open folder `held` is on, as `pool` gives one for a
+/// path: asked of the handle, so a name aimed elsewhere since says
+/// nothing of where it reads.
+#[cfg(target_os = "linux")]
+pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
+    crate::linux::pool_held(held)
+}
+
 /// The sysfs directory of the Btrfs filesystem `path` is on, or none
 /// where it's on another kind or there's no sysfs to read, as in a build
 /// sandbox.

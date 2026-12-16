@@ -165,6 +165,7 @@ const STANDINGS: &[(&str, &str)] = &[
     ("paused", "paused"),
     ("needs_you", "needs you"),
     ("out_of_reach", "out of reach"),
+    ("lately_out_of_reach", "lately out of reach"),
     ("stuck", "stuck"),
 ];
 
