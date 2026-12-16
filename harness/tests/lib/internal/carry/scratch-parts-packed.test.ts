@@ -14,6 +14,7 @@ import {
 	readdirSync,
 	readFileSync,
 	symlinkSync,
+	truncateSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -273,6 +274,32 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 			partsNot: expect.stringMatching(/past 70 hundredths$/),
 		});
 		expect(went?.placed).toEqual([ARCHIVE]);
+	});
+
+	it("leaves a saved output too large to have been scrubbed, named and needed, and takes one that was", async () => {
+		const at = large();
+		const pis = "tmp/pi-bash-4e5f6a7b.log";
+		const durables =
+			"tmp/tmp-Ab12Cd/pi-output-01234567-89ab-cdef-0123-456789abcdef.log";
+		wrote(at.scratch, "tmp/pi-bash-0a1b2c3d.log", "scrubbed\n");
+		for (const unscrubbed of [pis, durables]) {
+			wrote(at.scratch, unscrubbed, "");
+			// A byte past what a saved output is read whole at, none on disk.
+			truncateSync(join(at.scratch, unscrubbed), 64 * 1024 * 1024 + 1);
+		}
+
+		const went = await packed(at, {}, true, { tmpGoes: true });
+
+		const why = "a saved output too large to be scrubbed";
+		expect(went?.said).toMatchObject({
+			files: 4,
+			bytes: 6014,
+			stayed: [
+				{ path: pis, why, needed: true },
+				{ path: durables, why, needed: true },
+			],
+			stayedNeeded: 2,
+		});
 	});
 
 	it("writes no more parts than a done file names, and says so", async () => {
