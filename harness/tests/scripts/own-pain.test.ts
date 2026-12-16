@@ -1,7 +1,8 @@
 /**
  * `scripts/own-pain.ts` says one UTC day of a machine's own pains, as
  * lines a person reads or one line of JSON a program does, and keeps
- * the pain a program with no session in it says of itself.
+ * the pain a program with no session in it says of itself, and a
+ * told session's word that a pain was its own doing.
  */
 
 import { execFileSync } from "node:child_process";
@@ -10,7 +11,12 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { countPain, markKept, painPut } from "../../lib/internal/pain/sore.ts";
+import {
+	countPain,
+	markKept,
+	painOwn,
+	painPut,
+} from "../../lib/internal/pain/sore.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { strainsKept } from "../../lib/mesh/strain.ts";
 import { describeDay, main, painsSection } from "../../scripts/own-pain.ts";
@@ -56,6 +62,23 @@ async function soreAndPut() {
 	});
 }
 
+/** The seeded pain gone sore at noon, its one session told. */
+async function soreAndTold() {
+	for (const hoursAgo of [4, 3, 2, 1]) {
+		await keepPain(painsFolder(), pain(hoursAgo));
+	}
+	await countPain(painsFolder(), pain(0), true);
+}
+
+/** The seeded pain gone sore at noon, and said its session's own doing. */
+async function soreAndOwn() {
+	await soreAndTold();
+	await painOwn(painsFolder(), BODY_SIGN, {
+		at: "2026-12-16T12:02:00.000Z",
+		why: "A clock of my own",
+	});
+}
+
 describe("own-pain", () => {
 	it("says today's count, what went sore and what became of it", async () => {
 		await soreAndPut();
@@ -81,6 +104,15 @@ describe("own-pain", () => {
 		expect((await said()).lines.slice(1, 3)).toEqual([
 			"1 went sore; 0 put to the network by a session; 1 not put.",
 			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  not put, 1 session told  ${BODY_SIGN}`,
+		]);
+	});
+
+	it("says a pain its told session called its own doing as that", async () => {
+		await soreAndOwn();
+
+		expect((await said()).lines.slice(1, 3)).toEqual([
+			"1 went sore; 0 put to the network by a session; 1 said its own doing by the session told; 0 not put.",
+			`  sore 12:00Z  review_offer  «⊘ This pull request body is»  its own doing, said 12:02Z by the session told: «A clock of my own»  ${BODY_SIGN}`,
 		]);
 	});
 
@@ -127,10 +159,10 @@ describe("own-pain", () => {
 			"",
 			"Of 1 pain that went sore, 1 was put to the network by a session, with nobody watching; the aim is each of them, in minutes.",
 			"",
-			"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put |",
-			"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
-			"| 2026-12-16 | 5 | 2 | 0 | 1 | 1 | 1 | 0 | 243 |",
+			"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put | Its own doing |",
+			"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none | 0 |",
+			"| 2026-12-16 | 5 | 2 | 0 | 1 | 1 | 1 | 0 | 243 | 0 |",
 			"",
 		]);
 	});
@@ -141,7 +173,7 @@ describe("own-pain", () => {
 		const section = await painsSection(Date.parse("2026-12-16T23:00:00Z"), 1);
 
 		expect(section).toContain(
-			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+			"| 2026-12-15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none | 0 |",
 		);
 		expect(section).not.toContain("| 2026-12-16 |");
 	});
@@ -158,7 +190,20 @@ describe("own-pain", () => {
 			"Of 1 pain that went sore, 0 were put to the network by a session, with nobody watching",
 		);
 		expect(section).toContain(
-			"| 2026-12-16 | 5 | 1 | 0 | 1 | 1 | 0 | 1 | none |",
+			"| 2026-12-16 | 5 | 1 | 0 | 1 | 1 | 0 | 1 | none | 0 |",
+		);
+	});
+
+	it("says a pain its told session called its own apart from one not put", async () => {
+		await soreAndOwn();
+
+		const section = await painsSection(Date.parse("2026-12-17T10:40:00Z"), 1);
+
+		expect(section).toContain(
+			"Of 1 pain that went sore, 0 were put to the network by a session, with nobody watching, and 1 the session told said was its own doing; the aim is each of them, in minutes.",
+		);
+		expect(section).toContain(
+			"| 2026-12-16 | 5 | 1 | 0 | 1 | 1 | 0 | 0 | none | 1 |",
 		);
 	});
 
@@ -169,7 +214,7 @@ describe("own-pain", () => {
 			"Nothing was kept as refused or failed in these days: no session or program here met a pain, or none ran a harness that reads them.",
 		);
 		expect(section).toContain(
-			"| 2026-12-16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none |",
+			"| 2026-12-16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | none | 0 |",
 		);
 	});
 
@@ -274,6 +319,68 @@ describe("own-pain run by node", () => {
 		},
 		A_NODE_MS,
 	);
+});
+
+describe("own-pain mine", () => {
+	const mine = () =>
+		said("mine", BODY_SIGN, "A clock of my own", "cut 5 calls short");
+
+	it("keeps a told session's word that the pain was its own doing", async () => {
+		await soreAndTold();
+
+		expect(await mine()).toEqual({
+			code: 0,
+			lines: [
+				`${BODY_SIGN} kept as the told session's own doing: nothing more is said of it while its mark lasts.`,
+			],
+		});
+		// Six words, made alike as a pain's own are.
+		expect((await markKept(painsFolder(), BODY_SIGN))?.own).toEqual({
+			at: "2026-12-16T12:00:00.000Z",
+			session: "session-a",
+			why: "A clock of my own cut",
+		});
+		expect(await strainsKept(stateDir("mesh-workflow"), NOON)).toEqual([
+			{
+				at: "2026-12-16T12:00:00Z",
+				strain: `strain/refused/${BODY_SIGN}`,
+				moved: "unneeded",
+				why: "the session told of it said it was its own doing",
+			},
+		]);
+	});
+
+	it("says why it kept nothing, and still exits 0", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		expect(await mine()).toEqual({ code: 0, lines: [] });
+
+		expect(error).toHaveBeenCalledWith(
+			`own-pain: ${BODY_SIGN} not kept as a session's own doing: no pain of that signature is marked sore here.`,
+		);
+		expect(await strainsKept(stateDir("mesh-workflow"), NOON)).toEqual([]);
+	});
+
+	it("refuses a word said wrongly, keeping nothing", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		await soreAndTold();
+
+		for (const wrongly of [
+			["mine"],
+			["mine", BODY_SIGN],
+			["mine", "pain-nothex", "A clock of my own"],
+			["mine", BODY_SIGN, "» `"],
+		]) {
+			expect(await said(...wrongly), wrongly.join(" ")).toEqual({
+				code: 2,
+				lines: [],
+			});
+		}
+		expect(error).toHaveBeenCalledWith(
+			"own-pain: say a pain you were told of was your own doing as `mine pain-0123456789 WHY…`, the signature as you were told it and why in a few words.",
+		);
+		expect((await markKept(painsFolder(), BODY_SIGN))?.own).toBeUndefined();
+	});
 });
 
 describe("own-pain met", () => {

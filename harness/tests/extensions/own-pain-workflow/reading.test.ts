@@ -2,6 +2,8 @@
  * A session reads its own finished calls for pains: each is a line in
  * the machine's file, the session whose call makes a pain sore is told
  * once, and what it then sends says the pain was put to the network.
+ * It is told too how to say the pain was its own doing, by the count's
+ * own command, where no cell has a cause to mend.
  * The seeded case is a pull request's description refused for its
  * shape, which one cloud machine's sessions met 93 times in ten days
  * of December 2026 with nobody told.
@@ -12,12 +14,17 @@
  */
 
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ownPainWorkflow from "../../../extensions/own-pain-workflow/index.ts";
 import { registerOwnPain } from "../../../extensions/own-pain-workflow/reading.ts";
 import { SORE_MESSAGE } from "../../../extensions/own-pain-workflow/telling.ts";
 import { painsFolder } from "../../../lib/internal/pain/kept.ts";
-import { countProgramPain, markKept } from "../../../lib/internal/pain/sore.ts";
+import {
+	countProgramPain,
+	markKept,
+	painOwn,
+} from "../../../lib/internal/pain/sore.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { strainsKept } from "../../../lib/mesh/strain.ts";
 import {
@@ -29,6 +36,11 @@ import {
 } from "../../lib/internal/pain/support/seeded.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { scratchFolder } from "../../support/firings-scratch.ts";
+
+/** The count's own command, as a session is told to run it. */
+const COUNT = fileURLToPath(
+	new URL("../../../scripts/own-pain.ts", import.meta.url),
+);
 
 /** The answer the seeded refusal gives. */
 const BODY_REFUSED =
@@ -161,6 +173,8 @@ describe("the seeded case", () => {
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
 				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
+				"",
+				`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with bash: \`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${COUNT} mine ${BODY_SIGN} WHY\`, WHY being why in a few words. Nothing more is then said of this pain here for a week.`,
 			].join("\n"),
 		);
 	});
@@ -289,6 +303,23 @@ describe("what a told session does next", () => {
 		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
 			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
 		]);
+	});
+
+	it("gives nothing back once it said the pain was its own doing", async () => {
+		const told = await eTold();
+		await painOwn(painsFolder(), BODY_SIGN, {
+			at: "2026-12-16T12:02:00.000Z",
+			why: "A clock of my own",
+		});
+
+		await told.says("agent_end", { type: "agent_end" });
+
+		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
+			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
+		]);
+		const next = session("f");
+		await next.refused();
+		expect(next.told(), "what the next session to meet it is told").toEqual([]);
 	});
 
 	it("takes a send that went to nobody as no put, and reads it as a pain", async () => {
