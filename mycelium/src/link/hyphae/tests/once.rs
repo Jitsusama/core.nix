@@ -400,6 +400,102 @@ fn a_quest_a_worker_begins_inside_a_round_anchors_nothing_to_a_link_that_judges_
     );
 }
 
+// K205V7's read of home's node at rest on 16 December 2026, with 35
+// links: the workers' folders of the quests they began were listed
+// 6,679 times a minute, once for each quest a round's judging asked
+// of, and each worker's folder was asked for that quest's mark.
+#[test]
+fn a_round_lists_the_marks_of_quests_workers_began_once_whatever_it_judges() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let apart = places.begun_beside("osprey", STRANGER);
+    apart.expect("a worker's mark of a quest apart");
+    counted::marks();
+    let reached = look(
+        &places,
+        &[
+            ("osprey", DEEPER),
+            ("tern", DEEPER),
+            ("tern", UNDER),
+            ("wren", UNDER),
+        ],
+    );
+    assert_eq!(
+        reached,
+        [false, true, true, false],
+        "each reaches as it would with the marks asked for quest by quest"
+    );
+    let begun = |mark: &String| mark.starts_with("begun ");
+    let begun: Vec<String> = counted::marks().into_iter().filter(begun).collect();
+    assert_eq!(
+        begun,
+        ["begun listed"],
+        "the workers' marks are listed once for all four the round judged"
+    );
+}
+
+// What one link's judging read of the workers' marks, each other
+// link of its node judges by in the same round: a quest no worker's
+// marks named as the round listed them is asked of the disk no more,
+// and a mark written since is read by the round that follows.
+#[test]
+fn links_of_one_round_judge_by_the_marks_of_quests_begun_as_the_round_listed_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let apart = places.begun_beside("osprey", STRANGER);
+    apart.expect("a worker's mark of a quest apart");
+    let began = std::time::Instant::now();
+    assert_eq!(
+        round_look(&places, "kestrel", &[("tern", UNDER)]),
+        [true],
+        "tern reaches the quest under the one it was given"
+    );
+    let since = places.begun_beside("osprey", DEEPER);
+    since.expect("a worker's mark of the quest under that, written since");
+    // Asked since before the round began, the second judges in it
+    // however long this machine took between the two.
+    assert_eq!(
+        waited_look(&places, "osprey", began, &[("tern", DEEPER)]),
+        [true],
+        "a link judging in the same round judges by the marks the round listed"
+    );
+    round_spent(&places);
+    assert_eq!(
+        round_look(&places, "kestrel", &[("tern", DEEPER)]),
+        [false],
+        "the round after reads the mark: a quest a worker began is no gift's to reach"
+    );
+}
+
+// The same order held against what a round keeps of each quest it
+// asked of: a quest asked of before a worker began it was read as
+// begun by none, and the round kept that answer past the mark.
+#[test]
+fn a_quest_begun_after_a_round_asked_of_it_anchors_nothing_to_a_link_that_judges_after() {
+    use crate::share::exchange::Begun;
+    const BEGUN: &str = "QEST-20261116-BEGUN1";
+    const NAMES: &str = "QEST-20261116-NAMES1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let began = std::time::Instant::now();
+    assert_eq!(
+        round_look(&places, "kestrel", &[("tern", BEGUN)]),
+        [false],
+        "a round's first judging asks of a quest nobody began yet"
+    );
+    assert!(
+        matches!(places.begin_for("gull", BEGUN), Ok(Begun::Taken)),
+        "gull begins the quest inside the round: its mark, then its gift"
+    );
+    quest(&places, BEGUN, None);
+    quest(&places, NAMES, Some(BEGUN));
+    assert_eq!(
+        waited_look(&places, "osprey", began, &[("gull", NAMES)]),
+        [false],
+        "the quest gull began since anchors nothing that names it, in the same round"
+    );
+}
+
 /// The reads noted since last asked, in order, so two lists of them
 /// can be held against each other.
 fn noted() -> Vec<String> {
