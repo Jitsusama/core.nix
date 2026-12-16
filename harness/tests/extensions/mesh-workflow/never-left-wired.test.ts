@@ -38,6 +38,7 @@ import {
 	turnedAway,
 } from "../../../lib/internal/session/turned-away.ts";
 import { treeRecordDir } from "../../../lib/internal/work-records.ts";
+import { announceJobHost } from "../../../lib/jobs/host.ts";
 import { answerLeaveEnds, type LeftEnd } from "../../../lib/jobs/leaving.ts";
 import { memoryDbPath, openMemoryStore } from "../../../lib/memory/index.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
@@ -209,15 +210,39 @@ describe("a session its own mesh carried, whose close failed and whose node then
 
 	// A run is stopped by what the last Carry latched, and nothing but
 	// the run itself may have looked at the session since the word came.
-	it("runs again where a person's Carry carried it, the run itself looking at its mark", async () => {
-		const one = await carriedSession();
+	// The jobs' keeper and the job host are other extensions', asked on
+	// the bus, so each is stood in there: its Carry asks the one for the
+	// end of the wait the other says is out, and takes it back.
+	it("runs again where a person's Carry carried it, the run itself looking at its mark, and its wait's end is taken back", async () => {
+		const asked: [string, readonly LeftEnd[], boolean][] = [];
+		let back = 0;
+		const one = await carriedSession(undefined, (_emit, on) => {
+			announceJobHost({ on } as never, {
+				start: () => {
+					throw new Error("no job is started here");
+				},
+				running: () => [{ id: "j1", kind: "shell", label: "sleep 600" }],
+			});
+			answerLeaveEnds({ on } as never, (of, ends) => {
+				asked.push([of, ends, existsSync(doneFile())]);
+				return () => {
+					back += 1;
+				};
+			});
+		});
 		await one.carriedBy(CARRY, 1);
 		await one.fire("agent_start");
 		const stopped = one.aborts();
+		const before = back;
 		nodeSaysFailed();
 
 		await one.fire("agent_start");
 
+		expect(asked, "once, of this session, before its done file").toEqual([
+			[session, [expect.objectContaining({ jobId: "j1" })], false],
+		]);
+		expect(before, "kept while it is held as carried").toBe(0);
+		expect(back, "taken back once it never left").toBe(1);
 		expect(stopped, "runs stopped while it was held as carried").toBe(1);
 		expect(one.aborts(), "none stopped once its node said so").toBe(1);
 		// Asked here, the mark would lift whether the run looked or not:
@@ -268,34 +293,6 @@ describe("a session its own mesh carried, whose close failed and whose node then
 
 		expect(one.aborts(), "times the run was stopped").toBeGreaterThan(0);
 		expect(turnedAway(session)).toContain("was carried to skiff");
-	}, 30_000);
-});
-
-describe("a whole session a person's Carry carries", () => {
-	// The keeper is another extension's, so it is asked on the bus, and
-	// a bus nobody asks reads the same as a session with no jobs.
-	it("asks the jobs' keeper for its waits' ends before it carries, and takes them back once its node says it never left", async () => {
-		const asked: [string, readonly LeftEnd[], boolean][] = [];
-		let back = 0;
-		const one = await carriedSession(undefined, (_emit, on) => {
-			answerLeaveEnds({ on } as never, (of, ends) => {
-				asked.push([of, ends, existsSync(doneFile())]);
-				return () => {
-					back += 1;
-				};
-			});
-		});
-
-		await one.carriedBy(CARRY, 1);
-		const before = back;
-		nodeSaysFailed();
-		await one.fire("agent_start");
-
-		expect(asked, "once, of this session, before its done file").toEqual([
-			[session, [], false],
-		]);
-		expect(before, "kept while it is held as carried").toBe(0);
-		expect(back, "taken back once it never left").toBe(1);
 	}, 30_000);
 });
 
