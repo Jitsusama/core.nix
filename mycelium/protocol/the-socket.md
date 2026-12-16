@@ -1992,7 +1992,16 @@ session of `busy_sessions` 0.01 more of a core and 250000 more
 written, to 0.15 and 5000000 at the most, `read` raised by none. It
 is a ruling of the crate's lead, and it rides here already raised so
 that no reader keeps a copy or works it out: a reader holds each
-figure to the bar as said, whether a session is busy or not. The share of a core is the node's process's
+figure to the bar as said, whether a session is busy or not. It is
+raised by the most busy at once at any count of the seconds, where
+the figures held to it are of the seconds whole. A node that read no
+session's presence whole at any of those counts says no
+`busy_sessions` and the bar at rest, which is under what its busy
+sessions would have raised it to. So does a node built before the
+bar was raised, whatever was busy: `busy_sessions` over 0 beside a
+`processor` of 0.05 is such a node's word, since no raised bar says
+it, and a reader that holds it to that bar holds it to less than is
+ruled. The share of a core is the node's process's
 alone; what it read and wrote, and its read calls, take in each
 process the node started, from when that one ended and the node took
 its ending, since its kernel counts them so. `sent` is a least: a
