@@ -515,7 +515,7 @@ impl Reader {
             let (reads, losses) = std::fs::File::open(today)
                 .map_or((0, 0), |file| kept_reads(std::io::BufReader::new(file)));
             let day = Day {
-                day: super::now_ms() / MS_A_DAY,
+                since_1970: super::now_ms() / MS_A_DAY,
                 reads,
                 losses,
                 ..Day::default()
@@ -541,7 +541,7 @@ impl Reader {
 /// read or a due one has been said since this started.
 #[derive(Default)]
 struct Day {
-    day: u64,
+    since_1970: u64,
     reads: u32,
     losses: u32,
     loss_said: bool,
@@ -564,9 +564,9 @@ impl Day {
     /// kept: one of the first `READS_A_DAY` in its day's file, and of
     /// loss's, one of its first `LOSS_A_DAY`.
     fn read(&mut self, day: u64, loss: bool) -> Taken {
-        if day != self.day {
+        if day != self.since_1970 {
             *self = Day {
-                day,
+                since_1970: day,
                 ..Day::default()
             };
         }
@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn no_more_than_a_day_s_reads_are_kept_until_the_day_passes() {
         let mut day = Day {
-            day: 7,
+            since_1970: 7,
             ..Day::default()
         };
         let kept = (0..READS_A_DAY + 5)
@@ -865,7 +865,7 @@ mod tests {
             "a read the next day wasn't kept"
         );
         let mut restarted = Day {
-            day: 7,
+            since_1970: 7,
             reads: READS_A_DAY - 1,
             ..Day::default()
         };
@@ -882,7 +882,7 @@ mod tests {
     #[test]
     fn loss_spends_only_its_own_share_of_a_day_and_its_first_refusal_is_said() {
         let mut day = Day {
-            day: 7,
+            since_1970: 7,
             ..Day::default()
         };
         let losses: Vec<Taken> = (0..LOSS_A_DAY + 3).map(|_| day.read(7, true)).collect();
