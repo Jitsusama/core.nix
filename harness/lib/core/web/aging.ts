@@ -34,6 +34,14 @@
  * walks at most once in a while for the whole machine, by a stamp in
  * the root, as the pass over stored results does, and takes a
  * bounded amount a pass (`../../internal/files/pass.ts`).
+ *
+ * A machine's first pass takes nothing: it counts the captures past
+ * the bound and the bytes they hold into its stamp, which the work
+ * sweep's journal says, and the pass after it takes them. So what a
+ * machine is about to lose is said a pass before it goes. A pass that
+ * finds no stamp saying an earlier one ended reads as a first, which
+ * fails toward keeping: a stamp that can't be read or written keeps
+ * every capture.
  */
 
 import type { Dirent } from "node:fs";
@@ -84,10 +92,12 @@ export interface AgedBundles {
 	folders: number;
 	/** Captures it removed. */
 	captures: number;
-	/** The bytes their files held. */
+	/** The bytes the files of those removed held, or of those listed where it lists. */
 	bytes: number;
 	/** Captures past the bound that wouldn't go, which the next pass meets again. */
 	stuck: number;
+	/** Captures past the bound that a machine's first pass counted and left. */
+	listed: number;
 	/** Said where it stopped at the most a pass takes, more left or not. */
 	full?: true;
 }
@@ -107,6 +117,8 @@ const CAPTURE = /^r-[A-Za-z0-9]{6}$/;
 interface Taken {
 	said: AgedBundles;
 	entries: number;
+	/** Set on a pass that counts what is past the bound and takes none. */
+	lists: boolean;
 }
 
 /**
@@ -136,14 +148,18 @@ async function aged(opts: BundleAging): Promise<AgedBundles | undefined> {
 	const now = opts.now ?? Date.now;
 	const stamp = agedBundlesStamp(opts.root);
 	const began = now();
-	if (passHeldOff(await lastPass(stamp), began, opts.everyMs)) return undefined;
+	const last = await lastPass(stamp);
+	if (passHeldOff(last, began, opts.everyMs)) return undefined;
 	// Stamped before the walk, so a session starting after this one
 	// finds the pass begun. No root means nothing was ever captured,
 	// and the listing below says so by failing: this makes no folder.
 	await stampPass(stamp, { began }).catch(() => undefined);
 	const took: Taken = {
-		said: { folders: 0, captures: 0, bytes: 0, stuck: 0 },
+		said: { folders: 0, captures: 0, bytes: 0, stuck: 0, listed: 0 },
 		entries: 0,
+		// No pass here is known to have ended: this one says what would
+		// go, and the next takes it.
+		lists: last?.ended === undefined,
 	};
 	const most = opts.most ?? PASS_MOST;
 	const before = began - opts.olderThanMs;
@@ -196,11 +212,15 @@ async function ageFolder(
 			if (!(await writtenBefore(capture, before))) continue;
 			due = true;
 			const weight = await treeWeight(capture);
-			// By descriptor, off the thread a host's conversations share:
-			// a capture swapped for a link since the look loses the link,
-			// never what it names.
-			await removeTreeOff(capture);
-			took.said.captures += 1;
+			if (took.lists) {
+				took.said.listed += 1;
+			} else {
+				// By descriptor, off the thread a host's conversations share:
+				// a capture swapped for a link since the look loses the link,
+				// never what it names.
+				await removeTreeOff(capture);
+				took.said.captures += 1;
+			}
 			took.said.bytes += weight.bytes;
 			took.entries += weight.entries;
 		} catch {

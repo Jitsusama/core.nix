@@ -56,6 +56,9 @@ session still open, naming a file that is gone: read the page again.
 A browser session idle for the week loses its capture's folder so
 too, and its sink makes the folder again at its next write. A
 capture past the bound that won't go is counted in the pass's stamp.
+A machine's first pass takes nothing: it counts what is past the
+bound and the bytes it holds, the work sweep's journal says both, and
+the pass after it takes them.
 
 ## Tokens
 
