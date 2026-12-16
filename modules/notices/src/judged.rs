@@ -307,19 +307,24 @@ impl Judge {
     /// waiting on him: the calendar's, of one he's in with others that
     /// has begun, which is the one telling of a meeting that needs him.
     fn awaited(&self, notice: &Notice) -> bool {
-        let name = notice.app.to_lowercase();
-        self.senders.meetings.contains(&name) && meeting(notice) == Some(Kind::Needs)
+        self.of_meetings(notice) && meeting(notice) == Some(Kind::Needs)
+    }
+
+    /// Whether its sender is one whose notices tell of meetings, as
+    /// senders.json says them.
+    pub fn of_meetings(&self, notice: &Notice) -> bool {
+        self.senders.meetings.contains(&notice.app.to_lowercase())
     }
 
     /// Whether a meeting's notice said again in place knocks as it's
     /// raised: where it now tells that the people in it are waiting on
     /// him and its card would show, so a reminder still open knocks at
-    /// the meeting's start, once, and the next meeting's reminder said
-    /// over it doesn't. None for any other sender's, whose judging
+    /// the meeting's start and the next meeting's reminder said over it
+    /// doesn't; that a start knocks once is the daemon's to hold
+    /// (daemon.rs's `once`). None for any other sender's, whose judging
     /// stays as it was.
     pub fn knocks(&self, notice: &Notice, quiet: bool) -> Option<bool> {
-        let name = notice.app.to_lowercase();
-        if !self.senders.meetings.contains(&name) {
+        if !self.of_meetings(notice) {
             return None;
         }
         let asked = self.asked(notice, None);

@@ -42,6 +42,11 @@ use crate::posted::{self, Answer};
 use crate::row;
 use crate::search::Searched;
 
+/// How long a meeting's start counts as knocked for, in milliseconds:
+/// twice the five minutes from its start the shell tells of it, so the
+/// same start said again inside them is silent.
+const STARTED: i64 = 600_000;
+
 /// A signal owed to the senders, as the specification names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Signal {
@@ -94,6 +99,9 @@ pub struct State {
     /// The paged places' rows their watches aren't served, by key, as
     /// last made, which a search or a `rows` ask answers with.
     unserved: BTreeMap<String, Value>,
+    /// The meeting each sender that tells of them last knocked for, by
+    /// its notice's summary, and when.
+    knocked: BTreeMap<String, (String, i64)>,
 }
 
 impl State {
@@ -113,6 +121,30 @@ impl State {
             asking: Vec::new(),
             searched: Searched::default(),
             unserved: BTreeMap::new(),
+            knocked: BTreeMap::new(),
+        }
+    }
+
+    /// Holds a meeting's start to one knock: its notice judged to knock
+    /// is silent where its sender knocked for the same meeting, told by
+    /// its summary, inside `STARTED`. The shell says a begun meeting
+    /// again, anew or in place and raised, whenever its piece stops
+    /// being told and comes back, as when Joel closes its call or the
+    /// calendar's daemon restarts, and nobody began waiting on him then.
+    /// One said in place after its knock so loses the mark, which only
+    /// a raise would sound.
+    fn once(&mut self, notice: &mut Notice, now: i64) {
+        if !notice.chimes || !self.judge.of_meetings(notice) {
+            return;
+        }
+        let sender = notice.app.to_lowercase();
+        let knocked = self.knocked.get(&sender).is_some_and(|(meeting, at)| {
+            *meeting == notice.summary && now.saturating_sub(*at) <= STARTED
+        });
+        if knocked {
+            notice.chimes = false;
+        } else {
+            self.knocked.insert(sender, (notice.summary.clone(), now));
         }
     }
 
@@ -252,12 +284,14 @@ impl State {
             // for a meeting's, which knocks as it's raised at its start.
             let chimed = was.is_some_and(|was| was.chimes);
             notice.chimes = self.judge.knocks(&notice, quiet).unwrap_or(chimed);
-            let was = was.map(|was| was.picture.clone());
+            self.once(&mut notice, now);
+            let was = self.holding.get(id).map(|was| was.picture.clone());
             if let Some(was) = was.filter(|was| *was != notice.picture) {
                 picture::forget(&was, &self.pictures);
             }
         } else {
             self.judge.judge(&mut notice, quiet);
+            self.once(&mut notice, now);
             let took = folding.and_then(|(_, _, _, kind)| kind);
             notice.notice_kind = notice.notice_kind.max(took);
             if let Some(asked) = self.judge.asks(&notice) {
@@ -817,6 +851,7 @@ mod tests {
         let held = state.holding.get(id).expect("held");
         let judged = (held.level.as_str(), held.notice_kind);
         assert_eq!(judged, ("card", Some(Kind::Needs)), "it turned critical");
+        assert!(!held.chimes, "one said in place came to knock");
         // And charging again, it's no more than its new words say.
         let charging = Sent {
             app: "Battery".into(),
@@ -828,44 +863,89 @@ mod tests {
     }
 
     #[test]
-    fn a_meetings_reminder_still_open_knocks_once_said_again_as_it_starts() {
+    fn a_meetings_start_is_marked_to_knock_once_said_anew_or_in_place() {
         let mut state = state("starts");
         let judge = Judge::read("{}", r#"{"meetings": ["calendar"]}"#).expect("they read");
         let addressed = r#"{"slack": {"names": ["ada"]}}"#;
         state.judge = judge.addressing(addressed).expect("it reads");
-        let meeting = |words: &str, begun: bool, replaces: u32| {
+        let meeting = |name: &str, begun: bool, replaces: u32| {
             let told = Sent {
                 app: "Calendar".into(),
+                body: if begun { "now" } else { "in 10 min" }.into(),
                 replaces,
-                ..sent(words, &[])
+                ..sent(name, &[])
             };
             let told = with_hint(told, "x-meeting-others", json!(true));
             with_hint(told, "x-meeting-begun", json!(begun))
         };
-        let id = state.notify(meeting("Standup in 10 min", false, 0), 10);
-        let knocks = |state: &State, id: u32| state.holding.get(id).expect("held").chimes;
-        assert!(!knocks(&state, id), "a reminder knocked");
-        state.notify(meeting("Standup now", true, id), 20);
-        assert!(knocks(&state, id), "its start, said in place, was silent");
+        // Whether it's marked to knock, when it was raised, and whether
+        // it rests off the screen.
+        let stands = |state: &State, id: u32| {
+            let one = state.holding.get(id).expect("held");
+            (one.chimes, one.raised_at, one.resting)
+        };
+        let knocks = |state: &State, id: u32| stands(state, id).0;
+        let raise = |state: &mut State, id: u32, now: i64| {
+            let (_, changed) = state.ask(&json!({ "ask": "raise", "notice": id }), now);
+            assert!(changed, "it wasn't raised");
+        };
+        let id = state.notify(meeting("Standup", false, 0), 10);
+        assert_eq!(stands(&state, id), (false, None, false), "a reminder");
+        // Its start is said in place, then raised, which the shell
+        // knocks at where the mark is set.
+        state.notify(meeting("Standup", true, id), 20);
+        raise(&mut state, id, 21);
+        assert_eq!(stands(&state, id), (true, Some(21), false), "its start");
+        // The same start said again, in place or anew, is silent though
+        // raised: its piece left the shell's telling and came back.
+        state.notify(meeting("Standup", true, id), 30);
+        raise(&mut state, id, 31);
+        assert_eq!(stands(&state, id), (false, Some(31), false), "twice");
+        let anew = state.notify(meeting("Standup", true, 0), 40);
+        assert!(!knocks(&state, anew), "the same start, said anew, knocked");
+        // The next of that name knocks: its start is another.
+        let next = state.notify(meeting("Standup", true, 0), 20 + STARTED + 1);
+        assert!(knocks(&state, next), "the next of its name was silent");
         // The next meeting's reminder, said over the same card, is silent.
-        state.notify(meeting("Retro in 10 min", false, id), 30);
-        assert!(!knocks(&state, id), "the next one's reminder knocked");
-        // And its start is silent while notices are held.
+        state.notify(meeting("Retro", false, next), 700_000);
+        assert!(!knocks(&state, next), "the next one's reminder knocked");
+        // Its start is silent while notices are held, and knocks, the
+        // first time for that start, once said after they're let through.
         state.sharing = true;
-        state.notify(meeting("Retro now", true, id), 40);
-        assert!(!knocks(&state, id), "it knocked through Quiet");
+        state.notify(meeting("Retro", true, next), 700_010);
+        assert!(!knocks(&state, next), "it knocked through Quiet");
         state.sharing = false;
-        // Any other sender's said again in place knocks as it was judged.
-        let slack = |body: &str, replaces: u32| Sent {
+        state.notify(meeting("Retro", true, next), 700_020);
+        assert!(knocks(&state, next), "a start held was never knocked for");
+        // A reminder that came held, its start said once notices are let
+        // through, comes to the screen at its raise and knocks.
+        state.sharing = true;
+        let held = state.notify(meeting("Planning", false, 0), 800_000);
+        assert_eq!(stands(&state, held), (false, None, true), "it didn't rest");
+        state.sharing = false;
+        state.notify(meeting("Planning", true, held), 800_010);
+        raise(&mut state, held, 800_011);
+        let shown = (true, Some(800_011), false);
+        assert_eq!(stands(&state, held), shown, "its start stayed held");
+        // Any other sender's said again in place knocks as it was judged,
+        // one that knocked and one that didn't.
+        let slack = |place: &str, body: &str, replaces: u32| Sent {
             app: "Slack".into(),
             body: body.into(),
             replaces,
-            ..sent("[work] in #random", &[])
+            ..sent(place, &[])
         };
-        let named = state.notify(slack("Grace: @ada lunch?", 0), 50);
+        let named = state.notify(slack("[work] in #random", "Grace: @ada lunch?", 0), 900_000);
         assert!(knocks(&state, named), "a mention was silent");
-        state.notify(slack("Grace: lunch?", named), 60);
+        state.notify(slack("[work] in #random", "Grace: lunch?", named), 900_010);
         assert!(knocks(&state, named), "its judging moved with its words");
+        let reply = state.notify(slack("[work] in #other", "Grace: lunch?", 0), 900_020);
+        assert!(!knocks(&state, reply), "a reply in a thread knocked");
+        state.notify(
+            slack("[work] in #other", "Grace: @ada lunch?", reply),
+            900_030,
+        );
+        assert!(!knocks(&state, reply), "its judging moved with its words");
     }
 
     #[test]

@@ -17,7 +17,8 @@
   it is, by how it stands to him or by what its sender says of the machine, held or not, a
   meeting's needing him only where the calendar's says he's in it with others and it has begun,
   and chiming then where its card would show, as a reminder still open does once said again in
-  place at its start while no other sender's so said is judged again, the
+  place at its start, one that came held too, a start chiming once however often it's said
+  again within ten minutes, while no other sender's said in place is judged again, the
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there,
   beside what the machine gives, a refusal, an answer with no name or silence being no reading
