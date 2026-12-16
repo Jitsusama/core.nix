@@ -277,6 +277,10 @@ fn agents_download_cap_is_said_as_it_stands() {
             HeldFor::Unanswered,
             ": calls-heard can't answer, so a call may be on",
         ),
+        (
+            HeldFor::Ending,
+            " a few seconds past a call's end, in case it starts again",
+        ),
     ] {
         let link = LinkStatus {
             held_for: Some(why),
