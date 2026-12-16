@@ -120,9 +120,14 @@ fn a_console_is_on_or_away_and_says_when_it_was_last_on_with_nothing_to_set() {
         "a console isn't said on, or away, by one light word"
     );
     assert_eq!(
-        (&on["thing"], &on["glyph"]),
-        (&json!("home:mac:02:00:00:00:00:0f"), &json!("gamepad")),
+        (&on["kind"], &on["glyph"]),
+        (&json!("game console"), &json!("gamepad")),
         "a console isn't a game console drawn as a gamepad"
+    );
+    assert_eq!(
+        on["thing"],
+        json!("home:mac:02:00:00:00:00:0f"),
+        "a console isn't a thing of its own, by its device's id"
     );
     assert_eq!(
         away["note"],
@@ -552,15 +557,50 @@ fn a_tv_owning_only_to_apps_the_act_refuses_says_so_and_names_the_one_on_screen(
 #[test]
 fn every_row_is_its_own_thing_two_thermostats_or_not() {
     let mut network = with_apps(true);
-    let at = network
-        .devices
-        .iter()
-        .position(|device| device.thermostat.is_some())
-        .expect("the record holds a thermostat");
-    let mut second = network.devices[at].clone();
-    second.id = "mac:02:00:00:00:00:0e".to_owned();
-    second.name = "thermostat 2".to_owned();
-    network.devices.push(second);
+    for (holds, id, name) in [
+        (
+            (|device: &Device| device.thermostat.is_some()) as fn(&Device) -> bool,
+            "mac:02:00:00:00:00:e0",
+            "thermostat 2",
+        ),
+        (
+            |device| device.television.is_some(),
+            "mac:02:00:00:00:00:e1",
+            "TV 2",
+        ),
+    ] {
+        assert!(
+            network.devices.iter().all(|device| device.id != id),
+            "the record already holds {id}, so the second device wouldn't be its own"
+        );
+        let first = network
+            .devices
+            .iter()
+            .find(|device| holds(device))
+            .expect("the record holds a thermostat and a TV");
+        let mut second = first.clone();
+        id.clone_into(&mut second.id);
+        name.clone_into(&mut second.name);
+        network.devices.push(second);
+    }
+    // The things join their parts on bare colons, sound only while every
+    // device in the house is `mac:` and six octets.
+    for (place, _) in places(&network) {
+        let octets: Vec<&str> = place
+            .device
+            .strip_prefix("mac:")
+            .unwrap_or_default()
+            .split(':')
+            .collect();
+        assert!(
+            octets.len() == 6
+                && octets
+                    .iter()
+                    .all(|octet| octet.len() == 2 && octet.chars().all(|c| c.is_ascii_hexdigit())),
+            "{} isn't `mac:` and six octets, so its things could run into another's",
+            place.device
+        );
+    }
     let rows = rows_of(&network);
     let things: Vec<&str> = rows
         .iter()
@@ -582,20 +622,32 @@ fn every_row_is_its_own_thing_two_thermostats_or_not() {
             "{thing} doesn't lead as its row does: {one:#}"
         );
     }
-    let second = row(&rows, "row:home:mac:02:00:00:00:00:0e:heat:21.5");
+    let second = row(&rows, "row:home:mac:02:00:00:00:00:e0:heat:21.5");
     assert_eq!(
         (&second["thing"], &second["acts"][0]["key"]),
         (
-            &json!("verb:home-set:mac:02:00:00:00:00:0e:heat:21.5"),
+            &json!("verb:home-set:mac:02:00:00:00:00:e0:heat:21.5"),
             &json!("verb:home-set")
         ),
         "a level isn't its own thing, or its act isn't the verb the words read"
     );
     assert_eq!(
         second["acts"][0]["becomes"]["thing"],
-        json!("home:mac:02:00:00:00:00:0e:heat"),
+        json!("home:mac:02:00:00:00:00:e0:heat"),
         "a level doesn't draw its own device's control"
     );
+    for tv in ["90", "e1"] {
+        let device = format!("mac:02:00:00:00:00:{tv}");
+        let thing = |key: &str| row(&rows, &format!("row:home:{device}:{key}"))["thing"].clone();
+        assert_eq!(
+            (thing("volume-up"), thing("apps:3201907018807")),
+            (
+                json!(format!("verb:home-louder:{device}")),
+                json!(format!("verb:home-open:{device}:3201907018807"))
+            ),
+            "a TV's key or app isn't a thing of its own device"
+        );
+    }
 }
 
 #[test]

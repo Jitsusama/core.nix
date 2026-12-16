@@ -15,7 +15,7 @@ and no other read:
 | --- | --- |
 | `change` | the change bid on, by its page's address, or its label where its host gives none: 1 to 300 letters, none of them one that draws nothing, and no blank at either end |
 | `mode` | `post`, `show` or `decline` |
-| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters, none of them one that draws nothing, and no blank at either end |
 | `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
 
 A surface bids on the address as the row it was pressed on gave it,
@@ -47,7 +47,7 @@ where the ask was read, and nothing is kept:
 - ``no bidding is kept: `change` is 1 to 300 letters``, and so for
   `by` and its 64;
 - ``no bidding is kept: `change` holds a letter that doesn't show``,
-  or ``… `change` begins or ends with a blank``;
+  or ``… `change` begins or ends with a blank``, and so for `by`;
 - `no bidding is kept: 4096 stand, each bid later than this one`;
 - `no bidding is kept: this node's file of biddings couldn't be
   written (WHY), so what it held stands; ask again once it can be`,
@@ -105,14 +105,26 @@ out with `from` beside the bidding's six fields, and one with no `from`
 was bid at this node. A node built before `from` reads such an entry as
 no bidding and leaves it out, the review held for the person.
 
-The node takes it only from its own process, where it keeps its links,
-and refuses any other asker `no bidding is kept: a bidding a link heard
-is handed this node only by its own link's end, never by a client of
-its socket`, its log saying so once a run. It refuses, each opening
+The node takes it from its own process, where it keeps its links, and
+from the end of its link with the machine its record says made it,
+which that machine dialled and so runs in a process of its own: an
+asker proved that end as the one that hands it a secret's value is
+(`Secret`), and that names that machine as `from`. It refuses any
+other asker `no bidding is kept: a bidding a link heard is handed this
+node only by a link's end in its own process or the end of its link
+with the machine that made it, never by another client of its socket`,
+its log saying so once a run. It refuses, each opening
 `no bidding is kept: `:
 
+- one handed in a name that is no machine's, before it asks who hands
+  it, the name never said back: `` `from` names no machine: a machine's
+  name is 1 to 255 letters, digits, `-`, `_` and `@` ``;
 - one that reads as no bidding:
-  `what "<from>" told reads as no bidding (<why>)`;
+  `what "<from>" told reads as no bidding (<why>)`, `<why>` shown by
+  its first 200 letters, each that ends a line or draws nothing a
+  blank. A `change`, `person`, `by` or `surface` that holds a letter
+  that doesn't show, or a blank at either end, reads as none, as a
+  bid's does, from 16 December 2026;
 - one of another person: `what "<from>" told is "<person>"'s, and this
   node keeps its one person's alone`;
 - one bid 30 days ago or longer:
@@ -125,12 +137,16 @@ its socket`, its log saying so once a run. It refuses, each opening
 - one that 4096 stand ahead of, and one the file can't take, each as a
   bid at the socket is refused.
 
-A link's end the node keeps asks it, of each bidding the other end
-told that it takes, and tells the other end each bidding bid at the
-node (A Link, frame 37): one a link brought is told to no machine, so a
-bidding goes one link from the node it was bid at and no further, and
-nothing a machine tells wakes a link. The end that hears those is one
-the other machine dialled, which gives its node none yet, so no bidding
-crosses from one node to another until it does. A worker machine's node keeps
+A link's end asks it, of each bidding the other end told that it
+takes: an end the node keeps, and an end the other machine dialled
+where that machine made this one. An end the node keeps tells the
+other end each bidding bid at the node (A Link, frame 37): one a link
+brought is told to no machine, so a bidding goes one link from the
+node it was bid at and no further, and nothing a machine tells wakes a
+link. So what the person bids at the machine their worker machines are
+made from reaches each one it dials and is kept there as that
+machine's. One bid at a machine that dialled none of its links reaches
+no other: an end the other machine dialled tells none yet, and takes
+none from a machine beside its own. A worker machine's node keeps
 none of its own asking: nothing an agent runs is a surface the node
 proves.

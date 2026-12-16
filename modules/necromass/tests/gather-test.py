@@ -57,9 +57,10 @@ ENDED = float(int(time.time()) - 7200)
 LONG_QUIET = ENDED - 2 * 86400
 # How long a step that waits on the gatherer may take, on a host as busy as a builder gets.
 LONG = 300.0
-# The most logs the gatherer takes of one machine's listing, and of its words on one line.
+# The most logs the gatherer takes of one machine's listing, and of a run's last
+# complaint said whole.
 LISTED_AT_MOST = 5_000
-SAID_AT_MOST = 400
+LAST_AT_MOST = 1200
 # The most one answer of a machine's may hold, in bytes and in lines, the longest line of
 # one, and the longest line taken into the humus.
 ANSWER_AT_MOST = 2 << 20
@@ -639,16 +640,15 @@ def a_machine_that_minds_work_is_asked_again_as_tolerating_it(realm: Realm) -> N
     assert realm.asked_of("far-one") == ["lists", "lists", "about", "reads"]
     assert [line["session"] for line in realm.humus("far-one")] == [session(1)]
     # One that minds more than its refusal names a flag for stays out of reach, asked
-    # twice and no more, and the end of the node's words is said: the cause.
+    # twice and no more, and the node's words are said whole: what they rest on, and the
+    # cause last.
     (far.home / "minds").write_text("stepping\nNEVER LIFTED\n")
     (realm.root / "ran").unlink()
     out = realm.gather()["far-one"]
     cause = "being emptied: ask again with --tolerate NEVER LIFTED"
-    assert (out.reached, str(out.why).endswith(cause), len(str(out.why))) == (
-        False,
-        True,
-        SAID_AT_MOST,
-    ), out
+    begins = "mycelium: the person's run naming a room made for agents is sent there"
+    told = (out.reached, str(out.why).startswith(begins), str(out.why).endswith(cause))
+    assert told == (False, True, True), out
     assert realm.asked_of("far-one") == ["lists", "lists"], realm.asked_of("far-one")
 
 
@@ -827,10 +827,15 @@ def an_answer_past_what_one_may_hold_is_left_unread(realm: Realm) -> None:
     (far.home / "lists.dies").unlink()
     # What it chose of a failed run's last words is said with nothing a terminal acts on,
     # and however much it complained before them fills no file here.
-    # Of a long last line its end is said, where the node says the cause.
-    last = "x" * 500 + " \x1b[31mred\x07"
+    # A last line is said whole.
+    whole = "mycelium: " + "x" * (LAST_AT_MOST - 40) + ", and nowhere: the cause"
+    (far.home / "complaint").write_text(f"it goes on\n{whole}\n")
+    assert realm.gather()["far-one"].why == whole
+    # Of one too long its end is said, from where a clause of it begins, and said to be
+    # the end: the node says the cause last.
+    last = "x" * LAST_AT_MOST + " its head, and nowhere: the cause \x1b[31mred\x07"
     (far.home / "complaint").write_text("it goes on\n" * (4 * SMALL // 11) + last + "\n")
-    words = "x" * (SAID_AT_MOST - len(" ?[31mred?")) + " ?[31mred?"
+    words = "the end of what it said: and nowhere: the cause ?[31mred?"
     assert limited(realm, SMALL, resource.RLIMIT_FSIZE).why == words
     said = realm.run().stdout
     assert said == f"unreached  far-one  {words}\n", said

@@ -576,7 +576,7 @@ fn carried_line(one: &Carried, wait: u64) -> String {
         (Some(why), None) => format!(
             "<4>couldn't give {machine} {what} {name}{}, tried again in {}, told \
              again hourly while it fails the same way{}: {why}",
-            one.landed.said(),
+            one.landed.said(one.gift),
             waited(wait),
             one.by_hand
                 .as_ref()

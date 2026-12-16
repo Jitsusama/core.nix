@@ -102,17 +102,28 @@ impl BuiltFrom {
     /// What the build the link `link` names says the harness was
     /// built from, and since when the link names it: the commit its
     /// file says where that file stands, and otherwise the one the
-    /// build itself is named by ([`named_by`]). None where no link
-    /// stands there, its build is gone or its build names no commit
-    /// either way, which is no fault. None too where the build's
-    /// file stands and is not read as a commit, the log then told
-    /// why as it is of the system's files: a file that stands is
-    /// the build's word, and its name is never read past it. It
-    /// says what the next session there starts under, and nothing
-    /// of a session that runs there.
+    /// link's own target is named by ([`named_by`]). None where no
+    /// link stands there, a folder in its place being none, where
+    /// its build is gone and where its build names no commit either
+    /// way, which is no fault. None too where the build's file
+    /// stands and is not read as a commit, or the way to it leaves
+    /// the build ([`strays`]), the log then told why as it is of
+    /// the system's files: a file that stands is the build's word,
+    /// and its name is never read past it. It says what the next
+    /// session there starts under, and nothing of a session that
+    /// runs there.
     pub(super) fn starts_under(link: &Path) -> Option<Self> {
+        if !is_link(link) {
+            return None;
+        }
+        let file = link.join(HARNESS_COMMIT);
+        let held = match strays(link, &file) {
+            Some(why) => Err(why.to_owned()),
+            None => text(&file),
+        };
         let commit = told_or(
-            &link.join(HARNESS_COMMIT),
+            &file,
+            held,
             "so this machine says nothing of the commit its harness was built from",
             |said| {
                 let said = said.strip_suffix('\n').unwrap_or(said);
@@ -135,11 +146,13 @@ impl BuiltFrom {
 /// whole and no more than a line's end after it.
 const HARNESS_COMMIT: &str = "share/agentic-harness/commit";
 
-/// The commit the build `link` leads to is named by, where the last
-/// part of that build's own name is one whole: a harness laid in a
-/// folder named by its commit says it so, and writes no file of it.
-/// None where `link` is no link, leads to no folder that stands, or
-/// leads to a name that is none.
+/// The commit the link `link` names its build by, where the last
+/// part of the link's own target, its first hop, is one whole: a
+/// harness laid in a folder named by its commit says it so, and
+/// writes no file of it. The end of a chain of links is never read
+/// for a name, so a link that leads through another says none. None
+/// where `link` is no link, leads to nothing that stands, or holds a
+/// name that is none.
 fn named_by(link: &Path) -> Option<String> {
     let build = std::fs::read_link(link).ok()?;
     link.metadata().ok().filter(std::fs::Metadata::is_dir)?;
@@ -164,9 +177,47 @@ impl super::Sources {
     }
 }
 
+/// Whether a link stands at `path`, wherever it leads.
+fn is_link(path: &Path) -> bool {
+    let link = |found: std::fs::Metadata| found.file_type().is_symlink();
+    path.symlink_metadata().is_ok_and(link)
+}
+
+/// Why the file `file` of the build `link` leads to is not the
+/// build's own to say: a part of the way from the build down to it
+/// is a link that leads out of the build, or leads nowhere. None
+/// where each part is the build's own, a link among them that stays
+/// within the build followed, as a build laid of links is. So what
+/// another may lay at the end of a link is never said as this
+/// machine's word, and a build half laid is not read by its name.
+/// The file's own place led nowhere is [`text`]'s to say. The way
+/// is looked at and then read: one moved between the two is read as
+/// it then stands, and the next measure looks again.
+fn strays(link: &Path, file: &Path) -> Option<&'static str> {
+    let links: Vec<&Path> = file
+        .ancestors()
+        .take_while(|part| *part != link)
+        .filter(|part| is_link(part))
+        .collect();
+    if links.is_empty() {
+        return None;
+    }
+    let build = link.canonicalize().ok()?;
+    links
+        .into_iter()
+        .find_map(|part| match part.canonicalize() {
+            Ok(real) if real.starts_with(&build) => None,
+            Ok(_) => Some("is reached by a link that leads out of its build"),
+            Err(_) if part == file => None,
+            Err(_) => Some("is reached by a link that leads nowhere"),
+        })
+}
+
 /// The second the link `profile` was pointed where it points: its
 /// own time, never that of the build it names, which a store keeps
 /// at its first second. None where the link's time can't be read.
+/// It is asked of a link alone: what stands there and is none says
+/// nothing at all ([`BuiltFrom::starts_under`]).
 fn pointed(profile: &Path) -> Option<u64> {
     let at = profile.symlink_metadata().ok()?.modified().ok()?;
     let since = at.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
@@ -181,18 +232,20 @@ fn told<R>(
     so: &str,
     reads: impl FnOnce(&str) -> Result<R, &'static str>,
 ) -> Option<R> {
-    told_or(file, so, reads, || None)
+    told_or(file, text(file), so, reads, || None)
 }
 
-/// [`told`], and what `unlaid` makes of it where no file stands
-/// there: never where one stands and is not read.
+/// [`told`] of what the file `file` was found to hold, `held`, and
+/// what `unlaid` makes of it where no file stands there: never where
+/// one stands and is not read.
 fn told_or<R>(
     file: &Path,
+    held: Result<Option<String>, String>,
     so: &str,
     reads: impl FnOnce(&str) -> Result<R, &'static str>,
     unlaid: impl FnOnce() -> Option<R>,
 ) -> Option<R> {
-    let why = match text(file) {
+    let why = match held {
         Ok(None) => return unlaid(),
         Ok(Some(said)) => match reads(&said) {
             Ok(read) => return Some(read),
@@ -221,8 +274,7 @@ fn text(file: &Path) -> Result<Option<String>, String> {
             .map(Some)
             .map_err(|_| "holds bytes that are no UTF-8".to_owned()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            let link = |said: std::fs::Metadata| said.file_type().is_symlink();
-            if file.symlink_metadata().is_ok_and(link) {
+            if is_link(file) {
                 Err("is a link that leads to no file".to_owned())
             } else {
                 Ok(None)

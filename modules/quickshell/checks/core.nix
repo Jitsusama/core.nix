@@ -805,9 +805,12 @@ in
 
   # Answers a key's sources find after its search, heard in one turn, are taken
   # in once, and a key's own search drops what's gathered (VKCF3Z's owed red for
-  # #4647). Three sources answering in one turn can't be made to on niri, so
+  # #4647), where a list only said again in place, as a refresh's is, leaves it
+  # to be taken in. Three sources answering in one turn can't be made to on
+  # niri, nor a refresh made in the turn an answer came, so
   # modules/quickshell/tests/gathering.qml holds launcher/Gathering.qml, the
-  # very component Launcher.qml gathers with, in Qt's own engine.
+  # very component Launcher.qml gathers with, in Qt's own engine, and reads in
+  # Launcher.qml's source that its search says which of the two it is.
   late-answers-are-taken-in-once =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -815,9 +818,11 @@ in
     pkgs.runCommandLocal "late-answers-are-taken-in-once" { } ''
       cp ${../tests/gathering.qml} gathering.qml
       cp ${../launcher/Gathering.qml} Gathering.qml
+      cp ${../Launcher.qml} launcher-view.txt
+      cp ${../../../tests/lib/Beside.js} Beside.js
       cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml gathering.qml
       touch $out

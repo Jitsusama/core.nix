@@ -100,10 +100,12 @@ pub const HOW_MADE: &str = "These are the lines a language model on this laptop 
 /// What a summary made with the smaller model says of itself in place
 /// of [`HOW_MADE`], so nobody reads its picks as the larger one's: on
 /// the one meeting both were read on (2026-12-15) it picked fewer of
-/// the lines where something was settled.
+/// the lines where something was settled. It says nothing of why the
+/// larger didn't, which is the journal's to say: it may have had no
+/// memory to load into, or failed.
 pub const HOW_MADE_BY_THE_SMALLER: &str = "These are the lines a smaller language model on this \
-    laptop picked as worth reading, the larger one having no memory free to load into, each \
-    copied word for word from the transcript.";
+    laptop picked as worth reading, in the larger one's place, each copied word for word \
+    from the transcript.";
 
 /// What a summary with no line picked says.
 const NONE_KEPT: &str = "- No line was picked as worth reading.";

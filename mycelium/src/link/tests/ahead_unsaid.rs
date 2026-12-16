@@ -498,6 +498,44 @@ async fn an_answer_follows_its_sayer_to_no_worker_reached_by_no_way_in() {
     );
 }
 
+// A worker's lane is kept with a name no session holds, and lists it
+// still once a session here comes to go by it. What that session
+// answers a peer elsewhere is its own, and tern's lane is another
+// session: the answer stays on skiff, up to a line said after it.
+#[tokio::test]
+async fn an_answer_follows_its_sayer_to_no_worker_whose_lane_only_shares_its_name() {
+    let skiff = Memory::default();
+    let ospreys = json!({"session": "osprey-1", "addresses": ["20KSI7"]});
+    skiff
+        .put_presence("osprey-1", "osprey", &ospreys)
+        .expect("a memory store puts");
+    let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
+    says(&mut far_writing, &[reached_by("lane-1", &["7ARV2T"])]).await;
+    // Kept with the name first, or the lane is kept without it and
+    // nothing here could send it the answer.
+    until(&skiff, |store| {
+        (store.presences().iter())
+            .any(|one| one.session == "lane-1" && one.body["addresses"] == json!(["7ARV2T"]))
+    })
+    .await;
+    let holder = json!({"session": "lane-0", "addresses": ["7ARV2T"]});
+    skiff.start_here("lane-0", holder, true);
+    let (answer, marker) = (recent(0, "7ARV2T", 0), recent(0, "7ARV2T", 1));
+    let body = json!({"id": answer, "from": "7ARV2T", "to": ["@20KSI7"], "re": "asked"});
+    skiff.send_here(&answer, body);
+    said(&skiff, &marker, "#nobody");
+    let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+    assert!(
+        !early.iter().any(|frame| message_of(frame, &answer)),
+        "an answer of a session living here went to tern's lane: {early:?}"
+    );
+    assert!(
+        (skiff.presences().iter())
+            .any(|one| one.session == "lane-1" && one.body["addresses"] == json!(["7ARV2T"])),
+        "tern's lane lists the name still, so its holder here is what kept the answer back"
+    );
+}
+
 /// Keeps on skiff the answer `id` that 7ARV2T gave 20KSI7, osprey's:
 /// as said on kestrel, a worker, where `labelled`, and as a session
 /// of skiff's own said it otherwise, which has ended here since and

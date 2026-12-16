@@ -506,6 +506,47 @@ fn a_line_is_kept_in_its_days_file_until_the_day_is_full() {
     );
 }
 
+// A link where the day's file goes may lead nowhere: a line is kept
+// through no such link either, the refusal is that of a name with a
+// link at its end, and nothing is made where the link leads or
+// beside it.
+#[test]
+fn a_line_is_kept_through_no_link_that_leads_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let found = looked(&[vec![machine("skiff", Some(0))]], Instant::now());
+    let [(line, _)] = found.as_slice() else {
+        panic!("wanted the one line of one look: {found:?}");
+    };
+    let elsewhere = dir.path().join("elsewhere");
+    let file = dir.path().join("2026-12-15.jsonl");
+    std::os::unix::fs::symlink(&elsewhere, &file).expect("a link that leads nowhere");
+    let refused = keep(dir.path(), line).expect_err("a line kept through a link");
+    assert_eq!(
+        refused.raw_os_error(),
+        Some(rustix::io::Errno::LOOP.raw_os_error()),
+        "wanted the refusal of a name that ends in a link: {refused}"
+    );
+    let held = fs::symlink_metadata(&elsewhere).map(|held| held.len());
+    assert_eq!(
+        held.map_err(|none| none.kind()),
+        Err(io::ErrorKind::NotFound),
+        "wanted nothing made where the link leads"
+    );
+    let mut stands: Vec<_> = (fs::read_dir(dir.path()).expect("the folder read"))
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    stands.sort();
+    assert_eq!(
+        stands,
+        ["2026-12-15.jsonl"],
+        "wanted the link alone left in the folder"
+    );
+    assert!(
+        fs::symlink_metadata(&file).is_ok_and(|link| link.is_symlink()),
+        "wanted the link left a link"
+    );
+}
+
 // The word laid, taken away, laid by another and laid again: the
 // node's log is told once at each change and never at a look
 // between; its machine's record says when it looked only while it

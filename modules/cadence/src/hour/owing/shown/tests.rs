@@ -1,5 +1,5 @@
 use super::super::super::measure;
-use super::super::super::measures::apps;
+use super::super::super::measures::{apps, listed};
 use super::super::super::put::asks;
 use super::super::{Class, Measure, file};
 use super::*;
@@ -406,6 +406,32 @@ fn a_named_fix_is_judged_a_day_from_the_last_red_not_the_filing() {
         (ledger[0].open, ledger[0].shown.ended.map(|ended| ended.how)),
         (false, Some(How::Fixed)),
         "a line its fix named, unseen a day since its last red, didn't close fixed"
+    );
+}
+
+/// A watch that stopped leaves its last collection standing. Where that
+/// one held no rent the hour made no measure of the machines' list, so
+/// an ask on it whose fix was named closed fixed a day on, the list
+/// never seen fresh. The measure is made there, unjudged, and carries
+/// the ask (round 000572).
+#[test]
+fn an_ask_on_the_machines_list_its_fix_named_stays_open_under_a_stopped_watch() {
+    let mut ledger = Vec::new();
+    file_and_ask(&mut ledger, &[red(listed::KEY)], "2026-12-15", NOW);
+    ledger[0].shown.word = Some(Word {
+        said: Said::Fix("core #12241".to_owned()),
+        at: NOW + 100,
+    });
+    let rentless = Some(r#"{"findings": []}"#);
+    let stopped = listed::listed(rentless, None, NOW + DAY, "WCJQSG");
+    let hour: Vec<Measure> = stopped.into_iter().collect();
+    file(&mut ledger, &hour, "2026-12-16", NOW + DAY);
+    let how = ledger[0].shown.ended.map(|ended| ended.how);
+    assert_eq!(
+        (ledger[0].key.as_str(), ledger[0].open, how),
+        ("hour:machines-list-stale", true, None),
+        "an ask on the machines' list, its fix named, closed a day on under a stopped \
+         watch whose last file held no rent"
     );
 }
 

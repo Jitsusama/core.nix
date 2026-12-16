@@ -1,8 +1,19 @@
 # Where the machine sums its calls up, for the account's call transcripts
 # (home.nix): its hardware's module says, since only that knows whether its
-# graphics can hold the summarizer's model, about 16 GB through OpenVINO.
-# With none, calls are written down but not summed up, and the model's
-# 15 GB is never fetched.
+# graphics can hold the summarizer's model, some 7 GB through OpenVINO
+# for the one named unless a machine names another. With none, calls
+# are written down but not summed up, and the model's 6 GB is never
+# fetched.
+#
+# The model is Gemma 4 E4B (summarizer-smaller.nix) unless the machine
+# names another. The one it was first, Gemma 4 26B (summarizer.nix),
+# picks the better lines and died mid-answer four loads of four on
+# the XPS 14 on 15 December 2026, twice loaded into its whole measured
+# room, of a fault in the graphics driver nobody has explained; that
+# evening E4B summed a call up there in 82 seconds, Joel's programs
+# stalled 233 millionths of a second across it. A machine that can run
+# the larger names it as summarizerModel, and may name the smaller
+# beside it for the calls the larger has no memory for or fails.
 #
 # A machine that sums them up also makes the model's room for it, as
 # root, since the account can't. The model loads only into memory that
@@ -50,13 +61,29 @@ in
 
   options.jitsusama.call-transcripts.summarizerModel = lib.mkOption {
     type = lib.types.path;
-    default = pkgs.callPackage ./summarizer.nix { };
-    defaultText = lib.literalExpression "pkgs.callPackage ./summarizer.nix { }";
+    default = pkgs.callPackage ./summarizer-smaller.nix { };
+    defaultText = lib.literalExpression "pkgs.callPackage ./summarizer-smaller.nix { }";
     description = ''
-      The folder of the summarizer's model (summarizer.nix), whose room
-      the machine makes and which home.nix gives the account's service
-      from here. Its size is the room's, with a gibibyte to spare. Only
-      read where summarizerDevice names a device.
+      The folder of the summarizer's model, Gemma 4 E4B unless another
+      is named (summarizer-smaller.nix), whose room the machine makes
+      and which home.nix gives the account's service from here. Its
+      size is the room's, with a gibibyte to spare: 6.2 GB and so a
+      room of 7.1 GiB for the one named here. Only read where
+      summarizerDevice names a device.
+    '';
+  };
+
+  options.jitsusama.call-transcripts.summarizerSmallerModel = lib.mkOption {
+    type = lib.types.nullOr lib.types.path;
+    default = null;
+    description = ''
+      The folder of a smaller model for the calls summarizerModel's has
+      no memory for or fails, or null for none. Only for a machine
+      that names a larger model as summarizerModel (summarizer.nix's,
+      say), beside which summarizer-smaller.nix's is the one to name
+      here: a machine that names summarizerModel and none here has no
+      smaller to turn to. The machine makes no room for it: it asks
+      its own account's groups (barred-smaller.nix).
     '';
   };
 

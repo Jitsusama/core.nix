@@ -3782,35 +3782,9 @@ Provider {
                         beside ? { beside: beside.note } : {}), answered,
                     Sprouting.fromJoel(provider.launcher ?? null));
         };
-        const named = id => ({
-            verb: Words.verb(`verb:on:waiting:${id}`),
-            name: Words.name(`verb:on:waiting:${id}`),
-            glyph: Words.glyph(`verb:on:waiting:${id}`),
-            hue: "action"
-        });
-        const choice = (one, at) => thing(Object.assign(named("answer"), {
-            key: `verb:on:waiting:answer:${at}:${key}`,
-            name: one.label,
-            side: one.recommended ? said.recommended ?? "" : "",
-            copies: one.label,
-            stays: true,
-            // Stepping into what a session asks was the asking, so one
-            // Return answers, from the find too, rather than landing first
-            // as a change does (VKCF3Z, 2026-11-12: "Return on a choice
-            // answers at once").
-            sure: true,
-            // Its answer refuses a walk in its own words and opens nothing
-            // (Agents.qml's answerKept), so a walk is left to run it and
-            // be told, never offered it (Reached.js's hisAlone).
-            refusesWalks: true,
-            drawer: () => ({
-                title: one.label,
-                body: one.description || whole() || asked,
-                facts: [fact("answers", madeFrom.title)].concat(one.recommended
-                    ? [fact("recommended", said.recommended ?? "")] : [])
-            }),
-            run: () => answer({ value: one.value }, one.label)
-        }));
+        const named = waitingVerb;
+        const choice = (one, at) => answerChoice(one, at, key,
+            { title: madeFrom.title, body: () => whole() || asked, answer: answer });
         const inside = () => answers.choices.map(choice).concat([
             thing(Object.assign(named("deal"), {
                 key: `verb:on:waiting:deal:${key}`,
@@ -3875,6 +3849,139 @@ Provider {
         return row;
     }
 
+    // An act of what waits on him, worded as its verb is.
+    function waitingVerb(id) {
+        return {
+            verb: Words.verb(`verb:on:waiting:${id}`),
+            name: Words.name(`verb:on:waiting:${id}`),
+            glyph: Words.glyph(`verb:on:waiting:${id}`),
+            hue: "action"
+        };
+    }
+
+    // One answer an ask offers, as a row inside that ask's row (answerRow's and
+    // unheardRow's), under `key`, that row's: `of` gives the `title` of who asks,
+    // `body()`, the ask as the choice's drawer says it where the choice describes
+    // nothing, and `answer(fields, label)`, which answers it.
+    function answerChoice(one, at, key, of) {
+        const said = Words.of("on:waiting").said ?? {};
+        return thing(Object.assign(waitingVerb("answer"), {
+            key: `verb:on:waiting:answer:${at}:${key}`,
+            name: one.label,
+            side: one.recommended ? said.recommended ?? "" : "",
+            copies: one.label,
+            stays: true,
+            // Stepping into what a session asks was the asking, so one
+            // Return answers, from the find too, rather than landing first
+            // as a change does (VKCF3Z, 2026-11-12: "Return on a choice
+            // answers at once").
+            sure: true,
+            // Its answer refuses a walk in its own words and opens nothing
+            // (Agents.qml's answerKept, and unheardRow's answer), so a walk
+            // is left to run it and be told, never offered it (Reached.js's
+            // hisAlone).
+            refusesWalks: true,
+            drawer: () => ({
+                title: one.label,
+                body: one.description || of.body(),
+                facts: [fact("answers", of.title)].concat(one.recommended
+                    ? [fact("recommended", said.recommended ?? "")] : [])
+            }),
+            run: () => of.answer({ value: one.value }, one.label)
+        }));
+    }
+
+    // What a session asked Joel that the agents daemon keeps while that
+    // session is unheard (Sessions.unheardAsks), its row made of the
+    // daemon's record alone: no session stands for Agents to draw, moved,
+    // ended or on a machine that stopped, and what it asked waits on him
+    // all the same (his desktop, 2026-12-15: a question off his list for
+    // the seven minutes its session took to move). It stands under the
+    // key its session's row has, so the cursor keeps its place as the
+    // session comes back, and says at its side that its session isn't
+    // heard. Inside, each answer the record offers, whose Return has the
+    // daemon keep it for when the session says the ask again, the foot
+    // saying so; In Your Own Words where it takes them; and Put It Off.
+    // It has no Deal With It, Talk or Go To, each needing a session to
+    // reach. The row leaves as the daemon keeps his answer, and is kept
+    // while its record reads the same.
+    function unheardRow(record) {
+        const address = String(record.address).toUpperCase();
+        return keptAlike(unheardKept, address, [JSON.stringify(record)],
+            () => madeUnheardRow(record, address));
+    }
+    readonly property var unheardKept: keeper()
+    function madeUnheardRow(record, address) {
+        const key = `on:waiting:want:${address}`;
+        const said = Words.of("on:waiting").said ?? {};
+        const title = String(record.title || address);
+        const asked = String(record.said || record.asked || title);
+        const known = String(record.known ?? "");
+        const answers = record.answers ?? null;
+        const whole = TalkAnswers.whole(record);
+        // The foot says what the daemon did with his answer: kept, its own
+        // refusal, or that it wasn't there to hear, which keeps nothing.
+        const heard = label => reply => {
+            const kept = reply?.kept !== undefined;
+            const why = String(reply?.error?.message ?? "");
+            provider.launcher?.say([[kept ? filledIn(said.answerKept ?? "", { label })
+                : why !== "" ? why : said.answerNotKept ?? "", ""]], !kept);
+        };
+        // His alone, as an answer to a session that is heard is (Agents.qml's
+        // answerKept): a walk is told why, and nothing is kept of it.
+        const answer = (fields, label) => {
+            if (!Sprouting.fromJoel(provider.launcher ?? null)) {
+                provider.launcher?.walkRefused?.(filledIn(
+                    Words.of("verb:agent:talk").said?.answerWalked ?? "", { name: title }));
+                return;
+            }
+            Sessions.answerUnheard(address,
+                Object.assign(TalkAnswers.naming(answers), fields), heard(label));
+        };
+        const choice = (one, at) => answerChoice(one, at, key,
+            { title: title, body: () => whole || asked, answer: answer });
+        const inside = () => (answers === null ? [] : answers.choices.map(choice)).concat(
+            answers?.own ? [thing(Object.assign(waitingVerb("own"), {
+                key: `verb:on:waiting:own:${key}`,
+                ask: Words.of("verb:on:waiting:own").ask ?? "",
+                chip: title,
+                refusesWalks: true,
+                given: words => {
+                    const text = words.trim();
+                    if (text !== "")
+                        answer({ other: text }, text);
+                }
+            }))] : [], [putOffWant(address, key, known)]);
+        const row = member({
+            key: key,
+            name: title,
+            glyph: Words.glyph("verb:on:waiting:answer"),
+            hue: "muted",
+            forYou: { kind: "agent", source: "sessions" },
+            side: said.sessionUnheard ?? "",
+            note: asked,
+            operands: () => [putOffWant(address, key, known)],
+            drawer: () => ({
+                title: title,
+                body: whole,
+                facts: (whole === "" ? [fact("asked", asked)] : []).concat(
+                    (answers?.choices ?? []).map(one => ({
+                        label: Words.name(
+                            `on:waiting:${one.recommended ? "recommended" : "choice"}`),
+                        value: one.description ? `${one.label} \u00b7 ${one.description}`
+                            : one.label
+                    })), [fact("session", said.sessionUnheard ?? "")])
+            }),
+            returns: null,
+            verb: "more",
+            stays: true,
+            verbs: inside,
+            targets: inside,
+            run: () => provider.launcher?.enter(row)
+        });
+        return row;
+    }
+
     // Everything For You weighs, each as ForYou.js bands it, { kind, thing,
     // make }, `make(now)` giving its row as it's stepped into, and `is`
     // naming it among what a row holds (heldIn): the sessions
@@ -3930,6 +4037,15 @@ Provider {
                 const row = agents ? agents.made(now) : null;
                 return row ? provider.besideRow(row, now, each.one) : null;
             }
+        })), ForYouHolds.unheardAsks.map(record => ({
+            // What a session asked that the daemon keeps while it is unheard,
+            // counted and weighed as any session's ask is.
+            kind: "agent",
+            wants: record.wants,
+            is: ForYouAsks.wantNamed(record.address, record.wants, record.since),
+            thing: { kind: "todo", blocks: 1, since: record.since || null },
+            cell: () => null,
+            make: () => provider.unheardRow(record)
         })), WaitingOnYou.now.map(each => ({
             kind: "do",
             // Named with what it says, as each look and notice below: one

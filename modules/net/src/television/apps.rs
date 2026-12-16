@@ -40,9 +40,10 @@ const AT_ONCE: usize = 4;
 /// app net knows in about a second.
 const LISTED: Duration = Duration::from_secs(10);
 
-/// How long the command asks again a TV that says nothing of any app: one
-/// just woken said nothing of its apps for ten to forty seconds after its
-/// page said it was on, then answered each in under a second.
+/// How long the command asks again a TV that says nothing of any app
+/// while its page says it's on: one just woken said nothing of its apps
+/// for ten to forty seconds after its page said it was on, then answered
+/// each in under a second.
 const WARMS: Duration = Duration::from_secs(45);
 
 /// How long the command waits between lists of a TV saying nothing yet.
@@ -822,14 +823,22 @@ pub fn order(apps: &mut [App]) {
 /// `home devices <name> apps`: the apps the TV has installed, which is on
 /// screen and which are running. `network` is the record the TV was
 /// found in, which says whether this machine is home: away, whatever
-/// answers at the TV's address is a stranger's, so nothing is asked.
+/// answers at the TV's address is a stranger's, so nothing is asked. A
+/// TV silent of its apps is listed again only while its own page says
+/// it's on, as one just woken does; one in standby, off or not the TV is
+/// listed once, so its failure comes in seconds.
 pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
-    television(device, allowed_before)?;
+    let mac = television(device, allowed_before)?;
     let address = reached(device)?;
     if off_home_now(network) {
         return Err(away(format!("{} can't be asked", device.name)));
     }
-    let sweep = listed(context, device, &agent(), address);
+    let warms = if open::says_on(mac, address) {
+        WARMS
+    } else {
+        Duration::ZERO
+    };
+    let sweep = listed(context, device, &agent(), address, warms);
     if let Some(why) = sweep.silence(LISTED) {
         return Err(unanswered(device, &why));
     }
@@ -844,51 +853,80 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
 }
 
 /// The apps of the TV at `address` as `found` hears them, the command's
-/// way: listed again until `WARMS` while it says nothing of any and may
+/// way: listed again for `warms` while it says nothing of any and may
 /// yet, a wait shown from the second list on, since the first takes about
 /// a second and a TV just woken says its apps only some seconds later.
-pub fn listed(context: &Context, device: &Device, agent: &ureq::Agent, address: IpAddr) -> Sweep {
+/// No list runs past `warms` or the first list's `LISTED`, whichever is
+/// later, so that is the longest it takes.
+pub fn listed(
+    context: &Context,
+    device: &Device,
+    agent: &ureq::Agent,
+    address: IpAddr,
+    warms: Duration,
+) -> Sweep {
     let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
+    let (by, first) = (Instant::now() + warms, Instant::now() + LISTED);
     let mut waiting = None;
     let sweep = heard_by(
-        Instant::now() + WARMS,
+        by,
         || {
-            found(&ids, Instant::now() + LISTED, |id| {
-                asked(agent, address, id)
-            })
+            let bound = (Instant::now() + LISTED).min(by.max(first));
+            found(&ids, bound, |id| asked(agent, address, id))
         },
         || {
             if waiting.is_none() {
-                let words = format!("asking {} for its apps until it says them", device.name);
+                let words = format!(
+                    "asking {} for its apps, for up to {} seconds",
+                    device.name,
+                    warms.as_secs()
+                );
                 waiting = context.wait(&words).ok();
             }
             thread::sleep(RELISTED);
         },
     );
+    // The wait is shown only where the TV was listed again, which only a
+    // TV whose page said it's on is, so its failure says so.
     if let Some(waiting) = waiting {
         let _ = match sweep.silence(LISTED) {
             None => waiting.done(&format!("{} said its apps", device.name)),
-            Some(_) => waiting.failed(&format!("{} didn't say its apps", device.name)),
+            Some(_) => waiting.failed(&format!(
+                "{} said it's on but said none of its apps in {} seconds",
+                device.name,
+                warms.as_secs()
+            )),
         };
     }
     sweep
 }
 
-/// `sweep`'s list, listed again while the TV says nothing of any app for
-/// a reason that may pass, as a timeout does, until `by`, `again` called
-/// before each list again. A TV that refused or answered otherwise than a
-/// TV does would say the same again, so it's listed once.
+/// `sweep`'s list, listed again while it may yet say an app, until `by`,
+/// `again` called before each list again.
 fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut()) -> Sweep {
     loop {
         let heard = sweep();
-        let passing = heard
-            .silence(LISTED)
-            .is_some_and(|why| !why.starts_with(REFUSED) && why != OTHERWISE);
-        if !passing || Instant::now() >= by {
+        if !may_pass(&heard) || Instant::now() >= by {
             return heard;
         }
         again();
     }
+}
+
+/// Whether a list in which the TV said nothing of any app may say one if
+/// asked again: an id went unasked, or failed for a reason the TV doesn't
+/// give at each ask, as a timeout, a connection not made, a 5xx, a 408, a
+/// 425 or a 429, which a TV just woken may give while it's busy
+/// (`open::said_for_good`). Every id's reason counts, not the first's
+/// alone. A list that heard an app, or that the TV hasn't one, is its
+/// answer, as is one refused or answered otherwise at every id.
+fn may_pass(sweep: &Sweep) -> bool {
+    sweep.silence(LISTED).is_some()
+        && (!sweep.unasked.is_empty()
+            || sweep
+                .unsure
+                .iter()
+                .any(|(_, why)| !open::said_for_good(why)))
 }
 
 #[path = "apps_said.rs"]

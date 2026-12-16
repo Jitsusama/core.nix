@@ -2670,11 +2670,16 @@ works the same way everywhere.
   channel's notice is a mention where its words hold one of his names,
   in any case, @here, @channel or @everyone, a direct message where it
   names a group by its people, and otherwise a reply in a thread he
-  follows, unless he set the channel to tell him every message. A notice
-  from such a channel says a post and a reply in his thread alike, so the
+  follows, unless he set the channel to tell him every message. A
+  channel's notice says a post and a reply in his thread alike, so the
   program's daemon is asked which it was
-  (`notices.senders.<name>.posted`); a reply, or no answer within 3
-  seconds, is a thread's reply as any other. Only what's to him sounds,
+  (`notices.senders.<name>.posted`). In a channel he reads every
+  message of, a reply, or no answer within 3 seconds, is a thread's
+  reply as any other. In any other channel a post is one he was told
+  of for a reason its words don't show, as a group's handle, so it's to
+  him, and a reply or no answer leaves it the reply it read as ("A
+  post Slack told him of", under [Decisions][decisions]). Only what's
+  to him sounds,
   since only there may someone be stuck until he answers: a thread's
   reply is kept, counted and lies as a letter as one to him does, and
   makes no sound ("Of Slack, only what's to him knocks", under
@@ -3780,6 +3785,109 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **Each notice says which of his four kinds it is** (2026-12-15, so
+  For You can open on four menus, Needs You, Important, Might
+  Interest You and History, under the same word of Joel's as the two
+  entries below: "let's build it and iterate as we go along"). The
+  notices daemon writes `noticeKind` on each notice it serves:
+  `needs`, `important`, `interest` or `none`. It says what a thing
+  is, not what was shown or sounded, so Quiet and a sender's level
+  change none of it, and no sound moves with it. Slack's are the
+  three the entries below made: one to him needs him, a reply in a
+  thread he follows is important, and a channel he reads every
+  message of, or a bot, might interest him. Any other program's needs
+  him only where it's critical and says the machine is about to stop,
+  as the battery's and the disk guard's do (`senders.json`'s
+  `stopping`), or is the safe word's stop, the one sound Quiet lets
+  through; any other critical one, and one that says it failed, is
+  important, since a program that said critical must never lie in
+  History; the rest is none. A conversation's one
+  notice is the heaviest kind of those it took the place of unread,
+  and a notice said again in place is the kind its new words say, so
+  a battery running low that turns critical needs him and one
+  charging again no longer does. An answer from Slack's daemon
+  changes a notice's kind though notices are held or its card has
+  gone, since what a thing is doesn't wait on its card, and never to
+  a lighter one than it took from an unread one whose place it took.
+  Four sorts say no kind, and the shell goes on
+  placing them as it did: its own that For You lists as what they
+  ask, a session's question and a want; the calendar's and a call's
+  (`senders.json`'s `unsaid`), since `none` would file a meeting he
+  is due in, or a call ringing for him, under History; any notice
+  kept from before; and one kept with a kind this build doesn't
+  know, as a later build may write, which reads as none said where
+  failing on it would set the whole history aside. The glossary's
+  "notice kind" is another thing, what a notice is about as its
+  program files it; these are "his four kinds" there. Known wrong: a
+  call's notice says neither that it rings nor that it was missed,
+  so neither has a kind yet; a notice of ordinary urgency that asks
+  something of him, as the one to sign in to a network does, is
+  `none`; a notice said again in place forgets a heavier kind it
+  took from one whose place it took, which none of the senders that
+  say one again do; the calendar's notice
+  can't say whether others are in the meeting or whether it has
+  begun, which the shell's own piece knows (`Starting.qml`) and is
+  to say as hints on it, and nothing sends a notice for an
+  invitation or a changed meeting; and mail's own notice comes
+  signed by the browser, so here it is one of the rest, and mail's
+  kind is the Google daemon's to say of its own rows, whose query
+  holds the important mark.
+
+- **A post Slack told him of in a channel he doesn't read every
+  message of knocks: Slack's daemon is asked which a notice was**
+  (2026-12-15, the next step under the same word of Joel's as the
+  entry below: "let's build it and iterate as we go along"). That
+  entry made every channel's notice that holds none of his names a
+  reply in a thread he follows, silent, and wrote down two mentions it
+  so loses: one by a group's handle the machine doesn't name, and one
+  past where Slack cut a long notice's words short. Slack sends a
+  notice from a channel he didn't set to every message for three
+  things only: a reply in a thread he follows, a mention, and a word he
+  asked to hear of. So a notice there that is one of the channel's own
+  posts, and no reply, was sent because it names him or holds his
+  word, whatever its words show. Slack's daemon, which already said
+  post or reply for the channels he reads every message of, is now
+  asked of these too. A habit changes, so plainly what moved: a post
+  in such a channel that holds none of his names knocks, where since
+  the entry below it lay silent; it knocked before that entry, so this
+  gives back the knock a group's handle or a cut mention lost. It lies
+  as a letter the moment it comes and knocks once the daemon answers,
+  within 3 seconds. A reply there stays a letter with no sound, and so
+  does any notice the daemon doesn't answer for. A channel the daemon
+  hasn't named yet is asked of once more, a round of its naming later,
+  so that post's knock comes half a minute late and not never; one
+  still unnamed then lies silent. The answer now decides a sound, so
+  the daemon's reading is tighter: a few words are a post only where
+  they are the whole of it, and a notice with no words, which only
+  its time could match, isn't asked of. An answer that comes once
+  notices are held takes nothing from the letter the notice had. It's
+  better by this document's own terms because the one test is whether
+  someone is stuck until he answers, and a post that named him is
+  that. With it, what a conversation's next
+  notice does for one it takes the place of is mended: it stands for
+  an unread mention as well as an unread reply, from when that one
+  came and not from its own coming, so a busy channel's later posts
+  lay no letter anew once he's been in Slack's window; it does so
+  through being judged again while notices are held; and a notice
+  whose place was taken before the daemon answered for it is stood
+  for, or knocked for, by the one that took it. The journal says when
+  the daemon stops answering or can't say, and when it says again,
+  each once; each such knock is a line by the notice's number, never
+  the channel's name, which the history holds. A group's direct
+  message that he set to every message, asked of a daemon that knows
+  it by other names, came up as a reply each time; it stays counted,
+  as that setting says. Known wrong: a mention by a group's
+  handle, or past the cut, inside a thread's reply still goes quiet,
+  as does either in a channel he reads every message of; a channel he
+  set to every message in Slack that the machine doesn't list knocks
+  at each post, as it did before the entry below, until the machine
+  lists it; a group's direct message under a title is still read
+  as a private channel's, since Slack's daemon knows a group by its
+  people; a post whose notice words a mention otherwise than the post
+  holds it, as by a name of two words, may read as a reply; and a
+  channel of the same name in another workspace may answer for one,
+  since the ask names the channel alone.
 
 - **Of Slack, only what's to him knocks: a thread's reply lies as a
   letter and makes no sound** (2026-12-15, about 20:33Z, at Joel's word
