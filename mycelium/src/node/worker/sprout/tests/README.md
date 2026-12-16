@@ -253,7 +253,20 @@ to an area, each a module of `tests.rs` that shares its helpers:
   anything refused, and none told on a connection that holds a
   presence. It holds the helper that asks one connection several
   asks in turn, each answer waited for ten minutes, past the five
-  a sprout's asker is kept.
+  a sprout's asker is kept. An ask from a hold that lists no one
+  session is refused in one line that names no act, ending on
+  asking again only where no session says the hold; the book is
+  held once for an answer, and each lane's end is looked for apart
+  from the node's thread.
+- `told_own.rs`: the edges of that telling, each time handed: a
+  hold named by what is no id is no lane; of two under one id the
+  later dated is told, on either machine; a lane beside with no
+  session listed, or none living, is told with no address; one
+  here that can't be looked for is taken to live; a starter named
+  in small letters is the asking cell; the read writes nothing in
+  the book or the log; a lane whose end was relayed, answered or
+  not, is told as any other two days on; and the lanes come by
+  machine and then by hold.
 - `start_behind.rs`: what the line of a plain start a cell's session
   asks at the node's own socket keeps of who asked it. Nothing, of
   one that says nothing of the person, the log told nothing. Of one
