@@ -16,7 +16,8 @@
  * one quest never write one file, and the README's line naming the
  * Journey's folder has the backup keep it. Each entry is the line's
  * sha256, when and to which session it was typed, how, by what it came
- * (a need, or the session's own judgement) and the words, fenced. A
+ * (a need, or the session's own judgement) and the words, fenced; a
+ * line a need carried in says who the mesh says sent it as well. A
  * state is an entry of its own naming the line by its sum, the newest
  * one read: `live` says the machine a behaviour was read on, when, and
  * the check that read it, which any cell can run again there; `dropped`
@@ -60,6 +61,12 @@ export interface KeptLine {
 	/** The machine it was typed on. */
 	readonly machine: string;
 	readonly came: LineCame;
+	/**
+	 * The peer the mesh says sent the message that brought a carried
+	 * line. The line's own text proves nothing of who typed it, since
+	 * any session can send those words; who sent them is the mesh's word.
+	 */
+	readonly sentBy?: string;
 	/** When the quest came to hold it. */
 	readonly kept: string;
 	readonly words: string;
@@ -111,6 +118,8 @@ export interface LinesCount {
 const SHA = /^[0-9a-f]{64}$/;
 const FIELD = /^- ([a-z-]+): (.*)$/;
 const FENCE = /^(`{4,})text$/;
+/** A peer's address as an entry may say it: one word, so it stays a field. */
+const SENDER = /^\S{1,64}$/;
 
 /** The sha256 of a line's words, as every keeper of it says it. */
 function sumOf(words: string): string {
@@ -158,6 +167,9 @@ export function renderLine(line: KeptLine): string {
 		`- typed-to: ${to}`,
 		`- machine: ${line.machine}`,
 		`- by: ${cameSaid(line.came)}`,
+		...(line.sentBy !== undefined && SENDER.test(line.sentBy)
+			? [`- sent-by: ${line.sentBy}`]
+			: []),
 		`- kept: ${line.kept}`,
 		"",
 		`${fence}text`,
@@ -216,6 +228,7 @@ function lineFrom(
 	if (!at || !how || !machine || !came || sumOf(words) !== sha) {
 		return undefined;
 	}
+	const sentBy = fields.get("sent-by");
 	return {
 		sha,
 		at,
@@ -223,6 +236,7 @@ function lineFrom(
 		...(to && { typedTo: { address: to[1] ?? "", session: to[2] ?? "" } }),
 		machine,
 		came,
+		...(sentBy !== undefined && SENDER.test(sentBy) && { sentBy }),
 		kept: fields.get("kept") ?? at,
 		words,
 	};
@@ -399,7 +413,17 @@ export function cameSaidOf(line: KeptLine): string {
 	if (typeof line.came !== "string") {
 		const need =
 			line.came.need === undefined ? "a need" : `need ${line.came.need}`;
-		return `${to} on ${line.machine}, carried here by ${need}`;
+		// Said beside the session the line names, never judged against
+		// it: a session signs with its quest's address, the line names
+		// the one its session always has, so the reader tells a relay or
+		// a stranger from the session itself.
+		const sender =
+			line.sentBy === undefined
+				? ""
+				: line.sentBy === line.typedTo?.address
+					? ", which that session sent"
+					: `, which ${line.sentBy} sent`;
+		return `${to} on ${line.machine}, carried here by ${need}${sender}`;
 	}
 	const judged = {
 		within: "judged this quest's own",

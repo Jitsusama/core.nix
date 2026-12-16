@@ -119,7 +119,9 @@ Singleton {
         const presence = record.presence;
         const address = (presence.addresses ?? [])[0];
         const name = named(presence);
-        return {
+        // What its node says it is stuck on, only where its record says so
+        // (PiSource.js's stuckSaid), as For You reads one standing not presenting.
+        return Object.assign({
             window: windowOf(record, kitties, opened),
             address: address,
             title: name.title || address,
@@ -132,7 +134,7 @@ Singleton {
             attach: record.attach ?? null,
             reachable: record.reachable ?? true,
             changed: record.changed ?? 0
-        };
+        }, record.stuck ? { stuck: record.stuck } : {});
     }
 
     // A session parked, by any address it goes by, or null.

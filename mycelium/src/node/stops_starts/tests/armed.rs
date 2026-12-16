@@ -3,6 +3,7 @@
 //! log is told as the arming comes, changes and goes.
 
 use std::fs;
+use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -179,6 +180,14 @@ fn a_file_or_a_folder_another_owns_or_may_write_is_not_taken() {
             matches!(armed(&file), Armed::Untaken(why) if why.contains("than root owns")),
             "a file the node's own user laid, read as a node reads it"
         );
+    } else {
+        // Past what a test's run holds back of a case that passes,
+        // so the log of a run as root shows what was not held.
+        let said = concat!(
+            "a_file_or_a_folder_another_owns_or_may_write_is_not_taken judged nothing: ",
+            "run as root, whose own file is root's, so none the node's user laid is read\n"
+        );
+        io::stderr().write_all(said.as_bytes()).expect("said aloud");
     }
     mode(&file, 0o664);
     assert!(

@@ -57,7 +57,7 @@ mod tests {
         let read = || {
             let listed = r#"{"Ok":{"Places":[{"name":"~/src/core.nix",
                 "folder":"/home/joel/src/core.nix","kind":"checkout","out":false},
-                {"name":"//system/reef","folder":"/home/joel/src/reef/system/reef",
+                {"name":"//strait/reef","folder":"/home/joel/src/reef/strait/reef",
                 "kind":"zone","out":false}]}}"#;
             let listed = listed.replace('\n', "");
             let home = Some(PathBuf::from("/home/joel"));
@@ -87,8 +87,8 @@ mod tests {
         // A zone that names none is asked for as the one zone that
         // ends as it does, which is said for the line; a place that
         // names one has none said.
-        let (kept, misnamed) = (Kept::default(), new(Some("//shore/system/reef")));
-        let zone = "//system/reef";
+        let (kept, misnamed) = (Kept::default(), new(Some("//shore/strait/reef")));
+        let zone = "//strait/reef";
         let took = asked_in(&kept, read, &misnamed);
         assert_eq!(took, (new(Some(zone)), Some(zone.to_owned())));
         let unread = || panic!("places kept were read again");

@@ -58,14 +58,14 @@ fn emptied_with(dir: &Path) -> Option<Vec<String>> {
 }
 
 /// The folder under `dir` a node's looks are kept in.
-fn looks(dir: &Path) -> PathBuf {
+pub(super) fn looks(dir: &Path) -> PathBuf {
     let folder = dir.join("stops-and-starts");
     fs::create_dir(&folder).expect("the folder");
     folder
 }
 
 /// The only line of the day's file in `folder`.
-fn kept_line(folder: &Path) -> Value {
+pub(super) fn kept_line(folder: &Path) -> Value {
     let day = Timestamp::now().to_zoned(jiff::tz::TimeZone::UTC).date();
     let kept = fs::read_to_string(folder.join(format!("{day}.jsonl"))).expect("the day's file");
     serde_json::from_str(kept.trim()).expect("one line")

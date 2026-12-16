@@ -26,7 +26,7 @@ export interface LookCopy {
 const PATH_CHARS = 2000;
 
 /** A quest's id, whole. */
-const QUEST = /^QEST-\d{8}-[0-9A-Z]{6}$/;
+const QUEST = /^(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}$/;
 
 /** A SHA-256 in lower-case hex. */
 const SHA256 = /^[0-9a-f]{64}$/;

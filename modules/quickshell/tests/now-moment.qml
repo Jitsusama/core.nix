@@ -6496,6 +6496,7 @@ ShellRoot {
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         clearedSessionStaysOut(forYou, lookAt);
         putOffSessionIsSeen();
+        standingSessionShows(forYou);
         changedThingsShowAgain(toDo, lookAt);
         trayLightsForWhatNeedsHim(toDo, lookAt);
         forYouIsFourMenus(toDo, lookAt);
@@ -7786,6 +7787,34 @@ ShellRoot {
             [served, place.letter().led],
             ["Eleven name two trips.", "Eleven name two trips.\nI'd choose: the first trip.\n"
                 + "Options:\nThe first trip\nBoth trips"]);
+        // One that lists no answer, takes his own words and says the one it would
+        // choose has that choice to agree to, first under what it is.
+        agents.wants = { WANTG: { parts: listed,
+            answers: { want: "question@1", choices: [], own: true } } };
+        const agreeing = place.verbs();
+        const sent = agents.answered.length;
+        theLauncher.said = [];
+        agreeing[1].run();
+        same("an ask that lists no answer, takes his words and says the one it would choose "
+            + "has that to agree to, first under what it is, the choice said after its "
+            + "name and so not over the options too; Return on it sends his yes with that "
+            + "choice as his own words, and the foot says so; its other acts may go below "
+            + "the fold, and For You's row says it takes his words, never a count of none",
+            [place.letter().led, agreeing.map(row => [row.name, row.below === true]),
+                [agreeing[1].note, agreeing[1].noteStands, agreeing[1].side ?? ""],
+                agents.answered.slice(sent).map(one => [one.address, one.fields, one.label]),
+                theLauncher.said, pile.own(pile.current()).side],
+            ["Eleven name two trips.\nOptions:\nThe first trip\nBoth trips",
+                [["Which trip does one count in?", false], ["Go With Its Choice", false],
+                ["Deal With It", true], ["In Your Own Words", true], ["Put It Off", true]],
+                ["the first trip", true, ""],
+                [["WANTG", { want: "question@1",
+                    other: "Yes, go with your choice: the first trip." },
+                    "Go With Its Choice"]],
+                [["answered Go With Its Choice", ""]],
+                "needs your answer \u00b7 in your own words"]);
+        agents.answered = agents.answered.slice(0, sent);
+        theLauncher.said = [];
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
@@ -8506,6 +8535,157 @@ ShellRoot {
         Sessions.seen = [];
         Sessions.putOffAsked = [];
         Niri.focused = null;
+    }
+
+    // A session whose node says it stands not presenting, with others
+    // waiting on it or its quest the one being driven, is a thing to do in
+    // For You, seen without looking: on 16 December 2026 a lead session
+    // stood 32 minutes at a question only its own terminal showed, its
+    // whole web waiting, and nothing on Joel's laptop said so (KP0L6A's
+    // ruling that day). It stands under its cell in Agents, says what he's
+    // to do and how many sessions it blocks, counts in the tray, and home's
+    // row and its letter say whose it is and how many it holds up. Go To
+    // goes to its session, whose own terminal shows what it waits at. It
+    // leaves the moment its record says `stuck` no more; one he put off
+    // stays out while it has stood since the same moment, and is back once
+    // it stands anew. One nothing hangs on, or stuck another way, isn't
+    // listed.
+    function standingSessionShows(forYou) {
+        const since = Date.now() - 20 * 60000;
+        const stuck = more => Object.assign({ by: "node", why: "not-presenting",
+            of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+            since: since, weight: { started: 2, orchestrates: 0,
+                first: ["HW2L3M", "NMKI2S"] } }, more);
+        const lead = said => Object.assign({ address: "VEASWG", title: "The Lead",
+            machine: "lantern", presence: { session: "s-lead", addresses: ["VEASWG"] } },
+            said === null ? {} : { stuck: said });
+        const waiter = { address: "HW2L3M", title: "The First Waiting",
+            presence: { session: "s-waits", addresses: ["HW2L3M"] } };
+        const key = "on:waiting:stands:VEASWG";
+        const row = () => forYou().find(one => one.key === key) ?? null;
+        // How many For You holds, how many of them need him now, what the
+        // tray says and whether it's lit, and what home's Now row says.
+        const says = () => [ForYouHolds.count, now.forYouBands.now.length, inTray.value,
+            inTray.active, now.homeSays()];
+        const stoodBefore = [WaitingOnYou.now, Sessions.wanting, now.lookTexts, now.givenGone,
+            Sessions.running, Sessions.parked];
+        WaitingOnYou.now = [];
+        Sessions.wanting = [];
+        Sessions.parked = [];
+        now.lookTexts = {};
+        now.givenLeaves({});
+        agents.rows.VEASWG = { key: "agent:VEASWG", name: "The Lead", side: "",
+            doing: "not presenting" };
+        Sessions.running = [lead(null), waiter];
+        const calm = says();
+        Sessions.running = [lead(stuck({})), waiter];
+        const stands = says();
+        const shown = forYou().map(one => [one.key, one.heading === true ? one.name : ""]);
+        root.same("a session standing not presenting that others wait on is a thing to do "
+            + "in For You, under its cell in Agents",
+            shown, [["on:waitingOnYou:kind:agent", ""],
+                ["on:heading:cell:VEASWG", "The Lead \u00b7 not presenting"], [key, ""]]);
+        root.same("it counts among what needs him now, lights the tray, and home's row says "
+            + "whose it is",
+            [calm, stands], [[0, 0, "0", false, ""],
+                [1, 1, "1", true, "The Lead isn't answering"]]);
+        const made = row();
+        root.same("its row says what he's to do, how many sessions it blocks and how long "
+            + "it has waited, as a thing to do a session left him",
+            [made.name, made.side, made.note, made.forYou, made.hue],
+            ["Find Out Why It Isn't Answering", "blocks 2 sessions", "waiting 20 min",
+                { kind: "do", source: "sessions", says: String(since) }, "strong"]);
+        Sessions.running = [lead(stuck({})), waiter];
+        root.same("and is the same row while it says the same, the sessions listed anew",
+            [row() === made], [true]);
+        // Inside: Go To, the door to its cell where the launcher holds the
+        // doors into Agents, and Put It Off; nothing that says words to a
+        // session that isn't answering.
+        const sourcesWere = theLauncher.sources;
+        theLauncher.sources = sourcesWere.concat([{ settings: { name: "doors" },
+            withCell: (acts, address, name) =>
+                acts.concat([{ name: `Its Cell ${address} ${name}` }]) }]);
+        const acts = made.verbs().map(act => [act.name, act.side ?? ""]);
+        theLauncher.sources = sourcesWere;
+        root.same("inside are Go To, its cell's page and Put It Off, and no words to say to it",
+            acts, [["Go To", "The Lead"], ["Its Cell VEASWG The Lead", ""],
+                ["Put It Off", "until it stops answering again"]]);
+        Sessions.wentTo = null;
+        made.verbs()[0].run();
+        root.same("Go To goes to its session", [Sessions.wentTo?.address ?? null], ["VEASWG"]);
+        Sessions.wentTo = null;
+        const plate = made.drawer();
+        root.same("its drawer says whose it is, who waits on it by name, where it runs and "
+            + "its node's own line, then what to press",
+            [plate.eyebrow, plate.title, plate.facts.slice(2).map(fact => fact.value),
+                plate.body.split("\n").length],
+            ["from The Lead \u00b7 to-do", "Find Out Why It Isn't Answering",
+                ["The First Waiting, NMKI2S", "lantern", "VEASWG",
+                    "the hold 7a0c68f0 has run a program 45 s with nothing presenting"], 4]);
+        // Its letter says whose it is in its path, what he's to do, and
+        // how many sessions it holds up; Return on what it is goes there.
+        const lies = now.letters.things().find(thing => thing.is === `stands:VEASWG:${since}`);
+        const letter = lies ? now.letters.saysOf(lies) : null;
+        root.same("it lies as a letter, his to do, that names its session, says what he's "
+            + "to do and how many sessions it holds up",
+            [lies?.from, lies?.does, letter?.triggered, letter?.is, letter?.holds,
+                letter?.led.split("\n").length],
+            ["todo", true, "The Lead", "Find Out Why It Isn't Answering", "2 sessions", 3]);
+        // d on it puts it off; it stays out while it has stood since the
+        // same moment, u puts it back, and one standing anew is back.
+        const putOff = () => row().verbs().find(act => act.act === "ending");
+        const off = putOff();
+        off.run();
+        const out = [row() === null].concat(says());
+        off.undo();
+        const undone = [row() === null].concat(says().slice(0, 1));
+        putOff().run();
+        Sessions.running = [lead(stuck({ since: since + 60000 })), waiter];
+        const anew = [row() === null].concat(says().slice(0, 1));
+        root.same("put off it stays out and counts for nothing, u puts it back, and one "
+            + "that stands anew is back",
+            [out, undone, anew], [[true, 0, 0, "0", false, ""], [false, 1], [false, 1]]);
+        // It leaves the moment its record says it's stuck no more, and the
+        // row he held then says its session is gone where it is.
+        Sessions.running = [lead(null), waiter];
+        const left = [row() === null].concat(says());
+        Sessions.running = [waiter];
+        const toldBefore = theLauncher.heard.length;
+        made.verbs()[0].run();
+        root.same("it leaves once its session presents, and Go To on a row whose session "
+            + "is listed no more says it's gone",
+            [left, Sessions.wentTo, theLauncher.heard.length - toldBefore],
+            [[true, 0, 0, "0", false, ""], null, 1]);
+        // One whose quest is the one being driven is listed with nobody
+        // waiting, saying since when and no count; one nothing hangs on, one stuck another
+        // way and one parked that weighs nothing aren't. The one he put
+        // off is let back first, these having stood since the same moment.
+        now.givenLeaves({});
+        const driven = stuck({ weight: { started: 0, orchestrates: 0, quest: "driving" } });
+        Sessions.running = [lead(driven)];
+        const alone = row();
+        const aloneLies = now.letters.things()
+            .find(thing => thing.is === `stands:VEASWG:${since}`);
+        const aloneSays = [alone?.side, alone?.note, ForYouHolds.count, ForYouHolds.asks,
+            aloneLies ? now.letters.saysOf(aloneLies).holds : null];
+        Sessions.running = [];
+        Sessions.parked = [lead(stuck({ weight: { started: 1, orchestrates: 1 } }))];
+        const parked = [row()?.side, ForYouHolds.count];
+        Sessions.parked = [];
+        Sessions.running = [lead(stuck({ weight: { started: 0, orchestrates: 0 } })),
+            Object.assign({}, waiter, { stuck: stuck({ why: "gone" }) })];
+        const unweighed = [row() === null, ForYouHolds.count];
+        root.same("one whose quest is driven is listed with nobody waiting, one parked as "
+            + "one running, and one nothing hangs on or stuck another way isn't",
+            [aloneSays, parked, unweighed],
+            [["20 min ago", "", 1, 0, ""], ["blocks 2 sessions", 1], [true, 0]]);
+        delete agents.rows.VEASWG;
+        WaitingOnYou.now = stoodBefore[0];
+        Sessions.wanting = stoodBefore[1];
+        now.lookTexts = stoodBefore[2];
+        now.givenLeaves(stoodBefore[3]);
+        Sessions.running = stoodBefore[4];
+        Sessions.parked = stoodBefore[5];
     }
 
     function clearedSessionStaysOut(forYou, lookAt) {

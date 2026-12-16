@@ -110,6 +110,10 @@ the person's words and the quest:
   it, read back from the need's own text with its sum checked. A
   cell started for a need reads the line before it has a quest, so
   the line waits, eight at the most, until the session has one.
+  Beside it goes the mesh's own word of who sent the message that
+  brought it, and that message's id, read from what the delivery
+  carries and never from the text; `quest lines` says the sender
+  after the session the line names.
 
 Each is an entry in this machine's file for the day beside the
 Journey's, `attachments/journey/lines-DAY-from-MACHINE.md`: its
@@ -154,7 +158,12 @@ and whom it reached.
   where work stands rather than for work. A missed line stays with
   its session, as every line did before.
 - The need proves nothing of who typed. Any session can send the same
-  frame; a reader weighs it by the session it names.
+  frame, and the quest it reaches keeps it among the person's lines;
+  a reader weighs it by who the mesh says sent it, kept beside the
+  session it names. The two differ for a true line too where its
+  session signs with its quest's address, since the line names the
+  one a session always has, and a need passed on shows who passed
+  it. A line a cell was started with has no sender to keep.
 - A need nobody works on is refused by the mesh unless the machine
   can start a cell for it, and the session is then told the line is
   its own to pass on.
