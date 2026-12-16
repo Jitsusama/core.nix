@@ -67,6 +67,25 @@ it("reads a refusal's kind past the door it opens with", () => {
 	});
 });
 
+it("says a tree whose index the guard couldn't list as a kind of its own", () => {
+	// The refusal every tree met where the sweep's PATH held no shell to
+	// list an index with: counted with no kind, it read as any other.
+	const unlisted = (tree: string) =>
+		`${tree}'s index couldn't be read for the repositories inside it: it isn't one plain file pi could open and write out, git failed to list it, it names a folder in a way that isn't text, or it names a path that leads out of the tree or into a git folder. So git won't run there for pi outside the sandbox: git would start in each, with settings a sandboxed command can write.`;
+
+	const said = keptForGit([
+		{ path: "/t/one", said: unlisted("/t/one") },
+		{ path: "/t/two", said: unlisted("/t/two") },
+	]);
+
+	expect(said).toEqual({
+		keptForGit: {
+			"its index couldn't be read for the repositories inside it, as where git or the shell that lists it won't start, so git won't run there":
+				{ count: 2, first: "/t/one" },
+		},
+	});
+});
+
 it("repeats none of a folder's name, whatever a command wrote into it", () => {
 	// A tree's .git file names its repository, and a sandboxed command
 	// can write that file: spaces, stops and words of its choosing.

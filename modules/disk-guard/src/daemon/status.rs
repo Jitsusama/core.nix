@@ -4,6 +4,7 @@
 use super::asked::mark;
 pub use super::passes::LastPass;
 use super::unmeasured::Moment;
+pub use super::who_writes::Writing;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -107,15 +108,9 @@ pub struct Status {
     /// Who writes, unread: a step that can't read them freezes nobody.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub writers_unread: Option<super::who_writes::Unread>,
-}
-
-/// A process writing most of what's written, as the status file says it.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Writing {
-    pub name: String,
-    pub pid: u32,
-    /// Bytes a second.
-    pub rate: f64,
+    /// What routine work waits for, while the power keeps it waiting.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub routine: Option<super::routine::Waits>,
 }
 
 /// One thing cleared, as the status file lists it.
@@ -273,8 +268,8 @@ pub(super) fn restamp(path: &Path, now: f64) -> io::Result<()> {
         Ok(Some(mut left)) => {
             left.insert("heartbeat".to_owned(), now.into());
             // A guard only starting has no pass at work and has read
-            // nobody, whatever the one before found as it left.
-            left.retain(|key, _| key != "passing" && key != "writers_unread");
+            // nobody and no power, whatever the one before found.
+            left.retain(|key, _| !["passing", "writers_unread", "routine"].contains(&&**key));
             // Nor is a moment the last guard told still to come once it
             // has passed, which the broker would pass on as if it were.
             if let Some(serde_json::Value::Array(filesystems)) = left.get_mut("filesystems") {
@@ -578,6 +573,7 @@ impl Guard {
                 .map_or_else(Vec::new, crate::disks::Watch::status),
             wont_run: self.wont_run(now),
             writers_unread: self.unread_writers(),
+            routine: self.memory.waits.clone(),
         };
         status.notice = crate::notices::standing(&status);
         self.tell_holders(&mut status, home);
