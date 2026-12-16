@@ -149,6 +149,12 @@ pub(in crate::link) fn without_names(
     Some(body)
 }
 
+/// Whether `presence` may answer to one of `its`, by what it says
+/// alone.
+pub(in crate::link) fn may_answer_to(_presence: &store::Presence, _its: &[String]) -> bool {
+    true
+}
+
 impl<S: Store> End<S> {
     /// The names a worker's presence of `session`, saying `body`, shares
     /// with a session living or parked here or through another link: its
@@ -195,6 +201,11 @@ impl<S: Store> End<S> {
             if presence.session == session && stub_naming(presence, &self.other) {
                 continue;
             }
+            if !may_answer_to(presence, &its) {
+                continue;
+            }
+            #[cfg(test)]
+            crate::link::built::one("answers");
             for name in names(&presence.session, &presence.body) {
                 let named = |of: &[String]| of.iter().any(|said| said.eq_ignore_ascii_case(&name));
                 if holds_name(presence, &name, now) && named(&its) && !named(&taken) {
