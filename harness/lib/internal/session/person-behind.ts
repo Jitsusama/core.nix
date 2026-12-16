@@ -57,7 +57,9 @@ import {
 	type SaidBehind,
 } from "../../mesh/started-own.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
+import { namedToStarter } from "../quest/sessions/kept-seed.ts";
 import { isRecord } from "../record.ts";
+import type { NamedModel } from "./asked-models.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
 import { type StartWords, startWords, takeStartWords } from "./first-prompt.ts";
 import { noPersonHere } from "./no-person.ts";
@@ -280,17 +282,7 @@ export async function personBehind(
 	if (personSpokeIn(reads.branch, reads.args, socket !== undefined)) {
 		return { by: "line" };
 	}
-	const state = kept(session);
-	if (state.start === undefined) {
-		const ask = reads.ask ?? ((at: string) => behindStart(at, NODE_WITHIN_MS));
-		try {
-			const said = socket === undefined ? undefined : await ask(socket);
-			if (said !== undefined) state.start = said;
-		} catch {
-			// A node that can't be asked says nothing of who asked.
-		}
-	}
-	const start = state.start;
+	const start = await nodesWord(session, socket, reads.ask);
 	if (start === undefined) return undefined;
 	const cell = "cell" in start ? start.cell : undefined;
 	const surface = "surface" in start ? start.surface : undefined;
@@ -300,4 +292,52 @@ export async function personBehind(
 		...(cell === undefined ? {} : { cell }),
 		...(surface === undefined ? {} : { surface }),
 	};
+}
+
+/**
+ * What the node at `socket` says of who is behind `session`'s start,
+ * or nothing where it says nobody is, can't be asked or there is none
+ * to ask. A yes is kept for the session's life in this process;
+ * anything else is asked again, since a node may answer late.
+ */
+async function nodesWord(
+	session: SessionRef,
+	socket: string | undefined,
+	ask: BehindReads["ask"] = (at) => behindStart(at, NODE_WITHIN_MS),
+): Promise<PersonAsked | SaidBehind | undefined> {
+	const state = kept(session);
+	if (state.start === undefined) {
+		try {
+			const said = socket === undefined ? undefined : await ask(socket);
+			if (said !== undefined) state.start = said;
+		} catch {
+			// A node that can't be asked says nothing of who asked.
+		}
+	}
+	return state.start;
+}
+
+/**
+ * The models the person named to the session that asked `session`'s
+ * start, as the seed its `log` keeps says them, where its node says
+ * a person is behind that start: they asked it, or the cell that
+ * asked said they were behind it. A seed is whoever started pi's to
+ * write and a log its session's shell's, and a model gate is a gate
+ * on the person's money, so a seed alone names nothing: not in a
+ * session only a line in its log speaks for, since that line is no
+ * word of the start the seed came with, nor where there is no node to
+ * ask, as in a conversation a host runs, nor in one that runs for
+ * another's. The node is asked only where the seed names a model.
+ */
+export async function namesStartCarried(
+	session: SessionRef,
+	log: { readonly entries: readonly unknown[]; readonly id: string },
+	reads: Pick<BehindReads, "env" | "ask"> = {},
+): Promise<readonly NamedModel[]> {
+	const named = namedToStarter(log.entries, log.id);
+	if (named.length === 0) return [];
+	const env = reads.env ?? process.env;
+	if (env.SUBAGENT_RUN_ID || noPersonHere()) return [];
+	const vouched = await nodesWord(session, nodeToAsk(env), reads.ask);
+	return vouched === undefined ? [] : named;
 }

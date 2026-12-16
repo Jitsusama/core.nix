@@ -31,10 +31,14 @@ async function roster() {
 }
 
 /** Where a round is asked from, after the person typed `said`. */
-const seat = (said: string[] = []) => ({
+const seat = (
+	said: string[] = [],
+	named: { model: string; at: number }[] = [],
+) => ({
 	place: {},
 	sessionModel: OPUS,
 	said,
+	named,
 });
 
 describe("a round's who naming a model", () => {
@@ -60,6 +64,19 @@ describe("a round's who naming a model", () => {
 				path,
 				"reviewers",
 				seat(["have gpt review it"]),
+			),
+		).toBeUndefined();
+	});
+
+	it("runs when the session's starter carried that model as the person's naming", async () => {
+		const { loaded, path } = await roster();
+		expect(
+			await refusedWhoModel(
+				{ hawk: { model: "openai/gpt-5.5" } },
+				loaded,
+				path,
+				"reviewers",
+				seat([], [{ model: "gpt", at: 1_797_000_000_000 }]),
 			),
 		).toBeUndefined();
 	});
