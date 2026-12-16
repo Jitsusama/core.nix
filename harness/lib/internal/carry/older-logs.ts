@@ -19,7 +19,11 @@
  * thousands costs a listing and not a read of each, and a short id
  * takes in no other session's. In the placed log's own folder every
  * log is read, whatever its name: an arrival places a log under the
- * name its done file gives, and pi there reads each one's header.
+ * name its done file gives, and pi there reads each one's header. One
+ * lying directly in the store is taken as one in a folder beneath it
+ * is: a pi given the store as its session folder keeps its logs there
+ * and opens one there before any beneath, so a session begun so and
+ * carried back was begun again on the copy it left.
  *
  * A log is told from the one placed by the file it is, read again at
  * each, so one placed again meanwhile is still the one that came.
@@ -695,9 +699,10 @@ interface Unseen {
 }
 
 /**
- * Every log of the session `id` in pi's store `sessions`, in order:
- * those named as pi names one, and in the folder `beside` those under
- * any name; and each place there that couldn't be looked at.
+ * Every log of the session `id` in pi's store `sessions`, in order,
+ * lying directly in it or in a folder beneath it: those named as pi
+ * names one, and in the folder `beside` those under any name; and each
+ * place there that couldn't be looked at.
  */
 function logsOf(
 	id: string,
@@ -707,16 +712,25 @@ function logsOf(
 	const found: string[] = [];
 	const unseen: Unseen[] = [];
 	const own = fileAt(beside);
-	for (const folder of namesIn(sessions, unseen)) {
-		const under = join(sessions, folder);
-		if (!is(under, "folder", unseen)) continue;
-		const ending = fileAt(under) === own ? SESSION_LOG : `_${id}${SESSION_LOG}`;
-		for (const name of namesIn(under, unseen)) {
-			if (!name.endsWith(ending)) continue;
-			const path = join(under, name);
-			if (!is(path, "file", unseen)) continue;
-			if (headerId(path) === id) found.push(path);
-			else if (name.endsWith(`_${id}${SESSION_LOG}`)) unread(path, unseen);
+	const named = `_${id}${SESSION_LOG}`;
+	/** What a log's name ends with in `folder`: any log's, beside the placed one. */
+	const endingIn = (folder: string) =>
+		fileAt(folder) === own ? SESSION_LOG : named;
+	const take = (path: string, name: string) => {
+		if (headerId(path) === id) found.push(path);
+		else if (name.endsWith(named)) unread(path, unseen);
+	};
+	const top = endingIn(sessions);
+	for (const name of namesIn(sessions, unseen)) {
+		const under = join(sessions, name);
+		const kind = kindOf(under, unseen);
+		if (kind === "file" && name.endsWith(top)) take(under, name);
+		if (kind !== "folder") continue;
+		const ending = endingIn(under);
+		for (const inner of namesIn(under, unseen)) {
+			if (!inner.endsWith(ending)) continue;
+			const path = join(under, inner);
+			if (kindOf(path, unseen) === "file") take(path, inner);
 		}
 	}
 	return { found, unseen };
@@ -742,15 +756,17 @@ function namesIn(path: string, unseen: Unseen[]): string[] {
 }
 
 /**
- * Whether what lies at `path` is itself a folder, or a plain file, and
- * no link to one. One that is there and can't be looked at is added to
- * `unseen`: a folder that lists its names and lets none be looked at
- * would otherwise read as one whose every log went since.
+ * Whether what lies at `path` is itself a folder or a plain file, and
+ * no link to one, or nothing for neither. One that is there and can't
+ * be looked at is added to `unseen`: a folder that lists its names and
+ * lets none be looked at would otherwise read as one whose every log
+ * went since.
  */
-function is(path: string, kind: "folder" | "file", unseen: Unseen[]): boolean {
+function kindOf(path: string, unseen: Unseen[]): "folder" | "file" | undefined {
 	try {
 		const stats = lstatSync(path);
-		return kind === "folder" ? stats.isDirectory() : stats.isFile();
+		if (stats.isDirectory()) return "folder";
+		return stats.isFile() ? "file" : undefined;
 	} catch (error) {
 		// Gone since it was listed: nothing is there to open.
 		if (!isGone(error)) {
@@ -759,7 +775,7 @@ function is(path: string, kind: "folder" | "file", unseen: Unseen[]): boolean {
 				why: `it couldn't be looked at (${messageOf(error)}), so whether it is, or holds, an older log of the session isn't known`,
 			});
 		}
-		return false;
+		return undefined;
 	}
 }
 
