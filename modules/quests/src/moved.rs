@@ -437,13 +437,13 @@ mod tests {
         assert_eq!(
             owners,
             ["QEST-20261115-4S6QRI", "PN2VZC", "XUBK2E", "Y2YBTS"],
-            "each owner as the quest it names, in the asks' order by key"
+            "each owner as the hypha it names, in the asks' order by key"
         );
         let quests = [quest("QEST-20261115-4S6QRI", "active")];
         let quests: Vec<Quest> = quests.iter().map(Quest).collect();
         let asks = asks(&text);
         let made = entries(&asks, &Looked::new(), &quests, &words(), now());
-        assert_eq!(made.len(), 1, "a quest named by its id is its own");
+        assert_eq!(made.len(), 1, "a hypha named by its id is its own");
     }
 
     #[test]
@@ -652,7 +652,7 @@ mod tests {
                 "moved:quests:QEST-20261023-ONE",
                 "moved:quests:QEST-20261024-THREE",
             ],
-            "only open quests that moved, the latest line first"
+            "only open hyphae that moved, the latest line first"
         );
         let one = &made["moved"][1];
         assert_eq!(one["name"], "QEST-20261023-ONE's title");

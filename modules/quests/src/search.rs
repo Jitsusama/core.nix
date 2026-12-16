@@ -178,7 +178,7 @@ mod tests {
                 "row:quests:QEST-20250105-BANNER",
                 "row:quests:QEST-20250106-THEMES"
             ]),
-            "open first, then Quests' order among the alike: {answer}"
+            "open first, then Hyphae's order among the alike: {answer}"
         );
         let rows: Vec<&String> = answer["rows"]
             .as_object()
@@ -214,7 +214,7 @@ mod tests {
                 "row:quests:QEST-20250101-TUNEDUP"
             ]),
             "the open one first, though Tune answers better, which leads the ended though \
-             Quests lists it second: {answer}"
+             Hyphae lists it second: {answer}"
         );
     }
 

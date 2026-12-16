@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(
             b["held"]["session"],
             Value::Null,
-            "a session only owning a quest's id holds none"
+            "a session only owning a hypha's id holds none"
         );
     }
 

@@ -169,7 +169,7 @@ mod tests {
             assert_ne!(
                 words.fill(key, &[]),
                 "",
-                "core's vocabulary lacks Quests' {key}"
+                "core's vocabulary lacks Hyphae's {key}"
             );
         }
     }
