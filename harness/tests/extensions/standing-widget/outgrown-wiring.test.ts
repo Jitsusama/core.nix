@@ -135,7 +135,9 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 		vi.setSystemTime(NOON + 60_000);
 		const same = await session.stands();
 		const after: (string | undefined)[] = [];
-		for (const hours of [1, 2, 3]) {
+		// Twice round, since the three are counted from the last telling
+		// and not from the first.
+		for (const hours of [1, 2, 3, 4, 5, 6]) {
 			vi.setSystemTime(NOON + hours * HOUR);
 			await session.compacts();
 			after.push((await session.stands())?.split("\n")[1]);
@@ -147,10 +149,14 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 			undefined,
 			undefined,
 			"Compactions this session's log holds in the last day: 6. Landings this hypha's record holds in that day: 0.",
+			undefined,
+			undefined,
+			"Compactions this session's log holds in the last day: 9. Landings this hypha's record holds in that day: 0.",
 		]);
 		expect(recorded().map((line) => line.at)).toEqual([
 			"2026-12-16T12:00:00.000Z",
 			"2026-12-16T15:00:00.000Z",
+			"2026-12-16T18:00:00.000Z",
 		]);
 	});
 
@@ -555,15 +561,40 @@ describe("a cell a session starts", () => {
 		);
 	});
 
-	it.each([
-		["only reached a session that runs", { how: "hosted", sessionId: "a" }],
-		["named an id shaped as no name", { how: "host", sessionId: "a\nb" }],
-	])("is not kept where a spawn %s", async (_what, details) => {
+	it("is not kept where a spawn only reached a session that runs", async () => {
 		const session = loaded();
 
-		await session.spawns({ action: "spawn" }, { ok: true, ...details });
+		await session.spawns(
+			{ action: "spawn" },
+			{ ok: true, how: "hosted", sessionId: "a-session" },
+		);
 
 		expect([recorded(), session.kept(OWN_SPLIT_ENTRY)]).toEqual([[], []]);
+	});
+
+	// As a sprout's: the start is kept, and of where it began only
+	// what is shaped as a name.
+	it("keeps of a spawn's start only what is shaped as a name", async () => {
+		const session = loaded();
+		const held = { ok: true, how: "held", machine: "kestrel", held: "ab12" };
+
+		await session.spawns({ action: "spawn" }, held);
+		await session.spawns({ action: "spawn" }, { ...held, held: "a\nb" });
+		await session.spawns({ action: "spawn" }, { ...held, machine: "k\nb" });
+
+		const split = {
+			kind: "split",
+			session: SESSION,
+			cell: "YDS9X3",
+			at: "2026-12-16T12:00:00.000Z",
+			told_at: null,
+			by: "spawn",
+		};
+		expect(recorded()).toEqual([
+			{ ...split, machine: "kestrel", held: "ab12" },
+			{ ...split, machine: "kestrel" },
+			{ ...split, held: "ab12" },
+		]);
 	});
 
 	// What the session is told it started is what the record holds.

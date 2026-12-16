@@ -316,7 +316,8 @@ async function questCounted(
 /**
  * The telling `session` is owed at `now`, kept in the machine's record,
  * with `logged` what its log holds: nothing where no sign holds, where
- * it was told and has neither compacted since nor gained a sign, where
+ * it was told and has neither compacted three times since nor gained
+ * a sign, where
  * the mesh names no address the session signs with, or where the line
  * couldn't be kept, since nothing is told that the record doesn't
  * hold. Nothing is kept once `call.open` is false.
@@ -406,12 +407,18 @@ function startedIn(details: unknown): StartedWhere | undefined {
 
 /**
  * The session a spawn's answer says it started, as a start is kept:
- * by the id the answer names it with, where that is shaped as a name.
+ * the id the answer names it with and its machine, each only where it
+ * is shaped as a name, as a sprout's are.
  */
 function spawnedIn(input: unknown, details: unknown): StartedWhere | undefined {
 	const began = spawnStarted(input, details);
-	if (began === undefined || !shapedAsName(began.id)) return undefined;
-	return { held: began.id, by: "spawn" };
+	if (began === undefined) return undefined;
+	const { id, machine } = began;
+	return {
+		by: "spawn",
+		...(machine !== undefined && shapedAsName(machine) ? { machine } : {}),
+		...(shapedAsName(id) ? { held: id } : {}),
+	};
 }
 
 /**

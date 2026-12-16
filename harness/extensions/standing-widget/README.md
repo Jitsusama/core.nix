@@ -139,8 +139,8 @@ left Landed naming the change before.
     an `own-split` entry where the record kept the line: a measure
     counts the pairs, which are cells started on this sign with
     nobody's word. A start is a `mesh_sprout` answered, or a spawn
-    of the session's own hypha that began a session and neither
-    reached, adopted nor reopened one
+    that began a session, whichever hypha it loads, and neither
+    reached, adopted nor reopened one, nor only printed its command
     (`lib/internal/quest/sessions/spawn-started.ts`), whose line says
     `by: spawn`: on his laptop a piece of a hypha's own goes by a
     spawn, and on 16 December a session there spawned twice after

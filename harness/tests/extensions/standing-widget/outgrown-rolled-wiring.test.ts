@@ -69,6 +69,28 @@ describe("a session whose log has rolled over", () => {
 		]);
 	});
 
+	// A log rolls at a compaction, so the three since a telling lie
+	// across the roll: the one it rolled at is carried, and counts.
+	it("counts toward its next telling a compaction from before the roll", async () => {
+		const session = await toldAndSplit();
+		vi.setSystemTime(NOON + HOUR);
+		await session.compacts();
+		const fresh = loaded(session.rolls(), ROLLED);
+		await fresh.begins();
+		vi.setSystemTime(NOON + 2 * HOUR);
+		await fresh.compacts();
+		const early = await fresh.stands();
+		vi.setSystemTime(NOON + 3 * HOUR);
+		await fresh.compacts();
+
+		const told = await fresh.stands();
+
+		expect([early, told?.split("\n")[1]]).toEqual([
+			undefined,
+			"Compactions this session's log holds in the last day: 6. Landings this hypha's record holds in that day: 0.",
+		]);
+	});
+
 	// The entry kept beside a compaction is appended in a handler that
 	// may run after the roll has read the branch, and the compaction
 	// itself is left in the parent by the roll after: what the roll is

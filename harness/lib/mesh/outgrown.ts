@@ -211,7 +211,11 @@ export interface SplitLine {
 	readonly told_at: string | null;
 	/** The machine the start's answer named, where it named one. */
 	readonly machine?: string;
-	/** The id the start's answer said it is held by there. */
+	/**
+	 * The id the start's answer names the cell by: what holds it on
+	 * its machine for a sprout or a spawn held elsewhere, else the
+	 * session's id, or the key its first words wait under.
+	 */
 	readonly held?: string;
 	/**
 	 * The tool that started it where that was a spawn; a line that
