@@ -124,6 +124,19 @@ pub struct Offers {
     pub left: usize,
 }
 
+impl Offers {
+    /// What says how many lines of what it tells aren't here: last
+    /// under what it tells, and before a pick of his on the row
+    /// that says what Return does. Nothing where it is told whole.
+    pub fn cut(&self) -> Option<String> {
+        match self.left {
+            0 => None,
+            1 => Some("1 more line was cut from this".to_owned()),
+            more => Some(format!("{more} more lines were cut from this")),
+        }
+    }
+}
+
 fn line(said: &Value) -> String {
     one_line(said.as_str().unwrap_or("")).trim().to_owned()
 }

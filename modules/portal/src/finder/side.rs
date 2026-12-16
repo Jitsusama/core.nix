@@ -164,8 +164,9 @@ fn kind(look: &Look) -> &'static str {
 /// What Return does with a look on the row the side is drawn for:
 /// in the list of looks it opens it, or lists its answers where
 /// they're picked from here; a level in it opens it or picks the
-/// row's answer. Nothing where its session calls opening it
-/// nothing and it is opened from the list.
+/// row's answer, said after how much of what it tells was cut, so
+/// none is picked over a body taken for whole. Nothing where its
+/// session calls opening it nothing and it is opened from the list.
 fn returns(look: &Look, on: On) -> Option<String> {
     let act = look.offers.act.as_deref();
     let does = match on {
@@ -174,7 +175,9 @@ fn returns(look: &Look, on: On) -> Option<String> {
         On::Within(None) => act.unwrap_or(OPENS).to_owned(),
         On::Within(Some(nth)) => {
             let choice = look.offers.choices.get(nth)?;
-            format!("pick \"{}\"", choice.label)
+            let cut = look.offers.cut();
+            let cut = cut.map(|cut| format!("{ITEMS}{cut}"));
+            format!("pick \"{}\"{}", choice.label, cut.unwrap_or_default())
         }
     };
     Some(format!("Return: {does}"))
