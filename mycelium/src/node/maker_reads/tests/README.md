@@ -12,3 +12,5 @@ that reads their helpers (`carried_to_wren`, `heard`):
   made here, as a line a reader of the node's own account said is.
   One no line said here told within three of the reader's
   rounds before it last said it read is asked of its maker again.
+  The same holds of a source a table says: of Slack, what waits on a
+  person, which a reader of channels tells no line of, stays asked.

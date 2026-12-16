@@ -471,9 +471,15 @@ none, nor is one with a condition beside it); it answers only
 what waits as it is typed; and it stands for half an hour, as
 often as the act takes, through a line typed into the run it
 began, until a line of theirs begins other work or says no. A
-merge, a close and a comment are each held by themselves; a yes
-to any other act is a yes to every act on that change that lands
-and posts nothing, as a line naming the change is. A refusal on
+merge and a close are each held by themselves; a yes to any
+other act is a yes to every act on that change that lands and
+posts nothing, as a line naming the change is. It is a yes to
+nothing said on the change. A comment under another's change
+is refused and goes as a review. A thread resolved or reopened
+says in their name that a remark is settled or is not, and
+goes where they are behind the session, as an answer in it
+does. Neither is held for a yes, so what the person is told a
+yes covers names each as past it. A refusal on
 their own line that says not to is held for no yes. Nothing is
 held in a session with no window: no yes can be typed there, so
 none is promised.

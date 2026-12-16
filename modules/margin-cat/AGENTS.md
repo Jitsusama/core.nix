@@ -1304,18 +1304,18 @@ the letters lie for among them (docs/design.md, The Next Letter).
   beside her there"
 - Held by `margin-cat-letters.qml`: "her report says the letters his to see, where they lie,
   and that he's offered one"
-- Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
-  Quickshell: that what the margin says reaches `settle()` as one want, that the pile is
-  drawn above the windows' edge only and no further than her top goes, that under the
-  launcher's card it stands at once with no frame drawn, that her way is read from where
-  she's been, and that the pile is laid while keys come.
+- Owed since 2026-12-14: more of the view's wiring in `margin-cat-ledge-view.qml`: that
+  what the margin says reaches `settle()` as one want, that the pile is drawn above the
+  windows' edge only and no further than her top goes, that under the launcher's card it
+  stands at once with no frame drawn, that her way is read from where she's been, and
+  that the pile is laid while keys come.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
   a seated cat, packed as she walks to another window and laid beside her new seat, and
   gone with her in fullscreen and the overview.
 - Owed since 2026-12-14: the ledge seen on his own screen at 1.5 and at 2. One letter has
   been looked at in the desktop VM's shots at both, beside her on a window and on the
-  floor; a pile of several, the bag and the puppy's round only as drawn from the theme's
-  rows by the scripts, a strip of every drawing in order.
+  floor; a pile of several, the bag and the puppy's round only as strips drawn from the
+  theme's rows.
 - Owed since 2026-12-14: a walk in from the screen's right edge keeping off the corner's
   things, under which it's drawn on its way to its seat.
 
@@ -1443,14 +1443,19 @@ it, and her yarn lying where it comes to lie fades.
 - Owed since 2026-12-15: known wrong, on a hop of about a second he is still packing as
   she sits, so the pile is back three to four seconds after she set off; on a long walk
   of hers the pile is away for her walk and two seconds more, with him out of sight; a
-  workspace move takes the old row off at once; onto a stack's lower window he lands up
-  to 0.6 s after her; and no case drives the view's telling him she's off (`settle()`).
+  workspace move takes the old row off at once; and onto a stack's lower window he lands
+  up to 0.6 s after her.
+- Held by `margin-cat-ledge-view.qml`: "the view has him pack and spring at once"
+- Held by `margin-cat-ledge-view.qml`: "her sitting starts his drop beside her"
+- Held by `margin-cat-ledge-view.qml`: "the row is held in the drawing it was on"
+- Held by `margin-cat-ledge-view.qml`: "the slide done, it's gone in that turn"
+- Held by `margin-cat-letters.qml`: "the row that rode home goes on as it lay"
+- Held by `margin-cat-ledge-view.qml`: "drawn past her top's end only on his way in"
 - Owed since 2026-12-16: "natural flow of what it does" is not whole: it hides its bag
   as it packs, and a letter come as it sits holding one out slides out with no paw on it.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
-  seen to jump (`settle()`), and that a slide's end clears the row in its own turn
-  (`slides()`), which needs Quickshell.
+  seen to jump (`settle()`).
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.
@@ -1545,14 +1550,10 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   up, planted, at her pace"
 - Owed since 2026-12-15: a ledge further from the side than her own length she still leaps
   to from a crouch on it, and a side with less than her height of it over a ledge, or over
-  a gap taller than she is, she still leaps onto level. Whether her step down and her reach
-  up look right to him he says on his laptop.
-- Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
-  just starees at me": with the mail he now comes over the screen's edge or drops in from
-  over its top, never out of bare desktop at her window's corner, and waits turned from
-  him. Left: a case of the view drawing him past her top only then, and his word on his
-  laptop.
-- Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
+  a gap taller than she is, she still leaps onto level.
+- Owed since 2026-12-15: his just appearing: with the mail he now comes over the screen's
+  edge or drops in from over its top, never out of bare desktop at her window's corner, and
+  waits turned from him. Left: his word on his laptop.
 
 ### What He Saw on 16 December: Nine Things
 
@@ -1569,9 +1570,12 @@ bottom of the screen where it disappears. the yarn ball itself looks too much li
 ball."
 
 His bag is now a satchel bigger than a letter both ways, worn on his back with every leg
-seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
+seen under it. At 16:33Z: "he holds a letter smaller than the ones that are put down which
+looks like shit". Its end lay hidden behind his chest; it's drawn over him now, whole.
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
+- Held by `margin-cat-letters.qml`: "the letter in his jaws lies over him in every drawing,
+  none of it hidden"
 - Held by `margin-cat-journeys.qml`: "into a corner in her stride and out of it her ink goes
   under a fifth of her length"
 - Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15

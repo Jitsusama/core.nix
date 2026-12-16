@@ -14,6 +14,7 @@ import { listenControl } from "../../../host/service/server.ts";
 import { terminalBridge } from "../../../host/service/viewer.ts";
 import { ViewerTerminal } from "../../../lib/core/viewer/terminal.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 const session = "a0000000-0000-4000-8000-000000000001";
 
@@ -68,7 +69,7 @@ describe("a long screen sent to a viewer that joins", () => {
 			report: () => {},
 			say: (line) => said.push(line),
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const frames = framesOf(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: session, rows: 20, columns: 80 })}\n`,
@@ -105,7 +106,7 @@ describe("a long screen sent to a viewer that joins", () => {
 			report: () => {},
 			say: (line) => said.push(line),
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const ended = new Promise<void>((resolve) => {
 			socket.on("close", () => resolve());
 		});
@@ -141,7 +142,7 @@ describe("a long screen sent to a viewer that joins", () => {
 			},
 			report: () => {},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const frames = framesOf(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: session, rows: 20, columns: 80 })}\n`,
@@ -185,7 +186,7 @@ describe("a long screen sent to a viewer that joins", () => {
 			viewer: terminalBridge(() => terminal),
 			report: () => {},
 		});
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		const frames = framesOf(socket);
 		socket.write(
 			`${JSON.stringify({ v: 1, id: "view", op: "attach", sessionId: session, rows: 20, columns: 80 })}\n`,

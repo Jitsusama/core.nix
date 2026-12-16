@@ -378,7 +378,7 @@ mod tests {
     fn a_book_is_trusted_only_under_a_whole_read_begun_in_the_last_quarter_hour() {
         let month = |stamp: Value| {
             let mut inputs = contract::inputs_but(|realm| {
-                realm["spend"]["logsReadAt"] = stamp.clone();
+                contract::status_read(realm, stamp.clone());
                 for id in ["s-void01", "s-chan01", "s-skif01", "s-hlog01"] {
                     let began = contract::now_ms() - 3_600_000;
                     realm["session"][id]["presence"]["owner"]["startedAt"] = json!(began);
@@ -473,7 +473,7 @@ mod tests {
             ),
             (
                 "a watch that says no whole read",
-                |realm| realm["spend"]["logsReadAt"] = Value::Null,
+                |realm| contract::status_read(realm, Value::Null),
                 true,
                 "harbour",
                 json!(
@@ -483,7 +483,7 @@ mod tests {
             ),
             (
                 "a whole read an hour old",
-                |realm| realm["spend"]["logsReadAt"] = json!("2026-12-14T11:00:00Z"),
+                |realm| contract::status_read(realm, json!("2026-12-14T11:00:00Z")),
                 true,
                 "harbour",
                 json!(
@@ -513,7 +513,7 @@ mod tests {
                 "a book of the week's and no whole read: the book is said first",
                 |realm| {
                     realm["spend"]["sessionsOverNames"] = json!("week");
-                    realm["spend"]["logsReadAt"] = Value::Null;
+                    contract::status_read(realm, Value::Null);
                 },
                 true,
                 "harbour",

@@ -153,13 +153,21 @@ export const session = (
 };
 
 /**
+ * The mutations that say something in a thread and name no method: an
+ * answer in it, and its resolving or reopening, which says in the
+ * person's name that a remark is settled or is not.
+ */
+const SAYS_IN_A_THREAD =
+	/\b(?:addPullRequestReviewThreadReply|resolveReviewThread|unresolveReviewThread)\b/;
+
+/**
  * Whether a command sent to the host posts something there: by its
- * method, or as an answer in a thread, which goes as a mutation and
- * names no method.
+ * method, or as an answer in a thread or its resolving or reopening,
+ * which go as mutations and name no method.
  */
 export const isPost = (command: readonly string[]): boolean =>
 	command.includes("POST") ||
-	command.some((part) => part.includes("addPullRequestReviewThreadReply"));
+	command.some((part) => SAYS_IN_A_THREAD.test(part));
 
 export const REFUSED = /^⊘ morgan wrote this change/;
 

@@ -50,10 +50,10 @@ fn ended_in(book: &Path, held: &str) -> Option<Value> {
 }
 
 // A start is answered the moment its holder holds. A program that
-// left with the code 78 four seconds later ended a hold no session
-// ever named, and nothing said that it had gone. The node that
-// began the hold is its holder's parent, the one process handed how
-// it ended, so its book says the end by that start.
+// leaves with the code 78 just after ends a hold no session ever
+// names, and no session's end says that it is gone. The node that
+// begins the hold is its holder's parent, the one process handed how
+// it ends, so its book says the end by that start.
 #[tokio::test]
 async fn a_hold_whose_program_left_as_it_began_is_said_ended_in_the_nodes_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { registerSpawner } from "../../../../lib/internal/shell/spawner-register.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 const SPAWNER = 4242;
 const SPAWNED = { pid: SPAWNER, started: 987_654 };
@@ -48,7 +49,9 @@ async function refusing(why: string): Promise<string> {
 		);
 	});
 	servers.push(server);
-	await new Promise<void>((ready) => server.listen(socket, () => ready()));
+	await new Promise<void>((ready) =>
+		server.listen(socketName(socket), () => ready()),
+	);
 	return socket;
 }
 

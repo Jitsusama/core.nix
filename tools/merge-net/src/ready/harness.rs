@@ -95,6 +95,7 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
+mod by_rules;
 mod join;
 pub mod merged;
 mod stacked;

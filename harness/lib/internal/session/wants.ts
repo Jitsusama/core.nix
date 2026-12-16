@@ -45,6 +45,11 @@
  * wants were made, since a want kept through a park or a host's restart
  * is said again under its old id by wants made anew: begun at one each
  * time, their raisings would repeat those an answer was written for.
+ * An ask kept on disk through such a start is raised again under the
+ * count it had (`WantMore.raised`), so it is the ask it was to whatever
+ * rang for it, put it off or holds an answer to it; any other raising
+ * counts anew. What keeps one reads its name as it stands
+ * ({@link Wants.namedAs}): its want's start and its count.
  * Wants held from before raisings, as a session reloaded onto this keeps
  * until it starts again, say none and read none named.
  *
@@ -73,6 +78,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { choiceFrom, choiceSaid, type WantChoice } from "./want-choice.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
@@ -141,6 +147,22 @@ export interface WantMore {
 	readonly firstSince?: string;
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
+	/**
+	 * The count this ask was raised under before, where it is an ask
+	 * kept and raised again, as through a start of its session: it is
+	 * said under that count, so it is the ask it was. One these wants
+	 * have yet to count to, or that a raising standing has, is not
+	 * read, and the raising counts anew.
+	 */
+	readonly raised?: number;
+}
+
+/** What an ask is known by beside its kind: its want's start and its count. */
+export interface WantName {
+	/** When its want began, as the want says it: an ISO time. */
+	readonly since: string;
+	/** Which raising it is. */
+	readonly raised: number;
 }
 
 /**
@@ -186,6 +208,17 @@ export interface WantLook {
 	readonly binary?: true;
 	/** Where the whole file lies in a quest's record (copy.ts). */
 	readonly copy?: LookCopy;
+	/**
+	 * Which of the person's kinds of notice its session says the look is
+	 * (notice-kind.ts), as the look's own record carries it: a look from
+	 * a machine no launcher reads reaches the person by its session's
+	 * presence alone, as this want and among the looks said there
+	 * (presence-looks.ts), and neither said its kind. Only on a look that
+	 * asks nothing back, the one a want shows and no more (onlyShows):
+	 * one that offers a choice or takes the person's words needs them by
+	 * what it is.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 }
 
 /**
@@ -276,6 +309,7 @@ export function lookFrom(value: unknown): WantLook | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const { kind, target, title, thread, text, cut, bytes, binary, copy } =
 		value as Record<string, unknown>;
+	const { noticeKind } = value as Record<string, unknown>;
 	const part = (one: unknown): one is string =>
 		typeof one === "string" &&
 		one.length <= LOOK_PART_CHARS &&
@@ -294,6 +328,9 @@ export function lookFrom(value: unknown): WantLook | undefined {
 		...(namesFile(kind, target)
 			? { ...textPart(text, cut), ...filePart(bytes, binary, copy) }
 			: {}),
+		// Any other word is left out and the look is still a look, so a
+		// reader is never handed a kind no session may say.
+		...(isSaidNoticeKind(noticeKind) ? { noticeKind } : {}),
 	};
 }
 
@@ -351,13 +388,25 @@ export function askFrom(value: unknown): WantAsk | undefined {
 		if (!choice) return undefined;
 		read.push(choice);
 	}
+	// A kind stands only beside the one answer that it was seen: a
+	// record that says one beside a choice, or beside words of the
+	// person's, is read as the ask it is, whatever it says of itself.
+	const shows =
+		read.length === 1 && read[0]?.value === SEEN && allowOther !== true;
 	return {
 		choices: read,
 		...(typeof recommended === "string" ? { recommended } : {}),
 		...(typeof allowOther === "boolean" ? { allowOther } : {}),
-		...lookPart(lookFrom(look)),
+		...lookPart(lookFrom(shows ? look : unmarked(look))),
 		...(isRaising(raised) ? { raised } : {}),
 	};
+}
+
+/** A look as it was written, less any kind of notice said on it. */
+function unmarked(look: unknown): unknown {
+	return typeof look === "object" && look !== null
+		? { ...look, noticeKind: undefined }
+		: look;
 }
 
 /**
@@ -571,6 +620,13 @@ export interface Wants {
 	relook?(lower: () => void, change: (look: WantLook) => WantLook): boolean;
 	/** Whether the raising `lower` lowers is what its want says now. */
 	saidNow?(lower: () => void): boolean;
+	/**
+	 * What the raising `lower` lowers is known by while it stands: the
+	 * start its want says now and its count, to keep with an ask that a
+	 * start is to raise again. A copy from before a name could be kept
+	 * has no such method.
+	 */
+	namedAs?(lower: () => void): WantName | undefined;
 	/** End every raising of this kind, as the person's answer does. */
 	end(kind: WantKind): void;
 	/** Whether a want of this kind stands. */
@@ -791,6 +847,17 @@ export function createWants(from = Date.now()): Wants {
 	// wants were made, in milliseconds, which no wants made before have
 	// counted to: they would have raised more asks than milliseconds went by.
 	let raisings = Number.isSafeInteger(from) && from > 0 ? from : 0;
+	// The count a kept raising is said under again: one these wants are
+	// past, from before they began or counted by them, so they never
+	// count to it again, that no raising standing has. Any other counts
+	// anew.
+	const countOf = (kept: number | undefined): number => {
+		if (!isRaising(kept) || kept > raisings) return ++raisings;
+		for (const want of standing.values()) {
+			if (want.raisings.some((one) => one.raised === kept)) return ++raisings;
+		}
+		return kept;
+	};
 	// Each standing raising by its lowering, so it can be said anew in place.
 	const places = new WeakMap<
 		() => void,
@@ -837,7 +904,7 @@ export function createWants(from = Date.now()): Wants {
 			held,
 			answer,
 			shows: onlyShows(kind, ask),
-			raised: ++raisings,
+			raised: countOf(more?.raised),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so
@@ -933,6 +1000,13 @@ export function createWants(from = Date.now()): Wants {
 				standing.get(place.kind) === place.want &&
 				saidBy(place.want) === place.raising
 			);
+		},
+		namedAs(lower) {
+			const place = places.get(lower);
+			if (place === undefined || standing.get(place.kind) !== place.want) {
+				return undefined;
+			}
+			return { since: beganOf(place.want), raised: place.raising.raised };
 		},
 		end,
 		stands: (kind) => standing.has(kind),
