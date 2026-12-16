@@ -16,10 +16,7 @@
  */
 
 import { chmodSync, rmSync } from "node:fs";
-import {
-	createEventBus,
-	type ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { keptRowsDir, readKeptRows } from "../../../lib/guardian/kept-rows.ts";
 import {
@@ -34,12 +31,8 @@ import {
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
-import {
-	createWants,
-	onWants,
-	type WantEvent,
-	wantId,
-} from "../../../lib/internal/session/wants.ts";
+import type { createWants } from "../../../lib/internal/session/wants.ts";
+import { rowsAt } from "../../support/heard-wants.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 const NOON = 1_800_000_000_000;
@@ -63,32 +56,8 @@ const SESSION = sessionOf("s-1");
 /** What each session was told of a pick. */
 const heardOfPick: string[] = [];
 
-/**
- * A process's wants, bound to a bus as the mesh binds them: the rows
- * that stand, by what each says, and a pick of the answer the row
- * saying `said` offers as `label`.
- */
-function rows() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants(NOON);
-	wants.bind(bus);
-	const standing = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
-	const pick = (label: string, row = standing()) => {
-		const choice = row?.ask?.choices.find((one) => one.label === label);
-		if (row === undefined || choice === undefined) return false;
-		return wants.answer?.(
-			wantId("approval", row.since),
-			{ value: choice.value },
-			row.ask?.raised,
-		);
-	};
-	return { wants, standing, pick };
-}
+/** A process's wants made at noon: the row that stands, and a pick on it. */
+const rows = () => rowsAt(NOON);
 
 /** Hold the merge of a#1 on a row of `wants`, for `session`, a pick of it taken a minute on. */
 const holdsMerge = (

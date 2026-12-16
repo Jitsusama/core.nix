@@ -15,10 +15,7 @@
  */
 
 import { rmSync } from "node:fs";
-import {
-	createEventBus,
-	type ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	takeBackAsked,
@@ -39,12 +36,8 @@ import {
 	resetAway,
 	snapshot,
 } from "../../../lib/internal/away/state.ts";
-import {
-	createWants,
-	onWants,
-	type WantEvent,
-	wantId,
-} from "../../../lib/internal/session/wants.ts";
+import type { createWants } from "../../../lib/internal/session/wants.ts";
+import { rowsAt } from "../../support/heard-wants.ts";
 
 const NOON = 1_800_000_000_000;
 const MERGE = "merge:https://example.test/a/pull/1";
@@ -59,26 +52,7 @@ const SESSION = {
 const heardOfPick: string[] = [];
 
 /** The rows the session raises: the one that stands, and a pick of `label` on it. */
-function rows() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants(NOON);
-	wants.bind(bus);
-	const standing = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
-	const pick = (label: string) => {
-		const row = standing();
-		const choice = row?.ask?.choices.find((one) => one.label === label);
-		if (row === undefined || choice === undefined) return false;
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
-	};
-	return { wants, standing, pick };
-}
+const rows = () => rowsAt(NOON);
 
 /** Hold the merge of a#1 for the person's word, on a row of `wants`. */
 const holdsMerge = (wants: ReturnType<typeof createWants>) =>
