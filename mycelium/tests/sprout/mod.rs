@@ -33,15 +33,6 @@ pub fn node_answering(socket: &Path, answers: Vec<Answer>) -> Arc<Mutex<Vec<Stri
     node_answering_apart(socket, answers).0
 }
 
-/// Each ask in `asked`, read as JSON, in the order asked.
-pub fn asks_of(asked: &Mutex<Vec<String>>) -> Vec<serde_json::Value> {
-    let asked = asked.lock().expect("the asks kept");
-    asked
-        .iter()
-        .map(|ask| serde_json::from_str(ask).expect("an ask is JSON"))
-        .collect()
-}
-
 /// What a node standing in keeps of the asks it is given, for its test
 /// to read.
 pub type Kept<T> = Arc<Mutex<Vec<T>>>;

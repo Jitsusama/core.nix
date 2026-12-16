@@ -12,9 +12,13 @@ use std::path::Path;
 
 use serde_json::json;
 
+/// A stand-in node's asks, read as JSON.
+#[path = "sprout/asks.rs"]
+mod asks;
 mod sprout;
 
-use sprout::{Answer, always, asks_of, checkout_on_tern, node_answering, worker_sprouts};
+use asks::asks_of;
+use sprout::{Answer, always, checkout_on_tern, node_answering, worker_sprouts};
 
 /// What the command says where its node is from before a sprout said
 /// its surface, whole.

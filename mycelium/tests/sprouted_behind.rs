@@ -15,10 +15,14 @@ use std::path::Path;
 
 use serde_json::json;
 
+/// A stand-in node's asks, read as JSON.
+#[path = "sprout/asks.rs"]
+mod asks;
 mod sprout;
 mod sprout_before;
 
-use sprout::{always, asks_of, checkout_on_tern, node_answering, worker_sprouts};
+use asks::asks_of;
+use sprout::{always, checkout_on_tern, node_answering, worker_sprouts};
 use sprout_before::{
     NOT_A_REQUEST, NOT_AN_ASK, Read, a_sprout_read_before, answered_as_json, as_a_node_reading,
     sprouted, started_in, the_one_ask,
