@@ -1,18 +1,32 @@
-//! How a node keeps the line of a look, and what its log is told
-//! where one can't be kept.
+//! How a node keeps the line of a look, and how often its log is
+//! told that one wasn't kept: once in ten minutes, since a folder
+//! that can't be written fails each look alike, a machine told to
+//! empty gives a line each look, and a log told each time holds
+//! little else.
 
 use std::path::Path;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use serde_json::Value;
 
 use super::{DAY_HOLDS, keep};
 
-/// What a node's log was told of the lines of its looks that
-/// weren't kept.
+/// How long after the log is told that a line wasn't kept before
+/// it is told so again. A line that isn't kept meanwhile is
+/// counted for the next told, and why it wasn't is said of none
+/// but the line that is told.
+const BETWEEN: Duration = Duration::from_secs(600);
+
+/// When a node's log was last told that a line of its looks wasn't
+/// kept, and how many weren't kept since and went untold. It is
+/// kept in the node's memory, so a node started again tells the
+/// first anew.
 #[derive(Debug, Default)]
-pub struct Unkept;
+pub struct Unkept {
+    told: Option<Instant>,
+    untold: u64,
+}
 
 impl Unkept {
     /// Keeps `line`, said `now`, in `folder` ([`keep`]), telling the
@@ -31,12 +45,25 @@ impl Unkept {
         }
     }
 
-    /// What the log is told of `error`, why a line wasn't kept at
-    /// `_at`.
-    pub(super) fn told(&mut self, error: &str, _at: Instant) -> Option<String> {
-        let _ = self;
+    /// What the log is told of `error`, why a line wasn't kept
+    /// `at` a time, with how many went untold since it was last
+    /// told of one; or nothing sooner than [`BETWEEN`] after that,
+    /// the line counted as untold.
+    pub(super) fn told(&mut self, error: &str, at: Instant) -> Option<String> {
+        if (self.told).is_some_and(|told| at.duration_since(told) < BETWEEN) {
+            self.untold += 1;
+            return None;
+        }
+        self.told = Some(at);
+        let untold = match std::mem::take(&mut self.untold) {
+            0 => String::new(),
+            untold => format!(
+                "; lines that weren't kept since the log was last told of one, and went untold: \
+                 {untold}"
+            ),
+        };
         Some(format!(
-            "what this machine would do to ease itself isn't kept: {error}"
+            "what this machine would do to ease itself isn't kept: {error}{untold}"
         ))
     }
 }
