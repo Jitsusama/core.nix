@@ -21,12 +21,18 @@ its own machine, a file for each part of it.
   says its session parked or ended, and which parks naming no wake
   its node says ended, as the holds they parked in have.
 - `patch.rs`: a presence sent as what moved of it since the link
-  last sent it, and the making whole of one heard.
+  last sent it, and the making whole of one heard, with the word
+  last said of its session being stuck, which no patch bears.
 - `returns.rs`: what this machine's node says of each held
   session's return after a boot and of the holds it stood in
   before, asked of the node and said beside the presences.
 - `started.rs`: who started each of this machine's held sessions,
   as the node's book of starts says, asked of the node the same way.
+- `stuck.rs`: what a node says a session is stuck on, told beside
+  its presence: read from the store's reading for a session of this
+  machine and for a stub of one it relays, due at once as it moves,
+  and, for an end run apart from its node, read from a watch of the
+  node's records and said into that end's own store.
 - `watched.rs`: the sessions a worker's viewers show, as its end
   names them: the bound a frame of them is held to, and the telling
   of each whose naming moved, with its status line while it is

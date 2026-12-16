@@ -39,7 +39,6 @@ import {
 } from "../../../lib/mesh/message.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import { pivotTargets } from "../../../lib/mesh/pivot.ts";
 import {
 	MOST_GROUPS,
 	type Presence,
@@ -481,13 +480,12 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		self,
 		ownReplaced,
 	);
-	// An orchestrator's order to its sessions, as a pivot or a question,
-	// says whose limit it puts on a verdict (lib/orchestration/unasked-limits.ts).
-	// An unsourced one is said to its sender and the order goes: refused
-	// whole, a pivot carrying the person's own rule cost a turn he watched.
+	// An orchestrator's question to its sessions says whose limit it puts
+	// on a verdict (lib/orchestration/unasked-limits.ts). An unsourced one
+	// is said to its sender and the question goes: refused whole, one
+	// carrying the person's own rule cost a turn he watched.
 	const limits =
-		at.peer.orchestrates !== undefined &&
-		(params.intent === "pivot" || intent.intent === "question")
+		at.peer.orchestrates !== undefined && intent.intent === "question"
 			? unaskedLimit(params.text)
 			: undefined;
 	const ended = endedOnWord(at, params.endsHold, answersNamed);
@@ -600,23 +598,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		...(asker && named.length === 0 ? [homeOf(asker.from)] : []),
 	]);
 	const everyone = standing.present;
-	let pivotTo: readonly string[] = [];
-	if (params.intent === "pivot") {
-		// Read the mark now: an orchestration undone since this session
-		// last looked sends nothing.
-		at.peer.refresh();
-		const pivot = pivotTargets(
-			at.peer.orchestrates,
-			named.filter((group) => !unnamed.includes(group)),
-			everyone,
-		);
-		if ("refused" in pivot) {
-			return answer(`Not sent: ${pivot.refused}.`, {
-				sent: false,
-			} satisfies SendDetails);
-		}
-		pivotTo = pivot.to;
-	}
 	// A question for the person's hands, put to the orchestrator that
 	// takes it to him, counts his acts first (joels-hands.ts). One sent
 	// to the hub by its address rather than the word counts the same,
@@ -664,7 +645,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			// An end goes wherever the hold went, to everyone it parked.
 			...(ended.hold?.to ?? []),
 			...named.filter((group) => !unnamed.includes(group)),
-			...pivotTo,
 		]),
 	];
 	// A message that opens by naming peers is for them: sent to a group
@@ -672,12 +652,8 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	// An answer is left where it was sent, since the group its question
 	// went to sees by it that the question is answered, and a replacement
 	// must reach everyone who heard what it replaces.
-	// A pivot goes where it was checked to go, never narrowed to peers
-	// named at its start, who may be outside the orchestration.
 	const meant =
-		params.re === undefined &&
-		ownReplaced === undefined &&
-		params.intent !== "pivot"
+		params.re === undefined && ownReplaced === undefined
 			? namedAtStart(params.text, at.peer.session, everyone).map(homeOf)
 			: [];
 	// Who asked what a proposal answered, when this reply goes to them too.

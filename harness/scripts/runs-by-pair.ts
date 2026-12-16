@@ -35,10 +35,17 @@
  * A node that bounds its record sets the older part aside under the
  * same name with `.1` after: that is read first, the same way.
  *
+ * A run refused at another machine's own socket, before any link
+ * carried it, is in no record here. Each machine's node counts those
+ * by day and says the count with its record, which this machine's
+ * node hears: they are read from its list of machines
+ * (`runs-refused-there.ts`), by machine, as a number alone.
+ *
  * What it can't see is said in the section itself: only this
  * machine's record is read, so a run asked on another machine of a
- * third is counted on neither row here, and a run refused at another
- * machine's socket before any link carried it is in no record yet.
+ * third is counted on neither row here, and a machine whose node
+ * says no count of its refusals is told apart from one that refused
+ * none.
  *
  * Node runs it as it stands, stripping the types:
  *
@@ -49,6 +56,11 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import {
+	machinesListed,
+	type RefusedThere,
+	refusedThere,
+} from "./runs-refused-there.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -88,6 +100,11 @@ export interface RunsReport {
 	readonly refused: ReadonlyMap<string, number> | undefined;
 	/** Lines of the record that were no run's line. */
 	readonly unread: number;
+	/**
+	 * What each machine's node says its own socket refused, or nothing
+	 * where this machine's node listed no machines.
+	 */
+	readonly there?: RefusedThere | undefined;
 }
 
 /** A machine made by number: its name ends in a dash and eight digits or more. */
@@ -365,14 +382,33 @@ export function formatRuns(report: RunsReport, day: string): string {
 					report.refused,
 				)),
 	);
+	lines.push(...refusedAtTheirOwn(report.there));
 	if (report.unread > 0) {
 		lines.push(`${report.unread} lines of the record were no run's line.`, "");
 	}
 	lines.push(
-		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal at another machine's socket is in no record here; the log says a kind of refusal 60 times an hour at most.",
+		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal at another machine's socket is counted only where that machine's node says its day's count, as a number with no reason kept; the log says a kind of refusal 60 times an hour at most.",
 		"",
 	);
 	return lines.join("\n");
+}
+
+/** The runs each machine's own socket refused, as the section says them. */
+function refusedAtTheirOwn(there: RefusedThere | undefined): string[] {
+	if (there === undefined) {
+		return [
+			"Refused at a machine's own socket: this machine's node listed no machines, so none is counted.",
+			"",
+		];
+	}
+	return [
+		...counted(
+			"Refused at a machine's own socket, by the machine whose node counted it:",
+			there.by,
+		),
+		`Machines whose node counted that day: ${there.counted}. Machines that said no count for it: ${there.uncounted}, which is not counted, never none refused.`,
+		"",
+	];
 }
 
 /** `reasons` as a list under `title`, most first, or that there were none. */
@@ -452,14 +488,16 @@ export function recordSince(
 /**
  * The section for the UTC day that ended last before `now`, read from
  * this machine: the lines of its record of runs through `read`, its
- * node's log through `log`. A record that can't be read is said in
- * the section, with why, so the measure writes the rest of its day.
+ * node's log through `log`, its node's list of machines through
+ * `listed`. A record that can't be read is said in the section, with
+ * why, so the measure writes the rest of its day.
  */
 export function runsSection(
 	now: number,
 	read: (since: number) => Iterable<string> | undefined = (since) =>
 		recordSince(recordPath(), since),
 	log: (since: number, until: number) => string | undefined = nodesLog,
+	listed: () => string | undefined = machinesListed,
 ): string {
 	const until = Math.floor(now / DAY_MS) * DAY_MS;
 	const since = until - DAY_MS;
@@ -481,6 +519,7 @@ export function runsSection(
 		{
 			...tally,
 			refused: said === undefined ? undefined : refusedByReason(said),
+			there: refusedThere(listed(), day, named),
 		},
 		day,
 	);

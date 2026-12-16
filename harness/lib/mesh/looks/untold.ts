@@ -29,8 +29,14 @@
  *   pass.
  * - A session that ended kept such a note: the landing is said with
  *   the line, the kind and the undoing the note kept.
+ * - A keeper's loop merged it and copied the line its writer left
+ *   (lib/internal/session/handed-landing.ts): the landing is said
+ *   with that line, as a note's is, on whichever machine finds it.
  * - Nobody said anything: the landing is said unmarked, as `untold`,
  *   with what undoes it and a fixed line where the merger's would be.
+ *   Where a loop merged it and no line of its writer's is kept, it is
+ *   `byLoop` too: the merge was taken out of its writer's hands, so it
+ *   is counted as the road's and not as a session's silence.
  *
  * Nothing is said until ten minutes past the merge, since a queue's
  * note settles within five and the true line should not follow a
@@ -268,7 +274,8 @@ function landingOf(change: Landed, label: string | undefined): SaidLanding {
 /**
  * Judge `change` at `now` by what is `known` of it (the header says
  * each case). A landing said with a kept note carries the note's line
- * and kind, and its words for the undoing where it gave some.
+ * and kind, and its words for the undoing where it gave some; one a
+ * loop merged carries the same of the line the loop copied.
  */
 export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.said || change.stands.byTool) return { judged: "said" };
@@ -276,7 +283,8 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.note?.kept) return old ? { judged: "old" } : { leave: true };
 	if (old) return { judged: "old" };
 	const landing = landingOf(change, known.label);
-	if (known.note === undefined) {
+	const byLoop = change.stands.byLoop;
+	if (known.note === undefined && !byLoop?.person) {
 		return {
 			judged: "untold",
 			landing: {
@@ -284,10 +292,15 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 				person: UNTOLD_LINE,
 				untold: true,
 				...(known.byFault ? { byFault: true as const } : {}),
+				...(byLoop ? { byLoop: true as const } : {}),
 			},
 		};
 	}
-	const { person, noticeKind, undo } = known.note.note;
+	// A session's own note first, where it kept a line: it is this
+	// machine's, and the loop's copy is whatever the merge commit says.
+	const note = known.note?.note;
+	const { person, noticeKind, undo } =
+		(note?.person || !byLoop?.person ? note : byLoop) ?? {};
 	return {
 		judged: "kept",
 		landing: {

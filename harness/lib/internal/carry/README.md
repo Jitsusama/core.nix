@@ -52,6 +52,8 @@ carry, which whoever would stop the machine asks), arriving
 `scratch-laid.ts` for the archive laid where its session lands,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
+`listed-here.ts` for the quest's record of a tree that came, written
+for the machine it came to,
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's

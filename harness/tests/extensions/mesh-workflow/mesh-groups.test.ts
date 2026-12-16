@@ -504,7 +504,7 @@ describe("groups", () => {
 			"Q1IDLE is idle, and a finding starts no turn",
 		);
 		expect(await send(tools, "Q3LEDX", "fyi", "Go on.")).toContain(
-			"Send a question or a pivot if it should act on it now.",
+			"Q3LEDX is idle, and an fyi starts no turn, so it reads this only when something else starts its next. Send a question if it should act on it now.",
 		);
 		expect(await send(tools, "Q1IDLE", "question", "Which?")).not.toContain(
 			"starts no turn",

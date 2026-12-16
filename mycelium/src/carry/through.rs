@@ -1674,7 +1674,7 @@ pub fn for_a_link(
 /// answering the carry's last line or why it went no further.
 fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<Value, String> {
     let mut last = None;
-    let asked = super::Asked::Person;
+    let asked = super::Asked::Person(false);
     let carried = super::carry(&mut hands, quest, here, to, asked, &mut |line| {
         last = Some(line.clone());
     });

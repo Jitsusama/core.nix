@@ -58,6 +58,7 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
@@ -105,6 +106,7 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { terminalSaid } from "./presence-terminal.ts";
 import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
@@ -1108,19 +1110,6 @@ async function readOff(path: string): Promise<Presence | undefined> {
 	}
 }
 
-/** Whether a value read from a presence file is a terminal handle. */
-function isTerminalHandle(value: unknown): value is TerminalSessionHandle {
-	if (typeof value !== "object" || value === null) return false;
-	const one = value as Record<string, unknown>;
-	return (
-		typeof one.driverId === "string" &&
-		typeof one.kind === "string" &&
-		typeof one.hostId === "string" &&
-		typeof one.value === "string" &&
-		(one.scope === undefined || typeof one.scope === "string")
-	);
-}
-
 /**
  * The most groups or joined groups a presence may name, each printed
  * a line of its own; the most any on the Mac named on 23 November
@@ -1262,8 +1251,15 @@ function pauseOf(
 	};
 }
 
-/** Presence read from outside, or nothing when it is not one. */
-export function presenceFrom(value: unknown): Presence | undefined {
+/**
+ * Presence read from outside, or nothing when it is not one. Its fields
+ * are scrubbed by one listing of the environment's credentials.
+ */
+export const presenceFrom = (value: unknown): Presence | undefined =>
+	withSecretsListedOnce(() => presenceRead(value));
+
+/** {@link presenceFrom}, each scrub of a field listing for itself. */
+function presenceRead(value: unknown): Presence | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const one = value as Record<string, unknown>;
 	const strings = (list: unknown): list is string[] =>
@@ -1344,7 +1340,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 			: {}),
 		...(hostedFrom(one.hosted) ? { hosted: hostedFrom(one.hosted) } : {}),
 		...(title !== undefined ? { title } : {}),
-		...(isTerminalHandle(one.terminal) ? { terminal: one.terminal } : {}),
+		...terminalSaid(one.terminal),
 		...rolesSaid(one),
 		...(typeof one.workspace === "string" && one.workspace !== ""
 			? { workspace: one.workspace }
