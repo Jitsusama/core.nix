@@ -74,14 +74,16 @@ describe("whether a session chose its end, by who asked its quit", () => {
 			"mesh_end from KESTRL, of itself",
 			"Close from outside its window, steered by the launcher",
 			"itself, having concluded its quest QEST-1",
-			"quest-workflow, its quest QEST-1 being concluded",
 		]) {
 			expect(chose("kestrel", records({}), { asker }), asker).toBe(true);
 		}
 	});
 
 	it("did not where nobody named the quit, as a held pi's unasked one", () => {
-		expect(chose("kestrel", records({}), { asker: undefined })).toBe(false);
+		expect(
+			chose("kestrel", records({}), { asker: undefined }),
+			"a quit nobody named is no choice",
+		).toBe(false);
 	});
 
 	it("did not where a signal, a carry, a park or a hand of its window asked", () => {
@@ -97,7 +99,10 @@ describe("whether a session chose its end, by who asked its quit", () => {
 	});
 
 	it("did not where the session carried, whoever asked its close", () => {
-		expect(chose("kestrel", records({}), { carried: true })).toBe(false);
+		expect(
+			chose("kestrel", records({}), { carried: true }),
+			"a plain pi that carried",
+		).toBe(false);
 		expect(
 			chose("kestrel", records({ ...CLOSED, endReason: "quit" }), {
 				hosted: true,

@@ -62,17 +62,13 @@ export interface SessionEnd {
 
 /**
  * How the askers that end a session for good by a choice open: its
- * own mesh_end, a Close steered to it, and its hypha's end (end-self.ts,
- * pausing.ts and quest-workflow's ends-with-quest.ts). An asker that
- * opens otherwise chose nothing here, so a new one keeps the asks
- * until it is named.
+ * own mesh_end, a Close steered to it, and its own end of its hypha
+ * (end-self.ts, pausing.ts and quest-workflow's ends-with-quest.ts).
+ * An asker that opens otherwise chose nothing here, so a new one
+ * keeps the asks until it is named; a hypha another session ended is
+ * such a one still.
  */
-const CHOSEN = [
-	"mesh_end from ",
-	"Close ",
-	"itself, having ",
-	"quest-workflow, its quest ",
-];
+const CHOSEN = ["mesh_end from ", "Close ", "itself, having "];
 
 /** Whether who asked a plain pi's quit chose its end for good. */
 function askerChose(asker: string | undefined): boolean {
