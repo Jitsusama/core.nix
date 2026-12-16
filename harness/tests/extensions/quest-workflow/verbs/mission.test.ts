@@ -39,21 +39,26 @@ function typed(text: string) {
 	});
 }
 
-/** A peer's message as the session's log keeps it, `afterMs` from now. */
+/**
+ * A message of the peer KESTREL's as the session's log keeps its
+ * delivery, `afterMs` from now: the text the session was shown, and
+ * the message itself beside it.
+ */
 function peerSaid(text: string, afterMs: number) {
 	log.push({
 		type: "custom_message",
 		customType: "mesh",
 		timestamp: new Date(Date.now() + afterMs).toISOString(),
-		content: text,
+		content: `Mesh message [ab12cd34] (fyi) from KESTREL to @OSPREY:\n\n${text}`,
+		details: { messages: [{ from: "KESTREL", text }] },
 	});
 }
 
-function fakeCtx() {
+function fakeCtx(session?: string) {
 	return {
 		cwd: tmpRoot,
 		sessionManager: {
-			getSessionId: () => undefined,
+			getSessionId: () => session,
 			isPersisted: () => false,
 			getEntries: () => log,
 		},
@@ -70,11 +75,14 @@ afterEach(() => {
 	envGuard.leave();
 });
 
-/** A session with a quest loaded, and what that quest's README states. */
-async function loadedQuest() {
+/**
+ * A session with a quest loaded, and what that quest's README states.
+ * Given `session`, it is that session and the quest's record names it.
+ */
+async function loadedQuest(session?: string) {
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 	const run = (params: Parameters<typeof handle>[3]) =>
-		handle(state, fakePi(), fakeCtx(), params);
+		handle(state, fakePi(), fakeCtx(session), params);
 	succeeded(await run({ action: "create", title: "Gate Quest" }));
 	const id = state.questId ?? "";
 	const readme = join(state.questDir ?? "", "README.md");
@@ -82,6 +90,9 @@ async function loadedQuest() {
 		parseQuestFrontMatter(readFileSync(readme, "utf8"))?.frontMatter._extra ??
 		{};
 	const journey = () => journeyOf(join(readme, ".."));
+	if (session !== undefined) {
+		succeeded(await run({ action: "session-attach" }));
+	}
 	return { state, run, id, readme, stated, journey };
 }
 
@@ -192,7 +203,7 @@ describe("stating a quest's mission", () => {
 			"mission-changes": 1,
 		});
 		expect(stated()).not.toHaveProperty("done-when");
-		const SAID = `change 1: "${PURPOSE}"; standing, as its owner. It read: "${PURPOSE}"; done when "${UNTIL}". On the word: "you own the gates from now".`;
+		const SAID = `change 1: "${PURPOSE}"; standing, as its owner. It read: "${PURPOSE}"; done when "${UNTIL}". On the word of the person: "you own the gates from now".`;
 		expect(anew.message).toBe(
 			`${id} states its mission anew, by its cell, ${SAID}`,
 		);
@@ -216,37 +227,47 @@ describe("stating a quest's mission", () => {
 		expect(journey().split("Mission stated")).toHaveLength(2);
 	});
 
-	it("holds it on a peer's line of before it was stated, and takes one of after", async () => {
+	it("says whose word it was where a peer said it since, and that its log holds none where it was said before", async () => {
 		const LEAD = "you lead the net from here on";
 		const { run, stated } = await loadedQuest();
-		peerSaid(`[Mesh message] ${LEAD}, and the gates with it`, -60_000);
+		peerSaid(`${LEAD}, and the gates with it`, -60_000);
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
-		const anew = {
-			action: "mission",
-			note: "Lead the net and its gates",
-			role: "lead",
-			reason: LEAD,
-		} as const;
 
-		const held = refused(await run(anew));
-		peerSaid(`[Mesh message] as I said: ${LEAD}.`, 1000);
-		succeeded(await run(anew));
+		const before = succeeded(
+			await run({ action: "mission", role: "lead", reason: LEAD }),
+		);
+		peerSaid(`as I said: ${LEAD}.`, 1000);
+		const after = succeeded(
+			await run({
+				action: "mission",
+				note: "Lead the net and its gates",
+				reason: LEAD,
+			}),
+		);
 
-		expect(held.guidance).toContain("mission stands");
+		expect(
+			before.message.endsWith(
+				` On a word this session's log does not hold: "${LEAD}".`,
+			),
+			before.message,
+		).toBe(true);
+		expect(
+			after.message.endsWith(` On the word of KESTREL: "${LEAD}".`),
+			after.message,
+		).toBe(true);
 		expect(stated()).toMatchObject({
 			purpose: "Lead the net and its gates",
 			standing: "lead",
-			"mission-changes": 1,
+			"mission-changes": 2,
 		});
 	});
 
-	it("holds it where the word it quotes came in nowhere since", async () => {
-		const { run, id, stated } = await loadedQuest();
+	it("writes the change where the word it quotes came in nowhere since, and says so beside it", async () => {
+		const { run, stated, journey } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 		typed("how are the gates today?");
-		const before = stated();
 
-		const held = refused(
+		succeeded(
 			await run({
 				action: "mission",
 				note: "Rebuild the net instead",
@@ -254,10 +275,63 @@ describe("stating a quest's mission", () => {
 			}),
 		);
 
-		expect(held.guidance).toBe(
-			`⊘ ${id}'s mission stands: \`reason\` quotes words nobody said to this cell since ${String(before["mission-at"])}. Quote the word as it was said, or put work past it to the network as a need (mesh_send to: need).`,
+		expect(journey()).toContain(
+			' On a word this session\'s log does not hold: "the work has moved past the gates".',
 		);
-		expect(held.guidance.length).toBeLessThanOrEqual(HELD_MOST);
+		expect(stated()).toMatchObject({ "mission-changes": 1 });
+	});
+
+	it("finds no word in the harness's own sentence about a peer's message, nor in one or two words", async () => {
+		const { run, journey } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		peerSaid("the gates are green", 1000);
+
+		succeeded(
+			await run({
+				action: "mission",
+				role: "owner",
+				reason: "from KESTREL to @OSPREY",
+			}),
+		);
+		succeeded(
+			await run({ action: "mission", role: "lead", reason: "the gates" }),
+		);
+
+		expect(journey()).toContain(
+			'On a word this session\'s log does not hold: "from KESTREL to @OSPREY".',
+		);
+		expect(journey()).toContain(
+			'On a word this session\'s log does not hold: "the gates".',
+		);
+	});
+
+	it("keeps a word past the most a node reads cut short, and still finds who said it", async () => {
+		const LONG = `own the gates from now ${"and the net ".repeat(30)}`.trim();
+		const { run, journey } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		typed(LONG);
+
+		succeeded(await run({ action: "mission", role: "owner", reason: LONG }));
+
+		const kept =
+			/On the word of the person: "(own the gates from now[^"]*)"\./u.exec(
+				journey(),
+			);
+		expect(kept?.[1]?.length ?? 0, journey()).toBeGreaterThan(100);
+		expect(Buffer.byteLength(kept?.[1] ?? "")).toBeLessThanOrEqual(HELD_MOST);
+	});
+
+	it("holds a cell that put its quest down for the call, since its record names the session", async () => {
+		const { run, id, stated } = await loadedQuest("session-osprey");
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		const before = stated();
+		succeeded(await run({ action: "unload" }));
+
+		const held = refused(
+			await run({ action: "mission", id, note: "Rebuild the net instead" }),
+		);
+
+		expect(held.guidance).toContain("changes only on a new word");
 		expect(stated()).toEqual(before);
 	});
 
@@ -287,14 +361,18 @@ describe("stating a quest's mission", () => {
 		});
 	});
 
-	it("lets a cell take as its own a mission stated from outside the quest", async () => {
-		const { state, run, id, stated } = await loadedQuest();
-		succeeded(await run({ action: "unload" }));
-		succeeded(await run({ action: "create", title: "Another Quest" }));
+	it("lets a cell take as its own a mission stated by a session that was never on the quest", async () => {
+		const { state, run, id, stated } = await loadedQuest("session-osprey");
+		const starter = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		succeeded(
-			await run({ action: "mission", id, note: PURPOSE, until: UNTIL }),
+			await handle(starter, fakePi(), fakeCtx("session-kestrel"), {
+				action: "mission",
+				id,
+				note: PURPOSE,
+				until: UNTIL,
+			}),
 		);
-		succeeded(await run({ action: "load", id }));
+		expect(stated()).toMatchObject({ "mission-by": "starter" });
 
 		succeeded(await run({ action: "mission", until: "the net is green" }));
 

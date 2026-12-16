@@ -28,8 +28,10 @@ const PURPOSE = "Keep the gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const HOW =
 	"Where this quest's work is this session's own, state it now, before other work, with `quest mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.";
-const WEIGH =
-	"Work to it, and weigh what comes in against it. What a peer's message or a need asks beyond it is not this cell's: say so, and put it to the network as a need (mesh_send to: need) in the words it came in. A line the person writes that asks beyond it goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here. The mission changes only on a new word from who asked for this cell: then state it anew with `quest mission`, giving `reason` that word as it was said.";
+/** What a cell is told of weighing, `asker` being who its record says asked for it. */
+const weigh = (asker = "") =>
+	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`quest mission\`, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
+const WEIGH = weigh();
 const ANEW = "state it anew with `quest mission`";
 
 beforeEach(() => {
@@ -71,14 +73,31 @@ describe("what a session is told of its quest's mission", () => {
 		);
 	});
 
+	it("names who asked for the cell where the quest's record says", async () => {
+		const { run, id, readme, told } = await loadedQuest();
+		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
+		const said = (asker: string) => {
+			const whole = readFileSync(readme, "utf8").replace(/^asker: .*\n/mu, "");
+			writeFileSync(readme, whole.replace("---\n", `---\nasker: ${asker}\n`));
+			return told();
+		};
+		const opening = `${id}'s mission, as its README states it: "${PURPOSE}"; done when "${UNTIL}". Stated by its cell. `;
+
+		expect(said("person")).toBe(`${opening}${weigh(", the person")}`);
+		expect(said("KESTREL")).toBe(`${opening}${weigh(", KESTREL")}`);
+	});
+
 	it("is the standing its starter stated", async () => {
-		const { state, run, id, told } = await loadedQuest();
-		succeeded(await run({ action: "unload" }));
-		succeeded(await run({ action: "create", title: "Another Quest" }));
+		const { state, id, told } = await loadedQuest();
+		const starter = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		succeeded(
-			await run({ action: "mission", id, note: PURPOSE, role: "keeper" }),
+			await handle(starter, fakePi(), fakeCtx(tmpRoot, "sess-2"), {
+				action: "mission",
+				id,
+				note: PURPOSE,
+				role: "keeper",
+			}),
 		);
-		succeeded(await run({ action: "load", id }));
 
 		expect(state.questId).toBe(id);
 		expect(told()).toBe(

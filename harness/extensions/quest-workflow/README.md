@@ -123,17 +123,20 @@ shipped and tested.
   tool already declared, which every session sends each turn.
   A cell's own mission resists change: the cell that stated one
   changes it only with `reason` the new word that changes it, as
-  it was said, and that word is looked for in what came in to
-  its session since (a line the person wrote, a peer's message;
-  `lib/internal/session/word-came-in.ts`). With none, nothing is
-  written and the cell is told to put work beyond its mission
-  to the network as a need. A session not on the quest states
-  it freely, and a cell takes one stated from outside as its
-  own once. One that holds a name its cell coined (an id, an
-  address, a path, code) is said again in words that read cold on
-  no word, once, since what it is said into reads cold. It finds
-  that the word came in, never who from; the Journey keeps the
-  word beside the change. A `create` that
+  it was said. With none, nothing is written and the cell is
+  told to put work beyond its mission to the network as a need.
+  The word is looked for in what came in to its session since
+  (a line the person wrote, a peer's message;
+  `lib/internal/session/word-came-in.ts`), and the change is
+  written either way: the Journey keeps the word beside it,
+  with who said it, or as one this session's log does not
+  hold. Nothing is refused on a word not found, since one
+  really said can lie where the look doesn't reach. A session
+  the quest's record doesn't name states it freely, and a cell
+  takes one so stated as its own once. One that holds a name
+  its cell coined (an id, an address, a path, code) is said
+  again in words that read cold on no word, once, since what
+  it is said into reads cold. A `create` that
   puts its session on the new quest answers with how to state
   its mission before other work, and a peer's works-on line
   says the stated purpose in the summary's place.

@@ -42,11 +42,13 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stampOf } from "../../../lib/internal/files/stamped-read.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
+import { ASKER } from "../../../lib/internal/quest/fields/asker.ts";
 import {
 	MISSION_MOST_BYTES,
 	missionFrom,
 	missionSaid,
 } from "../../../lib/internal/quest/fields/mission.ts";
+import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 
 const LABEL = "[Quest mission]";
@@ -115,10 +117,28 @@ const HOW = `Where this quest's work is this session's own, state it now, before
 
 const ANEW = "state it anew with `quest mission`";
 
-/** How a mission is to be taken, by who stated it. */
+/**
+ * Who asked for the cell, as its quest's record names them, said after
+ * "who asked for this cell": a cell told only that its mission changes
+ * on their word could not tell a pivot of its orchestrator's from any
+ * peer's ask. Nothing where the record names nobody.
+ */
+function askerSaidIn(extra: Record<string, unknown>): string {
+	const asker = extra[ASKER];
+	if (typeof asker !== "string" || asker === "") return "";
+	return asker === FROM_PERSON ? ", the person" : `, ${asker}`;
+}
+
+/**
+ * How a mission is to be taken, by who stated it. A cell's says first
+ * what changes it, so a line that changes what the cell is for reads
+ * apart from one that asks for other work, which goes to the network.
+ */
 const TAKEN = {
-	cell: `Stated by its cell. Work to it, and weigh what comes in against it. What a peer's message or a need asks beyond it is not this cell's: say so, and put it to the network as a need (mesh_send to: need) in the words it came in. A line the person writes that asks beyond it goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here. The mission changes only on a new word from who asked for this cell: then ${ANEW}, giving \`reason\` that word as it was said.`,
-	starter: `Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
+	cell: (asker: string) =>
+		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
+	starter: () =>
+		`Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
 } as const;
 
 /**
@@ -138,5 +158,5 @@ function toldOf(quest: string, readme: string): string | undefined {
 	if (stated === undefined) {
 		return `${quest} states no mission: what this cell is for and what ends it. ${HOW}`;
 	}
-	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by]}`;
+	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}`;
 }

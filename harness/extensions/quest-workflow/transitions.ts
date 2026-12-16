@@ -492,7 +492,10 @@ async function dispatch(
 		case "budget-sweep":
 			return budgetSweep(state, ctx, params, signal);
 		case "mission":
-			return mission(state, params, logOf(ctx));
+			return mission(state, params, {
+				session: currentSessionId(ctx, undefined),
+				log: logOf(ctx),
+			});
 		case "orchestrate":
 			return orchestrate(state, params, true);
 		case "unorchestrate":

@@ -58,7 +58,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	),
 	reason: Type.Optional(
 		Type.String({
-			description: "regress, abort: why it is abandoned.",
+			description: "regress, abort: why. mission: the word quoted.",
 		}),
 	),
 	priority: Type.Optional(
