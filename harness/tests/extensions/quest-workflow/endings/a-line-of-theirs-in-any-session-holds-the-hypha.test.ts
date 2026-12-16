@@ -379,3 +379,63 @@ describe("a cell's hypha with a session whose log is not on this machine", () =>
 		expect(row()?.asked).toContain("since you wrote in its session");
 	});
 });
+
+// A session that closes a hypha by id is none of the hypha's own:
+// its own log says nothing of the hypha, and the logs of the sessions
+// the hypha's record lists say what they say by any road.
+describe("a cell's hypha closed by id from a session that is not on it", () => {
+	/**
+	 * A cell's hypha whose own session's log is on this machine and
+	 * holds no line of the person's, and a retire of it by id asked
+	 * of a session that never had it, with the row that session raised.
+	 */
+	async function closedFromAfar() {
+		const { state, readme, closing } = await aCellsHypha();
+		logged([HARNESS_SAID], closing);
+		const id = state.questId ?? "";
+		const { act, row } = theirSession(root, [], true);
+		const retire = () => act({ action: "retire", id, reason: WHY });
+		const status = () =>
+			/^status: "?(\w+)"?$/mu.exec(readFileSync(readme, "utf8"))?.[1];
+		return { readme, retire, row, status };
+	}
+
+	it("is held for their word where they wrote in a session its record lists", async () => {
+		const { readme, retire, row, status } = await closedFromAfar();
+		alsoOn(readme);
+		logged([THEIRS]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(status()).toBe("active");
+		expect(refused(held).guidance).toContain(
+			"The person wrote in the session of",
+		);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held where a session its record lists has no log on this machine", async () => {
+		const { readme, retire, row, status } = await closedFromAfar();
+		alsoOn(readme);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(status()).toBe("active");
+		expect(row()?.asked).toContain(
+			"since you may have written in one of its sessions",
+		);
+	});
+
+	it("retires on the session's word where each session its record lists holds no line of theirs", async () => {
+		const { readme, retire, row, status } = await closedFromAfar();
+		alsoOn(readme);
+		logged([HARNESS_SAID]);
+
+		succeeded(await retire());
+
+		expect(status()).toBe("retired");
+		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+});
