@@ -1187,18 +1187,6 @@ pub struct Start {
     pub behind: Behind,
 }
 
-/// Whether `said` is a SHA-256 as these words write one: 64 lowercase
-/// hex digits.
-fn is_a_hash(said: &str) -> bool {
-    said.len() == HASH_DIGITS
-        && said
-            .bytes()
-            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// How many hex digits a SHA-256 is written in.
-const HASH_DIGITS: usize = 64;
-
 /// The words of one thing said key by key, each kept as often as it
 /// was said, and what they make once all are read ([`OrNone`]).
 trait Keys: Default {
