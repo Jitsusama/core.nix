@@ -125,7 +125,7 @@ describe("a session's list of what it keeps, right in its quest's scratch", () =
 				"target/linked/app",
 				"target/clone/src/main.rs",
 				"target/gone/app",
-				"handover/optimus/a.done.json",
+				"handover/skiff/a.done.json",
 				".hidden",
 			].join("\n"),
 		);
