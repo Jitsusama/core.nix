@@ -9,7 +9,11 @@ use crate::declared::{Declared, Effect};
 /// never on the person's own machines, which it was never given. Only a
 /// need names another worker here: a preference for one by name only
 /// ranks, so it lifts no pin, else work would rather a worker with no
-/// space could leave for the person's own machines.
+/// space could leave for the person's own machines. One of those is
+/// named past the pin: the machine `here`'s node says made it, where
+/// a need names it, as a lane a session on a worker sprouts there
+/// does. What a worker begins there is that machine's own end of the
+/// link's to judge ([`crate::link`]), which takes that lane alone.
 ///
 /// Where `here` is a cloud machine being emptied ([`emptied_for`]), the
 /// work is held to the cloud machines instead: pinned it would be
@@ -28,8 +32,10 @@ pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine], guarded: &Gua
                 .iter()
                 .any(|one| given(one) && *need == Need::Machine(one.name.clone()))
         });
+    let names_maker = (here.made_by.as_ref())
+        .is_some_and(|maker| work.needs.contains(&Need::Machine(maker.clone())));
     let worker = (here.declared.as_ref()).filter(|said| said.held_as_worker(guarded));
-    if let Some(said) = worker.filter(|_| !names_one) {
+    if let Some(said) = worker.filter(|_| !names_one && !names_maker) {
         let beside = said.costs_money && emptied_for(said, &work);
         work.needs.push(if beside {
             Need::Cloud
