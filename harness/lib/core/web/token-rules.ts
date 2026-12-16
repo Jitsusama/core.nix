@@ -27,6 +27,12 @@
  * and what is under it, a folder at a time. It holds which address
  * is lent a token, not what the page there then asks of its origin,
  * which goes with the token wherever in the origin it asks.
+ * `browser` says a browser sent to the host is lent the token too;
+ * left out, only a page read is. A read shows a page and is gone. A
+ * browser stays, and its session clicks, types and runs script
+ * there, so what the page then asks carries the token, a write as
+ * much as a read: say it only for a host where a session may act as
+ * the machine does.
  *
  * A rule that can't be taken as written, or a key of the section
  * that is not read, leaves the whole section unread, so that a slip
@@ -88,7 +94,14 @@ const ESCAPED_SLASH = /%(2f|5c)/i;
  * The keys of a rule that are read. One more is a breaking key for a
  * session on a version before it, as the file's opening says.
  */
-const RULE_KEYS = new Set(["host", "under", "command", "cookie", "path"]);
+const RULE_KEYS = new Set([
+	"host",
+	"under",
+	"command",
+	"cookie",
+	"path",
+	"browser",
+]);
 
 /** A word a command can be started with: some letters, none a NUL. */
 const isWord = (word: unknown): word is string =>
@@ -103,7 +116,7 @@ function ruleIn(value: unknown, where: string): TokenRule | string {
 	if (!isRecord(value)) return `${where} must be an object`;
 	const stray = Object.keys(value).find((key) => !RULE_KEYS.has(key));
 	if (stray !== undefined) return `${where}.${stray} is not a key of a rule`;
-	const { host, under, command, cookie, path } = value;
+	const { host, under, command, cookie, path, browser } = value;
 	if (typeof host !== "string" || !HOST.test(host)) {
 		return `${where}.host must be a host's name in lower case, with no port`;
 	}
@@ -129,9 +142,13 @@ function ruleIn(value: unknown, where: string): TokenRule | string {
 	if (path !== undefined && (typeof path !== "string" || !PATH.test(path))) {
 		return `${where}.path must be a path of the host: folders of letters, digits, dots, dashes, underscores and tildes, each after a slash`;
 	}
+	if (browser !== undefined && typeof browser !== "boolean") {
+		return `${where}.browser must be true or false`;
+	}
 	return {
 		host,
 		...(under === true ? { under } : {}),
+		...(browser === true ? { browser } : {}),
 		command,
 		...(cookie === undefined ? {} : { cookie }),
 		...(path === undefined ? {} : { path: path.replace(/\/$/, "") }),
@@ -182,12 +199,13 @@ function isUnder(asked: string, path: string): boolean {
  * The rule a read of `url` goes by, the first that names its host
  * and, where it names a path, that path or one under it: none for a
  * URL that is not https on its usual port, so a token never leaves
- * in the clear or for another program on the host.
+ * in the clear or for another program on the host. Where a browser
+ * asks, a rule that doesn't say `browser` is passed over.
  */
 export function ruleFor(
 	rules: readonly TokenRule[],
 	url: string,
-	_asks: Asks = "read",
+	asks: Asks = "read",
 ): TokenRule | undefined {
 	let read: URL;
 	try {
@@ -199,6 +217,7 @@ export function ruleFor(
 	const host = read.hostname.toLowerCase();
 	return rules.find(
 		(rule) =>
+			(asks === "read" || rule.browser === true) &&
 			(rule.host === host || (rule.under && host.endsWith(`.${rule.host}`))) &&
 			(rule.path === undefined || isUnder(read.pathname, rule.path)),
 	);

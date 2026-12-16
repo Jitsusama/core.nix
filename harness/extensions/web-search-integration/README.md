@@ -74,7 +74,13 @@ a slash as an escape is under no path.
 Each key the section or a rule gains is a breaking one for a session
 started before the version that reads it: a config that says it
 sends that session's reads no token, with a note under each, until
-the session starts again. `path` is such a key.
+the session starts again. `path` and `browser` are such keys.
+
+`browser` says a browser the browser tools send to the host is lent
+the token too; left out, only a page read is
+([browser-integration](../browser-integration/README.md#tokens) says
+what that lets a session do). A read that was sent a token says so
+in a line under its answer.
 
 The token goes with what the page that was asked for asks of its own
 origin, over https on its usual port, and with no other: not with
