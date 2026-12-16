@@ -2607,10 +2607,13 @@ For the moment the place stands empty between the two renames, a
 reading of the records by another process drops the record of a
 tree whose folder is gone, as it does one removed by hand, and the
 carries that record kept go with it.
-Nothing removes a tree put aside, and one put
-aside carries no name of whose it was beyond its place and time, so
-each such return costs the room one more checkout's files until
-someone takes them out. An older carried tree isn't told from a
+A tree put aside is kept thirty days, counted again from the last
+time its own git moved, and then taken by the sweeper outside
+every host as other work kept for an ended session is
+(`lib/internal/carry/earlier-kept.ts`); the session is told so as
+it arrives. One put aside carries no name of whose it was beyond
+its place and time, so it stays past its days only while a living
+hypha lists a tree of its place's name. An older carried tree isn't told from a
 newer one standing there, so a session carried back with less than
 it left, by a carry that hasn't arrived there, has the tree with
 more put aside, whole. Each tree an

@@ -26,6 +26,9 @@ and the run after takes it.
 - `moved-out.ts`: the folders of what trees set aside held that was
   no checkout's, each with what keeps it a run more.
 
+A room's trees put aside for a session carried back go by the same
+rule, listed by `lib/internal/carry/earlier-kept.ts`.
+
 The numbers they go by are rows of `../sweep-numbers.ts`. Which
 hyphae have a living session is read for them by
 `extensions/quest-workflow/sessions/living-hyphae.ts`, and they are

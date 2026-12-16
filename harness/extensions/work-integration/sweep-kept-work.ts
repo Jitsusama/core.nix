@@ -1,7 +1,8 @@
 /**
  * What the sweep outside every host does with the work kept for
  * sessions that ended, once it is past its days: the refs that hold
- * ended trees' work and the folders moved out of trees set aside.
+ * ended trees' work, the folders moved out of trees set aside, and on
+ * a room the trees its arrivals put aside for a session carried back.
  *
  * The rule and the listing are the library's
  * (`lib/core/work/kept-work/`); here they are given this machine's
@@ -41,7 +42,8 @@ import {
 import { movedOutKept } from "../../lib/core/work/kept-work/moved-out.ts";
 import { KEPT_OUT } from "../../lib/core/work/set-aside/folders.ts";
 import { oneLine, strandedDir } from "../../lib/core/work/stranded.ts";
-import { stateDir } from "../../lib/internal/paths.ts";
+import { earlierTreesKept } from "../../lib/internal/carry/earlier-kept.ts";
+import { roomShared, stateDir } from "../../lib/internal/paths.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir } from "../../lib/internal/work-records.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -62,6 +64,11 @@ export interface KeptWorkRun {
 	state?: string;
 	/** The folder the broker cuts trees in; this machine's by default. */
 	trees?: string;
+	/**
+	 * A room's folder for trees its arrivals put aside; this machine's
+	 * where it is a room, and nothing where it is none.
+	 */
+	returned?: string;
 	/** Writes one line to the sweep's log. */
 	log?: (line: Record<string, unknown>) => void;
 	/** Now, in milliseconds since the epoch. */
@@ -161,15 +168,21 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 			notes,
 			run.exec ?? unattendedExec(undefined, { fenced: true }),
 		);
+		const busyAmong = useSigns().busyAmong;
 		const folders = movedOutKept({
 			dir: strandedDir(trees),
 			keptOut: join(dirname(trees), KEPT_OUT),
-			busyAmong: useSigns().busyAmong,
+			busyAmong,
 		});
+		const returned = run.returned ?? roomShared()?.aside;
+		const earlier =
+			returned === undefined
+				? []
+				: earlierTreesKept({ aside: returned, busyAmong });
 		const mark = join(notes, LISTED);
 		const first = lstatSync(mark, { throwIfNoEntry: false })?.isFile() !== true;
 		const said = await keptWorkGoes({
-			things: [...refs.things, ...folders],
+			things: [...refs.things, ...folders, ...earlier],
 			living: run.living,
 			...(first ? { lists: true } : {}),
 			...(run.now === undefined ? {} : { now: run.now }),
