@@ -69,7 +69,8 @@ export async function commit(
 
 /**
  * A clone of an origin of its own, named `name` under a home of its
- * own, whose one commit has git ignore logs: the tree and that commit.
+ * own, whose newest commit has git ignore logs: the tree and that
+ * commit.
  */
 export async function cloneIgnoringLogs(
 	made: string[],

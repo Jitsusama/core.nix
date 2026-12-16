@@ -1,18 +1,14 @@
 /**
  * What a session is told of a tree its carry leaves because it is on
  * no branch (lib/internal/carry/stays-unsaid.ts): the commit to cut
- * it again at and what changed in it stays behind, read through real
- * git.
+ * it again at, and that nothing more was read of it.
  */
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import {
-	saidOfWhatStays,
-	whatStaysUnsaid,
-} from "../../../../lib/internal/carry/stays-unsaid.ts";
+import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
 import {
 	cloneIgnoringLogs,
 	detach,
@@ -49,44 +45,45 @@ async function linesOf(
 	return (said ?? "").split("\n").slice(1, -1);
 }
 
-describe("what a session is told of a tree its carry leaves on no branch", () => {
-	it("names the commit a clean one is at, to cut it again at", async () => {
+/** What is said of `tree` on no branch at `at`. */
+const lineOf = (tree: string, at: string) =>
+	`- ${tree}: it is on no branch, so it stays whole. It is at ${at}; what is changed or never added there wasn't read, nor whether a remote holds that commit.`;
+
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+
+/** A git that says every tree is on no branch, at `COMMIT`. */
+const allOffBranch: Exec = async (_command, args) =>
+	args.includes("symbolic-ref")
+		? { code: 1, stdout: "", stderr: "" }
+		: { code: 0, stdout: `${COMMIT}\n`, stderr: "" };
+
+describe("what a session is told of a tree on no branch", () => {
+	it("names the commit it is at, to cut it again at", async () => {
 		const { tree, at } = await treeOffBranch();
 
-		expect(await linesOf([tree])).toEqual([
-			`- ${tree}: it is on no branch, so it stays whole. It is at ${at} with nothing changed: where it is wanted on skiff, cut it there at that commit.`,
-		]);
+		expect(await linesOf([tree])).toEqual([lineOf(tree, at)]);
 	});
 
-	it("counts the paths changed or never added there, and none git ignores", async () => {
+	it("says the same of one with paths changed or never added", async () => {
 		const { tree, at } = await treeOffBranch();
 		writeFileSync(join(tree, ".gitignore"), "*.log\n*.tmp\n");
 		writeFileSync(join(tree, "draft.txt"), "never added\n");
-		writeFileSync(join(tree, "run.log"), "ignored\n");
 
-		expect(await linesOf([tree])).toEqual([
-			`- ${tree}: it is on no branch, so it stays whole. It is at ${at}, and 2 paths changed or never added there stay with it.`,
-		]);
+		expect(await linesOf([tree])).toEqual([lineOf(tree, at)]);
 	});
 
-	it("says one changed path as one", async () => {
-		const { tree, at } = await treeOffBranch();
-		writeFileSync(join(tree, "draft.txt"), "never added\n");
+	it("asks git for its head and nothing more", async () => {
+		const { tree } = await treeOffBranch();
+		const asked: string[] = [];
 
-		expect(await linesOf([tree])).toEqual([
-			`- ${tree}: it is on no branch, so it stays whole. It is at ${at}, and 1 path changed or never added there stays with it.`,
-		]);
-	});
+		await linesOf([tree], (command, args) => {
+			asked.push(args.filter((word) => !word.startsWith("-")).join(" "));
+			return exec(command, args);
+		});
 
-	it("says why where git couldn't say what is changed there", async () => {
-		const { tree, at } = await treeOffBranch();
-		const unlisted: Exec = async (command, args) =>
-			args.includes("status")
-				? { code: 128, stdout: "", stderr: "fatal: no index\n" }
-				: await exec(command, args);
-
-		expect(await linesOf([tree], unlisted)).toEqual([
-			`- ${tree}: it is on no branch, so it stays whole. It is at ${at}; git couldn't say what is changed there: fatal: no index`,
+		expect(asked).toEqual([
+			`${tree} symbolic-ref HEAD`,
+			`${tree} rev-parse HEAD`,
 		]);
 	});
 
@@ -96,43 +93,32 @@ describe("what a session is told of a tree its carry leaves on no branch", () =>
 		writeFileSync(join(going, "run.log"), "ignored\n");
 
 		expect(await linesOf([going, tree])).toEqual([
-			`- ${tree}: it is on no branch, so it stays whole. It is at ${at} with nothing changed: where it is wanted on skiff, cut it there at that commit.`,
+			lineOf(tree, at),
 			`- ${going}: 1 path git ignores: "run.log"`,
 		]);
 	});
-});
 
-describe("the line for a tree on no branch whose commit git couldn't name", () => {
-	const said = (changed: number | { readonly unread: string }) =>
-		saidOfWhatStays({
-			to: "skiff",
-			here: "odysseus",
-			offBranch: [{ tree: "/home/app", changed }],
-			ignored: [],
-		})?.split("\n")[1];
-
-	it("says so, and what is changed there all the same", () => {
-		expect(said(0)).toBe(
-			"- /home/app: it is on no branch, so it stays whole. Git couldn't name its commit, and nothing is changed there.",
-		);
-		expect(said(3)).toBe(
-			"- /home/app: it is on no branch, so it stays whole. Git couldn't name its commit, and 3 paths changed or never added there stay with it.",
-		);
+	it("lets no tree start a line of its own", async () => {
+		expect(await linesOf(["/home/a\n- pp"], allOffBranch)).toEqual([
+			lineOf("/home/a\\x0a- pp", COMMIT),
+		]);
 	});
 
-	it("lets no tree or reason start a line of its own", () => {
-		const lines = saidOfWhatStays({
-			to: "skiff",
-			here: "odysseus",
-			offBranch: [
-				{ tree: "/home/a\n- pp", changed: { unread: "fatal:\n- no index" } },
-			],
-			ignored: [],
-		})?.split("\n");
+	it("names twenty and counts the rest", async () => {
+		const trees = (count: number) =>
+			Array.from({ length: count }, (_, at) => `/home/tree-${at}`);
 
-		expect(lines).toHaveLength(3);
-		expect(lines?.[1]).toBe(
-			"- /home/a\\x0a- pp: it is on no branch, so it stays whole. Git couldn't name its commit; git couldn't say what is changed there: fatal: - no index",
+		const one = await linesOf(trees(21), allOffBranch);
+		const three = await linesOf(trees(23), allOffBranch);
+
+		expect(one).toHaveLength(21);
+		expect(one.slice(19)).toEqual([
+			lineOf("/home/tree-19", COMMIT),
+			"- 1 more tree on no branch stays whole too, not named here.",
+		]);
+		expect(three.at(-1)).toBe(
+			"- 3 more trees on no branch stay whole too, not named here.",
 		);
+		expect(await linesOf(trees(20), allOffBranch)).toHaveLength(20);
 	});
 });

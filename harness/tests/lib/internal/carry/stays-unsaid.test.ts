@@ -272,6 +272,7 @@ describe("what a carry about to go leaves here unsaid", () => {
 
 		expect(said?.split("\n")).toHaveLength(3);
 		expect(said).toContain(`- ${tree}: it is on no branch, so it stays whole.`);
+		expect(said).toMatch(/It is at [0-9a-f]{40};/);
 		expect(said).not.toContain("git ignores");
 	});
 
