@@ -941,6 +941,7 @@ mod tests {
             spared: false,
             handed: None,
             starts: None,
+            waits: None,
         }
     }
 

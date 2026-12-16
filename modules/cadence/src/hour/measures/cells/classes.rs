@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use super::{Cell, IDLE_AT_MOST, Quest};
 use crate::DAY;
 use crate::hour::measures::{Class, Measure, count};
-use crate::idle::resting;
+use crate::idle::{resting, wait_holds};
 
 /// The key of the count of sessions by how they stand.
 pub const BY_CLASS: &str = "cells-by-class";
@@ -82,7 +82,8 @@ const WORDS: [(Stands, &str); 12] = [
 /// is that whatever its quest; one idle longer is read by its quest
 /// first, so a benched quest's session never counts as holding work,
 /// and a day without a turn outranks the step it still names. A step
-/// naming Joel is his to move, as the idle measure reads it.
+/// naming Joel is his to move, and a wait named on its strip that still
+/// holds is waited on, as the idle measure reads both.
 fn stands(c: &Cell, quest: Option<&Quest>, now: i64) -> Stands {
     if c.state == "unreachable" {
         return Stands::Unreachable;
@@ -91,7 +92,7 @@ fn stands(c: &Cell, quest: Option<&Quest>, now: i64) -> Stands {
         return Stands::Working;
     }
     let step = c.next.filter(|next| !next.contains("Joel"));
-    if c.wanting || (c.next.is_some() && step.is_none()) {
+    if c.wanting || wait_holds(c.waits, now) || (c.next.is_some() && step.is_none()) {
         return Stands::Waiting;
     }
     let idle_for = c.at.map(|at| now - at);
@@ -323,6 +324,43 @@ mod tests {
             }
         })
         .collect()
+    }
+
+    /// A session ten hours idle on a moving quest, naming a step of its
+    /// own, whose strip's line of what it waits on is `line`.
+    fn resting_on(address: &str, line: Value) -> Value {
+        let mut c = session(address, "listening", 600, "MOVING");
+        c["doing"] = json!({"next": "read it at home"});
+        c["presence"]["strip"]["waitingOn"] = line;
+        c
+    }
+
+    #[test]
+    fn a_session_whose_strip_names_a_wait_is_counted_waiting_while_it_holds() {
+        let quests = [quest_of("MOVING", "active", "driving", None)];
+        let wait = |minutes: i64| json!({"text": "a laptop update", "at": at(minutes)});
+        let read = counted(
+            &[
+                resting_on("HOLDS1", wait(30)),
+                resting_on("HOLDS2", wait(119)),
+                resting_on("AHEAD1", wait(-1)),
+                resting_on("STALE1", wait(120)),
+                resting_on("AHEAD2", wait(-2)),
+                resting_on("BLANK1", json!({"text": " ", "at": at(30)})),
+                resting_on("UNDATED", json!({"text": "a laptop update"})),
+            ],
+            Some(&quests),
+        );
+        assert_eq!(
+            read.behind,
+            [
+                "3 waiting on something they named, or on a step that is Joel's",
+                "4 idle with a step of their own and no wait: no orchestrator 4",
+                "at work: 0 of 7 on this machine, 0 of 0 on others",
+            ],
+            "a wait that holds wasn't counted as waiting, or one two hours old, stamped two \
+             minutes ahead, blank or undated was"
+        );
     }
 
     #[test]
