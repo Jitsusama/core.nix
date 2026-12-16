@@ -40,8 +40,10 @@ let
         ];
       }
     ]).config.launchd.user.agents.mycelium-keeps-up.serviceConfig;
-  # The words the script is given after the command's own path.
-  words = lib.drop 1 agent.ProgramArguments;
+  # The words the script is given: what follows the shell, its line and
+  # the name it runs the command under.
+  words = lib.drop 4 agent.ProgramArguments;
+  program = "/run/current-system/sw/bin/mycelium-keeps-up";
   # The command's own words: the PATH it sets and the script it runs.
   look =
     builtins.unsafeDiscardStringContext
@@ -60,25 +62,32 @@ in
   # hour and as it loads, as its primary user, by a command of the
   # system's that runs the script this folder tests and names no store
   # path to launchd, so a switch never reloads the agent under its build
-  # or its ask, given the remote, the ref, the flake, this Mac's own check of
+  # or its ask, waited for until the system holds it, since launchd
+  # never tries a missing program again, given the remote, the ref, the flake, this Mac's own check of
   # mycelium, the input, a state folder of the account's that a Mac's
   # fence hides, a lock apart from it, the six hours'
   # pace, the floors of disk and memory, four jobs of four cores, two
   # minutes of nobody at the keys and a wait for them a minute short of
   # the next look, in the order the script reads them; what it tells
   # follows them, and nothing does where it tells nobody. The Mac's own
-  # tools stand ahead of the one it lacks, and launchd runs it behind what
-  # a person waits on.
+  # tools stand ahead of the system's and of the one it lacks, and
+  # launchd runs the look behind what a person waits on.
   a-mac-keeps-its-mycelium-at-the-green =
     holds "a-mac-keeps-its-mycelium-at-the-green"
-      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, isn't given the remote, ref, flake, its own check, the input, its account's state folder under mycelium's own, the lock apart from it, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds another df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
+      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, doesn't wait for its command as the switch that first brings it needs, isn't given the remote, ref, flake, its own check, the input, its account's state folder under mycelium's own, the lock apart from it, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds the system's df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
       (
         agent.Label == "org.jitsusama.mycelium-keeps-up"
         && agent.RunAtLoad
         && agent.StartInterval == 900
         && agent.ProcessType == "Background"
         && agent.LowPriorityIO
-        && lib.head agent.ProgramArguments == "/run/current-system/sw/bin/mycelium-keeps-up"
+        &&
+          lib.take 4 agent.ProgramArguments == [
+            "/bin/sh"
+            "-c"
+            "until [ -x ${program} ]; do sleep 1; done; exec ${program} \"$@\""
+            "mycelium-keeps-up"
+          ]
         && !(lib.hasInfix "/nix/store" (builtins.toJSON agent))
         && lib.hasInfix "/bin/bash ${builtins.unsafeDiscardStringContext "${./keeps-up.sh}"} \"$@\"" look
         &&
@@ -99,17 +108,17 @@ in
             "840"
           ]
         &&
-          lib.drop 15 told.ProgramArguments == [
+          lib.drop 18 told.ProgramArguments == [
             "/run/current-system/sw/bin/tell"
             "builders"
           ]
         && lib.hasInfix "-git-" (lib.head path)
         &&
           lib.take 4 (lib.drop 2 path) == [
-            "/run/current-system/sw/bin"
             "/usr/bin"
             "/bin"
             "/usr/sbin"
+            "/run/current-system/sw/bin"
           ]
         && lib.length path == 7
         && lib.hasInfix "-coreutils-" (lib.last path)
@@ -117,12 +126,20 @@ in
       );
 
   # One look builds the check at a new green and asks for the input there
-  # once it passes; a red is built once more, then kept, told once and
-  # left; the pace, the Mac's floors, a cargo, a held lock and someone at
-  # the keys are each a wait kept once; and what it can't read builds and
-  # asks nothing (keeps-up-test.sh).
+  # once it passes; two reds running are kept, told once and left, and so
+  # is an ask that ends badly twice; the pace, the Mac's floors, a cargo,
+  # a held lock and someone at the keys are each a wait kept once; what
+  # it can't read builds and asks nothing; and, over git itself, a green
+  # the remote's main doesn't hold is neither built nor read
+  # (keeps-up-test.sh).
   a-macs-mycelium-moves-only-to-a-green-that-passed-there =
-    pkgs.runCommandLocal "a-macs-mycelium-moves-only-to-a-green-that-passed-there" { }
+    pkgs.runCommandLocal "a-macs-mycelium-moves-only-to-a-green-that-passed-there"
+      {
+        nativeBuildInputs = [
+          pkgs.gitMinimal
+          pkgs.jq
+        ];
+      }
       ''
         $BASH ${./keeps-up-test.sh} ${./keeps-up.sh}
         touch $out

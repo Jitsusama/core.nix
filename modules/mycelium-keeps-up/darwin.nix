@@ -31,22 +31,24 @@ let
     else
       "/nix/var/nix/profiles/default/bin";
   count = types.ints.positive;
+  program = "/run/current-system/sw/bin/mycelium-keeps-up";
   # One look, as a command of the system's: the agent names it by the
   # system's own path and no store path, so a switch never reloads the
   # agent under a build half an hour in, or under its own ask, and the
-  # next look runs the newer script. The Mac's own tools stand first on
-  # its PATH, so df, pmset and the rest are macOS's; git is ahead of
-  # them, since macOS's own asks a person to install it, and timeout is
-  # the one a Mac lacks.
+  # next look runs the newer script. The Mac's own tools stand ahead of
+  # the system's on its PATH, so df, pmset, find and the rest are
+  # macOS's whatever the system's packages hold; git is ahead of them,
+  # since macOS's own asks a person to install it, the system's folder
+  # is there for update-to-main, and timeout is the one a Mac lacks.
   look = pkgs.writeShellScriptBin "mycelium-keeps-up" ''
     export PATH=${
       lib.concatStringsSep ":" [
         "${pkgs.git}/bin"
         nixBin
-        "/run/current-system/sw/bin"
         "/usr/bin"
         "/bin"
         "/usr/sbin"
+        "/run/current-system/sw/bin"
         "${pkgs.coreutils}/bin"
       ]
     }
@@ -100,10 +102,11 @@ in
       type = count;
       default = 6 * 60 * 60;
       description = ''
-        The least seconds between a move of the node, or a red kept, and
-        the next build: a move starts the node again, which drops its
-        links for some seconds, and a build takes four cores for about
-        half an hour.
+        The least seconds between a build that passed, a move of the
+        node or a red kept, and the next build: a move starts the node
+        again, which drops its links for some seconds, and a build
+        takes its jobs' cores for about half an hour, at Nix's daemon's
+        own priority.
       '';
     };
     freeMiB = mkOption {
@@ -119,7 +122,11 @@ in
     jobs = mkOption {
       type = count;
       default = 4;
-      description = "The most pieces the build makes at once.";
+      description = ''
+        The most pieces the build makes at once. With the cores, this is
+        all that bounds the build: Nix's daemon runs it, whatever the
+        agent's own priority.
+      '';
     };
     cores = mkOption {
       type = count;
@@ -142,10 +149,11 @@ in
         [ "/run/current-system/sw/bin/mycelium" "send" "--from" "keeps-up" "--intent" "finding" "--text" "-" "builders" ]
       '';
       description = ''
-        The command told of a green whose check failed here twice, its
-        words and then the line on its standard input: the commit, the
-        failed tests' names and where the build's words are kept. Empty,
-        a red is kept in the record alone.
+        The command told of a check that failed here twice running, and
+        of an ask update-to-main ended badly twice, its words and then
+        the line on its standard input: the commit, the failed tests'
+        names or how the ask ended, and where the words are kept. Empty,
+        each is kept in the record alone.
       '';
     };
   };
@@ -154,8 +162,15 @@ in
 
   config.launchd.user.agents.mycelium-keeps-up.serviceConfig = {
     Label = "org.jitsusama.mycelium-keeps-up";
+    # launchd loads the agent before that path names a system holding
+    # the command, in the switch that first brings it, and never tries a
+    # missing program again; so it waits for its program rather than be
+    # one, as update-to-main's agents do.
     ProgramArguments = [
-      "/run/current-system/sw/bin/mycelium-keeps-up"
+      "/bin/sh"
+      "-c"
+      "until [ -x ${program} ]; do sleep 1; done; exec ${program} \"$@\""
+      "mycelium-keeps-up"
       cfg.remote
       cfg.ref
       cfg.flake
@@ -165,7 +180,7 @@ in
       # fence hides from a fenced command whole (the harness's
       # fence-seatbelt.ts), so none can say a green passed that didn't
       # or lay a file git would run there. The lock lies apart, where
-      # any builder writes it.
+      # any builder makes it.
       "${home}/.local/state/mycelium/keeps-up"
       "${home}/.local/state/mycelium-keeps-up/building"
       (toString cfg.pace)
@@ -180,8 +195,10 @@ in
     ++ cfg.tells;
     RunAtLoad = true;
     StartInterval = cfg.every;
-    # A build is the least of what the Mac does: launchd runs it and what
-    # it starts behind everything a person waits on.
+    # A look is the least of what the Mac does: launchd runs it, and its
+    # reading of the remote and of the flake, behind everything a person
+    # waits on. The build itself is Nix's daemon's, which this doesn't
+    # reach.
     ProcessType = "Background";
     LowPriorityIO = true;
     StandardOutPath = "${home}/Library/Logs/mycelium-keeps-up.log";
