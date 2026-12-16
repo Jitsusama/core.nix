@@ -195,8 +195,10 @@ request leads with: a tool declared, hidden or reordered, the system
 prompt, a hook on what is sent, or the cache life asked for. It
 begins a session on origin's main (or `--from <ref>`), restarts it on
 the checkout and says "Laying this will cost every running session
-its cache" with the reason, or that it keeps it. It weighs the
-checkout's own pi, never one the lay brings, and no gate runs it.
+its cache" with the reason, or that it keeps it, and ends 1 or 0; it
+ends 2 where it weighed nothing, which is never a pass. It weighs a
+session's first turn on the checkout's own pi, says with each answer
+what that leaves out, and no gate runs it.
 
 On a machine a person works at, the Linux desktop and the Macs, nothing
 here is checked, built or tested (Joel, 4 December): commit, push the

@@ -21,10 +21,19 @@
  * answers with what the log keeps, so a running session's head stays
  * as it was sent and the change reaches the sessions begun after it.
  *
- * One call is not kept: a session whose log holds no set, restarted
- * onto code that hides other names than the code it last ran. Its log
+ * Two calls are not kept. A session whose log holds no set, restarted
+ * onto code that hides other names than the code it last ran: its log
  * can't say what its head left out, so it takes the code's own and
- * writes its context once.
+ * writes its context once. And a fork cut from before the set was
+ * written, which pi copies without it: a session begun on this code
+ * writes its set ahead of its first message, so only a session older
+ * than this, forked from a message before its first restart onto it,
+ * is such a one.
+ *
+ * A session keeps its set for as long as it runs, past the hour its
+ * cache is kept, so a name the code stops hiding stays out of an old
+ * session's requests until the session ends. Nothing here moves the
+ * set at a point where the head is written anew anyway.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -60,7 +69,12 @@ export function hiddenAtHead(
 		kept = before ?? names;
 		if (before === undefined) {
 			const keeping: HiddenKept = { owner, names: [...names] };
-			pi.appendEntry(HIDDEN_ENTRY, keeping);
+			try {
+				pi.appendEntry(HIDDEN_ENTRY, keeping);
+			} catch {
+				// A log that takes no entry keeps no set: the session runs on the
+				// code's names, as one did before this, and its start goes on.
+			}
 		}
 	});
 	return () => [...kept];

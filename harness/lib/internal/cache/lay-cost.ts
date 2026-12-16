@@ -19,6 +19,14 @@
  * session had already sent, the cache life asked for, and the model
  * and thinking, which a cache is kept under. The markers themselves
  * are left out, since pi moves them to each request's end.
+ *
+ * A pass here is all a writer has before a lay, so what this can't
+ * read is never a pass. Two bodies that are no request a session
+ * sends say nothing, and are said as that. A request that marks
+ * nothing where its last marked is a cost, since the provider reads a
+ * cache only where a request marks one. And any other part of the
+ * request sent otherwise is a cost too, past the few no cache is kept
+ * under, since nothing here knows a cache outlives it.
  */
 
 import { isRecord } from "../record.ts";
@@ -36,12 +44,29 @@ export interface LayCost {
 /** The life a marker asks for where it names none. */
 const UNNAMED_LIFE = "5m";
 
+/** The parts of a request each read by a reason of its own. */
+const WEIGHED = new Set(["model", "tools", "system", "thinking", "messages"]);
+
+/** The parts no cache is kept under: how long an answer may be, how it comes, who asks. */
+const UNKEYED = new Set(["max_tokens", "stream", "metadata"]);
+
 /**
  * What the restart between a session's request `before` it and its
  * first `after` cost: each reason the provider writes what it had
  * cached again, or none.
  */
 export function layCost(before: unknown, after: unknown): LayCost {
+	const unread = [
+		["before", before],
+		["after", after],
+	].find(([, body]) => !sendsMessages(body));
+	if (unread) {
+		return {
+			reasons: [],
+			kept: "",
+			unread: `what it sent ${unread[0]} the restart reads as no request a session sends`,
+		};
+	}
 	const was = partsOf(before);
 	const is = partsOf(after);
 	const reasons = [
@@ -51,6 +76,7 @@ export function layCost(before: unknown, after: unknown): LayCost {
 		thinkingMoved(was.thinking, is.thinking),
 		messagesMoved(was.messages, is.messages),
 		lifeMoved(was.lives, is.lives),
+		...restMoved(was.rest, is.rest),
 	].filter((reason) => reason !== undefined);
 	const kept =
 		`the same ${counted(was.tools.length, "tool")}, system prompt and ` +
@@ -60,6 +86,9 @@ export function layCost(before: unknown, after: unknown): LayCost {
 
 /** The cost as the one sentence a writer reads. */
 export function sayLayCost(cost: LayCost): string {
+	if (cost.unread) {
+		return `Nothing says whether laying this keeps a running session's cache: ${cost.unread}.`;
+	}
 	return cost.reasons.length > 0
 		? `Laying this will cost every running session its cache: ${cost.reasons.join("; ")}.`
 		: `Laying this keeps a running session's cache: its next request leads with ${cost.kept}.`;
@@ -74,6 +103,15 @@ interface Parts {
 	readonly messages: readonly unknown[];
 	/** Each cache life a marker asks for, sorted. */
 	readonly lives: readonly string[];
+	/** Every other part a cache may be kept under, by its name. */
+	readonly rest: ReadonlyMap<string, string>;
+}
+
+/** Whether `body` is a request with a conversation, as a session's turn sends. */
+function sendsMessages(body: unknown): boolean {
+	return (
+		isRecord(body) && Array.isArray(body.messages) && body.messages.length > 0
+	);
 }
 
 /** The parts of a request's body, a body that is no record having none. */
@@ -87,6 +125,11 @@ function partsOf(body: unknown): Parts {
 		thinking: JSON.stringify(unmarked.thinking ?? null),
 		messages: listOf(unmarked.messages),
 		lives: [...livesIn(sent)].sort(),
+		rest: new Map(
+			Object.entries(unmarked)
+				.filter(([part]) => !WEIGHED.has(part) && !UNKEYED.has(part))
+				.map(([part, held]) => [part, JSON.stringify(held)]),
+		),
 	};
 }
 
@@ -215,6 +258,23 @@ function lifeMoved(
 	was: readonly string[],
 	is: readonly string[],
 ): string | undefined {
-	if (same(was, is) || was.length === 0 || is.length === 0) return undefined;
+	if (same(was, is) || was.length === 0) return undefined;
+	if (is.length === 0) {
+		return `it marks nothing to be cached where it marked for ${was.join(" and ")}, and the provider reads a cache only where a request marks one`;
+	}
 	return `it asks for its cache to be kept ${is.join(" and ")} where it asked ${was.join(" and ")}, and the provider reads what was written under another life only for a request that adds nothing`;
+}
+
+/** Each other part of the request sent otherwise, come or gone, by its name. */
+function restMoved(
+	was: ReadonlyMap<string, string>,
+	is: ReadonlyMap<string, string>,
+): string[] {
+	return [...new Set([...was.keys(), ...is.keys()])]
+		.sort()
+		.filter((part) => was.get(part) !== is.get(part))
+		.map(
+			(part) =>
+				`it sends ${part} otherwise, and nothing here says a cache outlives that`,
+		);
 }

@@ -19,20 +19,28 @@
  *   pnpm lay-cost [--from <ref>] [--pi <entry>] [package-root]
  *
  * The ref is `origin/main` unless `--from` names another: what the
- * running sessions were laid from. The pi is the checkout's own unless
+ * running sessions were laid from, as this checkout last fetched it,
+ * so fetch first, and name the commit a room runs where it is behind
+ * main. The pi is the checkout's own unless
  * `--pi` names an entry script. It loads the whole package twice, from
  * ten seconds to a minute and a half on a cloud machine by how busy it
  * is, so no gate runs it: a
  * writer runs it by name for a change to what a request leads with.
  *
- * What it can't see: a pi the lay brings with it, since both trees run
- * the one pi and the checkout's dependencies, which it says where the
- * lockfile differs from the ref's; the models a machine
- * configures outside the package; and what an extension does only to
- * a long conversation, since the session weighed has had one turn.
+ * What it can't see, and says with every answer: the tools a session
+ * loads after its first turn and what an extension does only to a
+ * long conversation, since the session weighed has had one turn; what
+ * a machine's sessions are told under `PI_` names, which neither pi is
+ * given, so the package's own choices show; the models a machine
+ * configures outside the package; and a pi the lay brings with it,
+ * since both trees run the one pi and the checkout's dependencies,
+ * which it says where the lockfile differs from the ref's.
  *
  * Exits 0 where a running session keeps its cache, 1 where the lay
- * costs it, and 2 where nothing could be weighed.
+ * costs it, and 2 where nothing could be weighed: a ref git can't
+ * read, a checkout with no pi installed, a pi that loaded less than
+ * the package, refused its prompt or never settled, or two requests
+ * that are none. A pass is never said for what was not read.
  */
 
 import { execFileSync } from "node:child_process";
@@ -49,6 +57,10 @@ const LAID_FROM = "origin/main";
 
 /** The file that decides which pi and dependencies a lay brings. */
 const BRINGS = "pnpm-lock.yaml";
+
+/** What no answer covers, said with each. */
+const NOT_WEIGHED =
+	"Not weighed: the tools a session loads after its first turn, what an extension does only to a long conversation, and what a machine's sessions are told under PI_ names.";
 
 /** What the command line asked for. */
 interface Asked {
@@ -109,7 +121,18 @@ function bringsOther(root: string, ref: string): boolean {
 	return git(root, "diff", "--quiet", ref, "--", BRINGS) === undefined;
 }
 
-async function main(): Promise<number> {
+/** The pi `entry` names, or the checkout's own, or nothing where it has none. */
+function piToRun(root: string, entry: string | undefined): PiToRun | undefined {
+	if (entry) return { node: process.execPath, entry: resolve(entry) };
+	try {
+		return checkoutPi(root);
+	} catch {
+		// No install to read a pi from: said by the caller, with what to do.
+		return undefined;
+	}
+}
+
+async function weigh(): Promise<number> {
 	const { root, ref, pi: entry } = asked(process.argv.slice(2));
 	const commit = git(
 		root,
@@ -128,9 +151,13 @@ async function main(): Promise<number> {
 			console.log(`Nothing was weighed: git names no tree ${ref} in ${root}.`);
 			return 2;
 		}
-		const pi: PiToRun = entry
-			? { node: process.execPath, entry: resolve(entry) }
-			: checkoutPi(root);
+		const pi = piToRun(root, entry);
+		if (pi === undefined) {
+			console.log(
+				`Nothing was weighed: ${root} has no pi installed. Run pnpm install there, or name one with --pi.`,
+			);
+			return 2;
+		}
 		const sent = await sentAcrossRestart(pi, {
 			from: join(scratch, "tree"),
 			to: root,
@@ -140,18 +167,34 @@ async function main(): Promise<number> {
 			return 2;
 		}
 		const cost = layCost(sent.before, sent.after);
+		if (cost.unread) {
+			console.log(`Nothing was weighed: ${cost.unread}.`);
+			return 2;
+		}
 		console.log(
 			`A session begun on ${ref} (${commit}) and restarted on ${root} as it stands, each in a pi of its own:`,
 		);
 		console.log(sayLayCost(cost));
+		console.log(NOT_WEIGHED);
 		if (bringsOther(root, ref)) {
 			console.log(
-				`Not weighed: ${BRINGS} differs from ${ref}'s, and both sessions ran this checkout's pi and dependencies, so what a new pi sends is not in this answer.`,
+				`Nor a new pi: ${BRINGS} differs from ${ref}'s, and both sessions ran this checkout's pi and dependencies.`,
 			);
 		}
 		return cost.reasons.length > 0 ? 1 : 0;
 	} finally {
 		tidyTree(scratch);
+	}
+}
+
+/** The check's end, with a check that could not run never read as a cost. */
+async function main(): Promise<number> {
+	try {
+		return await weigh();
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		console.log(`Nothing was weighed: ${why}.`);
+		return 2;
 	}
 }
 

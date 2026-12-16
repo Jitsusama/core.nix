@@ -33,7 +33,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { tidyTree } from "../files/remove-tree.ts";
 import { isRecord } from "../record.ts";
-import { loadCheckEnvironment, type PiToRun } from "../reload/load-check.ts";
+import {
+	loadCheckEnvironment,
+	loadFailures,
+	type PiToRun,
+} from "../reload/load-check.ts";
 
 /** How long one pi may take to load a tree and settle a turn. */
 export const RESTART_WAITS_MS = 180_000;
@@ -51,6 +55,9 @@ export interface NoRestart {
 
 /** The provider pi is pointed at, by the name pi knows it under. */
 const PROVIDER = "anthropic";
+
+/** The id the prompt is sent under, which pi's answer to it carries. */
+const PROMPT_ID = "restart-probe";
 
 /** What the standing provider answers every request with: one word. */
 const ANSWER = [
@@ -96,6 +103,13 @@ async function standingProvider(): Promise<{
 }> {
 	const sent: unknown[] = [];
 	const server = createServer((request, response) => {
+		// Only what pi sends a provider for a turn is a request to keep. pi
+		// asks for the path with a query after it, which names no other.
+		const path = (request.url ?? "").split("?")[0] ?? "";
+		if (request.method !== "POST" || !path.endsWith("/v1/messages")) {
+			response.writeHead(404).end();
+			return;
+		}
 		let body = "";
 		request.on("data", (chunk: Buffer) => {
 			body += chunk.toString();
@@ -122,14 +136,17 @@ async function standingProvider(): Promise<{
  * The environment each probing pi starts with: the load check's, with
  * its settings and its agent folder under `sandbox` too, and none of
  * the parent's own `PI_` words, so what the package asks for where the
- * environment names nothing is what is sent.
+ * environment names nothing is what is sent. Nor is it a fleet's
+ * subagent where the writer's session is one.
  */
 function probeEnvironment(
 	parent: Readonly<Record<string, string | undefined>>,
 	sandbox: string,
 ): Record<string, string> {
 	const plain = Object.fromEntries(
-		Object.entries(parent).filter(([name]) => !name.startsWith("PI_")),
+		Object.entries(parent).filter(
+			([name]) => !name.startsWith("PI_") && !name.startsWith("SUBAGENT_"),
+		),
 	);
 	return {
 		...loadCheckEnvironment(plain, sandbox),
@@ -171,16 +188,43 @@ function answerNobody(child: ChildProcess, record: unknown): void {
 	);
 }
 
+/** How one pi's turn ended. */
+interface Ended {
+	/** It was stopped still unsettled. */
+	readonly hung: boolean;
+	/** Why it refused its prompt, where it did. */
+	readonly refused?: string;
+	/** What it wrote of errors. */
+	readonly stderr: string;
+}
+
+/** Why pi refused the prompt, where `record` is its answer saying so. */
+function refusal(record: unknown): string | undefined {
+	if (!isRecord(record) || record.type !== "response") return undefined;
+	if (record.id !== PROMPT_ID || record.success !== false) return undefined;
+	return typeof record.error === "string" ? record.error : "it said no reason";
+}
+
+/** Stop a pi and what it started, which share the group it leads. */
+function stop(child: ChildProcess): void {
+	try {
+		if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+	} catch {
+		// No group left to stop, or none led: the pi alone is stopped.
+		child.kill("SIGKILL");
+	}
+}
+
 /**
  * Give one pi on `tree` one prompt and wait for it to settle and end.
- * Answers with what it wrote of an error, or `hung` where it never
- * settled.
+ * Answers with what it wrote of an error, why it refused the prompt,
+ * or `hung` where it never settled.
  */
 function oneTurn(
 	pi: PiToRun,
 	run: { tree: string; sandbox: string; continued: boolean; text: string },
 	waitMs: number,
-): Promise<{ readonly hung: boolean; readonly stderr: string }> {
+): Promise<Ended> {
 	return new Promise((settle) => {
 		const env: NodeJS.ProcessEnv = probeEnvironment(process.env, run.sandbox);
 		if (pi.packageDir) env.PI_PACKAGE_DIR = pi.packageDir;
@@ -191,14 +235,17 @@ function oneTurn(
 				cwd: join(run.sandbox, "work"),
 				env,
 				stdio: ["pipe", "pipe", "pipe"],
+				// A group of its own, so stopping it stops what it started.
+				detached: true,
 			},
 		);
 		let unread = "";
 		let stderr = "";
 		let hung = false;
+		let refused: string | undefined;
 		const timer = setTimeout(() => {
 			hung = true;
-			child.kill("SIGKILL");
+			stop(child);
 		}, waitMs);
 		child.stderr.on("data", (chunk: Buffer) => {
 			stderr += chunk.toString();
@@ -215,6 +262,9 @@ function oneTurn(
 					continue;
 				}
 				answerNobody(child, record);
+				// A refused prompt starts no turn, so nothing would settle.
+				refused ??= refusal(record);
+				if (refused !== undefined) stop(child);
 				// Settled, pi starts nothing more by itself: closing stdin ends it.
 				if (isRecord(record) && record.type === "agent_settled") {
 					child.stdin.end();
@@ -230,17 +280,41 @@ function oneTurn(
 		});
 		child.on("close", () => {
 			clearTimeout(timer);
-			settle({ hung, stderr });
+			settle({ hung: hung && refused === undefined, refused, stderr });
 		});
 		child.stdin.write(
-			`${JSON.stringify({ id: "restart-probe", type: "prompt", message: run.text })}\n`,
+			`${JSON.stringify({ id: PROMPT_ID, type: "prompt", message: run.text })}\n`,
 		);
 	});
 }
 
-/** The first line of what a pi wrote of an error, or that it wrote none. */
+/** The first line of what a pi wrote of an error, or nothing where it wrote none. */
 function firstSaid(stderr: string): string {
-	return stderr.trim().split("\n")[0] || "it said nothing of why";
+	return stderr.trim().split("\n")[0] ?? "";
+}
+
+/**
+ * Why a pi's turn says nothing of what a session sends, or nothing
+ * where it sent a request with the whole package loaded. A pi that
+ * loaded less still answers, and what the lost extension adds to a
+ * request would be in neither of the two compared.
+ */
+function unfit(ended: Ended, sentNone: boolean, waitMs: number): string {
+	const said = firstSaid(ended.stderr);
+	if (ended.hung) {
+		return `had not settled after ${Math.ceil(waitMs / 1000)}s${said && `: ${said}`}`;
+	}
+	if (ended.refused !== undefined) {
+		return `refused its prompt: ${ended.refused}`;
+	}
+	const [failed] = loadFailures(ended.stderr);
+	if (failed) {
+		return `did not load the whole package: ${failed.extension}: ${failed.error}`;
+	}
+	if (sentNone) {
+		return `sent no request: ${said || "it said nothing of why"}`;
+	}
+	return "";
 }
 
 /**
@@ -286,17 +360,8 @@ export async function sentAcrossRestart(
 		for (const run of runs) {
 			const had = provider.sent.length;
 			const ended = await oneTurn(pi, { ...run, sandbox }, waitMs);
-			const who = `The pi ${run.as} on ${run.tree}`;
-			if (ended.hung) {
-				return {
-					problem: `${who} had not settled after ${Math.ceil(waitMs / 1000)}s`,
-				};
-			}
-			if (provider.sent.length === had) {
-				return {
-					problem: `${who} sent no request: ${firstSaid(ended.stderr)}`,
-				};
-			}
+			const why = unfit(ended, provider.sent.length === had, waitMs);
+			if (why) return { problem: `The pi ${run.as} on ${run.tree} ${why}` };
 			// The first run's last request and the second's first.
 			sentBy.push(run.continued ? provider.sent[had] : provider.sent.at(-1));
 		}

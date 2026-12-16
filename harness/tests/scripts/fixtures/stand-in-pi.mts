@@ -46,7 +46,8 @@ process.stdin.on("data", async (chunk: Buffer) => {
 	const said = saidWith(asked.message);
 	for (let nth = 1; nth <= asides + 1; nth++) {
 		const answer = await fetch(
-			`${models.providers.anthropic.baseUrl}/v1/messages`,
+			// The query is what pi's own client asks the path with.
+			`${models.providers.anthropic.baseUrl}/v1/messages?beta=true`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
