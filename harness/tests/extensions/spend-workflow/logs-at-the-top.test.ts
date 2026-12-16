@@ -6,7 +6,7 @@
  * among them, and the ledger read the 26 in folders alone.
  */
 
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { indexSessionLogs } from "../../../extensions/spend-workflow/indexer.ts";
@@ -50,12 +50,43 @@ describe("the logs the spend ledger reads from pi's store", () => {
 		logAt(join(sessions, "--home-app--", "one.jsonl"), "in-a-folder");
 		logAt(join(sessions, "2026-12-16_two.jsonl"), "at-the-top");
 		writeFileSync(join(sessions, "notes.txt"), "no log");
+		writeFileSync(join(sessions, "--home-app--", "notes.txt"), "no log");
 
 		const outcome = await passOver(root, sessions);
 
 		expect([outcome.files, outcome.scanned, outcome.inserted]).toEqual([
 			2, 2, 2,
 		]);
+		// Each is booked under its own file's name, which names its session.
+		expect((outcome.readWhole ?? []).map(({ log }) => log).sort()).toEqual([
+			"2026-12-16_two.jsonl",
+			"one.jsonl",
+		]);
+	});
+
+	it("passes by a log at the top behind a link, and reads a folder through one", async () => {
+		const root = folder(made, "ledger");
+		const sessions = join(root, "sessions");
+		mkdirSync(join(root, "elsewhere"), { recursive: true });
+		mkdirSync(sessions);
+		const log = logAt(join(root, "elsewhere", "one.jsonl"), "in-a-folder");
+		symlinkSync(log, join(sessions, "linked.jsonl"));
+		symlinkSync(join(root, "elsewhere"), join(sessions, "--linked--"));
+
+		const outcome = await passOver(root, sessions);
+
+		expect((outcome.readWhole ?? []).map(({ log }) => log)).toEqual([
+			"one.jsonl",
+		]);
+	});
+
+	it("fails a pass over a store that stands and can't be listed, and lists none of it since", async () => {
+		const root = folder(made, "ledger");
+		const sessions = join(root, "sessions");
+		writeFileSync(sessions, "no folder");
+
+		await expect(passOver(root, sessions)).rejects.toThrow(/ENOTDIR/);
+		expect(logsSince(sessions, 0)).toEqual([]);
 	});
 
 	it("reads a folder as a folder though it is named as a log", async () => {
@@ -76,7 +107,11 @@ describe("the logs the spend ledger reads from pi's store", () => {
 		const top = logAt(join(sessions, "2026-12-16_two.jsonl"), "b");
 		const old = logAt(join(sessions, "2026-11-01_old.jsonl"), "c");
 		const since = Date.parse("2026-12-16T00:00:00.000Z");
-		utimesSync(old, new Date(since - 1000), new Date(since - 1000));
+		const at = (path: string, ms: number) =>
+			utimesSync(path, new Date(ms), new Date(ms));
+		at(inside, since);
+		at(top, since + 1000);
+		at(old, since - 1000);
 
 		expect(logsSince(sessions, since).sort()).toEqual([inside, top].sort());
 	});
