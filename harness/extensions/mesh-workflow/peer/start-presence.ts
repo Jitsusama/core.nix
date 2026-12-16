@@ -247,13 +247,23 @@ export function presenceAtStart(
 	// handed. So each keeper is made again over that branch and handed
 	// what the peer holds, which it writes unless the branch's newest
 	// entry says the same already. What this start didn't keep, as
-	// untold, a move doesn't keep either.
-	m.keptOver = (moved) => {
+	// untold, a move doesn't keep either. It is written at the move and
+	// not at the session's next word, since the harness writes entries
+	// of its own at any time, as a glance or what a shutdown keeps, and
+	// each makes the branch moved to the one the next start reads. So a
+	// point come back to is written at each coming: what an earlier one
+	// wrote hangs below that point, on no branch that ends at it.
+	m.keepAfterMove = (moved) => {
 		keeper = sensesOver(moved);
 		keepHeard = heardOver(moved);
 		try {
 			keepSenses(peer.senses);
-			if (keepingHeard) keepHeard(peer.joined, peer.stops);
+		} catch {
+			// With no log to write to, a carry finds none, as before.
+		}
+		if (!keepingHeard) return;
+		try {
+			keepHeard(peer.joined, peer.stops);
 		} catch {
 			// With no log to write to, a carry finds none, as before.
 		}

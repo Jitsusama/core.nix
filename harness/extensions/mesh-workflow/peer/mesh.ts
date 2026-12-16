@@ -295,7 +295,7 @@ export interface MeshState {
 	unhearKeys: (() => void) | undefined;
 	// Keeps again what this peer's log keeps of it, its senses and what
 	// it hears, over the branch its leaf moved to (start-presence.ts).
-	keptOver: ((branch: readonly unknown[]) => void) | undefined;
+	keepAfterMove: ((branch: readonly unknown[]) => void) | undefined;
 	// What its presence says of its window, as its terminal and its park
 	// say it (screen.ts), and the resizes heard for it.
 	readonly screen: ScreenSaying;

@@ -253,9 +253,10 @@ export function onRuns(
 
 	// The leaf moved in the session's tree, so its log's newest entries
 	// may lie on the branch it left: what a start reads of this peer is
-	// kept again on the one it stands on now.
+	// kept again on the one it stands on now. pi moves a leaf nowhere
+	// but in its tree's navigation, and says so here once it has.
 	m.pi.on("session_tree", async (_event, moved) => {
-		m.keptOver?.(moved.sessionManager.getBranch());
+		m.keepAfterMove?.(moved.sessionManager.getBranch());
 	});
 
 	m.pi.on("session_shutdown", async (event) => {
@@ -268,7 +269,7 @@ export function onRuns(
 		m.moving.stop();
 		m.unhearKeys?.();
 		m.unhearKeys = undefined;
-		m.keptOver = undefined;
+		m.keepAfterMove = undefined;
 		m.unhearResize?.();
 		m.unhearResize = undefined;
 		// What still waits is not marked read, so the next start has it.
