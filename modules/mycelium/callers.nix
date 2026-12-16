@@ -444,9 +444,11 @@ in
     )
   )
   # How it takes a cell to stand that holds its quest: the five words it
-  # reads as up to take a turn, which the node takes as standings to
-  # list by, so one the node respells fails here before every cell that
-  # stands so reads as holding nothing.
+  # reads as up to take a turn, held to the words the node takes as
+  # standings to list by. That is the flag's list, not the word a cell's
+  # line says, which the node keeps beside it by hand; and `unreachable`,
+  # `parked` and `unreachable_since`, which the record reads too, are no
+  # value of the flag, so nothing here holds them.
   (holds ../open-quests/record_list.py
     [ "UP = {\"moving\", \"quiet\", \"needs-you\", \"stuck\", \"paused\"}" ]
     "cells"
