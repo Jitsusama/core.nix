@@ -59,9 +59,13 @@
  * built into Chrome, so only the profile's hide keeps those. pi reads
  * both in its own process, outside the fence (`extract.ts` beside
  * it), and the browser a tool drives has a profile of its own. What
- * an honest fenced command loses: a browser started in a fence, or a
- * program run there to read a profile, finds the folder empty and
- * sealed, with no word why.
+ * an honest fenced command loses: a program run there to read a
+ * profile finds the folder empty and sealed, with no word why; and a
+ * Chrome started there, with whatever profile, dies as it starts
+ * ("--database is required"), since it keeps its crash reports in
+ * the person's profile folder, unless `BREAKPAD_DUMP_LOCATION` names
+ * it another, as pi's own launch does (`../../core/web/chrome.ts`),
+ * so a pi that itself runs fenced still drives its browser.
  *
  * Not closed by these rows. A profile not there as a command starts
  * isn't emptied for it, and no command can make one, each lying in
