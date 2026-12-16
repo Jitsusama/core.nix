@@ -37,7 +37,7 @@ describe("a day's missions as data", () => {
 		]);
 	});
 
-	it("says when and where it was read, what it came to and each row in reading order", () => {
+	it("says when and where it was read, what it came to and each row in reading order, its changes named", () => {
 		const input: MissionsInput = {
 			now: NOW,
 			rows: [
@@ -58,9 +58,10 @@ describe("a day's missions as data", () => {
 			kept.unnamed,
 			kept.built,
 			kept.rows.map((one: { quest: string }) => one.quest),
+			kept.rows[1].live,
 		]).toEqual([
-			1,
-			"2026-12-16T06:00:00.000Z",
+			2,
+			NOW,
 			"kestrel",
 			{
 				missions: 2,
@@ -72,6 +73,13 @@ describe("a day's missions as data", () => {
 			2,
 			null,
 			["QEST-20261203-TALKS1", "QEST-20261201-SHIPS1"],
+			[
+				{
+					url: "https://github.com/acme/widgets/pull/1",
+					at: NOW - 1,
+					ref: "widgets#1",
+				},
+			],
 		]);
 	});
 });
