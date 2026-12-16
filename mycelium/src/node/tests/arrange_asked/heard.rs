@@ -6,6 +6,7 @@
 //! held to their bounds.
 
 use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
+use super::super::sprout_said::surface::hearing;
 use super::super::starter_said::ends_link_with;
 use super::*;
 
@@ -43,14 +44,6 @@ async fn handed_as(skiff: &Shared<Memory>, from: &str, arrangement: &Value) -> R
         Answer::Err(why) => Err(why),
         Answer::Refused(refused) => Err(refused.why),
     }
-}
-
-/// Skiff as [`proving`] makes it, asked by its own process, as a link
-/// it keeps there asks it.
-fn hearing() -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
-    let (mut skiff, dir, kept) = proving(By::Person);
-    skiff.client = i32::try_from(std::process::id()).ok();
-    (skiff, dir, kept)
 }
 
 /// What a node answers an arrangement handed it by an asker that is
@@ -107,7 +100,7 @@ async fn an_arrangement_a_link_heard_is_taken_from_a_links_end_alone_and_kept_wi
 // more of why than 140 letters, so the whole is under 240.
 #[tokio::test]
 async fn an_arrangement_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
-    let (skiff, _, _dir) = hearing();
+    let (skiff, _, _dir) = hearing(proving(By::Person));
     let now = jiff::Timestamp::now();
     let with = |name: &str, value: Value| {
         let mut said = told("stands", now);
@@ -163,7 +156,7 @@ const NO_MACHINE: &str = "no arrangement is kept: `from` names no machine: a mac
 // and with any letter, until it is held to a machine's.
 #[tokio::test]
 async fn an_arrangement_handed_in_a_name_that_is_no_machines_is_refused_and_the_name_not_said() {
-    let (mut skiff, _, _dir) = hearing();
+    let (mut skiff, _, _dir) = hearing(proving(By::Person));
     let said = told("stands", jiff::Timestamp::now());
     let long = "o".repeat(256);
     for from in ["", long.as_str(), "../osprey", "osprey\u{202e}"] {
@@ -197,7 +190,7 @@ async fn an_arrangement_handed_in_a_name_that_is_no_machines_is_refused_and_the_
 // either, and the plain answers say so of both and keep nothing.
 #[tokio::test]
 async fn what_a_link_heard_is_answered_by_what_takes_it_and_never_by_the_nodes_plain_answers() {
-    let (skiff, _, _dir) = hearing();
+    let (skiff, _, _dir) = hearing(proving(By::Person));
     let heard = arranged("osprey", &json!("post"));
     let bidden = json!({"Bidden": {"from": "osprey", "bidding": "post"}});
     let bidden: Request = serde_json::from_value(bidden).expect("a bidding handed reads");
