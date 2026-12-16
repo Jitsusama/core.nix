@@ -13440,7 +13440,7 @@ impl<S: Store> Shared<S> {
         // file that says: a room reads none of this machine's files.
         here.here_mark = (self.here_mark.as_deref()).and_then(facts::HereMark::read);
         here.stops_and_starts = self.stops_starts.said();
-        here
+        self.demand.saying_waits(here)
     }
 
     /// Whether the person is at the machine that made this one, as
@@ -23537,7 +23537,7 @@ impl<S: Store> Shared<S> {
         if asked.act.is_some() {
             return self.act(asked).await;
         }
-        self.run_placed(asked, None).await
+        self.run_counted(asked, None).await
     }
 
     /// Runs `asked`, which is no act, as [`Self::run`] says, fed

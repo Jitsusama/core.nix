@@ -2445,6 +2445,41 @@ reason in an hour and never what it holds, and where a node hears a
 word in no shape it knows or one whose `said_at` is no instant. A
 reader takes its absence as not said, never as none waiting.
 
+Its `waited` is the runs its node turned away for want of cores or
+memory that wait still. A node counts a run asked of it by a client
+of its own, never one a link handed it, and naming no machine, since
+one that names its machine waits for that one alone, which a
+machine more wouldn't mend; and of those each that it sent nowhere
+either in words that open by saying the cores it needs are taken now or the
+memory it needs is held now, which `mycelium run` reads to end 75,
+or needing another machine than one, as that command asks anew a run
+a machine's queue turned away. `runs` is how many wait; `cores`, the
+cores they named, summed, a run that names none adding none;
+`since`, the second the one that has waited longest was first turned
+away, counted from 1970 by the node's clock; and `for_memory`, how
+many of them were turned away for memory and not for cores, left out
+where none. A wait is one asker's run, known by the sessions that
+claim its asker, its command and its folder. Asked again within 90
+seconds of when it was last turned away it is the same wait and
+keeps its second; placed, it is said no more, and waits on where a
+queue turns it away within those 90 seconds; asked no more, it is
+said for those 90 seconds and then let go. A node keeps 256 waits at
+the most, in its memory alone, and lets go of the one turned away
+longest ago for one more. So the count is a floor: a node that
+starts again says none until it turns a run away again; a run that
+ended 75 because no node answered is counted by none; and a run
+another machine's node refused, after this node placed it there, is
+counted only once its asker asks again and is sent nowhere. It is
+said for whatever weighs whether the machines that cost money carry
+their work, which sums it over the machines it counts whose facts
+are fresh and decides nothing by it: no node places, starts or opens
+anything by it. `waited` is absent from a machine whose node says
+no run waits, from a node built before the word, from a measure any
+other program makes, and where a node hears a word in no shape it
+knows or one that counts no run. A reader can't tell a node that
+turned none away from one that says no such word, so it takes the
+absence as nothing said.
+
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
 whole machine's word, `health`, and `parts`, each part's word by its
@@ -3635,7 +3670,7 @@ every system. The keys are
 `reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`,
 `takes_hyph`, `talked`,
-`unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
+`unlike`, `unplaced`, `updated`, `waited` and `work_disk`: each where its word says
 something and
 is in a shape the node doesn't read or is past reading;
 `accelerators` and `reached` where a part is left out too,

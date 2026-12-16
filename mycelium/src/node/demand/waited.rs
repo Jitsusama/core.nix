@@ -28,10 +28,17 @@
 //! nowhere.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::hash::{Hash as _, Hasher as _};
+use std::sync::{Mutex, PoisonError};
 
+use tokio::sync::mpsc;
+
+use super::super::{CORES_TAKEN_NOW, MEMORY_HELD_NOW, Shared, run_asked};
+use super::Demand;
 use crate::facts;
-use crate::wire::Run;
+use crate::placement::Need;
+use crate::store::Store;
+use crate::wire::{Ran, Run};
 
 /// How long after a run was last turned away, in seconds, its asker
 /// asking again is the same wait, and how long it is said with no
@@ -81,15 +88,73 @@ impl Waits {
     /// than that is let go first, and one past [`MOST`] lets go of
     /// the one turned away longest ago.
     pub(super) fn take(&self, asker: u64, cores: u32, went: Went, now: i64) {
-        todo!("take in how the run of {asker} that named {cores} cores went, {went:?}, at {now}")
+        let mut waits = self.lock();
+        waits.retain(|_, wait| stands(wait, now));
+        let (for_memory, placed) = match went {
+            Went::Turned { for_memory } => (for_memory, false),
+            Went::PlacedAnew { for_memory } => (for_memory, true),
+            Went::Placed => {
+                if let Some(wait) = waits.get_mut(&asker) {
+                    wait.placed = true;
+                }
+                return;
+            }
+        };
+        let first = waits.get(&asker).map_or(now, |wait| wait.first);
+        let wait = Wait {
+            first,
+            last: now,
+            cores,
+            for_memory,
+            placed,
+        };
+        waits.insert(asker, wait);
+        if waits.len() > MOST {
+            let oldest = waits.iter().min_by_key(|(_, wait)| wait.last);
+            if let Some(oldest) = oldest.map(|(asker, _)| *asker) {
+                waits.remove(&oldest);
+            }
+        }
     }
 
     /// What this node says at the second `now` of the runs that wait:
     /// those turned away within [`ASKS_AGAIN_WITHIN`] and placed
     /// nowhere since, or none where none does.
     pub(super) fn said(&self, now: i64) -> Option<Box<facts::Waited>> {
-        todo!("say the waits that stand at {now}")
+        let waits = self.lock();
+        let mut waiting = (waits.values())
+            .filter(|wait| !wait.placed && stands(wait, now))
+            .peekable();
+        let since = waiting.peek()?.first;
+        let none = facts::Waited {
+            since,
+            ..facts::Waited::default()
+        };
+        Some(Box::new(waiting.fold(none, |said, wait| facts::Waited {
+            runs: said.runs.saturating_add(1),
+            cores: said.cores.saturating_add(wait.cores),
+            since: said.since.min(wait.first),
+            for_memory: said.for_memory.saturating_add(u32::from(wait.for_memory)),
+        })))
     }
+
+    /// Whether any wait is kept, said or not.
+    fn keeps_any(&self) -> bool {
+        !self.lock().is_empty()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<u64, Wait>> {
+        // A panic while holding the lock leaves the waits as they were
+        // before the change that panicked, so carrying on with them is
+        // sound.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Whether `wait` was last turned away within [`ASKS_AGAIN_WITHIN`]
+/// of `now`, or after it, as where the clock was set back.
+fn stands(wait: &Wait, now: i64) -> bool {
+    now.saturating_sub(wait.last) <= ASKS_AGAIN_WITHIN
 }
 
 /// What a run says of itself that its waits are counted by, read
@@ -109,7 +174,22 @@ impl Asking {
     /// this node's: a link handed it on, so the node it was asked of
     /// counts it, or it names its machine, so no other would take it.
     pub(super) fn of(asked: &Run) -> Option<Self> {
-        todo!("read what the run of {:?} says of itself", asked.command)
+        let needs = &asked.work.needs;
+        let named = needs.iter().any(|need| matches!(need, Need::Machine(_)));
+        if asked.from.is_some() || named {
+            return None;
+        }
+        let cores = needs.iter().find_map(|need| match need {
+            Need::Cores(cores) => Some(cores.get()),
+            _ => None,
+        });
+        let mut what = std::hash::DefaultHasher::new();
+        (&asked.command, &asked.folder).hash(&mut what);
+        Some(Self {
+            what: what.finish(),
+            cores: cores.unwrap_or(0),
+            turned_away: needs.iter().any(|need| matches!(need, Need::Other(_))),
+        })
     }
 
     /// How it went, by `refused`, why it was sent nowhere, or none
@@ -118,13 +198,65 @@ impl Asking {
     /// away by no machine. One a machine's queue turned away waited
     /// for its cores, or for its memory where it names no cores.
     pub(super) fn went(&self, refused: Option<&str>) -> Option<Went> {
-        todo!("judge how a run of {} cores went by {refused:?}", self.cores)
+        let for_memory = self.cores == 0;
+        match refused {
+            Some(why) if why.starts_with(CORES_TAKEN_NOW) => {
+                Some(Went::Turned { for_memory: false })
+            }
+            Some(why) if why.starts_with(MEMORY_HELD_NOW) => {
+                Some(Went::Turned { for_memory: true })
+            }
+            Some(_) if self.turned_away => Some(Went::Turned { for_memory }),
+            Some(_) => None,
+            None if self.turned_away => Some(Went::PlacedAnew { for_memory }),
+            None => Some(Went::Placed),
+        }
     }
 
     /// Whose wait it is: what it says, asked by `sessions`, those
     /// that claim its asker.
     pub(super) fn asker(&self, sessions: &[String]) -> u64 {
-        todo!("name the wait of {} asked by {sessions:?}", self.what)
+        let mut asker = std::hash::DefaultHasher::new();
+        (self.what, sessions).hash(&mut asker);
+        asker.finish()
+    }
+}
+
+impl Demand {
+    /// `here`, this machine as measured, saying the runs its node
+    /// turned away that wait still ([`Waits::said`]).
+    pub(in crate::node) fn saying_waits(&self, mut here: facts::Machine) -> facts::Machine {
+        here.waited = self.waits.said(jiff::Timestamp::now().as_second());
+        here
+    }
+}
+
+impl<S: Store> Shared<S> {
+    /// Runs `asked` as [`Self::run_placed`] does, fed `fed`, and
+    /// takes how it went into this node's waits ([`Waits::take`]),
+    /// answering as that does. Who asks is judged once more only for
+    /// a run turned away, or while a wait is kept that its placing
+    /// may end; one whose asker can't be judged is counted as asked
+    /// by no session.
+    pub(in crate::node) async fn run_counted(
+        &self,
+        asked: Run,
+        fed: Option<run_asked::Input>,
+    ) -> Result<(String, mpsc::Receiver<Ran>), String> {
+        let asking = Asking::of(&asked);
+        let ran = self.run_placed(asked, fed).await;
+        let waits = &self.demand.waits;
+        let went = asking.as_ref().and_then(|asking| {
+            let went = asking.went(ran.as_ref().err().map(String::as_str))?;
+            (went != Went::Placed || waits.keeps_any()).then_some((asking, went))
+        });
+        if let Some((asking, went)) = went {
+            let judged = self.judged().await;
+            let sessions = judged.map(|(_, sessions)| sessions).unwrap_or_default();
+            let now = jiff::Timestamp::now().as_second();
+            waits.take(asking.asker(&sessions), asking.cores, went, now);
+        }
+        ran
     }
 }
 
