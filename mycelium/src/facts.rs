@@ -2175,6 +2175,9 @@ mod tests {
     // When a machine booted and what its network carried since.
     mod says_its_boot;
 
+    // What a machine's node of the realm itself takes of it.
+    mod says_its_node;
+
     // The commit a machine's system was built from, and since when.
     mod says_what_it_was_built_from;
 

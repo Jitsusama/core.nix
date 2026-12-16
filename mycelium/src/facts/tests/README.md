@@ -16,6 +16,15 @@ The tests of what a machine says of itself past those in
   can't be read at all among them, which costs a record read from
   text only itself. A boot is kept through each reader that holds
   the record whole before it reads it.
+- `says_its_node.rs`: what a machine says its node of the realm
+  itself takes of it. A measure for a realm makes the rates of the
+  last ten minutes of the counts that node keeps beside its socket,
+  and the bytes of its links of the last hour; counts that span under
+  a minute say no rate, a count not read or gone backwards is left
+  out and never said as nought, and counts no longer kept, or none,
+  say nothing. A record keeps a word heard in that shape, passes over
+  a key it doesn't know, and reads any other as none said, which
+  costs the record only itself.
 - `says_what_it_was_built_from.rs`: what a machine says its system
   was built from. A measure says the commit its system's file names
   and the second its switch wrote for that commit; a system that
