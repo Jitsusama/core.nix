@@ -2406,6 +2406,49 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingReaching;
   };
+  # Him sat side on with his bag on, waiting in sight while she climbs where he can't
+  # follow yet (a dog that waits sits): his head, chest and fore legs as he stands, his
+  # hind end down on its haunch with a paw out under it, his back sloping and his bag
+  # tipped back with it, a row in three, its own ink and no smaller. Sitting down is
+  # half way there; the wag lifts his tail off the ground.
+  puppyPostingSittingDown = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSittingDown;
+  };
+  puppyPostingSat = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSat;
+  };
+  puppyPostingSatWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSatWag;
+  };
+  # The same three with a letter in his jaws, his head up as he bears one, so the letter
+  # rides where it does as he stands.
+  puppyBearingSittingDown = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSittingDown;
+  };
+  puppyBearingSat = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSat;
+  };
+  puppyBearingSatWag = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSatWag;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than

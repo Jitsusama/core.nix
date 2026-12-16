@@ -6,7 +6,8 @@
 # cancelled or gains a person, in times, counts and fixed words alone
 # (src/sense.rs). One that may be told only whether a meeting is near,
 # as a cell on a machine the person's own made, senses
-# `calendar/WORD-near`: yes or no and since when, no count, id or other
+# `calendar/WORD-near`: yes or no and since when, or unknown where the
+# calendar can't be read, no count, id or other
 # time. Its second part is a word of its own because a table keeps
 # units at home by that part and no finer, so this one can leave where
 # `calendar/WORD` stays. One waiting on mail senses `mail/WORD/inbox`, the mail
