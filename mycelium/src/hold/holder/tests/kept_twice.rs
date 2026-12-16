@@ -54,3 +54,34 @@ async fn a_kept_end_says_unread_until_its_holder_has_read_the_last_output() {
         "the file once the holder's wait is over says no such key: {last}"
     );
 }
+
+// A holder that has ended has waited for its program's last output
+// and kept its end again, so the file it leaves says `unread` no
+// more: a reader takes the tail it finds there for the program's
+// last. The file is read once the holder has gone, so no reading
+// here has to come inside the holder's wait.
+#[tokio::test]
+async fn a_holder_that_has_ended_leaves_its_kept_end_saying_unread_no_more() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let command = ["sh", "-c", "trap '' HUP; sleep 2 & exit 3"].map(str::to_owned);
+    let (dir, _held, holder) = holding_in(
+        root.path(),
+        Vec::new(),
+        Given(Vec::new()),
+        command.to_vec(),
+        None,
+    )
+    .await;
+    assert_eq!(exited(holder).await, Some(3), "the program exits 3");
+    let last = kept_as_said(&dir, "trial1");
+    assert_eq!(
+        last.get("unread"),
+        None,
+        "the file a holder that has ended leaves says no such key: {last}"
+    );
+    assert_eq!(
+        last.get("code"),
+        Some(&serde_json::Value::from(3)),
+        "and the code its program left with: {last}"
+    );
+}

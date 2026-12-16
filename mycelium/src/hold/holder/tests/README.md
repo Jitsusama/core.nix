@@ -7,6 +7,8 @@ area, each a module of its `tests` that shares its helpers:
   kept, before the program's last output is read, says `unread`; the
   file once the holder's wait for that output is over says no such
   key, though the tail stands as it was.
+  And the file a holder that has ended leaves says no such key,
+  with the code its program left with.
 - `named_again.rs`: the command a program named for its next start,
   at unasked ends. Named once as the program ran, it starts at each
   of two unasked ends after, the second with no naming left to read,
