@@ -798,7 +798,7 @@ impl Modes {
                 vec![Does::Record(numbered(after))]
             }
             Some(Runs::Steps { back }) => self.rounds(back, None, after),
-            Some(_) if !after.is_empty() => {
+            Some(runs) if !after.is_empty() && runs != Runs::Answers => {
                 // Vim's own words for it.
                 self.note = Some(vec![format!("E488: Trailing characters: {after}")]);
                 vec![]
@@ -821,11 +821,11 @@ impl Modes {
             Some(Runs::Lists) => self.floated(Does::Buffers),
             Some(Runs::Browses) => self.floated(Does::Browse),
             Some(Runs::Looks) => self.floated(Does::Looks),
-            // Over a list it takes the finder away: its answers
-            // float over the cell shown, once the node says them.
+            // Over a list it takes the finder away: its answers float
+            // over the cell shown, and what follows it is his words.
             Some(Runs::Answers) => {
                 self.mode = Mode::Normal;
-                vec![Does::Answers]
+                vec![Does::Answers(after.to_owned())]
             }
             Some(Runs::Ends { last }) => vec![Does::Edge { last }],
         }
