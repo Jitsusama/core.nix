@@ -241,6 +241,17 @@ with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there
 until 2026-12-16.
 
+Every case above holds the rule the round is planned with. That the view
+asks it rightly, `MarginCatLedge.qml` reading what her screen hands it,
+is held by `tests/margin-cat-ledge-view.qml`, which plays the ledge
+through Quickshell from the account's own files
+(`the-ledge-plays-what-her-screen-hands-it`): her setting off starts its
+pack, her sitting its drop, a slide of the ground holds the row, and it's
+drawn past her top's end only on its way in. It runs on the clock, so it
+holds what was planned and how things stand at each rest, and counts no
+frames. What her screen hands the ledge is `MarginCatScreen.qml`'s, and
+needs niri.
+
 ## The Puppy's Visit at Play
 
 The puppy's visit at play waits while a letter lies and until it has
