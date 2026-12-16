@@ -84,7 +84,7 @@ pub(super) fn of(action: &Action) -> Taken {
             // Written to a file of the account's own.
             ReceptorAct::Say(_) => Taken::Apart,
         },
-        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) => Taken::Begun,
+        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
             Some(_) => Taken::Only(SHARE),
@@ -132,7 +132,6 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Start(_)
         | Action::Fork(_)
         | Action::Places { .. }
-        | Action::Act(_)
         | Action::Steer { .. }
         | Action::Orchestrates { .. }
         | Action::Watch { .. } => Taken::Nodes,

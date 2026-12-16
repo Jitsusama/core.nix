@@ -114,6 +114,8 @@ macro_rules! tell {
 }
 
 // Declared below the macro it says its lines with.
+#[path = "main/acting.rs"]
+mod acting;
 #[path = "main/made_said.rs"]
 mod made_said;
 #[path = "main/starts_asked.rs"]
@@ -4249,7 +4251,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, via_worker, asked),
-        Action::Act(asked) => return Ok(act_there(&socket, asked)),
+        Action::Act(asked) => return acting::act_there(&socket, via_worker, asked),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
         } => lend_serve(&listen, socket, budget),
@@ -9089,7 +9091,8 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        return run_below(worker, &machine, &asked.command);
+        let ask = serde_json::json!({"on": machine, "command": asked.command});
+        return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
@@ -9174,59 +9177,6 @@ fn asked_once(socket: &Path, asked: &Request, input: Option<Vec<u8>>) -> io::Res
             return Ok(Went::Ended { machine, code });
         }
     }
-}
-
-/// What `mycelium act` says where this machine's node is from before
-/// named acts and read no request in the ask, so no machine was asked
-/// anything: what would mend that and whose it is to bring about. No
-/// ask mends it, so who is told ends it ([`act_refused`]).
-const ACTS_UNKNOWN_HERE: &str = "this machine's node is from before named acts, so nothing \
-                                 ran. What mends it is a build of mycelium here that has \
-                                 them, this command's build or a later, which is for \
-                                 whoever keeps this machine to bring about. No ask from \
-                                 here runs an act until then: ";
-
-/// Why the node sent an act nowhere, as `mycelium act` says it:
-/// `why`, its own words, but where they are a node's that reads no
-/// such request ([`ACTS_UNKNOWN_HERE`], then who is told).
-fn act_refused(why: &str) -> String {
-    if why.starts_with("not a request: unknown variant `Act`") {
-        format!("{ACTS_UNKNOWN_HERE}{}", mycelium::acts::TELLS)
-    } else {
-        why.to_owned()
-    }
-}
-
-/// Asks the node to run the act `asked` names on the machine it
-/// names, writing what it writes as it comes, and ends as it ended,
-/// or as a run that couldn't run does ([`DIDNT_RUN`]), saying why. It
-/// is asked once: an act refused, or one no node could be asked for,
-/// is never asked again here.
-fn act_there(socket: &Path, asked: Acted) -> ExitCode {
-    let act = mycelium::wire::Act {
-        name: asked.name,
-        on: asked.on,
-    };
-    let code = match asked_once(socket, &Request::Act(act), None) {
-        Ok(Went::Ended { code, .. }) => code,
-        Ok(Went::Refused(why)) => {
-            tell!("mycelium act: {}", act_refused(&why));
-            DIDNT_RUN
-        }
-        Ok(Went::Unanswered { why, .. }) => {
-            tell!("mycelium act: no node was asked, so nothing ran: {why}");
-            DIDNT_RUN
-        }
-        // Once the node was asked the act may run, whatever failed.
-        Err(error) => {
-            tell!(
-                "mycelium act: the node was asked, and its answer was lost, so the act may \
-                 have run: {error}"
-            );
-            DIDNT_RUN
-        }
-    };
-    ExitCode::from(code)
 }
 
 /// How a node ended its answer to an ask for a session's entries,
@@ -9433,15 +9383,22 @@ fn sessions_machine(asked: &Running) -> Option<String> {
     }
 }
 
-/// Asks the worker socket at `worker` to run `command` on `machine`, as
-/// a machine's session does of the machine beside its own: the node names
-/// the quest itself, as it lists the session that asks. It writes
+/// Asks the worker socket at `worker` the run `asked`, a machine and
+/// a command or an act's name, as a machine's session does of the
+/// machine beside its own: the node names the quest itself, as it
+/// lists the session that asks. It writes
 /// what the run writes as it comes and ends as it ended, or with
 /// [`DIDNT_RUN`], saying why, where the node asked that machine nothing,
 /// the machine ran nothing, or the node hung up before the run ended.
-fn run_below(worker: &Path, machine: &str, command: &[String]) -> io::Result<ExitCode> {
+/// A refusal opens with the command's name as `says` it, and a node
+/// from before it `took` the ask is said as that.
+fn run_below(
+    worker: &Path,
+    asked: &serde_json::Value,
+    (says, took): (&str, &str),
+) -> io::Result<ExitCode> {
     use std::io::BufRead as _;
-    let ask = serde_json::json!({"Run": {"on": machine, "command": command}});
+    let ask = serde_json::json!({"Run": asked});
     let mut stream = std::os::unix::net::UnixStream::connect(worker).map_err(|error| {
         let why = format!("no node answers at {}: {error}", worker.display());
         io::Error::new(error.kind(), why)
@@ -9457,11 +9414,11 @@ fn run_below(worker: &Path, machine: &str, command: &[String]) -> io::Result<Exi
         Ok(Response::Running { .. }) => {}
         Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
         Err(why) if why.starts_with(NO_SUCH_ASK) => {
-            tell!("mycelium: {}", from_before::told("took a run", Some(&why)));
+            tell!("{says}: {}", from_before::told(took, Some(&why)));
             return Ok(ExitCode::from(DIDNT_RUN));
         }
         Err(why) => {
-            tell!("mycelium: {why}");
+            tell!("{says}: {why}");
             return Ok(ExitCode::from(DIDNT_RUN));
         }
     }

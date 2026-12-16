@@ -12,6 +12,10 @@ What `../run.rs` keeps apart from itself:
   words, and kept in the record of runs with the machine it was
   asked through. Taken only where this node can name the machine no
   other way.
+An ask may name an act in its command's place, which `../run.rs`
+itself reads: asked by the same roads as the act's name, its machine
+and the asking session's address alone.
+
 - `tests.rs`: a run a room's session asks through the worker socket.
   It is asked only from a hold its room's node says it started looser
   than strict, of a room beside this one alone, for the quest its
