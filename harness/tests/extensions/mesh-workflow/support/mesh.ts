@@ -169,6 +169,9 @@ export async function startSession(
 ) {
 	// No machine's owners file: a test reads only the one it writes.
 	env.PI_OWNERS_FILE ??= join(fixture.root, "no-owners.txt");
+	// No machine's stops of the person's: a test reads only one it writes.
+	env.PINEAPPLE_STOPS_DIR ??= join(fixture.root, "stops");
+	mkdirSync(env.PINEAPPLE_STOPS_DIR, { recursive: true });
 	// No machine's quest workspaces: a test reads only the arrival it records.
 	env.PI_QUEST_WORKSPACES ??= join(fixture.root, "no-workspaces");
 	// No machine's runtime folder either: one left unnamed falls back, on a

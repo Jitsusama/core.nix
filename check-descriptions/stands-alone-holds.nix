@@ -1,4 +1,4 @@
 ''
-  no top folder with a row says more lines naming what builds on core than its row holds, by
-  names read as patterns and apart from the lines another list counts
+  no top folder says more lines naming what builds on core than its row holds, and none with no
+  row says any, by names read as patterns and apart from the lines another list counts
 ''

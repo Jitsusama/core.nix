@@ -37,6 +37,7 @@ import {
 	senderIdentity,
 	shortId,
 } from "../../../lib/mesh/message.ts";
+import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import { pivotTargets } from "../../../lib/mesh/pivot.ts";
 import {
@@ -71,6 +72,7 @@ import {
 	peersAfresh,
 } from "./local.ts";
 import { needRead } from "./need.ts";
+import { sayNotMine } from "./need-sent-on.ts";
 import { peersNamed, reach, unheardOf } from "./reach.ts";
 import { capitalized, personRead } from "./said.ts";
 import { stopsText } from "./stop.ts";
@@ -279,6 +281,11 @@ export interface SendParams {
 	/** What a need named in `to` is about; its text, when left out. */
 	readonly about?: string;
 	/**
+	 * With `re` naming a need that reached this peer: that it is no work
+	 * of its own, and the cell that holds it or `unknown` (need-sent-on.ts).
+	 */
+	readonly notMine?: string;
+	/**
 	 * Set by a sender that is no model's turn: the message answers no
 	 * question this peer took up, whoever it reaches. A line the harness
 	 * carries is put to whichever cell works on it, and that cell's open
@@ -446,6 +453,15 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 	const at = elsewhere.length === 0 ? here : alsoHolding(here, elsewhere);
 	const self = { addresses: at.peer.addresses, ...senderIdentity() };
 	const reNamed = params.re ? messageNamed(at, params.re) : undefined;
+	// A need turned away goes to its asker alone and asks nothing of it,
+	// so none of what a send otherwise reads of `to` and `re` is read.
+	if (params.notMine !== undefined) {
+		return sayNotMine(
+			at,
+			params,
+			reNamed ? at.transport.read(reNamed) : undefined,
+		);
+	}
 	// Left without re, a holder's note about its own hold leaves it held.
 	const kept = ownHoldKept(at, reNamed, params.endsHold, self);
 	const answersNamed = kept ? undefined : reNamed;
@@ -921,13 +937,20 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 			`It carries no record of the ask, since ${asking.unfit}; its words go as they are.`,
 		);
 	}
+	// What the message carries of a harness's own: an ask's record, and
+	// a need's, which the cell found for it reads to send it on.
+	const carried = {
+		...(asking !== undefined && "omni" in asking ? asking.omni : {}),
+		...(needed.need ? needPutOmni(needed.need) : {}),
+	};
+	const omni = Object.keys(carried).length > 0 ? carried : undefined;
 	const message = at.transport.send({
 		from: at.peer.signature,
 		to,
 		intent: intent.intent,
 		text: params.text,
 		...senderIdentity(),
-		...(asking !== undefined && "omni" in asking ? { omni: asking.omni } : {}),
+		...(omni === undefined ? {} : { omni }),
 		...(re ? { re } : {}),
 		...(supersedes ? { supersedes } : {}),
 		...(ended.hold && re === ended.hold.id ? { endsHold: true as const } : {}),
