@@ -4,19 +4,22 @@
 
 use disk_guard::config::Class;
 use disk_guard::walked::{Entry, Folders, Kind, ONCE, Walked, count, records};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
 
-const WHO: &str = "the machine's guard";
+pub(super) const WHO: &str = "the machine's guard";
 
 /// Folders made up: each by its path, with the filesystem it is on and
 /// its entries, or the error opening it gives.
 #[derive(Default)]
-struct Made {
+pub(super) struct Made {
     folders: BTreeMap<PathBuf, Result<(u64, Vec<Entry>), i32>>,
+    /// How many files were made: each is numbered as a filesystem
+    /// numbers one, apart from every folder.
+    files: u64,
     /// The folders that open and whose listing fails, with its error.
     unlisted: BTreeMap<PathBuf, i32>,
     /// The filesystems that share another's disk, and whose: every
@@ -25,10 +28,17 @@ struct Made {
     /// The places a folder is mounted at besides its own, and the
     /// folder each is.
     mounts: BTreeMap<PathBuf, PathBuf>,
+    /// The paths that name another folder from their second opening
+    /// on, as where one is put in another's place, and which.
+    put: RefCell<BTreeMap<PathBuf, (bool, PathBuf)>>,
 }
 
 impl Made {
-    fn entry(&mut self, path: &str, entry: Entry) {
+    fn entry(&mut self, path: &str, mut entry: Entry) {
+        if entry.kind == Kind::File && entry.id == 0 {
+            self.files += 1;
+            entry.id = (1 << 32) + self.files;
+        }
         let within = Path::new(path).parent().unwrap();
         let Some(Ok((_, entries))) = self.folders.get_mut(within) else {
             panic!("{path} is laid in no folder made");
@@ -38,7 +48,7 @@ impl Made {
 
     /// A folder on the filesystem `device`, entered in the one it is in
     /// where that one is made.
-    fn folder(&mut self, path: &str, device: u64) -> &mut Self {
+    pub(super) fn folder(&mut self, path: &str, device: u64) -> &mut Self {
         self.folders
             .insert(PathBuf::from(path), Ok((device, Vec::new())));
         let within = Path::new(path).parent().map(Path::to_owned);
@@ -49,9 +59,16 @@ impl Made {
     }
 
     /// The folder `of`, mounted at `path` too.
-    fn mounted(&mut self, path: &str, of: &str) -> &mut Self {
+    pub(super) fn mounted(&mut self, path: &str, of: &str) -> &mut Self {
         self.entry(path, named(path, Kind::Folder, 0));
         self.mounts.insert(PathBuf::from(path), PathBuf::from(of));
+        self
+    }
+
+    /// The folder `other`, put at `path` once that has been opened.
+    pub(super) fn put(&mut self, path: &str, other: &str) -> &mut Self {
+        let put = (false, PathBuf::from(other));
+        self.put.get_mut().insert(PathBuf::from(path), put);
         self
     }
 
@@ -77,7 +94,7 @@ impl Made {
         self.folder(path, 1)
     }
 
-    fn file(&mut self, path: &str, allocated: u64) -> &mut Self {
+    pub(super) fn file(&mut self, path: &str, allocated: u64) -> &mut Self {
         self.entry(path, named(path, Kind::File, allocated));
         self
     }
@@ -133,7 +150,13 @@ impl Folders for Made {
     type Folder = PathBuf;
 
     fn root(&self, path: &Path) -> io::Result<PathBuf> {
-        let path = &self.real(path);
+        let mut put = self.put.borrow_mut();
+        let put = put.get_mut(path).and_then(|(opened, other)| {
+            let other = opened.then(|| other.clone());
+            *opened = true;
+            other
+        });
+        let path = &put.unwrap_or_else(|| self.real(path));
         let no_folder = |within: &Path| {
             let entries = self.folders.get(within)?.as_ref().ok()?;
             let name = path.file_name()?;
@@ -181,7 +204,7 @@ impl Folders for Made {
     }
 }
 
-fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
+pub(super) fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
     declared
         .iter()
         .map(|(name, roots, each)| {
@@ -196,10 +219,10 @@ fn classes(declared: &[(&str, &[&str], bool)]) -> BTreeMap<String, Class> {
 }
 
 /// A class counted: its name, what it holds, and each of its items.
-type Row = (String, u64, Vec<(String, u64)>);
+pub(super) type Row = (String, u64, Vec<(String, u64)>);
 
 /// Each class counted, and the notes past the one every walk says.
-fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
+pub(super) fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
     let classes = walked
         .classes
         .iter()
@@ -213,7 +236,7 @@ fn held(walked: &Walked) -> (Vec<Row>, Vec<String>) {
     (classes, walked.notes[1..].to_vec())
 }
 
-fn row(name: &str, own: u64, items: &[(&str, u64)]) -> Row {
+pub(super) fn row(name: &str, own: u64, items: &[(&str, u64)]) -> Row {
     let items = items.iter().map(|(name, own)| ((*name).to_owned(), *own));
     (name.to_owned(), own, items.collect())
 }
@@ -267,68 +290,6 @@ fn a_file_is_laid_to_the_class_whose_root_is_nearest_above_it() {
         "a class that counts each folder in its root apart didn't say each with \
          all beneath it, the one holding most first, and a file straight in the \
          root with none"
-    );
-}
-
-#[test]
-fn a_folder_reached_by_two_names_is_counted_once() {
-    let mut made = Made::default();
-    made.folder("/", 1)
-        .folder("/data", 1)
-        .folder("/data/home", 1)
-        .file("/data/home/f", 100)
-        .folder("/data/home/cache", 1)
-        .file("/data/home/cache/c", 7)
-        .folder("/data/home/kept", 1)
-        .file("/data/home/kept/k", 3)
-        .file("/data/paging", 16)
-        .file("/data/swap", 64)
-        .file("/data/t", 30)
-        .folder("/home", 1)
-        .file("/home/own", 1)
-        .mounted("/home/me", "/data/home")
-        .mounted("/home/other", "/data/home")
-        // A folder mounted beneath itself is its own root again.
-        .mounted("/data/home/kept/whole", "/data");
-    let declared = classes(&[
-        ("cache", &["/data/home/cache"], false),
-        ("data", &["/data"], false),
-        ("home", &["/home"], false),
-        ("renamed", &["/home/me/cache"], false),
-        ("swapped", &["/data/swap"], false),
-    ]);
-    let swaps = ["/data/paging", "/data/swap"].map(PathBuf::from);
-    let walked = count(&made, &declared, &swaps, 1, WHO, &|| false).unwrap();
-    assert_eq!(
-        (held(&walked), walked.files),
-        (
-            (
-                vec![
-                    row("cache", 7, &[]),
-                    row("data", 133, &[]),
-                    row("home", 1, &[]),
-                    row("renamed", 0, &[]),
-                    row("swapped", 0, &[]),
-                ],
-                vec![
-                    "renamed's root /home/me/cache is the folder /data/home/cache by \
-                     another name, and is counted there: declare it once"
-                        .to_owned(),
-                    "/data/swap is a swap file, so it is counted as that and not as the \
-                     class that declares it: declare it in none"
-                        .to_owned(),
-                    "2 of what lies beneath the roots was reached a second time by \
-                     another name, the first /home/me: each is counted where it was \
-                     first met"
-                        .to_owned(),
-                ]
-            ),
-            5
-        ),
-        "a folder mounted at a second place was walked at both; or a root come to by \
-         another name was walked as the class's above it; or a root that is another's \
-         folder was counted again; or a folder mounted beneath itself was walked \
-         round; or a swap file was laid to a class"
     );
 }
 
