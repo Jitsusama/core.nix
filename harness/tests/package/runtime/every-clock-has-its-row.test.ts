@@ -23,7 +23,9 @@
  * ending `_PER_MS`, which converts a finer unit. A number said once
  * and borrowed by name, from the file's top or by import from another
  * file of the package, is read where it is borrowed, so one bound held
- * to another says so in code and both rows follow.
+ * to another says so in code and both rows follow. A script's
+ * constant is read too, where it is `NAME=digits` at the left margin of
+ * a `.sh` or `.bash` file, so a row for one is held as any other is.
  *
  * The clock-named constants that stood before this rule are listed in
  * `clocks-waiting.txt`, a file and a name a line. The list is meant
@@ -58,7 +60,7 @@ const TABLE = join(ROOT, "data", "clocks.json");
 const LIST = join(import.meta.dirname, "clocks-waiting.txt");
 
 /** The extensions of the files whose constants are read. */
-const READ = new Set(["ts", "mts", "mjs", "cjs", "js"]);
+const READ = new Set(["ts", "mts", "mjs", "cjs", "js", "sh", "bash"]);
 
 /**
  * How long reading every code file may take. It takes a few seconds
@@ -490,6 +492,61 @@ describe("the package's clocks, paces and bounds", () => {
 		]);
 	});
 
+	it("reads a script's constants at its left margin, and holds a row to one", () => {
+		const script = [
+			"#!/usr/bin/env bash",
+			"WAIT_SECONDS=30",
+			"readonly KEPT_DAYS=7 # a week",
+			"export MOST=12",
+			"declare -r FEW=3",
+			"CORES=$(nproc)",
+			"lower=4",
+			"give_up() {",
+			"  INSIDE=9",
+			"}",
+			"",
+		].join("\n");
+		const said = planted({ "scripts/a.sh": script });
+		expect(
+			Object.fromEntries(said.get("scripts/a.sh") ?? []),
+			"a name in capitals set at the margin is read: its digits, or none where it is set to anything else",
+		).toEqual({
+			WAIT_SECONDS: [30],
+			KEPT_DAYS: [7],
+			MOST: [12],
+			FEW: [3],
+			CORES: [undefined],
+		});
+		const rowOf = (name: string, number: number, unit: string) => ({
+			version: 1,
+			rows: [
+				{ name, where: "scripts/a.sh", number, unit, why: "A planted row." },
+			],
+		});
+		expect(
+			clockFaults(rowOf("WAIT_SECONDS", 30, "s"), [], said),
+			"a row that says the script's number",
+		).toEqual([]);
+		expect(
+			[
+				...clockFaults(rowOf("WAIT_SECONDS", 20, "s"), [], said),
+				...clockFaults(rowOf("CORES", 16, "cores"), [], said),
+				...clockFaults(rowOf("INSIDE", 9, "tries"), [], said),
+			],
+			"a row that says another number, one whose constant isn't digits, and one for a name set inside a function",
+		).toEqual([
+			"scripts/a.sh WAIT_SECONDS says 30 and its row in data/clocks.json says 20 s: change the row's number in the change that changes the constant, and its why with it",
+			"scripts/a.sh CORES is set to something the rule can't read as a number: in a script, say it as NAME=digits at the left margin, alone on its line but for a comment",
+			"data/clocks.json has a row for scripts/a.sh INSIDE, and scripts/a.sh declares no constant INSIDE: name it as it is now, or take the row out with the constant",
+		]);
+		expect(
+			clockFaults(EMPTY, [], planted({ "scripts/a.bash": "WAIT_MS=500\n" })),
+			"a script's constant named like a clock wants its row as any other does",
+		).toEqual([
+			"scripts/a.bash WAIT_MS is named like a clock and has no row: add one to data/clocks.json saying its number, unit and why",
+		]);
+	});
+
 	it("holds a constant named as a unit to its unit, with no row", () => {
 		expect(
 			clockFaults(
@@ -528,6 +585,8 @@ describe("the package's clocks, paces and bounds", () => {
 			[
 				"lib/a.ts",
 				"scripts/pi-host.mjs",
+				"scripts/a.sh",
+				"tests/scripts/a.sh",
 				"tests/lib/a.test.ts",
 				"lib/a.d.ts",
 				"lib/a.d.mts",
@@ -537,7 +596,7 @@ describe("the package's clocks, paces and bounds", () => {
 				"docs/a.md",
 			].filter(isRead),
 			"a test, a declaration, an installed package and what isn't read as code are passed by",
-		).toEqual(["lib/a.ts", "scripts/pi-host.mjs"]);
+		).toEqual(["lib/a.ts", "scripts/pi-host.mjs", "scripts/a.sh"]);
 	});
 
 	it("says each of its clocks in the table, or lists it as waiting", () => {
