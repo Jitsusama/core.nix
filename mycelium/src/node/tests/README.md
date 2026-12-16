@@ -1943,3 +1943,12 @@ areas sharing one would hide one from a reader:
   its session said it, and every other record is the one it was. A
   word the networks read beside it, and a word of a session that
   shares its address, make the model as they always did.
+- `no_further.rs`: a line a client says that would go no further
+  than the machine it is said on. On a worker, one said under a name
+  only another machine's session holds, or under a name no session
+  holds by an asker in no hold, is refused whole where no session
+  standing here hears it, and kept saying why where one does, when
+  it stays on its machine; a session's own line, one said on a
+  machine that declares no worker or that made one still standing,
+  one to the whole machine and one said while the presences read
+  short each go as any line does.
