@@ -3262,7 +3262,7 @@ pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Resul
                 .to_owned(),
         );
     };
-    says_as(processes.tell(pid))
+    says_as(processes.tell(pid)).and_then(|seen| persons::speaks(seen, pid, processes))
 }
 
 /// Whether what claims the person may be said by an asker `told` so,
