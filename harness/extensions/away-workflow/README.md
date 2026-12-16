@@ -688,18 +688,21 @@ so the agent is never told you are away after you returned.
 
 ## What Bounds an Ask
 
-Every bound on what an ask says and on when one said again is the
-same ask, and the name that holds each in code.
+The bounds on what an ask says, and on when one said again is the
+same ask, with the name that holds each in code. Each file is named
+from the harness's top.
 
 | What | Bound | Name | In |
 |---|---|---|---|
-| An ask's line | 120 characters | `SAID_CHARS` | `lib/internal/session/wants.ts` |
+| An ask's line as others are told it; the session's own file keeps it whole | 120 characters | `SAID_CHARS` | `lib/internal/session/wants.ts` |
 | An ask's whole text | 4000 characters | `ASKED_CHARS` | `lib/internal/session/wants.ts` |
 | What led to it, the pick, and what it holds up | 300 characters each | `PART_CHARS` | `lib/internal/session/want-parts.ts` |
 | The options | 600 characters | `OPTIONS_CHARS` | `lib/internal/session/want-parts.ts` |
-| Where in a reply the mark is looked for | its last two paragraphs | `MARKED_WITHIN` | `asking.ts` |
-| An ended ask asked again counting as the same ask | within an hour of its end | `SAME_ASK_WITHIN_MS` | `kept-wants.ts` |
-| How long it keeps counting as that ask | a day from its first asking | `SAME_ASK_FOR_MS` | `kept-wants.ts` |
+| Where in a reply the mark is looked for | its last two paragraphs, one that opens with a label counted with the one before it | `MARKED_WITHIN` | `extensions/away-workflow/asking.ts` |
+| An ended ask asked again counting as the same ask | within an hour of its end | `SAME_ASK_WITHIN_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How long it keeps counting as that ask | a day from its first asking | `SAME_ASK_FOR_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How much of two asks' openings must be alike for them to be one | 40 characters of whole words, and half the longer's words | `SAME_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
+| The least they share where the shorter is the other's whole opening | 16 characters | `LEAST_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
 
 ## Limits
 

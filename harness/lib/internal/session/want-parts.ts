@@ -42,9 +42,9 @@ export const PART_NAMES = [
 ] as const;
 
 /**
- * The longest a part is said at: two or three sentences, which is
- * what a card has room for under a question. A part cut ends on an
- * ellipsis, which is how the cuts are counted.
+ * The longest a part other than the options is said at: two or three
+ * sentences. A part cut ends on an ellipsis, which is how the cuts
+ * are counted.
  */
 export const PART_CHARS = 300;
 
@@ -53,7 +53,8 @@ export const PART_CHARS = 300;
  * it leads, and three of them don't fit in {@link PART_CHARS}: of
  * seven asks a model wrote under the rule on 16 December 2026 the
  * options ran from 189 to 309 letters, where no other part passed
- * 194. A card shows them at the question's side, not on its head.
+ * 194. They stay one line, as the session wrote them: nothing shows
+ * a part yet, and the card that will breaks a long line on its side.
  */
 export const OPTIONS_CHARS = 2 * PART_CHARS;
 

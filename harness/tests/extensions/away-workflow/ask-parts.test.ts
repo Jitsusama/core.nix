@@ -211,7 +211,9 @@ describe("a block its session set blank lines in", () => {
 
 // A paragraph that opens with a label is joined to the one before it
 // wherever it stands, and the mark is looked for in the last two
-// paragraphs after that joining, so such a paragraph moves which two.
+// paragraphs after that joining, so such a paragraph can bring a mark
+// further up within reach. Each of the first two cases asks nothing
+// with the joining gone.
 describe("a paragraph of the reply's body that opens with a label", () => {
 	it("brings a mark three paragraphs up within reach where it ends the reply", () => {
 		const reply = [
@@ -227,7 +229,19 @@ describe("a paragraph of the reply's body that opens with a label", () => {
 		});
 	});
 
-	it("moves nothing where it stands before the mark", () => {
+	it("counts two such paragraphs with the prose they follow, and says neither as a part", () => {
+		const reply = [
+			"Needs you: pick the first or the second.",
+			"Both are built and neither is merged.",
+			"Led to it: the gate failed twice.",
+			"Holds up: the notes.",
+		].join("\n\n");
+
+		expect(askIn(reply)).toBe("pick the first or the second.");
+		expect(askPartsIn(reply), "they stand under prose").toBeUndefined();
+	});
+
+	it("says no part from one that stands above the mark", () => {
 		const reply = [
 			"Options: we could take the first or the second.",
 			"Both are built and neither is merged.",
@@ -235,19 +249,6 @@ describe("a paragraph of the reply's body that opens with a label", () => {
 		].join("\n\n");
 
 		expect(askIn(reply)).toBe("pick one.");
-		expect(askPartsIn(reply)).toBeUndefined();
-	});
-
-	it("leaves a mark out of reach that two paragraphs of prose still follow", () => {
-		const reply = [
-			"Needs you: pick the first or the second.",
-			"Both are built.",
-			"Options: listed in the plan.",
-			"I merged the first meanwhile.",
-			"Nothing else is open.",
-		].join("\n\n");
-
-		expect(askIn(reply)).toBeUndefined();
 		expect(askPartsIn(reply)).toBeUndefined();
 	});
 });
@@ -416,12 +417,14 @@ describe("a run that ends on a mark with its labelled lines", () => {
 		const { heard, ends } = session();
 		const long = "an option and where it leads, ".repeat(40);
 		const key = `ghp_${"a1B2".repeat(9)}`;
+		const other = `ghp_${"c3D4".repeat(9)}`;
 
 		ends(
 			[
 				"Needs you: pick the first or the second.",
 				`Led to it: the token ${key} ran out.`,
-				`Options: ${long}`,
+				// Past what the other parts hold, where the wider bound now keeps it.
+				`Options: ${"an option, ".repeat(30)}${other} ${long}`,
 			].join("\n"),
 		);
 
@@ -435,7 +438,9 @@ describe("a run that ends on a mark with its labelled lines", () => {
 		).toBeGreaterThan(PART_CHARS);
 		expect(parts.options?.endsWith("\u2026"), "its cut shows").toBe(true);
 		expect(parts.ledTo).not.toContain(key);
+		expect(JSON.stringify(heard)).not.toContain(other);
 		expect(JSON.stringify(readKept("sess-1", dir))).not.toContain(key);
+		expect(JSON.stringify(readKept("sess-1", dir))).not.toContain(other);
 	});
 
 	it("says a kept ask again with its parts when the session starts", () => {
