@@ -631,11 +631,14 @@ gate_first() {
 #   by main's own copy (judges_unmoved): the repository's own gate
 #   lets no pass made early stand otherwise, and a run that ends 0
 #   with a pass it is sure to refuse tells its asker nothing;
-# - the folder on BEGAN_ON was the folder where the head left it:
-#   the whole gate began beside a main that had moved nothing of the
-#   folder past the head. A pass against a main that had, the
-#   repository's own gate refuses once main moves the folder again,
-#   whichever way, a main that took its own change back too;
+# - where origin's main now holds the folder as the head leaves it,
+#   the folder on BEGAN_ON was the folder where the head left that
+#   main: the repository's own gate weighs no merged run there, and
+#   refuses a pass against a main that had moved the folder past the
+#   head, as a main that took its own change back leaves one. Where
+#   main holds more than the head left, a merged run is weighed, and
+#   that gate asks of the pass's main only that origin's main holds
+#   it, so a head behind main as its gates began keeps its pass;
 # - the folder's commit made here of BEGAN_ON is AGAINST.
 #
 # A gate that began before main moved judged the head beside the main
@@ -670,7 +673,7 @@ judged_from() {
   cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
   at_cut=$(folder_of "$cut") || return 1
   on_main=$(folder_of "$began_on") || return 1
-  [[ $on_main == "$at_cut" ]] || return 1
+  if main_as_left; then [[ $on_main == "$at_cut" ]] || return 1; fi
   cut=$(folded "$at_cut") || return 1
   on_main=$(folded "$on_main" "$cut") || return 1
   [[ $on_main == "$against" ]] || return 1
@@ -711,8 +714,9 @@ judged_from() {
 # pass stands by. Where judged_from tells no such run, as where main
 # moved what its gate judges by or a path the commit moved too, the
 # commit itself landed, the whole gate began on a main that had
-# moved the package past the head, or the check didn't say it held
-# nothing against the base,
+# moved the package past the head and main has since put it back as
+# the head left it, or the check didn't say it held nothing against
+# the base,
 # no one main is what
 # the commit passed against, and the run ends 1, as it does where it
 # can't write, since whoever named the folder was promised an answer

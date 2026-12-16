@@ -475,40 +475,56 @@ function folderPass(PKG: string): void {
 		},
 	);
 
-	// A pass against a main that had moved the package past the head is
-	// one the repository's own gate refuses once main moves it again,
-	// whichever way, and no merged run is weighed where main holds the
-	// package as the head left it: a run that ended 0 there would say a
+	/**
+	 * How the last gate answers a head behind main, whose whole gate
+	 * began on a main holding a change to the package the head
+	 * doesn't, once origin's main `moves` again.
+	 */
+	async function behindMain(
+		moves: (on: Machine, beganOn: string) => Promise<string>,
+	) {
+		const on = await machine();
+		await packaged(on, LISTED);
+		const sha = await moved(on, `${PKG}/lib/apart.ts`);
+		const beganOn = await mainMoves(on, `${PKG}/lib/loaded.ts`);
+		const out = join(folder(made, "out"), "pass");
+		const gates = gatesReading(PKG);
+		const before = await began(on, gates.lent, sha);
+		const main = await moves(on, beganOn);
+		const answered = await answer(on, gates.host, sha, undefined, {
+			HARNESS_GATE_OUT: out,
+			HARNESS_GATE_WHOLE: `${sha} ${before} ${beganOn}`,
+			HARNESS_GATE_HELD: "nothing",
+		});
+		return { answered, sha, before, beganOn, main, out };
+	}
+
+	// Most heads are behind main as their gates begin. Where main then
+	// moves the package further beside one, the repository's own gate
+	// weighs a merged run, and asks of the pass's main only that main
+	// holds it: on 16 December such a head, clean over the whole suite,
+	// was left no pass by a landing of two notes and a test.
+	it("writes the pass against the main the whole gate began on, though that main held a change to the package the head doesn't, where origin's main took one more after", async () => {
+		const { answered, sha, beganOn, main, out } = await behindMain((on) =>
+			mainMoves(on, `${PKG}/lib/other.ts`),
+		);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).toContain(stands(main, sha));
+		expect(passLines(out, sha)[0]).toBe(`head ${sha} base ${beganOn} tip none`);
+	});
+
+	// Where main holds the package as the head left it, that gate weighs
+	// no merged run, and refuses a pass against a main that had moved
+	// the package past the head: a run that ended 0 there would say a
 	// pass stands that can't.
-	it.each([
-		["took that change back", mainTakesBack],
-		[
-			"took one more",
-			(on: Machine): Promise<string> => mainMoves(on, `${PKG}/lib/other.ts`),
-		],
-	])(
-		"ends 1, writing none, where the whole gate began on a main holding a change to the package the head doesn't, and origin's main then %s",
-		async (_, moves) => {
-			const on = await machine();
-			await packaged(on, LISTED);
-			const sha = await moved(on, `${PKG}/lib/apart.ts`);
-			const beganOn = await mainMoves(on, `${PKG}/lib/loaded.ts`);
-			const out = join(folder(made, "out"), "pass");
-			const gates = gatesReading(PKG);
-			const before = await began(on, gates.lent, sha);
-			await moves(on, beganOn);
+	it("ends 1, writing none, where the whole gate began on a main holding a change to the package the head doesn't, and origin's main then took that change back", async () => {
+		const { answered, sha, before, out } = await behindMain(mainTakesBack);
 
-			const answered = await answer(on, gates.host, sha, undefined, {
-				HARNESS_GATE_OUT: out,
-				HARNESS_GATE_WHOLE: `${sha} ${before} ${beganOn}`,
-				HARNESS_GATE_HELD: "nothing",
-			});
-
-			expect(answered.code, answered.said).toBe(1);
-			expect(answered.said).toContain(refusal(sha, before));
-			expect(existsSync(out), "a folder made for the pass").toBe(false);
-		},
-	);
+		expect(answered.code, answered.said).toBe(1);
+		expect(answered.said).toContain(refusal(sha, before));
+		expect(existsSync(out), "a folder made for the pass").toBe(false);
+	});
 
 	// The voids for a head the last gate judged nothing of hold whatever
 	// else landed with it: main's package is then no longer the head's,

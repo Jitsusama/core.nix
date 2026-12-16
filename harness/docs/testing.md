@@ -427,9 +427,9 @@ package writes its pass all the same, where the gates ended clean,
 on four conditions more. Main moved nothing the gate judges by
 main's own copy, and no path the head moved. Main doesn't hold the
 head, and the head still moves a path of the package past where it
-now leaves main. The whole gate began on a main that held the
-package as the head left it. And the check said it held nothing
-against the base. Until 16 December only a head cut on
+now leaves main. Where main now holds the package as the head left
+it, the whole gate began on a main that held it so too. And the
+check said it held nothing against the base. Until 16 December only a head cut on
 another, gated while that one landed, was left one; over the day
 before, seven clean gates were left none by other heads' landings,
 and none of the six run again showed anything the first hadn't. The
@@ -448,8 +448,11 @@ so it stands only while main goes on moving nothing the gate judges
 by. A run that misses one of the four ends 1 and writes none, since
 no one main is what the head passed against; for a path both moved,
 and for a whole gate begun on a main that had moved the package
-past the head, the repository's own gate would refuse the pass, and
-the head is made again on main. For a head cut on another, on a
+past the head where main has since put it back, the repository's
+own gate would refuse the pass, and the head is made again on main.
+A head behind main as its gates began keeps its pass where main
+then moves the package further beside it: a merged run is weighed
+there, and the pass's main need only be one main holds. For a head cut on another, on a
 main put back behind what landed, which nothing here refuses, the
 later gates judged less than the pass's first line says. And
 off a cloud room a named folder is refused before a room is asked,
