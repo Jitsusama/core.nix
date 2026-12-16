@@ -283,7 +283,9 @@ Pieces, so a change to one piece touches that piece's note.
     (`peer/asks-end.ts`, `lib/mesh/asks-ended.ts`): each is
     settled while its peer still stands, so the presence before
     its end and the one that says it ended both say no such want,
-    and its hypha's Journey keeps one line of what was held. A
+    and its hypha's Journey keeps one line of what was held. From
+    that presence on it says `endChosen`, at every such end and at
+    no other, since every end that is no reload says `ended`. A
     question, an answer left to read and a blocked line stand as
     they did, for the next session of its hypha. A park, a restart
     in place, a reload and a rollover keep every ask, and so does

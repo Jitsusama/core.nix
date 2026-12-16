@@ -7,7 +7,7 @@
  * the ask.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -194,7 +194,7 @@ describe("a session that asks its person something as it ends", () => {
 
 		await fire("session_shutdown", { reason: "quit" });
 
-		expect(ownPresence()?.endChosen).toBe(true);
+		expect(ownPresence()?.endChosen, "the end was chosen").toBe(true);
 	});
 
 	it("says no chosen end where a signal, nobody or no record ended it", async () => {
@@ -208,7 +208,10 @@ describe("a session that asks its person something as it ends", () => {
 				recorded();
 				takeBackQuit(KEY_QUITS.command);
 			},
-			() => undefined,
+			() =>
+				rmSync(join(fixture.paths.sessions, `${session}.json`), {
+					force: true,
+				}),
 		];
 		for (const [at, end] of ends.entries()) {
 			const { emit, fire } = await startSession();

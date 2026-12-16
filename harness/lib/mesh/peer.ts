@@ -305,6 +305,12 @@ export interface Peer {
 	 */
 	end(): void;
 	/**
+	 * Say the end its session is making was chosen, by the session or
+	 * its person, in every presence from here: said once what it held
+	 * for its person's word is settled, and before {@link end}.
+	 */
+	chooseEnd(): void;
+	/**
 	 * Say the step a run is on: the tool it is running, and what the call
 	 * is about (see step.ts). Said at most once every STEP_MS, since the
 	 * desktop watches presence and a run starts a tool every few seconds;
@@ -652,6 +658,8 @@ export function localPeer(at: Surroundings): Peer {
 	let parked = false;
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
+	// Whether the end it is making was chosen, once it has said so.
+	let endChosen = false;
 	// The file its holder wakes it on, while it's parked.
 	let wakeFile: string | undefined;
 	let scopes: string[] = [];
@@ -920,6 +928,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
 			...(ended ? { ended } : {}),
+			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
 			...(busy && step ? { step: stepName(step) } : {}),
@@ -1478,6 +1487,11 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			publish();
+		},
+		chooseEnd() {
+			if (endChosen) return;
+			endChosen = true;
 			publish();
 		},
 		setStep(tool, detail = "") {

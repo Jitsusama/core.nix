@@ -20,15 +20,16 @@ import type { MeshState } from "./mesh.ts";
  * Take back what `peer` asks its person, as its session ends for
  * good, where who asked its quit and its record say it chose that
  * end; `carried` says a carry held the session as its close landed.
- * Only the acts it holds for their word go (`peer.asks`). The emptied
- * presence is written before anything says the session ended, so a reader that only lists presences sees it once
+ * Only the acts it holds for their word go (`peer.asks`), and from
+ * the presence that names none of them it says the end was chosen
+ * (`endChosen`), whether or not it held any: every other end says
+ * `ended` too, so a reader takes an ask back on that word alone. The
+ * emptied presence is written before anything says the session ended, so a reader that only lists presences sees it once
  * without its asks. A session on no hypha, or one whose Journey can't
  * be written, still takes them back: an ask nothing can answer is
  * worse kept than unrecorded, and its log holds what it asked.
  */
 export function endAsks(m: MeshState, peer: Peer, carried: boolean): void {
-	const asks = peer.asks;
-	if (asks.length === 0) return;
 	const chosen = endWasChosen({
 		session: peer.session,
 		sessions: m.paths.sessions,
@@ -37,10 +38,14 @@ export function endAsks(m: MeshState, peer: Peer, carried: boolean): void {
 		carried,
 	});
 	if (!chosen) return;
+	const asks = peer.asks;
 	for (const { kind } of asks) {
 		m.wanting.delete(kind);
 		peer.settle(kind);
 	}
+	// Said once nothing held is named, so every presence that says the
+	// end was chosen is one a reader may take the held acts back on.
+	peer.chooseEnd();
 	m.presences.settle();
 	const line = asksEndedLine(peer.signature, asks);
 	const hypha = loadedQuest(peer.session, m.paths.sessions);
