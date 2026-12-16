@@ -11,9 +11,10 @@
  * the session's.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import githubCliInterceptor from "../../../extensions/github-cli-interceptor/index.ts";
 import {
+	FAULT_ROAD_MS,
 	type FaultedMerge,
 	faultRoadCommand,
 } from "../../../lib/core/github-cli/index.ts";
@@ -33,6 +34,7 @@ const FAULT: FaultedMerge = {
 const ROAD = faultRoadCommand(FAULT);
 
 beforeEach(() => restoreSessionModes({}));
+afterEach(() => vi.useRealTimers());
 
 /** A session with the interceptor loaded, and the roads it said were taken. */
 function session() {
@@ -96,5 +98,61 @@ describe("a merge typed in the shell after the tool's merge of it failed", () =>
 		expect(refused?.reason).toContain(ROAD);
 		expect(taken, "the road still stands").toEqual([]);
 		expect(await call(ROAD), "and is taken after").toBeUndefined();
+	});
+});
+
+// The shell holds a merge to its head and not to its base, which the
+// tool's gate read: a fault left standing would merge that head hours
+// later on a base nothing judged.
+describe("a merge typed long after the tool's merge of it failed", () => {
+	const FAILED_AT = Date.parse("2026-12-16T04:00:00.000Z");
+
+	it("goes through until the road closes", async () => {
+		vi.useFakeTimers({ now: FAILED_AT });
+		const { pi, call, taken } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		vi.setSystemTime(FAILED_AT + FAULT_ROAD_MS);
+
+		expect(await call(ROAD), "at the bound").toBeUndefined();
+		expect(taken).toEqual([FAULT]);
+	});
+
+	it("is refused once it has closed, and sent back to the tool", async () => {
+		vi.useFakeTimers({ now: FAILED_AT });
+		const { pi, call, taken } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		vi.setSystemTime(FAILED_AT + FAULT_ROAD_MS + 1);
+		const refused = await call(ROAD);
+
+		expect(refused?.block, "refused").toBe(true);
+		expect(refused?.reason).toContain(
+			"review_offer merge of that change failed in this session more than 5 minutes ago, too long ago for its merge to go through here: the shell holds a merge to its head and not to the base the tool's gate read, which may have moved since. Call review_offer merge again.",
+		);
+		expect(taken).toEqual([]);
+	});
+
+	it("names no command for another merge once it has closed", async () => {
+		vi.useFakeTimers({ now: FAILED_AT });
+		const { pi, call } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		vi.setSystemTime(FAILED_AT + FAULT_ROAD_MS + 1);
+		const refused = await call("gh pr merge 7 --merge --admin");
+
+		expect(refused?.reason).not.toContain(ROAD);
+		expect(refused?.reason).not.toContain("failed in this session");
+	});
+
+	it("opens again where the tool's merge fails again", async () => {
+		vi.useFakeTimers({ now: FAILED_AT });
+		const { pi, call } = session();
+		sayMergeFaulted(pi.events, FAULT);
+
+		vi.setSystemTime(FAILED_AT + FAULT_ROAD_MS + 1);
+		sayMergeFaulted(pi.events, FAULT);
+
+		expect(await call(ROAD)).toBeUndefined();
 	});
 });

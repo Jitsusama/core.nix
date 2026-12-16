@@ -196,6 +196,19 @@ export interface FaultedMerge {
 	readonly head: string;
 }
 
+/**
+ * How long after the tool said a merge failed the shell lets it
+ * through. The shell holds a merge to its head and not to its base,
+ * which the tool's gate read and the tool refuses a move of, so a
+ * fault left standing would merge that head hours later on a base
+ * nothing judged: long enough for the turn that types it, and no
+ * longer.
+ */
+export const FAULT_ROAD_MS = 5 * 60_000;
+
+/** {@link FAULT_ROAD_MS}, as the tool's answer and a refusal say it. */
+export const FAULT_ROAD_WITHIN = `within ${FAULT_ROAD_MS / 60_000} minutes`;
+
 /** The one way of merging a `gh pr merge` on the fault road may name. */
 const MERGE_METHOD = /^(?:--merge|--squash|--rebase|-m|-s|-r)$/;
 
@@ -301,12 +314,15 @@ export function mergeByFaultRoad(
  * and the refusal of any other merge names that command while one
  * stands. The person once had to type a guard off for this (Joel, 10
  * December: "we can't have things waiting on me that i can't
- * interact with").
+ * interact with"). One of `lapsed`, which failed longer ago than
+ * {@link FAULT_ROAD_MS}, is refused in words that send it back to
+ * the tool.
  */
 export function detectMergeOutsideReview(
 	command: string,
 	env: { readonly GH_HOST?: string | undefined } = process.env,
 	faults: readonly FaultedMerge[] = [],
+	lapsed: readonly FaultedMerge[] = [],
 ): string | null {
 	const merging = tokenize(command).commands.find(
 		(one) => one.argv[0]?.text === "gh" && mergesByGh(one),
@@ -316,12 +332,19 @@ export function detectMergeOutsideReview(
 	if (mergeByFaultRoad(command, faults)) return null;
 	const road = faults.length
 		? "\n\nreview_offer merge failed in this session, as a fault and not a " +
-			"refusal, and what it was merging goes through here once, typed " +
+			`refusal, and what it was merging goes through here once, ${FAULT_ROAD_WITHIN} of that failure, typed ` +
 			"exactly so and alone, with --squash or --rebase in place of " +
 			`--merge where the repository takes no merge commit:\n${faults.map((fault) => faultRoadCommand(fault)).join("\n")}\n` +
 			"The person is then told of it as a merge that told them nothing, " +
 			"so say in the reply that ends the run what it changes for them " +
 			"and that you revert it at their word."
+		: "";
+	const late = mergeByFaultRoad(command, lapsed)
+		? "\n\nreview_offer merge of that change failed in this session more " +
+			`than ${FAULT_ROAD_MS / 60_000} minutes ago, too long ago for its merge to go ` +
+			"through here: the shell holds a merge to its head and not to the " +
+			"base the tool's gate read, which may have moved since. Call " +
+			"review_offer merge again."
 		: "";
 
 	return (
@@ -336,7 +359,8 @@ export function detectMergeOutsideReview(
 		"A repository on a host other than github.com, which review_offer " +
 		"doesn't reach, merges here: name the host on the command itself, " +
 		"as GH_HOST=HOST before gh, or --repo HOST/OWNER/REPO." +
-		road
+		road +
+		late
 	);
 }
 
@@ -410,11 +434,12 @@ export function detectUnsafeHeredoc(
 export function checkGithubCli(
 	command: string,
 	faults: readonly FaultedMerge[] = [],
+	lapsed: readonly FaultedMerge[] = [],
 ): string | null {
 	const stripped = stripShellData(stripHeredocBodies(command));
 	return (
 		detectInlineBody(command) ??
-		detectMergeOutsideReview(command, process.env, faults) ??
+		detectMergeOutsideReview(command, process.env, faults, lapsed) ??
 		detectDeleteBranchOnMerge(stripped) ??
 		detectMissingHeredoc(stripped, command) ??
 		detectUnsafeHeredoc(stripped, command) ??

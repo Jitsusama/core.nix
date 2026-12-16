@@ -9,7 +9,10 @@
  */
 
 import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { faultRoadCommand } from "../../../lib/core/github-cli/index.ts";
+import {
+	FAULT_ROAD_WITHIN,
+	faultRoadCommand,
+} from "../../../lib/core/github-cli/index.ts";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
 import { ownerRepoFromKey } from "../../../lib/core/review/index.ts";
 import {
@@ -504,8 +507,11 @@ const HOST_REFUSED = /\(HTTP 4\d\d\)/;
  * is said on `bus`, which lets this session type that one merge in
  * the shell (lib/internal/session/merge-faults.ts), and the error
  * says the command. By here the head, the line for the person, the
- * repository's gate and the person's own say have all passed, so the
- * shell's merge of the same head skips none of them.
+ * repository's gate and the person's own say have all passed, and
+ * the shell's merge is held to the same head. It is held to no base:
+ * what it skips is a move of the base between the fault and the
+ * typed merge, which this tool refuses, so the road closes
+ * FAULT_ROAD_MS after the fault.
  */
 function faulted(
 	error: unknown,
@@ -521,7 +527,7 @@ function faulted(
 	const fault = { ...pull, number, head };
 	if (!sayMergeFaulted(bus, fault)) return error;
 	return new Error(
-		`${said} Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, typed exactly so and alone: ${faultRoadCommand(fault, method)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+		`${said} Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, ${FAULT_ROAD_WITHIN}, typed exactly so and alone: ${faultRoadCommand(fault, method)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
 	);
 }
 

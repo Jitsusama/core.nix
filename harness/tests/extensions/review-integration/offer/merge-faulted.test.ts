@@ -140,7 +140,7 @@ describe("a merge that failed as its host was asked for it", () => {
 
 		expect(faults).toEqual([FAULT]);
 		expect(text).toContain(
-			`gh: connection reset by peer Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, typed exactly so and alone: ${faultRoadCommand(FAULT)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+			`gh: connection reset by peer Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, within 5 minutes, typed exactly so and alone: ${faultRoadCommand(FAULT)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
 		);
 	});
 

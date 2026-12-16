@@ -1000,7 +1000,9 @@ person's own say have all passed, so the merge says the fault on
 the bus (`lib/internal/session/merge-faults.ts`) and its answer
 gives one command: `gh pr merge` of the change by its page, held
 to that head with `--match-head-commit`. The shell lets that
-command through for that session, once, and the landing is then
+command through for that session, once and within five minutes of
+the fault, since the shell holds a merge to its head and not to the
+base the gate read, which the tool refuses a move of. The landing is then
 said untold with `byFault`, so a tool that fails often is counted
 as the tool's to mend. A refusal opens nothing: not the tool's, and
 not the host's own no (an `HTTP 4xx` answer), which a merge in the

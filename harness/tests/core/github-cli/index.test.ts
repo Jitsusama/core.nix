@@ -205,8 +205,23 @@ describe("a merge typed in the shell", () => {
 
 			expect(refused).toContain("Blocked: merge with review_offer merge.");
 			expect(refused).toContain(
-				`review_offer merge failed in this session, as a fault and not a refusal, and what it was merging goes through here once, typed exactly so and alone, with --squash or --rebase in place of --merge where the repository takes no merge commit:\n${faultRoadCommand(fault)}\nThe person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+				`review_offer merge failed in this session, as a fault and not a refusal, and what it was merging goes through here once, within 5 minutes of that failure, typed exactly so and alone, with --squash or --rebase in place of --merge where the repository takes no merge commit:\n${faultRoadCommand(fault)}\nThe person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
 			);
+		});
+
+		it("is sent back to the tool where the tool's merge failed too long ago", () => {
+			const refused = detectMergeOutsideReview(
+				faultRoadCommand(fault),
+				noHost,
+				[],
+				[fault],
+			);
+
+			expect(refused).toContain("Blocked: merge with review_offer merge.");
+			expect(refused).toContain(
+				"review_offer merge of that change failed in this session more than 5 minutes ago, too long ago for its merge to go through here: the shell holds a merge to its head and not to the base the tool's gate read, which may have moved since. Call review_offer merge again.",
+			);
+			expect(refused).not.toContain("goes through here once");
 		});
 
 		it("is refused as ever where no merge of the tool's failed", () => {

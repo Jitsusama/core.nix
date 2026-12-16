@@ -50,8 +50,9 @@ blocks by default. See
   tool's answer writes it: `gh pr merge` of the pull request by
   its page on github.com, with `--match-head-commit` and the head
   the tool's merge was held to, and at most `--merge`, `--squash`
-  or `--rebase` beside. Once: letting it through spends it,
-  whatever comes of the command, and a merge that fails in the
-  tool again opens it again. Any other flag, `--admin` and `--auto`
+  or `--rebase` beside. Once, within five minutes of the failure:
+  letting it through spends it, whatever comes of the command, a
+  merge typed later is sent back to the tool, and a merge that
+  fails in the tool again opens it again. Any other flag, `--admin` and `--auto`
   among them, is refused as any merge is, and the refusal names
   the command
