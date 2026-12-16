@@ -16,7 +16,9 @@
   ...
 }:
 let
-  waitingLists = import ./waiting.nix { inherit (pkgs) lib; };
+  # Read as a machine repository reads its own, so what core gives it for
+  # that is what every list here passes through.
+  waitingLists = self.lib.waitingLists pkgs;
   # Held counts as held-counts.nix might be edited, each with what it
   # should be read as: the day each figure was set on, or refused.
   dated = import ./held-counts-name-their-days.nix;
@@ -289,6 +291,38 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           ];
         };
       };
+
+  # A machine repository holds only what is its owner's, so each of its
+  # modules says in its opening what of its owner's it holds, and one that
+  # names nothing is told it belongs here. Core holds nothing of an
+  # owner's, so the rule is a machine repository's alone and judges no
+  # tree of core's: given an empty one, the check is the rule seen to
+  # judge its planted repository as planted
+  # (every-module-says-whose-it-is.sh).
+  every-module-says-whose-it-is-refuses-one-that-names-nothing =
+    self.lib.everyModuleSaysWhoseItIs pkgs
+      {
+        name = "every-module-says-whose-it-is-refuses-one-that-names-nothing";
+        src = pkgs.emptyDirectory;
+        under = [ ];
+        names = [ "Acme" ];
+        whose = "Acme";
+      };
+
+  # A repository built on core reads it by its outputs and never by a path
+  # into its source (docs/architecture.md, The Library's Interface), since
+  # such a path breaks when core moves the file. The examples are machines
+  # built as a machine repository builds them, so they're held to it, once
+  # the rule is seen to judge its planted repository as planted
+  # (core-is-read-by-its-outputs.sh). None reads inside core, so none waits.
+  # It sees a path after the name `core` alone: one written from a file's
+  # own folder, or after `self`, as core's tests name their own files, is
+  # unseen. rules-here gives every rule the whole tree, so there it holds
+  # all of core to the same, which names no path after `core` either.
+  the-examples-read-core-by-its-outputs = self.lib.coreIsReadByItsOutputs pkgs {
+    name = "the-examples-read-core-by-its-outputs";
+    src = ../../examples;
+  };
 }
 # The example laptop is a NixOS machine, which a Mac doesn't evaluate, and
 # the linters read Linux's Python, as the formatting check does.
@@ -427,6 +461,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
+        mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unneeded =
@@ -459,6 +494,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
             { };
         recording-sound = script "recording-sound" ../../modules/quickshell/recording-sound.sh { };
+        rests-on-battery = script "rests-on-battery" ../../modules/rests-on-battery/rests-on-battery.sh { };
         saves-while-open = script "saves-while-open" ../../modules/backlight/saves-while-open.sh { };
         say-back = script "say-back" ../../modules/quickshell/say-back.sh { };
         screen-kept = script "screen-kept" ../../modules/swayidle/screen-kept.sh { };
@@ -512,6 +548,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         call-transcripts = dictation;
         call-under-load = pkgs.callPackage ../../modules/call-under-load/package.nix { };
         calls-heard = pkgs.callPackage ../../modules/calls/package.nix { };
+        calls-senses = pkgs.callPackage ../../modules/call-transcripts/package.nix { };
         camera-guard = pkgs.callPackage ../../modules/camera-guard/package.nix { };
         changed-checks = pkgs.callPackage ../../tools/changed-checks/package.nix { };
         changes-github = pkgs.callPackage ../../modules/mycelium/changes-github/package.nix { };
@@ -533,7 +570,6 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
-        elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
         file-preview = pkgs.callPackage ../../modules/open-with/file-preview.nix { };
         firmware-errors = pkgs.callPackage ../../modules/firmware-errors/package.nix { };
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };

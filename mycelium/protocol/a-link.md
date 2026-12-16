@@ -3532,13 +3532,19 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
-33. `{"Entries": {"ask", "asked", "asker"}}`: say the entries of a
-    session's log on the other end's machine, as an `"Entries"`
+33. `{"Entries": {"ask", "asked", "asker", "looser"}}`: say the
+    entries of a session's log on the other end's machine, as an
+    `"Entries"`
     request says them: `asked` is its `session`, `after` and
     `follow`, and a page's `last`, `before` and `lean`. `asker` is
     the id of the session that asks them, said only where the
     asking end's node handed it one, and left out where the person
-    asks or a node for itself. The other end
+    asks or a node for itself. `looser`, said `true` or left out,
+    is that node's word that it judged the session that asks to
+    run looser than strictly fenced: unfenced or in the agent
+    fence, by its own judging of the process at its sockets and
+    no word of the session's. It is said only with an `asker`.
+    The other end
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
@@ -3550,7 +3556,15 @@ The lines are:
     hands on as `EntriesAs` (The Socket, below), which says the
     same three and the `asker`, and never as `EntriesFor`: read
     without its asker, a session's ask would be answered as the
-    person's own. Five kinds of ask are answered a
+    person's own. It hands `looser` on in the `EntriesAs` as it
+    came and judges nothing by it: its node weighs the word, and
+    reads a session said so a session it keeps on a quest of its
+    realm whose documents it sends, where the link's key proved
+    the asking machine (The Socket). Of an ask that
+    names no `asker` it hands on nothing of the word. An end from
+    before the word passes over the key, and its node reads the
+    session only what it started, as it did, so the word is sent
+    to any end that says `entries_as`. Five kinds of ask are answered a
     `Failed` in the answering end's own words with its node asked
     nothing, by the first of these that holds: an end weighed as a
     worker whose ask names no `asker`, `HERE says no session's
@@ -4731,9 +4745,20 @@ Three seams shape a link:
   A machine reached so is a worker, but for one the node made for
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
-  asked and asks nothing back. Its end's starts, steers, updates,
-  carries, ends, runs and takes are refused (what it asks: a carry to a
-  worker is Carrying a Quest's to judge), its follows are ignored,
+  asked and asks nothing back, but for the lane a session on it
+  sprouts on this machine: a start whose command is a sprout's own
+  word for word, that declares the strict fence and begins in a
+  sprout's own folder, naming no zone and marking no carry. It is
+  handed to this machine's node as relayed from the worker and said
+  proven, since this node's own dial reached that worker under the
+  name held to the dial; the node books it so, and takes that
+  worker's end of it for its starter (frame 18,
+  `{"Starter": address}`). The machine that keeps copies, a worker
+  by its way in too, is let neither. Each other of a worker's
+  starts, and its steers, updates, carries, ends, runs and takes
+  are refused (what it asks: a carry to a worker is Carrying a
+  Quest's to judge), a start in words that name the one taken; its
+  follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one whose own id a session
   living or parked here or through another link answers to. Any other
@@ -5758,8 +5783,9 @@ Three seams shape a link:
   machine ends on its sibling only what it began there. Each steer and
   update is refused as before, and so is an end for the person, or
   for an ended starter's orchestrator, and any end of a sibling
-  nothing proved, of a worker by its way in, or of one an end
-  answering gates hears.
+  nothing proved or of one an end answering gates hears. A worker
+  by its way in is taken that one end too, of the lane it sprouted
+  on the machine that dialled it, and refused each other.
   What such an end
   tells the other still goes by
   the way in. All of it goes by what each end says of itself, so it

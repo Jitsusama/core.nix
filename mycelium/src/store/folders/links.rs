@@ -12,7 +12,7 @@ impl Folders {
     pub(super) fn ended_at(&self, machine: &str) -> Vec<i64> {
         safe(machine)
             .ok()
-            .and_then(|name| read(&self.claims.join(format!("{name}.ended"))))
+            .and_then(|name| self.plain.read(&self.claims.join(format!("{name}.ended"))))
             .unwrap_or_default()
     }
 
