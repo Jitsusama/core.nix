@@ -115,15 +115,16 @@ describe("a worker's link to its node", () => {
 		await node((asked, on) => {
 			if (!("Watch" in asked)) return agreed()(asked, on);
 			let from = 0;
-			// Each piece once the last has gone, so each is read alone.
+			// Each piece once the last has gone and the loop has turned, so
+			// the reader takes it a piece or two at a read.
 			const next = () => {
 				if (from >= said.length || on.socket.destroyed) return;
 				on.socket.write(said.slice(from, from + PIECE), () =>
-					setTimeout(next, 1),
+					setImmediate(next),
 				);
 				from += PIECE;
 			};
-			setTimeout(next, 1);
+			setImmediate(next);
 			return ['{"Ok":"Watching"}'];
 		});
 		const session = linked();
