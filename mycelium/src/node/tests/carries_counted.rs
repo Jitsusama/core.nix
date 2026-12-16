@@ -359,8 +359,8 @@ async fn a_record_whose_new_file_cant_be_made_stands_as_it_was_and_the_log_says_
     skiff.carries = dir.path().join("carries.jsonl");
     after_the_mark(&[])(&skiff.carries);
     let laid = fs::read(&skiff.carries).expect("the record reads");
-    fs::create_dir(dir.path().join("carries.jsonl.trimmed"))
-        .expect("a folder stands where the trim makes its file");
+    fs::create_dir(dir.path().join("carries.jsonl.new"))
+        .expect("a folder stands where a record's new file is set aside");
     let before = crate::lines::said().len();
 
     let _read = skiff.carries_looked_at();
