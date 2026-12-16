@@ -181,9 +181,9 @@ function bidOf(choice) {
     const letters = [...change];
     const whole = change === change.trim() && letters.length >= 1
         && letters.length <= BID_CHANGE_MOST && !letters.some(controls);
-    const marked = bid.showing === undefined
+    const shown = bid.showing === undefined
         || (typeof bid.showing === "string" && BID_SHOWING.test(bid.showing));
-    return whole && marked && (bid.mode === "post" || bid.mode === "decline")
+    return whole && shown && (bid.mode === "post" || bid.mode === "decline")
         ? Object.assign({ change, mode: bid.mode },
             bid.showing === undefined ? {} : { showing: bid.showing })
         : false;
