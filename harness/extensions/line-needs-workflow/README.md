@@ -82,6 +82,16 @@ realm, so a machine says which realms' lines travel:
 - A session whose quest's record can't be read has none of its lines
   read either: it may be a quest kept home.
 
+That is the harness's own test, and a harness is not what guards a
+machine's edge. So the message a line goes in says it bears one,
+`bears: "typed-line"` (`lib/mesh/message.ts`), set by this road alone
+and never by a model's send, and kept when a need is sent on past a
+cell. A node that reads the word asks its own judge of what leaves a
+machine before it carries the message over a link, and refuses where
+the session isn't shown to be work; the line then stays with its
+session as any need the mesh refused. A node from before the word
+carries the message as any other.
+
 A line that holds what reads as a secret, by the scrub every tool's
 answer passes (`lib/internal/secrets/secrets.ts`), is carried
 nowhere and kept in no quest's record, typed here or carried in: a
