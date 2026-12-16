@@ -317,15 +317,16 @@ impl Kept {
             .collect();
         // Each answer the daemon before this one held and gave no
         // session is said once, so a reader of the journal counts it;
-        // written back as lost, it is said by no later start.
+        // written back as lost, it is said by no later start. What it
+        // names is quoted, the file being one another hand may write.
         let lost = read.iter().filter(|(_, anew)| *anew);
         lines.extend(lost.map(|(one, _)| {
             format!(
                 "agents: his answer to what {} asked at {} was lost when the daemon that \
                  held it stopped, before its session got it: it is asked of him again, \
                  saying so",
-                one.address,
-                one.record["since"].as_str().unwrap_or("")
+                quoted(&one.address),
+                quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
         let kept = Self {
