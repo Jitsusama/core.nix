@@ -11,8 +11,9 @@
  * worker machine wakes nobody at home; and a pivot gives a woken
  * session a turn only where its orchestrator sent it. A question to a
  * session's own address wakes it on a worker machine and at home, from
- * either, and gives it a turn. The ask is the one mesh_end sends
- * (tools/end.ts), so the turn the wake costs is the one its necromass
+ * either, and gives it a turn. The ask is the one a session whose
+ * hypha ended puts to itself (quest-workflow's ends-with-quest.ts),
+ * so the turn the wake costs is the one its necromass
  * line would have cost anyway: woken, the session writes its line,
  * finds its hypha ended at its next look and ends itself at the one
  * after. Its words say to disregard it where the hypha reads open
