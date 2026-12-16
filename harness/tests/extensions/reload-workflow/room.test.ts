@@ -28,6 +28,7 @@ import {
 import {
 	AT_ITS_WINDOW_MS,
 	followLaid,
+	RESTS,
 	stopFollowingLaid,
 } from "../../../extensions/reload-workflow/room.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
@@ -44,6 +45,7 @@ import {
 } from "../../../lib/internal/reload/begins-held.ts";
 import { spreadOf } from "../../../lib/internal/reload/follow.ts";
 import type { AgainAnswer } from "../../../lib/internal/reload/laid.ts";
+import { noteRun, REST_MS } from "../../../lib/internal/reload/rest.ts";
 import { reloadSlot } from "../../../lib/internal/reload/slot.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
 import {
@@ -95,6 +97,8 @@ const stops: (() => void)[] = [];
 
 afterEach(() => {
 	for (const stop of stops.splice(0)) stop();
+	// A run one case's seat made is not the next case's.
+	noteRun(SESSION, 0);
 	for (const folder of made.splice(0)) {
 		rmSync(folder, { recursive: true, force: true });
 	}
@@ -109,6 +113,15 @@ interface Seat {
 	/** How its node answers each ask to take a naming back, likewise. */
 	backs?: readonly AgainAnswer[];
 	spreadMs?: number;
+	/**
+	 * How long one with no run since its pi began leaves a lay; no
+	 * time, unless a case is about it.
+	 */
+	restMs?: number;
+	/** When its pi's code was loaded, which its rest counts runs from. */
+	loadedAt?: number;
+	/** What its node's link says of when it was laid, likewise. */
+	laidAt?: number;
 	/** How long a refusal holds off its next ask. */
 	heldMs?: number;
 	/** What its log holds as it starts, given the harness its node laid. */
@@ -168,6 +181,10 @@ function seat({
 	answers = [{ ok: true, held: "hold-7" }],
 	backs = [{ ok: true, held: "hold-7" }],
 	spreadMs = 0,
+	restMs = 0,
+	// Before any time a case sets its clock to.
+	loadedAt = 0,
+	laidAt,
 	heldMs = 60_000,
 	branch = () => [],
 	busy = false,
@@ -256,6 +273,8 @@ function seat({
 		quitHolds: true,
 		// Whether the kernel names the folder this pi sits in removed.
 		removed: folderRemade,
+		// What the node's link says of when it was last laid.
+		laidAt,
 	};
 	const clock = { at };
 	const entries: { type: string; data: Record<string, unknown> }[] = [];
@@ -344,6 +363,9 @@ function seat({
 				return begins(tree, begun.length);
 			},
 			spreadMs,
+			restMs,
+			loadedAt,
+			...(laidAt === undefined ? {} : { laidAt: () => state.laidAt }),
 			lookMs: LOOK_MS,
 			heldMs,
 			now: () => clock.at ?? Date.now(),
@@ -1707,6 +1729,143 @@ describe("a room's seat choosing its moment", () => {
 
 // An ordered carry asks this of a seat whose node laid another harness
 // than it runs, so that it leaves on the laid one's leaving side.
+describe("a room's seat at rest as its node lays another harness", () => {
+	const HOUR = 60 * MINUTE;
+	// Its pi began long before the lay, so only the lay bears on its rest.
+	const BEGAN = 100 * HOUR;
+	const LAID = 200 * HOUR;
+	const resting = (given: Seat = {}) =>
+		seat({
+			restMs: REST_MS,
+			loadedAt: BEGAN,
+			laidAt: LAID,
+			at: LAID + MINUTE,
+			...given,
+		});
+	const rested = (room: ReturnType<typeof seat>) =>
+		room.entries.filter(({ data }) => data.reason === RESTS);
+
+	it("leaves the lay where it made no run since its pi began, writing why once and telling its session nothing", async () => {
+		const room = resting();
+		room.clock.at = LAID + HOUR - 1;
+
+		await quietFor(LOOK_MS, 3);
+
+		expect(room.asked).toEqual([]);
+		expect(rested(room)).toMatchObject([
+			{
+				type: WAITING_ENTRY,
+				data: { laid: room.laid, until: new Date(LAID + HOUR).toISOString() },
+			},
+		]);
+		expect(room.told).toEqual([]);
+	});
+
+	it("starts again once the lay is an hour old", async () => {
+		const room = resting();
+		room.clock.at = LAID + HOUR;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("starts again once for three lays in the hour: not at the second or the third, and at the first's hour", async () => {
+		const room = resting();
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 20 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("next");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + 40 * MINUTE;
+		room.state.laidAt = room.clock.at;
+		room.lay("now");
+		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID + HOUR - 1;
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "no lay inside the hour starts it again").toEqual([]);
+
+		room.clock.at = LAID + HOUR;
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(room.asked).toHaveLength(1);
+	});
+
+	it("waits its place among the room's seats past the hour, so they don't all go at it", async () => {
+		const room = resting({ spreadMs: MINUTE });
+		room.clock.at = LAID + HOUR + PLACE - 1;
+
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked).toEqual([]);
+
+		room.clock.at = LAID + HOUR + PLACE;
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("takes the lay at its next rest where it made a run since its pi began", async () => {
+		noteRun(SESSION, BEGAN + MINUTE);
+		const room = resting();
+
+		await until("the seat to quit", () => room.quits.length > 0);
+		expect(rested(room)).toEqual([]);
+	});
+
+	it("counts no run made before its pi began", async () => {
+		noteRun(SESSION, BEGAN - MINUTE);
+		const room = resting();
+
+		await quietFor(LOOK_MS, 3);
+
+		expect(room.asked).toEqual([]);
+	});
+
+	it("starts again no second time inside the hour where the lay reads as older than its pi", async () => {
+		// A pi its node just started, on another harness than the one laid
+		// hours before: nothing it kept says to go at once.
+		const room = resting({
+			loadedAt: LAID + 30 * MINUTE,
+			at: LAID + 31 * MINUTE,
+		});
+		room.clock.at = LAID + 89 * MINUTE;
+
+		await quietFor(LOOK_MS, 3);
+		expect(room.asked).toEqual([]);
+
+		room.clock.at = LAID + 90 * MINUTE;
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("goes as its run ends, whatever its rest", async () => {
+		const room = resting();
+		room.state.idle = false;
+
+		room.follower?.consider(true);
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+
+	it("starts again at once for an ordered carry's ask, whatever its rest", async () => {
+		const room = resting();
+
+		const answer = await startAgainOf(room.ctx as never)?.now();
+
+		expect(answer).toEqual({ leaving: true });
+	});
+
+	it("begins again at once for an ask from outside, whatever its rest", async () => {
+		// By the clock an ask is written by: laid just now, its pi an hour old.
+		const room = seat({
+			restMs: REST_MS,
+			loadedAt: Date.now() - HOUR,
+			laidAt: Date.now(),
+		});
+		await quietFor(LOOK_MS, 2);
+		expect(room.asked, "it rests").toEqual([]);
+
+		beginAgainOf(room.ctx as never)?.ask(askNow());
+
+		await until("the seat to quit", () => room.quits.length > 0);
+	});
+});
+
 describe("a room's seat asked to start again now", () => {
 	/** A seat whose place in the spread never comes while the test runs. */
 	const waiting = (given: Seat = {}) => {
