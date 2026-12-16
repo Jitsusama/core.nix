@@ -126,7 +126,7 @@
 # does, also ends 1 where every check passed and origin's main moved
 # the package while the gates ran and gate_passed in gate-objects.sh
 # writes no pass for it, no one main being what it passed against:
-# the head is made again on that main and run again.
+# the gate's last line says to ask again, or to rebase first.
 set -u
 unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}

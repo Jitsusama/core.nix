@@ -543,8 +543,8 @@ gate_next() {
 # nothing its gate judges by main's own copy: neither the list TO
 # keeps of those paths nor a file a line of it names, each line asked
 # of git as the repository's own gate asks it, as a glob from the
-# repository's top. It ends 1 where TO keeps no list, one that names
-# no path, or one with a line that names no file TO holds, since that
+# repository's top. It ends 1 where TO keeps no list or one that names
+# no path, and 3 where a line of it names no file TO holds, since that
 # gate lets no early pass stand by such a main either: a judge may go
 # unread there.
 judges_unmoved() {
@@ -558,7 +558,7 @@ judges_unmoved() {
     [[ -n $line && $line != \#* ]] || continue
     held=0
     stored diff --quiet --no-renames "$none" "$to" -- ":(top,glob)$line" 2> /dev/null || held=$?
-    [[ $held == 1 ]] || return 1
+    case $held in 1) ;; 0) return 3 ;; *) return 1 ;; esac
     named+=(":(top,glob)$line")
   done <<< "$text"
   [[ ${#named[@]} -gt 1 ]] || return 1
@@ -621,8 +621,8 @@ gate_first() {
 # and only for a pass the repository's own gate could let stand,
 # which reads it as it reads any made early. It ends 1, saying
 # nothing, unless every one of these holds, and 2 where a pass asked
-# again would be refused there too, for a path both moved or a head
-# git makes no one tree of with origin's main:
+# again would be refused there too: a path both moved, no one tree of
+# the two, or a list line no file answers beside a main holding more:
 #
 # - a main was handed down, whole as an id, and origin's main holds
 #   it, and doesn't hold the commit asked, whose folder isn't main's
@@ -673,9 +673,8 @@ gate_first() {
 # verdict of the last gate is main's to shape, whether test:host is
 # owed, so host-gate.sh asks it of both mains.
 judged_from() {
-  local against=$1 began_on=$2 cut on_main at_cut landed=0 merges=0 left=0
+  local against=$1 began_on=$2 cut on_main at_cut landed=0 merges=0 left=0 judges=0
   [[ $began_on =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
-  [[ $gate_held == nothing ]] || return 1
   stored -c core.commitGraph=false merge-base --is-ancestor "$began_on" "$asked_main" 2> /dev/null ||
     return 1
   stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null ||
@@ -684,11 +683,13 @@ judged_from() {
   moved_apart || return
   merged_of "$asked_main" "$asked_id" > /dev/null 2>&1 || merges=$?
   case $merges in 0) ;; 1) return 2 ;; *) return 1 ;; esac
-  judges_unmoved "$began_on" "$asked_main" || return 1
+  judges_unmoved "$began_on" "$asked_main" || judges=$?
+  main_as_left || left=$?
+  [[ $judges != 3 || $left != 1 ]] || return 2
+  [[ $judges == 0 && $gate_held == nothing ]] || return 1
   cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
   at_cut=$(folder_of "$cut") || return 1
   on_main=$(folder_of "$began_on") || return 1
-  main_as_left || left=$?
   [[ $left == 1 || ($left == 0 && $on_main == "$at_cut") ]] || return 1
   cut=$(folded "$at_cut") || return 1
   on_main=$(folded "$on_main" "$cut") || return 1
@@ -763,9 +764,9 @@ gate_passed() {
     if [[ $unjudged != 0 ]]; then
       echo "$gate: $asked_id passed, but origin's main moved under $GATE_FOLDER while the gates ran (the folder as $(printf '%q' "$against" | shown) when the whole gate began, and as $main_id at $asked_main now), so no one main is what it passed against and no pass is written." >&2
       if [[ $unjudged == 2 ]]; then
-        echo "$gate: origin's main moved a path of $GATE_FOLDER the commit moved too, or one git can't merge with it, which no merged run weighs. Rebase the branch on origin/main, push, and ask of the new head." >&2
+        echo "$gate: no pass of this commit stands beside origin's main as it is: it moved a path of $GATE_FOLDER the commit moved too, git can't merge the two, or its list of what its gate judges by names no file. Rebase the branch on origin/main, push, and ask of the new head." >&2
       else
-        echo "$gate: ask again: $(gate_pass_again "$asked_id")" >&2
+        echo "$gate: ask again, as this run was asked or by: $(gate_pass_again "$asked_id")" >&2
       fi
       exit 1
     fi

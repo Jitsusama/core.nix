@@ -22,7 +22,7 @@ gate-objects.sh: if [[ -z $main_id ]]; then
 gate-objects.sh: if listed=$(signing_in ls-remote "$url" refs/heads/main); then
 gate-objects.sh: judged="$judged against $against as the whole gate began, and as $head_id against $main_id by the last gate, which began after origin's main moved to $asked_main"
 gate-objects.sh: judged=$(judged_from "$against" "$began_on") || unjudged=$?
-gate-objects.sh: judges_unmoved "$began_on" "$asked_main" || return 1
+gate-objects.sh: judges_unmoved "$began_on" "$asked_main" || judges=$?
 gate-objects.sh: lands=$(merged_of "$main_id" "$head_id") || landed=$?
 gate-objects.sh: local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
 gate-objects.sh: merged_of "$asked_main" "$asked_id" > /dev/null 2>&1 || merges=$?
