@@ -167,14 +167,27 @@ refused measure-reads-other-findings "$listed" 's/read\.get("findings")/read.get
   "$gone:     let findings = read.get"
 refused measure-reads-another-finding-key "$listed" 's/one\.get("key")/one.get("id")/' \
   "$gone:     let finding = |one"
-refused line-derive-dropped "$collection" \
-  '/^\/\/\/ One row, as the launcher draws it\.$/,/^pub struct Line {$/'"$derive_dropped" \
+# Each derive is found by the struct it stands two lines above, the
+# serde attribute between them, and not by a comment's prose, which may
+# be reworded (round 000572, F10).
+above='/^#\[derive(.*, Serialize)\]$/{N;N;/\npub struct'
+underived='{$/s/, Serialize)\]/)]/}'
+refused line-derive-dropped "$collection" "$above Line $underived" \
   "Line no longer derives Serialize"
+refused collection-derive-dropped "$collection" "$above Collection $underived" \
+  "Collection no longer derives Serialize"
+refused rent-derive-dropped "$rent" "$above Rent $underived" \
+  "Rent no longer derives Serialize"
 refused line-struct-renamed "$collection" \
   '/^pub struct Line {$/i #[serde(rename_all = "UPPERCASE")]' "$attributes"
-# Whether a hold's config rents.
-refused rents-renamed "$collection" \
-  's/^    pub rents: Option<bool>,$/    pub renting: Option<bool>,/' \
-  "Collection $gone:     pub rents: Option<bool>,"
-refused measure-reads-other-rents "$listed" 's/read\.get("rents")/read.get("renting")/' \
-  "$gone:     held(read) && read.get"
+# What says a pass rents nothing: each of the measure's three reads,
+# changed on its own line alone.
+refused pass-told-by-another-hold "$listed" \
+  's/^    let hold = read\.get("hold");$/    let hold = read.get("held");/' \
+  "$gone:     let hold = read.get"
+refused pass-told-by-other-findings "$listed" \
+  's/^    let findings = read\.get("findings");$/    let findings = read.get("found");/' \
+  "$gone:     let findings = read.get(\"findings\");"
+refused pass-told-by-another-rent "$listed" \
+  's/read\.get("rent")\.is_none()/read.get("rented").is_none()/' \
+  "$gone:     findings.is_some_and(Value::is_array) && read.get"

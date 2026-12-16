@@ -198,8 +198,11 @@ reader.
   link its sessions' harness stands at, by `--harness-link` or its
   unit's `MYCELIUM_HARNESS_LINK`, saying with its machine the commit
   the harness that link leads to is named by, since the link's own
-  time; the flag's link read over the one its unit said; and a link
-  not named whole from the root said once
+  time; the flag's link read over the one its unit said; a link
+  not named whole from the root said once; a link said with a slash
+  after it read as the link; and a link taken said once as the node
+  starts, with what its keeper can do where none stands there, a
+  folder there being none, and read once it is laid
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it

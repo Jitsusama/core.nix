@@ -496,13 +496,15 @@ fn a_ninth_fault_within_the_hour_is_not_told_to_the_log() {
     std::fs::create_dir_all(build.join("share/agentic-harness")).expect("a build");
     std::fs::write(build.join("share/agentic-harness/commit"), "89abcdef\n")
         .expect("a harness's file that names no commit");
+    let profile = homes[0].path().join("node-harness");
+    std::os::unix::fs::symlink(&build, &profile).expect("the profile pointed");
     let told = std::thread::scope(|scope| {
         let measuring = scope.spawn(|| {
             for home in &homes {
                 let mut sources = a_system_under(home.path());
                 if home.path() == homes[0].path() {
                     sources.system.commit = home.path().join("none");
-                    sources.system.harness = build.clone();
+                    sources.system.harness = profile.clone();
                 }
                 let _ = measure("tern", &sources);
             }

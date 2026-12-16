@@ -478,40 +478,48 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     Ok(())
 }
 
-/// Whether the last ask of a sender's daemon went unanswered, so the
-/// journal says so as that begins and not at each notice.
-static UNANSWERED: AtomicBool = AtomicBool::new(false);
+/// The senders' daemons that last went unheard (posted.rs's `Silences`).
+static SILENCES: posted::Silences = posted::Silences::new();
 
-/// Asks a sender's daemon, on a thread of its own, whether a notice it
-/// batched was a post, and judges it a reply in a thread Joel follows
-/// where it wasn't or no answer came in time, telling the loop it changed.
-/// An ask that gets no answer made a knock at each of a busy channel's
-/// posts once, which was heard; it makes none now, so the journal says
-/// why each such post lies for him as a reply.
+/// Asks a sender's daemon, on a thread of its own, whether a channel's
+/// notice was a post, and judges it again where the answer, or none in
+/// time, makes it stand otherwise to Joel, telling the loop it changed.
+/// A daemon that doesn't know the channel yet is asked once more, a
+/// round of its naming later, where a post's answer is all that would
+/// move the notice (posted.rs's `settled`). The journal says when a
+/// daemon stops saying and when it says again.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
         let runtime = std::env::var_os("XDG_RUNTIME_DIR")
             .map(PathBuf::from)
             .unwrap_or_default();
         let socket = posted::socket(&asked.socket, &runtime);
-        let post = posted::post(&socket, &asked, at, posted::PATIENCE);
-        if post.is_some() {
-            UNANSWERED.store(false, Ordering::Relaxed);
-        } else if !UNANSWERED.swap(true, Ordering::Relaxed) {
-            let socket = socket.display();
-            eprintln!(
-                "notices: {socket} didn't say whether a channel's notice was a post, so until \
-                 it does each is kept as a reply in a thread Joel follows, with no sound"
-            );
-        }
-        if post == Some(true) {
-            return;
-        }
-        let moved = state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .replied(id, now_ms());
+        let say = || {
+            let answer = posted::post(&socket, &asked, at, posted::PATIENCE);
+            if let Some(line) = SILENCES.line(&socket, answer) {
+                eprintln!("notices: {line}");
+            }
+            answer
+        };
+        let told = |post| {
+            let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+            state.told(id, post, now_ms())
+        };
+        let wait = || std::thread::sleep(posted::AGAIN);
+        let (answer, moved) = posted::settled(say, told, wait);
+        let post = answer.post();
         if moved {
+            // A post's answer moves only one from a channel he doesn't
+            // read every message of, to him. It's said by its id, as the
+            // journal holds no word of a sender's: the history has its
+            // channel, so a channel the machine should list as one he
+            // reads every message of shows by how many of these are its.
+            if post == Some(true) {
+                eprintln!(
+                    "notices: notice {id} was a post in a channel Joel doesn't read every \
+                     message of, so it's to him"
+                );
+            }
             let _ = changed.send(());
         }
     });

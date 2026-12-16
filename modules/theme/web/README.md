@@ -85,7 +85,8 @@ What the theme module gives a website, on every machine:
   windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take
   those windows, and the page they open, from `probe_browser.py`.
 - `layout-test.py` holds `layout.js`'s squeeze to cells whose words wrap,
-  as `layout-probe-names-a-squeeze-that-wraps` runs it.
+  and its folds to a page read once it lies still, as
+  `layout-probe-names-a-squeeze-that-wraps` runs it.
 - `column-test.py` holds `column.js` to a page's one column, and to the
   column inside each frame, card and part that scrolls, with the page of
   15 December 2026 as its first case, and `column-lines-test.py` holds
