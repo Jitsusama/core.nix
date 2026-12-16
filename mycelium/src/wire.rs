@@ -2637,6 +2637,7 @@ mod tests {
     use super::*;
 
     mod arrange;
+    mod as_said;
     mod asker;
     mod behind;
     mod bid;

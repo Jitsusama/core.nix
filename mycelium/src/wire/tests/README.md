@@ -2,6 +2,11 @@
 
 What `../../wire.rs`'s cases keep apart from themselves for its length:
 
+- `as_said.rs`: a word under the one name `serde_json` keeps for a
+  word's text, and one nested past what a record says again, refused
+  by an ask or an answer that keeps a word as it was said, and
+  costing a reader that reads a word for what it says that word
+  alone.
 - `asker.rs`: which session asked a start, by its id, as the start
   says it among who asked it, written back as it was read. And that
   a start the person asked says none, whether its line says an id,
