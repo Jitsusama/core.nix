@@ -794,9 +794,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			});
 
 			expect(answered.code, answered.said).toBe(0);
-			expect(kept(on, sha, "lent-check")).toContain(
-				"handed [] and [] and []\n",
-			);
+			expect(kept(on, sha, "lent-check")).toBe("handed [] and [] and []\n");
 		});
 	});
 });
