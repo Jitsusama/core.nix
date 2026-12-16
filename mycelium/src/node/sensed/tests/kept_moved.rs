@@ -6,59 +6,31 @@
 //! machine said to the tray as the store tells of it.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use super::*;
 use crate::facts::{self, Readiness};
+use crate::node::sensed::kept_said::{Moved, Named, Reach, owed, said_at};
 use crate::record::Session;
 use crate::sense::kept::{CELLS, MACHINES};
 use crate::store::Change;
 
-/// How each other machine stood when last read, by its name.
-type Reach = BTreeMap<String, Readiness>;
-
-/// What moved, that the node says its lists again.
-#[derive(Debug, PartialEq, Eq)]
-enum Moved {
-    /// The sessions, and no machine.
-    Sessions,
-    /// These machines alone, each named by its move.
-    Machines(BTreeSet<String>),
-    /// Anything: some move named no machine.
-    Anything,
-}
-
-/// Each line the node `here` says as `moved` did, by source, of
-/// `sessions` and the other machines, keeping in `reach` how each
-/// stood when last read, and reading by `read` how the machines it
-/// names stand, or every one where it names none.
-fn said_at(
-    here: &str,
-    moved: Moved,
-    reach: &mut Option<Reach>,
-    sessions: &[Session],
-    read: impl FnOnce(Option<&BTreeSet<String>>) -> Reach,
-) -> [(&'static str, Vec<Value>); 2] {
-    let (what, cells) = (format!("{moved:?}"), sessions.len());
-    drop((moved, read));
-    panic!(
-        "{here} says each of {cells} cells and every machine whole at every move, in no \
-         place a case can say what moved ({what}) or what was last read ({reach:?})"
-    );
-}
-
 /// What moved over `moves` moves of the machines, those of `named`
 /// each having named one.
 fn owed_of(named: &[&str], moves: u64) -> Moved {
-    panic!("no move of a machine is kept by its name: {named:?} over {moves} moves");
+    let mut kept = Named::default();
+    for name in named {
+        kept.name((*name).to_owned());
+    }
+    owed(kept, moves)
 }
 
 /// What moved at the node of `shared` over `moves` moves of the
 /// machines, by the names it keeps.
 fn owed_at(shared: &Shared<Memory>, moves: u64) -> Moved {
-    let here = &shared.machine;
-    panic!("{here} keeps no name of a machine that moved, over {moves} moves");
+    let mut named = shared.sensing.tray.named.lock().expect("the names kept");
+    owed(std::mem::take(&mut *named), moves)
 }
 
 /// A session at `address` that runs on `machine`.
