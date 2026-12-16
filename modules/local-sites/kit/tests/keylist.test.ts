@@ -46,6 +46,17 @@ it("a split wider than the room is passed over for a taller one that fits", () =
   assert.deepEqual(columns(wideMiddle, 531, GAPS), [2, 1], "only the taller split fits");
 });
 
+it("a split a hair shorter is passed over for the one the page's order gives first", () => {
+  const nearlyEven = [
+    { wide: 100, tall: 156.75 },
+    { wide: 100, tall: 112 },
+    { wide: 100, tall: 157.25 },
+  ];
+  assert.deepEqual(columns(nearlyEven, 240, GAPS), [1, 2], "half a pixel chose the split");
+  const shorter = nearlyEven.map((group, at) => (at === 2 ? { ...group, tall: 159 } : group));
+  assert.deepEqual(columns(shorter, 240, GAPS), [2, 1], "a split over a pixel shorter lost");
+});
+
 it("four groups stand in as many columns as fit, never out of the page's order", () => {
   const four = [
     { wide: 100, tall: 100 },
