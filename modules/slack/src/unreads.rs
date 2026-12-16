@@ -359,6 +359,10 @@ pub fn link(team: &str, counted: &Counted) -> String {
     }
 }
 
+/// How Slack's refusal reads where it says a conversation is gone, as
+/// one since deleted: asking again never names it.
+pub(crate) const GONE: &str = "Slack refused: channel_not_found";
+
 /// Slack's answer, unless it refused.
 pub(crate) fn answered(said: &Value) -> Result<&Value, Refused> {
     if said.get("ok").and_then(Value::as_bool) == Some(true) {

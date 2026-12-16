@@ -384,9 +384,13 @@ fn whether_a_notice_was_a_post_says_nobody_signed_in_before_a_channel_unknown() 
     let asking = Asking {
         credentials: std::env::temp_dir().join("slack-posted-no-such-credentials"),
         origin: String::new(),
-        people: People::default(),
-        held: Arc::new(Mutex::new(Held::default())),
+        ..Asking::default()
     };
     let said = asking.posted(&json!({"ask": "posted", "channel": "quiet", "words": "hi"}));
     assert_eq!(said["error"]["code"], "signed-out", "{said}");
+    // What he set in Slack is asked of nobody then either.
+    let set = asking
+        .answer(&json!({"ask": "addressed"}))
+        .expect("its own");
+    assert_eq!(set["error"]["code"], "signed-out", "{set}");
 }

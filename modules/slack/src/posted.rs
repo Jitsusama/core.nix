@@ -18,14 +18,12 @@ use serde_json::Value;
 pub const NEAR: f64 = 120.0;
 
 /// How many of a post's first letters and digits are matched against the
-/// notice's, as Slack's notice may cut a long one short.
+/// notice's, as Slack's notice may cut a long one short. A notice with
+/// fewer wasn't cut, so they must be the whole of a post to be it: a
+/// reply "ok" begins a post that opens "okay", one a line long may open
+/// as the post it answers does, and a notice that names no one sounds
+/// where this says it was a post.
 const MATCHED: usize = 40;
-
-/// How few of a notice's letters and digits must be the whole of a post
-/// to be it. So few begin many a post, as a reply "ok" begins one that
-/// opens "okay", and a notice that names no one sounds where this says
-/// it was a post.
-const FEW: usize = 20;
 
 /// Whether `history`, Slack's `conversations.history` answer for the
 /// channel, holds a top-level post near `at`, in seconds since the epoch,
@@ -57,15 +55,15 @@ fn field<'a>(message: &'a Value, name: &str) -> &'a str {
         .unwrap_or_default()
 }
 
-/// Whether a post's letters are the notice's: all of them when there are
-/// fewer than [`FEW`], else its first [`MATCHED`], as the notice may cut
-/// it short. A post with none, as a file's, matches only a notice with
-/// none.
+/// Whether a post's letters are the notice's: all of them when the
+/// notice holds fewer than [`MATCHED`], else its first [`MATCHED`], as
+/// the notice may cut it short. A post with none, as a file's, matches
+/// only a notice with none.
 fn same(post: &str, told: &str) -> bool {
     if told.is_empty() || post.is_empty() {
         return told.is_empty() && post.is_empty();
     }
-    if told.chars().count() < FEW {
+    if told.chars().count() < MATCHED {
         return post == told;
     }
     let first: String = told.chars().take(MATCHED).collect();
@@ -178,8 +176,12 @@ mod tests {
             {"ts": "1794149998.000100", "text": "okay, the deploy is starting"},
             {"ts": "1794149997.000100", "text": "thanks all, closing this out"},
             {"ts": "1794149996.000100", "text": "10 minutes to the freeze"},
+            {"ts": "1794149995.000100",
+             "text": "the freeze is on now, hold your merges until it lifts"},
         ]));
-        for reply in ["ok", "thanks", "+1"] {
+        // The last is a line long, and opens as the post it answers.
+        let long = "the freeze is on now, hold your merges";
+        for reply in ["ok", "thanks", "+1", long] {
             assert!(!posted(&said, reply, AT), "{reply:?} read as a post");
         }
         // The whole of a short post is still that post.
@@ -242,7 +244,7 @@ mod tests {
     fn a_long_post_cut_short_by_the_notice_is_a_post() {
         let text = "the deploy is out to every region and the canary looks clean so far";
         let said = history(&json!([{"ts": "1794149999.000100", "text": text}]));
-        let cut = "the deploy is out to every region and the canary…";
+        let cut = "the deploy is out to every region and the canary looks…";
         assert!(posted(&said, cut, AT), "a cut-short notice was missed");
     }
 

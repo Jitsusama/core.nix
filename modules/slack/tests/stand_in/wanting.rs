@@ -133,6 +133,119 @@ fn posting(line: &str) -> String {
     }
 }
 
+/// Slack as it answers for what Joel set: #random to tell him every
+/// message, #launcher only mentions, one since deleted, a group's
+/// direct message and a person's every message too, and what wants
+/// him, as `wants_joel` does.
+fn setting(line: &str) -> String {
+    if line.contains("users.prefs.get") {
+        let kept = serde_json::json!({
+            "global": {"global_desktop": "mentions_dms"},
+            "channels": {
+                "C3": {"desktop": "everything", "muted": false},
+                "C2": {"desktop": "mentions_dms"},
+                "C9": {"desktop": "everything"},
+                "C8": {"desktop": "everything"},
+                "D1": {"desktop": "everything"},
+            },
+        });
+        serde_json::json!({"ok": true, "prefs": {"all_notifications_prefs": kept.to_string()}})
+            .to_string()
+    } else if line.contains("auth.test") {
+        r#"{"ok": true, "user_id": "U1", "url": "https://ada.slack.com/"}"#.into()
+    } else if line.contains("users.info?user=U1") {
+        concat!(
+            r#"{"ok": true, "user": {"id": "U1", "name": "joel", "real_name": "Joel G","#,
+            r#""profile": {"display_name": "Joel", "real_name": "Joel G"}}}"#
+        )
+        .into()
+    } else if line.contains("conversations.info?channel=C8") {
+        concat!(
+            r#"{"ok": true, "channel": {"id": "C8", "is_mpim": true,"#,
+            r#""name": "mpdm-ada--grace--joel-1"}}"#
+        )
+        .into()
+    } else if line.contains("conversations.info?channel=C9") {
+        r#"{"ok": false, "error": "channel_not_found"}"#.into()
+    } else {
+        wants_joel(line)
+    }
+}
+
+#[test]
+fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
+    let stand_in = StandIn::new(setting);
+    let path = credentials("unreads-addressed");
+    let run = path.with_extension("addressed");
+    let mut program = unreads(&stand_in, &path, &run);
+    until("the socket never came", || socket(&run).exists());
+    let set = asked(&run, &serde_json::json!({"id": 1, "ask": "addressed"}));
+    assert_eq!(
+        set["names"],
+        serde_json::json!(["Joel", "joel", "Joel G"]),
+        "{set}"
+    );
+    // The one since deleted, a group's and a person's are left out, and
+    // one set to mentions is said only where every other tells him all.
+    assert_eq!(set["everyMessage"], serde_json::json!(["random"]), "{set}");
+    assert_eq!(set["everyUnset"], false, "{set}");
+    assert_eq!(set["notEvery"], serde_json::json!([]), "{set}");
+    // Asked again, a channel's name isn't asked of Slack again, and
+    // what he set is.
+    let again = asked(&run, &serde_json::json!({"id": 2, "ask": "addressed"}));
+    assert_eq!(again["everyMessage"], set["everyMessage"], "{again}");
+    let heard = stand_in.heard();
+    let times = |what: &str| heard.iter().filter(|one| one.line.contains(what)).count();
+    assert_eq!(times("users.prefs.get"), 2, "his settings");
+    assert_eq!(times("conversations.info?channel=C9"), 1, "one gone");
+    program.stop();
+    forget(&path);
+}
+
+/// Slack as it asks to be left alone a minute by whoever asks for a
+/// channel's newest few, as a notice's ask does, and answers what
+/// wants Joel, as `wants_joel` does.
+fn busy_with_history(line: &str) -> String {
+    if line.contains("conversations.history") && line.contains("limit=15") {
+        "HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60".into()
+    } else {
+        wants_joel(line)
+    }
+}
+
+#[test]
+fn a_wait_slack_asks_of_one_notices_ask_is_kept_by_the_next() {
+    let stand_in = StandIn::new(busy_with_history);
+    let path = credentials("unreads-posted-rests");
+    let run = path.with_extension("rests");
+    let mut program = unreads(&stand_in, &path, &run);
+    until("the socket never came", || socket(&run).exists());
+    let code = |id: u64, ask: &str| {
+        let ask = serde_json::json!({"id": id, "ask": ask, "channel": "#random",
+            "words": "hi", "at": 1_730_300_001_000_u64});
+        asked(&run, &ask)["error"]["code"].clone()
+    };
+    until("#random was never named", || code(1, "posted") != "unknown");
+    assert_eq!(code(2, "posted"), "refused", "the next notice's");
+    assert_eq!(code(3, "addressed"), "refused", "what he set");
+    let heard = stand_in.heard();
+    let times = |what: &str| heard.iter().filter(|one| one.line.contains(what)).count();
+    assert_eq!(times("limit=15"), 1, "asked through the wait");
+    assert_eq!(times("users.prefs.get"), 0, "asked through the wait");
+    // What wants Joel is asked for all the same.
+    let rounds = times("client.counts");
+    until("the rounds rested too", || {
+        let heard = stand_in.heard();
+        heard
+            .iter()
+            .filter(|one| one.line.contains("client.counts"))
+            .count()
+            > rounds
+    });
+    program.stop();
+    forget(&path);
+}
+
 #[test]
 fn a_notice_from_a_channel_is_said_a_post_or_a_reply_by_its_history() {
     let stand_in = StandIn::new(posting);
