@@ -6,7 +6,11 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { atRest, passingBy } from "../../../lib/mesh/need-passes-by.ts";
+import {
+	atRest,
+	passingBy,
+	restedCells,
+} from "../../../lib/mesh/need-passes-by.ts";
 import type { Reach } from "../../../lib/mesh/need-route.ts";
 import { AT, asked, cells, routeNeed, ties } from "./support/needs.ts";
 
@@ -55,6 +59,20 @@ describe("the cells at rest among those present", () => {
 
 		expect(rest.parked).toEqual([["PARKED", "0000BEEF"]]);
 		expect([...rest.sealed]).toEqual(["SEALED"]);
+	});
+});
+
+describe("the cells at rest a started cell is told", () => {
+	it("are each said once, by the first address passed, with the hypha its presence names", () => {
+		const present = [
+			{ addresses: ["PARKED", "0000BEEF"], quest: "QEST-20261110-PARKED" },
+			{ addresses: ["SEALED"] },
+		];
+
+		expect(restedCells(["0000BEEF", "SEALED", "PARKED"], present)).toEqual([
+			{ address: "0000BEEF", hypha: "QEST-20261110-PARKED" },
+			{ address: "SEALED" },
+		]);
 	});
 });
 

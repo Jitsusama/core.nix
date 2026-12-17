@@ -58,7 +58,7 @@
 import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
 import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
-import { atRest } from "../../../lib/mesh/need-passes-by.ts";
+import { atRest, restedCells } from "../../../lib/mesh/need-passes-by.ts";
 import {
 	LONGEST_WORD,
 	MOST_WORDS,
@@ -215,7 +215,10 @@ export async function needRead(
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
-	const cellFor = async (said: string): Promise<StartSaid | undefined> => {
+	const cellFor = async (
+		said: string,
+		past: readonly string[] = [],
+	): Promise<StartSaid | undefined> => {
 		if (at.startForNeed === undefined || fromText) return undefined;
 		if (!STARTS_A_CELL.has(params.intent)) return undefined;
 		const came = await at.startForNeed({
@@ -226,6 +229,11 @@ export async function needRead(
 			text: params.text,
 			intent: params.intent,
 			at: now,
+			// The cells at rest it passed by, so the cell started reads their
+			// record first: told by the node's list, never the asker's words.
+			...(past.length > 0
+				? { atRest: restedCells(past, standing.present) }
+				: {}),
 		});
 		return startSaid(came, asker, now);
 	};
@@ -335,10 +343,8 @@ export async function needRead(
 		);
 	}
 	// A cell named as ended that a presence lists was passed by at rest.
-	const rested = atRestClauses(
-		(found.ended ?? []).filter((one) => live.has(one)),
-		rest.sealed,
-	);
+	const passed = (found.ended ?? []).filter((one) => live.has(one));
+	const rested = atRestClauses(passed, rest.sealed);
 	const gone = (found.ended ?? []).filter((one) => !live.has(one));
 	const ended = `${rested.map((clause) => ` ${clause}.`).join("")}${endedText(gone)}`;
 	// On 24 November a need about "dates delivery" went by delivery alone,
@@ -390,7 +396,7 @@ export async function needRead(
 			const why = `${rested.join("; ")}, and no cell there to take it works on ${about}.`;
 			const holder = await heldAlready(why);
 			if (holder !== undefined) return holder;
-			const cell = await cellFor(saidAs(words, written).join(" "));
+			const cell = await cellFor(saidAs(words, written).join(" "), passed);
 			if (cell?.holds) return held(why, cell);
 			unstarted = cell?.said ?? "";
 		}

@@ -40,7 +40,14 @@ by the ruling of the cell that leads the network (17 December).
   starts a cell as a need no cell works on does, within the same
   limits ([A Need Nobody Holds](need-starts.md)). Its asker would
   else name the cell at rest by address, and wake it for what it
-  may not hold. Where the session may start none, it is said as
+  may not hold. The cell started is told each cell at rest it
+  passed, with the hypha its presence names, and to extend that
+  hypha and read its record before any of the work: a need woke
+  its owner, parked for weeks on the laptop, which worked there for
+  half an hour. Where no machine it reaches keeps the record, it
+  says so to its asker and redoes nothing blind. Each name and id
+  is held to its shape before it is told, and none comes from the
+  asker's words. Where the session may start none, it is said as
   lost, with the cell passed by.
 
 What it does not yet hold: a cell whose hypha was sealed where its
@@ -57,8 +64,7 @@ What it costs: a count is as the node asked holds it, so a parked
 cell whose messages that node never held reads silent there. A
 parked session the person works in, which sent nothing on the mesh
 in a day, is passed by too, and a need about its work may start a
-cell beside it. The cell so started is told that no listed cell
-works on the need, and not which cell at rest does. A need whose
+cell beside it. A need whose
 only road ran through a cell at rest that does not work on it is
 lost where no list is gone by. And the line kept names a cell at
 rest among the ended, which its reader can't tell apart.

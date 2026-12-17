@@ -338,11 +338,24 @@ describe("a need lost past a cell at rest", () => {
 
 		const said = await answered(
 			lost({ ended: [RESTED] }),
-			[presence(RESTED, { state: "parked" })],
+			[
+				presence(RESTED, {
+					state: "parked",
+					quest: `QEST-20261110-${RESTED}`,
+				}),
+			],
 			start,
 		);
 
 		expect(start).toHaveBeenCalledTimes(1);
+		expect(
+			start,
+			"the cell started is told which cell at rest holds the work, by its node's list",
+		).toHaveBeenCalledWith(
+			expect.objectContaining({
+				atRest: [{ address: RESTED, hypha: `QEST-20261110-${RESTED}` }],
+			}),
+		);
 		expect(said).toMatch(
 			/^Not sent to a live cell: J7XHQN works on it but is parked and sent nothing in the last day, so it was passed by and not woken, and no cell there to take it works on tether\. So a cell was started for it, with nobody's word: a lane of its own on skiff/,
 		);

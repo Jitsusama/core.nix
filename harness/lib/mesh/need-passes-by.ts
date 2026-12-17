@@ -51,6 +51,7 @@
 
 import { isSealedStatus } from "../internal/quest/status.ts";
 import type { NeedAsked, Reach } from "./need-route.ts";
+import type { RestedCell } from "./need-start.ts";
 import { recordsOf } from "./node-records.ts";
 import { saysParked } from "./parked.ts";
 import type { Presence } from "./presence.ts";
@@ -75,6 +76,26 @@ export function atRest(
 		),
 		parked: present.filter(saysParked).map((one) => one.addresses),
 	};
+}
+
+/**
+ * Each cell at rest among `passed`, once, with the hypha its presence
+ * among `present` names: what a cell started past them is told
+ * (need-start.ts), so it reads their record and wakes none of them.
+ */
+export function restedCells(
+	passed: readonly string[],
+	present: readonly Pick<Presence, "addresses" | "quest">[],
+): RestedCell[] {
+	const told = new Set<unknown>();
+	return passed.flatMap((address) => {
+		const cell = present.find((one) => one.addresses.includes(address));
+		if (told.has(cell ?? address)) return [];
+		told.add(cell ?? address);
+		return [
+			cell?.quest === undefined ? { address } : { address, hypha: cell.quest },
+		];
+	});
 }
 
 /**
