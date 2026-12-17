@@ -6,131 +6,44 @@
  * those dropped, every part still passes on its own.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOOKS_CHECK_MS } from "../../../extensions/mesh-workflow/peer/looks.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { keepLooksClock } from "../../../extensions/mesh-workflow/peer/start-looks.ts";
-import { type Host, installHost } from "../../../lib/core/session/host.ts";
-import { refusedFileOf } from "../../../lib/internal/carry/ordered.ts";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.ts";
-import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
-import { letIn } from "../../../lib/internal/session/turned-away.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { endTurn } from "../../support/turn-end.ts";
 import { until } from "../../support/until.ts";
-import { fixture, session, startSession } from "./support/mesh.ts";
+import { fixture } from "./support/mesh.ts";
+import {
+	refusedFor as refusedOff,
+	viewedAndSeated as seated,
+	viewedGone,
+} from "./support/viewed.ts";
 
 const QUEST = "QEST-20261217-0RD3RS";
-
-/** How often the session looks at its inboxes again, here. */
-const LOOK_MS = 200;
 
 /** What the session refuses a node's carry for while a window views it. */
 const WINDOW = "a window is open on it";
 
-const loaded = () => join(sessionRegistryDir(), `${session}.json`);
-
-/** Why the session refused its carry, once it has; nothing before. */
-function refusedFor(): string | undefined {
-	const handover = join(
-		questWorkspacesRoot(),
-		QUEST,
-		"handover",
-		thisMachine(),
-	);
-	const file = refusedFileOf(handover, session);
-	if (!existsSync(file)) return undefined;
-	return JSON.parse(readFileSync(file, "utf8")).why;
-}
-
-let unhosted: () => void = () => undefined;
+const refusedFor = () => refusedOff(QUEST);
 
 afterEach(() => {
 	vi.useRealTimers();
-	unhosted();
-	unhosted = () => undefined;
-	closeLanded(session);
-	letIn(session);
-	rmSync(loaded(), { force: true });
-	rmSync(join(questWorkspacesRoot(), QUEST), { recursive: true, force: true });
+	viewedGone(QUEST);
 });
 
 /**
- * The session started idle on a hypha with a window viewing it, which
- * a test closes, and what puts its node's steers in its inbox.
+ * The session a window views, which a test closes, and what puts its
+ * node's steers in its inbox.
  */
 async function viewedAndSeated() {
-	mkdirSync(sessionRegistryDir(), { recursive: true });
-	writeFileSync(
-		loaded(),
-		JSON.stringify({
-			sessionId: session,
-			instanceId: "i-1",
-			cwd: fixture.root,
-			quest: QUEST,
-			openedAt: "2026-12-17T07:00:00.000Z",
-		}),
-	);
-	const steer = join(fixture.root, "steer");
-	fixture.paths = { ...fixture.paths, steer };
-	const told: string[] = [];
-	// Every other call a screen takes is answered with nothing.
-	const ui = new Proxy(
-		{},
-		{
-			get: (_, key) =>
-				key === "notify" ? (text: string) => told.push(text) : () => undefined,
-		},
-	);
-	const { fire } = await startSession(
-		{},
-		{
-			hasUI: true,
-			ui,
-			isIdle: () => true,
-			hasPendingMessages: () => false,
-			abort: () => undefined,
-			shutdown: () => {},
-		},
-		undefined,
-		undefined,
-		undefined,
-		undefined,
-		LOOK_MS,
-	);
-	const window = { open: true };
-	// Installed once the session stands, as it reads its host at each
-	// look: one there as it starts would be asked for its sessions too.
-	unhosted = installHost({
-		owner: { pid: process.pid, startedAt: Date.now() },
-		viewed: (id: string) => window.open && id === session,
-	} as unknown as Host);
-	const inbox = inboxOf(steer, "7M6JKG");
-	mkdirSync(inbox, { recursive: true });
+	const one = await seated(QUEST);
 	const node = `node@${thisMachine()}`;
-	let nth = 0;
-	const steered = (said: object) => {
-		nth += 1;
-		const name = join(inbox, `${Date.now()}-0a${nth}b.json`);
-		writeFileSync(
-			`${name}.tmp`,
-			JSON.stringify({ to: "skiff", by: node, from: node, ...said }),
-		);
-		renameSync(`${name}.tmp`, name);
-	};
+	const steered = (said: object) =>
+		one.steered({ by: node, from: node, ...said });
 	/** Its node's order, standing for an hour or spent by a refusal. */
 	const ordered = async (stands: boolean) => {
 		steered({
@@ -146,7 +59,7 @@ async function viewedAndSeated() {
 			10_000,
 		);
 	};
-	return { told, steered, ordered, window, fire };
+	return { ...one, steered, ordered };
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
