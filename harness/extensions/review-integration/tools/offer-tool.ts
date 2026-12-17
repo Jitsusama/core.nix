@@ -99,7 +99,7 @@ const OFFER_PARAMETERS = Type.Object({
 	draft: Type.Optional(
 		Type.Boolean({
 			description:
-				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways.",
+				"For propose: whether it opens as a draft. Required for propose, since the backends default opposite ways. False is refused outside the person's own repositories until a council of ours has read the range (review_ask start); true with no reviewers needs none.",
 		}),
 	),
 	comment: Type.Optional(

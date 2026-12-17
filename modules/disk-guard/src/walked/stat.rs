@@ -33,11 +33,18 @@ pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
 /// own are.
 const BLOCK: u64 = 512;
 
-/// How a name is asked of: never through a link, and of what the
-/// kernel has in hand, so that a name another filesystem is mounted on
-/// is answered without asking that filesystem's server, which may be
-/// gone. A disk of the machine's own answers the same either way.
-const ASKED: AtFlags = AtFlags::SYMLINK_NOFOLLOW.union(AtFlags::STATX_DONT_SYNC);
+/// How a name is asked of: never through a link, mounting nothing
+/// that waits there to be mounted, and of what the kernel has in
+/// hand, so that a name another filesystem is mounted on, or would be
+/// at its first opening, is answered without asking that filesystem's
+/// server, which may be gone. `fstatat` mounts no such folder and
+/// `statx` does unless told not to: asked without that, each night's
+/// walk mounted every such folder its roots hold, and waited on each
+/// whose server was gone. A disk of the machine's own answers the
+/// same either way.
+const ASKED: AtFlags = AtFlags::SYMLINK_NOFOLLOW
+    .union(AtFlags::NO_AUTOMOUNT)
+    .union(AtFlags::STATX_DONT_SYNC);
 
 /// What is asked of a name: its kind, its number, how many names it
 /// has and the blocks it holds.

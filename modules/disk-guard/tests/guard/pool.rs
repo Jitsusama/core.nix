@@ -367,6 +367,12 @@ fn a_linux_machine_s_mounts_are_its_own_but_those_a_server_or_a_program_serves()
 34 22 0:29 / /run/user/1000/doc rw,nosuid master:9 - fuse.portal portal rw
 35 22 8:1 / /mnt/usb rw - fuseblk /dev/sda1 rw
 36 22 0:30 / /nix/store ro - overlay overlay rw,lowerdir=/nix/.ro-store
+37 22 0:31 / /mnt/plain rw - fuse plain rw
+38 22 0:32 / /mnt/smb rw - cifs //server/share rw
+39 22 259:3 / /x rw - ext4 /dev/nvme0n1p3 rw
+40 39 0:33 / /x rw - nfs4 server:/x rw
+41 22 0:34 / /auto rw - autofs systemd-1 rw
+42 41 0:35 / /auto rw - nfs4 server:/auto rw
 a line that is none
 ";
     let mounts = mounts_of(listed);
@@ -384,7 +390,13 @@ a line that is none
             ("/net", false),
             ("/run/user/1000/doc", false),
             ("/mnt/usb", true),
-            ("/nix/store", true)
+            ("/nix/store", true),
+            ("/mnt/plain", false),
+            ("/mnt/smb", false),
+            ("/x", true),
+            ("/x", false),
+            ("/auto", false),
+            ("/auto", false)
         ],
         "a mount wasn't read by where it is and whether a server or a program serves it"
     );
@@ -396,6 +408,12 @@ a line that is none
         "/home/me",
         "/mnt/usb/in",
         "/nix/store/path",
+        "/mnt/plain/in",
+        "/mnt/smb",
+        "/x/in",
+        "/auto/in",
+        "/srv/../net/host",
+        "/net/../srv/in",
     ];
     assert_eq!(
         asked.map(|path| served(&mounts, Path::new(path), Named::Linux)),
@@ -406,11 +424,41 @@ a line that is none
             None,
             None,
             None,
+            None,
+            Some(Path::new("/mnt/plain")),
+            Some(Path::new("/mnt/smb")),
+            Some(Path::new("/x")),
+            Some(Path::new("/auto")),
+            Some(Path::new("/net")),
             None
         ],
         "a share, a folder mounted when first opened and a program's mount; then a \
          folder whose disk is mounted over what waited for it, the folder above a \
-         share, a disk read through a program, and a store laid over another"
+         share, a disk read through a program, and a store laid over another; then a \
+         program's mount of no kind of its own, a share of another kind, a share \
+         mounted over a disk and one over what waited for it, a path spelled out of \
+         one folder into a share, and one spelled into a share and out again"
+    );
+}
+
+// The kernel writes a place's name as it is but for its spaces, so one
+// that is no text is in its list as bytes: read as text, one such
+// mount left every mount unread, and every count on the machine
+// failed.
+#[test]
+fn a_mount_at_a_name_that_is_no_text_is_read_with_every_other() {
+    use std::os::unix::ffi::OsStrExt;
+    let listed = b"22 1 259:2 / / rw - ext4 /dev/nvme0n1p2 rw\n\
+                   30 22 0:26 / /mnt/\xff\\040x rw - nfs4 server:/export rw\n";
+    let mounts = mounts_of(listed);
+    let read: Vec<_> = mounts
+        .iter()
+        .map(|(on, own)| (on.as_os_str().as_bytes(), *own))
+        .collect();
+    assert_eq!(
+        read,
+        [(b"/".as_slice(), true), (b"/mnt/\xff x".as_slice(), false)],
+        "a list with a mount at a name that is no text wasn't read whole"
     );
 }
 
@@ -439,6 +487,11 @@ fn a_root_is_placed_by_one_look_that_follows_no_link() {
     assert_eq!(placed(&at.join("link")).unwrap(), None, "a link");
     let through = at.join("link/below");
     assert_eq!(placed(&through).unwrap(), None, "a path through one");
+    // The kernel stops at the link: followed and found out after, what
+    // lay beyond it was asked after, which on a share waits for its
+    // server, and a name not there beyond it failed the look.
+    let beyond = at.join("link/never made");
+    assert_eq!(placed(&beyond).unwrap(), None, "nothing beyond one");
     assert!(placed(&at.join("never made")).is_err(), "a path not there");
 }
 

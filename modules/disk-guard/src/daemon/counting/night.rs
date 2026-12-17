@@ -104,21 +104,34 @@ pub(super) struct Night {
     held: Vec<PathBuf>,
     waits: BTreeSet<PathBuf>,
     passes: usize,
-    /// The disks whose count a stop cut short, each until one of it
-    /// is kept: asked through after every other disk, on this night
-    /// and on the one that comes after it.
-    pub short: BTreeSet<u64>,
+    /// The disks whose count a stop cut short, in the order they were
+    /// cut, each until a count of it is kept: asked through after
+    /// every other disk, on this night and on those that come after.
+    pub short: Vec<u64>,
 }
 
 impl Night {
     /// A night whose first pass begins at `now`, after one that left
     /// the counts of the disks `short` cut short.
-    pub fn beginning(now: f64, short: BTreeSet<u64>) -> Night {
+    pub fn beginning(now: f64, short: Vec<u64>) -> Night {
         Night {
             began: now,
             short,
             ..Night::default()
         }
+    }
+
+    /// Notes that a stop cut the count of `disk` short: it is the
+    /// last cut, whenever it was cut before.
+    pub fn cut_short(&mut self, disk: u64) {
+        self.kept(disk, disk);
+        self.short.push(disk);
+    }
+
+    /// Notes a count kept of the disk a look `named`, which the count
+    /// itself numbered `kept`: cut short no longer, by either number.
+    pub fn kept(&mut self, named: u64, kept: u64) {
+        self.short.retain(|cut| *cut != named && *cut != kept);
     }
 
     /// Whether it is none to go on from at `now`: begun most of a day
@@ -185,5 +198,31 @@ impl Night {
                 self.passes
             )
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Night;
+
+    // A disk cut short again is the last cut, whenever it was cut
+    // before, and one a count of was kept is cut short no longer, by
+    // the number a look gave it or by the count's own: left where it
+    // was first cut, the disk no night can finish stayed ahead of one
+    // stopped once.
+    #[test]
+    fn a_disk_cut_short_again_is_the_last_cut_until_a_count_of_it_is_kept() {
+        let mut night = Night::beginning(0.0, vec![1, 2]);
+        night.cut_short(1);
+        let cut = night.short.clone();
+        night.kept(2, 9);
+        night.cut_short(3);
+        night.kept(8, 1);
+        assert_eq!(
+            (cut, night.short),
+            (vec![2, 1], vec![3]),
+            "a disk cut short again kept its place, or one a count of was kept by \
+             either number is cut short still"
+        );
     }
 }

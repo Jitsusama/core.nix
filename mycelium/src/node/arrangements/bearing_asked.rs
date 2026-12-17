@@ -103,9 +103,10 @@ impl<S: Store> Shared<S> {
     /// kept standing, where `from` is not the machine this node's
     /// record says made it, so a node no machine made takes none;
     /// where that record was kept on an end's own first word, which
-    /// a machine beside this one may have said; where what was told reads as no bearing; where its sum is not
-    /// its text's own; where it says it was laid too far past this
-    /// node's clock; and where the node's file can't take it.
+    /// a machine beside this one may have said, until its mark is
+    /// taken away; where what was told reads as no bearing; where its
+    /// sum is not its text's own; where it says it was laid too far
+    /// past this node's clock; and where the node's file can't take it.
     pub(super) fn bearing_heard(&self, from: &str, told: &Value) -> Reply {
         let keeps_none =
             |why: &str| format!("{} keeps no bearing {from:?} told: {why}", self.machine);
@@ -118,9 +119,9 @@ impl<S: Store> Shared<S> {
         let laid = |shares: &Places| matches!(shares.maker_said_first(), Ok(false));
         if !self.shares.as_deref().is_some_and(laid) {
             return Err(keeps_none(
-                "its record of the machine that made it was kept on an end's own first word, \
-                 which a machine beside it may have said; it is kept once a hand that knows \
-                 the maker takes that mark away",
+                "its record of its maker was kept on an end's own first word, which a machine \
+                 beside may have said; it is kept once the mark `said-made-by` is taken from \
+                 its state, the node stopped",
             ));
         }
         let one: Bearing = serde_json::from_value(told.clone()).map_err(|error| {

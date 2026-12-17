@@ -429,7 +429,17 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
         "mkdir -p /run/walked/inner && head -c 1M /dev/urandom > /run/walked/inner/file"
         " && ln -f /run/walked/inner/file /run/walked/name"
         " && head -c 1M /dev/urandom > /run/walked/inner/lone"
-        " && touch /run/walked/mounted && mkdir -p /run/walked/again"
+        " && touch /run/walked/mounted && mkdir -p /run/walked/again /run/walked/waits"
+    )
+    # A folder that mounts when first opened, as a share named in fstab to mount on demand
+    # is: the walk asks after it by name, and must leave it unmounted.
+    waits = "run-walked-waits"
+    units = "/run/systemd/system"
+    laid_out.succeed(
+        "printf '[Mount]\\nWhat=tmpfs\\nWhere=/run/walked/waits\\nType=tmpfs\\n'"
+        f" > {units}/{waits}.mount"
+        f" && printf '[Automount]\\nWhere=/run/walked/waits\\n' > {units}/{waits}.automount"
+        f" && systemctl daemon-reload && systemctl start {waits}.automount"
     )
     try:
         laid_out.succeed(
@@ -440,9 +450,18 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
             " && mount --bind /run/walked/inner /run/walked/again"
         )
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /run/walked"))
+        # The walk mounted nothing there, and the folder was one that mounts when opened:
+        # listing it does.
+        laid_out.fail(f"systemctl is-active {waits}.mount")
+        laid_out.succeed(f"ls /run/walked/waits && systemctl is-active {waits}.mount")
     finally:
         # For whichever test runs next: a file of /home's held here would fail its balance.
         laid_out.execute("umount /run/walked/mounted /run/walked/again")
+        laid_out.execute(
+            f"systemctl stop {waits}.automount {waits}.mount"
+            f"; rm -f {units}/{waits}.mount {units}/{waits}.automount"
+            "; systemctl daemon-reload"
+        )
     walked = held(said, "on another kind of disk")
     # Each file once, the one of two names under its first and the folder mounted twice where
     # it is first met, and nothing of /home's: its classes or its file.
@@ -454,6 +473,10 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     # lies on /home, and is no root of this one.
     status, why = laid_out.execute(f"{GUARD} account --count /dev/shm 2>&1")
     assert (status, "no class declares a root" in why) == (FAILED, True), why
+    # Nor is a path on a share opened: the folder the test's host shares with this machine
+    # is served to it, as the kernel's own list of mounts says.
+    status, why = laid_out.execute(f"{GUARD} account --count /tmp/shared 2>&1")
+    assert (status, "which is served from elsewhere" in why) == (FAILED, True), why
     # Nor is a Btrfs disk walked where its trees can't be reached, as with no sysfs to read.
     masked = "mount -t tmpfs none /sys/fs"
     hidden = f"unshare -m sh -c '{masked} && {GUARD} account --count /home' 2>&1"

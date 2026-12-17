@@ -16,8 +16,11 @@
 //! that spent a round of asks and was still short has cost what runs
 //! in the background its cache, so the next round comes much later.
 //! Neither is counted against the call, since memory comes free by
-//! itself, so a call's first such wait is said in a notice that opens
-//! its transcript, withdrawn once the summary is made or given up on.
+//! itself. A making begins only with a least memory free (ask.rs), and
+//! about every other look finds less, so a first such wait is ordinary
+//! and over in minutes: only a call whose rests for memory have come
+//! to half an hour is said in a notice that opens its transcript,
+//! withdrawn once the summary is made or given up on.
 //!
 //! Where there's a program for a smaller model, a call the larger one
 //! has no memory for is given to it at once, so its summary comes the
@@ -110,6 +113,15 @@ const TAKE_UP: Duration = Duration::from_secs(30);
 /// How many times a summary that failed is tried before it's given up
 /// on, and Joel told.
 const TRIES: u32 = 3;
+
+/// How long a call's summary has rested for memory before Joel is
+/// told it waits. Of nine readings of the memory free as a making began
+/// on the XPS 14 (16 and 17 December 2026) four held the least a
+/// making begins with, so about every other call's summary waits a
+/// look or two; told at once, the notice would say "can take hours"
+/// of a wait that's over in minutes. Half an hour is a round of asks'
+/// rest, past which the summary no longer comes the same hour.
+const TOLD_AFTER: Duration = AFTER_ASKING;
 
 /// What the summarizer thread is given and shares.
 pub struct Summarizer {
@@ -413,21 +425,39 @@ fn turn(
     }
 }
 
-/// The notice that a call's summary waits for memory, raised at its
-/// first such wait and withdrawn once the call is summed up or given up
-/// on, so it never stays saying so.
+/// The notice that a call's summary waits for memory, raised once its
+/// rests for memory come to `TOLD_AFTER` and withdrawn once the call
+/// is summed up or given up on, so it never stays saying so; and how
+/// long the call has rested for memory, as this run of the daemon
+/// counts it. The rests are counted and not the time since the first,
+/// so a call held meanwhile by another call or the charger isn't told
+/// at the first look after it.
 #[derive(Default)]
-struct Waiting(Option<notices::Shown>);
+struct Waiting {
+    rested: Duration,
+    shown: Option<notices::Shown>,
+}
 
 impl Waiting {
+    /// Whether Joel is told now that `call` waits for memory, as a
+    /// `rest` for it begins at `at`: where the rests before this one
+    /// come to `TOLD_AFTER`, and `owed` holds that he wasn't told of
+    /// it before, in this run or an earlier one. `owed` is asked last,
+    /// since asking it keeps that he's told.
+    fn tells(&mut self, rest: Duration, owed: &mut Owed, call: &str, at: u64) -> bool {
+        let long = self.rested >= TOLD_AFTER;
+        self.rested += rest;
+        long && owed.waits(call, at)
+    }
+
     /// Says the wait, unless it's said already.
     fn say(&mut self, record: &Record) {
-        if self.0.is_some() {
+        if self.shown.is_some() {
             return;
         }
         let transcript = record.transcript.clone();
         let notice = notices::waits_for_memory(&record.title);
-        self.0 = Some(notices::show(&notice, move |chosen| {
+        self.shown = Some(notices::show(&notice, move |chosen| {
             if let ("transcript" | "default", Some(file)) = (chosen, &transcript) {
                 notices::open(file);
             }
@@ -437,7 +467,7 @@ impl Waiting {
 
 impl Drop for Waiting {
     fn drop(&mut self) {
-        if let Some(shown) = &self.0 {
+        if let Some(shown) = &self.shown {
             shown.withdraw();
         }
     }
@@ -660,7 +690,10 @@ fn sum_up(
                         },
                         rest.after.said()
                     );
-                    if calls.rests.for_memory() && calls.owed.waits(call, now()) {
+                    let whole = Duration::from_mins(rest.minutes());
+                    if calls.rests.for_memory()
+                        && waiting.tells(whole, &mut calls.owed, call, now())
+                    {
                         waiting.say(&record);
                     }
                     not_before = rest.until;
@@ -1624,6 +1657,35 @@ mod tests {
             ],
             [charger, None, call, None, None],
             "a wait is said at each look, or one that begins or changes isn't said"
+        );
+    }
+
+    #[test]
+    fn a_wait_for_memory_is_told_once_its_rests_come_to_half_an_hour_and_once_only() {
+        let told = |rests: &[Duration], owed: &mut Owed| {
+            let mut waiting = Waiting::default();
+            let each = rests
+                .iter()
+                .map(|rest| waiting.tells(*rest, owed, "call:e1", 0));
+            each.collect::<Vec<_>>()
+        };
+        let mut owed = Owed::read(None, 0);
+        assert_eq!(
+            told(&[Short::Unasked.waits(); 8], &mut owed),
+            [false, false, false, false, false, false, true, false],
+            "a wait for memory is told at its first look, which with a least memory free \
+             to begin with is about every other call's and over in minutes; or one whose \
+             looks have come to half an hour isn't told, or is told again"
+        );
+        assert_eq!(
+            told(&[Short::Spent.waits(); 2], &mut Owed::read(None, 0)),
+            [false, true],
+            "a call short after a round of asks and short again at the next isn't told"
+        );
+        assert_eq!(
+            told(&[Short::Spent.waits(); 3], &mut owed),
+            [false, false, false],
+            "a call Joel was told waits is told again by the daemon's next run"
         );
     }
 

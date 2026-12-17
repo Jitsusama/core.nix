@@ -8,11 +8,12 @@ reads their helpers (`sensing_node`, `runs_pi`, `presence`, `settled`):
   other cell is judged.
 - `looked_anew.rs`: what has the node's look read a session anew
   though it keeps what it found before: a session at work, one that
-  says no state, one that comes to work, and one whose process is
-  gone.
+  says no state or one no pi writes, one that comes to work, and one
+  whose process is gone.
 - `looked_once.rs`: what the node's look keeps of a session between
-  looks. A session at rest that says nothing new is answered as it
-  was looked at, in the look's answer still, and a process proved to
+  looks. A session at rest, which a presence says as listening,
+  waiting or paused, that says nothing new is answered as it was
+  looked at, in the look's answer still, and a process proved to
   hold its session's log is not asked what it holds again.
 - `parked.rs`: the node's parked cells. What a cell its pi host parked
   keeps of its senses and at which fence, and when what it senses wakes

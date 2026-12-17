@@ -72,8 +72,9 @@ pub enum Kind {
     /// its hold.
     RunFence,
     /// A session started on a machine beside this one from such a
-    /// hold, as [`Self::RunFence`] says: its lane would be strict, and
-    /// a strict start that names no folder begins nowhere. A session
+    /// hold, as [`Self::RunFence`] says, or by a sprout that asks for
+    /// the strict fence itself: its lane would be strict, and a
+    /// strict start that names no folder begins nowhere. A session
     /// on a machine made for the person is asked no such word.
     SproutFence,
     /// A session started in a folder that isn't within its asker's

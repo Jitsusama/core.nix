@@ -3044,12 +3044,17 @@ the folder when dropping it, or start the node with it once more.
 
 Whether its own machine is over it judges only from what the kernel
 says, read afresh each look and kept in memory: the `some` `avg10`
-processor, memory and I/O pressure in `/proc/pressure`, and the memory
-free in `/proc/meminfo`. Over is the queue's lines judged by the node:
-processor pressure of 70 or more, or memory pressure of 10 or more on
-a machine with under a fifth of its memory free. The kernel's pressure
-is machine-wide and counts a lane stalled at its own memory cap, so
-with more free it is that lane's, not the machine's.
+processor, memory and I/O pressure in `/proc/pressure`, the memory
+free in `/proc/meminfo`, the last minute's load in `/proc/loadavg`
+and the cores in `/proc/stat`. Over is the queue's lines judged by
+the node: processor pressure of 70 or more on a machine whose load
+is at half its cores or more, or memory pressure of 10 or more on a
+machine with under a fifth of its memory free. The kernel's pressure
+is machine-wide and counts a lane stalled at its own memory cap and
+a run held to its share of the cores, so with memory free or cores
+idle it is that lane's or that run's, not the machine's. A kernel
+that says no load or no cores is judged on its processors by its
+pressure alone.
 The queue's record, the store's facts and every presence are files or
 words a session can write, so none of them moves that verdict. A
 machine whose kernel says none of this, as a Mac's, whose files can't
