@@ -114,7 +114,7 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 			`by its done file, and where it lands later 'pi-carry lays' lays it".`,
 		);
 		expect(heard[0]).toContain(
-			`Where the archive lands later, \`pi-carry lays --session ${SESSION}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
+			`Where the archive lands later, \`pi-carry lays --session ${SESSION}\` lays it, which a pi of this harness asks as a turn of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
 		);
 	});
 

@@ -41,6 +41,31 @@ describe("an ended hypha's temporary folder that lies apart from its scratch", (
 		expect(disk.existsSync(join(at.scratch, "notes")), "so does it").toBe(true);
 	});
 
+	it.skipIf(process.getuid?.() === 0)(
+		"goes whole though a killed test left a folder in it closed to its own account",
+		async () => {
+			const at = machineThatListed();
+			endedScratch(at);
+			const { temps, temp } = tempApart(at);
+			const closed = join(temp, "lab");
+			disk.chmodSync(closed, 0o000);
+
+			const { lines, why } = await shed(at, { temps }).finally(() => {
+				// Left closed where it stayed, no tidy could take it.
+				if (disk.existsSync(closed)) disk.chmodSync(closed, 0o700);
+			});
+
+			expect(why).toBeUndefined();
+			expect(lines[0]).toEqual({
+				kind: "temp",
+				path: temp,
+				did: "let go",
+				bytes: 4,
+			});
+			expect(disk.readdirSync(temps), "nothing of it is left").toEqual([]);
+		},
+	);
+
 	it("goes whole with the scratch at an ask after, each written down as going first", async () => {
 		const at = machineThatListed();
 		endedScratch(at);

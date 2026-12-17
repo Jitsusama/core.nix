@@ -18,13 +18,20 @@
 //! in each of theirs. Given the launcher's words, each to-do's record is
 //! worded for For You beside its item too (worded.rs).
 //!
+//! His word holds to what a to-do asks of him, as the shell holds it
+//! (WaitingWord.js): its title, its steps, the time it is for, its
+//! deadline and how it is known done, and to nothing else it says. So
+//! his put-off stands through a why reworded, and `joel` says what of
+//! the ask `changed` once it stands no longer; and his done on one of
+//! the folder's stands until its owner raises it `anew` after it.
+//!
 //! Left out: whether a to-do's quest has ended, which only the harness's
 //! index of quests says and the mycelium node serves; For You drops one
 //! whose quest has ended, so a record of it still counts here until its
 //! owner takes it out of its file, as a quest's ending does.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
@@ -38,8 +45,8 @@ use crate::verdicts::{State, Verdict, iso};
 use crate::worded::worded;
 use crate::words::Words;
 
-/// What an item says, so one Joel put off comes back once its owner says
-/// something new of it: the fields Waiting.js's `said` names, in its
+/// What an item says, whole, as it is kept beside Joel's put-off on it:
+/// the fields Waiting.js's `said` names, in its
 /// order, written as `JSON.stringify` writes them. Its numbers are
 /// written as JavaScript writes them (`as_javascript`); an object among
 /// them would have its keys sorted, where `JSON.stringify` keeps them as
@@ -48,13 +55,21 @@ pub(crate) const SAID: [&str; 10] = [
     "title", "why", "detail", "when", "ready", "minutes", "window", "steps", "at", "deadline",
 ];
 
+/// Where in what an item says (`SAID`) each thing it asks of Joel
+/// stands, by its name, as WaitingWord.js's `ASKS` has them: a field
+/// added there goes here.
+const ASKS: [(&str, usize); 4] = [("title", 0), ("steps", 7), ("at", 8), ("deadline", 9)];
+
 /// Joel's word on each to-do, as the shell keeps it in settled.json:
 /// `done`, by identity, when he said it; `notNow`, by identity, what the
-/// item said when he put it off, and when.
+/// item said when he put it off, how it was known done where it said,
+/// and when. `elsewhere` is the keys sessions on other machines say,
+/// where his word is the daemon's own (`beside`).
 #[derive(Debug, Default)]
 pub struct Settled {
     done: Map<String, Value>,
     not_now: Map<String, Value>,
+    elsewhere: BTreeSet<String>,
 }
 
 impl Settled {
@@ -86,6 +101,7 @@ impl Settled {
         Settled {
             done: told(&self.done, &far.done),
             not_now: told(&self.not_now, &far.not_now),
+            elsewhere: afar.keys().cloned().collect(),
         }
     }
 }
@@ -99,6 +115,7 @@ pub fn settled(text: &str) -> Option<Settled> {
         Settled {
             done: field("done").unwrap_or_default(),
             not_now: field("notNow").unwrap_or_default(),
+            elsewhere: BTreeSet::new(),
         }
     })
 }
@@ -185,6 +202,49 @@ pub fn said(item: &Value) -> String {
         .map(|name| item.get(*name).map_or(Value::Null, as_javascript))
         .collect();
     Value::Array(fields).to_string()
+}
+
+/// How `item` is known done, in the one word WaitingWord.js's `doneWord`
+/// gives: person, check, or signal: and the signal's name; none where
+/// it doesn't say. Never a check's command, nor whose check it is.
+pub fn done_word(item: &Value) -> Option<String> {
+    let done = item.get("doneWhen")?;
+    let by = done.get("by").and_then(Value::as_str);
+    if by == Some("person") {
+        return Some("person".to_owned());
+    }
+    if done.get("check").is_some_and(Value::is_string) || by == Some("session") {
+        return Some("check".to_owned());
+    }
+    let signal = done.get("signal").and_then(Value::as_str);
+    signal.map(|signal| format!("signal:{signal}"))
+}
+
+/// Which of what `item` asks reads otherwise than when his put-off
+/// `put` was given on it, by name, in `ASKS`' order and then `done`, as
+/// WaitingWord.js's `asksOtherwise` gives them: none while it asks the
+/// same; nothing where what was kept can't be read. A put-off that
+/// names no way its to-do was known done, as one kept before his word
+/// held to the ask, or a to-do that names none, counts as unchanged.
+fn asks_otherwise(put: &Value, item: &Value) -> Option<Vec<&'static str>> {
+    let was = put.get("said").and_then(Value::as_str)?;
+    let was = serde_json::from_str::<Vec<Value>>(was).ok()?;
+    let written = |field: Option<&Value>| field.map_or(Value::Null, as_javascript).to_string();
+    let moved =
+        |(name, place): &(&str, usize)| written(was.get(*place)) != written(item.get(*name));
+    let mut changed: Vec<&str> = ASKS
+        .iter()
+        .filter(|ask| moved(ask))
+        .map(|ask| ask.0)
+        .collect();
+    let known = put.get("done").and_then(Value::as_str);
+    if known
+        .zip(done_word(item))
+        .is_some_and(|(was, now)| was != now)
+    {
+        changed.push("done");
+    }
+    Some(changed)
 }
 
 /// The most of a look's file that is read. Joel's largest of 1091 was
@@ -346,21 +406,60 @@ fn ready(item: &Value, verdict: Option<&Verdict>) -> bool {
     }
 }
 
-/// Joel's word on one to-do, and whether he put it off while it said
-/// what it says now.
-fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, bool) {
-    if let Some(at) = settled.done.get(&todo.key) {
-        return (Some(json!({"said": "done", "at": at})), false);
+/// When an item was raised, in milliseconds, as the shell reads it;
+/// none for one that doesn't say.
+fn raised_at(item: &Value) -> Option<i64> {
+    let raised = item.get("raisedAt").and_then(Value::as_str)?;
+    let raised = raised.parse::<jiff::Timestamp>().ok()?;
+    Some(raised.as_millisecond())
+}
+
+/// Joel's word on one to-do, and how it stands (WaitingWord.js's
+/// `wordOn`).
+enum Word {
+    /// He said it done, and it hasn't been raised since.
+    Done,
+    /// He put it off, and it asks the same.
+    PutOff,
+    /// None of his holds: none given, or one it waits again under.
+    Open,
+}
+
+/// Joel's word on one to-do as it is told, and how it stands. His done
+/// holds whatever the to-do says after, until its owner settles it and
+/// raises it anew, which is an ask he has never seen: told so (`anew`)
+/// only of the folder's, since one said elsewhere says when it was
+/// raised by another machine's clock, and is brought back by the saying
+/// his done was given on (acts.rs). His put-off holds while the to-do
+/// asks the same (`current`), and says what of its ask reads otherwise
+/// (`changed`) once it doesn't. The later of the two is his word.
+fn joel(todo: &ToDo, settled: &Settled) -> (Option<Value>, Word) {
+    let done = settled.done.get(&todo.key);
+    let since = done.and_then(Value::as_i64);
+    let anew = !settled.elsewhere.contains(&todo.key)
+        && since
+            .zip(raised_at(&todo.item))
+            .is_some_and(|(done, raised)| raised > done);
+    if let Some(at) = done.filter(|_| !anew) {
+        return (Some(json!({"said": "done", "at": at})), Word::Done);
     }
-    let Some(put) = settled.not_now.get(&todo.key) else {
-        return (None, false);
+    let put = settled.not_now.get(&todo.key).filter(|put| {
+        let given = put.get("at").and_then(Value::as_i64);
+        !(anew && given.zip(since).is_some_and(|(put, done)| done > put))
+    });
+    let Some(put) = put else {
+        let word = done.map(|at| json!({"said": "done", "at": at, "anew": true}));
+        return (word, Word::Open);
     };
-    let current = put.get("said").and_then(Value::as_str) == Some(said(&todo.item).as_str());
     let at = put.get("at").cloned().unwrap_or(Value::Null);
-    (
-        Some(json!({"said": "not now", "at": at, "current": current})),
-        current,
-    )
+    let changed = asks_otherwise(put, &todo.item);
+    if changed.as_ref().is_some_and(Vec::is_empty) {
+        let word = json!({"said": "not now", "at": at, "current": true});
+        return (Some(word), Word::PutOff);
+    }
+    let changed = changed.unwrap_or_default();
+    let word = json!({"said": "not now", "at": at, "current": false, "changed": changed});
+    (Some(word), Word::Open)
 }
 
 /// Every record: each to-do, each look, and the count of what waits.
@@ -385,13 +484,12 @@ pub fn records(
     for index in places(&titled) {
         let todo = titled[index];
         let verdict = found.get(&todo.key);
-        let (word, put_off) = joel(todo, settled);
-        let done = verdict.is_some_and(|v| v.state == State::Done)
-            || word.as_ref().is_some_and(|w| w["said"] == "done");
+        let (word, stands) = joel(todo, settled);
+        let done = verdict.is_some_and(|v| v.state == State::Done) || matches!(stands, Word::Done);
         let ready = ready(&todo.item, verdict);
         let state = if done {
             "done"
-        } else if ready && !put_off {
+        } else if ready && !matches!(stands, Word::PutOff) {
             "now"
         } else {
             "later"
@@ -432,342 +530,4 @@ pub fn records(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::todo::in_file;
-
-    fn found(key: &str, state: State) -> BTreeMap<String, Verdict> {
-        [(
-            key.to_owned(),
-            Verdict {
-                state,
-                at: 1_794_200_400,
-                how: json!({"done": {"check": "true"}}),
-            },
-        )]
-        .into()
-    }
-
-    fn summary(records: &[Value]) -> &Value {
-        records
-            .iter()
-            .find(|r| r["key"] == SUMMARY)
-            .expect("the count is always held")
-    }
-
-    #[test]
-    fn what_an_item_says_is_written_as_the_shell_writes_it() {
-        let item = json!({"title": "Sign in", "why": "Only you can", "minutes": 2,
-            "ready": true, "steps": ["Open it", "Type"], "owner": {"address": "ABC123"}});
-        assert_eq!(
-            said(&item),
-            r#"["Sign in","Only you can",null,null,true,2,null,["Open it","Type"],null,null]"#,
-            "the fields Waiting.js's said names, in its order, nulls for the rest"
-        );
-    }
-
-    #[test]
-    fn a_to_do_is_now_later_or_done_as_for_you_lists_it() {
-        let todos = in_file(
-            r#"{"quest":"Q","items":[
-            {"id":"a","title":"Ready","ready":true},
-            {"id":"b","title":"Not yet","ready":false,"readyWhen":{"signal":"boot"}},
-            {"id":"c","title":"Found ready","ready":false},
-            {"id":"d","title":"Found done","ready":true},
-            {"id":"e","title":"Older file","when":" Now "}]}"#,
-        );
-        let mut verdicts = found("Q:c", State::Ready);
-        verdicts.extend(found("Q:d", State::Done));
-        let records = records(&todos, &verdicts, &[], &Settled::default(), None);
-        let states: Vec<&str> = records[..5]
-            .iter()
-            .map(|r| r["state"].as_str().unwrap_or_default())
-            .collect();
-        assert_eq!(
-            states,
-            ["now", "later", "now", "done", "now"],
-            "each to-do in the list For You puts it in"
-        );
-        assert_eq!(records[0]["key"], "to-do:Q:a", "a to-do's key");
-        assert_eq!(records[0]["item"]["title"], "Ready", "the item whole");
-        assert_eq!(records[3]["ready"], false, "a done to-do isn't ready");
-        assert_eq!(
-            records[2]["verdict"],
-            json!({"state": "ready", "at": "2026-11-09T05:00:00Z",
-                "how": {"done": {"check": "true"}}}),
-            "what the daemon found, as verdicts.json says it"
-        );
-        assert_eq!(
-            summary(&records)["to_dos"],
-            json!({"now": 3, "later": 1, "done": 1}),
-            "the to-dos counted by state"
-        );
-    }
-
-    #[test]
-    fn joels_word_puts_one_off_until_it_says_something_new() {
-        let todos = in_file(
-            r#"{"quest":"Q","items":[
-            {"id":"a","title":"Put off","ready":true},
-            {"id":"b","title":"Said again","ready":true},
-            {"id":"c","title":"Done by Joel","ready":true}]}"#,
-        );
-        let before = said(&json!({"title": "Said before", "ready": true}));
-        let now = said(&todos[0].item);
-        let settled = settled(
-            &json!({"done": {"Q:c": 1_794_000_000_000_u64},
-                "notNow": {"Q:a": {"said": now, "at": 1_794_000_000_001_u64},
-                    "Q:b": {"said": before, "at": 1_794_000_000_002_u64}}})
-            .to_string(),
-        )
-        .expect("Joel's word reads");
-        let records = records(&todos, &BTreeMap::new(), &[], &settled, None);
-        let states: Vec<&str> = records[..3]
-            .iter()
-            .map(|r| r["state"].as_str().unwrap_or_default())
-            .collect();
-        assert_eq!(
-            states,
-            ["later", "now", "done"],
-            "put off while it says the same, back once it says more, done by his word"
-        );
-        assert_eq!(
-            records[0]["joel"],
-            json!({"said": "not now", "at": 1_794_000_000_001_u64, "current": true}),
-            "his word, and that it holds"
-        );
-        assert_eq!(
-            records[1]["joel"]["current"], false,
-            "a word on what it said before"
-        );
-        assert_eq!(
-            records[2]["joel"],
-            json!({"said": "done", "at": 1_794_000_000_000_u64}),
-            "done, and when"
-        );
-    }
-
-    #[test]
-    fn each_look_is_held_whole_and_counted_by_its_state() {
-        let looks = [
-            json!({"id": "a1", "kind": "pr", "title": "Fix", "state": "waiting"}),
-            json!({"id": "b2", "kind": "page", "title": "Site", "state": "opened"}),
-            json!({"id": "c3", "kind": "file", "title": "Notes", "state": "waiting"}),
-        ];
-        let records = records(&[], &BTreeMap::new(), &looks, &Settled::default(), None);
-        assert_eq!(
-            records[0],
-            json!({"key": "look:a1", "kind": "look", "look": looks[0]}),
-            "a look's file whole, under its own key"
-        );
-        assert_eq!(
-            summary(&records)["looks"],
-            json!({"waiting": 2, "opened": 1}),
-            "looks counted by state"
-        );
-    }
-
-    #[test]
-    fn each_list_is_in_the_order_joel_does_them_and_an_untitled_one_is_left_out() {
-        let todos = in_file(
-            r#"{"quest":"Q","items":[
-            {"id":"slow","title":"Slow","ready":true,"minutes":30},
-            {"id":"later","title":"Later","ready":true,"at":"2026-11-10T15:00:00Z"},
-            {"id":"soon","title":"Soon","ready":true,"at":"2026-11-10T09:00:00Z"},
-            {"id":"quick","title":"Quick","ready":true,"minutes":2},
-            {"id":"untitled","ready":true},
-            {"id":"waits","title":"Waits","ready":false,"minutes":1}]}"#,
-        );
-        let records = records(&todos, &BTreeMap::new(), &[], &Settled::default(), None);
-        let listed: Vec<(&str, &str, u64)> = records
-            .iter()
-            .filter(|r| r["kind"] == "to-do")
-            .map(|r| {
-                (
-                    r["item"]["id"].as_str().unwrap_or_default(),
-                    r["state"].as_str().unwrap_or_default(),
-                    r["order"].as_u64().unwrap_or(u64::MAX),
-                )
-            })
-            .collect();
-        assert_eq!(
-            listed,
-            [
-                ("soon", "now", 0),
-                ("later", "now", 1),
-                ("waits", "later", 0),
-                ("quick", "now", 2),
-                ("slow", "now", 3),
-            ],
-            "for a time first, soonest first, then the quickest, each list counted apart"
-        );
-    }
-
-    #[test]
-    fn a_number_is_said_as_javascript_says_it() {
-        assert_eq!(
-            said(&json!({"title": "T", "minutes": 5.0})),
-            said(&json!({"title": "T", "minutes": 5})),
-            "5.0 is written 5, as JSON.stringify writes it"
-        );
-        assert!(
-            said(&json!({"title": "T", "minutes": 2.5})).contains("2.5"),
-            "a fraction is kept"
-        );
-    }
-
-    #[test]
-    fn joels_word_unread_keeps_the_last_he_said() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let path = dir.path().join("settled.json");
-        let mut beside = Beside::default();
-        fs::write(&path, r#"{"done":{"Q:a":1},"notNow":{}}"#).expect("written");
-        beside.read(None, Some(&path));
-        assert_eq!(
-            beside.settled_standing,
-            json!({"state": "answering"}),
-            "his word read"
-        );
-        fs::write(&path, r#"{"done":"#).expect("written");
-        beside.read(None, Some(&path));
-        assert_eq!(
-            beside.settled_standing["state"], "failing",
-            "a word that can't be read fails"
-        );
-        assert!(
-            beside.settled.done.contains_key("Q:a"),
-            "and the last he said is kept"
-        );
-        fs::remove_file(&path).expect("removed");
-        beside.read(None, Some(&path));
-        assert_eq!(
-            (
-                beside.settled_standing["state"].clone(),
-                beside.settled.done.len()
-            ),
-            (json!("absent"), 0),
-            "his word gone is none"
-        );
-    }
-
-    #[test]
-    fn a_look_that_cant_be_read_is_named() {
-        let dir = tempfile::tempdir().expect("a folder");
-        fs::write(
-            dir.path().join("a1.json"),
-            r#"{"id":"a1","state":"waiting"}"#,
-        )
-        .expect("written");
-        fs::write(dir.path().join("b2.json"), r#"{"id":"#).expect("written");
-        fs::write(dir.path().join("c3.json"), r#"{"state":"waiting"}"#).expect("written");
-        let (looks, unread) = looks_in(dir.path());
-        assert_eq!(looks.len(), 1, "only a look with an id is held: {looks:?}");
-        assert_eq!(
-            left_out(&unread),
-            [
-                ("b2.json", "it isn't written as a look is"),
-                ("c3.json", "it holds no id")
-            ],
-            "each other is named, with why"
-        );
-    }
-
-    /// Those left out, each by its file's name and why, in name order.
-    fn left_out<'a>(unread: &'a [(String, &'static str)]) -> Vec<(&'a str, &'static str)> {
-        let mut named: Vec<(&str, &'static str)> = unread
-            .iter()
-            .map(|(path, why)| (path.rsplit('/').next().unwrap_or(""), *why))
-            .collect();
-        named.sort_unstable();
-        named
-    }
-
-    #[test]
-    fn a_look_is_read_only_from_the_file_named_for_its_id() {
-        let dir = tempfile::tempdir().expect("a folder");
-        let look = |id: &str, title: &str| json!({"id": id, "title": title}).to_string();
-        for (name, text) in [
-            ("a1.json", look("a1", "Its Own")),
-            ("a2.json", look("a1", "A Copy Under Another Name")),
-            ("A1.json", look("a1", "A Copy in Another Case")),
-            ("a1.json.json", look("a1", "A Copy Named Past It")),
-            (".h1.json", look(".h1", "A Hidden One")),
-            (
-                "want:SKIFF1:approve.json",
-                look("want:SKIFF1:approve", "One in the Shell's Own Names"),
-            ),
-        ] {
-            fs::write(dir.path().join(name), text).expect("written");
-        }
-        let (looks, unread) = looks_in(dir.path());
-        let titles: Vec<&Value> = looks.iter().map(|look| &look["title"]).collect();
-        assert_eq!(titles, ["Its Own"], "only its own file is its look");
-        let other = "it isn't the file named for the id it holds";
-        assert_eq!(
-            left_out(&unread),
-            [
-                (".h1.json", other),
-                ("A1.json", other),
-                ("a1.json.json", other),
-                ("a2.json", other),
-                ("want:SKIFF1:approve.json", other)
-            ],
-            "each other is named"
-        );
-        assert_eq!(
-            (own_file("", Some(".json")), own_file("a1", None)),
-            (false, false),
-            "nor is one with no id, or a name that isn't words"
-        );
-    }
-
-    #[test]
-    fn only_a_plain_file_of_a_looks_size_is_read() {
-        use std::os::unix::ffi::OsStrExt;
-
-        let dir = tempfile::tempdir().expect("a folder");
-        let folder = dir.path().join("looks");
-        fs::create_dir(&folder).expect("made");
-        // One as large as a look may be is read, padded to the byte.
-        let sized = |id: &str, length: u64| {
-            let bare = json!({"id": id, "pad": ""}).to_string().len();
-            let pad = usize::try_from(length).expect("a length") - bare;
-            json!({"id": id, "pad": "x".repeat(pad)}).to_string()
-        };
-        fs::write(folder.join("a1.json"), sized("a1", LARGEST_LOOK)).expect("written");
-        fs::write(folder.join("b1.json"), sized("b1", LARGEST_LOOK + 1)).expect("written");
-        // A link to a look kept elsewhere, and a pipe nobody writes.
-        let elsewhere = dir.path().join("c1.json");
-        fs::write(&elsewhere, r#"{"id":"c1"}"#).expect("written");
-        std::os::unix::fs::symlink(&elsewhere, folder.join("c1.json")).expect("linked");
-        let pipe =
-            std::ffi::CString::new(folder.join("d1.json").as_os_str().as_bytes()).expect("a path");
-        // SAFETY: pipe is a C string that outlives the call, which keeps
-        // nothing of it.
-        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
-        assert_eq!(made, 0, "a pipe is made");
-        let (looks, unread) = looks_in(&folder);
-        let ids: Vec<&Value> = looks.iter().map(|look| &look["id"]).collect();
-        assert_eq!(ids, ["a1"], "only the plain file within the size");
-        assert_eq!(
-            left_out(&unread),
-            [
-                ("b1.json", "it is larger than a look may be"),
-                ("c1.json", "it can't be opened as a plain file"),
-                ("d1.json", "it is no plain file")
-            ],
-            "each other is named, with why"
-        );
-    }
-
-    #[test]
-    fn nothing_waiting_still_counts_none() {
-        let records = records(&[], &BTreeMap::new(), &[], &Settled::default(), None);
-        assert_eq!(
-            records,
-            [json!({"key": SUMMARY, "kind": "waiting",
-                "to_dos": {"now": 0, "later": 0, "done": 0}, "looks": {"waiting": 0}})],
-            "the count, at none, is the only record"
-        );
-    }
-}
+mod tests;

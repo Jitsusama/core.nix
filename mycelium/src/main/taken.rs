@@ -52,8 +52,9 @@ pub(super) enum Taken {
     /// process is held in the realm it asks of.
     Read,
     /// Asked of the worker socket whatever stands where the node's
-    /// socket would: what a session begins through it, and the reads
-    /// of cells and of the networks drawn of them.
+    /// socket would: what a session begins through it, the update
+    /// it asks of the machine it runs on, and the reads of cells and
+    /// of the networks drawn of them.
     Begun,
     /// Of the holds: asked of the worker socket by the arms `run`
     /// reads a tree by, or refused there in words of its own.
@@ -103,6 +104,7 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Cells(_)
         | Action::Networks(_)
         | Action::Ran(_)
+        | Action::Update { .. }
         | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
@@ -153,7 +155,6 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Swarm { .. }
         | Action::HoldOff { .. }
         | Action::Offers(_)
-        | Action::Update { .. }
         | Action::Stays { .. }
         | Action::Stops { .. }
         | Action::Take { .. }
@@ -245,8 +246,9 @@ fn of_attach(asked: &Attaching) -> Taken {
 /// was told, where it asks one: a read of the realm or of what cells
 /// sense, a machine's cells or the networks drawn of them, a sprout
 /// below its own hold, a run on a machine beside its own, a session's
-/// carry of itself, its share of a quest to no machine by name, or a
-/// line said as its hold's session.
+/// carry of itself, its share of a quest to no machine by name, the
+/// update of the machine it runs on, or a line said as its hold's
+/// session.
 pub(super) fn asks_worker(action: &Action) -> bool {
     match of(action) {
         Taken::Read | Taken::Begun | Taken::Sent => true,

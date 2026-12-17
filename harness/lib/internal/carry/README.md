@@ -162,7 +162,8 @@ for the hypha's temporary folder, shed once its trees are settled,
 `settle-here.ts` for a settle by this machine's own records, of the
 whole carry or of the one tree its session names),
 an ended hypha's scratch taken away where its node couldn't empty it
-(`shed-ended.ts`),
+(`shed-ended.ts`, and `opened-own.ts` for a folder in it that its
+owner closed to itself),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)
