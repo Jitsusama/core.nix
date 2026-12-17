@@ -64,7 +64,7 @@ fn said<'a>(records: impl Iterator<Item = (&'a str, String)>) -> Vec<String> {
 /// whose passes speak for it.
 pub fn tell(commit: &str, passes: &[&str], tell: &dyn Fn(&str)) {
     let at = [commit].into_iter().chain(passes.iter().copied());
-    for left in said(at.map(|at| (at, super::record(at)))) {
+    for left in said(at.map(|at| (at, super::super::record(at)))) {
         tell(&left);
     }
 }

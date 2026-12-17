@@ -1,22 +1,22 @@
 //! The steps of a head's own that stand before its merge, which no run
 //! of changed-checks ends: its pull request no draft that says it
 //! isn't to merge (any other the ask marks ready as it says its yes,
-//! `draft.rs`), `needs` asked of
-//! the change, each VM test it named passed at the head, and, of a
-//! head that moves a folder with a gate of its writers' own, that gate
-//! passed at it (`writers.rs`, `harness.rs`), and each of its commits under the
-//! address main's own bear (`address.rs`). `ready`
-//! asks them before it says a head may merge, and says them beside a
-//! run it starts again (`stale.rs`). They were a function in `main.rs`
-//! among calls to git and GitHub, whose last line decides whether
-//! `ready` exits 0, and no case drove it: rewritten on 7 December from
-//! early returns to one conjunction, several one-line faults in it
-//! passed every case.
+//! `draft.rs`), `needs` asked of the change, each VM test it named
+//! passed at the head, and, of a head that moves a folder with a gate
+//! of its writers' own, that gate passed at it (`writers.rs`,
+//! `harness.rs`), and each of its commits under the address main's own
+//! bear (`address.rs`). `ready` asks them before it says a head may
+//! merge, and says them beside a run it starts again (`stale.rs`). They
+//! were a function in `main.rs` among calls to git and GitHub, whose
+//! last line decides whether `ready` exits 0, and no case drove it:
+//! rewritten on 7 December from early returns to one conjunction,
+//! several one-line faults in it passed every case.
 //!
 //! Where no `needs` line names what the head runs, `ready` asks `needs`
 //! itself before it refuses (`asks.rs`).
 
 mod asks;
+mod left;
 
 use super::draft::{self, Draft, Lift};
 use super::passes::Tests;
@@ -202,10 +202,10 @@ impl Own for At<'_> {
         super::passes::each_passed(self.commit, self.main, heard)
     }
 
-    /// What the head's runs left to the net is told (`left.rs`), then a pass that
-    /// stands, with whose word the gate's copy is; each gate is asked whatever the other said.
+    /// What the head's runs left to the net is told (`own/left.rs`), then a pass
+    /// that stands, with whose word the gate's copy is; each gate is asked whatever the other said.
     fn gated(&self) -> Result<(), String> {
-        super::left::tell(self.commit, self.passes, &|left| self.tell(left));
+        left::tell(self.commit, self.passes, &|left| self.tell(left));
         each_gate(
             gates(
                 std::path::Path::new("."),

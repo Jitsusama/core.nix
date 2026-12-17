@@ -39,7 +39,7 @@ const LIST: &str = "tools/merge-net/left-to-the-net.txt";
 
 /// What opens the line that says a check is left, after this program's
 /// name: `merge-net ready` finds the line by it
-/// (`tools/merge-net/src/ready/left.rs`).
+/// (`tools/merge-net/src/ready/own/left.rs`).
 const SAID: &str = "left to the net at main: ";
 
 /// A check left to the net, and the twin a run builds in its place.
