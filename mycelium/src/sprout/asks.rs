@@ -81,7 +81,6 @@ pub(super) fn start_as(
         left_out: LeftOut {
             id: id.to_owned(),
             reasons: left_out,
-            asked_by: None,
         },
         kept_here: false,
         cut: None,
