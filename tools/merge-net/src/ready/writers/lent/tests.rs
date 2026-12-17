@@ -351,9 +351,9 @@ fn a_head_that_has_a_note_as_main_does_is_lent_the_step_of_the_change_that_held_
                 "ready: yes; lent to it, a head made again, from git's merge of an earlier \
                  one with its base on main: the changed-checks run at {lender}, whose \
                  change is this head's once the notes src/README.md are left out of both, \
-                 each of which this head has as its base on main has it, only in the pages \
-                 src/README.md apart; it merges as it stands, and made again with any other \
-                 file apart it lays its gate and its second step again"
+                 each of which this head holds as its base on main does; the two are apart \
+                 only in src/README.md; it merges as it stands, and made again with any \
+                 other file apart it lays its gate and its second step again"
             ),
             format!(", lent by {lender}: step two; apart in src/README.md")
         ),

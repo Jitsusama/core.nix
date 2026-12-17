@@ -160,12 +160,26 @@ impl Lent {
             }
             None => format!(
                 "the changed-checks run at {}, whose change is this head's once the notes \
-                 {} are left out of both, each of which this head has as its base on main \
-                 has it",
+                 {} are left out of both, each of which this head holds as its base on \
+                 main does",
                 short(&self.lender),
                 super::super::plainly(&named(&self.notes))
             ),
         }
+    }
+
+    /// What the line of a yes says of it: what was lent, and how
+    /// far apart the two are. A note left out is called no page.
+    fn said(&self) -> String {
+        if self.notes.is_empty() {
+            return format!("{}, {} apart", self.what(), self.apart());
+        }
+        let apart = if self.pages.is_empty() {
+            "in nothing".to_owned()
+        } else {
+            format!("only in {}", super::super::plainly(&named(&self.pages)))
+        };
+        format!("{}; the two are apart {apart}", self.what())
     }
 
     /// The checks built for it at what the head lands as.
@@ -535,10 +549,7 @@ pub fn with(passes: &[&str], also: &[String]) -> Vec<String> {
 /// each itself.
 pub fn beside(said: &str) -> String {
     LENT.with_borrow(|kept| {
-        let lent: Vec<String> = kept
-            .iter()
-            .map(|lent| format!("{}, {} apart", lent.what(), lent.apart()))
-            .collect();
+        let lent: Vec<String> = kept.iter().map(Lent::said).collect();
         if lent.is_empty() {
             said.to_owned()
         } else {
