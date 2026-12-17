@@ -67,6 +67,18 @@ describe("which steers ask the node's word", () => {
 	])("%s asks nothing", (_, body) => {
 		expect(asking(body)).toBe("asks nothing");
 	});
+
+	// Its window is not pi's, and only its person takes it back to pi's.
+	it("his move to plain pi asks, of a session with no screen of pi's", () => {
+		const noScreen = true;
+		const asks = (body: object) => asksVouch(read(body), noScreen);
+
+		expect(asks({ act: "move", to: "pi", from: "joel" })).toBe(true);
+		expect(asks({ act: "move", to: "pi" }), "naming nobody").toBe(true);
+		expect(asks({ act: "move", to: "background", from: "joel" })).toBe(false);
+		expect(asks({ act: "move", to: "pi", from: "AB12CD" })).toBe(false);
+		expect(asks({ act: "stop", from: "joel" })).toBe(false);
+	});
 });
 
 describe("a steer as the node's answer leaves it", () => {
@@ -249,6 +261,36 @@ describe("taking an inbox on the node's word", () => {
 		expect(close?.act).toBeUndefined();
 		expect(close?.from).toBe(FROM_UNVOUCHED);
 		expect(readdirSync(inbox)).toEqual([]);
+	});
+
+	it("takes no move to plain pi the node didn't lay, where its taker says the session has no screen of pi's", async () => {
+		const inbox = inboxOf(root, "AB12CD");
+		await takenSteers(inbox, "1");
+		put(inbox, "1-a.json", { act: "move", to: "pi", from: "joel" });
+		put(inbox, "2-b.json", { act: "move", to: "pi", from: "joel" });
+		const asked: string[] = [];
+		const taken = await takenSteers(
+			inbox,
+			"1",
+			undefined,
+			undefined,
+			undefined,
+			async (one) => {
+				asked.push(one.name);
+				return one.name === "1-a.json" ? VOUCHED : { kind: "nothing" };
+			},
+			(steer) => asksVouch(steer, true),
+		);
+
+		expect(asked).toEqual(["1-a.json", "2-b.json"]);
+		const [his, unlaid] = taken.steers;
+		expect(his).toMatchObject({ act: "move", to: "pi", from: "joel" });
+		expect(his?.asked?.surface).toBe("launcher");
+		expect(unlaid?.act, "its act is not taken").toBeUndefined();
+		expect(unlaid?.from).toBe(FROM_UNVOUCHED);
+		expect(unlaid?.text).toBe(
+			"A steer asking to move this session lay in its steer inbox under the person's name. It was not taken.",
+		);
 	});
 
 	it("reads an asker that fails as no node answering, by the steer's name", async () => {

@@ -15,27 +15,42 @@
  * session; and the tender killed outright, which asks nothing, has the
  * host close the session by itself.
  *
+ * And the way back to pi's screen: told by its person to move to plain
+ * pi, the session leaves its host, and its tender becomes the pi that
+ * draws it, on the same log and in the same process, so the hold never
+ * sees an exit.
+ *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
  */
 
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { expect, onTestFinished } from "vitest";
 import type { SessionIdentity } from "../../../host/service/protocol.ts";
 import { TENDED_NOW } from "../../../host/service/tended.ts";
 import { SCREEN_VARIABLE } from "../../../lib/internal/session/screen-variable.ts";
+import { sessionAddress } from "../../../lib/mesh/address.ts";
+import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { folders } from "./support/folders.ts";
 import { type HostProcess, startPiHost } from "./support/host-process.ts";
 import {
 	answeredLast,
 	onHostPi,
+	presencesIn,
 	ROUND_TRIP_MS,
 	textOf,
 	untilAnswered,
 } from "./support/hosted-case.ts";
 import { itOnlyOn } from "./support/only-on.mts";
-import { seal } from "./support/seal.ts";
+import { type Seal, seal } from "./support/seal.ts";
 import { type EndedTerminalPi, runTerminalPi } from "./support/terminal-pi.ts";
 
 /** How long the pi may take to load the harness and hand itself on. */
@@ -50,6 +65,7 @@ const said = () => wrote();
 
 /** A session started with no screen, its terminal's process still running. */
 interface Started {
+	readonly sealed: Seal;
 	readonly host: HostProcess;
 	readonly listed: SessionIdentity;
 	/** How the terminal's process ended, once it has. */
@@ -119,7 +135,7 @@ async function started(pi: string): Promise<Started> {
 		async () => host.errors().includes(TENDED_NOW),
 		HAND_MS,
 	);
-	return { host, listed, ended, hangUp };
+	return { sealed, host, listed, ended, hangUp };
 }
 
 /** Wait until `host` lists `listed` no longer, as one it closed. */
@@ -224,4 +240,61 @@ onLinux(
 		});
 	},
 	HAND_MS + ROUND_TRIP_MS * 2,
+);
+
+/** Tell the session `sessionId` under `sealed` to move to plain pi, as its person. */
+function moveToPlain(sealed: Seal, sessionId: string): void {
+	const inbox = inboxOf(
+		join(sealed.env.XDG_STATE_HOME ?? "", "pi", "agentic-harness.pi", "steer"),
+		sessionAddress(sessionId),
+	);
+	mkdirSync(inbox, { recursive: true });
+	const writing = join(inbox, "move.tmp");
+	writeFileSync(
+		writing,
+		JSON.stringify({
+			text: "",
+			act: "move",
+			to: "pi",
+			at: new Date().toISOString(),
+			from: "joel",
+		}),
+	);
+	renameSync(writing, join(inbox, "move.json"));
+}
+
+onLinux(
+	"E16: a session with no screen told to move to plain pi leaves its host, and its tender becomes the pi that draws it",
+	async ({ skip }) => {
+		await onHostPi(skip, said, async (pi) => {
+			const { sealed, host, listed, ended, hangUp } = await started(pi);
+			const tender = tenderOf(listed.sessionId);
+			if (tender === undefined)
+				throw new Error("no tender runs for the session");
+
+			moveToPlain(sealed, listed.sessionId);
+
+			await heldNoLonger(host, listed);
+			await untilAnswered(
+				"the session runs in plain pi, in the process that tended it",
+				async () => {
+					const now = presencesIn(sealed).of(listed.sessionId);
+					return now?.owner?.pid === tender && !now?.hosted;
+				},
+				HAND_MS,
+			);
+			expect(host.errors(), "the host's journal says what it told").toContain(
+				"left for plain pi, so its tender is told to become it",
+			);
+			hangUp();
+			const terminal = await ended;
+			expect(
+				terminal.errors.replace(/\s+/g, ""),
+				"its terminal says what its tender became",
+			).toContain(
+				`${listed.sessionId} left its host for plain pi`.replace(/\s+/g, ""),
+			);
+		});
+	},
+	HAND_MS * 2 + ROUND_TRIP_MS * 2,
 );
