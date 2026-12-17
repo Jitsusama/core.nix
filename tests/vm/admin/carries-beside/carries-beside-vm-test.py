@@ -46,7 +46,7 @@ README = "---\nrealm: made\n---\n# Carried\n"
 
 
 class Rig(NamedTuple):
-    """The three machines, the one that made the other two first, and the stand-ins' records."""
+    """The three machines, the two workers' maker first, and the stand-ins' records."""
 
     kestrel: BaseMachine
     skiff: BaseMachine
@@ -56,9 +56,9 @@ class Rig(NamedTuple):
 
 @pytest.fixture(autouse=True)
 def in_turn(request: pytest.FixtureRequest) -> None:
-    """Skip a test once one before it failed, since each starts where the last one ended."""
+    """Fail a test once one before it failed, since each starts where the last one ended."""
     if request.session.testsfailed:
-        pytest.skip("a test before this one failed, and this one starts where that one ended")
+        pytest.fail("a test before this one failed, and this one starts where that one ended")
 
 
 def shows(machine: BaseMachine, records: str) -> None:

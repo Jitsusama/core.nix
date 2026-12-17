@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# Stands in for a provider's program on kestrel, the machine that made
-# skiff and tern (default.nix, beside this): a node dials a machine it
-# made only through such a program, and a dial through one is what
+# Stands in for a provider's program on kestrel, the machine skiff and
+# tern take for their maker (default.nix, beside this): a node dials a
+# machine it made only through such a program, and a dial through one is what
 # tells the far end its maker is speaking. Asked as mycelium asks one,
 #
 #   PROGRAM link --realm REALM PLACE

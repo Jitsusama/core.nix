@@ -1,5 +1,5 @@
 # A session on a made machine carries itself to the made machine beside
-# it while the machine that made them both is stopped. Three machines
+# it while the machine both take for their maker is stopped. Three machines
 # boot: kestrel, a node of a person's account, and skiff and tern, each
 # core's gcp-node as a provider makes one, their node the mycelium
 # account's and their sessions the worker account's. Kestrel links to
@@ -24,9 +24,12 @@
 # stopped, by a shutdown, before the carry is asked, and still down
 # when the last test ends. Nothing of kestrel's word about tern and
 # the quest is laid on either worker: all kestrel said is what a
-# maker's node says over its links before it falls silent. Kestrel is
-# not started again here, and nothing is held of what it hears once it
-# is back.
+# maker's node says over its links before it falls silent. Kestrel
+# asked no provider to make either: it reaches both by ways named at
+# its start, and each takes it for its maker by what its metadata
+# names and what a dial through a provider's program says, so
+# kestrel's book holds no make of them. Kestrel is not started again
+# here, and nothing is held of what it hears once it is back.
 #
 # What stands in for what the VMs lack, each a machine repository's or
 # a cloud's and none of it core's:

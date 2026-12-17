@@ -556,6 +556,13 @@
 # by words the trial's files give them: the lint is against running what
 # was typed, which no program that runs another passes. Every command of
 # those scripts goes through that one line.
+# A made worker's session asks its carry at the worker socket and
+# arrives in the agent fence only where the node and its sessions are
+# two accounts with a launcher root declared, which the crate's own
+# case, both workers standing in one account, can't stand up: by the
+# figure's reviewer VM tests' lines are held 217 higher, at 51631, the
+# one file of that test and no more, so the room main had stays what
+# it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -572,7 +579,7 @@
   held = {
     duplicated-lines = 37830;
     suppressions = 715;
-    vm-test-lines = 51414;
+    vm-test-lines = 51631;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

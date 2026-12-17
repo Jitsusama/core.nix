@@ -32,9 +32,10 @@ shift
 realm=$(<"${said:?}/realm")
 quest=${QUEST_WORKFLOW_AUTOLOAD_ID-}
 [[ ${1-} != --arrive ]] || quest=${2:?the quest an arrival names}
+runtime=$(id -u worker)
 cd /home/worker
 exec "${setpriv:?}" --reuid worker --regid worker --init-groups -- "${env:?}" -i \
-  HOME=/home/worker XDG_RUNTIME_DIR=/run/user/"$(id -u worker)" \
+  HOME=/home/worker XDG_RUNTIME_DIR=/run/user/"${runtime}" \
   PATH=/run/current-system/sw/bin PI_SANDBOX="${level}" MYCELIUM_REALM="${realm}" \
   MYCELIUM_WORKER_SOCKET="/run/mycelium/${realm}-worker.sock" \
   QUEST_WORKFLOW_AUTOLOAD_ID="${quest}" "${python:?}" "${pi:?}" "${told:?}" "$@"
