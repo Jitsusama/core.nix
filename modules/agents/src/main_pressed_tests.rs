@@ -701,7 +701,8 @@ fn what_another_program_said_shared_on_the_socket_stands_until_it_ends() {
 /// His answer kept is handed the node by the answer's own road, held
 /// to the ask kept, and its words, for a session that asks it no more,
 /// as a talk: words are never an answer to what a session asks, and an
-/// answer never a talk.
+/// answer never a talk. A pick kept names the raising the ask kept
+/// says, which the daemon answers for and a press is never given.
 #[test]
 fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
     let give = |ask: Value| wants::kept::Give {
@@ -745,5 +746,19 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
             .as_ref()
             .is_err_and(|why| !why.contains("what is kept of it is no answer")),
         "an answer to no ask kept wasn't refused as an answer is: {steered:?}"
+    );
+    let mut counted = answer;
+    counted.record = json!({"address": "SKIFF", "answers": {"raised": 4,
+        "want": "question@2026-12-15T12:00:00.000Z", "choices": [{"value": "yes"}]}});
+    let raised = |steer: Option<Value>| steer.map(|ask| ask["steer"]["raised"].clone());
+    let pressed = wants::answer_of(&counted.ask, std::slice::from_ref(&counted.record), 7);
+    assert_eq!(
+        (
+            raised(kept_steer(&counted, 7).ok()),
+            raised(pressed.and_then(Result::ok))
+        ),
+        (Some(json!(4)), Some(Value::Null)),
+        "a pick kept wasn't handed naming the raising its ask says, or one pressed \
+         naming none was given it"
     );
 }
