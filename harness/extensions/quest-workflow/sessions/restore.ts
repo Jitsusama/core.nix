@@ -16,7 +16,6 @@ import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { sessionsDir, stateDir } from "../../../lib/internal/paths.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { extractTitle } from "../../../lib/internal/quest/documents/quest-doc.ts";
-import { windowWorkspaceOf } from "../../../lib/internal/quest/fields/orchestration.ts";
 import { takeUpCarried } from "../../../lib/internal/quest/reopening/carried.ts";
 import { viewerWasClosed } from "../../../lib/internal/quest/reopening/closed-viewers.ts";
 import {
@@ -55,8 +54,6 @@ import {
 	readMoveNotes,
 	removeMoveNote,
 } from "../../../lib/internal/session/move.ts";
-import { questAddress } from "../../../lib/mesh/address.ts";
-import type { QuestFrontMatter } from "../../../lib/quest/types.ts";
 import { forgetRecord, loadRecords, observeRecords } from "./records.ts";
 
 /**
@@ -163,7 +160,6 @@ export function refreshRestoreFile(
 			(questId) => questLive(questsRoot, questId),
 			releasedHome(questsRoot),
 			{
-				workspaceOf: workspaceReader(questsRoot),
 				parentOf: logParents(logs),
 				logOf: (sessionId) => logs.get(sessionId),
 				viewsBefore: viewsIn(restoreFilePath(stateHome)),
@@ -265,41 +261,6 @@ function questTitle(questsRoot: string, questId: string): string | undefined {
 		);
 	} catch {
 		// A quest folder gone or unreadable: the entry falls back to its folder.
-		return undefined;
-	}
-}
-
-/**
- * The workspace, by name, a quest's sessions open their windows on
- * (windowWorkspaceOf), each README read once however many sessions and
- * orchestrations name it.
- */
-function workspaceReader(
-	questsRoot: string,
-): (questId: string) => string | undefined {
-	const read = new Map<string, QuestFrontMatter | undefined>();
-	const frontMatter = (questId: string) => {
-		if (!read.has(questId))
-			read.set(questId, questFrontMatter(questsRoot, questId));
-		return read.get(questId);
-	};
-	return (questId) => {
-		const workspace = windowWorkspaceOf(questId, frontMatter);
-		return workspace ? questAddress(workspace) : undefined;
-	};
-}
-
-/** A quest's front matter from its README, or nothing when unreadable. */
-function questFrontMatter(
-	questsRoot: string,
-	questId: string,
-): QuestFrontMatter | undefined {
-	try {
-		return parseQuestFrontMatter(
-			readFileSync(join(questsRoot, questId, "README.md"), "utf8"),
-		)?.frontMatter;
-	} catch {
-		// A quest folder gone or unreadable: its sessions get no workspace.
 		return undefined;
 	}
 }

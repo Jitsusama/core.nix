@@ -381,13 +381,11 @@ pub(in crate::node::worker) fn said_looser<S>(
 /// ([`Known::lacks`]); and here, where this machine is such a room
 /// ([`is_a_worker_machine`]) and its agent fence opens nothing of the person's
 /// ([`Shared::opens_nothing`]). Only a hold this node itself says it
-/// started looser than strict sprouts so ([`said_looser`]), so no
-/// lane is looser than its asker's: any other sprouts strict here,
-/// and the log says which of the three held it so. Until
-/// 8 December 2026 it said none, and where the strict fence holds
-/// no session of the agent's the refusal that follows names the
-/// strict fence alone, so nobody could tell a hold whose fence was
-/// never said from an agent fence that had gained a secret.
+/// started looser than strict sprouts so ([`said_looser`]), and only
+/// by a sprout that asks for no strict fence itself, which `looser`
+/// says of both: no lane is looser than its asker's or than it asked.
+/// Any other sprouts strict here, and the log says what held it so,
+/// since a refusal that follows may name the strict fence alone.
 ///
 /// # Errors
 ///
@@ -398,10 +396,11 @@ pub(super) fn fenced_as<S: Store>(
     shared: &Shared<S>,
     hold: &str,
     beside: bool,
+    looser: Result<(), String>,
 ) -> Result<FenceKind, String> {
-    let looser = said_looser(shared, hold);
     if beside {
         return looser.map(|()| FenceKind::Fence).map_err(|why| {
+            super::super::unlike::counted(shared, crate::unlike::Kind::SproutFence, None);
             format!(
                 "{why}, so its lane would be strict, which no room begins in a tree it \
                  cuts: {hold} sprouts nothing beside {}, only below itself",
@@ -532,11 +531,11 @@ pub(super) fn begins<S: Store>(
         }
         return super::folder_within(&tree, asked.folder.as_deref())
             .map(Begins::Here)
-            .map_err(|why| why.said_to(hold, &shared.realm));
+            .map_err(|why| why.said_to(shared, hold));
     };
     // Judged before the machine it names, so a hold that sprouts
     // nothing beside is told that, and nothing of the machines here.
-    fenced_as(shared, hold, true)?;
+    fenced_as(shared, hold, true, asked.looser(shared, hold))?;
     if let Some((lacks, could_be)) = lacking(shared, named, Asks::Sprout)? {
         return Err(format!(
             "{named:?} is no room beside {} that a sprout here may name, since {lacks}, so \
@@ -615,7 +614,7 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// address alone, said from another hold once its cell ended, ends
 /// nothing; a cell reopened in a new hold ends its earlier lanes by
 /// its orchestrator's route or the person. A lane held here ends as
-/// the node's own socket ends one for its starter, what it sprouted
+/// the node's own socket ends one for its starter, that lane and none
 /// with it ([`super::ends_with::for_its_starter`]): until 11 December
 /// 2026 it was refused, and ended only once its asker's hold had
 /// gone. One beside ends through the

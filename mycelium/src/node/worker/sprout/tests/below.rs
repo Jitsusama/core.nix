@@ -466,3 +466,76 @@ async fn a_zone_named_where_none_is_cut_is_refused_saying_the_ask_that_begins_he
         "and neither began a lane, here or on the room beside"
     );
 }
+
+// A session may ask for a lane stricter than itself, as one that
+// studies what a strict cell can reach does. The word only tightens:
+// where its hold's lane would begin in the agent fence, a sprout
+// that asks for the strict one is declared strict.
+#[tokio::test]
+async fn a_sprout_below_its_hold_that_asks_for_the_strict_fence_is_declared_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given) = skiff(dir.path());
+    kestrel_made(&mut machine, dir.path());
+    assert_eq!(
+        sprouts_below(&machine, &given).await,
+        Ok("FENCED=fence"),
+        "saying no fence, the lane begins at its hold's level"
+    );
+    let _ = fs::remove_file(&given);
+    let asked = json!({"words": ["hello"], "fence": "strict"});
+    let began = sprouts(&machine, asked).await.map(|_| fenced_by(&given));
+    assert_eq!(
+        began,
+        Ok(Some("FENCED=strict")),
+        "asking for the strict fence, the lane is declared strict"
+    );
+}
+
+// The word only tightens, so any fence but the strict one is no word
+// a sprout says: it is refused before its asker's hold is read, in
+// words that end on what to do, and nothing begins.
+#[tokio::test]
+async fn a_sprout_that_asks_for_any_fence_but_the_strict_one_is_refused_and_nothing_begins() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut machine, given) = skiff(dir.path());
+    kestrel_made(&mut machine, dir.path());
+    for other in ["fence", "none", ""] {
+        let asked = json!({"words": ["hello"], "fence": other});
+        let refused = sprouts(&machine, asked)
+            .await
+            .expect_err("a fence that could loosen a lane");
+        assert!(
+            refused.starts_with("skiff starts a sprout in the strict fence or in its asker's")
+                && refused.ends_with("ask again with --fence strict or without the option"),
+            "{other:?} is refused saying the one fence a sprout asks for: {refused}"
+        );
+        assert!(
+            refused.len() - "skiff".len() + 34 <= 240,
+            "in 240 letters at most on a machine named in 34: {refused}"
+        );
+        assert!(!given.exists(), "{other:?} begins nothing on skiff");
+    }
+}
+
+// A strict lane begins in no tree a machine beside cuts, so a sprout
+// that asks for the strict fence and names one is refused as a
+// strict hold's is, and that machine is asked nothing.
+#[tokio::test]
+async fn a_sprout_that_asks_for_the_strict_fence_on_a_machine_beside_is_refused_unasked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (machine, given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "fence": "strict"});
+    let refused = sprouts(&machine, asked)
+        .await
+        .expect_err("a strict lane on a machine beside");
+    assert!(
+        refused.starts_with("its sprout asks for the strict fence, so its lane would be strict")
+            && refused.ends_with("5e551011 sprouts nothing beside skiff, only below itself"),
+        "it is refused for what it asked, saying where it may sprout: {refused}"
+    );
+    assert!(
+        !given.exists() && tern.lock().expect("what tern was asked").is_empty(),
+        "and no lane began, here or on tern"
+    );
+}

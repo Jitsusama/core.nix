@@ -134,7 +134,7 @@ describe("session verbs", () => {
 
 		expect(detach).toMatchObject({ ok: true });
 		expect(JSON.stringify(detach)).toContain(
-			`Detached session sess-99 from ${a.id} and put the quest down here; this session's later starts leave it down`,
+			`Detached session sess-99 from ${a.id} and put the hypha down here; this session's later starts leave it down`,
 		);
 		expect(
 			state.questId,
@@ -160,7 +160,7 @@ describe("session verbs", () => {
 
 		expect(detach).toMatchObject({ ok: true });
 		expect(JSON.stringify(detach)).toContain(
-			"(or was detached already), so only the quest is put down here",
+			"(or was detached already), so only the hypha is put down here",
 		);
 		expect(state.questId).toBeNull();
 	});

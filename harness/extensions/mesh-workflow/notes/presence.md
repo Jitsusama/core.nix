@@ -249,13 +249,24 @@ session met in this run from one begun again; where the
 machine names no process, each start says another. A presence
 says `realmChosenBy`
 ([`lib/mesh/presence-realm.ts`](../../../lib/mesh/presence-realm.ts))
-where a starter chose its session's realm for this run: the
+where a starter chose its session's realm: the
 starter's kind as one lowercase word (`inoculate`, `reopen`,
 `sprout`, `carry`, `regrow`, `launcher`), which the starter
 leaves in `PI_REALM_CHOSEN_BY` on the pi it starts. The
 session takes the word out of its environment as it reads
-it, so nothing it starts inherits it, says it through a
-reload and reads each new run afresh. It is missing where
+it, so nothing it starts inherits it. A start that takes
+no word says what the session's own presence on this
+machine last said, so the word stands through a reload, a
+park and a wake, a restart in place, a reopen and a newer
+harness taken in a new process; a start that takes one
+says its own. Presences are kept by session id, for each
+realm on each machine, so another session's start finds
+none to take a word from: a spawn, a sprout, a fork and a
+launcher's window say only what their own start left, and
+so does a carry's arrival, since a presence the node wrote
+of the session on another machine hands on nothing. Once
+its presence is gone, as an ended session's is after a day,
+a start with no word says none. It is missing where
 the session only took the realm its shell held, as every
 login shell names the machine's first realm, and where the
 word was out of shape, which its log notes once. A spawn

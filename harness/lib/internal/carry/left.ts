@@ -192,7 +192,7 @@ function recordsOf(asked: LeftAsked, unread: string[]): Records {
 			// It carries the quest's resting sessions in turn, then the
 			// trees no session holds, and is no pi that a row shows.
 			unread.push(
-				`${owner}: a carry of the quest's own is under way, and a session it hasn't reached yet reads no`,
+				`${owner}: a carry of the hypha's own is under way, and a session it hasn't reached yet reads no`,
 			);
 		} else {
 			staged.set(owner, [...(staged.get(owner) ?? []), quest]);
@@ -368,7 +368,7 @@ function leftOf(
 	}
 	if (records.shut.length > 0 && log !== undefined && placed(log, away.at)) {
 		throw new Error(
-			"its log here was placed since it left, and a quest's scratch that can't be read may hold its arrival back",
+			"its log here was placed since it left, and a hypha's scratch that can't be read may hold its arrival back",
 		);
 	}
 	const where = whereItWent(away, { ...weighed, rows: undefined });
@@ -390,7 +390,7 @@ function leftOf(
  */
 export function leftHere(asked: LeftAsked): LeftSaid {
 	const unread: string[] = [];
-	const records = read(unread, "the quests' scratch folders", () =>
+	const records = read(unread, "the hyphae's scratch folders", () =>
 		recordsOf(asked, unread),
 	);
 	if (records === undefined) return { lines: [], unread };
@@ -403,7 +403,7 @@ export function leftHere(asked: LeftAsked): LeftSaid {
 	// runs makes the root, and each log would read as never carried.
 	if (store.logs.size > 0 && !existsSync(asked.workspaces)) {
 		unread.push(
-			`the quests' scratch folders: none is at ${JSON.stringify(asked.workspaces)}, though pi keeps sessions' logs here`,
+			`the hyphae's scratch folders: none is at ${JSON.stringify(asked.workspaces)}, though pi keeps sessions' logs here`,
 		);
 		return { lines: [], unread };
 	}

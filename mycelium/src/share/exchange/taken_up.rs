@@ -96,12 +96,13 @@ impl Exchange {
         ledgers.look(id)
     }
 
-    /// Starts `ledger`, quest `id`'s, live here again, from what was
+    /// Starts `ledger`, quest `id`'s, live here again or shared again
+    /// as ended ([`Self::shares_ended_again`]), from what was
     /// kept as this machine stopped sharing the quest: its README, and
     /// every other file of its record that is here still, but for a
     /// ledger shared only for the quests under it, which names its
     /// README alone.
-    fn starts_again(&self, id: &str, ledger: &mut Ledger) {
+    pub(super) fn starts_again(&self, id: &str, ledger: &mut Ledger) {
         let ledgers = self.places.ledgers();
         ledgers.start_from_stopped(id, ledger, true);
         if !ledger.above {

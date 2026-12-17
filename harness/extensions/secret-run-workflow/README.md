@@ -40,7 +40,7 @@ or its session ends, and once its answer is read.
 A session that is a worker of a node elsewhere, on a machine where
 nothing answers asks, sends its ask home rather than refusing it
 (`lib/internal/secrets/ask-home.ts`). The ask stands as a want of kind
-`secret-ask` whose whole ask is the JSON `scripts/pi-room-ask.ts` reads,
+`secret-ask` whose whole ask is the JSON `scripts/pi-machine-ask.ts` reads,
 in plain ASCII so a want's cleaning can't change it. Its one line says
 only that it's a secret ask, since agents on other machines list wants
 and the item, command and why are this machine's text. The node at home
@@ -71,13 +71,18 @@ read by nothing and may be deleted.
 
 Home reads the body as a stranger's all the same, and asks one thing
 of it that a local ask has no body to ask of
-(`lib/internal/secrets/room-ask.ts`): it holds its kind and the five
+(`lib/internal/secrets/machine-ask.ts`): it holds its kind and the five
 fields and no other.
 
 Two bounds on the road stand, neither a judgement of the command: the
 asking machine's want holds an ask of at most 4,000 characters
-(`lib/internal/secrets/ask-home.ts`), and `scripts/pi-room-ask.ts`
+(`lib/internal/secrets/ask-home.ts`), and `scripts/pi-machine-ask.ts`
 reads at most 64 KiB.
+
+The program was `scripts/pi-room-ask.ts` before, and that path still
+runs it, so a machine whose configuration starts the old path files
+an ask from a harness of either age. The old path goes once no
+configuration names it, and no sooner than 4 January 2027.
 
 What one yes hands such a command is less than a local ask's, by
 core's passwords daemon (`modules/passwords/src/asks.rs` in core.nix,
@@ -93,7 +98,7 @@ them waits on a runner there that the session can't read.
 
 Home also holds a machine to the two bounds a session holds itself to
 below, one ask waiting at a time and none for the same item and command
-within an hour of Joel's no (`lib/internal/secrets/room-ask-bounds.ts`).
+within an hour of Joel's no (`lib/internal/secrets/machine-ask-bounds.ts`).
 His no stands from the moment it is answered: an ask lying answered
 with his no says it until the filing that waited on it has kept it, and
 for the hour from his answer where that filing was killed or couldn't

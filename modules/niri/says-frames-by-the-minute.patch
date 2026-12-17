@@ -7,15 +7,17 @@ says-a-layers-wake.patch) said a line for every one, at debug, which
 the session logs: 4,259 in an hour on Joel's laptop, an eighth of its
 journal's entries and about a quarter of their bytes, in a journal that
 cost its drive 23 GiB of writes a day (16 December). What they were
-made to find is found, so a desktop in use now says under 60 such lines
-an hour, whatever its screens, and an idle one none. A MeasureFrames
-action, IPC alone and marked knuffel(skip) so the config can't name it,
+made to find is found, so a desktop in use now says 60 such lines an
+hour at the most, whatever its screens, and an idle one none. A
+MeasureFrames action, IPC alone and marked knuffel(skip) so the config
+can't name it,
 has each said in a line of its own again, in the count's place, for a
 measure: `niri msg action measure-frames 10` for ten minutes, a day at
 the most, and 0 ends it sooner, with the session locked or not. It ends
 itself when its minutes are up, so a measure forgotten or mistyped
 can't bring the lines back for good, and niri says at info when one is
-asked for, and for how long, and when one is stopped. Nothing else
+asked for, for how long it runs, the figure asked for where that was cut
+to a day, and when one is stopped. Nothing else
 changes: a buffer is stamped and a frame rendered as before, whatever
 is said of it. Whether a line is said is the tally's to decide, proven
 as niri builds; the tty backend alone feeds it and says what it hands
@@ -123,29 +125,21 @@ index 93daf9d..add7ea4 100644
          if let Some(refresh) = refresh_interval {
              output_state
 diff --git a/src/input/mod.rs b/src/input/mod.rs
-index 013758e..3a3f18c 100644
+index 013758e..4f0226a 100644
 --- a/src/input/mod.rs
 +++ b/src/input/mod.rs
-@@ -703,6 +703,18 @@ impl State {
+@@ -703,6 +703,10 @@ impl State {
                  self.niri.render_deadline_wanted = on;
                  self.niri.queue_redraw_all();
              }
 +            Action::MeasureFrames(minutes) => {
 +                let now = get_monotonic_time();
-+                let minutes = self.niri.frame_tally.say_each_for(now, minutes);
-+                if minutes > 0 {
-+                    info!(
-+                        "saying each frame after idle and each layer surface's first buffer \
-+                         after quiet for {minutes} min"
-+                    );
-+                } else {
-+                    info!("saying frames after idle and first buffers after quiet by the minute");
-+                }
++                info!("{}", self.niri.frame_tally.say_each_for(now, minutes));
 +            }
              Action::PowerOffMonitor(output) => {
                  if let Some(output) = self.niri.output_by_name_match(&output).cloned() {
                      self.niri.power_off_output(&mut self.backend, &output);
-@@ -4870,6 +4882,8 @@ fn allowed_when_locked(action: &Action) -> bool {
+@@ -4870,6 +4874,8 @@ fn allowed_when_locked(action: &Action) -> bool {
              | Action::PowerOnMonitor(_)
              | Action::SwitchLayout(_)
              | Action::ToggleKeyboardShortcutsInhibit
@@ -154,6 +148,23 @@ index 013758e..3a3f18c 100644
      )
  }
  
+@@ -5351,6 +5357,16 @@ mod tests {
+     use super::*;
+     use crate::animation::Clock;
+ 
++    #[test]
++    fn a_frame_measure_is_taken_while_locked_and_so_is_its_stop() {
++        assert!(allowed_when_locked(&Action::MeasureFrames(10)));
++        assert!(allowed_when_locked(&Action::MeasureFrames(0)));
++        assert!(
++            !allowed_when_locked(&Action::CloseWindow),
++            "and what niri refuses then is refused still"
++        );
++    }
++
+     #[test]
+     fn bindings_suppress_keys() {
+         let close_keysym = Keysym::q;
 diff --git a/src/niri.rs b/src/niri.rs
 index 80c866e..0bafe98 100644
 --- a/src/niri.rs
@@ -188,10 +199,10 @@ index 80c866e..0bafe98 100644
  
 diff --git a/src/utils/frame_tally.rs b/src/utils/frame_tally.rs
 new file mode 100644
-index 0000000..60297d7
+index 0000000..5adfee5
 --- /dev/null
 +++ b/src/utils/frame_tally.rs
-@@ -0,0 +1,311 @@
+@@ -0,0 +1,344 @@
 +//! How many frames after an idle spell, and layer surfaces' first buffers after a quiet one,
 +//! reached the screen, and the slowest of each, said a minute apart at the least.
 +//!
@@ -263,12 +274,23 @@ index 0000000..60297d7
 +
 +impl FrameTally {
 +    /// Says each in a line of its own for `minutes` from `now`, [`LONGEST_MINUTES`] at the
-+    /// most, or no longer when that's 0, and gives the minutes it runs for.
-+    pub fn say_each_for(&mut self, now: Duration, minutes: u32) -> u32 {
-+        let minutes = minutes.min(LONGEST_MINUTES);
-+        let length = Duration::from_secs(u64::from(minutes) * 60);
-+        self.each_until = (minutes > 0).then(|| now.saturating_add(length));
-+        minutes
++    /// most, or no longer when that's 0, and gives the line that says which for the journal:
++    /// the minutes it runs for, and those asked for where it runs for fewer, so a figure cut
++    /// to a day reads apart from a day asked for.
++    pub fn say_each_for(&mut self, now: Duration, minutes: u32) -> String {
++        let runs = minutes.min(LONGEST_MINUTES);
++        let length = Duration::from_secs(u64::from(runs) * 60);
++        self.each_until = (runs > 0).then(|| now.saturating_add(length));
++        if runs == 0 {
++            return "saying frames after idle and first buffers after quiet by the minute".into();
++        }
++        let each =
++            "saying each frame after idle and each layer surface's first buffer after quiet";
++        if runs < minutes {
++            format!("{each} for {runs} min, the most a measure runs, of {minutes} asked for")
++        } else {
++            format!("{each} for {runs} min")
++        }
 +    }
 +
 +    /// Whether each is said in a line of its own at `now`: only while a measure runs.
@@ -453,7 +475,11 @@ index 0000000..60297d7
 +    #[test]
 +    fn each_is_said_and_none_counted_only_while_a_measure_runs() {
 +        let mut tally = FrameTally::default();
-+        assert_eq!(tally.say_each_for(s(100), 5), 5);
++        assert_eq!(
++            tally.say_each_for(s(100), 5),
++            "saying each frame after idle and each layer surface's first buffer after quiet \
++             for 5 min"
++        );
 +        assert_eq!(
 +            tally.frame(s(100), ms(9), says("a frame")).as_deref(),
 +            Some("a frame")
@@ -472,27 +498,45 @@ index 0000000..60297d7
 +            None,
 +            "it ends itself when its minutes are up"
 +        );
-+        assert!(tally.due(s(460)).is_some(), "and frames are counted again");
++        assert_eq!(
++            tally.due(s(460)).as_deref(),
++            Some(
++                "reached the screen in 60 s: 1 frame after idle, the slowest 9.0 ms after its \
++                 ask (a frame)"
++            ),
++            "and frames are counted again, with none of those the measure said"
++        );
 +    }
 +
 +    #[test]
 +    fn a_measure_asked_for_no_minutes_ends_the_one_running() {
 +        let mut tally = FrameTally::default();
 +        tally.say_each_for(s(500), 5);
-+        assert_eq!(tally.say_each_for(s(510), 0), 0);
++        assert_eq!(
++            tally.say_each_for(s(510), 0),
++            "saying frames after idle and first buffers after quiet by the minute"
++        );
 +        assert_eq!(tally.frame(s(511), ms(9), says("a frame")), None);
 +    }
 +
 +    #[test]
 +    fn a_measure_runs_a_day_at_the_most() {
 +        let mut tally = FrameTally::default();
-+        assert_eq!(tally.say_each_for(s(0), u32::MAX), 24 * 60);
++        assert_eq!(
++            tally.say_each_for(s(0), u32::MAX),
++            "saying each frame after idle and each layer surface's first buffer after quiet \
++             for 1440 min, the most a measure runs, of 4294967295 asked for"
++        );
++        assert!(
++            tally.say_each_for(s(0), 24 * 60).ends_with("for 1440 min"),
++            "a day asked for isn't said as a figure cut to one"
++        );
 +        assert!(tally.frame(s(86_399), ms(9), says("a frame")).is_some());
 +        assert_eq!(tally.frame(s(86_400), ms(9), says("a frame")), None);
 +    }
 +
 +    #[test]
-+    fn a_line_leaves_a_measure_to_come_running() {
++    fn the_minutes_line_leaves_a_measure_running() {
 +        let mut tally = FrameTally::default();
 +        tally.frame(s(10), ms(9), says("a frame"));
 +        tally.say_each_for(s(20), 5);

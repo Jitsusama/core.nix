@@ -101,7 +101,7 @@ describe("the fence on a Mac, with a home spelled otherwise", () => {
 	// The judge compares names, so a scratch root spelled as the home
 	// was given never holds a folder spelled as the volume spells it,
 	// and the grant came back (#2563's light round, A).
-	it("lays no write grant in another quest's scratch when strict", () => {
+	it("lays no write grant in another hypha's scratch when strict", () => {
 		const folder = () => join(questWorkspacesRoot(), "OTHER", "tmp", "probe");
 		for (const refused of ["bare.git/config", "bare.git/hooks/pre-commit"]) {
 			for (const decided of grantsIn(folder, refused)) {
@@ -110,14 +110,14 @@ describe("the fence on a Mac, with a home spelled otherwise", () => {
 		}
 	});
 
-	it("lays no write grant in another quest's share when strict", () => {
+	it("lays no write grant in another hypha's share when strict", () => {
 		const folder = () => join(questSharesRoot(), "OTHER", "probe");
 		for (const decided of grantsIn(folder, "bare.git/config")) {
 			expect(decided ?? "").not.toMatch(/^\(allow /);
 		}
 	});
 
-	it("still lays its write grant in its own quest's scratch when strict", () => {
+	it("still lays its write grant in its own hypha's scratch when strict", () => {
 		const folder = () => join(questWorkspacesRoot(), "QEST-1", "tmp", "probe");
 		const [, onVolume] = grantsIn(folder, "notes.md");
 		expect(onVolume ?? "").toMatch(/^\(allow /);

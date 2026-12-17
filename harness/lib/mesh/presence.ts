@@ -762,9 +762,6 @@ export function workOf(
 		scopes: scopesOf({
 			questChain: questChain(quest, parsed.frontMatter.parent, read),
 			repositories,
-			orchestrations: [orchestration.by, orchestration.heads].filter(
-				(one): one is string => one !== undefined,
-			),
 		}),
 		orchestration,
 		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),

@@ -14,6 +14,11 @@
 //! due by then went ahead of it. One case links wren instead, a
 //! machine beside skiff that reads whole what works with a session
 //! of its own, as a worker does.
+//!
+//! `watched/` holds the other side of it: a held session no terminal
+//! is joined to, which nobody shows.
+
+mod unjoined;
 
 use super::*;
 

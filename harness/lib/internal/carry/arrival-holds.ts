@@ -54,7 +54,8 @@
  * handing a git tree on that branch over as already cut and filing
  * it under its own name beside this one, and refusing anything else.
  * The record is the carry's (`CARRIED`, work-records.ts),
- * which no broker loads, so no sweep and no release takes it: a
+ * which no broker loads, so no sweep and no release of the work
+ * tool's takes it: a
  * clone's or a room tree's branches lie nowhere else, and a tree
  * outside the broker's trees may be the person's own, so such a
  * record never says an agent cut the folder, and pi's trust in it is
@@ -62,11 +63,12 @@
  * checkout here is the carry's too, whose branch stays in that
  * checkout: filed as git's own, it would read as an agent's cut for
  * trust, and as one nobody is known to hold for a sweep, since its
- * record names no process. Nothing lets such a tree go yet: `pi-carry
- * settle` leaves a repository of its own where it stands, so a
- * session that returns to a room with work since finds the tree it
- * left there, and a worktree goes by `git worktree remove` in its
- * checkout. That record, naming a carry and the session alone, is
+ * record names no process. What lets such a tree go is the end of
+ * its session's hypha, which gives it back where nothing in it is
+ * uncommitted or unpushed (../quest/workspace/carried-here.ts);
+ * `pi-carry settle` leaves a repository of its own where it stands,
+ * so a session that returns to a room with work since finds the tree
+ * it left there. That record, naming a carry and the session alone, is
  * what lets its arrival put the tree aside for the carried one
  * ([`earlier-tree.ts`](earlier-tree.ts)).
  *
@@ -437,7 +439,7 @@ export function tellUnheld(
 	const more = left.length - MOST_TOLD;
 	const rest =
 		more > 0
-			? ` And ${more} more, which its arrival's record in its quest's scratch names (arrivals/${session}.json).`
+			? ` And ${more} more, which its arrival's record in its hypha's scratch names (arrivals/${session}.json).`
 			: "";
 	return giveSteer(root, sessionAddress(session), {
 		text: `This session arrived on this machine with ${count(left.length, "tree")} the work tool's records don't name it on. A carry of it onward from here leaves each such tree behind, with what is committed in it since. ${left.slice(0, MOST_TOLD).join(" ")}${rest} No later arrival writes those records, so push what is committed in such a tree before this session is carried on. Whatever names this session on one since changes that: the \`work\` tool's \`trees\` action lists a tree this session holds with no «from an earlier session», and a carry onward takes such a tree that is on a branch. Pushing first loses nothing either way.`,

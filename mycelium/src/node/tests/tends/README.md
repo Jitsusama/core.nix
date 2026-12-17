@@ -9,5 +9,6 @@ worker machine's sessions reach their node by, each a module of it:
   one table, so a session tended through either is refused a tender
   through the other, by the first's hold; a session's own command, a
   process in no hold and a name that is no plain word are refused in
-  the words the node's own socket says, and a word said after a
-  presence on the connection that holds it.
+  the words the node's own socket says; a word said after a presence
+  is refused on the connection that holds it, the machine first and
+  a way last.
