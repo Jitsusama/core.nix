@@ -193,7 +193,37 @@ ShellRoot {
             until("his head down again", () => rests(2) && turned() === "", () => {
                 expect("she lands: his head comes down to the pile again",
                     [ledge.pose, ledge.lie.length], ["puppyOffering", 2]);
-                leaves();
+                blinks();
+            });
+        });
+    }
+
+    // What's on the glass of the row: whether it's drawn at all, how many
+    // letters lie, whether he's about, and how often he has been nowhere.
+    function shown(): var {
+        return [ledge.lies !== null, ledge.lie.length, ledge.about, blank];
+    }
+
+    // Her screen says no seat for her for a report, she sat where she
+    // sat, as the keys go to another window (a real niri, 2026-12-17):
+    // nothing leaves the glass for it, and nothing is brought anew (Joel,
+    // 2026-12-16 19:24Z: "he jumps up and down from the top"). An idle of
+    // his own may begin meanwhile, so no drawing is held, only that he
+    // and the pile are there throughout and he never comes again.
+    function blinks(): void {
+        const [sat, was, drew] = [home, shown(), seen.length];
+        doing = does({});
+        home = null;
+        column = null;
+        after(20, () => {
+            expect("her seat unsaid for a moment: the pile and the puppy stay on the glass",
+                shown(), was);
+            home = sat;
+            column = wide;
+            after(300, () => {
+                expect("her seat said again: nothing went meanwhile and he came by no way in",
+                    [shown(), seen.slice(drew).some(on => on.beat === "comes")], [was, false]);
+                until("at rest by his pile again", () => rests(2), leaves);
             });
         });
     }
@@ -568,10 +598,23 @@ ShellRoot {
                             [ledge.fetchedAt - first >= ledge.fetchEvery, ledge.lie.length],
                             [true, 2]);
                         until("the last one fetched", () => offers() && ledge.lie.length === 3,
-                            ends);
+                            empties);
                     });
                 });
             });
+        });
+    }
+
+    // Her seat unsaid for longer than a blink is a seat gone, her last
+    // window closed or the overview up: the ground is gone from under the
+    // row, and so is the row, as ever (Letters.BLINKS).
+    function empties(): void {
+        home = null;
+        column = null;
+        after(400, () => {
+            expect("her seat unsaid for longer than a blink: the row is gone with its ground",
+                [ledge.about, ledge.lie.length], [false, 0]);
+            ends();
         });
     }
 }
