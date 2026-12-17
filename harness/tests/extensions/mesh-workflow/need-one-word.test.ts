@@ -106,6 +106,22 @@ describe("a need whose nearest cell works on one word of it, which many cells wo
 		expect(JSON.parse(keptNeedFile())).toMatchObject({ fit: null });
 	});
 
+	it("is lost so too where its other word is the asker's own work, never said to be all the asker's", async () => {
+		const tools = await besideTheBashGate();
+
+		const said = await askingNeed(
+			tools,
+			"Which gate does a web's head wait at?",
+			"web gate",
+		);
+
+		expect(said).toContain(
+			`${passedBy(6)}, and no cell there to take it works on more of it`,
+		);
+		expect(said).not.toContain("this peer works on all of");
+		expectLostToNobody(said);
+	});
+
 	it("goes on by the list to a cell that works on more of it, which no tie reaches", async () => {
 		const tools = await besideTheBashGate(5, {
 			[FULLER]: "A Landing Gate Hands a Head On",
