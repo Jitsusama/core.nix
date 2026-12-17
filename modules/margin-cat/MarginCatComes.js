@@ -325,7 +325,7 @@ function rounds(lies, at, puppy, around) {
         && Math.abs(perch.left - at.column.left) < 1
         && Math.abs(perch.width - at.column.width) < 1
         && Math.abs(perch.top - at.column.top) >= 1;
-    const sided = side => {
+    const round = side => {
         const { next, x, lifted } = Hops.counted(lies, at, puppy, side);
         if (!next || next.ends < Letters.REACH || next.closed.ends) {
             return null;
@@ -350,7 +350,7 @@ function rounds(lies, at, puppy, around) {
                 { runs: Mail.OVER, up: 0, bound: hers.bound, from: Math.round(edge),
                     gaps: hers.gaps.map(gap => ({ from: gap.from, to: gap.to })) }] };
     };
-    const ways = stacked ? [sided(1), sided(-1)].filter(way => way !== null) : [];
+    const ways = stacked ? [round(1), round(-1)].filter(way => way !== null) : [];
     return ways.sort((one, other) => one.far - other.far)[0] ?? null;
 }
 

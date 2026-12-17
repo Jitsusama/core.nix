@@ -431,7 +431,7 @@ ledge is drawn there and it runs to her along that top
 it sits; with no way it goes by the air (`Leaps.quits`).
 
 Between the rows of its own column it goes round by the screen's edge
-(`Comes.rounds`, `Leaps.rounds`): she climbs the side because she has
+(`Comes.rounds`, `Leaps.goes`): she climbs the side because she has
 claws, and a dog goes round. It sprang a window's height straight up
 beside the side, one drawing all the way, a thing hoisted on a wire,
 and fell as far the same (a real niri, 2026-12-17; Joel, 2026-12-16

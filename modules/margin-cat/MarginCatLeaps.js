@@ -37,7 +37,7 @@ const OUTS = 6;
 const UNDER = 2;
 const SQUATS = { backs: 6, springs: 10 };
 // The fewest and the most frames it's off the glass as it goes round by
-// the screen's edge (rounds()): out at the foot and in at the head a
+// the screen's edge (skirts()): out at the foot and in at the head a
 // fifth of a second later is two dogs, and gone a second is a dog lost.
 const HIDES = { least: 18, most: 48 };
 // The rows each of a hop's drawings has clear over its ink, as
@@ -204,7 +204,7 @@ function outward(to, way, how) {
 // where it went out and where it comes in, within HIDES; and in over
 // the edge at her top's level as on any way in (Comes.arrives), landed
 // running, to the bag's place, where it halts, its hail.
-function rounds(to, told, up) {
+function skirts(to, told, up) {
     const [end, out, back] = told.legs;
     const bears = to.now.held !== null;
     const begun = to.steps.length;
@@ -271,7 +271,7 @@ function plays(to, chase, wait) {
     Waits.still(to, wait);
     if (first.leaves) {
         flush();
-        rounds(to, chase, up);
+        skirts(to, chase, up);
         return;
     }
     for (const leg of chase.legs) {
