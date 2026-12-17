@@ -397,10 +397,11 @@ async fn a_process_that_took_an_askers_number_reads_no_cells_as_its_own() {
 
 /// A line from `from` to a peer by address, stamped now, saying
 /// `intent`, as the command writes one: its id names a process and
-/// a tail the node reads nothing of.
+/// ends on a tail the node reads nothing of, here the intent, so
+/// that two lines of one millisecond bear an id each.
 fn line(from: &str, intent: &str) -> (String, Value) {
     let now = jiff::Timestamp::now();
-    let id = format!("{}-{from}-4242-ab12cd", now.as_millisecond());
+    let id = format!("{}-{from}-4242-{intent}", now.as_millisecond());
     let said = json!({
         "v": 1,
         "id": id,
