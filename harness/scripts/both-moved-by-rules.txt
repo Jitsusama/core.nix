@@ -1,7 +1,7 @@
 # The paths of the package that the rules alone speak for where
 # origin's main and a head both moved one and git joins the two: one
-# path a line, under the package (`data/clocks.json`, never
-# `harness/data/clocks.json`), as git reads a glob pathspec (`*`
+# path a line, under the package (`scripts/README.md`, never
+# `harness/scripts/README.md`), as git reads a glob pathspec (`*`
 # within a folder, `**` across folders). A line opening with `#` is a
 # comment and a blank line is passed over. A line opening with `/`,
 # `:`, `!` or `^`, or holding `..` as a part, could name a path
@@ -41,9 +41,3 @@ tests/package/**/*.txt
 # joined rows and the joined rule alike. Each is named singly.
 tests/package/shipping/scripts-load-without-pi.test.ts
 tests/package/code/domains-own-their-seams.test.ts
-
-# The clocks' table, read by tests/package/runtime's
-# every-clock-has-its-row alone. It stands here until its rows have
-# moved to files of their own under harness/data/clocks/, then comes
-# off.
-data/clocks.json
