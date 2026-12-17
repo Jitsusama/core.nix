@@ -3984,18 +3984,25 @@ What each studio round settled, newest first, with the reason.
   again in place too, so one that turns critical in place is judged
   to chime as well, and the daemon raises it at that turn, since
   the shell knocks for one said in place only as it's raised and
-  the disk guard raises nothing. The turn is read from what the
-  notice said before and not from whether that chimed, so one said
-  again while it stays critical stands as it did: a percent counted
-  down knocks for nothing, and one its sender's level held under Do
-  Not Disturb isn't knocked for once that lifts. Such a sender is
-  held to one knock in ten minutes however it says it, since the
-  disk guard says a full disk anew at its next pass, a minute on,
-  once its card is put away, and a battery wavers at its threshold:
-  each comes back with its card and no sound. It stands outside a
-  conversation's one knock, as every critical one does. It is held
-  as a message is, at
-  his word ("under any of those we should be silent", 2026-12-11):
+  the disk guard raises nothing. Such a sender's turn begins as it
+  first says so and ends only as the sender says less or takes its
+  notice back, the disk having room again or the battery charging.
+  His putting the card away ends none: he knows, and the disk is as
+  full as it was (nothing rings again unless what it asks changed).
+  A turn knocks once, as it begins. Said again while it holds, a
+  percent counted down or the disk guard's next pass, it knocks for
+  nothing, and so does the card he put away when the guard says it
+  anew a minute on. A turn begun inside ten minutes of its sender's
+  last knock only wavered, as a battery does at its threshold, and
+  is silent; one begun while its sender's level held it from the
+  screen stays silent once that lifts. The battery's notice is the
+  shell's, which takes it back only while its card is open, so a
+  turn also ends once its sender has said nothing for an hour: the
+  machine waking at a critical charge would else be silent, inside
+  a turn nobody ended. The journal says each one silent for coming
+  inside a turn or for wavering, by its notice's number. It stands
+  outside a conversation's one knock, as every critical one does.
+  It is held as a message is, at his word ("under any of those we should be silent", 2026-12-11):
   under Do Not Disturb, his away mark, his locked screen or an hour
   of still keys it makes no sound then or after, its card standing
   and the journal saying the knock was held and why, and in a call
@@ -4005,11 +4012,14 @@ What each studio round settled, newest first, with the reason.
   sound; a machine about to stop while he's away from it tells him
   nothing he can hear; a turn the shell wasn't running to hear is
   knocked for by nothing after; one that eases and truly turns
-  again inside the ten minutes is silent; the disk guard's freezing
-  what fills a disk is said over its notice still critical, so it
-  is no turn and silent, as it was; any program that signs itself
-  as one of these senders can knock once in ten minutes; and no
-  battery ran down nor disk filled on a machine to show it.
+  again inside the ten minutes is silent for its length; a sender
+  an hour silent inside its turn knocks again at its next telling;
+  the daemon starting again forgets every turn, so the next said
+  anew knocks; the disk guard's freezing what fills a disk is said
+  over its notice still critical, so it is no turn and silent, as
+  it was; any program that signs itself as one of these senders
+  can knock once in ten minutes; and no battery ran down nor disk
+  filled on a machine to show it.
 - **A notices history set aside gives none of its ids again**
   (2026-12-17). A history that doesn't read is set aside and the
   daemon starts with none, and it began its ids at one again. The
