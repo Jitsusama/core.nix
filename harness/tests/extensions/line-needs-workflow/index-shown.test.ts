@@ -2,7 +2,8 @@
  * The workflow wired into pi on a machine a person sits at, whose
  * config lists the realms that carry: a line is judged, kept and
  * carried only where its session is shown to be of its realm, by a
- * starter's word in its own presence, and a session that only took
+ * starter's word in its own presence or by a hypha that names the
+ * realm and says a starter chose it, and a session that only took
  * the realm its machine starts in has its line counted once and
  * nothing more, whatever realm its hypha's README names.
  */
@@ -40,6 +41,8 @@ const WITHIN = '{"beyond": false, "about": ""}';
 /** Why a session that only took its machine's realm has nothing carried. */
 const ONLY_TOOK =
 	"no starter chose the realm tern for this session, which only took the realm its machine starts in";
+/** Why the hypha of such a session doesn't show it either. */
+const NOR_ITS_HYPHA = `${ONLY_TOOK}, and its hypha's README doesn't say a starter chose that realm for it`;
 
 /** The lines the session's hypha holds. */
 const held = () => readLines(laid("quests", QUEST)).lines;
@@ -100,7 +103,7 @@ describe("a line typed on a person's machine whose config lists the session's re
 					fired: 0,
 					session: SESSION,
 					ref: await refHere(WORDS),
-					why: ONLY_TOOK,
+					why: NOR_ITS_HYPHA,
 				},
 			]);
 		});
@@ -137,10 +140,22 @@ describe("a line typed on a person's machine whose config lists the session's re
 				expect(asked, "a model read it").toEqual([]);
 				expect(held(), "its hypha kept it").toEqual([]);
 				expect(counted).toMatchObject([
-					{ mechanism: "line-judge", fired: 0, why: ONLY_TOOK },
+					{ mechanism: "line-judge", fired: 0, why: NOR_ITS_HYPHA },
 				]);
 			},
 		);
+
+		it("is judged, and kept whole, on a hypha whose README names its realm and says a starter chose it", async () => {
+			hypha("realm: tern\nrealm-chosen-by: launcher\n");
+			answers["deep-1"] = WITHIN;
+			const { counted, reads, ends } = session();
+
+			await reads(WORDS);
+			await ends();
+
+			expect(counted).toMatchObject([{ mechanism: "line-judge", fired: 1 }]);
+			expect(held()).toMatchObject([{ words: WORDS, came: "within" }]);
+		});
 
 		it("is counted without a word of it, or its plain sum", async () => {
 			const { counted, reads, ends } = session();
