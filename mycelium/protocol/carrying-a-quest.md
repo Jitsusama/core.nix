@@ -607,6 +607,36 @@ named, one of a quest with another session standing on the made machine,
 and any asked on a made machine started as one no person works on, go as
 before.
 
+The machine that made both hears of a carry between two machines it
+made from the one the session left, which tells it of the carries
+that left it (see A Link), whether its node answered while the carry
+was made or not. Each minute its node reads what the machines it made
+told it so and, for each carry that left its teller for another
+machine it made, gives that machine the quest as a carry it asks
+itself gives it (A Carry an Orchestrator Orders, below): where the
+machine held nothing of the quest its mark in `given` is the carry's
+own, as that ask writes it, a gift to read becomes a session marked
+as the person's, and a machine that writes the quest already is left
+as it is. So what the session writes of the quest's record where it landed
+is taken home. A machine's word gives no more than that machine
+holds. The quest is one this node's own marks say the teller was
+given to write, whole or as a session. The teller is one this node's
+own link let in as a worker, and the machine the session went to is
+such a one or one its own book names for agents, whatever either
+says of itself. The carry names its teller as `from`,
+says its session left and refused nothing. A quest a person took back
+from the machine the session went to stays taken back, however often
+the carry is told, until a person gives it there by hand again. And
+none is given where a carry this node asks would give none: on a
+quest this machine doesn't share, or shares only for those under it,
+or while its handover here names a secret. The node judges each told
+carry again every minute by what it keeps then, so a quest the teller
+is given after is given then. Its log says each gift, and how it is
+taken back, and once each thing that withholds one. A made machine
+gone before the one that made it hears it tells nothing, and one
+tells of a carry for a day: where the machine that made it hears
+nothing of it for longer, the carry gives nothing.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where
@@ -1179,8 +1209,9 @@ address that ordered it: a session's, or the node's own name,
 `node@<machine>`, where a program asked the carry of it or it eased
 its machine, so a carry software began is told from one a cell
 asked. `sessions` says each session it carried: `{"session", "asked",
-"told", "handover", "arrive"}`. `asked` is when the carry was asked, before the session
-was told, as an RFC 3339 time to the millisecond. `handover` is what
+"told", "handover", "arrive"}`. `asked` is when the carry was asked,
+before the session was told, as an RFC 3339 time to the millisecond.
+`handover` is what
 the session's done file says its handover took, under `timed`, as
 `pi-carry` writes it: `{"ms", "steps", "failed"}`, the steps and
 `failed` as a line's own. `told` is how many milliseconds after
@@ -1219,6 +1250,59 @@ than 14 before it are let go. `mycelium timings`
 says, over the last day (`--hours` for more), how many of each act there
 were, how many failed, how long they took at the middle, the ninetieth
 and the worst, the same for each step, and the slowest step.
+
+`mycelium timings --moves` says the moves of those hours instead, a
+move being one session carried from one machine to another, as the
+machine that made the others holds them: the `carry` lines its own
+timings keep, and the newest 8 lines of each `carried.jsonl` in an
+`outbox.from-<machine>/` of a quest's scratch. A line laid there is
+that machine's claim: it is taken as from the machine its folder names
+and of the quest whose scratch it came home to, whatever it says, and
+a line that names a quest, a machine, a session or the step it failed
+at by other than letters, digits, dots, dashes and underscores is no
+line. Where its move went is that machine's word too, and the one
+line is sent on, so it names that machine only where it is the one
+that reads, or one its book (`made.jsonl`) says its realm's node made,
+let go since or not; any other is said as `a machine it doesn't know`.
+A line of its own timings names where its own node carried to. A line
+stamped more than a minute ahead is of no hour yet.
+
+A move took its carry's `ms`, said in seconds to a tenth. Its steps
+are the carry's, two of them opened where a file says what filled
+them: `push` as `push.told` and a `push.<step>` for each step of the
+handover, and `answer` as an `answer.<step>` for each step of the
+arrival and `answer.pi`, the pi's start: the close and the answer
+less the arrival, which begins as its start is answered. The arrival
+is read from the file the session sent home,
+`<session>.arrival.json` in `outbox.from-<machine>/` of the machine it
+went to, or from `arrivals/<session>.json` where it landed on the
+machine that reads, and only one stamped from a minute before the
+carry was asked until a minute after it ended. A move landed `whole`
+where that file says `whole`, and of a scratch that it was laid with
+nothing needed left; `short` where it says otherwise or says
+`scratchLate`, a scratch laid only after; and `unknown` where it says
+`arriving` or no file of this carry is there. Software began a move
+whose line's `by` opens `node@`; any other was asked.
+
+It prints one line, then a line a move, the oldest first, and nothing
+where there were none:
+
+```text
+3 moves in the last hour, 2 begun by software and 1 asked: median
+40.8 s, slowest 40.8 s (<quest> <from> to <to>, its answer.tree
+21.9 s); 1 whole, 1 not, 1 not known
+clock kind=move of=<session> at=<asked> whole=40.8
+slowest=answer.tree:21.9 steps=find:0.0,push.told:1.9,... end=ok
+by=software landed=whole
+```
+
+Each is one line, wrapped here. The middle and the slowest are of the
+moves seen to run where they went; the first line ends `; N failed`
+and `; N whose end wasn't said` where there were any, the second a
+line laid as the answer step began with none after it. In a move's
+line `whole` is how long the whole of it took, `end` is `ok`,
+`failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
+step that didn't happen is left out.
 
 ### A Carry an Orchestrator Orders
 
@@ -2594,11 +2678,14 @@ the leaving machine learns nothing of what it holds. The node's log
 says of a carry so asked `, on MACHINE's own word`. The quest's
 record crosses with a session so carried, over the same link and
 from the leaving machine alone: each file of it a made machine may
-write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
-what a session so carried writes of its quest on the machine it
-landed on reaches the machine that made the two by no road, since
-that machine gave the landing machine no such quest and takes nothing
-of one it never gave; the session can't carry itself back to the
+write, and its README as a first copy (A Shared Quest). What a
+session so carried writes of its quest on the machine it landed on
+is taken by the machine that made the two once that machine hears of
+the carry and gives the landing machine the quest (above), and not
+before, since it takes nothing of a quest it never gave. KNOWN WRONG:
+where the machine that made the two never hears of the carry, what
+the session writes stays on the machine it landed on; the session
+can't carry itself back to the
 machine it left, which holds the quest, nor on to a third before the
 quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the

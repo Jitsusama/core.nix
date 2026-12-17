@@ -86,7 +86,7 @@ impl Exchange {
             }
             if self.known.named.len() >= MOST_NAMED {
                 said!(
-                    "{}, a worker, named more than {MOST_NAMED} quests on this link, so \
+                    "{}, a worker, named more than {MOST_NAMED} hyphae on this link, so \
                      none it began is taken up before the next",
                     self.other
                 );
@@ -101,7 +101,7 @@ impl Exchange {
             }
             match self.places.begin_for(&self.other, id) {
                 Ok(Begun::Taken) => said!(
-                    "{}, a worker, began {id}, so it is taken up here as a quest given to it \
+                    "{}, a worker, began {id}, so it is taken up here as a hypha given to it \
                      to write, and shared",
                     self.other
                 ),

@@ -1,0 +1,283 @@
+//! Why an armed node starts no machine that reads stopped at a
+//! look, in cases: that what the node asked of the machine is said
+//! before all else, which machines a start may ask and in what
+//! order, when nothing is wanted, when what is out covers the want,
+//! which machines are due, and how the look's line says it.
+
+use std::fs;
+
+use jiff::Timestamp;
+use serde_json::{Value, json};
+use tokio::time::Instant;
+
+use super::acts::{line, may, osprey, skiff_beside_osprey};
+use super::empties::looks;
+use super::read;
+use super::starts::stopped_since;
+use crate::balance::{Act, Load, Verdict};
+use crate::node::stops_starts::Looking;
+use crate::node::stops_starts::acts::ASKED_AGAIN_AFTER;
+use crate::node::stops_starts::empties::Hands;
+use crate::node::stops_starts::starts::{SETTLES_WITHIN, STOPPED, keep_stopped};
+use crate::node::stops_starts::unstarted::{Held, Start, order};
+use crate::node::stops_starts::whys::{Said, Weighing};
+
+/// `names`, each its own.
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|&one| one.to_owned()).collect()
+}
+
+/// What a provider says of a machine it stopped.
+const TERMINATED: &str = "its place is TERMINATED";
+
+/// What a node that holds `held` says holds the start of each of
+/// `machines`, with the machine asked first where it names one, at
+/// a look whose watch would start a machine: `order` being those a
+/// start may ask, the first to ask first.
+fn each(held: &Held, order: &[&str], machines: &[&str]) -> Vec<(Start, Option<String>)> {
+    let (order, start) = (names(order), line(true, Act::Start, None));
+    (machines.iter())
+        .map(|machine| held.holds(machine, &start, &order))
+        .collect()
+}
+
+// What the node itself asked of a machine is said before anything
+// of need: an asking of it under way, a look's or one at need; a
+// start at need that ended well, until ten minutes pass; and an
+// asking that ended inside twenty minutes, however it ended.
+#[test]
+fn what_the_node_asked_of_a_stopped_machine_is_said_before_all_else() {
+    let (hands, began) = (Hands::default(), Instant::now());
+    let short = read(Some(Verdict::OneMore), 0);
+    let says = |now: Instant, machine: &str| {
+        let held = Held::of(&short, &hands, &[], now);
+        let mut said = each(&held, &["osprey", "kestrel", "tern"], &[machine]);
+        said.remove(0).0
+    };
+    assert!(hands.stopping.begin("osprey", began), "a look's asking");
+    assert_eq!(says(began, "osprey"), Start::Asking, "its asking under way");
+    hands.stopping.end("osprey", began);
+    assert_eq!(says(began, "osprey"), Start::JustAsked, "its asking ended");
+    let later = began + ASKED_AGAIN_AFTER;
+    assert_eq!(says(later, "osprey"), Start::Due, "twenty minutes on");
+    assert!(hands.starting.asks.begin("kestrel", began), "one at need");
+    assert_eq!(says(began, "kestrel"), Start::Asking, "a start at need");
+    hands.starting.asks.end("kestrel", began, true);
+    assert_eq!(says(began, "kestrel"), Start::Started, "it ended well");
+    let settled = began + SETTLES_WITHIN;
+    assert_eq!(says(settled, "kestrel"), Start::Due, "ten minutes on");
+    assert!(hands.starting.asks.begin("tern", began), "another at need");
+    hands.starting.asks.end("tern", began, false);
+    assert_eq!(
+        says(began, "tern"),
+        Start::JustAsked,
+        "its provider refused"
+    );
+}
+
+// A start may ask the machines the node kept as stopped and those
+// its records prove stopped twenty minutes or more, the last
+// stopped first: one its provider stopped a minute ago is none of
+// them and says nothing proves its stop, as does the node's own
+// machine and one it kept that says itself now. One it kept that
+// root's file names no longer is none of them either.
+#[test]
+fn a_machine_nothing_proves_stopped_is_none_a_start_may_ask() {
+    let now = Timestamp::now();
+    let armed = may(&["heron", "kestrel", "osprey", "skiff", "tern"]);
+    let others = [
+        stopped_since("kestrel", (now, 60), TERMINATED),
+        stopped_since("tern", (now, 1200), TERMINATED),
+        osprey(Some(0), 0, 0),
+    ];
+    let kept = names(&["osprey", "skiff", "heron", "gull"]);
+
+    let asked = order("skiff", &armed, &others, &kept, now);
+
+    assert_eq!(
+        asked,
+        names(&["heron", "tern"]),
+        "wanted heron, kept as stopped, then tern, proved stopped, and no other"
+    );
+    let said = each(&Held::default(), &["heron", "tern"], &["kestrel", "osprey"]);
+    let unproved = (Start::StopUnproved, None);
+    assert_eq!(said, vec![unproved.clone(), unproved]);
+}
+
+// Nothing is wanted until the look's watch would start a machine or
+// the readings between two looks said one more together: one
+// reading that says the realm is short asks nothing by itself.
+#[test]
+fn with_no_one_more_wanted_a_stopped_machine_says_no_need() {
+    let stops = line(true, Act::Stop, Some("kestrel"));
+    let asked = names(&["osprey"]);
+    let short = Held {
+        more: 3,
+        ..Held::default()
+    };
+    assert_eq!(
+        short.holds("osprey", &stops, &asked),
+        (Start::NoNeed, None),
+        "one reading alone"
+    );
+    let together = Held {
+        together: true,
+        ..Held::default()
+    };
+    assert_eq!(
+        together.holds("osprey", &stops, &asked),
+        (Start::Due, None),
+        "two readings together"
+    );
+    assert_eq!(
+        each(&Held::default(), &["osprey"], &["osprey"]),
+        vec![(Start::Due, None)],
+        "a watch that would start one"
+    );
+}
+
+// The starts that are out count against what is wanted, and a
+// look's own start that ended well holds every other for ten
+// minutes: a machine neither leaves a start for is settling. The
+// machines whose starts are out, and one asked lately, are passed
+// over for the next to ask.
+#[test]
+fn starts_that_are_out_or_one_just_ended_well_cover_the_want() {
+    let out = |more: usize| Held {
+        need: names(&["kestrel"]),
+        started: names(&["tern"]),
+        together: true,
+        more,
+        ..Held::default()
+    };
+    let asked = ["osprey", "kestrel", "tern"];
+    assert_eq!(
+        each(&out(2), &asked, &["osprey"]),
+        vec![(Start::Settling, None)],
+        "two wanted and two out"
+    );
+    assert_eq!(
+        each(&out(3), &asked, &["osprey"]),
+        vec![(Start::Due, None)],
+        "three wanted and two out"
+    );
+    let passed = Held {
+        just_asked: names(&["heron"]),
+        ..out(3)
+    };
+    assert_eq!(
+        each(
+            &passed,
+            &["kestrel", "tern", "heron", "osprey"],
+            &["osprey"]
+        ),
+        vec![(Start::Due, None)],
+        "those out and the one asked lately are passed over"
+    );
+    let (hands, began) = (Hands::default(), Instant::now());
+    let short = read(Some(Verdict::OneMore), 0);
+    hands.starting.started.at(began);
+    let held = Held::of(&short, &hands, &[], began);
+    assert_eq!(
+        each(&held, &asked, &["osprey"]),
+        vec![(Start::Settling, None)],
+        "a look's start that ended well this second"
+    );
+    let held = Held::of(&short, &hands, &[], began + SETTLES_WITHIN);
+    assert_eq!(
+        each(&held, &asked, &["osprey"]),
+        vec![(Start::Due, None)],
+        "ten minutes on"
+    );
+}
+
+// As many machines are due as are wanted and not out, the last
+// stopped first, and each machine behind them names the one asked
+// first: the want read from the node's own count of the readings
+// between its looks and from how many its reading says are short,
+// at a look whose watch would start none.
+#[test]
+fn as_many_are_due_as_are_wanted_and_the_rest_name_the_first() {
+    let mut hands = Hands::default();
+    let mut short = read(Some(Verdict::OneMore), 0);
+    short.pack.as_deref_mut().expect("a pack").more = Some(2);
+    let need = &mut hands.starting.need;
+    assert_eq!(need.read(short.pack.as_deref()), 0, "one reading alone");
+    assert_eq!(need.read(short.pack.as_deref()), 2, "two together");
+    let held = Held::of(&short, &hands, &[], Instant::now());
+    let stops = line(true, Act::Stop, Some("kestrel"));
+    let order = names(&["osprey", "heron", "wren"]);
+    let said: Vec<_> = (order.iter())
+        .map(|machine| held.holds(machine, &stops, &order))
+        .collect();
+    assert_eq!(
+        said,
+        vec![
+            (Start::Due, None),
+            (Start::Due, None),
+            (Start::Another, Some("osprey".to_owned())),
+        ]
+    );
+}
+
+// A look's line says what holds the start of each machine that
+// reads stopped beside why it isn't stopped, read from the node's
+// own file of those it stopped, with the machine asked first where
+// that is another, and says it of no other machine. Where that
+// file can't be read, it says nothing of any start.
+#[tokio::test]
+async fn a_looks_line_says_what_holds_the_start_of_a_machine_that_reads_stopped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 600), "exit 0");
+    let folder = looks(dir.path());
+    keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
+    keep_stopped(&folder, "kestrel").expect("kestrel is kept as stopped");
+    let armed = may(&["heron", "kestrel", "osprey"]);
+    let start = line(true, Act::Start, None);
+    let mut reading = read(Some(Verdict::OneMore), 0);
+    let stopped = || Some(TERMINATED.to_owned());
+    let row = |machine: &str, stopped: Option<String>| Load {
+        machine: machine.to_owned(),
+        stopped,
+        ..Load::default()
+    };
+    reading.machines = vec![
+        row("heron", None),
+        row("kestrel", stopped()),
+        row("osprey", stopped()),
+    ];
+    let weighing = Weighing::of(&reading);
+    let held = Held::of(&reading, &Hands::default(), &[], Instant::now());
+    let mut machines = Looking::default().whys(&start, &armed, &weighing);
+
+    (skiff.unstarted(&start, &armed, &held, &folder, &mut machines)).await;
+
+    let kept = Said::of(line(true, Act::Start, None), machines).keep(&folder);
+    assert_eq!(kept.ok(), Some(true), "the look's line is kept");
+    let day = fs::read_to_string(folder.join("2026-12-16.jsonl")).expect("the day's file");
+    let kept: Value = serde_json::from_str(day.trim_end()).expect("its one line");
+    assert_eq!(
+        kept["machines"],
+        json!([
+            {"machine": "heron", "sessions": 0, "why": "unweighed"},
+            {"machine": "kestrel", "sessions": 0, "why": "stopped", "start": "due"},
+            {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "another",
+             "of": "kestrel"},
+        ])
+    );
+    fs::remove_file(folder.join(STOPPED)).expect("the file goes");
+    fs::create_dir(folder.join(STOPPED)).expect("a folder in its place");
+    let mut machines = Looking::default().whys(&start, &armed, &weighing);
+
+    (skiff.unstarted(&start, &armed, &held, &folder, &mut machines)).await;
+
+    assert_eq!(
+        serde_json::to_value(&machines).expect("what it says of them"),
+        json!([
+            {"machine": "heron", "sessions": 0, "why": "unweighed"},
+            {"machine": "kestrel", "sessions": 0, "why": "stopped"},
+            {"machine": "osprey", "sessions": 0, "why": "stopped"},
+        ]),
+        "a file that can't be read"
+    );
+}

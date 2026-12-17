@@ -269,6 +269,9 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     let mut inputs = contract::inputs_but(|realm| {
         realm["session"]["s-tide01"]["presence"]["waits"] = json!([{"job": "j7",
             "label": "cargo test --lib", "until": clock::text_of(until)}]);
+        // The node counts a carry stuck half an hour after its order.
+        realm["session"]["s-reef02"]["stuck"] = json!({"why": "carry-stuck",
+            "since": ordered + 1_800_000, "by": "node", "of": "tern never answered"});
     });
     inputs.carries.took(&json!({"records": [
         {"key": "carry:s-reef02:1", "kind": "carry", "at": clock::text_of(ordered),
@@ -296,12 +299,12 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     assert_eq!(
         row("REEF02").map(|row| &row["note"]),
         Some(&json!([{"said": "carried to tern by Tide Tables \u{b7} tern never answered"}])),
-        "a carry stuck is noted as Carried's own row notes it"
+        "a carry the node says is stuck is noted as Carried's own row notes it"
     );
     assert_eq!(
         row("REEF02").map(|row| &row["side"][1]),
         Some(&json!({"as": "lasted", "at": ordered})),
-        "since it was ordered"
+        "since it was ordered, as Carried says, and not since the node counted it stuck"
     );
     assert!(
         row("LAMP02").is_none(),
@@ -309,8 +312,10 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     );
     assert_eq!(
         row("NETS01").map(|row| &row["note"]),
-        Some(&json!([{"said": "waits on Tide Tables's answer"}])),
-        "the node's own reason is said as it words it"
+        Some(&json!([{
+            "said": "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01"
+        }])),
+        "its session's own reason is said in the place's words, then what it is stuck on"
     );
     let page = contract::made_of(&inputs, "cell/TIDE01", &["drawer:cell:TIDE01"]);
     assert_eq!(
@@ -322,6 +327,18 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         (facts.as_array().into_iter().flatten())
             .any(|fact| *fact == json!({"name": "Waiting On", "said": "cargo test --lib"})),
         "and so does its drawer: {facts}"
+    );
+    let said = "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01";
+    let page = contract::made_of(&inputs, "cell/NETS01", &["drawer:cell:NETS01"]);
+    assert_eq!(
+        page["row:cell/NETS01:waiting-on"]["row"]["side"][0]["said"], said,
+        "a reason its session says is the same sentence on its page, never its key"
+    );
+    let facts = &page["drawer:cell:NETS01"]["drawer"]["facts"];
+    assert!(
+        (facts.as_array().into_iter().flatten())
+            .any(|fact| *fact == json!({"name": "Waiting On", "said": said})),
+        "and in its drawer: {facts}"
     );
 }
 

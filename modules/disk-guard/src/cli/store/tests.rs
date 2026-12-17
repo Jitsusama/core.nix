@@ -36,7 +36,7 @@ fn a_quest_long_unread_is_still_said_beside_an_entry_that_wont_list() {
     });
     assert!(ends.read.is_empty(), "a quest beside it could end an owner");
     let of_the_quest = format!(
-        "A quest has been unread since 1970-01-04T00:00:00Z, and until it reads no tree's \
+        "A hypha has been unread since 1970-01-04T00:00:00Z, and until it reads no tree's \
          builds are cleared as nobody's or as idle: {opens}."
     );
     assert_eq!(
@@ -47,7 +47,7 @@ fn a_quest_long_unread_is_still_said_beside_an_entry_that_wont_list() {
     // The guard's date stands over the folder's last write, as over
     // a README's.
     ends.dated.insert(PathBuf::from("/q"), 8.0 * DAY);
-    let of_the_folder = "A folder of quests hasn't listed since 1970-01-09T00:00:00Z, and \
+    let of_the_folder = "A folder of hyphae hasn't listed since 1970-01-09T00:00:00Z, and \
                          until it lists no tree's builds are cleared as nobody's or as idle: \
                          \"/q\": lost.";
     assert_eq!(
