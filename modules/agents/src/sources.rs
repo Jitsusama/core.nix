@@ -3775,10 +3775,11 @@ pub(crate) mod tests {
     /// His answer to a session that reads heard, which the node
     /// refused to hand on (unreached.rs), is kept as one to a session
     /// nothing hears is: its ask is shown no more, and the answer is
-    /// handed the node as the rows are next made, stays owed where the
-    /// node still can't hand it on, and is handed again until the node
-    /// takes it. Refused him, it was kept nowhere and the ask stood
-    /// on, to be answered again.
+    /// handed the node as the rows are made of it, which is at once,
+    /// stays owed where the node still can't hand it on, and is handed
+    /// again once `GIVEN_AGAIN_MS` have passed, until the node takes
+    /// it. Refused him, it was kept nowhere and the ask stood on, to
+    /// be answered again.
     #[test]
     fn an_answer_the_node_refused_to_hand_on_is_owed_until_the_node_takes_it() {
         let folder =
@@ -3809,7 +3810,7 @@ pub(crate) mod tests {
             None,
             "an ask he answered stood on though the node refused only to hand it on"
         );
-        let mut at = NOON + 2_000;
+        let mut at = NOON + 1_000;
         for (gave, stood) in [
             (
                 wants::kept::Gave::Missed(why.to_owned()),
@@ -3817,7 +3818,6 @@ pub(crate) mod tests {
             ),
             (wants::kept::Gave::Took, "in reach again"),
         ] {
-            let _ = heard(&mut inputs, asking(at), at);
             let give = inputs.kept_wants.to_give(at);
             assert_eq!(
                 give.iter().map(|one| &one.ask).collect::<Vec<_>>(),
@@ -3836,8 +3836,8 @@ pub(crate) mod tests {
                 "{stood}: the ask he answered was shown again"
             );
             at += wants::kept::GIVEN_AGAIN_MS;
+            let _ = heard(&mut inputs, asking(at), at);
         }
-        let _ = heard(&mut inputs, asking(at), at);
         assert_eq!(
             inputs.kept_wants.to_give(at),
             Vec::new(),
