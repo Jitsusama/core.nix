@@ -96,6 +96,22 @@ describe("a conclude of their quest with something open, and no reason given", (
 		expect(state.questStatus).toBe("active");
 	});
 
+	// Told only that a reason raises a row, a cell gave one and rang the
+	// person over a hypha a cell had asked for.
+	it("is told that the row a reason raises rings them and what it is for, and the cell's road", async () => {
+		const { concludes } = await quest("- [ ] open item");
+
+		const held = refusal(await concludes());
+
+		expect(held).toContain(
+			"raises a row in their launcher, which rings them with what is open and your reason: it is for work they asked for or took up that should close with that open.",
+		);
+		expect(held).toContain(
+			"Where a cell asked for this hypha and its record doesn't say so, say your reason to that cell and leave the hypha open, raising no row.",
+		);
+		expect(held).not.toContain("or, where it should close with that open");
+	});
+
 	it("concludes on a yes they type in its window, with no row raised", async () => {
 		const { state, ctx, concludes, row } = await quest("- [ ] open item");
 		(ctx as { hasUI: boolean }).hasUI = true;

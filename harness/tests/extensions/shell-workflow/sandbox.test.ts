@@ -130,9 +130,11 @@ describe("what a session asks for", () => {
 		).toEqual({
 			kind: "strict",
 			landrun: "/bin/landrun",
+			// This finder answers one path for every program: bubblewrap's,
+			// which closes the network where the grants do, and the logger's.
+			bwrap: "/bin/landrun",
 			github,
 			gcloud,
-			// This finder answers one path for every program, the logger's too.
 			logger: "/bin/landrun",
 		});
 	});

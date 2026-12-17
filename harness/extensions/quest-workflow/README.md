@@ -237,7 +237,15 @@ shipped and tested.
   documents with their stages, its attached sessions, `resume`
   (the session a closed quest reopens in, its folder, and `at`,
   when it was last live by its log or its presence), `start`
-  (the folder `spawn` would open it in) and `updated`. What a
+  (the folder `spawn` would open it in) and `updated`. A quest
+  a worker machine left behind also says `leftBehind`: the machine it
+  was found `on`, when it was last `written` where the node
+  still says, and when home's node had it `takenUp`. It is one
+  that began on a worker machine, that no living session names
+  and that went a day with no write, by the node's one read of
+  the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
+  asked once a pass; its priority stands, no file of it changes,
+  and where the node gives no answer no quest says `leftBehind`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
@@ -852,6 +860,23 @@ while it waits its turn leaves without running.
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
+- A retired quest's drafts: a retire closes each draft the
+  quest's own record names that the account signed in to its host
+  wrote and nobody else reviewed or commented on, and names each
+  one closed, with what opens it again, in its answer and its
+  Journey (`lib/mesh/looks/own-drafts.ts`). A change out of
+  draft, one another account wrote or spoke on, one another live
+  quest's record keeps as open, one an open change is stacked on,
+  and one whose host can't say which it is stay open and are
+  named with why. Where any change the quest proposed can't be
+  read, none is closed, since the row that holds a retire for
+  the person's word says how many drafts close with it and no
+  count then stands. A close its host refuses is said, and the
+  retire goes on. The first close a retire makes from a machine
+  tells its session to send the person's steward the change's
+  link and how its host reads it before another quest is
+  retired. A conclude closes nothing, and the branch of a draft
+  so closed stays.
 - Sharing the machine by quest: the agent's commands and
   subagents carry `PI_QUEST`, the loaded quest's id, and on
   Linux every session keeps `$XDG_RUNTIME_DIR/jobs/quests.json`,
@@ -1013,9 +1038,25 @@ while it waits its turn leaves without running.
   It is named by its hypha's address, or by its session's own
   where it has no hypha: that one ends with its session, and
   reads as an asker that ended once the session's presence names
-  its end (`lib/mesh/own-flow.ts`).
+  its end (`lib/mesh/own-flow.ts`). A machine the person sits at
+  has no node to ask, so there the hypha names the cell its
+  sprout's seed says the session came from, as `split-from`
+  takes it: the word of whoever started pi, which no node
+  vouches for.
   A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. Where a
+  nothing and no quest above it names an address. A hypha made
+  before its record named a cell says no `asker`, so the cell
+  its `split-from` names is read as its asker
+  (`lib/internal/quest/fields/asker.ts`), and the session's own
+  record and end go by that. `split-from` is written also for a
+  start the person asked through a cell, so as such a hypha
+  closes on a worker machine its node is asked once more who
+  asked the session's start, and it is held as theirs where the
+  node may say they did or gives no answer: the stricter of the
+  two readings. And a hypha a cell asked for is held as theirs
+  where a line of their own stands in the log of the session
+  that closes it, so work they took up after it was made is not
+  closed without them. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged
@@ -1029,7 +1070,11 @@ while it waits its turn leaves without running.
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was
-  open within the minute and a row had stood for each. With a
+  open within the minute and a row had stood for each. The
+  second way is said with what it costs: the row rings them and
+  is for work they asked for or took up, and the reason for
+  closing a hypha a cell asked for goes to that cell, with no
+  row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered

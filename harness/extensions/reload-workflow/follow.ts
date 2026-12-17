@@ -46,6 +46,12 @@
  * the session now (follow-now.ts), through what it leaves in the
  * session's cell; a room's seat leaves its own there (room.ts).
  *
+ * A session at rest that has made no run since it last reloaded
+ * leaves what its install has now for an hour from when that was laid
+ * (lib/internal/reload/rest.ts), so however many lays land an idle
+ * session reloads at most once an hour. One whose run has just ended
+ * reloads then, as ever, and an ask to reload now is no rest's to hold.
+ *
  * Long because the follower is one closure over a session's state:
  * its moments, its turn, and its hand-over to a host, a prompt or a
  * holder all read and write what the others do.
@@ -63,6 +69,7 @@ import {
 	sessionKeyOf,
 	withSession,
 } from "../../lib/core/session/index.ts";
+import { leftForAnotherAt } from "../../lib/internal/carry/current-code.ts";
 import { carryHoldsYet } from "../../lib/internal/carry/under-way.ts";
 import {
 	type LinkChange,
@@ -88,6 +95,12 @@ import {
 	runsOf,
 } from "../../lib/internal/reload/loaded.ts";
 import { unheardMove } from "../../lib/internal/reload/removed-move.ts";
+import {
+	lastReloadAt,
+	REST_MS,
+	ranSince,
+	takesLaid,
+} from "../../lib/internal/reload/rest.ts";
 import type { PackageSettings } from "../../lib/internal/reload/settings.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import {
@@ -111,7 +124,7 @@ import {
 	type RestartAsk,
 } from "../../lib/internal/session/park.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
-import { codeTeller } from "./code-said.ts";
+import { codeTeller, LOADED } from "./code-said.ts";
 import { reloadNow } from "./follow-now.ts";
 import { HELD_MS, lettingGoOfHeld } from "./held.ts";
 import {
@@ -139,6 +152,13 @@ const RECHECK_MS = 30_000;
  * restore loaded and said nothing of why.
  */
 export const WAITING_ENTRY = "reload-waiting";
+
+/**
+ * Its reason for leaving what its install has now: at rest, with no
+ * run made since it last reloaded, and the lay not yet an hour old.
+ */
+export const RESTS =
+	"it has made no run since it last reloaded, so it takes what its install has now once that has been laid an hour, or as its next run ends";
 
 /** Its reason for a move taken while git was asked what came in. */
 export const MOVE_TAKEN_AS_ASKED = "a move waits, taken as git was asked";
@@ -203,6 +223,8 @@ export async function follow(
 		settleMs = SETTLE_MS,
 		turnRetryMs = TURN_RETRY_MS,
 		owedRetryMs = OWED_RETRY_MS,
+		restMs = REST_MS,
+		loadedAt = LOADED,
 	}: {
 		env?: NodeJS.ProcessEnv;
 		quietMs?: number;
@@ -217,6 +239,10 @@ export async function follow(
 		turnRetryMs?: number;
 		/** How soon it asks again while a turn put off waits on its reload. */
 		owedRetryMs?: number;
+		/** How long a session with no run since its reload leaves a lay. */
+		restMs?: number;
+		/** When this code was loaded, where no later reload is noted. */
+		loadedAt?: number;
 	} = {},
 ): Promise<Follower | undefined> {
 	const inHost = hosted() !== undefined;
@@ -673,6 +699,39 @@ export async function follow(
 	// Its own reload, handed on and never run, is asked again (held.ts).
 	const letGoIfHeld = lettingGoOfHeld(pi);
 
+	/**
+	 * When a session at rest takes what its install has now, or nothing
+	 * where it may now (rest.ts): it has made a run since it last
+	 * reloaded, or the lay it lacks is an hour old and its place in the
+	 * spread past that, so a machine's idle sessions don't all reload at
+	 * the hour. The lay's time is its install's own record of leaving
+	 * the version this session runs, and never later than this runtime
+	 * heard of it. Links that moved under a reload are no lay, and
+	 * rest on nothing, whether or not a lay came with them: the
+	 * session runs code loaded half from what its links left.
+	 */
+	const restsUntil = (): number | undefined => {
+		if (reloadedStale || moved.size === 0) return undefined;
+		const now = Date.now();
+		const heard = heardAt ?? now;
+		const reloadedAt = lastReloadAt(key ?? ctx, loadedAt);
+		const again = takesLaid(
+			{
+				laidAt: Math.min(leftForAnotherAt(running().root) ?? heard, heard),
+				reloadedAt,
+				ranSince: ranSince(key ?? ctx, reloadedAt),
+			},
+			now - place,
+			restMs,
+		);
+		if (again === "now") return undefined;
+		// Said of the hour alone: its place past it is the spread's wait.
+		if (now < again) {
+			sayWhy(RESTS, { until: new Date(again + place).toISOString() });
+		}
+		return again + place;
+	};
+
 	/** Read each install's link for a move the watch missed; whether any moved. */
 	const behindNow = (): boolean => {
 		if (roots.length === 0) roots = installedRoots(settings);
@@ -778,6 +837,14 @@ export async function follow(
 		}
 		if (moment === "wait") {
 			recheck = setTimeout(() => consider(), RECHECK_MS);
+			recheck.unref?.();
+			return;
+		}
+		// A session at rest leaves a lay until it has made a run or its
+		// hour is up; one whose run has just ended has made one.
+		const rested = moment === "now" && !afterRun ? restsUntil() : undefined;
+		if (rested !== undefined) {
+			recheck = setTimeout(() => consider(), rested - Date.now());
 			recheck.unref?.();
 			return;
 		}

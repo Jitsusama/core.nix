@@ -3,13 +3,15 @@
 //! from one that only reads like it.
 
 use serde_json::Value;
+use std::borrow::Cow;
 
 /// A sum of all `wants`, an ask as its presence says it, says: its
 /// kind, its line and its whole question as its session wrote them,
 /// and everything it offers (the harness's `ask`: each answer with
 /// what follows it, the one recommended, whether his own words are
-/// taken, and a look's kind, target, title and carried text), sixteen
-/// hex digits and none of its letters. "" where it can't be written
+/// taken, and a look's kind, target, title and carried text, though
+/// not its kind of notice: `shown`), sixteen hex digits and none of
+/// its letters. "" where it can't be written
 /// out, which no reader takes for a sum, and where it says nothing
 /// (`says_nothing`). Such a want summed by its kind alone, so every
 /// one of a kind summed alike, and the shell, which takes an equal
@@ -39,6 +41,26 @@ use serde_json::Value;
 /// ask against it, and can work a short value between parts that are
 /// known out of it, as with the name an ask is known by (`known`).
 pub(super) fn summed(wants: &Value) -> String {
+    summed_by(wants, false)
+}
+
+/// The sum `wants` had while a look's kind of notice was summed with
+/// the rest, where it is a look that says one; none for every other
+/// ask, whose sum never moved. It is served beside the sum (`sumWas`),
+/// since what was kept of such a look before the kind left the sum,
+/// his putting off here and in the shell and an answer of his still
+/// owed it, is kept under this one: held to the sum alone, each such
+/// look stood again once, put off or opened, at the update that
+/// changed how it sums. Whoever keeps a sum takes an ask as the one
+/// kept where either meets it.
+pub(super) fn summed_was(wants: &Value) -> Option<String> {
+    let _ = wants["ask"]["look"].get("noticeKind")?;
+    Some(summed_by(wants, true)).filter(|sum| !sum.is_empty())
+}
+
+/// The sum of `wants`, a look's kind of notice summed with the rest
+/// where `kind_too`, as it was, and left out otherwise (`shown`).
+fn summed_by(wants: &Value, kind_too: bool) -> String {
     if says_nothing(wants) {
         return String::new();
     }
@@ -55,6 +77,10 @@ pub(super) fn summed(wants: &Value) -> String {
         .map(|ask| {
             ask.iter()
                 .filter(|(part, _)| !unsummed(part))
+                .map(|(part, said)| match part.as_str() {
+                    "look" if !kind_too => (part, shown(said)),
+                    _ => (part, Cow::Borrowed(said)),
+                })
                 .collect::<Vec<_>>()
         })
         .filter(|parts| !own_words || !parts.is_empty());
@@ -63,6 +89,25 @@ pub(super) fn summed(wants: &Value) -> String {
         |_| String::new(),
         |written| format!("{:016x}", super::sum(&written)),
     )
+}
+
+/// A look as it is summed: all it says but its kind of notice
+/// (`noticeKind`), which says where his list files the look and not
+/// what it shows. The harness holds a look laid again under another
+/// kind to be the one he already has (its lib/mesh/presence-looks.ts,
+/// read at c047eed9, 2026-12-16), so summed with the rest a look he
+/// put off lost its putting off, and showed once more, when its
+/// session first said a kind. One that says none is summed as it
+/// stands, to the letter it was.
+fn shown(look: &Value) -> Cow<'_, Value> {
+    match look.as_object() {
+        Some(parts) if parts.contains_key("noticeKind") => {
+            let mut parts = parts.clone();
+            let _ = parts.remove("noticeKind");
+            Cow::Owned(Value::Object(parts))
+        }
+        _ => Cow::Borrowed(look),
+    }
 }
 
 /// Whether `wants` says nothing, as this daemon serves it: no word in
@@ -119,7 +164,7 @@ pub(super) fn is_sum(said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{PutOff, asks};
+    use super::super::{PutOff, Session, asks};
     use serde_json::{Value, json};
 
     /// The sum `want` is served with, as a session's record and each
@@ -264,6 +309,146 @@ mod tests {
                 .map(|at| sum_of(&and(&first, at, "anew")) == sum),
             [false; 3],
             "whether an ask with a part more, one nothing here names, sums as the one before it"
+        );
+    }
+
+    /// A look's kind of notice says where his list files it, not what
+    /// it shows: the harness holds one laid again under another kind
+    /// to be the look he already has (its lib/mesh/presence-looks.ts,
+    /// read at c047eed9, 2026-12-16). Summed with the rest, a look he
+    /// put off showed once more when its session laid it again saying
+    /// a kind, at each lay and update that first carried one. So the
+    /// kind is no part of the sum, and a look that says none sums as it
+    /// did; a part of that name anywhere but on the look is summed as
+    /// any part nothing here names.
+    #[test]
+    fn a_look_s_kind_of_notice_is_no_part_of_its_sum() {
+        let laid = |kind: Option<&str>, title: &str| {
+            let mut want = json!({"kind": "approval", "said": "Read the report",
+                "since": "2026-12-16T09:00:00.000Z",
+                "ask": {"raised": 3, "look": {"kind": "page",
+                    "target": "https://example.test/report", "title": title}}});
+            if let Some(kind) = kind {
+                want["ask"]["look"]["noticeKind"] = json!(kind);
+            }
+            want
+        };
+        let plain = sum_of(&laid(None, "The report"));
+        assert_eq!(
+            ["important", "interest", "none"]
+                .map(|kind| sum_of(&laid(Some(kind), "The report")) == plain),
+            [true; 3],
+            "whether a look that says a kind of notice, important, interest and none in \
+             turn, sums as the same look saying none"
+        );
+        assert_ne!(
+            sum_of(&laid(Some("important"), "The report, again")),
+            plain,
+            "a look that says another title beside a kind of notice summed as the one before it"
+        );
+        assert_ne!(
+            sum_of(&and(&laid(None, "The report"), "/ask", "noticeKind")),
+            plain,
+            "an ask with a part named as a look's kind of notice, but not on its look, \
+             summed as the one before it"
+        );
+    }
+
+    /// A look to read, as a session lays one that asks nothing back:
+    /// that it was seen is the one answer it offers, and it says its
+    /// kind of notice where `kind` names one.
+    fn read(kind: Option<&str>, title: &str) -> Value {
+        let mut want = json!({"id": "approval@2026-12-16T09:00:00.000Z", "kind": "approval",
+            "said": "Read the report", "since": "2026-12-16T09:00:00.000Z",
+            "ask": {"choices": [{"value": "seen", "label": "Seen"}],
+                "allowOther": false, "raised": 3, "look": {"kind": "page",
+                "target": "https://example.test/report", "title": title}}});
+        if let Some(kind) = kind {
+            want["ask"]["look"]["noticeKind"] = json!(kind);
+        }
+        want
+    }
+
+    /// The sum `read` had, laid as of interest under the title The
+    /// report, while a look's kind of notice was summed with the rest:
+    /// what the daemon at d9e7fbfd served of it, and so what a file
+    /// written before the kind left the sum keeps.
+    const AS_IT_WAS: &str = "bde255e98d0c0325";
+
+    /// A look that says a kind of notice is served the sum it had
+    /// while the kind was summed (`sumWas`) beside the one it has now,
+    /// so what was kept of it before is still held to be it. No other
+    /// ask is served one, and a look that says otherwise is apart
+    /// under both.
+    #[test]
+    fn a_look_that_says_a_kind_is_served_the_sum_it_had_too() {
+        let served = |want: &Value| asks("SKIFF", want, (&PutOff::default(), 0));
+        let kind = served(&read(Some("interest"), "The report"));
+        assert_eq!(
+            kind["sumWas"],
+            json!(AS_IT_WAS),
+            "a look that says a kind of notice isn't served the sum it had while the kind \
+             was summed"
+        );
+        assert_eq!(
+            kind["sum"],
+            served(&read(None, "The report"))["sum"],
+            "a look that says a kind of notice sums otherwise than the same look saying none"
+        );
+        let question = json!({"id": "question@2026-12-16T09:00:00.000Z", "kind": "question",
+            "said": "Which tide?", "since": "2026-12-16T09:00:00.000Z"});
+        let unkind = [read(None, "The report"), look(), question];
+        assert_eq!(
+            unkind.map(|want| served(&want)["sumWas"].clone()),
+            [Value::Null, Value::Null, Value::Null],
+            "whether an ask that says no kind of notice, a look to read, a look with \
+             answers and a question in turn, is served no sum it had"
+        );
+        let other = served(&read(Some("interest"), "The report, again"));
+        assert!(
+            other["sum"] != kind["sum"]
+                && other["sumWas"] != kind["sumWas"]
+                && other["sumWas"] != kind["sum"]
+                && other["sum"] != kind["sumWas"],
+            "a look that says another title summed as the one before it, now or as it was"
+        );
+    }
+
+    /// A look he put off before the kind left the sum is kept under
+    /// the sum it had (`AS_IT_WAS`). Laid again it is still the one he
+    /// put off, to its record and to its session's standing, and rings
+    /// for nothing; one that says otherwise under its name is another
+    /// ask, as ever.
+    #[test]
+    fn a_look_put_off_under_the_sum_it_had_is_still_put_off() {
+        let want = read(Some("interest"), "The report");
+        let known = asks("SKIFF", &want, (&PutOff::default(), 0))["known"]
+            .as_str()
+            .unwrap_or("none served")
+            .to_owned();
+        let mut put_off = PutOff::default();
+        let _ = put_off.put(&known, AS_IT_WAS, 1_000);
+        let held = |want: &Value| {
+            let record = asks("SKIFF", want, (&put_off, 2_000));
+            let session = json!({"standing": "running",
+                "presence": {"addresses": ["SKIFF"], "wants": want}});
+            (
+                record["putOff"] == true,
+                record["rings"] == true,
+                put_off.holds_for(Session(&session), 2_000),
+            )
+        };
+        assert_eq!(
+            held(&want),
+            (true, false, true),
+            "whether a look put off under the sum it had with its kind is served put off, \
+             rings, and holds its session put off"
+        );
+        assert_eq!(
+            held(&read(Some("interest"), "The report, again")),
+            (false, false, false),
+            "whether a look that says another title, under the name of one he put off, is \
+             served put off, rings, and holds its session put off"
         );
     }
 

@@ -41,7 +41,7 @@ import { GIT_REFUSED } from "../../internal/sandbox/tree-git.ts";
 import type { Exec } from "../exec/index.ts";
 import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
-import { detachedAt, onlyDeleted } from "./history.ts";
+import { detachedAt, onlyDeleted, quietGit } from "./history.ts";
 import {
 	gitMovedAt,
 	resolvedPath as resolved,
@@ -435,8 +435,7 @@ export async function nothingOnlyHere(
 	| { branch: string; commit: string; remote?: string; copies?: string[] }
 	| undefined
 > {
-	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	const git = quietGit(exec, path);
 	const head = await headBranch(git);
 	if (head === undefined) return undefined;
 	const kept = await nothingButItsBranch(exec, path);
@@ -472,8 +471,7 @@ export async function stillNothingOnlyHere(
 		copies?: readonly string[];
 	},
 ): Promise<boolean> {
-	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	const git = quietGit(exec, path);
 	const head = await headBranch(git);
 	if (head?.branch !== judged.branch || head.commit !== judged.commit) {
 		return false;
@@ -540,8 +538,7 @@ export async function nothingButItsBranch(
 	path: string,
 	copies?: readonly string[],
 ): Promise<{ branch: string; commit: string; copies?: string[] } | undefined> {
-	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	const git = quietGit(exec, path);
 	const head = await headBranch(git);
 	if (head === undefined) return undefined;
 	const { branch: name, commit } = head;
@@ -720,8 +717,7 @@ async function untouched(
 	path: string,
 	commit: string,
 ): Promise<"clean" | "emptied" | false | { refused: string }> {
-	const git = (...args: string[]) =>
-		exec("git", ["-C", path, "--no-optional-locks", ...args]);
+	const git = quietGit(exec, path);
 	const head = await git("rev-parse", "HEAD");
 	if (head.code === GIT_REFUSED) return { refused: head.stderr };
 	if (head.code !== 0 || head.stdout.trim() !== commit) return false;

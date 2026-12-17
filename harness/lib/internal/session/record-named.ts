@@ -47,14 +47,15 @@ import {
 	type AgainAnswer,
 	againCommand,
 	askHeld,
-	BEGINS_CARRIED_ENV,
+	BEGINS_CARRIED,
 	type HeldAnswer,
-	KEEPS_SESSIONS_ENV,
+	KEEPS_SESSIONS,
 	nameAgain,
 	roomStartReads,
 	startMisses,
 	takeBackAgain,
 } from "../reload/laid.ts";
+import { launcherFile, launcherSays } from "../reload/launcher-says.ts";
 import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { restartNamed, restartUnnamed } from "./hand-over.ts";
 import { type HolderFiles, holderFiles, restartCommand } from "./park.ts";
@@ -167,13 +168,14 @@ export function unnamedLine({ session, why, first }: Unnamed): string {
  * would: its record lies where such a start reads it, and a wake of it
  * drops nothing its starter named and begins where it was made
  * (worker-clock.ts), as the idle clock's park of one is held to.
+ * What its launcher says is read now, from the file at `saysAt` or,
+ * where none is laid, from what it runs with.
  */
-function wouldStray(its: HeldPi): string | undefined {
+function wouldStray(its: HeldPi, saysAt: string): string | undefined {
 	const reads = roomStartReads();
-	const begins =
-		its.env[BEGINS_CARRIED_ENV] === "1"
-			? { session: its.session, asks: askBegins }
-			: undefined;
+	const begins = launcherSays(BEGINS_CARRIED, its.env, saysAt)
+		? { session: its.session, asks: askBegins }
+		: undefined;
 	return (
 		startMisses(its.sessionFile, reads, begins) ??
 		wakeAstray(
@@ -185,6 +187,7 @@ function wouldStray(its: HeldPi): string | undefined {
 				...(begins === undefined ? {} : { begins }),
 			},
 			its.env,
+			saysAt,
 		)
 	);
 }
@@ -195,6 +198,8 @@ export interface NamerOptions {
 	readonly say: (unnamed: Unnamed) => void;
 	/** Why a start made again would not come back as this pi, or nothing. */
 	readonly astray?: (pi: HeldPi) => string | undefined;
+	/** The file its launcher's words are read from; the machine's own unless given. */
+	readonly saysAt?: string;
 	readonly held?: (socket: string) => Promise<HeldAnswer>;
 	readonly name?: (
 		socket: string,
@@ -233,6 +238,7 @@ interface Refused {
  */
 export function recordNamer(options: NamerOptions): RecordNamer {
 	const now = options.now ?? Date.now;
+	const saysAt = options.saysAt ?? launcherFile();
 	let pi: HeldPi | undefined;
 	// What stands named, and what was refused for good, by session and record.
 	let named: string | undefined;
@@ -253,11 +259,16 @@ export function recordNamer(options: NamerOptions): RecordNamer {
 		socket: string,
 		its: HeldPi,
 	): Promise<Refused | undefined> => {
-		if (its.env[KEEPS_SESSIONS_ENV] !== "1") return { why: KEEPS_NONE };
+		if (!launcherSays(KEEPS_SESSIONS, its.env, saysAt)) {
+			return { why: KEEPS_NONE };
+		}
 		if (its.env[SANDBOX_VARIABLE]?.trim() === "strict") {
 			return { why: STRICT_NAMED_NONE };
 		}
-		const astray = (options.astray ?? wouldStray)(its);
+		const astray =
+			options.astray === undefined
+				? wouldStray(its, saysAt)
+				: options.astray(its);
 		if (astray !== undefined) return { why: astray };
 		const held = await (options.held ?? askHeld)(socket);
 		if (!held.ok) {

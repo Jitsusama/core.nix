@@ -51,6 +51,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import type { Exec, ExecResult } from "../exec/index.ts";
+import { NO_FSMONITOR } from "./history.ts";
 import { readPlainAll } from "./plain-file.ts";
 import { plainWords } from "./stranded.ts";
 import { madeAgain } from "./sweep-idle.ts";
@@ -169,7 +170,10 @@ async function asideOf(
 	exec: Exec,
 	ask: AsideAsk,
 ): Promise<PutAside | NotAside> {
-	const git = (...args: string[]) => exec("git", ["-C", ask.tree, ...args]);
+	// The monitor off at each, as every read of the sweep's is: the add
+	// and both statuses here read the tree's whole index.
+	const git = (...args: string[]) =>
+		exec("git", ["-C", ask.tree, ...NO_FSMONITOR, ...args]);
 	const early = whyNotBeforeGit(ask);
 	if (early !== undefined) return early;
 	const head = await git("rev-parse", "--verify", "-q", "HEAD^{commit}");

@@ -99,6 +99,32 @@ fn a_mark_taken_away_reads_as_none_and_nothing_is_opened_for_it() {
     assert_eq!(gone, 0, "no file is there to open");
 }
 
+/// Whether `store` keeps a reading of the file at `path`.
+fn keeps(store: &Folders, path: &Path) -> bool {
+    let paths = store.plain.bytes.paths.lock();
+    paths.is_ok_and(|paths| paths.contains_key(path))
+}
+
+// What is kept stands for a file by its stamp: of a path with no
+// stamp to ask for, a reading kept would only be held for nothing.
+#[test]
+fn what_is_kept_of_a_mark_is_let_go_once_its_path_cant_be_looked_at() {
+    let (_dir, store, claims) = store();
+    store.mark_linked("tern", 7).expect("marked");
+    settled();
+    assert_eq!(mark(&store), Some(7), "the mark while it stood");
+    assert!(
+        keeps(&store, &linked(&claims)),
+        "the control: what it held is kept"
+    );
+    fs::remove_file(linked(&claims)).expect("taken away");
+    assert_eq!(mark(&store), None, "taken away, it reads as none");
+    assert!(
+        !keeps(&store, &linked(&claims)),
+        "and nothing is kept of it"
+    );
+}
+
 #[test]
 fn a_mark_never_written_is_opened_by_no_ask() {
     let (_dir, store, _claims) = store();

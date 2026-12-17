@@ -130,7 +130,7 @@ export function loadableIndex(
 	return [
 		"## Tools That Load on Demand",
 		"",
-		"These tools are not declared until a session needs them. Load one with `tool_search` before calling it; reading a skill that names one loads it too.",
+		"These tools are not declared until a session needs them. Load one with `tool_search` before calling it, by its name to load it alone; reading a skill that names one loads it too.",
 		"",
 		...lines,
 	].join("\n");

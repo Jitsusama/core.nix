@@ -165,10 +165,12 @@ in
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
         by itself doesn't. An ask given up after a switch began is
-        told once more where the first telling ended unsuccessfully
-        and `reads` has since found the node answering, so one that
-        was stopped at its minute may be told twice. Empty, each is
-        kept in the record alone.
+        told once more, in words that open by saying so, where the
+        first telling ended unsuccessfully and `reads` has read the
+        node since, unless that read found it silent and what was
+        told of that failed too; so one that was stopped at its
+        minute may be told twice. Empty, each is kept in the record
+        alone.
       '';
     };
     reads = mkOption {

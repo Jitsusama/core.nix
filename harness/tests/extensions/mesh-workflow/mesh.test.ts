@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { automatedText } from "../../../lib/internal/automated.ts";
+import { ownWordsAsk } from "../../../lib/internal/quest/sessions/necromass.ts";
 import {
 	SESSION_LANDED,
 	SESSION_UNLANDED,
@@ -375,6 +376,27 @@ describe("presence", () => {
 		expect(Date.now() - spoken).toBeGreaterThanOrEqual(0);
 	});
 
+	// It comes as an extension's line under no header, as a launcher's
+	// talk does, minutes or days after they last wrote in the session.
+	it("dates no line by the ask its quest's end sends it", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const wrote = "2020-05-01T09:30:00.000Z";
+		const { fire } = await startSession({}, {}, [
+			{
+				type: "message",
+				timestamp: wrote,
+				message: { role: "user", content: "fix the lock" },
+			},
+		]);
+
+		await fire("input", {
+			source: "extension",
+			text: ownWordsAsk("its quest being ended"),
+		});
+
+		expect(presences.of(session)?.spoken_at, "when they wrote").toBe(wrote);
+	});
+
 	it("says a person drives it from the log it starts on", async () => {
 		const presences = createPresences(join(fixture.paths.mesh, "presence"));
 		const wrote = {
@@ -397,6 +419,28 @@ describe("presence", () => {
 		await reload();
 		expect(presences.of(session)?.spoken_at, "left by a reload").toBe(
 			wrote.timestamp,
+		);
+	});
+
+	// A line written while no peer of this session heard it, as where
+	// its presence stood on another machine, is dated by the log alone.
+	it("takes a later line its log holds at a start that is no reload", async () => {
+		const presences = createPresences(join(fixture.paths.mesh, "presence"));
+		const wrote = {
+			type: "message",
+			timestamp: "2020-05-01T09:30:00.000Z",
+			message: { role: "user", content: "fix the lock" },
+		};
+		const log = [wrote];
+		const { restart } = await startSession({}, {}, log);
+		expect(presences.of(session)?.spoken_at).toBe(wrote.timestamp);
+
+		const unheard = "2020-05-02T14:00:00.000Z";
+		log.push({ ...wrote, timestamp: unheard });
+		await restart();
+
+		expect(presences.of(session)?.spoken_at, "the later of the two").toBe(
+			unheard,
 		);
 	});
 });
