@@ -572,7 +572,7 @@ fn a_look_reads_the_quests_as_they_stand_then() {
     assert_eq!(
         look(&places, &asked),
         [false, false],
-        "a README that names no quest above any more is read so at the next look"
+        "a README that names no hypha above any more is read so at the next look"
     );
     quest(&places, UNDER, Some(GIVEN));
     places.give("osprey", GIVEN).expect("given to osprey");

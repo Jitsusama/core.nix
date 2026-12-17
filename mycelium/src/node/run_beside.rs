@@ -147,7 +147,7 @@ pub(super) fn misses(run: &Run, here: &str) -> Option<String> {
     let missed = if run.folder.is_some() {
         "names a folder to run in, which this machine alone chooses"
     } else if run.quest.is_none() {
-        "names no quest"
+        "names no hypha"
     } else if run.asked_by.is_some() {
         "is said asked by the person"
     } else if needs.is_empty() || !needs.iter().all(here_alone) {
@@ -228,7 +228,7 @@ pub(super) fn strays(
     } else {
         (
             temporary,
-            "the folder it would enter isn't the scratch of its quest itself",
+            "the folder it would enter isn't the scratch of its hypha itself",
         )
     };
     (!stands_in(ground, temporary, chosen)).then_some(other)

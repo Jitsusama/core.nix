@@ -93,7 +93,7 @@ describe("a session that came on without its scratch's archive", () => {
 			late: new Date(NOW).toISOString(),
 		});
 		expect(given?.message.content).toContain(
-			`landed after the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes.`,
+			`wasn't laid as the session started here and was laid at ${new Date(NOW).toISOString()}: 1 file, 4 bytes, those that stood there the same among them.`,
 		);
 		expect(readFileSync(join(one.scratch, "labs/out.txt"), "utf8")).toBe(
 			"ran\n",
@@ -129,7 +129,7 @@ describe("a session that came on without its scratch's archive", () => {
 		await ended;
 		const given = await begins(handlers, ctx);
 
-		expect(given?.message.content).toContain("1 file, 4 bytes.");
+		expect(given?.message.content).toContain("1 file, 4 bytes, ");
 		expect(asked, "it is asked for once, however many runs began").toEqual([
 			SESSION,
 		]);

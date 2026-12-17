@@ -112,6 +112,9 @@ in
     "modules/gimp/gimprc"
     "modules/gimp/shortcutsrc"
     "modules/ripgrep/ignore"
+    # What each kept trial's lay script links in from a machine's own
+    # material, named for git to leave out, in git's own format.
+    "modules/trial/kept/*/.gitignore"
     # polkit's rules are JavaScript and udev's their own lines; the nft,
     # bpftrace and jq programs are read only by their own tools as they run.
     "*.rules"
@@ -137,8 +140,13 @@ in
   ];
 
   # A stand-in program for a test, named as the program it stands in for,
-  # so its kind isn't in its name.
-  settings.formatter.shellcheck.includes = [ "modules/quickshell/in-a-terminal/tests/qs" ];
+  # so its kind isn't in its name; and the kept code trial's `start`, which
+  # its arms name by that word, so a new name would make every record of
+  # theirs one of another declaration.
+  settings.formatter.shellcheck.includes = [
+    "modules/quickshell/in-a-terminal/tests/qs"
+    "modules/trial/kept/code/scripts/start"
+  ];
 
   # Rust planted for a rule's own test to read, named .rs.in so the rules
   # over the tree pass it by, and formatted as any Rust is.

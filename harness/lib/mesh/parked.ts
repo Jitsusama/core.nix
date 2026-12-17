@@ -7,9 +7,9 @@
  * its marker stands, and it is taken as there: what is sent to it rests
  * on disk until it starts again, as for any peer between runs. A sender
  * wakes it for a message that would give it a turn were it there and
- * idle: a question or hold sent to it, an answer to it, a pivot, and
- * for an orchestrator a finding or news sent to it by a session it
- * leads. Judged as attention.ts judges for a receiver, without a
+ * idle: a question or hold sent to it, an answer to it, or a line the
+ * person typed, carried to it as a need: his ask went to this cell
+ * alone, and would rest until its next start. Judged as attention.ts judges for a receiver, without a
  * classifier, so a message noted or glanced at waits for its next start.
  *
  * A steer is read as the peer starts. A talk wakes it, since a running
@@ -178,9 +178,8 @@ function reachesParked(message: Message, listener: ParkedListener): boolean {
 
 /**
  * Whether this message would give the parked peer a turn, were it
- * there. A pivot counts from anyone: who orchestrates it is read from
- * its quest, which a sender can't see, and waking one for a pivot that
- * proves not its orchestrator's costs one start. It is judged at `now`,
+ * there. A pivot an older harness sends wakes nobody, being a peer's
+ * news. It is judged at `now`,
  * the message's own time unless said: a sender judges as it sends, and
  * a message carried in late is judged at the clock, so a hold that
  * lapsed on the way wakes nobody. None wakes a peer that parked
@@ -193,20 +192,12 @@ export function wakes(
 	message: Message,
 	parked: Presence,
 	read: Reader,
-	sender?: Pick<Presence, "orchestratedBy">,
 	now?: number,
 ): boolean {
 	const listener = listenerOf(parked);
 	return (
 		reachesParked(message, listener) &&
-		wakesOnceReached(
-			message,
-			parked,
-			listener,
-			read,
-			sender,
-			judgedAt(message, now),
-		)
+		wakesOnceReached(message, parked, listener, read, judgedAt(message, now))
 	);
 }
 
@@ -219,16 +210,11 @@ function wakesOnceReached(
 	parked: Presence,
 	listener: ParkedListener,
 	read: Reader,
-	sender: Pick<Presence, "orchestratedBy"> | undefined,
 	now: number,
 ): boolean {
-	// Paused as it parked: it takes no turn, a pivot's included.
+	// Paused as it parked: it takes no turn.
 	if (parked.paused === true) return false;
-	if (message.intent === "pivot") return true;
 	const self = { addresses: parked.addresses, pid: -1 };
-	const led =
-		sender?.orchestratedBy !== undefined &&
-		parked.addresses.includes(sender.orchestratedBy);
 	const heed = attend(message, {
 		receiver: {
 			addresses: parked.addresses,
@@ -236,20 +222,17 @@ function wakesOnceReached(
 			owns: parked.owns,
 		},
 		idle: true,
-		...(led ? { led: true } : {}),
-		// A parked orchestrator has no next turn coming to read news from a
-		// session it leads with, and it can't read whether that news names a
-		// landing, so any of it wakes it, answering its pivot or not.
-		answers: !(led && message.intent === "fyi") && answers(message, read, self),
+		answers: answers(message, read, self),
 		asked: answersQuestion(message, read, self),
 		askedEach: asksEach(message, listener),
 		now,
 	});
-	// What it leads acts on once the mesh settles: a turn all the same. A
-	// session that can't take up its pivot asks it a question re the pivot,
-	// which is a turn however the asker's presence here names who leads it,
-	// as one on another machine's may not.
-	return heed.attention === "turn" || (led && heed.attention === "act");
+	// His typed line, carried to it alone, acts once the mesh settles: a
+	// turn all the same.
+	return (
+		heed.attention === "turn" ||
+		(heed.attention === "act" && heed.carried === true)
+	);
 }
 
 /**
@@ -476,7 +459,6 @@ export function wakeParked(
 	} = {},
 ): string[] {
 	const woken: string[] = [];
-	const sender = everyone.find((one) => one.addresses.includes(message.from));
 	const now = judgedAt(message, judged.now);
 	for (const one of everyone) {
 		// Reached first, since a marker is looked at on the thread for each:
@@ -485,7 +467,7 @@ export function wakeParked(
 		const listener = listenerOf(one);
 		if (!reachesParked(message, listener)) continue;
 		if (!isParked(one.session)) continue;
-		if (!wakesOnceReached(message, one, listener, read, sender, now)) continue;
+		if (!wakesOnceReached(message, one, listener, read, now)) continue;
 		if (judged.still && !judged.still(one)) continue;
 		try {
 			askWake(one.session, message.id);

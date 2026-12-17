@@ -163,7 +163,8 @@ export function recordHere(
 
 /**
  * Answer the session's start, park and shutdown for its quest.
- * `stayed` is why a launched spawn stayed in this pi, said once the
+ * `stayed` is why a launched spawn, or a start asked to run with no
+ * screen of pi's, stayed in this pi, said once the
  * first start has a screen.
  */
 export function followSessionLife(
@@ -248,7 +249,7 @@ export function followSessionLife(
 			if (state.questId) settleOnLoadedQuest(state, pi, ctx);
 			// Record every tab a person could want back, quest or not, so a
 			// later restart can reconstruct what was open together, and say
-			// its quest: the first turn's note then says who orchestrates it.
+			// its quest: the first turn's note then says who stewards it.
 			const sid = recordHere(state, pi, ctx);
 			if (sid) {
 				settleMoveNote(sid, {

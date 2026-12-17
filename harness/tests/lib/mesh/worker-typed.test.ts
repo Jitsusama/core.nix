@@ -1,7 +1,8 @@
 /**
  * A line said typed at a worker socket: on the connection that holds
  * the session's presence, after the node took that presence, and of
- * that session alone.
+ * that session alone; and a start's first words asked of there, the
+ * same way.
  */
 
 import { describe, expect, it } from "vitest";
@@ -109,6 +110,95 @@ describe("a line said typed at a worker socket", () => {
 		await until("the node has the line", () =>
 			(standIn.connections[0]?.said ?? []).some(
 				(one) => "Typed" in (one as object),
+			),
+		);
+		standIn.connections[0]?.socket.destroy();
+
+		expect(await answering).toEqual({ kind: "unreached" });
+	});
+});
+
+describe("a start's first words asked of at a worker socket", () => {
+	const ASKED = { session: "sess-1", sha: SHA };
+	const MARK = { surface: "ostiole", at: AT, typed: true };
+
+	/** The node as agreed, answering each `WasStarted` with `answer`. */
+	const vouching =
+		(answer: string): Answer =>
+		(asked, on) =>
+			"WasStarted" in asked ? [answer] : agreed()(asked, on);
+
+	it("goes on the connection that holds the session's presence, after it, and reads the mark", async () => {
+		const standIn = await held(
+			vouching(JSON.stringify({ Ok: { WasStarted: MARK } })),
+		);
+
+		expect(await link?.started(ASKED)).toEqual({ kind: "marked", mark: MARK });
+
+		const [holding] = standIn.connections;
+		const said = holding?.said ?? [];
+		const at = said.findIndex((one) => "WasStarted" in (one as object));
+		expect(said[at], "asked whole, and nothing else").toEqual({
+			WasStarted: ASKED,
+		});
+		expect(
+			said.slice(0, at).some((one) => "Presence" in (one as object)),
+			"after the presence",
+		).toBe(true);
+		expect(
+			standIn.connections
+				.slice(1)
+				.flatMap((on) => on.said)
+				.filter((one) => "WasStarted" in (one as object)),
+			"and on no other connection",
+		).toEqual([]);
+	});
+
+	it("is never written for another session, nor before the node holds the presence", async () => {
+		const standIn = await node(vouching('{"Ok":{"WasStarted":null}}'));
+		const session = linked();
+
+		expect(await link?.started(ASKED), "before the presence").toEqual({
+			kind: "unreached",
+		});
+		link?.present(presence());
+		await answersRead(session);
+		const another = await link?.started({ ...ASKED, session: "another" });
+
+		expect(another?.kind, "another session's").toBe("refused");
+		expect(
+			standIn.connections.flatMap((on) => on.said),
+			"the node is asked nothing of either",
+		).not.toContainEqual(
+			expect.objectContaining({ WasStarted: expect.anything() }),
+		);
+	});
+
+	it("reads null, and a node from before the word, each as it is, and the link stands", async () => {
+		const standIn = await held((asked, on) => {
+			if (!("WasStarted" in asked)) return agreed()(asked, on);
+			const asks = on.said.filter((one) => "WasStarted" in (one as object));
+			return asks.length === 1
+				? ['{"Ok":{"WasStarted":null}}']
+				: [
+						'{"Err":"not an ask of the worker socket: unknown variant `WasStarted`"}',
+					];
+		});
+
+		expect(await link?.started(ASKED)).toEqual({ kind: "unmarked" });
+		expect(await link?.started(ASKED)).toEqual({ kind: "older" });
+		expect(standIn.connections[0]?.socket.destroyed, "still held").toBe(false);
+	});
+
+	it("answers that no node was reached where the connection drops before its answer", async () => {
+		const standIn = await held((asked, on) =>
+			"WasStarted" in asked ? [] : agreed()(asked, on),
+		);
+
+		const answering = link?.started(ASKED);
+		await until("the node has the ask", () =>
+			(standIn.connections[0]?.said ?? []).some(
+				(one) => "WasStarted" in (one as object),
 			),
 		);
 		standIn.connections[0]?.socket.destroy();

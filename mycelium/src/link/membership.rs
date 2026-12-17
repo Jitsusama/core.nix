@@ -348,6 +348,13 @@ pub struct Hello {
     /// can't read, so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub arrangements: bool,
+    /// Whether it takes how the holds its machine's relayed starts
+    /// began on the other end's machine ended
+    /// ([`Frame::EndedHere`](super::Frame::EndedHere)) for its own
+    /// node. An end older than this skips one, as a frame it can't
+    /// read, so none is sent to an end that doesn't say this.
+    #[serde(default)]
+    pub ended_here: bool,
     /// Whether it answers a chemosense asked of its node
     /// ([`Frame::Chemosense`](super::Frame::Chemosense)), or refuses
     /// it saying why, and reads the answer to one it asked. An end
@@ -365,6 +372,12 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it takes a worker's word of the lines it got by
+    /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
+    /// copy of one so named. An end older than this skips the
+    /// frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub got: bool,
 }
 
 /// Which machines a node links with.
@@ -584,8 +597,10 @@ impl Membership for Realm {
             away: true,
             biddings: true,
             arrangements: true,
+            ended_here: true,
             chemosense: true,
             steers_surface: true,
+            got: true,
         }
     }
 

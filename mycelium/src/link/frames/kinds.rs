@@ -14,6 +14,7 @@ use crate::link::{before, path_read, ways};
 use crate::record::Returning;
 use crate::run::fed::Feed;
 use crate::share::exchange::Say;
+use crate::wire::relayed_ended::HoldEnded;
 use crate::wire::{Entered, Ran, Reply, Run, Start};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -196,6 +197,15 @@ pub enum Frame {
         /// refuses for itself.
         #[serde(deserialize_with = "crate::heard::word")]
         arrangement: Value,
+    },
+    /// How holds that the other end's machine's relayed starts began
+    /// on this end's machine ended, as this end's node's book of
+    /// starts says them, for the other end's node, which counted the
+    /// starts. It is owed only an end whose hello says `ended_here`
+    /// ([`Hello::ended_here`]).
+    EndedHere {
+        /// How each hold ended, 64 at the most.
+        ended: Vec<HoldEnded>,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -616,6 +626,21 @@ pub enum Frame {
     Watched {
         /// The ids of the sessions shown.
         sessions: Vec<String>,
+    },
+    /// The ids of lines the sending end's machine, a worker, kept
+    /// that it heard over another link: its word of what it holds,
+    /// which proves nothing of what a line says. Sent to an end
+    /// that is no worker to it, [`GOT_MOST`] ids a frame at most
+    /// and never none, and only to an end that said it `got`. That
+    /// end sends no copy of a line so named ([`End::hear_got`]);
+    /// it passes over an id longer than 255 bytes and drops a
+    /// frame of more ids whole.
+    ///
+    /// [`GOT_MOST`]: crate::link::messages::sent::got::GOT_MOST
+    /// [`End::hear_got`]: crate::link::End::hear_got
+    Got {
+        /// The ids of the lines kept.
+        ids: Vec<String>,
     },
     /// What the sending end's machine, a room, wants told of an outside
     /// source the other end's machine reads: the units its own cells

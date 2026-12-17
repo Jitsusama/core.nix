@@ -68,8 +68,11 @@ export interface ShedOptions {
 		table: ShedTableName,
 		rows: readonly Readonly<Record<string, unknown>>[],
 	) => void | Promise<void>;
-	/** Asked at each piece's end: a reason pauses the run there. */
-	readonly pause?: () => string | undefined;
+	/**
+	 * Asked at each piece's end, the ledger let go: a reason pauses the
+	 * run there, and one that takes its time to answer rests it.
+	 */
+	readonly pause?: () => string | undefined | Promise<string | undefined>;
 	/** The clock a piece's hold of the ledger is timed by. */
 	readonly clock?: () => number;
 	/** How long a piece waits for the write lock; five seconds unless set. */
@@ -226,7 +229,7 @@ async function walk(
 		told.pieces += 1;
 		told.lockMs += held;
 		told.longestMs = Math.max(told.longestMs, held);
-		const paused = options.pause?.();
+		const paused = await options.pause?.();
 		if (paused !== undefined) {
 			return { table: plan.table, ...told, whole: false, paused };
 		}

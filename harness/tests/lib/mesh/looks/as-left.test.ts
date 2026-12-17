@@ -5,7 +5,7 @@
  * answered, so the count there is the count it left.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -62,9 +62,13 @@ function ospreySaid(
 	fileFrom(questDir, QUEST, "osprey", changes, { written: ARRIVED - HOUR });
 }
 
-/** The session arrives on kestrel, its done file naming `proposed` of its quest. */
+/**
+ * The session arrives on kestrel, its done file naming `proposed` of
+ * its quest, where kestrel holds its quests' records at `questsAt`.
+ */
 function arrive(
 	proposed: readonly { readonly url: string; readonly merged?: number }[],
+	questsAt: string = join(root, "quests"),
 ): void {
 	keepArrivedProposed(
 		{
@@ -74,7 +78,7 @@ function arrive(
 			trees: [],
 			proposed: { quest: proposed },
 		},
-		{ scratch: join(root, "workspaces", QUEST), looksInto: looks },
+		{ scratch: join(root, "workspaces", QUEST), looksInto: looks, questsAt },
 		undefined,
 		ARRIVED,
 	);
@@ -201,6 +205,85 @@ describe("a hypha's changes where a carry brought its session", () => {
 			onMain: 0,
 			unread: 2,
 		});
+	});
+});
+
+describe("a hypha's changes at the first count after its session arrived", () => {
+	/** Three changes as osprey read them, and the arrival that names them. */
+	function arrivedWithThree(questsAt?: string): void {
+		ospreySaid([
+			{ url: pull(1), stands: mergedOnTrunk(FIRST) },
+			{ url: pull(2), stands: mergedOnTrunk(SECOND) },
+			{ url: pull(3), stands: { state: "open", readAt: ARRIVED - 2 * HOUR } },
+		]);
+		arrive(
+			[
+				{ url: pull(1), merged: FIRST },
+				{ url: pull(2), merged: SECOND },
+				{ url: pull(3) },
+			],
+			questsAt,
+		);
+	}
+
+	it("count as they did on the machine left, before any pass of this machine's", () => {
+		arrivedWithThree();
+
+		const changes = ownChanges(own, QUEST);
+
+		expect(tallyOf(changes)).toMatchObject({
+			proposed: 3,
+			onMain: 2,
+			last: SECOND,
+			unread: 0,
+		});
+		expect(openLeftCount(own, QUEST), "only the open one may be open").toBe(1);
+	});
+
+	it("are each still asked of their host from here", () => {
+		arrivedWithThree();
+
+		expect(
+			dueToAsk(ownChanges(own, QUEST), NOON)
+				.pulls.map((one) => one.url)
+				.sort(),
+		).toEqual([pull(1), pull(2), pull(3)]);
+	});
+
+	it("have nothing of this machine's own written beside the record by the arrival", () => {
+		arrivedWithThree();
+
+		expect(readdirSync(join(questDir, "attachments"))).toEqual([
+			"changes-from-osprey.json",
+		]);
+		expect(
+			changesKeptHere(own, QUEST).map((one) => one.stands),
+			"nor another machine's word written as this machine's reading",
+		).toEqual([undefined, undefined, undefined]);
+	});
+
+	it("are kept and not yet read where this machine holds no record of the hypha", () => {
+		arrivedWithThree(join(root, "no-quests-here"));
+
+		expect(tallyOf(ownChanges(own, QUEST))).toMatchObject({
+			proposed: 3,
+			onMain: 0,
+			unread: 3,
+		});
+	});
+
+	it("take in nothing said of another hypha than the one arrived for", () => {
+		const other = "QEST-20261204-OTHER1";
+		fileFrom(
+			questHeld(join(root, "quests"), other),
+			other,
+			"osprey",
+			[{ url: pull(9), stands: mergedOnTrunk(FIRST) }],
+			{ written: ARRIVED - HOUR },
+		);
+		arrivedWithThree();
+
+		expect(ownChanges(own, other)).toEqual([]);
 	});
 });
 

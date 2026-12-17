@@ -25,6 +25,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
@@ -63,6 +64,16 @@ impl Counted {
     fn holds(&self, name: &str) -> bool {
         self.0.contains_key(name)
     }
+}
+
+/// The number last given to a count of who goes by what
+/// ([`Known::named`]), over every thread, so no two counts that
+/// differ bear one number.
+static NAMED: AtomicU64 = AtomicU64::new(0);
+
+/// A number no count of who goes by what has borne.
+fn named_anew() -> u64 {
+    NAMED.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 /// The addresses and groups of some machine's sessions, as presences name
@@ -257,6 +268,8 @@ pub struct Known {
     /// How many sessions standing go by each name, upper case
     /// ([`Self::standing_as`]).
     standing: Counted,
+    /// Which count of them this is ([`Self::named`]).
+    named: u64,
     /// Whether the reading it is of came up short, so none read
     /// holding an address is not none there
     /// ([`Self::held_elsewhere`]).
@@ -274,7 +287,10 @@ impl Known {
     fn whole(presences: &[Presence], now: i64) -> (Self, Vec<Arc<Share>>) {
         #[cfg(test)]
         crate::link::built::one("lives");
-        let mut known = Self::default();
+        let mut known = Self {
+            named: named_anew(),
+            ..Self::default()
+        };
         let shares: Vec<Arc<Share>> = (presences.iter())
             .map(|presence| Arc::new(Share::of(presence, now)))
             .collect();
@@ -376,6 +392,22 @@ impl Known {
     /// a lane kept with a name is told with it.
     pub(in crate::link) fn standing_as(&self, address: &str) -> usize {
         self.standing.given(address)
+    }
+
+    /// Which count of who goes by what this is: the same number for
+    /// as long as each name is gone by alone, or by more than one
+    /// session, as it was, and another once any name passes between
+    /// the two, whether a presence or the clock moved it. A stub is
+    /// told by the names its session alone goes by, so while this
+    /// stands a session that said nothing new is told by the names
+    /// it was.
+    pub(in crate::link) const fn named(&self) -> u64 {
+        self.named
+    }
+
+    /// Whether no more than one session standing goes by `name`.
+    fn alone(&self, name: &str) -> bool {
+        self.standing.given(name) <= 1
     }
 
     /// Whether a session on a machine other than `there` holds
@@ -548,11 +580,18 @@ impl Kept {
         let stands = gone.is_empty() && come.is_empty() && self.known.short == short;
         if !stands {
             let known = Arc::make_mut(&mut self.known);
+            let moved = (gone.iter().chain(&come)).flat_map(|share| &share.goes_by);
+            let were: Vec<(&Arc<str>, bool)> =
+                moved.map(|name| (name, known.alone(name))).collect();
             for share in &gone {
                 known.count(share, false);
             }
             for share in &come {
                 known.count(share, true);
+            }
+            let passed = |(name, alone): &(&Arc<str>, bool)| known.alone(name) != *alone;
+            if were.iter().any(passed) {
+                known.named = named_anew();
             }
             known.tidy();
             known.short = short;

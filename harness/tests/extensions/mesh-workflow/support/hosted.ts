@@ -66,12 +66,14 @@ export type Tool = {
 
 /**
  * A conversation `id` on the mesh workflow, started in its own folder;
- * `given` is what its context holds besides, as a screen of its own.
+ * `given` is what its context holds besides, as a screen of its own,
+ * and `env` what its environment names besides, as a node to reach.
  */
 export async function peer(
 	id: string,
 	branch: readonly unknown[] = [],
 	given: Record<string, unknown> = {},
+	env: NodeJS.ProcessEnv = {},
 ) {
 	const handlers = new Map<string, Handler>();
 	const tools = new Map<string, Tool>();
@@ -120,6 +122,7 @@ export async function peer(
 			{
 				PI_OWNERS_FILE: join(hosted.root, "no-owners.txt"),
 				XDG_RUNTIME_DIR: join(hosted.root, "no-node"),
+				...env,
 			},
 			{ settleMs: 1, spreadMs: 0 },
 		)(pi as unknown as ExtensionAPI),
@@ -129,6 +132,7 @@ export async function peer(
 	return {
 		messages,
 		ctx,
+		fire,
 		emit: (name: string, data: unknown) =>
 			withSession(id, () => pi.events.emit(name, data)),
 		close: (reason = "quit") => fire("session_shutdown", { reason }),

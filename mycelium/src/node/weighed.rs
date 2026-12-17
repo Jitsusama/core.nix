@@ -57,11 +57,15 @@
 //! A session's own carry to a worker machine the maker of both named
 //! no machine beside this one is asked the same two things
 //! ([`Shared::carries_on_its_word`]): it goes on this machine's own
-//! word, and only that machine's yes says it takes it so.
+//! word, and only that machine's yes says it takes it so. One judge
+//! says on whose word such a carry goes ([`Shared::on_whose_word`]),
+//! asked of it at the worker socket and at the node's own
+//! ([`Shared::own_socket_judged`]).
 
 use super::Shared;
 use crate::carry::{Done, Ordered, easing};
 use crate::record::Session;
+use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::Response;
 use std::time::Duration;
@@ -187,14 +191,7 @@ impl<S: Store> Shared<S> {
     ) -> Result<(), String> {
         let here = &self.machine;
         let maker = (self.shares.as_ref()).and_then(|shares| shares.maker().ok().flatten());
-        let works = |one: &crate::facts::Machine| {
-            let said = one.declared.as_ref();
-            one.name == to && said.is_some_and(|said| said.is_worker(&self.guarded))
-        };
-        let beside = to != here
-            && maker.as_deref() != Some(to)
-            && self.as_carried(self.others()).iter().any(works);
-        if !beside {
+        if !self.hears_a_worker(to, maker.as_deref()) {
             let to = crate::sprout::said_back(to);
             return Err(format!(
                 "{here} hears no worker machine {to} beside it, so {address} isn't carried \
@@ -202,6 +199,83 @@ impl<S: Store> Shared<S> {
             ));
         }
         self.carried_on_its_word(address, held, to)
+    }
+
+    /// Whether `to` is a worker machine this node hears beside it:
+    /// one that declares itself a worker, and neither this machine
+    /// nor `maker`, the machine that made it.
+    fn hears_a_worker(&self, to: &str, maker: Option<&str>) -> bool {
+        let works = |one: &crate::facts::Machine| {
+            let said = one.declared.as_ref();
+            one.name == to && said.is_some_and(|said| said.is_worker(&self.guarded))
+        };
+        to != self.machine && maker != Some(to) && self.as_carried(self.others()).iter().any(works)
+    }
+
+    /// Whether the carry of the session standing here by `address`,
+    /// `session` by its id, to `to` in `quest` goes on this machine's
+    /// own word: not where the machine that made this one said `to`
+    /// was given `quest` ([`Places::sibling_given`]), the word the
+    /// machine asked starts a session's own arrival by first; and
+    /// where it said no such thing, only where this machine may
+    /// carry it there on its own ([`Self::carries_on_its_word`]).
+    /// Read before `address` is told anything, so it isn't told to
+    /// end for a start that machine would refuse.
+    ///
+    /// # Errors
+    ///
+    /// Where that machine said no such thing and the carry goes on
+    /// no word of this machine's own; and where that word can't be
+    /// read, which only the log says why, as it names this node's
+    /// files, at a pace no session chooses ([`Self::given_unread`]).
+    pub(super) fn on_whose_word(
+        &self,
+        places: &Places,
+        (to, quest): (&str, &str),
+        (address, session): (&str, &str),
+    ) -> Result<bool, String> {
+        match places.sibling_given(to, quest) {
+            Ok(true) => Ok(false),
+            Ok(false) => self
+                .carries_on_its_word(to, address, (session, quest))
+                .map(|()| true),
+            Err(error) => Err(self.given_unread((address, to), &error)),
+        }
+    }
+
+    /// Holds a session's own carry asked at this node's own socket
+    /// to what its worker socket holds one to
+    /// ([`Self::on_whose_word`]), where this machine keeps a machine
+    /// as having made it and `to` is a worker machine it hears
+    /// beside, neither itself nor that machine: the carry of the
+    /// session `held` names, by the address it stands here by and
+    /// its id, to `to` in `quest`, shared from `places`. Where it
+    /// goes on this machine's own word `first` is told so, and `to`
+    /// is asked first ([`Self::let_first`]). A carry to any other
+    /// machine is held to nothing here, the machine that made this
+    /// one among them, since this socket carries a session home
+    /// too. Nor is one from a machine that keeps no maker, which
+    /// has no machine beside it, or can't read which it keeps,
+    /// which the ask of the machine it goes to refuses.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::on_whose_word`] says.
+    pub(super) fn own_socket_judged(
+        &self,
+        places: &Places,
+        (to, quest): (&str, &str),
+        held: (&str, &str),
+        first: &mut Owing,
+    ) -> Result<(), String> {
+        let Ok(Some(maker)) = places.maker() else {
+            return Ok(());
+        };
+        let beside = self.hears_a_worker(to, Some(maker.as_str()));
+        if beside && self.on_whose_word(places, (to, quest), held)? {
+            first.goes_on_its_word(to);
+        }
+        Ok(())
     }
 
     /// What refuses a carry of the session by `address` to `to`

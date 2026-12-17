@@ -83,10 +83,21 @@ files. A base
 the branch already holds answers that there is nothing to replay.
 A base git doesn't know is named before anything else is asked.
 When git can't say which commits are trunk's, the rebase is
-refused and nothing is replayed. With no remote trunk to judge
-by, every commit the base lacks is replayed, and the answer says
-so. `restack` still replays each branch as git does; it isn't
-judged by trunk.
+refused and nothing is replayed.
+
+Trunk is origin's, or else the trunk of the one other remote the
+tree has one of, where the branch shares its history, and `trunk`
+names it in their place, judged by as it stands in the tree. A tree cut
+with two remotes and only the other one's trunk had none of
+origin's to judge by: a branch there with one commit of its own,
+asked onto a sibling cut from an older trunk, was replayed with
+all 1,610 commits the sibling lacked, and halted on files it
+never touched. With no remote trunk to judge by, or more than
+one, and none named, the commits the base lacks are counted
+before any moves: up to 50 are replayed, and the answer says so,
+and past 50 the rebase is refused, saying to name trunk.
+`restack` still replays each branch as git does; it isn't judged
+by trunk.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
@@ -2074,6 +2085,21 @@ where the machine can't say who works where. Its line says them in
 `goneAside`, apart from `taken`, since a tree set aside frees no
 room: it goes by the rule for every tree set aside whole, once its
 quiet days have passed.
+
+An ended tree pi won't run git in goes the same road
+(`sweep-refused-aside.ts`): a worktree of a repository the fence
+doesn't keep read-only, as a snapshot cut from a clone in a quest's
+scratch folder, which nothing could judge and which was kept for
+good once its sessions had ended. It is set aside whole by the same
+guards, where its `.git` is a file of its own, and the two kinds
+share the 20 moves of a run, those whose repository is gone first.
+The line says these in `gitWouldntRunAside`, apart from `goneAside`,
+and `keptForGit` still counts each one kept. Its repository stands,
+so the rule that later takes it back asks that repository's objects
+which files are its checkout's: a read that runs no git and writes
+nothing, though a fenced command could have written what it reads.
+A snapshot of a session still open that pi's git refuses is no tree
+of these, and stays kept by the idle rules.
 
 A tree another provider cut, such as a World dev tree, goes through
 that provider's own release, and only once the provider says nothing

@@ -1,15 +1,19 @@
-//! What a pack makes of the machines that refuse work and hold work
+//! What a pack makes of the machines being emptied that hold work
 //! still: each that says a heavy run in hand or holds a session is
-//! named as laden, and while any is no machine is let go.
+//! named as laden, and while one of them doesn't say its figures no
+//! machine is let go.
 //!
 //! Each case weighs four idle machines that fit on one fewer, heron
-//! beside them refusing by a key of its own and taking no runs.
+//! beside them being emptied, taking no runs and not saying how busy
+//! its cores are.
 
 use serde_json::{Value, json};
 
 use super::super::machines::in_hand;
 use super::super::unplaced::sentence;
-use super::super::{Machine, NOW, Reading, Session, lacking, machine, now, read, refusing, silent};
+use super::super::{Machine, NOW, Reading, Session, lacking, machine, now, read, silent};
+
+mod weighed;
 
 /// Four machines that cost money and take work with nothing taken,
 /// which fit on one fewer, and `beside` them those a case adds.
@@ -24,10 +28,25 @@ fn four(beside: Vec<Machine>) -> Vec<Machine> {
     all
 }
 
-/// A machine that refuses work and takes no runs, saying no run in
-/// hand, its node counting `holds` sessions there.
+/// `machine` being emptied: it refuses work by the cordon's key, as
+/// a taint that says never does.
+fn emptied(mut machine: Machine) -> Machine {
+    use crate::declared::{Effect, Taint};
+    machine.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+        key: crate::placement::CORDONED.to_owned(),
+        effect: Effect::Never,
+        why: "being emptied".to_owned(),
+    }];
+    machine
+}
+
+/// A machine being emptied that takes no runs, saying no run in
+/// hand and not how busy its cores are, its node counting `holds`
+/// sessions there.
 fn apart(name: &str, holds: u32) -> Machine {
-    refusing(machine(name, 0, 0.0, 40, holds))
+    let mut apart = emptied(machine(name, 0, 0.0, 40, holds));
+    apart.cpu.busy = None;
+    apart
 }
 
 /// A session the mesh knows on `machine`, standing as `state` says.
@@ -174,24 +193,25 @@ fn the_sentence_says_how_many_that_refuse_work_hold_work_and_names_them() {
     let one = sentence(&four(vec![apart("heron", 1)]));
     assert!(
         one.contains(
-            "; 1 machine that refuses work holds runs or sessions, so no machine is let go: heron"
+            "; 1 machine being emptied holds runs or sessions still and not each says its \
+             figures, so no machine is let go: heron"
         ),
         "one is said as one: {one}"
     );
     let two = sentence(&four(vec![
-        apart("heron", 1),
+        emptied(machine("heron", 0, 0.0, 40, 1)),
         in_hand(apart("kite", 0), 1, 0),
     ]));
     assert!(
         two.contains(
-            "; 2 machines that refuse work hold runs or sessions, so no machine is let go: \
-             heron and kite"
+            "; 2 machines being emptied hold runs or sessions still and not each says its \
+             figures, so no machine is let go: heron and kite"
         ),
-        "two are counted and named: {two}"
+        "two are counted and named, heron saying its figures and kite not: {two}"
     );
     let none = sentence(&four(vec![apart("heron", 0)]));
     assert!(
-        !none.contains("that refuse") && !none.contains("that refuses"),
+        !none.contains("runs or sessions still"),
         "nothing is said of one that holds nothing: {none}"
     );
 }

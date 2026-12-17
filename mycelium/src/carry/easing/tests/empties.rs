@@ -415,7 +415,7 @@ fn what_keeps_a_session_wherever_it_would_go_is_said_alone() {
         ..cell("s1")
     };
     let kept = json!([
-        stays("s1", "S1's quest runs on other machines too"),
+        stays("s1", "S1's hypha runs on other machines too"),
         stays("s2", "S2 is in a turn"),
     ]);
     let mut wordless = worker("tern", 4.6);

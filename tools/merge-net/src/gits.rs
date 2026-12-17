@@ -76,6 +76,39 @@ pub fn git() -> Command {
     git
 }
 
+/// The tree with no file in it, which git knows in every repository.
+pub const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+
+/// Git set to merge two commits in the repository at `repo` as the
+/// host does, the plain merge, whatever a tree, its asker or the
+/// machine says of how a file merges. Each merge this program asks
+/// for starts here, so one ask holds one answer on whether two
+/// commits merge: read by one call as a clash and by another as a
+/// tree, a pair would be weighed at a tree the host never makes.
+///
+/// Attributes are read from a tree with no file in it, and neither
+/// the asker's own list of them, its default driver nor the
+/// machine's list is heeded. A file marked to merge by union, or by
+/// a driver that keeps one side, would else merge here where the
+/// host clashes. That gives up the other side: a file marked
+/// `-merge` or `binary`, which git would refuse to merge by lines,
+/// merges here by lines as it does on the host. A file one side adds
+/// in a folder the other renamed is a clash whatever the asker's
+/// git is set to: told to follow such a rename, git would carry the
+/// file into a folder whose gate never read it. What a repository's
+/// own `info/attributes` says is still heeded, which no head can
+/// write.
+pub fn plain(repo: &Path) -> Command {
+    let mut git = git();
+    git.env("GIT_ATTR_NOSYSTEM", "1")
+        .args(["-c", "merge.directoryRenames=conflict"])
+        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
+        .arg("-C")
+        .arg(repo)
+        .arg(format!("--attr-source={NO_FILE}"));
+    git
+}
+
 /// What names the folder a repository's config, hooks, refs and
 /// objects are in, over a `commondir` file in its git folder.
 pub const COMMON: &str = "GIT_COMMON_DIR";
@@ -225,9 +258,7 @@ pub fn asked_tree(
         return Ok(true);
     }
     let from = format!("--merge-base={base}");
-    let merged = git()
-        .arg("-C")
-        .arg(repo)
+    let merged = plain(repo)
         .args(["merge-tree", "--write-tree", &from, candidate, branched])
         .output()
         .map_err(|error| format!("running git: {error}"))?;
@@ -649,6 +680,86 @@ mod tests {
             unbased,
             Err(true),
             "a base git couldn't give wasn't said with the name git couldn't read"
+        );
+    }
+
+    // Councils 000054, F24, and 000058, F4: a pass is carried where
+    // the plain merge of the change and its new base makes the
+    // head's tree. Each head here is the tree the asker's own git
+    // makes or refuses of the two, so each row turns on one word of
+    // [`plain`].
+    #[test]
+    fn a_pass_is_carried_by_the_plain_merge_whatever_the_tree_or_its_asker_says() {
+        let repo = scratch("plain-merge");
+        let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
+        let put = |file: &str, text: &str| {
+            fs::create_dir_all(repo.join(file).parent().unwrap()).unwrap();
+            fs::write(repo.join(file), text).unwrap();
+            git_in(&repo, &["add", "-A"]);
+            git_in(&repo, &["commit", "-qm", file]);
+            git_in(&repo, &["rev-parse", "HEAD"])
+        };
+        put(".gitattributes", "u.txt merge=union\nb.txt -merge\n");
+        put("u.txt", &lines("a b c d e f g"));
+        put("b.txt", &lines("a b c d e f g"));
+        put("d/one", "one\n");
+        let base = put("d/two", "two\n");
+        git_in(&repo, &["config", "merge.directoryRenames", "true"]);
+        // A change and main's move beside it, each cut from the base.
+        let pair = |file: &str, change: &str, beside: &str| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            let gated = put(file, change);
+            git_in(&repo, &["checkout", "-q", &base]);
+            (gated, put(file, beside))
+        };
+        let from = format!("--merge-base={base}");
+        // The head the asker's own git makes of a pair, on main.
+        let made = |gated: &str, main: &str| {
+            let tree = git_in(&repo, &["merge-tree", "--write-tree", &from, gated, main]);
+            git_in(&repo, &["commit-tree", &tree, "-p", main, "-m", "w"])
+        };
+        let asked = |gated: &str, (main, head): (&str, &str)| {
+            asked_tree(&repo, (&base, gated), (main, head))
+        };
+        let (gated, main) = pair(
+            "u.txt",
+            &lines("a b x c d e f g"),
+            &lines("a b z c d e f g"),
+        );
+        let union = asked(&gated, (&main, &made(&gated, &main)));
+        // A file marked to merge by no line: the asker's git refuses
+        // the two, and the head is made by hand.
+        let (gated, main) = pair("b.txt", &lines("a b x c d e f g"), &lines("a b c d e f G"));
+        let refused = git()
+            .arg("-C")
+            .arg(&repo)
+            .args(["merge-tree", "--write-tree", &from, &gated, &main])
+            .output()
+            .unwrap()
+            .status
+            .code();
+        let by_hand = put("b.txt", &lines("a b x c d e f G"));
+        let unmerged = asked(&gated, (&main, &by_hand));
+        // A file added in a folder main renamed, which the asker's
+        // git is set to carry along.
+        git_in(&repo, &["checkout", "-q", &base]);
+        let gated = put("d/new", "new\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        git_in(&repo, &["mv", "d", "e"]);
+        let main = commit(&repo, "main renames the folder");
+        let renamed = asked(&gated, (&main, &made(&gated, &main)));
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            refused,
+            Some(1),
+            "the asker's own git merges a file marked `-merge`, so the case shows nothing"
+        );
+        assert_eq!(
+            [union, unmerged, renamed],
+            [Ok(false), Ok(true), Ok(false)],
+            "a pass was carried to a head only a union of lines or a folder's rename \
+             followed makes, which the host's merge refuses, or wasn't carried to one \
+             the host merges by lines for a mark of the tree's that it doesn't heed"
         );
     }
 

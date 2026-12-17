@@ -28,8 +28,12 @@ mod needs;
 mod says_armed;
 // And how it starts a machine it stopped.
 mod starts;
+// And how it asks for its own machine to be stopped.
+mod stops_itself;
 // And how long a start or a stop it asked took.
 mod timed;
+// And why it starts no machine that reads stopped.
+mod unstarted;
 // And why it stops no machine at a look.
 mod whys;
 

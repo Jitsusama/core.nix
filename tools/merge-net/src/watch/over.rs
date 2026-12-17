@@ -14,9 +14,13 @@
 //! The merge its search finds is told once: a finding for the pull
 //! that crossed the figure, whose writer can fold its own rise, and a
 //! line of the net's log for the figure's keeper. While main stays
-//! over the same figures, the rounds and looks after it tell no merge
-//! of theirs for it, and the check is listed as quarantined by none
-//! of them.
+//! over the same figures and no higher, the rounds and looks after it
+//! tell no merge of theirs for it, and the check is listed as
+//! quarantined by none of them. A merge that takes a second count
+//! over, or raises one main is over already, is searched for and told
+//! the same way, of that count alone. A search names one merge, so
+//! it goes on from each it tells while the head counts past that
+//! one (`over/onward.rs`).
 //!
 //! A head that passed but for such a count is the next round's base
 //! and may be said green, since nothing is held for it, but never
@@ -27,22 +31,24 @@
 //! may be said long after its round, once what ran behind it ends.
 //!
 //! Nothing else is loosened. The check failing any other way, at a
-//! main already over too, a second figure crossed while the first
-//! stays over, a search that couldn't tell which merge crossed, and a
-//! hold that stands on the check, made before the round or while it
-//! went, are each searched and held as they were. A file that can't
-//! be kept leaves the check held as any other, which is said.
+//! main already over too, a count whose name isn't made as one is, a
+//! search that couldn't tell which merge crossed, and a hold that
+//! stands on the check, made before the round or while it went, are
+//! each searched and held as they were. A file that can't be kept
+//! leaves the check held as any other, which is said.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
-use super::Bad;
+use super::{Bad, World};
 use crate::ready::merged::held::{CHECK, over_alone};
 use crate::state::{State, now, short};
+
+pub(super) mod onward;
 
 /// The kind of the finding that tells of a merge that crossed a figure.
 const KIND: &str = "held-count-over";
@@ -65,6 +71,16 @@ const OTHERWISE: &str = "a failure other than a count over its figure";
 
 /// What a head's line says of a count whose merge isn't known there.
 const UNNAMED: &str = "from a merge no search has named at this head";
+
+/// What parts a count's name from the count main stood at, in what a
+/// search aims at where a later merge raised a count already over.
+const ABOVE: &str = " above ";
+
+/// How long a count's name may be, in bytes, to be read as one.
+const NAMED: usize = 64;
+
+/// How many merges that raised a count a head's line names: the newest.
+const RAISERS: usize = 3;
 
 /// A count over its figure: its name, the count and the figure.
 type Count = (String, u64, u64);
@@ -121,6 +137,47 @@ fn keep(state: &State, kept: &Value) -> Result<(), String> {
     crate::whole::write(&path(state), &(text + "\n"))
 }
 
+/// Keep `entry`, of `commit`, in `kept`'s list `of`, the newest of
+/// [`SEEN`] commits there.
+fn newest(kept: &mut Value, of: &str, commit: &str, entry: Value) {
+    let mut list = kept[of].as_array().cloned().unwrap_or_default();
+    list.retain(|one| one["commit"] != commit);
+    list.push(entry);
+    let old = list.len().saturating_sub(SEEN);
+    kept[of] = Value::Array(list.split_off(old));
+}
+
+/// Keep the byte the log of `check`'s run numbered `run` at `commit`
+/// was written `from` by the run that just ended, where that is the
+/// run a count over its figure is read from: a log is written on
+/// after what an earlier run left there (`built.rs`), and a run that
+/// never came to build the check says nothing nix begins a build by,
+/// so its words read as the end of the run before it.
+pub(super) fn began(state: &State, commit: &str, (check, run): (&str, usize), from: u64) {
+    if check == CHECK && run == 2 {
+        let _one = keeping();
+        let mut kept = opened(state);
+        newest(
+            &mut kept,
+            "began",
+            commit,
+            json!({ "commit": commit, "from": from }),
+        );
+        // Unkept, the log is read from the last line that says nix
+        // builds the check, as it is where no run's start is known.
+        let _unkept = keep(state, &kept);
+    }
+}
+
+/// Whether `name` is made as a held count's is: what the check's log
+/// names is said in a finding and in the net's lines, so a name of
+/// any other make isn't read as a count's.
+fn plain(name: &str) -> bool {
+    let made = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit();
+    let all = name.chars().all(|letter| made(letter) || letter == '-');
+    !name.is_empty() && name.len() <= NAMED && all
+}
+
 /// What the check's newest run wrote of `log`, which each run of one
 /// number at a commit writes on after the last (`built.rs`): from the
 /// last line that says nix builds the check, or all of it with none.
@@ -154,10 +211,21 @@ fn read(state: &State, commit: &str, test: &str) -> Read {
     let Ok(log) = fs::read(state.log(commit, test, 2)) else {
         return Read::Unread;
     };
-    let log = String::from_utf8_lossy(&log);
+    // Only what the newest run wrote, where its start was kept and it
+    // wrote anything: a start at the log's end or past it says nothing.
+    let kept = kept(state);
+    let began = kept["began"].as_array().into_iter().flatten();
+    let began = began.rev().find(|one| one["commit"] == commit);
+    let from = began.and_then(|one| usize::try_from(one["from"].as_u64()?).ok());
+    let wrote = from.and_then(|from| log.get(from..));
+    let log = wrote.filter(|wrote| !wrote.is_empty()).unwrap_or(&log);
+    let log = String::from_utf8_lossy(log);
     let Some(over) = over_alone(newest_run(&log)) else {
         return Read::Otherwise;
     };
+    if !over.keys().all(|name| plain(name)) {
+        return Read::Otherwise;
+    }
     let over = over.into_iter();
     Read::Over(
         over.map(|(name, (count, figure))| (name.to_owned(), count, figure))
@@ -178,30 +246,47 @@ fn names(over: &[Count]) -> BTreeSet<String> {
     over.iter().map(|(name, ..)| name.clone()).collect()
 }
 
-/// The names of the counts `test` failed for at `commit`, where it
-/// failed there for a count over alone: by its log, or where that is
-/// gone, by what `kept` holds of the commit, since the net removes a
-/// log within three days and a main may stand over a figure longer.
-fn names_at(state: &State, kept: &Value, commit: &str, test: &str) -> Option<BTreeSet<String>> {
+/// The counts `test` failed for at `commit`, by name, where it failed
+/// there for a count over alone: by its log, or where that is gone,
+/// by what `kept` holds of the commit, since the net removes a log
+/// within three days and a main may stand over a figure longer. A
+/// name kept with no count has none.
+fn counts_at(
+    state: &State,
+    kept: &Value,
+    commit: &str,
+    test: &str,
+) -> Option<BTreeMap<String, Option<u64>>> {
     match read(state, commit, test) {
-        Read::Over(over) => Some(names(&over)),
+        Read::Over(over) => {
+            let over = over.into_iter();
+            Some(over.map(|(name, count, _)| (name, Some(count))).collect())
+        }
         Read::Otherwise => None,
         Read::Unread => {
             let mut seen = kept["seen"].as_array()?.iter().rev();
             let seen = seen.find(|seen| seen["commit"] == commit)?;
             let names = seen["names"].as_array()?.iter().filter_map(Value::as_str);
-            Some(names.map(str::to_owned).collect())
+            let counted = |name: &str| (name.to_owned(), seen["counts"][name].as_u64());
+            Some(names.map(counted).collect())
         }
     }
 }
 
-/// Keep in `kept` the names of the counts `over` at `commit`.
+/// Keep in `kept` the counts `over` at `commit`, by name.
 fn see(kept: &mut Value, commit: &str, over: &[Count]) {
-    let mut seen = kept["seen"].as_array().cloned().unwrap_or_default();
-    seen.retain(|seen| seen["commit"] != commit);
-    seen.push(json!({ "commit": commit, "names": names(over) }));
-    let old = seen.len().saturating_sub(SEEN);
-    kept["seen"] = Value::Array(seen.split_off(old));
+    let counts: BTreeMap<&str, u64> = over
+        .iter()
+        .map(|(name, count, _)| (name.as_str(), *count))
+        .collect();
+    let entry = json!({ "commit": commit, "names": names(over), "counts": counts });
+    newest(kept, "seen", commit, entry);
+}
+
+/// Whether `list`, an array of commits' names, holds `commit`.
+fn lists(list: &Value, commit: &str) -> bool {
+    list.as_array()
+        .is_some_and(|list| list.iter().any(|one| one == commit))
 }
 
 fn pull(pr: Option<u64>) -> String {
@@ -212,9 +297,9 @@ fn pull(pr: Option<u64>) -> String {
 /// it with `base`, for a count over its figure alone, which fails no
 /// round, but where a hold stands on the check as this is asked. What
 /// a line of the head goes on to say is kept: each count,
-/// and the merge it is from, where the search for this head has named
-/// it or main stood over in that count at `base` too and that head's
-/// is known.
+/// and the merge it is from, where a search has named it for this
+/// head or main stood over in that count at `base` too and that
+/// head's is known, with the merges that raised it since.
 pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bool {
     let Some(over) = at(state, head, test).filter(|_| state.hold_of(test).is_none()) else {
         return false;
@@ -228,16 +313,26 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
         .iter()
         .map(|(name, count, figure)| {
             let told = &kept["told"][name.as_str()];
+            let rose = &kept["rose"][name.as_str()];
             let carried = before.and_then(|counts| counts.iter().find(|one| one["name"] == *name));
+            // A search names its merge for each of main's merges from
+            // that one to its own head, whichever ended first: a look's
+            // search stands in the place of the round's.
+            let named = |by: &Value| by["at"] == head || lists(&by["heads"], head);
             // Since which head main has stood over in this count, by
             // what is kept: a merge told later is every such head's.
             let (since, from) = match carried {
-                _ if told["at"] == head => (json!(head), from(told)),
+                _ if named(told) => (json!(head), merge_of(told)),
                 Some(carried) => (carried["since"].clone(), carried["from"].clone()),
                 None => (json!(head), Value::Null),
             };
+            let mut raised = carried.map_or(Value::Null, |carried| carried["raised"].clone());
+            if named(rose) {
+                raise(&mut raised, &merge_of(rose));
+            }
             json!({
                 "name": name, "count": count, "figure": figure, "since": since, "from": from,
+                "raised": raised,
             })
         })
         .collect();
@@ -260,8 +355,18 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
 }
 
 /// The merge `told` names, as a head's count keeps it.
-fn from(told: &Value) -> Value {
+fn merge_of(told: &Value) -> Value {
     json!({ "merge": told["merge"], "pr": told["pr"] })
+}
+
+/// Add `merge` to `raised`, the merges a head's count keeps as having
+/// raised it since it crossed its figure: the newest [`RAISERS`].
+fn raise(raised: &mut Value, merge: &Value) {
+    let mut merges = raised.as_array().cloned().unwrap_or_default();
+    merges.retain(|one| one != merge);
+    merges.push(merge.clone());
+    let old = merges.len().saturating_sub(RAISERS);
+    *raised = Value::Array(merges.split_off(old));
 }
 
 /// Say that `found`, blamed for its test failing at `head` for a
@@ -283,18 +388,37 @@ fn declined(state: &State, found: &Bad, head: &str, why: &str) -> bool {
 
 /// Whether `found`, the merge a search from `base` blames for its
 /// test failing at `head`, crossed a held figure and broke nothing
-/// else: the check fails at both for a count over alone. Its pull's
-/// writer is then told by a finding, and the figure's keeper by a
-/// line, once for the merge, of each count main wasn't over at
-/// `base`, and nothing is held. A search runs nothing at the last
-/// merge to move its check, which it counts as failing, so the head's
-/// run is read as that merge's where `same` says the check builds the
-/// same at both.
+/// else, as [`told_by`] reads it in `world`.
 pub(super) fn told(
+    world: &dyn World,
     state: &State,
     found: &Bad,
     (base, head): (&str, &str),
-    same: &dyn Fn() -> bool,
+) -> Result<bool, String> {
+    let (commit, test) = (&found.commit, &found.test);
+    let same = || super::same_drv(world, commit, head, test);
+    // With main's merges unread, the merge is named for its search's
+    // head alone, as it was.
+    let since = || world.merges(commit, head).unwrap_or_default();
+    told_by(state, found, (base, head), (&same, &since))
+}
+
+/// Whether `found`, the merge a search from `base` blames for its
+/// test failing at `head`, crossed a held figure and broke nothing
+/// else: the check fails at both for a count over alone. Its pull's
+/// writer is then told by a finding, and the figure's keeper by a
+/// line, once for the merge, of each count main wasn't over at
+/// `base` and each it stood lower in there, and nothing is held. A
+/// search runs nothing at the last merge to move its check, which it
+/// counts as failing, so the head's run is read as that merge's where
+/// `same` says the check builds the same at both. `since` gives
+/// main's merges after that one up to `head`, each a head the merge
+/// is named for.
+pub(super) fn told_by(
+    state: &State,
+    found: &Bad,
+    (base, head): (&str, &str),
+    (same, since): (&dyn Fn() -> bool, &dyn Fn() -> Vec<String>),
 ) -> Result<bool, String> {
     let test = &found.test;
     let Some(at_head) = at(state, head, test) else {
@@ -315,22 +439,34 @@ pub(super) fn told(
     };
     let _one = keeping();
     let mut kept = opened(state);
-    let before = names_at(state, &kept, base, test).unwrap_or_default();
-    let crossed: Vec<&Count> = over.iter().filter(|one| !before.contains(&one.0)).collect();
+    let before = counts_at(state, &kept, base, test).unwrap_or_default();
+    // Each count of the merge's, with the count main stood lower at
+    // before it where it was over already.
+    let mut crossed: Vec<(&Count, Option<u64>)> = over
+        .iter()
+        .filter_map(|one| match before.get(&one.0) {
+            None => Some((one, None)),
+            Some(Some(was)) if one.1 > *was => Some((one, Some(*was))),
+            Some(_) => None,
+        })
+        .collect();
     // A merge blamed with no count of its own is told of each.
-    let crossed: Vec<&Count> = if crossed.is_empty() {
-        over.iter().collect()
-    } else {
-        crossed
-    };
+    if crossed.is_empty() {
+        crossed = over.iter().map(|one| (one, None)).collect();
+    }
     // The line is said before the mark that it was is kept, so a net
     // stopped between the two says it again when the search settles
     // again: the keeper is told twice rather than never.
-    let said = crossed.iter().all(|(name, ..)| {
-        let told = &kept["told"][name.as_str()];
+    let said = crossed.iter().all(|((name, ..), was)| {
+        let told = &kept[which(*was)][name.as_str()];
         told["merge"] == found.commit && told["said"] == true
     });
-    name_in(&mut kept, &crossed, found, head, said);
+    let mut heads = vec![found.commit.clone()];
+    heads.extend(since());
+    if !heads.iter().any(|one| one == head) {
+        heads.push(head.to_owned());
+    }
+    name_in(&mut kept, &crossed, found, &heads, (head, said));
     see(&mut kept, head, &at_head);
     if let Err(why) = keep(state, &kept) {
         let why = format!("that it crossed a figure couldn't be kept: {why}");
@@ -338,7 +474,13 @@ pub(super) fn told(
     }
     let counts: Vec<Value> = crossed
         .iter()
-        .map(|(name, count, figure)| json!({ "name": name, "count": count, "figure": figure }))
+        .map(|((name, count, figure), was)| {
+            let mut one = json!({ "name": name, "count": count, "figure": figure });
+            if let Some(was) = was {
+                one["up_from"] = json!(was);
+            }
+            one
+        })
         .collect();
     state.find(&json!({
         "kind": KIND, "test": test, "commit": found.commit, "owner_pr": found.pr,
@@ -347,7 +489,10 @@ pub(super) fn told(
     if !said {
         let over: Vec<String> = crossed
             .iter()
-            .map(|(name, count, figure)| format!("{name} counts {count}, over its figure {figure}"))
+            .map(|((name, count, figure), was)| {
+                let up = was.map_or_else(String::new, |was| format!(" and up from {was}"));
+                format!("{name} counts {count}, over its figure {figure}{up}")
+            })
             .collect();
         state.say(&format!(
             "{}, from {}{}: the figure's keeper is told and nothing is held",
@@ -355,7 +500,7 @@ pub(super) fn told(
             short(&found.commit),
             pull(found.pr)
         ));
-        name_in(&mut kept, &crossed, found, head, true);
+        name_in(&mut kept, &crossed, found, &heads, (head, true));
         // A mark that isn't kept has the line said again by a settle
         // that comes again, which none does once this one ends.
         let _unmarked = keep(state, &kept);
@@ -363,33 +508,59 @@ pub(super) fn told(
     Ok(true)
 }
 
-/// Name `found` in `kept` as the merge each of `crossed` is from: for
-/// the lines of the head its search ran for, and of each head kept
-/// since that carried the count from it with no merge named, whose
-/// rounds ended before the search did; and for the heads to come,
-/// with whether the keeper's line was `said`.
-fn name_in(kept: &mut Value, crossed: &[&Count], found: &Bad, head: &str, said: bool) {
+/// Where `over.json` keeps the newest merge told for a count: one
+/// that crossed its figure, or one that raised it from where main
+/// `was` over it already.
+fn which(was: Option<u64>) -> &'static str {
+    if was.is_some() { "rose" } else { "told" }
+}
+
+/// Name `found` in `kept` as the merge each of `crossed` is from, or
+/// was raised by where main stood over in it before: for the lines of
+/// each of `heads`, main's merges from that one to the head its
+/// search ran for, and of each head kept that carried the count from
+/// one of them with no merge named, whose rounds ended before the
+/// search did; and for the heads to come, with whether the keeper's
+/// line was `said`. A telling begins a stretch, whose line that main
+/// stood over before a round's merges is then said once more.
+fn name_in(
+    kept: &mut Value,
+    crossed: &[(&Count, Option<u64>)],
+    found: &Bad,
+    heads: &[String],
+    (head, said): (&str, bool),
+) {
     let from = json!({ "merge": found.commit, "pr": found.pr });
-    let mut heads = kept["heads"].as_array().cloned().unwrap_or_default();
-    for (name, ..) in crossed {
-        let own = heads.iter().rev().find(|entry| entry["head"] == head);
-        let own = own.and_then(|entry| entry["counts"].as_array());
-        let own = own.and_then(|counts| counts.iter().find(|one| one["name"] == *name));
-        let since = own.map_or(Value::Null, |one| one["since"].clone());
-        let counts = heads
-            .iter_mut()
-            .filter_map(|entry| entry["counts"].as_array_mut());
-        for one in counts.flatten() {
-            let carried = !since.is_null() && one["since"] == since;
-            if one["name"] == *name && carried && one["from"].is_null() {
+    let among = |entry: &Value| heads.iter().any(|one| entry["head"] == *one);
+    let mut entries = kept["heads"].as_array().cloned().unwrap_or_default();
+    for ((name, ..), was) in crossed {
+        let of = |entry: &Value| {
+            let counts = entry["counts"].as_array()?;
+            counts.iter().position(|one| one["name"] == *name)
+        };
+        // The stretches the merge's heads stand in, by what is kept.
+        let named = entries.iter().filter(|entry| among(entry));
+        let sinces: Vec<Value> = named
+            .filter_map(|entry| Some(entry["counts"][of(entry)?]["since"].clone()))
+            .collect();
+        for entry in &mut entries {
+            let Some(at) = of(entry) else { continue };
+            let listed = among(entry);
+            let one = &mut entry["counts"][at];
+            if was.is_some() && listed {
+                let mut raised = one["raised"].take();
+                raise(&mut raised, &from);
+                one["raised"] = raised;
+            } else if was.is_none() && one["from"].is_null() && sinces.contains(&one["since"]) {
                 one["from"] = from.clone();
             }
         }
-        kept["told"][name.as_str()] = json!({
-            "merge": found.commit, "pr": found.pr, "at": head, "said": said,
+        kept[which(*was)][name.as_str()] = json!({
+            "merge": found.commit, "pr": found.pr, "at": head, "said": said, "heads": heads,
         });
     }
-    kept["heads"] = Value::Array(heads);
+    kept["heads"] = Value::Array(entries);
+    kept["went_on"] = json!(false);
 }
 
 /// Whether `test`, failing at `head` and at the `base` it was compared
@@ -404,7 +575,7 @@ pub(super) fn goes_on(state: &State, (base, head): (&str, &str), test: &str) -> 
     };
     let _one = keeping();
     let mut kept = opened(state);
-    if names_at(state, &kept, base, test).is_none() {
+    if counts_at(state, &kept, base, test).is_none() {
         if matches!(read(state, base, test), Read::Unread) {
             state.say(&format!(
                 "{test} fails at {} for a count over its figure alone, and failed at {} \
@@ -418,23 +589,32 @@ pub(super) fn goes_on(state: &State, (base, head): (&str, &str), test: &str) -> 
         return false;
     }
     see(&mut kept, head, &over);
-    // What isn't kept is read from the head's log while that lasts.
+    // Said once from each telling on: a look comes every five
+    // minutes, and the keeper's line is read in the same log.
+    let said = kept["went_on"] == true;
+    kept["went_on"] = json!(true);
+    // What isn't kept is read from the head's log while that lasts,
+    // and the line is then said again.
     let _unkept = keep(state, &kept);
-    state.say(&format!(
-        "{test} fails at {} for a count over its figure alone, as it did at {}: main \
-         stood over the figure before this round's merges, so none of them is told \
-         for it and nothing is held or listed",
-        short(head),
-        short(base)
-    ));
+    if !said {
+        state.say(&format!(
+            "{test} fails at {} for a count over its figure alone, as it did at {}: main \
+             stood over the figure before this round's merges, so none of them is told \
+             for it and nothing is held or listed, which is said once while main stays \
+             over it",
+            short(head),
+            short(base)
+        ));
+    }
     true
 }
 
 /// What a search for `test`, failing at `head`, looks for among the
 /// merges since `base`, where the check failed at `base` for a count
 /// over its figure alone and fails at `head` for more than that: the
-/// names of the counts main wasn't over at `base`, or [`OTHERWISE`]
-/// where it fails another way. Such a base's failure isn't the
+/// names of the counts main wasn't over at `base`, each count it
+/// stood lower in there with that count after [`ABOVE`], or
+/// [`OTHERWISE`] where it fails another way. Such a base's failure isn't the
 /// head's, so the search doesn't end at it as one that failed before
 /// every merge since, which is said. None where the head fails as the
 /// base did, or either can't be read so.
@@ -443,23 +623,7 @@ pub(super) fn crossed_since(
     (base, head): (&str, &str),
     test: &str,
 ) -> Option<BTreeSet<String>> {
-    let before = names_at(state, &kept(state), base, test)?;
-    let (aimed, how, did) = match read(state, head, test) {
-        Read::Over(over) => {
-            let anew: BTreeSet<String> = names(&over).difference(&before).cloned().collect();
-            let named: Vec<&str> = anew.iter().map(String::as_str).collect();
-            let how = format!("with {} over its figure too", named.join(" and "));
-            (anew, how, "took it over its figure")
-        }
-        Read::Otherwise => {
-            let how = "another way than for a count over its figure".to_owned();
-            (BTreeSet::from([OTHERWISE.to_owned()]), how, "broke it")
-        }
-        Read::Unread => return None,
-    };
-    if aimed.is_empty() {
-        return None;
-    }
+    let (aimed, how, did) = aims(state, (base, head), test)?;
     state.say(&format!(
         "{test} fails at {} {how}, which it didn't at {}, where it failed for a count over \
          its figure alone: the merges since are searched for the one that {did}, and a \
@@ -471,17 +635,73 @@ pub(super) fn crossed_since(
     Some(aimed)
 }
 
+/// What [`crossed_since`] aims a search at, with how the head fails
+/// past its base and what the merge searched for did, said by none.
+fn aims(
+    state: &State,
+    (base, head): (&str, &str),
+    test: &str,
+) -> Option<(BTreeSet<String>, String, &'static str)> {
+    let before = counts_at(state, &kept(state), base, test)?;
+    let (aimed, how, did) = match read(state, head, test) {
+        Read::Over(over) => {
+            let anew = over.iter().filter(|one| !before.contains_key(&one.0));
+            let anew: Vec<&str> = anew.map(|(name, ..)| name.as_str()).collect();
+            let risen = over
+                .iter()
+                .filter_map(|(name, count, _)| match before.get(name) {
+                    Some(Some(was)) if count > was => Some((name, *was, *count)),
+                    _ => None,
+                });
+            let risen: Vec<(&String, u64, u64)> = risen.collect();
+            let mut aimed: BTreeSet<String> = anew.iter().map(|name| (*name).to_owned()).collect();
+            aimed.extend(
+                risen
+                    .iter()
+                    .map(|(name, was, _)| format!("{name}{ABOVE}{was}")),
+            );
+            let mut how = Vec::new();
+            if !anew.is_empty() {
+                how.push(format!("{} over its figure too", anew.join(" and ")));
+            }
+            how.extend(
+                risen
+                    .iter()
+                    .map(|(name, was, count)| format!("{name} up from {was} to {count}")),
+            );
+            let did = match (anew.is_empty(), risen.is_empty()) {
+                (false, true) => "took it over its figure",
+                (true, _) => "raised it",
+                (false, false) => "took one over its figure or raised one",
+            };
+            (aimed, format!("with {}", how.join(" and ")), did)
+        }
+        Read::Otherwise => {
+            let how = "another way than for a count over its figure".to_owned();
+            (BTreeSet::from([OTHERWISE.to_owned()]), how, "broke it")
+        }
+        Read::Unread => return None,
+    };
+    (!aimed.is_empty()).then_some((aimed, how, did))
+}
+
 /// Whether `check` fails at `commit` for none of what a search is
 /// `aimed` at ([`crossed_since`]): for a count over its figure alone,
-/// in counts main was over before the search's base.
+/// in counts main was over before the search's base and no higher.
 pub(super) fn as_before(
     state: &State,
     commit: &str,
     check: &str,
     aimed: &BTreeSet<String>,
 ) -> bool {
+    let meets = |(name, count, _): &Count| {
+        aimed.iter().any(|aim| match aim.split_once(ABOVE) {
+            Some((of, was)) => of == name && was.parse().is_ok_and(|was: u64| *count > was),
+            None => aim == name,
+        })
+    };
     let over = at(state, commit, check).filter(|_| !aimed.is_empty());
-    over.is_some_and(|over| names(&over).is_disjoint(aimed))
+    over.is_some_and(|over| !over.iter().any(meets))
 }
 
 /// What a line that says `head` passed or is green goes on to say,
@@ -492,27 +712,39 @@ fn over_at(state: &State, head: &str) -> Option<String> {
     let kept = kept(state);
     let heads = kept["heads"].as_array()?;
     let said = heads.iter().rev().find(|entry| entry["head"] == head)?;
-    // The counts in turn, those from one merge together.
-    let mut merges: Vec<(&Value, Vec<String>)> = Vec::new();
+    // The counts in turn, those from the same merges together.
+    let mut merges: Vec<((&Value, &Value), Vec<String>)> = Vec::new();
     let counts = said["counts"].as_array()?;
     for one in counts {
         let (name, figure) = (one["name"].as_str()?, one["figure"].as_u64()?);
         let by = one["count"].as_u64()?.saturating_sub(figure);
         let over = format!("{name} is over its figure {figure} by {by}");
-        match merges.iter_mut().find(|(from, _)| *from == &one["from"]) {
+        let by = (&one["from"], &one["raised"]);
+        match merges.iter_mut().find(|(of, _)| *of == by) {
             Some((_, counts)) => counts.push(over),
-            None => merges.push((&one["from"], vec![over])),
+            None => merges.push((by, vec![over])),
         }
     }
-    let named = merges.iter().all(|(from, _)| from["merge"].is_string());
+    let named = merges
+        .iter()
+        .all(|((from, _), _)| from["merge"].is_string());
+    let merge = |one: &Value| {
+        let merge = one["merge"].as_str()?;
+        Some(format!("{}{}", short(merge), pull(one["pr"].as_u64())))
+    };
     let merges: Vec<String> = merges
         .iter()
-        .map(|(from, counts)| {
-            let from = from["merge"].as_str().map_or_else(
-                || UNNAMED.to_owned(),
-                |merge| format!("from {}{}", short(merge), pull(from["pr"].as_u64())),
-            );
-            format!("{}, {from}", counts.join(" and "))
+        .map(|((from, raised), counts)| {
+            let from =
+                merge(from).map_or_else(|| UNNAMED.to_owned(), |from| format!("from {from}"));
+            let raised = raised.as_array().into_iter().flatten().filter_map(merge);
+            let raised: Vec<String> = raised.collect();
+            let raised = if raised.is_empty() {
+                String::new()
+            } else {
+                format!(" and raised by {}", raised.join(" and "))
+            };
+            format!("{}, {from}{raised}", counts.join(" and "))
         })
         .collect();
     if merges.is_empty() {
