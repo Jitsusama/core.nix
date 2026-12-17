@@ -26,6 +26,8 @@ QtObject {
             closes(expect);
             enters(expect);
             arrives(expect);
+            sides(expect);
+            leaves(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -189,6 +191,80 @@ QtObject {
             + "with no windows told: he comes as he did",
             [sought("west", 200, ["west", "east"]).way, sought("west", 500, ["west"]).way,
                 sought("west", 500, null).way], [null, null, null]);
+    }
+
+    // The side the pile is laid on with none lying: the one a way in
+    // reaches the screen's edge by (Joel, 2026-12-16 19:24Z: "he jumps
+    // up and down from the top"), she sat at the middle of what's seen
+    // of her `column` with those of `glass` in sight. As it was laid,
+    // and as it's laid now.
+    function picked(column: var, glass: var): var {
+        const seen = [Math.max(0, column.left), Math.min(1440, column.left + column.width)];
+        const at = { seat: { x: (seen[0] + seen[1]) / 2 - 16, y: 0 }, wide: 32, pixel: 1,
+            across: 1440, corner: null, count: 1, column };
+        const row = side => Letters.laid(Object.assign({}, at, { side }));
+        return [Letters.laid(at).side, Comes.sided({ "1": row(1), "-1": row(-1) }, at, glass)];
+    }
+    function sides(expect) {
+        const { west, east } = tiles;
+        const mid = { left: 384, top: 32, width: 320 };
+        expect("sat at her top's middle the pile was ever on her right: on a lone column by "
+            + "the screen's left edge it's on her left, the side he can run in by; by the "
+            + "right edge, or with a top beside that reaches it, on her right; both served, "
+            + "by the nearer edge; and with neither, as ever",
+            [picked(west, [west]), picked(east, [east]), picked(mid, [mid, east]),
+                picked(west, [west, east]), picked(east, [west, east]), picked(mid, [mid])],
+            [[1, -1], [1, 1], [1, 1], [1, -1], [1, 1], [1, 0]]);
+        // What's seen of a column the glass cuts, as her screen says it.
+        const right = { left: 96, top: 32, width: 900 };
+        const cut = wide => ({ left: 0, top: 32, width: wide });
+        expect("a top cut by the glass is ground to come in by as far as it's seen, from 64 "
+            + "of his pixels, and none at 63",
+            [picked(right, [cut(64), right]), picked(right, [cut(63), right])],
+            [[1, -1], [1, 0]]);
+    }
+
+    // With nothing left for him he goes out along the tops, where her
+    // own top's end is out in the screen.
+    function leaves(expect) {
+        const at = Object.assign(laidOn("west", 352), { count: 1 });
+        const lies = Letters.laid(Object.assign({}, at, { side: 1 }));
+        const glass = [tiles.west, tiles.east];
+        const way = Comes.exits(lies, at, glass);
+        expect("her top's end on the pile's side out in the screen, his way out is over the "
+            + "gap to the next top, along it and off over the screen's edge",
+            [lies.ends, lies.screen.ends, way],
+            [336, 736, { out: 1072 + 32 + Trots.HURRIES,
+                gaps: [{ from: 336, to: 368 }, { from: 1040, to: 1072 }], pace: 2 }]);
+        expect("none where her own top reaches the screen's edge, where no top beside does, "
+            + "where the next is more than a leap off, or with no windows told",
+            [Comes.exits(Letters.laid(Object.assign({}, at, { side: -1 })), at, glass),
+                Comes.exits(lies, at, [tiles.west]),
+                Comes.exits(lies, at, [tiles.west, { left: 800, top: 32, width: 608 }]),
+                Comes.exits(lies, at, [tiles.west, tiles.under]), Comes.exits(lies, at, null)],
+            [null, null, null, null, null]);
+        const base = { slowdown: 1, ends: lies.ends, back: lies.back, closed: lies.closed,
+            screen: lies.screen };
+        const sat = Posts.shows(Mail.bare(), Ledge.want(1, false), base).done;
+        const going = chase => Posts.shows(sat, Ledge.want(0, false),
+            Object.assign({ chase }, base));
+        const out = Ledge.drawn(going({ exits: way })).filter(on => on.beat === "goes");
+        const named = all => all.map(on => on.stands.puppy.pose);
+        const air = out.filter(on => on.stands.puppy.lifted > 0);
+        expect("he turns from her, is off from his stand into his gallop, jumps each gap and "
+            + "is gone over the screen's edge at it, never up to the screen's top",
+            [Ledge.beats(going({ exits: way })).slice(-2), going({ exits: way }).done.puppy,
+                named(out).some(pose => Mail.DRAWN.gallops.includes(pose)),
+                named(out).some(pose => /Springing|Squatting/.test(pose)),
+                Math.max.apply(null, air.map(on => on.stands.puppy.lifted)) <= Follows.LEAPS.rises,
+                air.length > 0, out[out.length - 1].stands.puppy.x >= 1072,
+                out.every((on, nth) => nth === 0
+                    || on.stands.puppy.x >= out[nth - 1].stands.puppy.x),
+                out.every(on => on.stands.puppy.past === 1 && on.stands.puppy.faces === 1)],
+            [["turns", "goes"], null, true, false, true, true, true, true, true]);
+        expect("told no way out he springs up from beside her, as ever",
+            named(Ledge.drawn(going(null)).filter(on => on.beat === "goes"))
+                .some(pose => /Springing/.test(pose)), true);
     }
 
     // Along the tops to her, galloping, and under five seconds or by

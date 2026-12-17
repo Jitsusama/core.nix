@@ -2377,6 +2377,39 @@ def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: in
     laid_beside(shell, other, since, letters=2)
 
 
+def gone_with_none_asked(said: str) -> bool:
+    """Say whether a report has the margin asking for no letter and the puppy gone."""
+    at = placed(said)
+    return at is not None and at["ledge"]["asked"] == 0 and at["ledge"]["puppy"] is None
+
+
+def comes_and_goes_by_an_edge(shell: Shell, window: Json, since: int) -> list[str]:
+    """Have the puppy come with a letter, go with none left and come again; say each drop or spring.
+
+    She sits on a window whose top ends beside the screen's edge, so a way along the tops
+    reaches that edge: the puppy comes in over it and, every missed notice counted as seen,
+    goes out over it, never down from over the screen's top or up to it (Joel, 2026-12-16
+    19:24Z: "the puppy is not racing across the screen, he jumps up and down from the top").
+    It gives each report that has it drawn dropping or springing, and leaves one letter lying.
+    """
+    laid_beside(shell, window, since)
+    went = shell.mark()
+    shell.as_account(f"qs -p {shell.folder} ipc call notices seen")
+    heard(shell, gone_with_none_asked, went)
+    with shell.told("held Pat"):
+        shell.as_account("notify-send --expire-time=1000 'Pat' 'call me again'")
+    laid_beside(shell, window, went)
+    said, _ = shell.said_since(since)
+    seen = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
+    return [
+        f"{at['ledge']}"
+        for at in seen
+        if at is not None
+        and at["ledge"]["puppy"] is not None
+        and any(part in at["ledge"]["puppy"]["pose"] for part in ("Dropping", "Springing"))
+    ]
+
+
 def running_after_her(said: str) -> bool:
     """Say whether a report has the puppy packed and running after her along the tops."""
     at = placed(said)
@@ -2439,7 +2472,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     part on any such line. And from the first letter lying to the end, a change of window
     that scrolls the strip among them, the puppy is never gone from the glass but by a way
     it's drawn leaving by (gone_with_no_going); nor off the tops at all where the strip
-    scrolls as it runs after her (scrolled_as_it_runs).
+    scrolls as it runs after her (scrolled_as_it_runs). Its first coming, and its going with
+    no letter left, are over the screen's edge, never by its top (comes_and_goes_by_an_edge).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2449,7 +2483,8 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     # as it comes, as his machine holds every one (the check's `notices.reach`).
     with shell.told("held Pat"):
         shell.as_account("notify-send --expire-time=1000 'Pat' 'call me'")
-    laid_beside(shell, second, since)
+    over = comes_and_goes_by_an_edge(shell, second, since)
+    assert not over, "the puppy came or went by the screen's top, not its edge:\n" + "\n".join(over)
     lain = shell.mark()
     wake(shell)
     since = shell.mark()

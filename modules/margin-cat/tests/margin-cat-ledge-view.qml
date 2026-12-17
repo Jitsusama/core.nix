@@ -841,10 +841,52 @@ ShellRoot {
                             [ledge.fetchedAt - first >= ledge.fetchEvery, ledge.lie.length],
                             [true, 2]);
                         until("the last one fetched", () => offers() && ledge.lie.length === 3,
-                            empties);
+                            leavesAlong);
                     });
                 });
             });
+        });
+    }
+
+    // No letter left, the pile's end of her top out in the screen (Joel,
+    // 2026-12-16 19:24Z: "he jumps up and down from the top"): he goes out
+    // over the gap to the window beside, along its top and off over the
+    // screen's edge, never up to the screen's top.
+    function leavesAlong(): void {
+        MarginSays.waited = false;
+        MarginSays.letters = 0;
+        seen = [];
+        until("his going planned", () => ledge.showing !== null
+            && beats(ledge.showing).indexOf("goes") >= 0, () => {
+            const way = ledge.showing.steps.find(step => step.beat === "goes");
+            expect("no letter left and the pile's end of her top out in the screen: the view "
+                + "plans his way out along the tops, a jump over each gap",
+                [ledge.side, way.past, went(way).some(on => on.y > 0),
+                    went(way).every(on => on.y < 50)], [-1, 1, true, true]);
+            until("gone over the screen's edge", () => ledge.showing === null && !ledge.up, () => {
+                expect("he went out along the tops, never up over the screen's",
+                    [seen.some(on => on.x > 300), seen.every(on => on.up < 50)], [true, true]);
+                sides();
+            });
+        });
+    }
+
+    // New mail as she sits at the middle of a lone window by the screen's
+    // left edge, its right end out in the screen: the pile was ever laid
+    // on her right, and he dropped in. It's on her left, the side he can
+    // run in by, and he's in over the screen's edge.
+    function sides(): void {
+        const left = { left: 20, top: 400, width: 480 };
+        column = left;
+        home = { x: 228, y: 336 };
+        doing = does({ tiles: [left] });
+        seen = [];
+        MarginSays.letters = 1;
+        until("laid out on her left", () => rests(1), () => {
+            expect("a lone window by the screen's left edge: the pile is on her left, and he "
+                + "came over that edge, never from over the screen's top",
+                [ledge.side, seen[0].beat, seen.every(on => on.up < 50)], [-1, "comes", true]);
+            empties();
         });
     }
 
