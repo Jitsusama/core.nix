@@ -44,12 +44,24 @@ struct Held {
     taken: bool,
 }
 
+/// The word that, as a line's third, says its taint only prefers not.
+const PREFERS_NOT: &str = "prefer_not";
+
+/// The first word of `words` and what follows it, trimmed.
+fn parted(words: &str) -> (&str, &str) {
+    words
+        .split_once(char::is_whitespace)
+        .map_or((words, ""), |(first, rest)| (first, rest.trim()))
+}
+
 /// What the taints file says, `said`, as each machine it names and its
 /// taints: a line `MACHINE KEY WHY` each, WHY optional, which keeps work
-/// off MACHINE unless it tolerates KEY. Each refuses outright (`never`),
-/// since the file only narrows where work goes; it can't widen it. Blank
-/// lines and lines starting `#` are passed over, as is a line naming a
-/// machine alone.
+/// off MACHINE unless it tolerates KEY. Each refuses outright (`never`)
+/// but a line whose third word is [`PREFERS_NOT`], its WHY what follows
+/// that word: its taint only prefers not, so MACHINE is refused nothing
+/// and is chosen after the others. Either narrows where work goes; the
+/// file can't widen it. Blank lines and lines starting `#` are passed
+/// over, as is a line naming a machine alone.
 #[must_use]
 pub fn taints_said(said: &str) -> Tainted {
     let mut tainted = Tainted::new();
@@ -58,10 +70,11 @@ pub fn taints_said(said: &str) -> Tainted {
         let Some((machine, rest)) = line.split_once(char::is_whitespace) else {
             continue;
         };
-        let rest = rest.trim_start();
-        let (key, why) = rest
-            .split_once(char::is_whitespace)
-            .map_or((rest, ""), |(key, why)| (key, why.trim()));
+        let (key, why) = parted(rest.trim_start());
+        let (effect, why) = match parted(why) {
+            (PREFERS_NOT, why) => (Effect::PreferNot, why),
+            _ => (Effect::Never, why),
+        };
         let why = if why.is_empty() {
             "the taints file names it"
         } else {
@@ -69,7 +82,7 @@ pub fn taints_said(said: &str) -> Tainted {
         };
         tainted.entry(machine.to_owned()).or_default().push(Taint {
             key: key.to_owned(),
-            effect: Effect::Never,
+            effect,
             why: why.to_owned(),
         });
     }
