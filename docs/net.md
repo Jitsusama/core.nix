@@ -114,19 +114,25 @@ stands where the head was weighed against it, or moved and left the head
 alone. The yes is then said for the main that was weighed. Left alone is by
 paths: main moved no path the head moves, one it took away or renamed
 counted as moved, no file either moved names a path the other took away,
-and git merges the two with no conflict. Every merge `ready` asks git for is
-the plain one the host makes (`plain` in `tools/merge-net/src/gits.rs`), so
-one ask holds one answer on whether a head and main merge. Attributes are
-read from a tree with no file in it; the asker's own list of them, its
-default driver and the machine's list aren't heeded; and a file one side
-adds in a folder the other renamed is a conflict whatever the asker's git is
-set to. So a file marked `merge=union` clashes where both sides wrote the
-same lines. What that gives up is the other side: a file marked `-merge` or `binary`, which git
-would refuse to merge by lines, merges here by lines, as it does on the
-host. What a repository's own `info/attributes` says is still heeded, which
-no head can write. The harness's join alone is made by its run's own words,
-which read no attributes either
-(`tools/merge-net/src/ready/harness/join.rs`). A page both moved stops no yes
+and git merges the two with no conflict. Every merge `ready` weighs a head
+by is the plain one the host is taken to make (`plain` in
+`tools/merge-net/src/gits.rs`), so one ask holds one answer on whether a
+head and main merge. What is pinned: attributes are read from a tree with no
+file in it; the asker's own list of them, its default driver and the
+machine's list aren't heeded; renames are followed and line ends left as
+they are; and a file one side adds in a folder the other renamed is a
+conflict. So a file marked `merge=union` clashes where both sides wrote the
+same lines. What that gives up is the other side: a file marked `-merge` or
+`binary`, which git would refuse to merge by lines, merges here by lines, as
+it does on the host. What is not pinned stays the asker's: how many renames
+git looks for, a merge driver its config names `text`, the repository's own
+`info/attributes` and its replace refs. No head can write one of them, and
+the host makes the merge itself after any yes. The harness's join alone is
+made by its run's own words, which read no attributes either
+(`tools/merge-net/src/ready/harness/join.rs`). The merge `ready` commits
+into a writer's tree has no merge of the host's after it, so a tree whose
+own git makes another merge of the two is left to its writer
+(`tools/merge-net/src/ready/brought/way.rs`). A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
 `AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
@@ -170,21 +176,39 @@ line that names no file main holds, the head is weighed again at a move of
 main under `harness/`, where each line of the list lies, and at every move
 where a stale line lies outside it. Such a head is told that a head which
 mends main's list ends such meetings, what that mend must keep, and to look
-for an open one before it puts one up. Where main moved no path under
-`harness/` it is told that its gate asks nothing of it; past a main that
-did, the weighing made again refuses the gate's pass whatever the list
-says. A pass read at a
+first for an open one that keeps each judge, by the command that names each
+open head's files, before it puts one up. Where main moved no path under
+`harness/` and the head's own paths stand, it is told that its gate asks
+nothing of it; past a main that moved one, the weighing made again refuses
+the gate's pass whatever the list says, as it does of a head that took a
+file main moved into the folder. A pass read at a
 join is asked no more than one read at the head, but where the join's file
 names no main the one weighed holds
 (`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
 harness's gate and git can merge the two, the head is told which of those it
 was before it is weighed again, whatever else has it weighed again, and that
-the weighing made again says what is asked of its writer. The move is kept
+the weighing made again says what is asked of its writer, but where its gate
+asks nothing of it. The move is kept
 as a line of `through.jsonl` under a word for it (`met-refused`,
-`met-install`, `met-read`, `met-judge`, `met-join`, or for a list that
+`met-install`, `met-read`, `met-judge`, `met-unjoined`, or for a list that
 can't say `met-unkept`, `met-pathless` or `met-stale`), so the causes can be
-counted. Lines kept before those three had a word each bear `met-unlisted`,
-written then at any move of main.
+counted. Such a line counts a meet, and not a weighing the meet alone
+caused: it is kept whatever else stopped the yes too.
+
+A move that stops a yes any other way is told to the head with what stopped
+it, the first of main's files that did among them, and kept under `stopped`,
+or under `leant` where a gate of the weighing judged nothing
+(`tools/merge-net/src/ready/weighed/apart/lines.rs`). Until 17 December 2026
+such a head heard only that main moved, and no line was kept.
+
+Lines kept on or before that day may bear older words. `met-unlisted` stood
+for the three of a list that can't say, written then at any move of main.
+`met-join` stood for every pass read at a join, where `met-unjoined` is only
+a join whose file names no main the one weighed holds for the head.
+`met-since`, `met-folder` and `met-landed` are written by nothing now. And a
+move of `harness/package.json` or `harness/pnpm-lock.yaml` was kept under
+`met-read` before `met-install` took the files the package is installed
+from, so a count of either across that day moves by a relabel.
 
 What this gives up: two changes that share no path, each green at the main
 weighed, can be red together, and that red lands on main. For a head of
@@ -900,7 +924,12 @@ holds otherwise, so a writer landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
 hands it the ask, ending on its yes or no; where nix can't build it, it
-refuses and gives the `nix build` that builds main's. A merge-net handed
+refuses and gives the `nix build` that builds main's. One built before 7
+December 2026, when the hand-over came in, as a machine's image may still
+carry, can't hand anything over: it refuses with that build step, and the
+yes main's own then says is written on the host as the `merge-net/ready`
+status, where `review_offer merge` takes it for two minutes
+(`.pi/merge-gate-yes.json`). A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
 and the last one handed it refuses and says last to ask again. One built
