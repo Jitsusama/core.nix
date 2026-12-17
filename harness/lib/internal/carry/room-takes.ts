@@ -63,10 +63,12 @@ import { isGone, staysHere } from "./stays-here.ts";
 export interface LeavingFrom {
 	readonly home: string;
 	readonly trees: string;
+	/** The records of the trees hyphae added there (along-placed.ts); this machine's where unsaid. */
+	readonly added?: string;
 }
 
 /** This machine, as a session on it would leave it. */
-function thisMachine(): LeavingFrom {
+export function leavingHere(): LeavingFrom {
 	return { home: homedir(), trees: cutTreeDir() };
 }
 
@@ -123,7 +125,7 @@ export function roomRefuses(
 	from?: LeavingFrom,
 ): string | undefined {
 	if (!isRoom(to)) return undefined;
-	const leaving = from ?? thisMachine();
+	const leaving = from ?? leavingHere();
 	return refusal(to, named(untaken(held, leaving), leaving));
 }
 
@@ -140,7 +142,7 @@ export async function roomRefusesCarry(
 	from?: LeavingFrom,
 ): Promise<string | undefined> {
 	if (!isRoom(to)) return undefined;
-	const leaving = from ?? thisMachine();
+	const leaving = from ?? leavingHere();
 	const going: string[] = [];
 	for (const tree of untaken(held, leaving)) {
 		if (!(await staysHere(exec, tree))) going.push(tree);
@@ -188,7 +190,7 @@ export async function roomRefusesOrdered(
 	if (!isRoom(going.to)) return undefined;
 	const said = roomTreesSaid(going.takes);
 	if (said === "made") return undefined;
-	const leaving = from ?? thisMachine();
+	const leaving = from ?? leavingHere();
 	const shared: string[] = [];
 	for (const tree of heldOnce(held, leaving.home)) {
 		if (!roomSharesPlace(withinHome(tree, leaving.home))) continue;
@@ -243,7 +245,7 @@ export function toThePerson(why: string): string {
  */
 export function refusesRooms(
 	held: readonly string[],
-	from: LeavingFrom = thisMachine(),
+	from: LeavingFrom = leavingHere(),
 	quest: readonly string[] = [],
 ): string | undefined {
 	const own = named(untaken(held, from), from);

@@ -15,7 +15,7 @@ import {
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOM_TREES_LINK } from "../../../../lib/internal/carry/arrival-place.ts";
-import { nameFor } from "../../../../lib/internal/carry/carry-away.ts";
+import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
 import { withinHome } from "../../../../lib/internal/carry/handover.ts";
 import {
 	type AlongPlaces,

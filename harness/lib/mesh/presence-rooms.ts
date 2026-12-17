@@ -13,7 +13,11 @@
  * A carry takes its quest's trees with it, all or none: the trees the
  * quest's README lists on this machine, and those the sessions it lists
  * hold. So they are judged too, and one no room takes is said where
- * every tree of the session's own is taken. Two kinds of session the
+ * every tree of the session's own is taken. One its carry names at a
+ * place of its own in the work tool's trees, as a tree its hypha
+ * added in a checkout's hidden folder
+ * (lib/internal/carry/along-placed.ts), is taken by every room and
+ * is not said. Two kinds of session the
  * carry counts as the quest's (quest-here.ts) are not counted here,
  * since finding them would read every session's record at each
  * judging: one whose record names the quest and that the README
@@ -51,7 +55,12 @@
 
 import { isAbsolute } from "node:path";
 import {
+	carryPlaces,
+	type PlacedFrom,
+} from "../internal/carry/along-placed.ts";
+import {
 	type LeavingFrom,
+	leavingHere,
 	refusesRooms,
 } from "../internal/carry/room-takes.ts";
 import { standing } from "../internal/carry/stays-here.ts";
@@ -150,8 +159,17 @@ function listedBy(quest: QuestRead | undefined): string {
  * this process runs, nor one that can't be told, which the line would
  * else say as written. It still says of a path that stands that it
  * does, to whoever reads the line.
+ *
+ * Less each its carry names at a place of its own on leaving `from`
+ * (lib/internal/carry/along-placed.ts), read from the records of the
+ * trees hyphae added here, on the thread, only where the quest has a
+ * tree to ask of.
  */
-function questsTrees(quest: QuestRead | undefined, dir: string): string[] {
+function questsTrees(
+	quest: QuestRead | undefined,
+	dir: string,
+	from: PlacedFrom,
+): string[] {
 	if (quest === undefined) return [];
 	const listed = treesHere(quest.frontMatter.trees ?? [])
 		.map((tree) => checkoutFolder(tree.path))
@@ -159,10 +177,15 @@ function questsTrees(quest: QuestRead | undefined, dir: string): string[] {
 	const sessions = new Set(
 		sessionsRead(quest.dir, quest.frontMatter.sessions).map((one) => one.id),
 	);
-	const held = keptTrees(dir)
+	const kept = keptTrees(dir);
+	const held = kept
 		.filter((tree) => tree.sessions.some((one) => sessions.has(one)))
 		.map((tree) => tree.path);
-	return [...new Set([...listed, ...held])].sort();
+	const all = [...new Set([...listed, ...held])].sort();
+	if (all.length === 0) return all;
+	const recorded = kept.map((tree) => tree.path);
+	const placed = new Set(carryPlaces(all, from, recorded));
+	return all.filter((tree) => !placed.has(tree));
 }
 
 /**
@@ -217,7 +240,11 @@ export function roomsRefusedOf(
 		) {
 			const says = refusesRoomsSaid(
 				refusesRooms(sorted, from) ??
-					refusesRooms(sorted, from, questsTrees(read, dir)),
+					refusesRooms(
+						sorted,
+						from,
+						questsTrees(read, dir, from ?? leavingHere()),
+					),
 			);
 			judged = { trees, listed, at, says };
 		}

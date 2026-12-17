@@ -6,7 +6,7 @@
  * refusal of from afar.
  */
 
-import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -15,16 +15,16 @@ import {
 	carryPlaces,
 	saidOfPlaced,
 } from "../../../../lib/internal/carry/along-placed.ts";
-import {
-	carryAway,
-	nameFor,
-} from "../../../../lib/internal/carry/carry-away.ts";
+import { arrive } from "../../../../lib/internal/carry/arrive.ts";
+import { carryAway } from "../../../../lib/internal/carry/carry-away.ts";
+import { nameFor } from "../../../../lib/internal/carry/handed-name.ts";
 import { readHandover } from "../../../../lib/internal/carry/handover.ts";
 import {
 	handedAs,
 	ranIn,
 } from "../../../../lib/internal/carry/start-placed.ts";
 import { holdAddedTree } from "../../../../lib/internal/quest/workspace/added-tree.ts";
+import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
 	cloneAt,
@@ -139,6 +139,60 @@ describe("a carry of a hypha's tree named at a place of its own", () => {
 			["~/state/trees/added-0123", undefined],
 		]);
 		expect(done?.trees[0]?.bundle).toBe(`${nameFor(place, "s-1")}.bundle`);
+	});
+});
+
+describe("a hypha's tree carried from a checkout's hidden folder, where it arrives", () => {
+	it("stands at its place in that machine's work tool's trees, on its branch, with its commit and its change", async () => {
+		const trees = join(".local", "state", "pi", "work", "trees");
+		const leaving = folder(made, "leaving");
+		const added = await cloneAt(
+			await bareOrigin(made),
+			join(leaving, "src", "app", ".worktrees", "added"),
+		);
+		await git(added, "checkout", "-q", "-b", "topic");
+		const head = await commit(added, "work.txt", "unpushed\n");
+		writeFileSync(join(added, "README.md"), "changed, never committed\n");
+		const from = join(folder(made, "scratch"), QUEST, "handover", "kestrel");
+		await carryAway({
+			exec,
+			into: from,
+			home: leaving,
+			quest: QUEST,
+			session: { id: "s-1", cwd: leaving },
+			trees: [added],
+			optional: [added],
+			placed: [
+				{
+					folder: added,
+					place: join(leaving, trees, "added-0123"),
+					along: true,
+				},
+			],
+		});
+		const home = folder(made, "arriving");
+
+		const whole = await arrive({
+			exec,
+			from,
+			session: "s-1",
+			home,
+			scratch: join(from, "..", ".."),
+			sessions: folder(made, "store"),
+			clock: { now: () => 0, sleep: async () => {} },
+			say: () => {},
+			timed: () => {},
+			takeNotes: async (_quest, notes) => notes.length,
+			trees: join(home, trees),
+		});
+
+		const arrived = join(home, trees, "added-0123");
+		expect(whole, "the arrival is whole").toBe(true);
+		expect(await git(arrived, "rev-parse", "HEAD")).toBe(head);
+		expect(await git(arrived, "branch", "--show-current")).toBe("topic");
+		expect(readFileSync(join(arrived, "README.md"), "utf8")).toBe(
+			"changed, never committed\n",
+		);
 	});
 });
 

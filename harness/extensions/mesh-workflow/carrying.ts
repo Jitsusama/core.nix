@@ -95,11 +95,11 @@ import {
 	questNotesHere,
 } from "../../lib/internal/carry/notes.ts";
 import {
+	type Along,
 	alongTaken,
 	type StartedIn,
 	startGoesFor,
 	type Taken,
-	type TreeLeft,
 	tellOfLeft,
 	treesTakenBy,
 } from "../../lib/internal/carry/quest-trees-along.ts";
@@ -641,7 +641,7 @@ async function carriedOnceTold(
 ): Promise<string> {
 	const { to } = going;
 	const { id, quest } = gathered;
-	await tellOfLeft(gathered.left, places.note);
+	await tellOfLeft(gathered, places.note, leavingFrom(places).home);
 	const staying = waitingStays(id, quest, places.waitingFrom);
 	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
@@ -710,6 +710,7 @@ async function gatheredFor(
 				start: taken.start,
 				along: along.go,
 				left: along.left,
+				placed: along.placed,
 				notes: await (places.notes ?? questNotesHere)(quest),
 				above: above.above,
 				aboveLeft: above.left,
@@ -728,8 +729,8 @@ const WHO = "carry";
 /** The step a carry that failed gathering failed at. */
 const GATHER = "gather";
 
-/** What a session's carry takes, gathered before its time starts. */
-interface Gathered {
+/** What a session's carry takes, gathered before its time starts: with its quest's trees left here, each with why, and those named at a place of their own. */
+interface Gathered extends Pick<Along, "left" | "placed"> {
 	readonly id: string;
 	readonly quest: string;
 	/** The trees the session holds: a refused one keeps it here. */
@@ -738,8 +739,6 @@ interface Gathered {
 	readonly start: Taken["start"];
 	/** Its quest's that go along: a refused one stays, and is said. */
 	readonly along: readonly string[];
-	/** Its quest's left here, each with why. */
-	readonly left: readonly TreeLeft[];
 	readonly notes: readonly CarriedNote[];
 	/** The README of each quest above its own that it takes. */
 	readonly above: AboveGathered["above"];
@@ -753,7 +752,7 @@ interface Gathered {
  */
 async function carryWatched(
 	ctx: CarriedContext,
-	{ id, quest, trees, along, notes, above, start }: Gathered,
+	{ id, quest, trees, along, notes, above, start, placed }: Gathered,
 	places: CarryingPlaces,
 	watch: Stopwatch,
 	going: Going,
@@ -776,6 +775,7 @@ async function carryWatched(
 		},
 		trees: goesWith({ trees, along, start }),
 		start,
+		placed,
 		optional: along,
 		// On a room a fenced command writes a tree's own settings, which
 		// this git, run outside every fence, puts aside.
