@@ -7891,6 +7891,7 @@ mod tests {
     mod ways_counted;
     mod weighed;
     mod what_moved;
+    mod woken_share;
     mod worker_runs;
     mod worker_sprouts;
 

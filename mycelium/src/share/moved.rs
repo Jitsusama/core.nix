@@ -43,7 +43,7 @@ use super::watch::alters;
 use crate::watching::{self, Answer};
 
 /// The most things moved that are kept at once.
-const MOST: usize = 4096;
+pub(super) const MOST: usize = 4096;
 
 /// The folder of a state that holds its ledgers.
 const LEDGERS: &str = "shared";

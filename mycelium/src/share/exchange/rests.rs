@@ -42,6 +42,11 @@ use super::{Above, Exchange, Say};
 /// change no table was told of is found within it.
 pub(super) const WHOLE_EVERY: Duration = Duration::from_secs(60);
 
+/// The least time between two looks a link is woken for ahead of
+/// its pace, so things that move faster than that cost one look a
+/// link each time it passes and no more.
+pub(super) const WOKEN_EVERY: Duration = Duration::from_millis(250);
+
 /// How many hyphae the words heard between two looks may name
 /// before a word more has the next look whole: the other end
 /// chooses the names, so they are kept only so far.
@@ -147,6 +152,16 @@ pub(super) fn now() -> Instant {
 #[cfg(test)]
 pub(super) fn now() -> Instant {
     Instant::now() + AHEAD.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+impl super::Places {
+    /// Tells the table of this machine's state that the file at
+    /// `path` moved, as its watch does, for a test of a link, whose
+    /// tables watch nothing.
+    pub(crate) fn told_moved(&self, path: &Path) {
+        Moved::of(&self.state).hear(path);
+    }
 }
 
 /// Takes an exchange apart field by field, so one added to it fails
@@ -283,6 +298,14 @@ impl Exchange {
         }
         let says = self.heard(say)?;
         Ok(self.outbound(says))
+    }
+
+    /// Waits until the share of `exchange` wants a look ahead of
+    /// its link's pace. Nothing wakes a link yet, so it waits for
+    /// ever: the cases of a link woken stand on this name.
+    pub async fn woken(exchange: &mut Option<Self>) {
+        let _ = exchange;
+        std::future::pending().await
     }
 
     /// What stirs this link at a look made at the time `at`, where
