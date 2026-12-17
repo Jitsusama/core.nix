@@ -56,32 +56,40 @@ const LOOKS_BACK: &str = "300";
 /// too, and then its lines are read apart (`APART`). Going back, the
 /// change is so checked on a main from before the module was listed,
 /// as one cut from that main would be; one that names the module is
-/// not (`names_a_listing`).
+/// not (`names_a_listing`). The `lib` outputs, lines of flake.nix until
+/// that day too, are read from a file beside it as the lists are, and
+/// held as they are: an output is its name and what it gives, as a
+/// module's line is.
 const EVERYWHERE: [&str; 3] = ["flake.nix", "flake.lock", "checks.nix"];
 
 /// Files `merge-net ready` reads line by line, besides each folder's
 /// `checks.nix`, so a change to one stands apart from main's: the lists
-/// of modules among them, which most changes adding a module touch.
-const APART: [&str; 5] = [
+/// of modules among them, which most changes adding a module touch,
+/// and the `lib` outputs, which each change adding one does.
+const APART: [&str; 6] = [
     "darwin-modules.nix",
     "examples/laptop.nix",
     "home-modules.nix",
+    "lib-outputs.nix",
     "modules/quickshell/checks/imports.nix",
     "nixos-modules.nix",
 ];
 
-/// The lists of modules flake.nix reads from beside it, each with the
-/// output it gives.
-const MODULE_LISTS: [(&str, &str); 3] = [
+/// The files flake.nix reads from beside it, the lists of modules and
+/// the `lib` outputs, each with the output it gives.
+const BESIDE_THE_FLAKE: [(&str, &str); 4] = [
     ("darwin-modules.nix", "darwinModules"),
     ("home-modules.nix", "homeModules"),
+    ("lib-outputs.nix", "lib"),
     ("nixos-modules.nix", "nixosModules"),
 ];
 
 /// A module main listed, or took off its list, between `onto` and `base`
 /// in a list among `moved`, which a line the change to `commit` adds
 /// names, as `homeModules.zsh` or, as the lists hand one module to
-/// another, `inherit (self.homeModules) zsh;` written on one line.
+/// another, `inherit (self.homeModules) zsh;` written on one line; or
+/// a `lib` output main gave or took away there, as `lib.clippy`, whose
+/// name may end its line where what it gives is long.
 /// Replayed back onto `onto`, such a change
 /// is checked where the module isn't listed as its own base lists it,
 /// and fails or passes for that alone. Until 17 December a list was
@@ -130,7 +138,7 @@ fn names_a_listing(
         })
     };
     let mut listed = Vec::new();
-    for (file, output) in MODULE_LISTS {
+    for (file, output) in BESIDE_THE_FLAKE {
         if !moved.iter().any(|moved| moved == file) {
             continue;
         }
@@ -139,9 +147,13 @@ fn names_a_listing(
             moved_lines(&list)
                 .into_iter()
                 .filter_map(|line| line.strip_prefix(['+', '-']))
-                .filter_map(|line| line.trim().split_once(" = "))
-                .filter(|(name, _)| !name.is_empty() && name.chars().all(is_name))
-                .map(|(name, _)| (output, name.to_owned())),
+                .map(str::trim)
+                .filter_map(|line| {
+                    let opens = line.split_once(" = ").map(|(name, _)| name);
+                    opens.or_else(|| line.strip_suffix(" ="))
+                })
+                .filter(|name| !name.is_empty() && name.chars().all(is_name))
+                .map(|name| (output, name.to_owned())),
         );
     }
     if listed.is_empty() {

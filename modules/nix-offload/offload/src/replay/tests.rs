@@ -211,6 +211,12 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
             None,
             "a module main listed, which the change doesn't touch, sent it to its own base"
         );
+        // The same day: a `lib` output main gave, in their own file.
+        assert_eq!(
+            refusal(&["lib-outputs.nix".to_owned()], &change, forward, &none),
+            None,
+            "a lib output main gave, which the change doesn't touch, sent it to its own base"
+        );
     }
 }
 
@@ -248,6 +254,7 @@ fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
     let lists = [
         "darwin-modules.nix",
         "home-modules.nix",
+        "lib-outputs.nix",
         "nixos-modules.nix",
     ];
     let listing: Vec<String> = lists

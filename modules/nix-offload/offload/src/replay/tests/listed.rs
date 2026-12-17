@@ -21,11 +21,17 @@ type Listing = (
 );
 
 /// The cases the guard on a listing is held to.
-fn listings() -> [Listing; 9] {
+fn listings() -> [Listing; 12] {
     let short = "{\n  one = ./modules/one/home.nix;\n}\n";
     let long = "{\n  one = ./modules/one/home.nix;\n  two = ./modules/two/home.nix;\n}\n";
     let dotted = "imports = [ self.homeModules.two ];\n";
     let home = "home-modules.nix";
+    // The `lib` outputs, in a file of their own since the same day: the
+    // one main gives ends its line at its name, as a long one does.
+    let lib = "lib-outputs.nix";
+    let few = "{\n  one = pkgs: pkgs.callPackage ./one.nix { };\n}\n";
+    let more = "{\n  one = pkgs: pkgs.callPackage ./one.nix { };\n  two =\n    pkgs: 2;\n}\n";
+    let called = "check = self.lib.two pkgs;\n";
     [
         (home, short, long, dotted, true, true),
         (
@@ -84,6 +90,18 @@ fn listings() -> [Listing; 9] {
             "++ [ self.homeModules.two ]\n",
             true,
             true,
+        ),
+        // An output main gave, or took away, which the change calls,
+        // and one whose name only begins as the one it calls does.
+        (lib, few, more, called, true, true),
+        (lib, more, few, called, true, true),
+        (
+            lib,
+            few,
+            more,
+            "check = self.lib.twofold pkgs;\n",
+            true,
+            false,
         ),
     ]
 }
@@ -209,7 +227,11 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
             );
             let under = attribute.trim();
             if named {
-                let module = format!("{}.two,", list.replace("-modules.nix", "Modules"));
+                let output = match list.strip_suffix("-outputs.nix") {
+                    Some(output) => output.to_owned(),
+                    None => list.replace("-modules.nix", "Modules"),
+                };
+                let module = format!("{output}.two,");
                 assert!(
                     replay.as_ref().is_err_and(|why| why.contains(&module)),
                     "replayed back before the module it names was listed in {list}, row \
