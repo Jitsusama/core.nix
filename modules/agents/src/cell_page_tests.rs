@@ -309,8 +309,10 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
     );
     assert_eq!(
         row("NETS01").map(|row| &row["note"]),
-        Some(&json!([{"said": "waits on Tide Tables's answer"}])),
-        "the node's own reason is said as it words it"
+        Some(&json!([{
+            "said": "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01"
+        }])),
+        "its session's own reason is said in the place's words, then what it is stuck on"
     );
     let page = contract::made_of(&inputs, "cell/TIDE01", &["drawer:cell:TIDE01"]);
     assert_eq!(

@@ -442,12 +442,19 @@ fn carried<'a>(session: Session<'_>, failed: &[&'a Value]) -> Option<&'a Value> 
 }
 
 /// What holds a cell stuck, or none: the node's own word first, then a
-/// job past its time, then a carry that failed.
+/// job past its time, then a carry that failed. Where the node's word
+/// is that its carry is stuck and that carry is among those that
+/// failed, the carry is what holds it, so its row notes what Carried's
+/// own row does and the fact reads the same in both places.
 pub fn stuck<'a>(session: Session<'a>, beside: &Beside<'a>) -> Option<Stuck<'a>> {
-    said_stuck(session)
-        .map(Stuck::Said)
-        .or_else(|| late(session, beside.now_ms).map(|(wait, until)| Stuck::Late(wait, until)))
-        .or_else(|| carried(session, beside.failed).map(Stuck::Carry))
+    let carry = || carried(session, beside.failed).map(Stuck::Carry);
+    match said_stuck(session) {
+        Some(said) if said["why"] == "carry-stuck" => carry().or(Some(Stuck::Said(said))),
+        Some(said) => Some(Stuck::Said(said)),
+        None => late(session, beside.now_ms)
+            .map(|(wait, until)| Stuck::Late(wait, until))
+            .or_else(carry),
+    }
 }
 
 /// Whether the node says a cell's machine is out of reach: its session's
@@ -700,9 +707,10 @@ mod tests {
 
     #[test]
     fn a_cell_wanting_nothing_stands_as_its_presence_and_the_node_say() {
-        let peer = json!({"case": "peer", "on": "TIDE01"});
+        let peer = json!({"why": "peer-silent", "since": NOON, "by": "session",
+            "of": "[4c1d09aa] to TIDE01"});
         let mut node_stuck = live(&json!({"busy": true}));
-        node_stuck["stuck"] = json!({"case": "process-gone"});
+        node_stuck["stuck"] = json!({"why": "gone", "since": NOON, "by": "node"});
         let cases = [
             ("his own pause", live(&json!({"state": "paused"})), "paused"),
             (
@@ -833,7 +841,7 @@ mod tests {
             "of two past their time it's held by the longest so, since its time ended"
         );
         let mut said = waiting(&[Some(NOON - 9 * MINUTE)]);
-        said["stuck"] = json!({"why": "its process is gone", "since": NOON - MINUTE});
+        said["stuck"] = json!({"why": "gone", "since": NOON - MINUTE, "by": "node"});
         let held = stuck(Session(&said), &beside);
         assert!(
             matches!(held, Some(Stuck::Said(_))),
@@ -932,6 +940,32 @@ mod tests {
             Some(NOON - HOUR),
             "a carry holds its cell since it was ordered"
         );
+        let by_node = |why: &str, session: &str, address: &str| {
+            let mut said = cell(session, address);
+            said["stuck"] = json!({"why": why, "since": NOON - MINUTE, "by": "node",
+                "of": "tern never answered"});
+            said
+        };
+        let held = |record: &Value| match stuck(Session(record), &beside) {
+            Some(Stuck::Carry(carry)) => carry["address"].as_str().map(str::to_owned),
+            Some(Stuck::Said(said)) => said["why"].as_str().map(str::to_owned),
+            _ => None,
+        };
+        assert_eq!(
+            [
+                held(&by_node("carry-stuck", "s-1", "TIDE01")),
+                held(&by_node("carry-stuck", "s-5", "LAMP01")),
+                held(&by_node("gone", "s-1", "TIDE01")),
+            ],
+            [
+                Some("TIDE01".to_owned()),
+                Some("carry-stuck".to_owned()),
+                Some("gone".to_owned())
+            ],
+            "the node's word that a carry is stuck is said by that carry where it is \
+             among those kept, by the word itself where it isn't, and any other word of \
+             the node's is read ahead of the carry"
+        );
     }
 
     /// The node's cells say how each stands in words of their own, and
@@ -1010,7 +1044,8 @@ mod tests {
             "unreachable",
             "by the node's word alone, what it asked still counts nowhere"
         );
-        let stuck = json!({"busy": false, "stuck": {"on": "REEF01"}});
+        let stuck = json!({"busy": false, "stuck": {"why": "peer-silent", "since": NOON,
+            "by": "session", "of": "[4c1d09aa] to REEF01"}});
         assert_eq!(
             stands(&away(&stuck)),
             "unreachable",

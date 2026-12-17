@@ -154,11 +154,11 @@ fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
     assert_eq!(
         (&part["side"][0], saids(part)[5]),
         (
-            &json!({"said": "3 over the bar", "hue": "warning", "keep": 5}),
+            &json!({"said": "3 of 4 over their bar", "hue": "warning", "keep": 5}),
             "4 of 5 machines read"
         ),
-        "three are over, the busy one among them; lighthouse says none, and skiff, out \
-         of reach, is no part of what is taken now"
+        "three of the four read are over, the busy one among them; lighthouse says none, \
+         and skiff, out of reach, is no part of what is taken now"
     );
     let under: Vec<(&str, &str)> = made
         .rows
@@ -205,9 +205,10 @@ fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
                 "3.20+ MB sent in the last hour",
                 "16.4 MB on disk"
             ],
-            &json!("warning")
+            &Value::Null
         ),
-        "a row over on its writing leads with that, then its four figures"
+        "a row over on its writing leads with that, then its four figures, in no hue \
+         while more than half of those read are over"
     );
     assert_eq!(
         saids(&list.rows[2]),
@@ -229,10 +230,71 @@ fn a_node_over_its_bar_leads_with_what_is_furthest_over() {
                 "40.0 MB written a minute, over its bar of 1.50 MB",
                 "90.0% of a core"
             ],
-            &json!("warning")
+            &Value::Null
         ),
         "a node with sessions busy is held to the bar its record says, as its node \
          raised it"
+    );
+}
+
+/// What warns of `nodes`: Footprint's part, the first row of its list
+/// and that machine's own page, each by what leads its side.
+fn warned(nodes: &[(&str, Value)]) -> [Value; 3] {
+    let read = Read::new();
+    let machines = machines(&read, nodes);
+    let survey = surveyed(&read, &machines);
+    let made = footprint::place(&survey);
+    let list = place(&survey);
+    let first = list.rows[0]["name"].as_str().expect("a row's name");
+    let named = figure(
+        &format!("machine/{first}"),
+        "footprint:node",
+        "The Node Itself",
+        "\u{2026}",
+    );
+    let machine = survey.machine(first).expect("the row's machine");
+    let paged = on_page(&survey, machine, named).made();
+    [
+        row(&made, "row:footprint:node")["side"][0].clone(),
+        list.rows[0]["side"][0].clone(),
+        paged["side"][0].clone(),
+    ]
+}
+
+// His lead cell's rule of 17 December, when 35 of the 36 nodes read
+// were over their bar and every row wore the warning.
+#[test]
+fn past_half_the_nodes_read_over_only_footprints_part_wears_the_warning() {
+    let (over, under) = (node(0.12, 40_000, 0), node(0.004, 40_000, 0));
+    let words = "12.0% of a core, over its bar of 5.00%";
+    let worn = json!({"said": words, "hue": "warning", "keep": 5});
+    let half = [
+        ("harbour", over.clone()),
+        ("heron", over.clone()),
+        ("osprey", under.clone()),
+        ("tern", under),
+    ];
+    assert_eq!(
+        warned(&half),
+        [
+            json!({"said": "2 over the bar", "hue": "warning", "keep": 5}),
+            worn.clone(),
+            worn
+        ],
+        "with half of those read over, each over wears the warning on its own row and on \
+         its machine's page"
+    );
+    let mut most = half;
+    most[2].1 = over;
+    assert_eq!(
+        warned(&most),
+        [
+            json!({"said": "3 of 4 over their bar", "hue": "warning", "keep": 5}),
+            json!({"said": words, "keep": 5}),
+            json!({"said": words, "keep": 5}),
+        ],
+        "with more than half over, the part says how many of those read and warns once; \
+         each row keeps its words and wears no hue"
     );
 }
 
@@ -336,7 +398,6 @@ fn a_nodes_drawer_and_a_machines_page_say_every_figure_of_it() {
         "the drawer says what the row hasn't room for, what was received as not yet \
          counted, and the bar"
     );
-    let spoken = survey.spoken;
     let named = || {
         figure(
             "machine/heron",
@@ -345,14 +406,14 @@ fn a_nodes_drawer_and_a_machines_page_say_every_figure_of_it() {
             "\u{2026}",
         )
     };
-    let paged = on_page(spoken, survey.machine("heron").expect("heron"), named()).made();
+    let paged = on_page(&survey, survey.machine("heron").expect("heron"), named()).made();
     assert_eq!(
         (&paged["side"], &paged["acts"], &paged["drawer"]["facts"]),
         (&heron["side"], &json!([peek]), &heron["drawer"]["facts"]),
         "the machine's own page says the same figures, under the part's name"
     );
     assert_eq!(paged["drawer"]["title"], "The Node Itself");
-    let unsaid = on_page(spoken, survey.machine("tern").expect("tern"), named()).made();
+    let unsaid = on_page(&survey, survey.machine("tern").expect("tern"), named()).made();
     assert_eq!(
         (&unsaid["side"], &unsaid["drawer"]),
         (&json!([{"said": "\u{2026}"}]), &Value::Null),
@@ -444,7 +505,7 @@ fn footprint_names_three_over_at_most_and_sums_what_each_node_says() {
     assert_eq!(
         (&row(&made, "row:footprint:node")["side"][0]["said"], under),
         (
-            &json!("5 over the bar"),
+            &json!("5 of 5 over their bar"),
             vec!["lighthouse", "tern", "osprey"]
         ),
         "all five over are counted, and the three furthest over are named"
@@ -457,7 +518,7 @@ fn footprint_names_three_over_at_most_and_sums_what_each_node_says() {
         "\u{2026}",
     );
     let skiff = survey.machine("skiff").expect("skiff is listed");
-    let paged = on_page(spoken, skiff, named).made();
+    let paged = on_page(&survey, skiff, named).made();
     assert_eq!(
         (&paged["side"], &paged["drawer"]),
         (&json!([{"said": "\u{2026}"}]), &Value::Null),
@@ -550,7 +611,7 @@ fn the_first_records_real_nodes_said_read_as_their_figures() {
     assert_eq!(
         saids(row(&made, "row:footprint:node")),
         [
-            "2 over the bar",
+            "2 of 2 over their bar",
             "0.303+ cores",
             "1.63+ GB memory",
             "63.5+ MB sent in the last hour",

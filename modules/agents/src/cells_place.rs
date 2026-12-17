@@ -446,12 +446,12 @@ mod tests {
         assert_eq!(
             noted(
                 &|lamp| {
-                    lamp["stuck"] = serde_json::json!({"case": "gone", "why": "its host is gone",
-                        "since": "2026-12-14T11:58:00.000Z"});
+                    lamp["stuck"] = serde_json::json!({"why": "gone", "by": "node",
+                        "since": 1_797_249_480_000_i64});
                 },
                 "stuck"
             ),
-            "its host is gone",
+            "its process went without saying it ended",
             "one stuck says why, which is what holds it now"
         );
         assert_eq!(
@@ -462,6 +462,104 @@ mod tests {
             "last asked: relight at dusk?",
             "one out of reach says it as what it last asked"
         );
+    }
+
+    // The nine reasons said today: three by a node of a session
+    // (mycelium's record/stuck.rs), six by a session of itself (the
+    // harness's presence-stuck.ts), each with the line it may say after.
+    #[test]
+    fn a_stuck_cells_row_says_each_reason_in_words_and_never_its_key() {
+        let noted = |why: &str, by: &str, of: Option<&str>| {
+            let mut stuck = serde_json::json!({"why": why, "by": by,
+                "since": 1_797_248_880_000_i64});
+            if let Some(of) = of {
+                stuck["of"] = serde_json::json!(of);
+            }
+            let inputs =
+                contract::inputs_but(|realm| realm["session"]["s-nets01"]["stuck"] = stuck.clone());
+            let place = "lens/standing/stuck";
+            let made = contract::made_of(&inputs, place, &[]);
+            let note = &made[&format!("row:{place}:cell:NETS01")]["row"]["note"];
+            assert_eq!(
+                note.as_array().map(Vec::len),
+                Some(1),
+                "{why} is noted in one item: {note}"
+            );
+            note[0]["said"].as_str().unwrap_or("").to_owned()
+        };
+        let cases = [
+            (
+                "gone",
+                "node",
+                None,
+                "its process went without saying it ended",
+            ),
+            (
+                "carry-stuck",
+                "node",
+                Some("tern never answered"),
+                "its carry neither arrived nor came back \u{b7} tern never answered",
+            ),
+            (
+                "not-presenting",
+                "node",
+                Some("its hold has run a program 900 s with nothing presenting"),
+                "its connection closed and nothing presents in its hold \u{b7} its hold has run \
+                 a program 900 s with nothing presenting",
+            ),
+            (
+                "turn-failed",
+                "session",
+                Some("529 overloaded"),
+                "its turn ended on a failed call \u{b7} 529 overloaded",
+            ),
+            (
+                "calls-refused",
+                "session",
+                Some("fence: Write a Tracked File"),
+                "its calls keep being refused \u{b7} fence: Write a Tracked File",
+            ),
+            (
+                "call-held",
+                "session",
+                Some("#3 Push the Branch"),
+                "a call of its is held for you \u{b7} #3 Push the Branch",
+            ),
+            (
+                "peer-silent",
+                "session",
+                Some("[4c1d09aa] to TIDE01, REEF02"),
+                "a question of its goes unanswered \u{b7} [4c1d09aa] to TIDE01, REEF02",
+            ),
+            (
+                "job-late",
+                "session",
+                Some("cargo test --lib"),
+                "a job it waits on is past its time \u{b7} cargo test --lib",
+            ),
+            (
+                "step-silent",
+                "session",
+                Some("bash: mend the nets"),
+                "its step has gone silent \u{b7} bash: mend the nets",
+            ),
+            ("step-silent", "session", None, "its step has gone silent"),
+            (
+                "lid-closed",
+                "node",
+                Some("since the lid closed"),
+                "why is said in a word that isn't read here \u{b7} since the lid closed",
+            ),
+            (
+                "lid-closed",
+                "node",
+                None,
+                "why is said in a word that isn't read here",
+            ),
+        ];
+        for (why, by, of, want) in cases {
+            assert_eq!(noted(why, by, of), want, "{why}, said by its {by}");
+        }
     }
 
     #[test]
