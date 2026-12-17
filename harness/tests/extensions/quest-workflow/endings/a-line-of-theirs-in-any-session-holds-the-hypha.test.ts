@@ -439,3 +439,66 @@ describe("a cell's hypha closed by id from a session that is not on it", () => {
 		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
 	});
 });
+
+describe("a hypha whose record names nobody, closed by id on a worker machine", () => {
+	/**
+	 * A hypha whose record names nobody, its own session's log on this
+	 * machine holding no line of the person's, and a retire of it by
+	 * id asked of a session that never had it, on a machine that names
+	 * a worker socket: the node there speaks only of the asking
+	 * session's start, so none is asked of this hypha's.
+	 */
+	async function nobodysFromAfar() {
+		const { state, ctx, act: makes } = theirSession(root, [], true);
+		const made = succeeded(
+			await makes({ action: "create", title: "Calm Water" }),
+		);
+		const readme = (made.details as { path: string }).path;
+		logged([HARNESS_SAID], ctx.sessionManager.getSessionId());
+		const id = state.questId ?? "";
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(root, "no-node.sock"));
+		const { act, row } = theirSession(root, [], true);
+		const retire = () => act({ action: "retire", id, reason: WHY });
+		const status = () =>
+			/^status: "?(\w+)"?$/mu.exec(readFileSync(readme, "utf8"))?.[1];
+		return { readme, retire, row, status };
+	}
+
+	it("stays open with no row, and the session is told what to write", async () => {
+		const { retire, row, status } = await nobodysFromAfar();
+
+		const told = refused(await retire()).guidance;
+
+		expect(told).toContain("its record names nobody");
+		expect(told).toContain("no node was asked whether they asked its start");
+		expect(told).toContain("write `asker: ADDRESS`");
+		expect(status()).toBe("active");
+		expect(row(), "a row rang them over it").toBeUndefined();
+	});
+
+	it("is held as one they wrote in where a line of theirs stands in a session its record lists", async () => {
+		const { readme, retire, row, status } = await nobodysFromAfar();
+		alsoOn(readme);
+		// On a worker machine a log's first line may be its start's words.
+		logged(["You are started for one small head.", THEIRS]);
+
+		const held = await retire();
+
+		expect(status()).toBe("active");
+		expect(refused(held).guidance).toContain(
+			"The person wrote in the session of",
+		);
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("stays open with no row where a session its record lists has no log on this machine", async () => {
+		const { readme, retire, row, status } = await nobodysFromAfar();
+		alsoOn(readme);
+
+		const told = refused(await retire()).guidance;
+
+		expect(told).toContain("its record names nobody");
+		expect(status()).toBe("active");
+		expect(row(), "a row rang them over it").toBeUndefined();
+	});
+});
