@@ -2206,7 +2206,7 @@ mod tests {
 
     /// SKIFF's record of a first ask and two beside it, kept with its
     /// session gone unheard, and those two as they were made.
-    fn unheard_with_two_beside() -> (Kept, Value, Value) {
+    pub(super) fn unheard_with_two_beside() -> (Kept, Value, Value) {
         let second = beside("2026-12-15T12:00:05.000Z", "bb");
         let third = beside("2026-12-15T12:00:09.000Z", "cc");
         let mut asked = [asks("SKIFF", AT, "aa")];

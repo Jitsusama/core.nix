@@ -2721,9 +2721,9 @@ pub(crate) mod tests {
 
     /// His answer kept for SKIFF's session is let go once the node has
     /// listed that session ended by choice for six minutes: its ask,
-    /// which its last word still names, is served again saying its
-    /// session ended. One whose end nobody chose may be back, and
-    /// keeps the answer, its ask off his list.
+    /// which its last word still names, goes, and a record of the
+    /// answer stands saying its session ended. One whose end nobody
+    /// chose may be back, and keeps the answer, its ask off his list.
     #[test]
     fn an_answer_kept_for_a_session_listed_ended_by_choice_is_let_go_six_minutes_on() {
         let asked = skiff_asking()["presence"]["wants"].clone();
@@ -2748,15 +2748,19 @@ pub(crate) mod tests {
             let said = Heard::Sessions(json!({"changed": [last]}));
             let _ = heard_at(&mut inputs, &paths, said, later);
             let _ = fs::remove_dir_all(&folder);
-            let why = skiff_want(&inputs, later).map(|want| want["answerRefused"].clone());
-            (hidden, why)
+            let records = inputs.kept_wants.ungiven().records();
+            let why = records.first().map(|one| one["answerRefused"].clone());
+            (hidden, skiff_want(&inputs, later).is_none(), why)
         };
         assert_eq!(
             (says(chosen), says(unchosen)),
-            ((true, Some(json!("its session ended"))), (true, None)),
+            (
+                (true, true, Some(json!("its session ended"))),
+                (true, true, None)
+            ),
             "an answer kept for a session listed ended, by choice and not, as (whether \
-             its ask was off his list once he answered, what the ask says six minutes \
-             on of why the answer wasn't given)"
+             its ask was off his list once he answered, whether it is six minutes on, \
+             what a record of the answer says then of why it wasn't given)"
         );
     }
 
