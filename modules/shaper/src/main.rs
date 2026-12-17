@@ -1099,17 +1099,16 @@ impl Pinner {
         while let Ok((end, read)) = self.read.try_recv() {
             let timeout = fs::read_to_string("/proc/sys/net/netfilter/nf_conntrack_udp_timeout");
             let from = now + pin::settle(&timeout.unwrap_or_default());
+            let let_go = self.pinning.found(end, &read, from);
+            let again = self.pinning.again_in(now);
             if read.len() < pin::HEARD {
-                eprintln!(
-                    "a round toward the VPN's server heard {} of {} ports, too few to choose a pair",
-                    read.len(),
-                    pin::PORTS
-                );
+                eprintln!("{}", pin::too_few(read.len(), again));
             }
-            if let Some(first) = self.pinning.found(end, &read, from) {
+            if let Some(first) = let_go {
                 eprintln!("{}", pin::let_go(first, pin::UNJUDGED));
             }
-            if let Some(line) = pin::unchosen(&read).filter(|_| self.pinning.pinned.is_none()) {
+            let unchosen = pin::unchosen(&read, again);
+            if let Some(line) = unchosen.filter(|_| self.pinning.pinned.is_none()) {
                 eprintln!("{line}");
             }
             self.last = read;
@@ -1221,8 +1220,7 @@ fn run_all(commands: Vec<Vec<String>>) -> bool {
 /// The uplinks the default routes name, or what failed when a read of
 /// them did.
 fn uplinks() -> Result<Vec<links::Uplink>, String> {
-    let routes = |family: &str| sh(&words(&format!("ip {family} -j route show default")));
-    routes_seen(routes("-4"), routes("-6"))
+    routes_seen(kernel::defaults(kernel::V4), kernel::defaults(kernel::V6))
 }
 
 /// The uplinks two reads of the default routes name, IPv4's and IPv6's. A
@@ -1283,7 +1281,7 @@ fn local(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> cla
     local.marks.dedup();
     for name in shaped.keys() {
         local.links.push(name.clone());
-        let json = sh(&words(&format!("ip -j addr show dev {name}"))).unwrap_or_default();
+        let json = kernel::addresses(name).unwrap_or_default();
         let (v4, v6) = links::local_networks(&json);
         local.v4.extend(v4);
         local.v6.extend(v6);
@@ -2061,9 +2059,9 @@ fn counters() -> Option<String> {
 
 /// The mark a VPN's own packets carry, read from the routing rules.
 fn vpn_mark(name: &str) -> Option<String> {
-    let rules = sh(&words("ip -j rule show")).unwrap_or_default();
+    let rules = kernel::rules().unwrap_or_default();
     cost::mark_of(&rules, name, |table| {
-        sh(&words(&format!("ip -j route show table {table}"))).unwrap_or_default()
+        kernel::in_table(table).unwrap_or_default()
     })
 }
 

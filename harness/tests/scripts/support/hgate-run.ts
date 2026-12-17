@@ -36,9 +36,13 @@ export const CHECK = readFileSync(
 /** A gate a commit brings of its own, which says whose it is. */
 export const gateOf = (whose: string): string =>
 	`#!/bin/sh\necho "lent-check-gate: ${whose} gate judged"\nexit 0\n`;
-/** judged-main.sh's stand-in: its words, where it ran and the remote said. */
+/**
+ * judged-main.sh's stand-in: its words, where it ran and the remote
+ * said, and for `read` the commit FAKE_JUDGED_NAMES says the ref
+ * names, failing where it says none.
+ */
 export const JUDGED =
-	'#!/bin/sh\necho "$* in $(basename "$PWD") from $JUDGED_MAIN_REMOTE" >> "$FAKE_JUDGED"\nexit "$FAKE_JUDGED_EXIT"\n';
+	'#!/bin/sh\necho "$* in $(basename "$PWD") from $JUDGED_MAIN_REMOTE" >> "$FAKE_JUDGED"\n[ "$1" = read ] || exit "$FAKE_JUDGED_EXIT"\n[ -n "$FAKE_JUDGED_NAMES" ] || exit 1\necho "$FAKE_JUDGED_NAMES"\n';
 /** A judged-main.sh a commit brings of its own, which says whose it is. */
 export const judgedOf = (whose: string): string =>
 	`#!/bin/sh\necho "${whose} was told $*" >> "$FAKE_JUDGED"\n`;

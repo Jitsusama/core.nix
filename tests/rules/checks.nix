@@ -365,9 +365,12 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # that broke a point before the check held it wait in
   # tests/rules/commands-agree-waiting/, with the points each still
   # breaks, and the check fails once one keeps a point it waits on, so the
-  # list only shrinks after the change that adds a point.
+  # list only shrinks after the change that adds a point. It's given only
+  # what it reads of the tree (commands-agree-reads.nix), so a change that
+  # moves none of that, and none of the commands, leaves it as built, where
+  # the whole tree had every change build it again, with every command.
   commands-agree = self.lib.commandsAgree pkgs {
-    src = ../..;
+    src = import ./commands-agree-reads.nix { inherit (pkgs) lib; } ../..;
     commands =
       let
         deviceCheck = pkgs.callPackage ../../modules/device-check/package.nix { };
@@ -457,11 +460,22 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-health = script "mycelium-health" ../../modules/gcp-node/health/node-health.sh { };
+        mycelium-lend = script "mycelium-lend" ../../modules/gcp-node/lend-serves.sh { };
+        mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
+        mycelium-taken-publish =
+          script "mycelium-taken-publish" ../../modules/gcp-node/taken/mycelium-taken-publish.sh
+            { };
+        mycelium-way = script "mycelium-way" ../../modules/gcp-node/ways/node-way.sh { };
+        mycelium-ways-read = script "mycelium-ways-read" ../../modules/gcp-node/ways/node-ways-read.sh { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh
             { };
         mycelium-keeps-up = script "mycelium-keeps-up" ../../modules/mycelium-keeps-up/keeps-up.sh { };
+        mycelium-lays-a-commit =
+          script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
+            { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unlisted =
@@ -495,6 +509,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };
         roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
@@ -582,6 +597,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };
         firmware-settings = pkgs.callPackage ../../modules/firmware-settings/package.nix { };
         gcloud-broker = pkgs.callPackage ../../modules/gcloud-broker/package.nix { };
+        gcp-image = pkgs.callPackage ../../modules/gcp-image/package.nix { };
+        # On the settings its own checks make up, since it has none of its own.
+        gcp-provider = pkgs.callPackage ../../modules/gcp-provider/package.nix (
+          import ../../modules/gcp-provider/made-up.nix { inherit pkgs; }
+        );
         git-engine = pkgs.callPackage ../../modules/git-engine/package.nix { };
         github-broker = pkgs.callPackage ../../modules/github-broker/package.nix { };
         inherit google;
@@ -618,6 +638,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
+        node-maker = script "node-maker" ../../modules/gcp-node/node-maker.sh { };
+        node-said = import ../../modules/gcp-node/node-said.nix { inherit pkgs; };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };
@@ -1116,7 +1138,14 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # pass. A level it can't reach is said as well, where neither its options
   # nor a line that starts it would be held: a stand-in command lists, under
   # a name, a word that answers no help, or its level's, and a level that
-  # lists itself without end, and with no name another that does.
+  # lists itself without end, and with no name another that does. And a
+  # wrapper whose programs' names Nix works out, which the tree's own are
+  # too few to show: over commands-agree-planted.nix, the programs of one
+  # given to it are held by name, whatever file it reads first, to what
+  # they exit with as built, one given none of and two that spell no name
+  # fail it, and all three pass once the programs agree and the rest wait.
+  # And a tree that lacks the script a wrapper reads fails it by the
+  # script's name, so a tree narrowed too far is never read as whole.
   commands-agree-refuses-an-unlisted-unit-option =
     let
       inherit (pkgs) lib;
@@ -1249,6 +1278,56 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         "stand-in deep x deep x deep x deep x deep x lists commands deeper than the check walks"
         "stand-in far far far far far far far far far lists commands deeper than the check walks"
       ];
+      # The planted wrappers' own programs, each ending with `text`, and
+      # the check over a tree that holds their file and the script it reads.
+      planted =
+        text:
+        (import ./commands-agree-planted.nix {
+          inherit (pkgs) lib writeShellApplication writeShellScriptBin;
+          inherit text;
+        }).acts;
+      wrapped =
+        name: given:
+        self.lib.commandsAgree pkgs (
+          {
+            inherit name;
+            src = pkgs.runCommandLocal "planted-wrappers" { } ''
+              mkdir $out
+              cp ${./commands-agree-planted.nix} $out/planted.nix
+              cp ${./commands-agree-planted-act.sh} $out/commands-agree-planted-act.sh
+            '';
+          }
+          // given
+        );
+      named = wrapped "named-wrappers-agree" {
+        commands = planted "exit 64";
+        waiting = {
+          planted-door-NAME = [ "helps" ];
+          "planted.nix" = [ "helps" ];
+        };
+      };
+      unnamed = pkgs.testers.testBuildFailure (
+        wrapped "unnamed-wrappers-agree" { commands = planted "exit 3"; }
+      );
+      # A tree given without the script the planted wrappers read.
+      unheld = pkgs.testers.testBuildFailure (
+        wrapped "unheld-wrappers-agree" {
+          src = pkgs.runCommandLocal "planted-wrappers-alone" { } ''
+            mkdir $out
+            cp ${./commands-agree-planted.nix} $out/planted.nix
+          '';
+          commands = planted "exit 64";
+        }
+      );
+      lacked = [
+        "planted.nix has a wrapper read ./commands-agree-planted-act.sh, which the tree the check"
+      ];
+      unseen = [
+        "planted-act-one (planted.nix) breaks exits; it exits 3"
+        "planted-act-two (planted.nix) breaks exits; it exits 3"
+        "planted-door-NAME (planted.nix) breaks helps; it's each program its wrapper builds"
+        "planted.nix breaks helps; it's what a wrapper builds at lines"
+      ];
       # The lines that have each of these words in a failed build's log.
       says = failed: words: ''
         log=${failed}/testBuildFailure.log
@@ -1295,6 +1374,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
       test -e ${sound}
       ${says failed said}
       ${says unreached lost}
+      test -e ${named}
+      ${says unnamed unseen}
+      ${says unheld lacked}
       ${says noUnits [ (none "a machine's units" "machine") ]}
       ${says noJobs [ (none "a Mac's jobs" "mac") ]}
       ${says noJobsBeside [ (none "a Mac's jobs" "mac") ]}

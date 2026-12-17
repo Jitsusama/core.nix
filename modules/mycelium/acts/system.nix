@@ -17,11 +17,22 @@
 #     };
 #   };
 #
+# An act that needs no root says so (`as = "account"`): the node's own
+# account runs its command, by one program the system links and no
+# unit, rule or sudo, and what it writes goes back to whoever asked,
+# which a unit's never does. A read is such an act: on NixOS root's
+# road answers only how the act ended. One that only reads says that
+# too (`reads = true`), and on NixOS its command then runs with every
+# file system read-only and no network.
+#
 # An act may be asked twice, and by any session the node answers, so each
 # is a command that is harmless run again and whenever it is asked. One
 # that costs something each time it runs names how far apart its runs
 # are held (`apart`), the seconds its node leaves after one ends before
-# it begins the next.
+# it begins the next. One meant for the sessions of some hyphae alone
+# names them (`hyphae`), and its node then runs it for no other
+# session: a filter by what each session's own node says of it, and
+# no proof.
 {
   config,
   lib,
@@ -38,6 +49,9 @@ let
   # comma or sign that would name more accounts or another rule. A dot
   # is none of those, and a Mac's accounts are often named with one.
   plain = name: builtins.match "[a-z_][a-z0-9_.-]*" name != null;
+  # A hypha's id as mycelium takes one: the word its tool says or the
+  # older one, a date and six capital letters or digits.
+  hypha = id: builtins.match "(HYPH|QEST)-[0-9]{8}-[0-9A-Z]{6}" id != null;
   unit = name: "mycelium-act-${name}.service";
   # Where the system links its programs, which root alone writes and a
   # switch moves at once. The words below name their program there and
@@ -45,13 +59,17 @@ let
   # declared file and start the node again, though no act changed. The
   # rule and the sudoers line bound what root does, not this path.
   linked = "/run/current-system/sw/bin";
+  # The acts root does, and those the node's own account does.
+  byRoot = lib.filterAttrs (_: act: act.as == "root");
+  byAccount = lib.filterAttrs (_: act: act.as == "account");
   # What the node's account runs, taking nothing from whoever asks: a
   # start of the act's unit that waits for its end and never asks for a
   # password, or on a Mac sudo, which never asks either, on the act's
-  # one program.
+  # one program; and for an act the account does itself, that program
+  # alone, on either.
   road =
-    name:
-    if onMac then
+    name: act:
+    if onMac || act.as == "account" then
       [ "${linked}/mycelium-acts-${name}" ]
     else
       [
@@ -79,17 +97,52 @@ in
                   asks for the act adds none.
                 '';
               };
+              as = lib.mkOption {
+                type = lib.types.enum [
+                  "root"
+                  "account"
+                ];
+                default = "root";
+                example = "account";
+                description = ''
+                  Who runs the command. As `root`, the machine does it
+                  by its road to root, and on NixOS whoever asked hears
+                  how it ended and nothing it wrote, which the journal
+                  keeps. As `account`, the node's own account runs it,
+                  through no unit, rule or sudo, and what it writes
+                  goes back to whoever asked: the road for a read, and
+                  for anything that needs no root. It then reads and
+                  changes whatever that account may, fenced by nothing,
+                  for any session the node answers.
+                '';
+              };
+              reads = lib.mkOption {
+                type = lib.types.bool;
+                default = false;
+                example = true;
+                description = ''
+                  Whether the act only reads, for one the account does
+                  itself on NixOS: its command then runs with every
+                  file system read-only but an empty `/tmp` of its own,
+                  and with no network, so it changes nothing and sends
+                  nothing whatever its words are. A socket in a folder
+                  still answers it, as the account's systemd and bus
+                  do. A Mac has no such fence yet and refuses the word.
+                '';
+              };
               lasts = lib.mkOption {
                 type = lib.types.ints.positive;
                 default = 900;
                 example = 60;
                 description = ''
-                  How many seconds the act may run on NixOS before the
-                  machine ends it. The account may start an act and never
-                  stop one, and each later ask joins one still running,
-                  so an act that never ended would hold its name until
-                  root came; fifteen minutes outlasts a build's restart
-                  or a disk's check. A Mac's act runs until it ends.
+                  How many seconds the act may run before the machine
+                  ends it: root's on NixOS, and the account's own on
+                  either system. The account may start root's act and
+                  never stop one, and each later ask joins one still
+                  running, so an act that never ended would hold its
+                  name until root came; fifteen minutes outlasts a
+                  build's restart or a disk's check. Root's act on a
+                  Mac runs until it ends.
                 '';
               };
               apart = lib.mkOption {
@@ -106,6 +159,24 @@ in
                   node keeps them, not the machine: a node from before
                   them reads past the word, and anything else of the
                   account starts the act by its road as before.
+                '';
+              };
+              hyphae = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [ "QEST-20261216-AAAAAA" ];
+                description = ''
+                  The hyphae whose sessions may ask the act, each by
+                  its id: the node refuses a session of any other, and
+                  one it holds no hypha of, in words that name the
+                  first of these. Left empty, the act runs for any
+                  session the node answers and its declaration says no
+                  such word. The hypha judged is what the asking
+                  session's own node says of it, so this keeps an act
+                  from sessions it wasn't meant for and proves nothing
+                  against a node that says otherwise. A node from
+                  before the word leaves the whole act out, and runs
+                  it for no one.
                 '';
               };
               says = lib.mkOption {
@@ -125,6 +196,12 @@ in
                 readOnly = true;
                 description = "What a Mac's node runs for the act, which its system links: sudo, never asking, on that one program.";
               };
+              asAccount = lib.mkOption {
+                type = lib.types.package;
+                internal = true;
+                readOnly = true;
+                description = "What a node runs for an act its own account does, which the system links: the command, ended once it outlasts its seconds.";
+              };
             };
             config = {
               # A unit hands its program nothing of whoever started it.
@@ -139,16 +216,36 @@ in
                   if onMac then "cd /\nexec /usr/bin/env -i ${command} </dev/null" else "exec ${command}"
                 );
               asRoot = pkgs.writeShellScriptBin "mycelium-acts-${name}" "exec /usr/bin/sudo -n ${config.program}";
+              # The node hands an act no environment, no folder but the
+              # root and nothing to read; the program takes none of its
+              # own either, so it does the same started by anything
+              # else of the account.
+              asAccount =
+                let
+                  tool = name: "${pkgs.coreutils}/bin/${name}";
+                  ended = "${tool "timeout"} ${toString config.lasts}";
+                  # An act that only reads sees every file system as it
+                  # is and may write to none, has a `/tmp` that goes
+                  # with it and the few devices any program opens, as
+                  # `/dev/null`, which a folder bound read-only would
+                  # refuse it, reaches no network, and ends with what
+                  # started it.
+                  fence = "--ro-bind / / --dev /dev --tmpfs /tmp --unshare-net --die-with-parent --new-session";
+                  fenced = lib.optionalString config.reads "${pkgs.bubblewrap}/bin/bwrap ${fence} ";
+                  command = lib.escapeShellArgs config.command;
+                in
+                pkgs.writeShellScriptBin "mycelium-acts-${name}" "cd /\nexec ${tool "env"} -i ${ended} ${fenced}${command} </dev/null";
             };
           }
         )
       );
       default = { };
       description = ''
-        What this machine's node may do as root, by name: each a fixed
-        command a session asks for by its name and passes nothing to. An
-        act may be asked twice and by any session the node answers, so
-        name only what is harmless run again.
+        What this machine's node may do as root, or as its own account
+        where an act says so, by name: each a fixed command a session
+        asks for by its name and passes nothing to. An act may be asked
+        twice and by any session the node answers, so name only what is
+        harmless run again.
       '';
     };
 
@@ -156,7 +253,7 @@ in
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.anything);
       internal = true;
       readOnly = true;
-      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and how far apart its runs are held where it names that.";
+      description = "Each act as the machine's declaration says it to the node: the words to run, what it does, and, where it names them, how far apart its runs are held and the hyphae it runs for.";
     };
   };
 
@@ -171,8 +268,20 @@ in
         message = "jitsusama.mycelium.acts needs an account of a-z, 0-9, _, - and ., opening with a letter or _, as sudoers takes one.";
       }
       {
+        assertion = lib.all (act: !act.reads || act.as == "account") (lib.attrValues cfg.acts);
+        message = "Each act in jitsusama.mycelium.acts that says it only reads is one the account does itself: as = \"account\".";
+      }
+      {
+        assertion = !onMac || lib.all (act: !act.reads) (lib.attrValues cfg.acts);
+        message = "No act in jitsusama.mycelium.acts says it only reads on a Mac, which has no fence to hold it to that yet.";
+      }
+      {
         assertion = lib.all named (lib.attrNames cfg.acts);
         message = "Each name in jitsusama.mycelium.acts is 1 to 64 of a-z, 0-9 and -, opening with a letter or digit.";
+      }
+      {
+        assertion = lib.all (act: lib.all hypha act.hyphae) (lib.attrValues cfg.acts);
+        message = "Each hypha in jitsusama.mycelium.acts is named by its id: HYPH- or QEST-, its date of eight digits, a dash and its six capital letters or digits.";
       }
       {
         assertion = lib.all (act: lib.hasPrefix "${builtins.storeDir}/" (lib.head act.command)) (
@@ -184,24 +293,33 @@ in
 
     # The seconds between runs go to the node only where an act names
     # them: the node reads the key left out as none, and the key in any
-    # other shape than whole seconds as no act at all.
+    # other shape than whole seconds as no act at all. The hyphae an
+    # act runs for go the same way: left out, the node runs it for any
+    # session, and an empty list would run it for none.
     jitsusama.mycelium.actsDeclared = lib.mapAttrs (
       name: act:
       {
-        runs = road name;
+        runs = road name act;
         does = act.says;
       }
       // lib.optionalAttrs (act.apart != null) { apart_s = act.apart; }
+      // lib.optionalAttrs (act.hyphae != [ ]) { inherit (act) hyphae; }
     ) cfg.acts;
 
-    # A Mac links what its node runs for each act.
-    environment.systemPackages = lib.mkIf onMac (lib.mapAttrsToList (_: act: act.asRoot) cfg.acts);
+    # A system links what its node runs for each act its account does
+    # itself, and a Mac for each of root's too.
+    environment.systemPackages =
+      lib.mapAttrsToList (_: act: act.asAccount) (byAccount cfg.acts)
+      ++ lib.optionals onMac (lib.mapAttrsToList (_: act: act.asRoot) (byRoot cfg.acts));
 
-    # One line for each act, naming its one program with no argument
-    # (`""`), so the account runs that as root and nothing beside it.
-    security.sudo.extraConfig = lib.mkIf (onMac && cfg.acts != { }) (
+    # One line for each of root's acts, naming its one program with no
+    # argument (`""`), so the account runs that as root and nothing
+    # beside it.
+    security.sudo.extraConfig = lib.mkIf (onMac && byRoot cfg.acts != { }) (
       lib.concatStrings (
-        lib.mapAttrsToList (_: act: "${cfg.account} ALL=(root) NOPASSWD: ${act.program} \"\"\n") cfg.acts
+        lib.mapAttrsToList (_: act: "${cfg.account} ALL=(root) NOPASSWD: ${act.program} \"\"\n") (
+          byRoot cfg.acts
+        )
       )
     );
   };

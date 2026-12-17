@@ -11,7 +11,9 @@
  * A line that holds what reads as a secret is kept in no quest's
  * record, typed here or carried in: a record travels to every machine
  * its quest is read on. A carried line's text proves nothing of who
- * typed it, so the mesh's own word of who sent it is kept beside it.
+ * typed it, so the mesh's own word of who sent it is kept beside it,
+ * and beside any line what the machine's node said when asked whether
+ * it holds the line's mark as typed at a terminal (`marks.ts`).
  * Nothing here throws: a line that can't be kept leaves the session as
  * it was before lines were kept at all.
  */
@@ -27,8 +29,10 @@ import {
 	LINE_NEED_OPENS,
 	lineNeedIn,
 	type ReadLine,
+	VOID_HOW,
 } from "../../lib/mesh/line-need.ts";
 import { shortId } from "../../lib/mesh/message.ts";
+import type { Vouch } from "../../lib/mesh/typed-mark.ts";
 import { holdsSecret } from "./carry.ts";
 
 /** Where a quest's record lies, and who writes there. */
@@ -55,7 +59,7 @@ function keep(quest: string, line: KeptLine, keeps: Keeps): boolean {
 	}
 }
 
-/** A line typed to a session, as its road knows it. */
+/** A line typed to a session, as its road or the need that carried it knows it. */
 export interface TypedLine {
 	readonly at: string;
 	readonly sha: string;
@@ -64,6 +68,29 @@ export interface TypedLine {
 	readonly address: string;
 	readonly session: string;
 	readonly machine: string;
+	/** What a machine's node said of it, where one was asked. */
+	readonly node?: Vouch;
+}
+
+/**
+ * What a quest keeps of `line` however it came, kept now; `typedTo`
+ * is the session it was typed to, where it was typed to one.
+ */
+function entryOf(
+	line: Omit<TypedLine, "address" | "session">,
+	typedTo: KeptLine["typedTo"],
+	keeps: Keeps,
+): Omit<KeptLine, "came"> {
+	return {
+		sha: line.sha,
+		at: line.at,
+		how: line.how,
+		...(typedTo !== undefined && { typedTo }),
+		machine: line.machine,
+		...(line.node !== undefined && { node: line.node }),
+		kept: (keeps.now ?? (() => new Date()))().toISOString(),
+		words: line.words,
+	};
 }
 
 /**
@@ -77,21 +104,8 @@ export function holdTyped(
 	came: "within" | "stayed" | "unjudged",
 	keeps: Keeps,
 ): boolean {
-	const kept = (keeps.now ?? (() => new Date()))().toISOString();
-	return keep(
-		quest,
-		{
-			sha: line.sha,
-			at: line.at,
-			how: line.how,
-			typedTo: { address: line.address, session: line.session },
-			machine: line.machine,
-			came,
-			kept,
-			words: line.words,
-		},
-		keeps,
-	);
+	const typedTo = { address: line.address, session: line.session };
+	return keep(quest, { ...entryOf(line, typedTo, keeps), came }, keeps);
 }
 
 /** A message's text, where it is one a carried line can reach a session in. */
@@ -146,6 +160,8 @@ export interface Carried {
 	readonly need: string | undefined;
 	/** Nothing where it came as a start's words, which the mesh sends nobody. */
 	readonly sender: string | undefined;
+	/** What this machine's node said of it, or that it was typed on another. */
+	readonly node?: Vouch;
 }
 
 /**
@@ -171,20 +187,22 @@ export function holdCarried(
 	carried: Carried,
 	keeps: Keeps,
 ): boolean {
-	const { line, need, sender } = carried;
-	const kept = (keeps.now ?? (() => new Date()))().toISOString();
+	const { line, need, sender, node } = carried;
+	// A line said into the void was typed to no session.
+	const typedTo =
+		line.how === VOID_HOW
+			? undefined
+			: { address: line.address, session: line.session };
 	return keep(
 		quest,
 		{
-			sha: line.sha,
-			at: line.at,
-			how: line.how,
-			typedTo: { address: line.address, session: line.session },
-			machine: line.machine,
+			...entryOf(
+				{ ...line, ...(node !== undefined && { node }) },
+				typedTo,
+				keeps,
+			),
 			came: { need },
 			...(sender !== undefined && { sentBy: sender }),
-			kept,
-			words: line.words,
 		},
 		keeps,
 	);

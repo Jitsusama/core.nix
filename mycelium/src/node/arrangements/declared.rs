@@ -51,8 +51,18 @@ const HOLDS: u64 = 1 << 16;
 const MOST: usize = 256;
 
 /// Where root's list for `realm`'s node lies.
+#[cfg(not(test))]
 pub(super) fn file_of(realm: &str) -> PathBuf {
     PathBuf::from(format!("/etc/mycelium/arranged-{realm}.json"))
+}
+
+/// Where the list lies for a node one of this crate's own unit tests
+/// starts: nowhere. A build with no sandbox, as a Mac's is, would
+/// else have each such node keep the list of the machine that runs
+/// the tests, and say so in a log a case holds to its own lines.
+#[cfg(test)]
+pub(super) fn file_of(realm: &str) -> PathBuf {
+    PathBuf::from(format!("/nowhere/arranged-{realm}.json"))
 }
 
 /// One entry of the list: what an ask to arrange says, less what the
@@ -350,6 +360,21 @@ mod tests {
                 .iter()
                 .any(|line| line.ends_with("entries 1, 3, 4, 5, 6, counted from one")),
             "the log doesn't name the five left out by their places: {logged:?}"
+        );
+    }
+
+    // A build with no sandbox, as a Mac's is, runs these cases on a
+    // machine whose root may have laid a list. A node a case starts
+    // would keep it and say so, and the case would fail by what the
+    // machine holds: three did, on a Mac whose list declared eight.
+    // So the list a case's node reads lies where no machine's does.
+    #[test]
+    fn the_list_a_cases_node_reads_lies_where_no_machine_keeps_one() {
+        let file = file_of("work");
+        assert!(
+            !file.starts_with("/etc"),
+            "a case's node reads the list of the machine that runs it, at {}",
+            file.display()
         );
     }
 }

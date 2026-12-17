@@ -48,14 +48,6 @@
       "name": "Start Here",
       "verb": "start",
       "glyph": "agent"
-    },
-    {
-      "id": "verb:quest:orchestrate",
-      "command": "orchestrate",
-      "in": "quests",
-      "name": "Orchestrate",
-      "verb": "orchestrate",
-      "glyph": "agent"
     }
   ]
 }

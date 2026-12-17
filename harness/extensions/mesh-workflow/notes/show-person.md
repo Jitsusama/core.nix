@@ -1,7 +1,8 @@
 # `show_person`
 
 `show_person`: point the person at something to look at (a pull
-request, a page, a file, a diff, a terminal) rather than open it.
+request, a page, a file, a diff) rather than open it, or ask them
+something with choices at the session's own window.
 Each look is a file of its own in
 `~/.local/state/pi/agentic-harness.pi/looks/` (`lib/mesh/looks/looks.ts`),
 naming its session, what it is, what happened, why it matters to
@@ -229,6 +230,37 @@ is away, which he answers at the session itself; the tool's answer
 then says the look is kept behind what the session already asks,
 never that it is on his list.
 
+A look that asks nothing back and would open only a session's
+window is refused before anything is kept
+([`look-only-window.ts`](../tools/look-only-window.ts)). Joel met
+four such rows in an hour on 16 December 2026 ("my look list sent
+me here, what is up?"), each leading to a session with nothing
+addressed to him. Two lays made them. A look of kind `terminal`
+with no choices is refused on every machine. And on a machine
+whose looks cross as wants, a look with no choices is refused
+where his launcher opens nothing of it where he reads it, by the
+launcher's own test said again in
+[`opens-there.ts`](../../../lib/mesh/looks/opens-there.ts): a
+diff, by a path or an address; a page or a change named by
+anything but `https` or a page of the reader's own sites; and a
+file none of whose words go with it, unless it is a picture whose
+whole file is kept in the session's own quest. The file is read
+to judge it and nothing is written, but for a picture's copy,
+which is kept only where the look then stands. The refusal says
+why and what to do instead: lay the thing the session reports (a
+page, a change, a file whose words go with it), or say it in its
+reply and lay no look, so what it reports still reaches him by a
+road that says something. A look with choices is never refused
+here, whatever it opens: its row is where he answers, which is
+how a session asks him something at its own window, and taking a
+look back is as it was.
+Of the 35 looks laid on one such machine in the day before, 15
+were these: 12 terminals and 3 files that were not there. Known
+wrong: the launcher's test is said twice, there and here, and
+nothing holds the two alike but a reader; and where a launcher
+reads the list itself, a look to read that opens nothing useful
+there is still kept.
+
 No look is laid to hold back a review the person asked for. A
 session confident in one publishes it (`review_draft`), and the
 posting rule alone holds what must wait, in a refusal that says
@@ -364,7 +396,8 @@ file lies, or why it is kept nowhere and what to point at
 instead; or none of it, and that the row leads only to the
 session's window, until the person's machine holds the copy. A
 page, a change or a diff named by an address not `https` is said
-to open nowhere else.
+to open nowhere else. A session reads those last two only of a
+look with choices: one that asks nothing back is refused first.
 
 Known gaps. A room that holds a quest only to read sends
 nothing home, so its copies are opened nowhere yet, and a room

@@ -155,6 +155,34 @@ async fn the_persons_end_over_a_proven_link_keeps_that_it_was_asked() {
     );
 }
 
+// An end says that it was asked and nothing of who asked, so the
+// node that passes one on keeps who that was beside the hold, for
+// whatever then tells how the session there ended. Only the person's
+// end is taken over a link, and it is kept as theirs, with when the
+// hold it was asked of began.
+#[tokio::test]
+async fn the_persons_end_over_a_proven_link_keeps_the_person_as_who_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let held = dir.path().join("held");
+    std::fs::create_dir(&held).expect("the folder of held sessions");
+    holds(dir.path(), &held);
+
+    let reply = asked_to_end(dir.path(), &held, HELD).await;
+
+    let said = reply.expect_err("an end that fails");
+    assert!(
+        said.contains(&format!("{HELD} didn't end on skiff")),
+        "the control: the end wasn't tried here: {said}"
+    );
+    let beside = std::fs::read_to_string(held.join(format!("{HELD}.asker"))).unwrap_or_default();
+    let beside: Value = serde_json::from_str(&beside).unwrap_or_default();
+    assert_eq!(
+        beside,
+        serde_json::json!({"since": "2026-11-29T06:00:00Z", "by": "person"}),
+        "who asked the end of {HELD}, kept beside the held sessions"
+    );
+}
+
 // A link no key proved ends nothing for the person, and keeps
 // nothing of the ask: no word there ends a hold's sprouts.
 #[tokio::test]

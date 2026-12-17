@@ -269,6 +269,36 @@ describe("the ask they wrote to, asked in other words by the reply to their line
 		);
 		expect(session.logged().at(0)).toMatchObject({ cause: "other ask" });
 	});
+
+	// The reply that asks is judged though another followed it before
+	// the session settled: by what the whole settling may have changed.
+	it.each([
+		["stays the one want where the reply after it only read", "mesh_read"],
+		["is over where the reply after it ran a command", "bash"],
+	])("%s", async (_title, call) => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+		const text = `Only the merge.\n\nNeeds you: ${REWORDED}`;
+		const asks = {
+			role: "assistant",
+			stopReason: "stop",
+			timestamp: Date.now() + 1_000,
+			durationMs: 0,
+			content: [{ type: "text", text }],
+		};
+		await session.fire("agent_end", { messages: [asks] });
+
+		await session.runEnds("Told the peer where its branch stands.", [call]);
+
+		const quiet = call === "mesh_read";
+		expect(session.logged().at(0)).toMatchObject(
+			quiet ? { cause: "reply", reworded: true } : { cause: "other ask" },
+		);
+		expect(
+			session.known().includes("question ended"),
+			"ended only where something may have changed",
+		).toBe(!quiet);
+	});
 });
 
 describe("a session its person is away from, at a desk", () => {

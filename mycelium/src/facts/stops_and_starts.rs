@@ -14,6 +14,16 @@
 //! while any is so the node doesn't act. Else it acts where it is
 //! first by name among itself and those that look still.
 //!
+//! A node says too whether root armed it to act or it only looks,
+//! and one that only looks asks no machine anything. So a node that
+//! says it is armed reads past each that says it only looks: it
+//! stands down to none of them and waits on none, since one first
+//! by name would else leave every machine up. One that says it only
+//! looks stands down to any it hears that doesn't say so, whatever
+//! their names. A node from before the word says nothing of arming
+//! and may be armed, and a node whose own record says nothing of it
+//! judges all by name.
+//!
 //! What it costs: a node sees a word only at a look of its own, and
 //! only of a machine whose record its store holds, which is one its
 //! own link reaches; so two that don't hear each other both act. A
@@ -37,6 +47,9 @@ pub const HEARD_WITHIN: Duration = Duration::from_secs(180);
 /// What tells the log of the word said in a way that isn't read.
 const WHAT: &str = "a machine's word that it stops and starts machines";
 
+/// What tells the log of a word of arming that isn't read.
+const WHETHER: &str = "whether a machine's node that looks is armed";
+
 /// That a machine's node looks at what it would stop or start, as
 /// it says in its machine's record: today a node a hand gave the
 /// word `dry`, which acts on nothing, and to be one that holds its
@@ -48,10 +61,16 @@ pub struct StopsAndStarts {
     /// When it last looked, by its own clock: a reader's to show,
     /// and held against no clock by any node.
     pub looked: Timestamp,
+    /// Whether root armed it to act on what it looks at, as it
+    /// says itself: no while it only looks, and none said by a node
+    /// from before the word, which may be armed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub armed: Option<bool>,
 }
 
-/// The word as its record says it: when it looked under one key,
-/// left out by the record where there is none.
+/// The word as its record says it: when it looked under one key
+/// and whether it is armed under another, left out by the record
+/// where there is none.
 pub(super) fn serialize<S: serde::Serializer>(
     word: &impl Serialize,
     to: S,
@@ -66,6 +85,8 @@ pub(super) fn serialize<S: serde::Serializer>(
 /// the instant it is, never as the text that said it, so a record
 /// passes on no words a machine chose. A word that can't be read at
 /// all is none said too, where [`crate::heard::word`] reads it apart.
+/// Whether it is armed is kept where it is a yes or a no, and is
+/// unsaid otherwise, of which the log is told too.
 pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<StopsAndStarts>, D::Error> {
@@ -77,7 +98,21 @@ pub(super) fn deserialize<'de, D: serde::Deserializer<'de>>(
         crate::heard::misread::lost("stops_and_starts", &said);
         super::known_here::misshapen(WHAT, &said, "reads as none said");
     }
-    Ok(looked.map(|looked| StopsAndStarts { looked }))
+    Ok(looked.map(|looked| StopsAndStarts {
+        looked,
+        armed: armed(&said),
+    }))
+}
+
+/// Whether the node that `said` the word says it is armed: none
+/// where it says nothing of it, and none, the log told, where what
+/// it says is no yes or no.
+fn armed(said: &serde_json::Value) -> Option<bool> {
+    let armed = said.get("armed")?;
+    if !armed.is_boolean() {
+        super::known_here::misshapen(WHETHER, armed, "reads as unsaid");
+    }
+    armed.as_bool()
 }
 
 /// How another node that says it stops and starts machines stands to
@@ -98,6 +133,8 @@ pub enum Seen {
 struct Met {
     /// When its node said it last looked.
     looked: Timestamp,
+    /// Whether its node said it is armed, as its word last said.
+    armed: Option<bool>,
     /// When the judging node first saw the machine say the word.
     first: Instant,
     /// When the judging node last saw the word change, where it has.
@@ -153,20 +190,23 @@ impl Looks {
         let mut before = std::mem::take(&mut self.met);
         for machine in machines {
             let met = match (machine.stops_and_starts, before.remove(&machine.name)) {
-                (Some(StopsAndStarts { looked }), Some(met)) if met.looked == looked => Met {
+                (Some(said), Some(met)) if met.looked == said.looked => Met {
+                    armed: said.armed,
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked }), Some(met)) => Met {
+                (Some(StopsAndStarts { looked, armed }), Some(met)) => Met {
                     looked,
+                    armed,
                     changed: Some(now),
                     says: true,
                     held: now,
                     ..met
                 },
-                (Some(StopsAndStarts { looked }), None) => Met {
+                (Some(StopsAndStarts { looked, armed }), None) => Met {
                     looked,
+                    armed,
                     first: now,
                     changed: None,
                     says: true,
@@ -200,23 +240,37 @@ impl Looks {
 
     /// What the node on `own` reads at `now` of whether it is the
     /// one to act: the whole of it in one reading, so none asks who
-    /// acts and leaves out that the node listens still.
+    /// acts and leaves out that the node listens still. It reads
+    /// whether it is armed itself from what `own`'s record says
+    /// among those met: armed, it reads past each that says it only
+    /// looks; only looking, it stands down to any it hears that
+    /// doesn't say so; and where its own record says nothing of
+    /// arming, or isn't met, it judges all by name.
     #[must_use]
     pub fn judged(&self, own: &str, now: Instant) -> Judged {
-        let seen = self.seen(now);
         let listens =
             (self.began).is_none_or(|began| now.saturating_duration_since(began) < HEARD_WITHIN);
+        let said = |name: &str| self.met.get(name).filter(|met| met.says);
+        let armed = said(own).and_then(|met| met.armed);
+        let only_looks = |name: &str| said(name).is_some_and(|met| met.armed == Some(false));
+        let mut seen = self.seen(now);
+        if armed == Some(true) {
+            seen.retain(|(name, _)| !only_looks(name));
+        }
         let others = || seen.iter().filter(|(name, _)| name != own);
+        let heard = || others().filter(|(_, seen)| *seen == Seen::Heard);
+        let may_act = (armed == Some(false))
+            .then(|| heard().find(|(name, _)| !only_looks(name)))
+            .flatten();
+        let before = heard().find(|(name, _)| name.as_str() < own);
         Judged {
             listens,
-            acts: !listens && acts(own, &seen),
+            acts: !listens && may_act.is_none() && acts(own, &seen),
             unknown: others()
                 .filter(|(_, seen)| *seen == Seen::Unknown)
                 .map(|(name, _)| name.clone())
                 .collect(),
-            yields_to: others()
-                .find(|(name, seen)| *seen == Seen::Heard && name.as_str() < own)
-                .map(|(name, _)| name.clone()),
+            yields_to: may_act.or(before).map(|(name, _)| name.clone()),
         }
     }
 }
@@ -237,7 +291,8 @@ pub struct Judged {
     /// order of their names: any one keeps it from acting.
     pub unknown: Vec<String>,
     /// The machine it stands down to: the first by name that it
-    /// hears and that is before its own.
+    /// hears and that is before its own, or for a node that only
+    /// looks, the first it hears that may be armed.
     pub yields_to: Option<String>,
 }
 

@@ -578,7 +578,7 @@ impl Opened {
             .iter()
             .map(|(address, since)| ((*address).to_owned(), (*since).to_owned()))
             .collect();
-        let answered = Answered::Waited(asked, Some(since));
+        let answered = Answered::Waited(asked, Some(since), Vec::new());
         self.window.hear(Told::Reach(answered)).expect("it hears");
     }
 }

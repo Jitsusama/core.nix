@@ -149,6 +149,15 @@ fn tended_already(here: &str, session: &str, other: &str) -> String {
     )
 }
 
+/// Why `here` takes no tender's word on a connection that said a
+/// presence first, as a worker socket's may.
+pub(super) fn after_a_presence(here: &str) -> String {
+    format!(
+        "{here} takes a tender's word only as a connection's first line, and this connection \
+         said a presence first: say it on a connection of its own"
+    )
+}
+
 /// `session` as a refusal says it back: its first [`SAID_MOST`] bytes.
 fn said(session: &str) -> &str {
     let cut = (0..=session.len().min(SAID_MOST)).rev();

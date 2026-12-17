@@ -112,10 +112,7 @@ fn doors(builders: &[&str], forges: &[&str], secrets: &[&str]) -> Doors {
         builders: names(builders),
         forges: names(forges),
         secrets: names(secrets),
-        runs: Vec::new(),
-        runs_beside: None,
-        accepts: BTreeMap::new(),
-        holds_no_agent: false,
+        ..Doors::default()
     }
 }
 

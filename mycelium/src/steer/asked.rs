@@ -78,6 +78,41 @@ impl Steer {
         true
     }
 
+    /// This steer as the node hands it to a link that takes it to
+    /// another machine: bearing who asked ([`Self::asked_by`]) where
+    /// the node checked it and proved `surface` asked. That link's
+    /// end says the word on its frame and takes the key off the
+    /// steer's words ([`Self::asked_afar`]), so no line bears it
+    /// there: the far node's mark of the steer does.
+    #[must_use]
+    pub fn afar_as(&self, surface: Option<&str>) -> Self {
+        let mut afar = self.clone();
+        if let Some(surface) = surface.filter(|_| self.checked) {
+            afar.asked_by(surface, jiff::Timestamp::now().as_millisecond());
+        }
+        afar
+    }
+
+    /// Takes off its words who asked it, which the node lays for its
+    /// link's end alone ([`Self::afar_as`]), and answers the surface
+    /// that named where the node checked the steer: the word the end
+    /// says on the steer's frame.
+    pub fn asked_afar(&mut self) -> Option<String> {
+        let surface = self.asked_as().0;
+        self.body.remove(ASKED);
+        surface.filter(|_| self.checked)
+    }
+
+    /// What its line bears of who asked it, as the node's mark of it
+    /// says the same: the surface laid on it ([`Self::asked_by`]),
+    /// none where none was, and whether it bears [`TYPED`].
+    #[must_use]
+    pub fn asked_as(&self) -> (Option<String>, bool) {
+        let asked = self.body.get(ASKED).and_then(|asked| asked.get("surface"));
+        let surface = asked.and_then(Value::as_str).map(str::to_owned);
+        (surface, self.body.get(TYPED) == Some(&Value::Bool(true)))
+    }
+
     /// Keeps whether the node asked at its own socket `checked` that
     /// the person's own login asked, and lays [`TYPED`] where `said`
     /// says the person typed it and the node did see that.

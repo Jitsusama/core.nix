@@ -25,7 +25,6 @@ import { everyRealmsDir } from "../../../lib/internal/paths.ts";
 import { withQuestLock } from "../../../lib/internal/quest/io.ts";
 import { startAgainFor } from "../../../lib/internal/reload/start-again.ts";
 import { sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
-import { createAskings } from "../../../lib/internal/session/askings.ts";
 import { carriedEnvironment } from "../../../lib/internal/session/carried-environment.ts";
 import {
 	forgetUntrusted,
@@ -67,6 +66,7 @@ import {
 	folderTransport,
 	type Transport,
 } from "../../../lib/mesh/transport.ts";
+import { announceTypedSayer } from "../../../lib/mesh/typed-mark.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
 import {
 	heldAwayIn,
@@ -208,6 +208,8 @@ export function createState(
 		? watchHands(handsDir, linked.leasesChanged, () => m.peer?.session)
 		: undefined;
 	const unwatchLines = linked ? handLines.watch() : undefined;
+	// Whatever asks over the bus says a line typed on the link (lib/mesh/typed-mark.ts).
+	const untyped = linked && announceTypedSayer(pi.events, () => linked.typed);
 	const workerLink: WorkerLink | undefined =
 		linked && unwatchHands
 			? {
@@ -215,6 +217,7 @@ export function createState(
 					close() {
 						unwatchHands();
 						unwatchLines?.();
+						untyped?.();
 						linked.close();
 					},
 				}
@@ -350,7 +353,6 @@ export function createState(
 	// What this session raised for the person, heard when it settles.
 	const settleWatch = waiting ? watchSettling(waiting) : undefined;
 	const wanting = new Map<WantKind, Want>();
-	const askings = createAskings();
 	const unlanded: Landing[] = [];
 	const undone: SessionEvent[] = [];
 	const unproposed: string[] = [];
@@ -455,6 +457,7 @@ export function createState(
 			else if (failed) throw new Error("the session has no context to close");
 		},
 		carriedHandOver,
+		...carryJobs(pi.events, waitingCalls, sessionOf),
 		carry: async (to) => {
 			if (!m.ctx) throw new Error("the session isn't there to carry.");
 			// Judged by `behind` before its run was ended.
@@ -677,7 +680,6 @@ export function createState(
 		waiting,
 		settleWatch,
 		wanting,
-		askings,
 		unlanded,
 		undone,
 		unproposed,

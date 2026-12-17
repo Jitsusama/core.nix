@@ -41,7 +41,16 @@ another in a circle.
 - `runs.ts`: the session through its runs, and letting go as it
   shuts down.
 - `bus.ts`: what other extensions say over pi's bus that the peer
-  keeps, and what will wake it.
+  keeps, and what will wake it. A sealer asking that what is parked
+  on a hypha it sealed be woken to end is answered there by
+  `lib/mesh/wake-sealed.ts`: each session whose presence says it is
+  parked on one, on this machine or on another whose whole presence
+  is held here, is sent the ask an ending session is sent, as a
+  question at the address only it has: the one word a sealer on any
+  machine may say that every node wakes a parked session for. One
+  the sealer woke by its wake file is left to that, and one of this
+  machine's with no marker of this boot is a park that ended with
+  its boot.
 - `sensing.ts`: the session's sense watcher, announced on pi's bus
   for the watches other extensions run, and ended with its load.
 - `commands.ts`: how the peer draws on screen, and its `/host` and
@@ -60,9 +69,9 @@ another in a circle.
   a note in its own conversation before that is carried.
 - `refusal-kept.ts`: how a session keeps an ordered carry it
   refused, in its log at once and, idle, in its conversation.
-- `carry-stops.ts`: which background jobs an ordered carry's close
-  stops for good, the end it leaves of each, and which its note
-  names.
+- `carry-stops.ts`: which background jobs a carry's close stops for
+  good, an ordered one's or the person's own, the end it leaves of
+  each, and which are named as stopped.
 - `own-landed.ts`: asking hosts how the changes a quest's own
   sessions proposed stand, a session a quest at a time and at once
   when one of them lands, for the count on the quest's strip. One

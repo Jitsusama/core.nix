@@ -12,7 +12,6 @@ import {
 	PROSE_CLASSIFIER_ENV,
 } from "../../../lib/classifier/jev.ts";
 import type { ConcludedEvent } from "../../../lib/internal/quest/fields/concluded.ts";
-import type { Askings } from "../../../lib/internal/session/askings.ts";
 import type { SaidCode } from "../../../lib/internal/session/code.ts";
 import type { SessionEvent } from "../../../lib/internal/session/events.ts";
 import type { SaidFooter } from "../../../lib/internal/session/footer.ts";
@@ -397,12 +396,6 @@ export interface MeshState {
 	readonly waiting: Waiting | undefined;
 	readonly settleWatch: ReturnType<typeof watchSettling> | undefined;
 	readonly wanting: Map<WantKind, Want>;
-	/**
-	 * What each asking of the session's questions and blocks said, as
-	 * its wants said it: read where words of the person's come for an
-	 * asking that gave way (steer.ts).
-	 */
-	readonly askings: Askings;
 	/**
 	 * The strip as last said on the bus, and whose: held until the peer
 	 * is made, which takes it only where it is its own session's.

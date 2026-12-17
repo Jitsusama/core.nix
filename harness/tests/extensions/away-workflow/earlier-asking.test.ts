@@ -76,6 +76,22 @@ describe("words written to an asking that gave way to another ask", () => {
 
 		expect(ended("blocked"), "the block stands").toBe(false);
 	});
+
+	it("are a line of theirs all the same, so an ask a reply before them ended on waits for the reply to them", () => {
+		const { here } = asking();
+		const endedAt = ASKED.getTime();
+		const ran = {
+			lastText: "Told the peer where its branch stands.",
+			toolCalls: 0,
+			aborted: false,
+			earlierAsk: { lastText: `Two ways on.\n\n${NOW}`, endedAt },
+		};
+		expect(here.earlier(ran), "judged while no line came").toBeDefined();
+
+		here.wrote(endedAt + 1_000, true, false, to);
+
+		expect(here.earlier(ran), "left to the reply").toBeUndefined();
+	});
 });
 
 describe("words written to an asking where nothing of its kind is asked now", () => {

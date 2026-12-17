@@ -210,6 +210,11 @@ const PROCESS_TESTS = [
 	"tests/scripts/pi-carry-brings.test.ts",
 	"tests/lib/internal/cache/restart-probe.test.ts",
 	"tests/scripts/lay-cost.test.ts",
+	"tests/lib/internal/carry/start-fenced-runs.test.ts",
+	"tests/extensions/mesh-workflow/carrying-start-fenced.test.ts",
+	"tests/scripts/pi-machine-ask.test.ts",
+	"tests/scripts/pi-carry-lays.test.ts",
+	"tests/lib/internal/carry/tree-turns-processes.test.ts",
 ];
 
 /**

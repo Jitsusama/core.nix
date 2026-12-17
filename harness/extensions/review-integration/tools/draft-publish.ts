@@ -38,7 +38,7 @@ import {
 	dependenciesAsked,
 	workingsComplaint,
 } from "../in-his-name.ts";
-import { postedFacts, postingFor, postRefused } from "../posting.ts";
+import { notPosted, postedFacts, postingFor, postRefused } from "../posting.ts";
 import { queuesMerge } from "../queued.ts";
 import {
 	bodiesIn,
@@ -91,7 +91,7 @@ export async function planOrPublish(
 	const posting = await postingFor(bound, ctx, { draft: draft.state });
 	if (!posting.may) {
 		return posts
-			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
+			? notPosted(GUARDS.reviewPublish.name, label, posting)
 			: refuse(posting.why);
 	}
 	// What lands is written down for the person, whatever let it go.
@@ -379,10 +379,16 @@ export async function publishStack(
 		// gated or sent: a stack's changes can be by different authors.
 		const posting = await postingFor(at, ctx, { draft: one.state });
 		if (!posting.may) {
-			return postRefused(
+			// A node yet to answer refused nothing, so the whole publish is
+			// made again and no change is sent apart.
+			const apart = posting.again
+				? ""
+				: " Publish the stack's other changes one at a time.";
+			return notPosted(
 				GUARDS.reviewPublish.name,
 				change.label,
-				`${node.ref}: ${posting.why} Publish the stack's other changes one at a time.`,
+				posting,
+				`${node.ref}: ${posting.why}${apart}`,
 			);
 		}
 		on.set(node.ref, postedFacts(posting));

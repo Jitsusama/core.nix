@@ -27,12 +27,13 @@ const envGuard = createEnvGuard();
 const PURPOSE = "Keep the gates green and land what passes them";
 const UNTIL = "the gate runs with nobody watching it";
 const HOW =
-	"Where this quest's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, as short, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.";
+	"Where this hypha's work is this session's own, state it now, before other work, with `hypha mission`: `note` the purpose in one sentence of at most 240 bytes, in the words of who asked for this cell where they said it so, and either `until` what ends it, in a few words, or `role` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.";
 /** What a cell is told of weighing, `asker` being who its record says asked for it. */
 const weigh = (asker = "") =>
-	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`hypha mission\`, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
+	`Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then state it anew with \`hypha mission\`, \`note\` and \`until\` each one sentence of at most 240 bytes, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`;
 const WEIGH = weigh();
-const ANEW = "state it anew with `hypha mission`";
+const ANEW =
+	"state it anew with `hypha mission`, `note` and `until` each one sentence of at most 240 bytes";
 
 beforeEach(() => {
 	envGuard.enter();
@@ -48,15 +49,15 @@ async function loadedQuest() {
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 	const run = (params: Parameters<typeof handle>[3]) =>
 		handle(state, fakePi(), fakeCtx(tmpRoot), params);
-	succeeded(await run({ action: "create", title: "Gate Quest" }));
+	succeeded(await run({ action: "create", title: "Gate Hypha" }));
 	const id = state.questId ?? "";
 	const readme = join(state.questDir ?? "", "README.md");
 	const told = missionTold(() => state);
 	return { state, run, id, readme, told };
 }
 
-describe("what a session is told of its quest's mission", () => {
-	it("is that the quest states none, and how to state one", async () => {
+describe("what a session is told of its hypha's mission", () => {
+	it("is that the hypha states none, and how to state one", async () => {
 		const { id, told } = await loadedQuest();
 
 		expect(told()).toBe(
@@ -73,7 +74,7 @@ describe("what a session is told of its quest's mission", () => {
 		);
 	});
 
-	it("names who asked for the cell where the quest's record says", async () => {
+	it("names who asked for the cell where the hypha's record says", async () => {
 		const { run, id, readme, told } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, until: UNTIL }));
 		const said = (asker: string) => {
@@ -101,7 +102,7 @@ describe("what a session is told of its quest's mission", () => {
 
 		expect(state.questId).toBe(id);
 		expect(told()).toBe(
-			`${id}'s mission, as its README states it: "${PURPOSE}"; standing, as its keeper. Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
+			`${id}'s mission, as its README states it: "${PURPOSE}"; standing, as its keeper. Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 		);
 	});
 
@@ -111,7 +112,33 @@ describe("what a session is told of its quest's mission", () => {
 		succeeded(await run({ action: "mission", note: purpose, until: UNTIL }));
 
 		expect(told()).toBe(
-			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated it holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
+			`${id}'s mission, as its README states it: "${purpose}"; done when "${UNTIL}". Stated by its cell. ${WEIGH} As stated its purpose holds a document's id and a path, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving \`note\` the purpose in one sentence of at most 240 bytes, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`,
+		);
+	});
+
+	it("says which half holds the name, and what to give to say that half again", async () => {
+		const { run, told } = await loadedQuest();
+		succeeded(
+			await run({
+				action: "mission",
+				note: PURPOSE,
+				until: "merged, and K3STR1 told",
+			}),
+		);
+		const endAlone = told();
+		succeeded(
+			await run({
+				action: "mission",
+				note: "Mend `gates.ts`",
+				reason: "mend the gates file",
+			}),
+		);
+
+		expect(endAlone).toContain(
+			" As stated what ends it holds a cell's address, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving `until` what ends it in one sentence of at most 240 bytes, changing nothing",
+		);
+		expect(told()).toContain(
+			" As stated its purpose holds a path and code and what ends it holds a cell's address, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving `note` the purpose and `until` what ends it, each in one sentence of at most 240 bytes, changing nothing",
 		);
 	});
 
@@ -128,7 +155,7 @@ describe("what a session is told of its quest's mission", () => {
 		);
 
 		expect(told()).toMatch(
-			/and where it is not state it anew with `hypha mission`\. As stated it holds an id, which nobody outside this cell can read: /u,
+			/and where it is not state it anew with `hypha mission`, `note` and `until` each one sentence of at most 240 bytes\. As stated its purpose holds an id, which nobody outside this cell can read: /u,
 		);
 	});
 
@@ -201,7 +228,7 @@ describe("what a session is told of its quest's mission", () => {
 		writeFileSync(readme, whole.replace(PURPOSE, UNTIL));
 
 		expect(first).toContain(`"${PURPOSE}"`);
-		expect(halfWritten, "one that reads as no quest's").toBe(first);
+		expect(halfWritten, "one that reads as no hypha's").toBe(first);
 		expect(gone, "one that is gone").toBe(first);
 		expect(told()).toContain(`"${UNTIL}"; standing, as its owner`);
 	});
@@ -243,14 +270,14 @@ describe("what a session is told of its quest's mission", () => {
 });
 
 describe("a session told nothing of a mission", () => {
-	it("is one on no quest", () => {
+	it("is one on no hypha", () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 
 		expect(missionTold(() => state)()).toBeNull();
 	});
 
 	it.each(["concluded", "retired"])(
-		"is one whose quest is %s",
+		"is one whose hypha is %s",
 		async (status) => {
 			const { state, told } = await loadedQuest();
 
@@ -261,7 +288,7 @@ describe("a session told nothing of a mission", () => {
 		},
 	);
 
-	it("is one whose quest's README can't be read", async () => {
+	it("is one whose hypha's README can't be read", async () => {
 		const { state, readme, told } = await loadedQuest();
 		rmSync(readme);
 
@@ -269,19 +296,19 @@ describe("a session told nothing of a mission", () => {
 		expect(state.questId).not.toBeNull();
 	});
 
-	it("is one whose new quest can't be read, whatever its last was told", async () => {
+	it("is one whose new hypha can't be read, whatever its last was told", async () => {
 		const { state, run, told } = await loadedQuest();
 		succeeded(await run({ action: "mission", note: PURPOSE, role: "owner" }));
 		const first = told();
 		succeeded(await run({ action: "unload" }));
-		succeeded(await run({ action: "create", title: "Another Quest" }));
+		succeeded(await run({ action: "create", title: "Another Hypha" }));
 		rmSync(join(state.questDir ?? "", "README.md"));
 
 		expect(first).toContain(`"${PURPOSE}"`);
 		expect(told()).toBeNull();
 	});
 
-	it("is one whose quest's README reads as no quest's", async () => {
+	it("is one whose hypha's README reads as no hypha's", async () => {
 		const { readme, told } = await loadedQuest();
 		writeFileSync(readme, "# A page with no front matter\n");
 
@@ -292,19 +319,19 @@ describe("a session told nothing of a mission", () => {
 describe("MISSION_TOLD", () => {
 	it("labels the line in the system prompt", () => {
 		expect(MISSION_TOLD.inPrompt("QEST-1 states no mission.")).toBe(
-			"\n\n[Quest mission] QEST-1 states no mission.",
+			"\n\n[Hypha mission] QEST-1 states no mission.",
 		);
 	});
 
 	it("says a change supersedes what was said before", () => {
 		expect(MISSION_TOLD.changed('QEST-1\'s mission: "x".')).toBe(
-			'[Quest mission] Now: QEST-1\'s mission: "x". This supersedes the quest mission given earlier.',
+			'[Hypha mission] Now: QEST-1\'s mission: "x". This supersedes the hypha mission given earlier.',
 		);
 	});
 
-	it("says there is none to work to once the quest is put down or over", () => {
+	it("says there is none to work to once the hypha is put down or over", () => {
 		expect(MISSION_TOLD.changed(null)).toBe(
-			"[Quest mission] Now: None to work to: no quest is loaded, or the one loaded is over. This supersedes the quest mission given earlier.",
+			"[Hypha mission] Now: None to work to: this session extends no hypha, or the one loaded is over. This supersedes the hypha mission given earlier.",
 		);
 	});
 });

@@ -138,7 +138,9 @@ A change merged is also told, once, by the mesh itself, to its
 repository's network: `agentic-harness.pi#920` goes to
 `#repo/agentic-harness-pi` as one fyi naming the change, what it
 is, the `person` line and the `url`, signed by the session that
-merged it ([`landing-notes.ts`](../landing-notes.ts)). The sessions working in that
+merged it ([`landing-notes.ts`](../landing-notes.ts)). A merge that
+said its change alters nothing the person meets keeps no line, and
+its note says "For the person: nothing." in the line's place. The sessions working in that
 repository are the ones who rebase over it, so they hear it,
 rather than an orchestrator above them all; the person reads it
 in the launcher's Landed. A ref already in presence tells nobody

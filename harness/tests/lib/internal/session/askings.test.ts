@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	askingsOf,
 	createAskings,
 	earlierIn,
 } from "../../../../lib/internal/session/askings.ts";
@@ -35,6 +36,26 @@ function heard(...events: WantEvent[]) {
 	for (const event of events) askings.heard(event);
 	return askings;
 }
+
+describe("the memory of askings an owner keeps", () => {
+	it("is one for what hears its session's wants and what reads them", () => {
+		const owner = {};
+
+		askingsOf(owner).heard(asks(FIRST, 1));
+		askingsOf(owner).heard(asks(OTHER, 4));
+
+		expect(askingsOf(owner).of(ID, 1)).toMatchObject({ asking: "other" });
+	});
+
+	it("is no other owner's", () => {
+		askingsOf({}).heard(asks(FIRST, 1));
+
+		expect(askingsOf({}).of(ID, 1)).toEqual({
+			asking: "none",
+			kind: "question",
+		});
+	});
+});
 
 describe("the asking an answer was written to, once it gave way", () => {
 	it("is the same ask said again where the line it was shown under is one ask with the one standing", () => {

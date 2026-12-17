@@ -308,6 +308,14 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         return Ok(ready::handed::on(commit, main, &said));
     }
     ready::stands::forewarn(commit);
+    if let Some(crosses) = ready::pull::crosses::crossing(Path::new("."), commit, main)? {
+        eprintln!("merge-net: {crosses}");
+        return Ok(ExitCode::FAILURE);
+    }
+    if let Some(held) = ready::pull::held::told(commit, main)? {
+        eprintln!("merge-net: {held}");
+        return Ok(ExitCode::FAILURE);
+    }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
@@ -388,13 +396,15 @@ fn may_merge_with(
     };
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
-        // refused without it.
-        ready::merged::weighed(commit, main, also)
+        // refused without it. A pass lent across pages has them read.
+        ready::merged::weighed(commit, main, &ready::writers::lent::with(passes, also))
     }) {
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
-    let yes = |marked| ready::stands::merges(commit, files, said, marked);
+    let said = &ready::writers::lent::beside(said);
+    let merges = |marked| ready::stands::merges(commit, files, said, marked);
+    let yes = |marked| ready::pull::host::then(commit, || merges(marked));
     ready::stands::yes(commit, &|| draft.then(&own, &yes))
 }
 
@@ -429,7 +439,9 @@ fn needs_heard(
 /// found, whose `needs` answer is carried to it: as a pass is, only to
 /// the head's own tree (`gits::carried`).
 fn carried_of(repo: &Path, main: &str, commit: &str, mut found: Vec<String>) -> Vec<String> {
-    found.retain(|passed| gits::carried(repo, main, passed, commit));
+    // One with only mycelium's pages apart is carried to as well.
+    let recut = |passed: &str| ready::writers::lent::recut(repo, main, passed, commit);
+    found.retain(|passed| gits::carried(repo, main, passed, commit) || recut(passed));
     found
 }
 

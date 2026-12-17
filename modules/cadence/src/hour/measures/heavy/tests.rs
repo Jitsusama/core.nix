@@ -92,6 +92,8 @@ fn a_run_of_a_minute_that_ended_in_the_count_is_laid_to_its_cell() {
             // one past where this one does.
             outcome("build", "id-a", "short", 59, 10),
             outcome("world-walk", "id-a", "git push", 600, 10),
+            // The same kind under the word that follows it.
+            outcome(WALK_KINDS[1], "id-a", "git push", 600, 10),
             waited,
             outcome("build", "id-c", "an hour back", 600, 3600),
             outcome("build", "id-a", "yet to settle", 600, -1),

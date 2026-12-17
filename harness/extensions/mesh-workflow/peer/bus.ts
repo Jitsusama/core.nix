@@ -7,6 +7,7 @@
 import { carryHoldsYet } from "../../../lib/internal/carry/under-way.ts";
 import { onConcluded } from "../../../lib/internal/quest/fields/concluded.ts";
 import { onSessionQuest } from "../../../lib/internal/quest/sessions/session-quest.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
@@ -40,9 +41,15 @@ import {
 	PARK_UNDONE,
 	PARKING,
 	RESTART_ASK,
+	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import {
+	isSealedParksAsk,
+	SEALED_PARKS_ASK,
+	wakesByFile,
+} from "../../../lib/internal/session/sealed-parks.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -84,11 +91,13 @@ import type { Peer } from "../../../lib/mesh/peer.ts";
 import { takenBy } from "../../../lib/mesh/remains.ts";
 import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
 import {
 	aliasesIn,
 	UNANSWERED_WITHIN_MS,
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
@@ -132,7 +141,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	m.peer.refresh();
 	const quest = m.presences.of(m.peer.session)?.quest;
 	const owners = [
-		...(quest ? [{ owner: quest, what: `quest ${quest}'s record` }] : []),
+		...(quest ? [{ owner: quest, what: `hypha ${quest}'s record` }] : []),
 		{ owner: m.peer.session, what: "this session's own record" },
 	];
 	for (const { owner, what } of owners) {
@@ -209,7 +218,7 @@ const STILL_HEARING = "a message it heard is not handed over yet";
  * yet write to it (lib/internal/session/askings.ts).
  */
 export function heardWant(m: MeshState, event: WantEvent): void {
-	m.askings.heard(event);
+	askingsOf(m).heard(event);
 	if (event.said === null) {
 		m.wanting.delete(event.kind);
 		m.peer?.settle(event.kind);
@@ -384,6 +393,25 @@ export function onBus(m: MeshState, f: Handing) {
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
 		});
 	}
+
+	// A sealer asks that what is parked on what it sealed, out of a wake
+	// file's reach, be woken to end: each is sent its ending's ask, which
+	// its node wakes it for. A marker here that names a wake file is one
+	// the sealer woke by it already, and one gone is a park that ended
+	// with its boot.
+	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
+		if (!isSealedParksAsk(data)) return;
+		const send: Transport["send"] = (draft) => {
+			const message = m.transport.send(draft);
+			m.seen.add(message.id);
+			return message;
+		};
+		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
+			const parked = readParked(session);
+			if (parked === undefined) return undefined;
+			return wakesByFile(parked) ? "by-file" : "by-message";
+		});
+	});
 
 	// A restart in place is asked on the bus before its quit, and its
 	// ask says by the shutdown whether it restarts (park-workflow).

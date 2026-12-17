@@ -1,0 +1,7 @@
+{
+	"name": "LIST_MS",
+	"where": "scripts/runs-refused-there.ts",
+	"number": 30,
+	"unit": "s",
+	"why": "How long this machine's node is given to list its machines for the daily count of runs, and so the longest that count holds the day's measure: a node answers in a second or two, and one that doesn't within this is said in the section as having listed none."
+}

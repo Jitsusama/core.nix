@@ -31,18 +31,21 @@ const LIVES: Duration = Duration::from_secs(60);
 /// How often whether the hold is done is looked at.
 const LOOKS: Duration = Duration::from_millis(200);
 
-/// Has `a_minute` cells come each minute for each thousand of
-/// `cells`, each on one of the workers whose sockets are `sockets`
-/// in turn, and go [`LIVES`] later, until `done`, on a thread of its
-/// own; and says how many came and went.
+/// Has `a_minute` cells come each minute for each thousand of the
+/// `here` cells held here, each on one of the workers whose sockets
+/// are `sockets` in turn, and go [`LIVES`] later, until `done`, on a
+/// thread of its own; and says how many came and went. Each is
+/// numbered past a realm of `cells`, every `step`th from `first`, so
+/// no two parts of one realm make the same cell.
 pub fn until(
     sockets: Vec<PathBuf>,
-    cells: usize,
+    (cells, here): (usize, usize),
+    (first, step): (usize, usize),
     a_minute: f64,
     done: Arc<AtomicBool>,
 ) -> thread::JoinHandle<io::Result<Vec<Measure>>> {
     thread::spawn(move || {
-        let every = Duration::from_secs_f64(60_000.0 / (a_minute * to_f64(cells)));
+        let every = Duration::from_secs_f64(60_000.0 / (a_minute * to_f64(here.max(1))));
         let begun = Instant::now();
         let mut said = Said::default();
         let mut living: VecDeque<(Instant, Hold)> = VecDeque::new();
@@ -55,7 +58,7 @@ pub fn until(
                 went += 1;
             }
             if begun.elapsed() >= due {
-                let presence = cells::passing(cells + came, cells)?;
+                let presence = cells::passing(cells + first + came * step, cells)?;
                 let mut hold = Hold::opened(&sockets[came % sockets.len()])?;
                 said.presence(&mut hold, &presence)?;
                 living.push_back((Instant::now(), hold));

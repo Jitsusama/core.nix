@@ -29,7 +29,6 @@ import {
 	PERSON_TALKED,
 	talkedAt,
 } from "../../../lib/internal/priority/typed.ts";
-import { createAskings } from "../../../lib/internal/session/askings.ts";
 import { LINE_ASK } from "../../../lib/internal/session/line-ask.ts";
 import {
 	createOwnWants,
@@ -105,7 +104,6 @@ function session(idle = true, paused = false, log = () => {}) {
 			settle: () => undefined,
 		},
 		paths: {},
-		askings: createAskings(),
 		wanting: new Map(),
 		pausing: { talked: (...said: unknown[]) => talked.push(said), paused },
 		ctx: {

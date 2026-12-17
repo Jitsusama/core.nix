@@ -33,12 +33,25 @@ area, each a module of its `tests` that shares its helpers:
   sprout's command by; that a command a letter off a guard, or
   behind none, is no sprout's, as is one whose words after a guard
   differ; that a shell says each guard's words as they are written;
-  and that a sprout's command stands behind the guard that says
-  either cause and is known behind an older build's as well.
+  that a sprout's command stands behind the guard that says
+  either cause and is known behind an older build's as well; and
+  that the word saying a sprout chose its session's realm is a
+  sprout's own only last before pi, once, with its one value.
 - `tolerated.rs`: a sprout that says what it tolerates. The start
   it hands on tolerates each key it said and needs no more than the
   machine it named, its keys go on the wire, and one that says none
   holds no such key there.
+- `made_as.rs`: a sprout that names the id its session's quest is
+  made under. The id goes in its seed, of the first shape, and
+  nowhere else: its session is told first what one naming no id is,
+  its start has no such key, and its command is a sprout's own,
+  counted by its words as ever; one naming none says no such key.
+  One that names a quest that stands too is refused, and so is an
+  id that is none, in the name of its key and shown in part, each
+  in one line under 240 characters. Where the seed is left out, for
+  its words or for what its session was told, what that leaves says
+  the id went with it; and the command a rule moves a sprout with
+  names the id too.
 - `named.rs`: a sprout into a place by a name no manifest says. What
   stays refused as naming no place: a path from the top of a checkout
   that names no zone, one that stands in two checkouts naming zones,
