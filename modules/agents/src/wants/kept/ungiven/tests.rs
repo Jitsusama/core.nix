@@ -12,6 +12,7 @@ use super::super::{AT_MOST, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS};
 use super::*;
 
 mod bound;
+mod sent;
 
 /// SKIFF's ask of `kind`, as wants.rs makes it of a session named
 /// and saying a line.
