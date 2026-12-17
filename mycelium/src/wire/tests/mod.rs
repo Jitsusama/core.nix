@@ -28,6 +28,7 @@ mod sessions_on;
 mod spawned;
 mod sprout_says;
 mod sprouts;
+mod stands;
 mod started;
 mod starts;
 mod steer;
