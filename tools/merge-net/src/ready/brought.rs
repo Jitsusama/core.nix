@@ -74,8 +74,9 @@
 //! its branch's own options say how it goes forward; one that names
 //! another strategy first for a merge of two heads; and one whose
 //! branch sets merge options other than how a merge is told and
-//! whether it may fast-forward (`heeded`). A hook the tree runs after
-//! a merge runs as after one by hand.
+//! whether it may fast-forward (`heeded`); and one whose own git
+//! makes another merge of the two, as by a file's mark (`way.rs`).
+//! A hook the tree runs after a merge runs as after one by hand.
 //!
 //! Git refuses the move whole or makes it whole: no merge is ever
 //! left under way, so none is taken back. A tree whose commit git
@@ -275,7 +276,7 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     }
     // After the way is read: a tree left here is told to take main in
     // by hand, which loses what stands in the way.
-    if let Some(why) = set_otherwise(&git, branch) {
+    if let Some(why) = set_otherwise(&git, branch).or(merge.otherwise) {
         return Brought::Left(Some(why));
     }
     if let Some(clash) = merge.clash {

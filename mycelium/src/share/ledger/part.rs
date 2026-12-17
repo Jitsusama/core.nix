@@ -31,7 +31,6 @@ impl<T> Clone for Part<T> {
 impl<T> Part<T> {
     /// Whether this part and `other` are one in memory, held by two
     /// ledgers, and not two that hold the same.
-    #[cfg(test)]
     pub(crate) fn same(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -187,9 +186,14 @@ impl<V> Columns<V> {
         self.0.len()
     }
 
+    /// Whether this map and `other` are one in memory, held by two
+    /// ledgers, and not two that hold the same.
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        self.0.same(&other.0)
+    }
+
     /// Whether `machine`'s column here and in `other` are one in
     /// memory.
-    #[cfg(test)]
     pub(crate) fn same_column(&self, other: &Self, machine: &str) -> bool {
         let (ours, theirs) = (self.0.get(machine), other.0.get(machine));
         ours.zip(theirs)

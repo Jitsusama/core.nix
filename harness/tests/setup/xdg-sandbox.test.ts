@@ -5,7 +5,7 @@
  * the damage shows up later in the developer's own tooling.
  */
 
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { secretStore } from "../../lib/core/internal/keyring/secrets.ts";
 import {
@@ -19,20 +19,23 @@ import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspac
 import { CHOSEN_FOR_THE_RUN } from "./held-session.ts";
 
 describe("the test suite's XDG sandbox", () => {
-	it("resolves every directory outside the developer's home", () => {
+	it("resolves every directory under the run's temporary folder, none of them the developer's own", () => {
 		// Loading a quest records a session, so an unsandboxed run put
 		// records in the real registry under pids belonging to vitest
 		// workers. A later reader found those processes gone and offered
-		// the sessions back as tabs to restore.
+		// the sessions back as tabs to restore. The run's folder is asked
+		// for, not a place outside home: it lies within home where a
+		// session's temp folder does, as on a room, and is the developer's
+		// own nowhere.
 		for (const path of [
 			stateDir("quest-workflow"),
 			dataDir("quest-workflow"),
 			cacheDir("quest-workflow"),
 		]) {
 			expect(
-				path.startsWith(homedir()),
-				`${path} lies outside the home directory, ${homedir()}`,
-			).toBe(false);
+				path.startsWith(tmpdir()),
+				`${path} lies under the temporary directory, ${tmpdir()}`,
+			).toBe(true);
 		}
 	});
 

@@ -38,7 +38,7 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) {
+        if ended && self.has_ended_at_other(&id) {
             if self.ends_for_another(ledgers, &id) {
                 look.passed_over.insert(id);
                 return Ok(());

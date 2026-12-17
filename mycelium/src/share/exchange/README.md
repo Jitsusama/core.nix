@@ -45,6 +45,11 @@ in its own `tests`, under `tests/`, and:
 - `emptied.rs`: a worker's copy of a record's file that holds
   nothing, where this end's holds something: never taken, and let
   be, nothing laid beside it here and nothing over the worker's.
+- `ended_given.rs`: a quest that ends here while a worker is given
+  it: its share stops on that worker's link once the worker's own
+  word says it ended there too or names it no more, a stop leaves
+  each other worker the quest for its end alone, and that worker's
+  link takes it back or shares the quest again, as ended.
 - `ended_here.rs`: whether a quest has ended on this machine, as its
   README and its ledger say.
 - `ended_owed.rs`: a quest ended here and shared here no longer that

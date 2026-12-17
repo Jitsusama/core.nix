@@ -2341,6 +2341,32 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
     ]
 
 
+def scrolled_with_her_sat_on_it(shell: Shell, hers: Json, other: Json, since: int) -> None:
+    """Send the keys to the other window so niri scrolls hers along with her sat on it.
+
+    A change of window that scrolls the strip, as most are on a screen two columns wide with
+    a third open: her column is made too wide for the other to show beside it, the keys go to
+    that one, and niri scrolls her window along under her. The pile and the puppy ride it
+    with her, a piece with her window (Joel, 2026-12-16 06:19Z: "staying fixed on the window
+    it is perched on, same with the dog & mail &etc"), and are laid beside her again once she
+    has walked over.
+    """
+    sat = seat(shell, hers, since)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account("niri msg action set-column-width 80%")
+    settled(shell, hers, sat["x"], since)
+    since = shell.mark()
+    laid_beside(shell, hers, since, letters=2)
+    wake(shell)
+    was_at = layout_now(shell, hers)["tile_pos_in_workspace_view"][0]
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-window --id {other['id']}")
+    now_at = layout_now(shell, hers)["tile_pos_in_workspace_view"][0]
+    assert now_at != was_at, f"niri left her window at {was_at}, no scroll: the case's own"
+    laid_beside(shell, other, since, letters=2)
+
+
 def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     """With a letter lying, the puppy lays it beside her again wherever her own screen takes her.
 
@@ -2353,8 +2379,9 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     packed and the puppy on its way after her, and both lie at every seat from there on. A
     TypeError on her seat gone null mid-run reached Joel's laptop on 2026-12-16 (its shell's
     journal, 23:52Z), which no stand-in for her screen made; the shell fixture fails this
-    part on any such line. And from the first letter lying to the end, the puppy is never
-    gone from the glass but by a way it's drawn leaving by (gone_with_no_going).
+    part on any such line. And from the first letter lying to the end, a change of window
+    that scrolls the strip among them, the puppy is never gone from the glass but by a way
+    it's drawn leaving by (gone_with_no_going).
     """
     since = shell.mark()
     first = shell.opened("a top the puppy follows her to")
@@ -2404,5 +2431,6 @@ def test_the_puppy_keeps_beside_her_with_a_letter_lying(shell: Shell) -> None:
     shell.as_account("niri msg action focus-workspace-up")
     heard(shell, moving, since)
     laid_beside(shell, lower, since, letters=2)
+    scrolled_with_her_sat_on_it(shell, lower, second, since)
     gone = gone_with_no_going(shell, lain)
     assert not gone, "the puppy was gone from beside her, never drawn going:\n" + "\n".join(gone)

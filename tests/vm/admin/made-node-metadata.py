@@ -1,17 +1,24 @@
-"""Answer as a made machine's metadata server, for the VM test that boots one.
+"""Answer as a made machine's metadata server, for the VM tests that boot one.
 
-made-node.nix, beside this, runs it on the address Compute Engine's server answers at. It
+made-node.nix, beside this, runs it on the address Compute Engine's server answers at, and
+so does carries-beside/, for each of its two machines. It
 says the attributes a provider writes for a machine it makes, each as the server says one: to
 a GET that carries Google's header, the instance's name, each attribute, and the attributes'
 names a line each. What the machine says back, a PUT of a guest attribute, is kept as a file
 of its path under the folder given, for the tests to read. Anything else is refused as the
 server refuses it.
 
-    python made-node-metadata.py ADDRESS FOLDER REALM NAME
+A test whose machines differ from the one made-node.nix boots names a file of JSON after
+the name: its `attributes` are said over the ones every machine is given here, and its
+`instance` holds what else the server says below the instance's path, such as the address
+of its first network interface.
+
+    python made-node-metadata.py ADDRESS FOLDER REALM NAME [MORE]
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -24,8 +31,8 @@ LINK = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILinkLinkLinkLinkLinkLinkLinkLinkLin
 RUN = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIRunRunRunRunRunRunRunRunRunRunRunRunRun home-runs"
 
 
-def answers(realm: str, name: str) -> dict[str, str]:
-    """Give what the server says at each path below the instance's."""
+def answers(realm: str, name: str, more: dict[str, dict[str, str]]) -> dict[str, str]:
+    """Give what the server says at each path below the instance's, more said over it."""
     attributes = {
         "mycelium-realm": realm,
         "mycelium-from": "home",
@@ -33,11 +40,11 @@ def answers(realm: str, name: str) -> dict[str, str]:
         "mycelium-carries": "none",
         "mycelium-link-key": LINK,
         "mycelium-run-key": RUN,
-    }
+    } | more.get("attributes", {})
     said = {f"attributes/{key}": value for key, value in attributes.items()}
     said["attributes/"] = "".join(f"{key}\n" for key in attributes)
     said["name"] = name
-    return said
+    return said | more.get("instance", {})
 
 
 def handler(folder: Path, said: dict[str, str]) -> type[BaseHTTPRequestHandler]:
@@ -85,8 +92,10 @@ def handler(folder: Path, said: dict[str, str]) -> type[BaseHTTPRequestHandler]:
 
 def main() -> None:
     """Serve at the address given, on the metadata server's port, until stopped."""
-    address, folder, realm, name = sys.argv[1:]
-    server = ThreadingHTTPServer((address, 80), handler(Path(folder), answers(realm, name)))
+    address, folder, realm, name, *given = sys.argv[1:]
+    more: dict[str, dict[str, str]] = json.loads(Path(given[0]).read_text()) if given else {}
+    said = answers(realm, name, more)
+    server = ThreadingHTTPServer((address, 80), handler(Path(folder), said))
     server.serve_forever()
 
 

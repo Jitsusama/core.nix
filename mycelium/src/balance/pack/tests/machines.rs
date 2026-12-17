@@ -25,7 +25,7 @@ fn share(taken: u32, cores: u32) -> f64 {
 /// a case that gives it runs of so many cores means so many taken,
 /// and one of 48 or more has no room either, as a machine so busy
 /// has none. [`using`] gives it runs that use less than they said.
-pub(super) fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -> Machine {
+pub(crate) fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -> Machine {
     let mut machine = facts::measure(name, &Sources::nowhere());
     machine.state = Readiness::Ready;
     machine.measured_at = NOW.to_owned();
