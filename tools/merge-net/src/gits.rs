@@ -68,10 +68,11 @@ use crate::state::short;
 /// what a path asked of it says of its own kind, too: an asker whose
 /// shell has git read every path as written would have it find no
 /// file by a pattern, and refuse one named as written.
+/// `GIT_CONFIG` goes too, by which `git config` reads one file for the tree's config.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
-    git.env_remove("GIT_DIFF_OPTS");
+    git.env_remove("GIT_DIFF_OPTS").env_remove("GIT_CONFIG");
     git.env("GIT_LITERAL_PATHSPECS", "0");
     git
 }
@@ -764,7 +765,6 @@ mod tests {
         let gated = gone(&["rm", "-q", "d/one"]);
         let main = gone(&["mv", "d/one", "d/uno"]);
         let unfollowed = asked(&gated, (&main, &made(&gated, &main)));
-        git_in(&repo, &["config", "--unset", "merge.renames"]);
         // F10: the machine's list is read from a path built into
         // git, so no row can show it unheeded: the word is held.
         let unlisted = plain(&repo)

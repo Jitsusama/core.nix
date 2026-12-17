@@ -2,7 +2,7 @@
  * A pull request's branch, so a stop on one change can tell its pushes
  * from the rest of its repository's.
  *
- * A branch told by name (GitHub's or Delta's own answer) is kept for
+ * A branch told by name (GitHub's or a change host's answer) is kept for
  * the session: a branch a change comes from doesn't move while it is
  * open. A lookup that found nothing (GitHub slow, a rate limit, the
  * door down) is asked again once fifteen seconds have passed, since the
@@ -73,9 +73,9 @@ export type Look = (
 ) => Promise<string | undefined>;
 
 /**
- * A pull request's branch, asked of GitHub and Delta at once and taken
+ * A pull request's branch, asked of GitHub and a change host at once and taken
  * from GitHub where it answers, so a write waits for the slower only
- * when GitHub tells nothing. A blank answer, or one Delta gives as a
+ * when GitHub tells nothing. A blank answer, or one the host gives as a
  * whole ref, is read as the short name a push is judged by, or none.
  */
 export function askedHead(look: Look): HeadOf {
@@ -119,7 +119,7 @@ async function deltaHead(
 		const ref = view?.head?.ref ?? view?.headRefName;
 		return typeof ref === "string" ? shortName(ref) : undefined;
 	} catch {
-		// Not JSON: Delta didn't say, and the stop holds the write.
+		// Not JSON: the host didn't say, and the stop holds the write.
 		return undefined;
 	}
 }

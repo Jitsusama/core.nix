@@ -101,10 +101,6 @@ import {
 	stampedPass,
 } from "../extensions/spend-workflow/keeper.ts";
 import {
-	type ShedSettled,
-	shedHere,
-} from "../extensions/spend-workflow/shed.ts";
-import {
 	openLedgerReader,
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
@@ -527,36 +523,6 @@ async function main(): Promise<void> {
 	console.log(
 		`Wrote the ${span === "week" ? "weekly" : "daily"} measure to ${out}.`,
 	);
-	if (span === "day") console.log(await shedAfter(() => shedHere()));
-}
-
-/**
- * Shed the ledger of its old rows once the day's report is written,
- * here because this unit is the one place it runs by itself: in the
- * background, its memory bound, in no session. After the report, so a
- * shedding that fails costs the day no measure, and its failure is
- * said, not thrown.
- */
-export async function shedAfter(
-	shed: () => Promise<ShedSettled>,
-): Promise<string> {
-	try {
-		const settled = await shed();
-		if (settled.kind === "none") return "Shed nothing from the ledger.";
-		if (settled.kind === "held") {
-			return "Left the ledger's shedding to a pass that holds it.";
-		}
-		if (settled.kind === "refused") return settled.why;
-		const rows = settled.record.tables.reduce((sum, t) => sum + t.shed, 0);
-		const paused = settled.record.paused;
-		return `Shed ${rows} rows from the ledger${
-			paused === undefined ? "." : `, and paused: ${paused}`
-		}`;
-	} catch (error) {
-		return `The ledger's shedding failed: ${
-			error instanceof Error ? error.message : String(error)
-		}`;
-	}
 }
 
 if (import.meta.main) {

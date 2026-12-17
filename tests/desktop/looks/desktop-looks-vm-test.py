@@ -1442,7 +1442,7 @@ BUDGETED = {
                     ],
                 ),
                 marked(
-                    spend_line("budget:delta", "Delta team token", "$310 this month"),
+                    spend_line("budget:ridge", "Ridge team token", "$310 this month"),
                     "agent",
                 ),
             ],
@@ -1552,8 +1552,8 @@ BUDGETS = {
             },
         },
         {
-            "name": "delta",
-            "label": "Delta team token",
+            "name": "ridge",
+            "label": "Ridge team token",
             "words": "a team's token",
             "providers": [],
             "standing": "$310 this month",
@@ -1743,7 +1743,7 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
                 "All AI Spend",
                 "Claude Pro",
                 "Your AI proxy token",
-                "Delta team token",
+                "Ridge team token",
             ], rows
             desktop.down_to("Your AI proxy token")
             facts = drawer_shot(
@@ -1781,7 +1781,7 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
 # Whose spending each budget is, as spend-watch's budgets.json says it by a session's whole id:
 # the builder and the owner draw on the proxy's, and the other one under the orchestrator on the
 # team's token, a budget with no window, whose own acts all lie on its row.
-DRAWS = {"01a1face-qd": "proxy", "01a1face-qc": "proxy", "01a1face-qb": "delta"}
+DRAWS = {"01a1face-qd": "proxy", "01a1face-qc": "proxy", "01a1face-qb": "ridge"}
 
 
 def lists(row: str, shown: Json) -> bool:
@@ -1817,7 +1817,7 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
     try:
         for budget, says, cell in (
             ("Your AI proxy token", "moving", titles["TESTQD"]),
-            ("Delta team token", "quiet", titles["TESTQB"]),
+            ("Ridge team token", "quiet", titles["TESTQB"]),
         ):
             desktop.as_account("qs ipc call launcher collection spend")
             desktop.launcher_ready()

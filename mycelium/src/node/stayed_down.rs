@@ -9,10 +9,17 @@
 //! machine with no network fails every way at once, and none of them
 //! hurts, so a way's time down is counted only while another link
 //! this node dialled stands: a dial that fails with none standing
-//! starts the count again. The first dial to fail with [`SAID_AFTER`]
-//! or more counted says that too, once for each stretch between two
-//! links of its own, in words a reader of the log finds by their
-//! fixed parts ([`FIXED`]). It changes no dial and no wait.
+//! starts the count again. Nor is a way down while it is left
+//! undialled on purpose: while another way of this node's carries
+//! its machine, while it rests on a link that machine dialled, and
+//! while it waits on what its way in said, that it turns this machine
+//! away or that its machine is stopped, gone or past what pays for
+//! it. The count starts again at the dial after any of those
+//! ([`Down::dialled`]). The first dial to fail with [`SAID_AFTER`] or
+//! more counted says that too, once for each stretch between two
+//! links of its own or two such waits, in words a reader of the log
+//! finds by their fixed parts ([`FIXED`]). It changes no dial and no
+//! wait.
 
 use std::io;
 use std::time::Duration;
@@ -40,13 +47,18 @@ const FIXED: [&str; 3] = [
 /// another link of this node's stood.
 pub(super) struct Down {
     /// When its last link stood, when it was first dialled where
-    /// none has, or when a dial of it last failed with no other link
-    /// of this node's standing, whichever is latest.
+    /// none has, when it was first dialled after it was left
+    /// undialled on purpose, or when a dial of it last failed with no
+    /// other link of this node's standing, whichever is latest.
     since: Instant,
     /// Whether a link stood over it since this node started.
     stood: bool,
     /// Whether this stretch was said.
     said: bool,
+    /// Whether its last dial brought up no link that stood and
+    /// wasn't said as failed ([`Self::failed`]): a way dialled again
+    /// so waited on what its way in said of that dial.
+    unsaid: bool,
 }
 
 impl Down {
@@ -56,20 +68,33 @@ impl Down {
             since: Instant::now(),
             stood: false,
             said: false,
+            unsaid: false,
+        }
+    }
+
+    /// Notes that the way is dialled now, having `rested` before it
+    /// or not: it gave way to another way that carries its machine,
+    /// or rested on a link that machine dialled. Where it did, or
+    /// where its last dial ended in a wait on what its way in said,
+    /// it was left undialled on purpose, so its count starts again
+    /// from now and what it stays down from here is said afresh.
+    pub(super) fn dialled(&mut self, rested: bool) {
+        if rested || std::mem::take(&mut self.unsaid) {
+            self.since = Instant::now();
+            self.said = false;
         }
     }
 
     /// Notes how the dial just made `ended`: where it was `dialled`
     /// and its link stood, however it ended since
     /// ([`link::never_stood`]), the way was up until now, so no
-    /// stretch runs and the next is said afresh.
+    /// stretch runs and the next is said afresh. Any other dial is
+    /// one not yet said as failed.
     pub(super) fn noted(&mut self, dialled: bool, ended: &io::Result<link::Ending>) {
-        if dialled && !ended.as_ref().is_err_and(link::never_stood) {
-            *self = Self {
-                since: Instant::now(),
-                stood: true,
-                said: false,
-            };
+        let stood = dialled && !ended.as_ref().is_err_and(link::never_stood);
+        self.unsaid = !stood;
+        if stood {
+            (self.since, self.stood, self.said) = (Instant::now(), true, false);
         }
     }
 
@@ -79,6 +104,7 @@ impl Down {
     /// stands where its process holds a machine's claim in `store`,
     /// as each link it dialled does while it runs.
     pub(super) fn failed(&mut self, described: &str, error: &io::Error, store: &impl Store) {
+        self.unsaid = false;
         said!(
             "the link over {described} failed: {}",
             link::failure_said(error)

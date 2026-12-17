@@ -53,6 +53,8 @@
 
 import { basename, join } from "node:path";
 import { questAddress, sessionAddress } from "../../mesh/address.ts";
+import { choiceBidFrom } from "../../mesh/biddings.ts";
+import type { LookChoice } from "../../mesh/looks/choice.ts";
 import { copyFrom } from "../../mesh/looks/copy.ts";
 import {
 	ACT_WORDS,
@@ -60,7 +62,6 @@ import {
 	HAPPENED_CHARACTERS,
 	isLookKind,
 	type Look,
-	type LookChoice,
 	type LookWants,
 	looksIn,
 	MATTERS_CHARACTERS,
@@ -200,7 +201,8 @@ const isChoice = (part: unknown): boolean =>
 	isWords(part.label) &&
 	part.value === part.label &&
 	wordsIn(part.label) <= CHOICE_WORDS &&
-	isFollows(part.follows);
+	isFollows(part.follows) &&
+	(part.bid === undefined || choiceBidFrom(part.bid) !== undefined);
 
 /** Whether `part` is at most as many choices as a look offers. */
 const isChoices = (part: unknown): boolean =>
@@ -254,8 +256,13 @@ function wellMade(entry: { readonly [part: string]: unknown }): boolean {
 
 /** `choice` with the parts a choice has, and no other. */
 function ownChoice(choice: LookChoice): LookChoice {
-	const { value, label, follows } = choice;
-	return { value, label, ...(follows === undefined ? {} : { follows }) };
+	const { value, label, follows, bid } = choice;
+	return {
+		value,
+		label,
+		...(follows === undefined ? {} : { follows }),
+		...(bid === undefined ? {} : { bid }),
+	};
 }
 
 /** `wants` with the parts it has, and no other. */

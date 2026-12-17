@@ -550,11 +550,12 @@ fn lists_of_modules_given_a_line_each_stand_apart() {
     let head = "[\n  ./0\n  ./a\n  ./b\n  ./c\n]\n";
     let (at_head, at_main) = (|_: &str| head.to_owned(), |_: &str| theirs.to_owned());
     let (at_base, checked) = (|_: &str| base.to_owned(), |_: &str| ours.to_owned());
-    // Each list of modules by its own name, so one dropped from `LISTS`
-    // fails here rather than being read as any file is.
+    // Each list of modules and the `lib` outputs by its own name, so one
+    // dropped from `LISTS` fails here rather than being read as any file is.
     let modules = [
         "darwin-modules.nix",
         "home-modules.nix",
+        "lib-outputs.nix",
         "nixos-modules.nix",
     ];
     for (file, list) in LISTS

@@ -4563,7 +4563,7 @@ mod tests {
             ..a_kernel_feeling_its_room(home.path())
         };
         let hosts = Room {
-            lacks: Some(vec!["delta".to_owned()]),
+            lacks: Some(vec!["atoll".to_owned()]),
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {

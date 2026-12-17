@@ -1094,29 +1094,29 @@ fn a_machine_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
     ];
     let shown = whole(vec![hot, lacking("osprey")], flags);
     for sentence in [
-        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-delta`, \
-         since its own record says a session there would lack delta (key lacks-delta); no run is \
+        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-atoll`, \
+         since its own record says a session there would lack atoll (key lacks-atoll); no run is \
          kept off\n",
         "hot while cool: kestrel is over while osprey has room, but osprey takes runs, and of \
-         sessions only those that tolerate `lacks-delta`\n",
+         sessions only those that tolerate `lacks-atoll`\n",
         "place weighs headroom, which would lean new work to osprey, but it takes runs, and \
-         of sessions only those that tolerate `lacks-delta`\n",
+         of sessions only those that tolerate `lacks-atoll`\n",
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
     // Two that take runs are said together.
     let shown = whole(vec![lacking("osprey"), lacking("tern")], vec![]);
     let both = "refuses: osprey and tern take runs, and of sessions only those that tolerate \
-                `lacks-delta`, since";
+                `lacks-atoll`, since";
     assert!(shown.contains(both), "{shown}");
 }
 
 /// A machine with room whose room says a session there would lack
-/// Delta's token, as a line kept of it says it: runs still go there.
+/// Atoll's token, as a line kept of it says it: runs still go there.
 fn lacking(name: &str) -> Load {
-    let why = "its own record says a session there would lack delta (key lacks-delta); no run is \
+    let why = "its own record says a session there would lack atoll (key lacks-atoll); no run is \
                kept off";
-    let mut one = refusing_by(&cool(name, 0.4), "lacks-delta", why);
+    let mut one = refusing_by(&cool(name, 0.4), "lacks-atoll", why);
     one.takes_runs = Runs::Still;
     one
 }
@@ -1127,12 +1127,12 @@ fn lacking(name: &str) -> Load {
 // the room's own row and its other sentences said it does.
 #[test]
 fn a_machine_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_none() {
-    let declares = refusing_by(&cool("wren", 0.4), "lacks-delta", "its keeper's word");
+    let declares = refusing_by(&cool("wren", 0.4), "lacks-atoll", "its keeper's word");
     let shown = whole(vec![lacking("osprey"), declares, lacking("tern")], vec![]);
     for sentence in [
         "refuses: osprey and tern take runs, and of sessions only those that tolerate \
-         `lacks-delta`, since its own record says",
-        "refuses: wren takes only work that tolerates `lacks-delta`, since its keeper's word\n",
+         `lacks-atoll`, since its own record says",
+        "refuses: wren takes only work that tolerates `lacks-atoll`, since its keeper's word\n",
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
