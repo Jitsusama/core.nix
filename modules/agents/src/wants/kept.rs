@@ -1733,11 +1733,7 @@ impl Stood {
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
         let back = self.back_at? + BACK_FOR_MS;
-        // A yes kept for reach waits there only to be let go, which
-        // no handing made before puts off.
-        let again = self
-            .tried_at
-            .filter(|_| self.owed() && !self.yes_for_reach());
+        let again = self.tried_at.filter(|_| self.owed());
         Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }

@@ -28,7 +28,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{BACK_FOR_MS, Kept, Reach, Stood, capitals, let_go, quoted, raised};
+use super::{BACK_FOR_MS, Kept, Out, Reach, Stood, capitals, let_go, quoted, raised};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -107,7 +107,7 @@ impl Stood {
     /// is, and goes saying so.
     pub(super) fn yes_unasked(&mut self, anew: bool, now_ms: i64) -> Option<String> {
         if anew {
-            self.back_at.get_or_insert(now_ms);
+            self.awaits_another(now_ms);
         }
         let how = match self.back_at {
             Some(began) if now_ms - began < BACK_FOR_MS => {
@@ -118,6 +118,21 @@ impl Stood {
             None => NO_MORE,
         };
         Some(self.yes_let_go(how, now_ms) + &self.unborne())
+    }
+
+    /// Starts the wait of that yes at `now_ms`, where none goes:
+    /// another session began under its address. A handing made for
+    /// the session that ended is no more heard of, since what the
+    /// node says of it is none of the new one's, and the yes is due
+    /// the gate that one raises at once.
+    fn awaits_another(&mut self, now_ms: i64) -> bool {
+        if self.back_at.is_some() {
+            return false;
+        }
+        self.back_at = Some(now_ms);
+        self.tried_at = None;
+        self.out = Out::No;
+        true
     }
 
     /// The journal's line as that yes is let go at `now_ms`, its
@@ -172,9 +187,8 @@ impl Kept {
                 let asked = askers.iter().any(|asker| now.contains(asker));
                 !now.is_empty() && !askers.is_empty() && !asked
             });
-            if other && one.back_at.is_none() && one.yes_for_reach() {
-                one.back_at = Some(now_ms);
-                self.unwritten = true;
+            if other && one.yes_for_reach() {
+                self.unwritten |= one.awaits_another(now_ms);
             }
         }
     }
