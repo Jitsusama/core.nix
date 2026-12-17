@@ -51717,7 +51717,7 @@ esac
             json!(""),
             json!(7),
             json!("~/../other/.ssh"),
-            json!("~//home/other/.ssh"),
+            json!("~//var/other/.ssh"),
             json!("/w/project/../../etc"),
         ] {
             assert_eq!(ran(none.clone()), None, "{none}");
@@ -58329,7 +58329,7 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
         let mut wren = saying_two_of_eight("wren");
-        wren.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        wren.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         shared.store.put_machine(&wren).expect("kept");
         let person = Admits::Asker(made::PERSON.to_owned());
         let two = Need::Cores(std::num::NonZeroU32::new(2).expect("more than none"));
@@ -58368,7 +58368,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         assert_eq!(
             weighed(Counts::Always),
-            (false, (0, 0), Some(vec!["delta".to_owned()])),
+            (false, (0, 0), Some(vec!["atoll".to_owned()])),
             "a start is refused there, and kept with what its room said"
         );
     }
@@ -68084,7 +68084,7 @@ esac
         wren.room.as_mut().expect("a room").memory_available = 4 << 30;
         if cuts {
             wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees::cut_by(
-                "/nix/store/cut/bin/worker-world-tree",
+                "/nix/store/cut/bin/worker-heavy-tree",
             ));
         }
         wren
@@ -68389,7 +68389,7 @@ esac
     fn this_nodes_own_hold_keeps_a_start_unbegun_after_its_wait_beside() {
         let after = |refused: &str, waited: &str| format!("{refused}; it waited beside {waited}");
         let ran_out = "the start osprey linked for, and osprey was given 600s to be handed \
-                       delta and wasn't seen to be";
+                       atoll and wasn't seen to be";
         let cases = [
             (
                 after("s-1 is being reopened on skiff already", ran_out),
@@ -68446,7 +68446,7 @@ esac
                 after(
                     "s-1 is being reopened on skiff already",
                     "the start osprey linked for, and osprey was given 600s to be handed \
-                     delta and wasn't seen to be, and it failed",
+                     atoll and wasn't seen to be, and it failed",
                 ),
                 false,
                 "a wait's words with more after them",
@@ -70870,12 +70870,12 @@ esac
         .expect("nothing is kept of a machine past its hour");
     }
 
-    /// A start of osprey that needs none of Delta's token, so of a
+    /// A start of osprey that needs none of Atoll's token, so of a
     /// machine that lacks that and GitHub's sign-in it minds the second
     /// alone.
-    fn start_minding_no_delta() -> Start {
+    fn start_minding_no_atoll() -> Start {
         let mut start = start_of_osprey(true);
-        start.work.tolerates.push("lacks-delta".to_owned());
+        start.work.tolerates.push("lacks-atoll".to_owned());
         start
     }
 
@@ -70971,7 +70971,7 @@ esac
             (skiff.lock().starting_again.get("osprey"))
                 .is_some_and(|stands| stands.same_channel(&going))
         };
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71001,10 +71001,10 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
-        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+        left_unfed(&skiff, &mut dials, &["atoll", "github"]).await;
         osprey_is_stopped_again(&skiff);
-        let both = ["delta", "github"];
-        let start = start_minding_no_delta();
+        let both = ["atoll", "github"];
+        let start = start_minding_no_atoll();
         let (refused, waits) = start_woken_lacking(&skiff, &mut dials, &both, start).await;
         assert!(
             !waits
@@ -71040,7 +71040,7 @@ esac
             skiff_with_osprey_stopped(dir.path(), "exit 0")
         };
         skiff.lock().fed_within = Some(Duration::from_secs(1));
-        node.block_on(left_unfed(&skiff, &mut dials, &["delta"]));
+        node.block_on(left_unfed(&skiff, &mut dials, &["atoll"]));
         // Osprey as it reads once handed everything, read before the
         // reads are held and kept after.
         let mut osprey = (skiff.store.machines().into_iter())
@@ -71068,13 +71068,13 @@ esac
         // Kept anew meanwhile, as a second start's time running out
         // keeps it, with a name more.
         let anew = Unfed {
-            lacks: vec!["delta".to_owned(), "github".to_owned()],
+            lacks: vec!["atoll".to_owned(), "github".to_owned()],
             given: Duration::from_secs(1),
             at: tokio::time::Instant::now(),
         };
         let first = skiff.lock().unfed.insert("osprey".to_owned(), anew);
         assert!(
-            first.is_some_and(|first| first.lacks == ["delta"]),
+            first.is_some_and(|first| first.lacks == ["atoll"]),
             "the first mark stands as what watches it reads the machines"
         );
         drop(held);
@@ -71089,7 +71089,7 @@ esac
             said.iter().any(|line| line.contains(&words))
         };
         assert!(
-            taken("delta and github") && !taken("delta"),
+            taken("atoll and github") && !taken("atoll"),
             "the mark kept anew is judged by its own names, and the one it replaced by \
              none: {said:?}"
         );
@@ -71113,7 +71113,7 @@ esac
         // The machine's second runs on a clock that stands until this
         // test waits, so no stall ends the wait before it is looked at.
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71176,7 +71176,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71201,7 +71201,7 @@ esac
             "the refusal says it left, and nothing of a record nor of a time"
         );
         assert!(
-            told("osprey left the realm 1s into the wait for it to be handed delta")
+            told("osprey left the realm 1s into the wait for it to be handed atoll")
                 && told("where no feed reaches it, so the start it linked for waits no longer")
                 && !told("record couldn't be read")
                 && skiff.lock().unfed.is_empty(),
@@ -71257,7 +71257,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71275,7 +71275,7 @@ esac
             "the refusal says it was stopped, and nothing of a time"
         );
         assert!(
-            told("osprey was stopped 1s into the wait for it to be handed delta")
+            told("osprey was stopped 1s into the wait for it to be handed atoll")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
             "and so does the log, with nothing kept of the machine: {:?}",
@@ -71566,7 +71566,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         tokio::time::pause();
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71581,7 +71581,7 @@ esac
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
         assert!(
-            told("osprey's own record no longer says a session there would lack delta, 1s on")
+            told("osprey's own record no longer says a session there would lack atoll, 1s on")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
             "the log says what the machine no longer says, and nothing is kept of it: {:?}",
@@ -71605,7 +71605,7 @@ esac
         let mut placed =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
-        osprey_links_lacking(&skiff, &["delta"]);
+        osprey_links_lacking(&skiff, &["atoll"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
@@ -71646,7 +71646,7 @@ esac
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
         osprey_reads(&skiff, |osprey| {
-            links_lacking(osprey, &["delta"]);
+            links_lacking(osprey, &["atoll"]);
             osprey.declared.as_mut().expect("declared").sessions_at_most = Some(0);
         });
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
@@ -71654,7 +71654,7 @@ esac
             .expect("no feed makes room in a full machine, so it is refused with no wait")
             .expect_err("a full machine takes no start");
         assert!(
-            refused.contains("would lack delta") && !refused.contains("was given"),
+            refused.contains("would lack atoll") && !refused.contains("was given"),
             "the refusal says nothing of a time it was never given: {refused}"
         );
         assert!(
@@ -73205,7 +73205,7 @@ esac
         let mut declared = json!({"reach": reach, "outlives": [], "costs_money": false,
                                   "taints": [], "fence": shut_fences()});
         if cuts {
-            declared["trees"] = json!({"cut": "/nix/store/cut/bin/worker-world-tree"});
+            declared["trees"] = json!({"cut": "/nix/store/cut/bin/worker-heavy-tree"});
         }
         json!({"shape": shape, "costs": {"hourly": hourly, "currency": currency},
                "lasts": 600, "facts": {"declared": declared}})

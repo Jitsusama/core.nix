@@ -17,12 +17,12 @@ async fn a_machine_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
     let before = tasks();
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     watched().await;
     assert_eq!(tasks(), before + 1, "one task watches the machine");
     osprey_is_stopped_again(&skiff);
-    let both = ["delta", "github"];
-    let refused = start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
+    let both = ["atoll", "github"];
+    let refused = start_left_unfed(&skiff, &mut dials, &both, start_minding_no_atoll()).await;
     assert!(
         refused.contains("osprey was given 1s to be handed what it lacks"),
         "a start that minds what the machine lacks beside waited its own time: {refused}"
@@ -35,9 +35,9 @@ async fn a_machine_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
         "what it lacked then is kept in place of what was, and no second task watches it"
     );
     // Handed GitHub's sign-in: a name of those kept anew is gone.
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     until_told(
-        "osprey's own record says a session there would lack delta, where it lacked delta \
+        "osprey's own record says a session there would lack atoll, where it lacked atoll \
          and github as the time it was given",
     )
     .await;
@@ -56,7 +56,7 @@ async fn a_machine_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
     let before = tasks();
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     // Kept anew a minute short of the first's hour, so a runner
     // that stalls for less while the clock runs fails nothing.
     let short = Duration::from_secs(60);
@@ -64,8 +64,8 @@ async fn a_machine_kept_as_unfed_anew_is_kept_so_past_the_hour_of_the_first() {
     tokio::time::advance(UNFED_STANDS.saturating_sub(short)).await;
     tokio::time::resume();
     osprey_is_stopped_again(&skiff);
-    let both = ["delta", "github"];
-    start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
+    let both = ["atoll", "github"];
+    start_left_unfed(&skiff, &mut dials, &both, start_minding_no_atoll()).await;
     tokio::time::pause();
     tokio::time::advance(short * 2).await;
     tokio::time::resume();
@@ -88,7 +88,7 @@ async fn what_watches_a_machine_left_unfed_ends_once_the_node_stopped() {
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
     let before = tasks();
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     watched().await;
     assert_eq!(tasks(), before + 1, "one task watches the machine");
     skiff
@@ -112,9 +112,9 @@ async fn a_machine_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll", "github"]).await;
     osprey_is_stopped_again(&skiff);
-    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "tool-gateway"]).await;
+    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["atoll", "tool-gateway"]).await;
     assert!(
         refused.is_none() && waits,
         "handed GitHub's sign-in since, its feed works, whatever it lacks beside: \
@@ -133,22 +133,22 @@ async fn a_machine_left_unfed_that_links_lacking_more_is_judged_at_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
     skiff.lock().fed_within = Some(Duration::from_secs(1));
-    left_unfed(&skiff, &mut dials, &["delta"]).await;
+    left_unfed(&skiff, &mut dials, &["atoll"]).await;
     osprey_is_stopped_again(&skiff);
-    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
+    let (refused, waits) = woken_lacking(&skiff, &mut dials, &["atoll", "github"]).await;
     assert!(
         !waits
             && refused.as_deref().is_some_and(|refused| refused.contains(
                 "osprey was given 1s before to be handed what it lacks, and lacks \
-                 delta still"
+                 atoll still"
             )),
-        "it was given its time for Delta's token and lacks it still: {refused:?} {:?}",
+        "it was given its time for Atoll's token and lacks it still: {refused:?} {:?}",
         crate::lines::said()
     );
     assert!(
         told(
-            "osprey linked, its own record saying a session there would lack delta and \
-             github, delta of it still as when it was given 1s to be handed that, so \
+            "osprey linked, its own record saying a session there would lack atoll and \
+             github, atoll of it still as when it was given 1s to be handed that, so \
              the start it linked for waits for nothing"
         ),
         "and the log is told which: {:?}",
@@ -170,7 +170,7 @@ async fn a_start_stopped_as_it_waited_leaves_an_asking_begun_since() {
     let mut placed =
         std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
     until_dialled(&mut placed, &mut dials).await;
-    osprey_links_lacking(&skiff, &["delta"]);
+    osprey_links_lacking(&skiff, &["atoll"]);
     let waited = turn(&mut placed).await;
     assert!(
         waited.is_none(),

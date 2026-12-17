@@ -2583,7 +2583,7 @@ pub(super) mod tests {
     fn a_machine_that_says_a_session_there_would_lack_a_thing_takes_no_eased_session() {
         let roomy = machine("kestrel", 4.6);
         let mut lacking = roomy.clone();
-        lacking.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        lacking.room.as_mut().expect("a room").lacks = Some(vec!["atoll".to_owned()]);
         let fed = [machine("skiff", 86.0), roomy];
         assert_eq!(
             carries(&chose(&fed, &[cell("s1")], &hot_for(&fed, 11))),

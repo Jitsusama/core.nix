@@ -26,7 +26,9 @@ What `../sprout.rs` keeps apart from itself for its length:
   is laid in the seed of a start and said where that seed is left
   out; and the command of a lane a worker's session sprouts naming
   that id, which is the one a sprout naming that cell as its asker
-  starts.
+  starts. And the models a sprout's asker said the person named,
+  laid in a seed beside that id, and said where the seed is left
+  out.
 - `runs.rs`: the command a sprout runs. How it is made, the model it
   may end with, what its first words must read as, and how a
   command is told to be a sprout's own, word for word.
