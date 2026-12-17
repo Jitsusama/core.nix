@@ -255,7 +255,7 @@ to a worker's session as it is said (The Worker Socket). The
 sender of a message that stays is told so by the node, in one
 finding that answers it, once a day for each reason: `MACHINE
 sends your line ID to no other machine: its node finds your
-session on no quest its realm shares, so nothing shows its words
+session on no hypha its realm shares, so nothing shows its words
 may leave: say it to a cell here instead`, the one line whatever
 the judge's reason, 234 characters at a machine's name of 34 and
 an id of 36; or, of a word unknown, `…: it bears a word this
@@ -7585,7 +7585,7 @@ and begins nothing; `mycelium sprout --quest` then asks nothing
 more, since the same ask without the quest starts a session that
 makes a quest of its own where one was named, and ends ``the node
 here is older than --quest, so nothing was started: `mycelium sprout
--- WORDS`, with no --quest, starts a lane that makes a quest of its
+-- WORDS`, with no --quest, starts a lane that makes a hypha of its
 own``, at a worker socket as at the
 node's own; with `-o json` it prints that as `{"Err": WORDS}`, as a
 socket answers a failure. A node from before `typed` too names that
@@ -11544,7 +11544,7 @@ machine that is none of the person's own, as a carry is (Carrying
 a Quest). A session shown to be the realm's work has its run sent
 on; any other, and an agent no session is proved of, is refused
 before anything is said to a link, as `MACHINE sends TO no run of
-this session: its node finds it on no quest its realm shares, so
+this session: its node finds it on no hypha its realm shares, so
 its words stay: run it on MACHINE instead`, one line for every
 reason, 219 characters at machines' names of 34, the reason kept
 as a line of the day's file in the folder `leaves`. The person's
@@ -11672,9 +11672,9 @@ MACHINE to mend`; of a root that binds no tree, `MACHINE's node
 finds no work tree by ROOT: REASON. While that holds, a run another
 machine's agent asks is found in a work tree only where a record
 names it. That is for whoever keeps MACHINE to mend`; of pi's
-records unread, `MACHINE's node reads no session's quest under
+records unread, `MACHINE's node reads no session's hypha under
 SESSIONS: REASON. While that holds, each session holding a work tree
-reads as working no quest, and a run another machine's agent asks in
+reads as working no hypha, and a run another machine's agent asks in
 such a tree is refused. That is for whoever keeps MACHINE to mend`;
 and, for each bound a listing is past half of, `RECORDS, where
 MACHINE's node reads the records of work trees, holds more than half

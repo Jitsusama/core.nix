@@ -128,7 +128,7 @@ fn an_answer_that_keeps_a_word_refuses_one_under_the_librarys_name() {
             format!(r#"{{"Recalled":{{"recalled":{OVER_SEVEN}}}}}"#),
         ),
         (
-            "a quest's record",
+            "a hypha's record",
             refused::<Hypha>,
             format!(r#"{{"record":{OVER_SEVEN}}}"#),
         ),

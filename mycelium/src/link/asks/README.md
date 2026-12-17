@@ -69,7 +69,7 @@ folder for each thing asked.
   and in `carried.rs` in the folder above.
 - `own_word.rs`: a session's own arrival let on the word of the
   worker machine that asks it, where the machine that made this one
-  said nothing of that machine and quest: what holds that word (a
+  said nothing of that machine and hypha: what holds that word (a
   quest this machine holds none of, so many held so, none a person
   took back), what the log says where it lets nothing, and the mark
   such an arrival is let on. `starting.rs` judges the arrival up to

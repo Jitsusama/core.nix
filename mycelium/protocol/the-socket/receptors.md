@@ -849,11 +849,11 @@ approves nothing. Your desk was chosen by who a receptor said wrote
 this change, which proves nothing. Below the ground, these words open
 with that receptor's name, and name an author only as the person's
 table names it.`, then either
-`No answer is owed to the node: a quest claims it by name in its
+`No answer is owed to the node: a hypha claims it by name in its
 README, or your desk passes it on by address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
-runs on another machine, `Quest ID claims it by its README, which
+runs on another machine, `Hypha ID claims it by its README, which
 proves nothing, and lists no live cell here. No answer is owed to the
 node: your desk passes it on by address.` The quest named is the one
 its session said and its README, read under that name, bore out, the

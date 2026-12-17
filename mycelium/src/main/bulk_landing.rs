@@ -30,7 +30,7 @@ pub(super) fn run(
     };
     let keeps = super::kept_by_node(socket, super::REALM_AWAITED, account)?
         .ok_or_else(|| lands_none("is from before it said where it keeps its folders"))?;
-    let shares = keeps.shares.ok_or_else(|| lands_none("shares no quests"))?;
+    let shares = keeps.shares.ok_or_else(|| lands_none("shares no hyphae"))?;
     let state = here.state.unwrap_or(keeps.state);
     let ground = Machine {
         here: place::machine(here.machine.as_deref(), &state)?,
