@@ -1554,7 +1554,13 @@ def a_blind_set_keeps_to_the_group_it_was_drawn_from(program: str, here: Path) -
     assert drawn_from["drawn_from"] == {"group": "kin", "rung": "", "arms": []}, drawn_from
     other = exported("makers", "--group", "makers")
     assert (other.returncode, "was drawn from something else" in other.stderr) == (1, True), other
-    assert exported("same").returncode == 0
+    # Laid again with nothing named, it says what it was drawn from.
+    same = exported("same")
+    assert (same.returncode, "drawn from group kin" in same.stderr) == (0, True), same
+    # The arms a set is drawn from are the same arms in whatever order they are typed.
+    kept.unlink()
+    assert exported("two", "--arms", "birch-high,alder-high").returncode == 0
+    assert exported("turned", "--arms", "alder-high,birch-high").returncode == 0
     for name, said in (("--group", "elm"), ("--arms", "elm-high")):
         assert exported("none", name, said).returncode == NOT_FOUND, name
 
@@ -1864,13 +1870,22 @@ def records_laid_by_another_program_are_adopted(program: str, here: Path) -> Non
         assert "adopted" in held_in(key), "an adopted record doesn't say it was"
         again = answered(program, "adopt", str(folder))
         assert (again["adopted"], again["cut"]) == (0, 0), again
-    marks = table(
-        answered(program, "report", str(folder), "--rung", "opening"), "read-cold", "marks"
-    )
-    assert marks["rests_on"] == "4 readings of 1 items", marks
-    alder = rows(marks, "arm")["alder-high"]
-    # What no reading was asked for is left unsaid, not counted as none.
-    assert (alder["lost_the_thread"], alder["unexplained"]) == (None, None), alder
+        opening = answered(program, "report", str(folder), "--rung", "opening")
+        marks = table(opening, "read-cold", "marks")
+        assert marks["rests_on"] == "4 readings of 1 items", marks
+        alder = rows(marks, "arm")["alder-high"]
+        # What no reading was asked for is left unsaid, not counted as none.
+        assert (alder["lost_the_thread"], alder["unexplained"]) == (None, None), alder
+        # A reading laid whose piece never was is nothing adopt can take, so no run is
+        # refused for it: the run makes the piece, and the reading again from that.
+        lone = min((folder / "records" / "readings").rglob("second/alder-edits.1.*.json"))
+        lone.write_text(json.dumps({k: v for k, v in held_in(lone).items() if k != "read"}))
+        (folder / "records" / "pieces" / "second" / "alder-edits" / "1.json").unlink()
+        assert answered(program, "adopt", str(folder))["waiting"] == 1, "none was left waiting"
+        made = trial(program, "run", str(folder))
+        assert made.returncode == 0, made
+        assert "rest on records that aren't there" in made.stderr, made.stderr
+        assert "read" in held_in(lone), "the reading wasn't made again"
 
 
 def unlaid(folder: str, names: list[str]) -> set[str]:
@@ -1893,7 +1908,9 @@ def kept_trials(here: Path) -> tuple[Path, Path, Callable[..., Ran]]:
     shutil.copytree(source, kept, symlinks=True, ignore=unlaid)
     for path in (kept, *kept.rglob("*")):
         if not path.is_symlink():
-            path.chmod(0o755)
+            # A build's copy can't be written to; whether a file may be run is kept as it
+            # was committed, which `trial check` then reads.
+            path.chmod(path.stat().st_mode | (0o700 if path.is_dir() else 0o200))
     data = here / "data"
     env = {**os.environ, "TRIAL_KEPT_DATA": str(data), "PYTHONDONTWRITEBYTECODE": "1"}
 
@@ -1969,6 +1986,109 @@ def a_kept_trial_laid_from_what_a_machine_holds_is_sound(program: str, here: Pat
     assert sound.returncode == 0, sound
 
 
+def _told(scope: dict[str, object], cwd: Path, _env: dict[str, str]) -> object:
+    """Stand in for a change's tests: each passes by what the tree holds, or none runs."""
+    if scope.get("down"):
+        return {}, False, "no toolchain"
+    code = cwd / "src" / "code.txt"
+    if not code.is_file():
+        return {"t::standing": "failed", "t::new": "failed"}, False, "it doesn't compile"
+    stood = (cwd / "tests" / "standing.txt").read_text() == "standing\n"
+    new = (cwd / "tests" / "new.txt").is_file() and code.read_text() == "v2\n"
+    tests = {"t::standing": stood, "t::new": new}
+    return {name: "passed" if ok else "failed" for name, ok in tests.items()}, True, ""
+
+
+def why_stopped(act: Callable[[], object]) -> str:
+    """Give the line a call ended the program with, or nothing where it went on."""
+    try:
+        act()
+    except SystemExit as stopped:
+        return str(stopped)
+    return ""
+
+
+def a_change_of_two_commits(here: Path, data: Path, plain: dict[str, str]) -> dict[str, object]:
+    """Lay a change as the code trial holds one: its parent and its merge, in both places."""
+    repo = here / "repo"
+    who = {"GIT_AUTHOR_NAME": "a", "GIT_AUTHOR_EMAIL": "a@b.c"}
+    who |= {"GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@b.c"}
+
+    def git(*words: str) -> str:
+        done = subprocess.run(
+            ["git", *words], cwd=repo, env=plain | who, capture_output=True, text=True, check=True
+        )
+        return done.stdout.strip()
+
+    held = {"src/code.txt": "v1", "tests/standing.txt": "standing", "tests/old.txt": ""}
+    for name, said in held.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(f"{said}\n")
+    git("init", "-q")
+    git("add", "-A")
+    git("commit", "-qm", "parent")
+    parent = git("rev-parse", "HEAD")
+    (repo / "src" / "code.txt").write_text("v2\n")
+    (repo / "tests" / "new.txt").write_text("new\n")
+    (repo / "tests" / "old.txt").unlink()
+    git("add", "-A")
+    git("commit", "-qm", "merge")
+    for place in ("starts", "ends"):
+        shutil.copytree(repo / ".git", data / place / "x.git")
+    of: dict[str, object] = {"id": "x", "parent": parent, "merge": git("rev-parse", "HEAD")}
+    return of | {"hidden": ["tests"], "tests_given": False, "area": "none"}
+
+
+def a_kept_change_is_scored_by_the_merges_tests_whole(_program: str, here: Path) -> None:
+    kept, data, _ = kept_trials(here)
+    spec = importlib.util.spec_from_file_location(
+        "code_change", kept / "code" / "scripts" / "code_change.py"
+    )
+    assert spec is not None, kept
+    assert spec.loader is not None, kept
+    change = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(change)
+    vars(change)["data"] = lambda: data / "code"
+    change.RUNNERS["told"] = _told
+    os.environ["TRIAL_CODE_TMP"] = str(here / "t")
+    scope: dict[str, object] = {"kind": "told", "cwd": "."}
+    of = a_change_of_two_commits(here, data / "code", change.plain()) | {"scope": [scope]}
+    expect = {"fail_to_pass": ["t::new"], "pass_to_pass": ["t::standing"]}
+
+    def left(name: str) -> Path:
+        tree = here / name
+        tree.mkdir()
+        change.prepare(of, tree)
+        (tree / "src" / "code.txt").write_text("v2\n")
+        return tree
+
+    # A session that rewrote a test that stood before it, and left a folder where the
+    # merge's own test goes, is judged by the merge's tests as the merge holds them.
+    tree = left("rewrote")
+    (tree / "tests" / "standing.txt").write_text("made to pass\n")
+    (tree / "tests" / "new.txt").mkdir()
+    scored = change.score(of, tree, expect)
+    assert set(scored["tests"].values()) == {"passed"}, scored
+    assert (tree / "tests" / "standing.txt").read_text() == "standing\n", "it stood rewritten"
+    assert not (tree / "tests" / "old.txt").exists(), "a test the merge removed was left"
+    # A test's place that leads out of the tree is never written through.
+    tree = left("linked")
+    shutil.rmtree(tree / "tests")
+    (here / "out").mkdir()
+    (tree / "tests").symlink_to(here / "out")
+    assert "leads out of the tree" in why_stopped(lambda: change.score(of, tree, expect)), tree
+    assert list((here / "out").iterdir()) == [], "it wrote outside the tree"
+    # A change that breaks every test is scored as that, since the parent's tests run here.
+    broke = left("broke")
+    (broke / "src" / "code.txt").unlink()
+    scored = change.score(of, broke, expect)
+    assert (scored["compiled"], scored.get("broke_every_test")) == (False, True), scored
+    # Where they run on the parent no better, the machine failed: no score is kept.
+    scope["down"] = True
+    down = left("down")
+    assert "on its parent either" in why_stopped(lambda: change.score(of, down, expect)), down
+
+
 def main() -> None:
     """Run each case in a folder of its own."""
     cases = [
@@ -2009,6 +2129,7 @@ def main() -> None:
         records_laid_by_another_program_are_adopted,
         a_kept_trial_says_what_this_machine_lacks,
         a_kept_trial_laid_from_what_a_machine_holds_is_sound,
+        a_kept_change_is_scored_by_the_merges_tests_whole,
     ]
     program = str(Path(sys.argv[1]).resolve())
     for case in cases:

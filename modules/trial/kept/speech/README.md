@@ -86,7 +86,9 @@ A machine with sessions of its own takes them with `lay_speech.py --take LOG
 ...`, which renders each session's log as an item holds it and keeps the
 ones neither too short nor too long; name each under `[sessions]` in its
 `sessions.toml`, write its own `standard.txt` and put that file's hash
-there as `standard_sha256`.
+there as `standard_sha256`. A session is kept whole, every tool call and
+what it answered among it, and the trial sends that text to each model it
+asks: take only sessions that may be sent so.
 
 ## What Was Brought In
 

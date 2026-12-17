@@ -162,6 +162,11 @@ def _sha(trial: Trial, measure: Measure, of: makes.Of) -> str:
     return records.sha(makes.read_text(trial, measure, of) or "")
 
 
+def _within(of: Within) -> dict[str, object]:
+    """Give what a set is drawn from as its record keeps it, the arms in one order."""
+    return {"group": of.group, "rung": of.rung, "arms": sorted(of.arms)}
+
+
 def draw(trial: Trial, measure: Measure, count: int, of: Within) -> dict[str, object]:
     """Draw a blind set and keep it: half evenly from every pair, the rest from the split ones.
 
@@ -172,8 +177,9 @@ def draw(trial: Trial, measure: Measure, count: int, of: Within) -> dict[str, ob
     kept = records.read(path)
     if kept is not None:
         if any(_texts(trial, measure, pair) for pair in _pairs(kept)):
-            asked = {"group": of.group, "rung": of.rung, "arms": list(of.arms)}
-            if of != Within() and asked != kept.get("drawn_from"):
+            was = records.table_in(kept, "drawn_from")
+            arms = sorted(str(arm) for arm in records.list_in(was, "arms"))
+            if of != Within() and _within(of) != {**was, "arms": arms}:
                 # Laid again in silence, the set would pass for one of what is now named.
                 says.fail(
                     says.FAILED,
@@ -181,6 +187,12 @@ def draw(trial: Trial, measure: Measure, count: int, of: Within) -> dict[str, ob
                     "picks are of one set, so a set once drawn is the one laid",
                     f"name nothing to lay it again, or move {path} and its picks aside",
                 )
+            named = [f"{name} {was[name]}" for name in ("group", "rung") if was.get(name)]
+            named += [f"arms {', '.join(arms)}"] if arms else []
+            says.note(
+                f"the set drawn at {kept['drawn_at']} is laid again, drawn from "
+                + (", ".join(named) or "every pair there was")
+            )
             return kept
         # No pair of it stands any more: it is kept under its time with the picks made from
         # it, which the next pick would write over, and another is drawn.
@@ -234,7 +246,7 @@ def draw(trial: Trial, measure: Measure, count: int, of: Within) -> dict[str, ob
         "measure": measure.name,
         "drawn_at": records.now(),
         # What it was narrowed to, each empty where it was drawn from all there is.
-        "drawn_from": {"group": of.group, "rung": of.rung, "arms": list(of.arms)},
+        "drawn_from": _within(of),
         "could_be_shown": len(order),
         "drawn_evenly": even,
         "pairs": pairs,
@@ -488,8 +500,10 @@ class _Tally:
 def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]]:
     """Give each pair the person picked from whose two pieces still stand, with the pick.
 
-    Only the pairs of the group and rung a report is narrowed to.
+    Only the pairs of the group and rung a report is narrowed to. A pair is kept under the
+    first group that holds both its arms, and is a pair of every group that does.
     """
+    arms = set(trial.groups().get(of.group, ()))
     folder = _folder(trial, measure)
     kept, said = records.read(folder / "set.json"), records.read(folder / "picks.json")
     if kept is None or said is None or said.get("set") != kept.get("drawn_at"):
@@ -500,7 +514,7 @@ def _picked(trial: Trial, measure: Measure, of: Within) -> list[tuple[Pair, str]
         for pair in _pairs(kept)
         if str(pair.number) in picks
         and _texts(trial, measure, pair) is not None
-        and of.group in {"", pair.group}
+        and (of.group in {"", pair.group} or set(pair.sides.values()) <= arms)
         and of.rung in {"", trial.items[pair.item].rung}
     ]
 

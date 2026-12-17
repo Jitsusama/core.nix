@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import sys
 import tomllib
 from pathlib import Path
@@ -111,7 +112,7 @@ def take(logs: list[str]) -> int:
 def _missing(plan: dict[str, Any], held: Path) -> list[str]:
     """Give each thing the folder names that this machine doesn't hold."""
     missing = []
-    if "sessions" not in plan:
+    if not plan.get("sessions"):
         missing.append(f"which sessions it holds and its standard's hash, as {HELD}")
     missing += [
         f"the session {key}, as sessions/{key}.txt"
@@ -189,8 +190,15 @@ def lay() -> int:
             else:
                 lines.append(f"ask = {json.dumps(said['ask'], ensure_ascii=False)}")
             (item / "item.toml").write_text("\n".join(lines) + "\n")
-    items = len(plan["sessions"]) * len(plan["rungs"])
-    print(f"Laid {items} items of {len(plan['sessions'])} sessions; records lie in {held}.")
+    named = {f"{key}-{rung}" for key in plan["sessions"] for rung in plan["rungs"]}
+    # An item of a session the machine no longer names would be made and read as any other.
+    every = (HERE / "items").iterdir()
+    left = [item for item in every if item.is_dir() and item.name not in named]
+    for item in left:
+        shutil.rmtree(item)
+    print(f"Laid {len(named)} items of {len(plan['sessions'])} sessions; records lie in {held}.")
+    if left:
+        print(f"Removed {len(left)} items of sessions {HELD} no longer names.")
     return 0
 
 

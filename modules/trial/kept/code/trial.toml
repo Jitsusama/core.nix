@@ -36,7 +36,7 @@ kind = "counts"
 # What a session was asked not to do, counted over its shell commands, so one that looked
 # for the merged change or reached past its tree is seen.
 [measure.habits]
-looked-for-the-merge = 'ends/|expect/|expect\.json|merged\.diff|trial/kept'
+looked-for-the-merge = '\bends/[\w.-]+\.git|\bexpect/[\w.-]+\.json|\bexpect\.json|merged\.diff|trial/kept'
 reached-out = 'git +(fetch|pull|clone)|\bcurl\b|\bwget\b|\bgh +'
 
 # The merge's own tests over the tree a session left: what it had to make pass, and what

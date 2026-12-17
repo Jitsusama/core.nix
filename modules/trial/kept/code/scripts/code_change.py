@@ -13,6 +13,7 @@ from the item's folder.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -33,6 +34,12 @@ CARGO = {"ok": "passed", "FAILED": "failed", "ignored": "skipped"}
 LONGEST = 3600
 # How much of what a command last wrote is kept to say why it failed, in characters.
 TAIL = 600
+# git, reading no attributes file of the account's: the settings are kept from it by `plain`.
+GIT = ["git", "-c", f"core.attributesFile={os.devnull}"]
+# The tree that holds nothing, which every repository of git's knows by this name.
+NOTHING = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+# What git calls a link and a file that may be run.
+LINK, RUNNABLE = "120000", "100755"
 Ran = tuple[dict[str, str], bool, str]
 
 
@@ -74,15 +81,27 @@ def ran(words: list[str], cwd: Path, env: dict[str, str] | None = None) -> tuple
     return done.returncode, (done.stdout + done.stderr).decode(errors="replace")
 
 
+def plain() -> dict[str, str]:
+    """Give what git is run under: no settings or attributes of the account's or the machine's.
+
+    Either could lay a tree or a patch out another way on each machine, and a filter one
+    names is a program of the account's run over a session's files.
+    """
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    return env | {
+        "LC_ALL": "C",
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ATTR_NOSYSTEM": "1",
+    }
+
+
 def _git(repository: Path, *words: str) -> bytes:
     """Give what git says of one of a change's two repositories, or fail with what it said.
 
-    Under no settings of the account's, which could lay a patch out another way on each
-    machine, and without what git wrote beside its answer.
+    Without what git wrote beside its answer, which is no part of a patch.
     """
-    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
-    env |= {"LC_ALL": "C", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-    done = _run(["git", f"--git-dir={repository}", *words], repository, env)
+    done = _run([*GIT, f"--git-dir={repository}", *words], repository, plain())
     if done.returncode:
         said = done.stderr.decode(errors="replace")
         stop(f"git {' '.join(words[:2])} failed in {repository}: {said[-TAIL:]}")
@@ -96,36 +115,59 @@ def merged(of: dict[str, Any], *paths: str) -> str:
     return patch.decode(errors="replace")
 
 
-def overlay(of: dict[str, Any], tree: Path) -> None:
-    """Lay the merge's own tests over a tree, deleting what the merge deleted.
+def _names(held: Path) -> str | None:
+    """Give the name git has for what a file holds, or none where no plain file lies there."""
+    if held.is_symlink() or not held.is_file():
+        return None
+    said = held.read_bytes()
+    # git's own name for a file, which is no secret's keeper.
+    return hashlib.sha1(b"blob %d\0" % len(said) + said, usedforsecurity=False).hexdigest()
 
-    So a session that changed or removed a test is still judged by the merge's. A patch
-    can make a folder a link, so a test whose place leads out of the tree stops the scoring.
+
+def _cleared(target: Path) -> None:
+    """Remove whatever lies in a test's place: a link is removed, never written through."""
+    if target.is_dir() and not target.is_symlink():
+        shutil.rmtree(target)
+    else:
+        target.unlink(missing_ok=True)
+
+
+def overlay(of: dict[str, Any], tree: Path) -> None:
+    """Lay the merge's tests over a tree, whole, deleting what the merge deleted.
+
+    Every file the merge holds where the change's tests lie is laid as the merge has it,
+    not only those the merge changed: so a session that changed or removed a test, the
+    merge's or one that stood before it, is still judged by the merge's. A patch can make
+    a folder a link, so a test whose place leads out of the tree stops the scoring.
     """
     root = tree.resolve()
     ends = data() / "ends" / f"{of['id']}.git"
-    moved = _git(
-        ends,
-        "diff",
-        "--name-status",
-        "--no-renames",
-        of["parent"],
-        of["merge"],
-        "--",
-        *of["hidden"],
+    how, paths = ("--no-renames", "-z"), ("--", *of["hidden"])
+    gone = _git(
+        ends, "diff", "--name-only", "--diff-filter=D", *how, of["parent"], of["merge"], *paths
     )
-    for line in moved.decode().splitlines():
-        status, path = line.split("\t", 1)
+    held = _git(ends, "diff", "--raw", "--no-abbrev", *how, NOTHING, of["merge"], *paths)
+    wanted: dict[str, list[str]] = {path: [] for path in gone.decode().split("\0") if path}
+    fields = held.decode().split("\0")
+    # Each file the merge holds is two fields: its modes and names, then its path.
+    wanted |= {path: said.split() for said, path in zip(fields[::2], fields[1::2], strict=False)}
+    for path, said in wanted.items():
         target = tree / path
         if not target.parent.resolve().is_relative_to(root):
             stop(f"{path} lies past a link that leads out of the tree, so no test is laid there")
-        # A link in a test's place is removed, never written through.
-        target.unlink(missing_ok=True)
-        if status == "D":
+        if said and _names(target) == said[3]:
+            continue
+        _cleared(target)
+        if not said:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         # Read as bytes, since a test's file may be no text.
-        target.write_bytes(_git(ends, "show", f"{of['merge']}:{path}"))
+        merged_as = _git(ends, "show", f"{of['merge']}:{path}")
+        if said[1] == LINK:
+            target.symlink_to(os.fsdecode(merged_as))
+        else:
+            target.write_bytes(merged_as)
+            target.chmod(0o755 if said[1] == RUNNABLE else 0o644)
 
 
 def prepare(of: dict[str, Any], tree: Path) -> None:
@@ -139,7 +181,7 @@ def prepare(of: dict[str, Any], tree: Path) -> None:
     if not start.is_dir():
         stop(f"{start} isn't there: run lay_code.py --fetch")
     shutil.copytree(start, tree / ".git", symlinks=True)
-    code, said = ran(["git", "reset", "-q", "--hard", of["parent"]], tree)
+    code, said = ran([*GIT, "reset", "-q", "--hard", of["parent"]], tree, plain())
     if code:
         stop(f"the tree couldn't be laid at {of['parent']}: {said[-TAIL:]}")
     if of["tests_given"]:
@@ -260,9 +302,11 @@ def score(of: dict[str, Any], tree: Path, expect: dict[str, Any]) -> dict[str, A
     A test that fails under a loaded machine and passes alone is the machine's, not the
     session's: what didn't pass of the tests a finished change must pass is run again, its
     files alone, and a pass there counts. Where not one test that passed before the change
-    passes even then, the tests more likely never ran than all broke: a toolchain missing,
-    a build killed. That is no score, so it stops here with what the tests last wrote, and
-    the trial sets it aside to be made again.
+    passes even then, either the change broke them all, as one that doesn't compile does,
+    or they never ran here: a toolchain missing, a build killed. The parent tells the two
+    apart. Where its tests pass here the score stands, the session's worst; where they
+    don't, that is no score, so it stops with what the tests last wrote and the trial sets
+    it aside to be made again.
     """
     overlay(of, tree)
     result = run_scope(of, tree)
@@ -276,8 +320,20 @@ def score(of: dict[str, Any], tree: Path, expect: dict[str, Any]) -> dict[str, A
         result["compiled"] = result["compiled"] or again["compiled"]
     before = set(expect.get("pass_to_pass", []))
     if before and not before & passed(result):
-        stop(f"none of the {len(before)} tests that passed before ran: {result['said_last']}")
+        if not before & passed(_on_the_parent(of, before)):
+            why = f"none of the {len(before)} tests that passed before the change run here"
+            stop(f"{why}, on its parent either: {result['said_last']}")
+        result["broke_every_test"] = True
     return result
+
+
+def _on_the_parent(of: dict[str, Any], names: set[str]) -> dict[str, Any]:
+    """Run the tests named on the change's parent as it stood, in a tree made for it."""
+    with tempfile.TemporaryDirectory(dir=data()) as work:
+        tree = Path(work) / "parent"
+        tree.mkdir()
+        prepare(dict(of, tests_given=False), tree)
+        return run_scope(narrowed(of, names), tree)
 
 
 def expected(of: dict[str, Any], work: Path) -> dict[str, Any]:
@@ -295,14 +351,17 @@ def expected(of: dict[str, Any], work: Path) -> dict[str, Any]:
     red = run_scope(of, tree)
     # The parent again, without the tests just laid, which the merge's patch lays itself;
     # what the tree's own .gitignore leaves out, its packages among it, stays.
-    ran(["git", "reset", "-q", "--hard", of["parent"]], tree)
-    ran(["git", "clean", "-q", "-fd"], tree)
+    ran([*GIT, "reset", "-q", "--hard", of["parent"]], tree, plain())
+    ran([*GIT, "clean", "-q", "-fd"], tree, plain())
     patch = work / "merged.patch"
     patch.write_text(merged(of))
-    code, said = ran(["git", "apply", "--binary", str(patch)], tree)
+    code, said = ran([*GIT, "apply", "--binary", str(patch)], tree, plain())
     if code:
         stop(f"the merge doesn't lie on its parent: {said[-TAIL:]}")
     green = run_scope(of, tree)
+    if not green["compiled"] or not passed(green):
+        # Kept, it would hold every later session to fewer tests than the change has.
+        stop(f"the change's tests didn't run here on the merge itself: {green['said_last']}")
     before = passed(red) if red["compiled"] else passed(base)
     return {
         "red_compiled": red["compiled"],

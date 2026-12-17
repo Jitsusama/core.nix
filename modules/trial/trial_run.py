@@ -597,15 +597,21 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
-    untold = sum(1 for step in left if _untold(step))
-    if untold:
+    untold = [step for step in left if _untold(step)]
+    if any(all(need in made for need in step.needs) for step in untold):
         # Made here, each would be paid for again and written over what was brought in.
         os.close(lock)
         raise FailedError(
             FAILED,
-            f"{untold} records another program laid don't say what they were read from",
+            f"{len(untold)} records another program laid don't say what they were read from",
             "a run would pay for each again and write over it",
             f"trial adopt {trial.folder}",
+        )
+    if untold:
+        # None is adopt's to take: what each was read from was never brought in with it.
+        note(
+            f"{len(untold)} records another program laid rest on records that aren't there, "
+            "so each is made again once what it rests on is"
         )
     if any(step.heavy for step in left):
         session.owned(trial.heavy.work)
