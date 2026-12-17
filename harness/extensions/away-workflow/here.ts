@@ -104,6 +104,18 @@
  * a line asking something else says that line only once the look is
  * gone unanswered; and a look is this run's by this machine's clock,
  * which a clock set back can mislead.
+ *
+ * A gate's go is one ask too. Where an approval that is no look's
+ * and no held call stands since before a reply ended, a line that
+ * reply closes on is left to that row and said by nothing: on 17
+ * December a guard's panel and the closing line asking for its go
+ * rang 96 seconds apart (go-asked.ts). Nothing tells whether the
+ * line asks that go, and here the line is kept nowhere, since every
+ * way a panel ends gives its session a run whose reply asks anew.
+ * So it is weighed as a look is: never over a question that stood
+ * by itself, nor for a reply that answers a line of theirs. What is
+ * left: a line asking something else while a go stands reaches them
+ * only once a later reply ends on it with no go asked.
  */
 
 import type {
@@ -143,6 +155,7 @@ import {
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import type { EarlierAsked } from "./earlier-ask.ts";
 import { choiceOnlyInQuestion } from "./folded.ts";
+import { goAsked } from "./go-asked.ts";
 import {
 	earlierAskOf,
 	earlierBlockedOf,
@@ -345,6 +358,8 @@ export function hereWants(
 	beside: () => number = () => looksBeside(sessionWants()),
 ): HereWants {
 	const answering: Answering = freshAnswering();
+	/** The go a gate asks of them now, by the wants heard. */
+	const gate = goAsked();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
 	/** When their newest line to the session as it asks now was written. */
@@ -597,6 +612,13 @@ export function hereWants(
 			const stood = other ? undefined : standing;
 			const by = answers ? undefined : asker(asked, since, stood, now);
 			if (folds(asked, text, by)) return;
+			// A gate's go that stood before this reply ended is the ask
+			// its line makes, weighed as a look is: its row is the one bell.
+			const go = stood === undefined && !answers ? gate.since() : undefined;
+			if (go !== undefined && go <= now) {
+				wanting.leftToGo(asked, new Date(go));
+				return;
+			}
 			// What makes it whole, where the reply said any under its mark.
 			const parts = askPartsIn(text);
 			const more = parts === undefined ? undefined : { parts };
@@ -736,7 +758,7 @@ export function hereWants(
 			return answersLine(answering, now);
 		},
 		unjudged,
-		hears: (_bus) => () => undefined,
+		hears: gate.hears,
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;
