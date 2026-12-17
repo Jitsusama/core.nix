@@ -22,7 +22,13 @@
  * names it, and a refusal of git's carries git's words from both streams.
  */
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -304,13 +310,13 @@ describe("a resume git refuses to continue", { timeout: REAL_GIT_MS }, () => {
 		// Git's own words, which name the file on a line of its own.
 		expect(reason).toMatch(/^\tdocs\/new\.md$/m);
 		expect(reason).toContain(
-			"Untracked and in the way of a commit still to replay: docs/new.md. Move it aside or remove it, then resume.",
+			"Untracked and in the way of a commit still to replay: docs/new.md. Move it aside, then resume.",
 		);
 		expect(readFileSync(join(repo, "docs/new.md"), "utf8")).toBe(
 			"made meanwhile\n",
 		);
 
-		rmSync(join(repo, "docs/new.md"));
+		renameSync(join(repo, "docs/new.md"), join(repo, "aside.md"));
 		expect(await rebaser().resume(repo)).toEqual({
 			kind: "replayed",
 			branch: "topic",

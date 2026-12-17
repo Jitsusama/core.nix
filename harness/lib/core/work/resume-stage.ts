@@ -163,6 +163,8 @@ export function stagedLine(taken: readonly string[]): string {
  * or nothing when it refused for something else. Git names each on a
  * line of its own behind a tab, in whatever language it speaks, so its
  * words are searched for paths and git is asked which are untracked.
+ * It says to move them, never to remove them: an untracked file is work
+ * nothing brings back.
  */
 export async function inTheWay(
 	exec: Exec,
@@ -190,5 +192,5 @@ export async function inTheWay(
 	const untracked = listed.stdout.split("\0").filter((path) => path !== "");
 	if (untracked.length === 0) return undefined;
 	const them = untracked.length === 1 ? "it" : "them";
-	return `Untracked and in the way of a commit still to replay: ${untracked.join(", ")}. Move ${them} aside or remove ${them}, then resume.`;
+	return `Untracked and in the way of a commit still to replay: ${untracked.join(", ")}. Move ${them} aside, then resume.`;
 }
