@@ -9,7 +9,10 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { councilFirstGuardian } from "../../../extensions/pr-guardian/council-first.ts";
+import {
+	councilFirstGuardian,
+	councilFirstRegistration,
+} from "../../../extensions/pr-guardian/council-first.ts";
 import prGuardianExtension from "../../../extensions/pr-guardian/index.ts";
 import { registerGuardian } from "../../../lib/guardian/index.ts";
 import {
@@ -41,10 +44,7 @@ function bash(command: string) {
 /** The council-first guard as pi runs it, headless. */
 function gate(): (command: string) => Promise<Verdict> {
 	const pi = fakePi();
-	registerGuardian(pi, councilFirstGuardian, {
-		declaration: GUARDS.councilFirst,
-		enforceWithoutUI: true,
-	});
+	registerGuardian(pi, councilFirstGuardian, councilFirstRegistration);
 	const [handler] = toolCalls(pi);
 	if (!handler) throw new Error("no tool_call handler registered");
 	return (command) => handler(bash(command), { hasUI: false });
@@ -122,6 +122,50 @@ describe("a shell gh pr that asks people to look", () => {
 		],
 		["gh pr view 1 && gh pr ready 1", "gh pr ready", "review_offer ready"],
 		["! gh pr ready 1797", "gh pr ready", "review_offer ready"],
+		// A double-quoted word runs the substitution it holds.
+		['url="$(gh pr create --fill)"', "without --draft", "propose with draft"],
+		['echo "$(gh pr ready 5)"', "gh pr ready", "review_offer ready"],
+		['x="`gh pr ready 5`"', "gh pr ready", "review_offer ready"],
+		['gh pr view "$(gh pr ready 2)"', "gh pr ready", "review_offer ready"],
+		[
+			'echo "$(cd core && echo "$(gh pr ready 2)")"',
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// A comment in a substitution closes nothing and quotes nothing.
+		[
+			'url="$(\n# don\'t draft it\ngh pr create --fill\n)"',
+			"without --draft",
+			"propose with draft",
+		],
+		[
+			'echo "$(echo # step 1)\ngh pr ready 12\n)"',
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// Nor does a comment's quote hide the line after it.
+		[
+			"gh pr view 12 # don't mark it yet\ngh pr ready 12",
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// The words after a heredoc's delimiter, on the line that opens it.
+		[
+			"cat <<EOF > /dev/null; gh pr ready 5\nbody\nEOF",
+			"gh pr ready",
+			"review_offer ready",
+		],
+		// What they hold opens no heredoc of its own.
+		[
+			"cat <<A # <<B\nx\nA\ngh pr ready 5\nB",
+			"gh pr ready",
+			"review_offer ready",
+		],
+		[
+			"cat <<A <<B; gh pr ready 5\nx\nA\ny\nB",
+			"gh pr ready",
+			"review_offer ready",
+		],
 	];
 
 	for (const [command, move, instead] of asking) {
@@ -160,6 +204,21 @@ describe("a shell gh pr that asks people to look", () => {
 			expect(result?.reason, command).toContain("simple form");
 		}
 	});
+
+	it("asks for a simpler form of one in a group inside a quoted substitution", async () => {
+		for (const command of [
+			'echo "$( (gh pr ready 1797) )"',
+			'x="$({ gh pr ready 1797; })"',
+		]) {
+			const result = await gate()(command);
+
+			expect(result?.block, command).toBe(true);
+			expect(result?.reason, command).toContain("simple form");
+			expect(result?.reason, command).toContain(
+				"The council-first guard holds `gh`, which it can't read where it stands in",
+			);
+		}
+	});
 });
 
 describe("a shell gh pr that asks nobody", () => {
@@ -179,6 +238,14 @@ describe("a shell gh pr that asks nobody", () => {
 		"gh issue create --title T --body B",
 		"echo gh pr ready",
 		"git commit -m 'gh pr ready'",
+		// A read or a draft in a double-quoted substitution.
+		'echo "state: $(gh pr view 12 --json state -q .state)"',
+		'url="$(gh pr create --draft --fill)"; echo "$url"',
+		"gh pr create --draft --title T \\\n  --body \"$(cat <<'EOF'\nIt's a body (gh pr ready).\nEOF\n)\"",
+		// A body built by a loop that names no gh is read as it was.
+		'gh pr create --draft --title T --body "$(git log --format=%s main..HEAD | while read l; do echo "- $l"; done)"',
+		// What only looks like a substitution runs nothing.
+		"echo 'run $(gh pr ready 5) yourself'",
 	];
 
 	for (const command of quiet) {
@@ -241,6 +308,18 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 		'M=$(git rev-parse origin/main); echo "main $M at $(date -u +%T)"; gh pr view 12 --json state',
 		"if ! gh pr view 12 > /dev/null; then git status; fi",
 		"(git fetch -q origin || true); gh pr checks 12 | cut -c1-140",
+		// A gh where a command starts in a substitution: a pull request's
+		// head taken into a variable, beside a git.
+		"cd core; n=$(gh pr view --json number -q .number); git log -1",
+		"H=$(gh pr view 13400 --json headRefOid -q .headRefOid); git cat-file -t $H",
+		"cd core; F=$(gh api repos/o/r/pulls/11500 --jq '.head.sha'); git fetch -q origin $F",
+		'git fetch -q; h="$(gh pr view 12 --json headRefOid -q .headRefOid)"; git log -1 "$h"',
+		"n=$(gh pr view 1 --json number -q .number); gh pr comment $n -b hi",
+		// A substitution among the words of a gh that only reads.
+		"git fetch; gh pr view $(git branch --show-current) --json state -q .state",
+		"git fetch; gh pr view `git branch --show-current` --json state",
+		"for b in a b; do J=$(git merge-tree --write-tree main $b); done; gh pr view 1 -q .state",
+		"gh pr view 1 --json state -q .state\ngit cat-file -p `head -1 /tmp/f`:x.ts | wc -l",
 	];
 
 	for (const command of beside) {
@@ -274,6 +353,33 @@ describe("a shape the gate can't read whose every gh starts a command", () => {
 		// reads the whole word as the file, and `ready` as gh's verb.
 		["for n in 5; do gh pr >&2view ready $n; done", "review_offer ready"],
 		["for n in 5; do gh pr 1>&2view ready $n; done", "review_offer ready"],
+		// An ask where a command starts in a substitution.
+		["git fetch; X=$(gh pr ready 5); echo $X", "review_offer ready"],
+		["(echo $(gh pr ready 2))", "review_offer ready"],
+		["(echo `gh pr ready 2`)", "review_offer ready"],
+		[
+			'git fetch; for n in 12; do echo "$(gh pr ready $n)"; done; gh pr view 12',
+			"review_offer ready",
+		],
+		[
+			'for n in 12 13; do gh pr view "$(gh pr ready 2)"; done',
+			"review_offer ready",
+		],
+		[
+			'for n in 12 13; do gh pr view "`gh pr ready 2`"; done',
+			"review_offer ready",
+		],
+		// A comment's bracket in a quoted substitution closes nothing.
+		[
+			'for n in 12; do gh pr view $n; done; echo "$(echo # )\ngh pr ready 12\n)"',
+			"review_offer ready",
+		],
+		// In a double-quoted word, backticks drop a backslash ahead of a
+		// double quote, so the single quote after it opens no word.
+		[
+			'for n in 12; do gh pr view $n; done; x="`echo \\"\'\\"; gh pr ready 12; echo \\"\'\\"`"',
+			"review_offer ready",
+		],
 	];
 
 	for (const [command, instead] of asking) {
@@ -291,8 +397,31 @@ describe("a shape the gate can't read that may ask people", () => {
 	const unread = [
 		"v=ready; for n in 12; do gh pr $v $n; done",
 		// A gh the reading doesn't read, beside what may run anything.
-		"cd core; n=$(gh pr view --json number -q .number); git log -1",
 		"git fetch; (gh pr view 1 --json title)",
+		// What a substitution gives a gh that may ask is split into words
+		// gh may read as flags.
+		"git fetch; gh pr edit 12 $(cat flags)",
+		"git fetch; gh pr create --draft `cat flags`",
+		// A substitution standing where gh's program, command or verb does.
+		"git fetch; $(which gh) pr ready 12",
+		"git fetch; gh $(echo pr) ready 12",
+		"git fetch; gh pr $(echo ready) 12",
+		// One joined to gh's program or command, which gives nothing.
+		"git fetch; $()gh pr ready 12",
+		"git fetch; gh $()pr ready 12",
+		// One ahead of the verb, which what it gives may be.
+		"git fetch; gh pr -R $(cat repo) view 12",
+		"git fetch; gh pr --repo=$(cat repo) view",
+		// One among the words of a verb that is no read and no write.
+		"git fetch; gh pr ready --undo $(cat flags)",
+		// A quoted one cut short at a case pattern's bracket, the rest
+		// left as the word's data.
+		'for n in 1 2; do gh pr view $n; x="$(case $n in 1) gh pr ready $n;; esac)"; done',
+		// A gh in a substitution, behind what is no wrapper or a variable.
+		"git fetch; x=$(sudo gh pr view 12)",
+		"git fetch; x=$(GH_HOST=h gh pr view 12)",
+		// A substitution with no end, on a line whose data names gh.
+		"git fetch; echo 'gh'; gh pr view $(cat n",
 		"for n in 12; do git fetch; x=1 gh pr view $n; done",
 		"for n in 12; do git fetch; sudo gh pr view $n; done",
 		"git fetch; for n in 12; do gh pr view $n; done; g\\h pr ready 12",
@@ -318,19 +447,14 @@ describe("a shape the gate can't read that may ask people", () => {
 		"g=gh; git fetch; gh pr view 1; ($g pr ready 12)",
 		// A dollar-quoted word, beside a gh in sight.
 		"git fetch; for n in 12; do gh pr view $n; done; echo $'\\'' ; gh pr ready 2 ; echo 'x'",
-		// A quoted word or a heredoc whose substitution may name gh.
-		'git fetch; for n in 12; do echo "$(gh pr ready $n)"; done; gh pr view 12',
+		// A heredoc whose substitution may name gh.
 		"git fetch; for n in 12; do cat <<EOF\n$(gh pr ready $n)\nEOF\ndone; gh pr view 12",
 		// A gh named where no command starts.
 		"git fetch; for n in 12; do :; done; gh() { command gh pr ready 5; }; gh pr view 1",
 		"git fetch; for n in 12; do :; done; alias gh='gh pr ready'; gh pr view 1",
 		"x=pr; (gh $x ready 1)",
 		"(gh pr 'view' 1797)",
-		"n=$(gh pr view 1 --json number -q .number); gh pr comment $n -b hi",
 		"(gh pr viewer 1797)",
-		// A double-quoted word may hold a substitution the gate can't see.
-		'for n in 12 13; do gh pr view "$(gh pr ready 2)"; done',
-		'for n in 12 13; do gh pr view "`gh pr ready 2`"; done',
 		"(gh 'pr' ready 1797)",
 		"(gh pr view 1 && gh 'pr' ready 2)",
 		"gh pr view `gh 'pr' ready 2`",
@@ -349,9 +473,7 @@ describe("a shape the gate can't read that may ask people", () => {
 		"for n in 12; do PATH=/tmp/x gh pr view $n; done",
 		"for n in 12; do gh pr view $n; g\\h pr ready $n; done",
 		"(gh pr view 1 | sort --compress-program='sh')",
-		// An ask inside a substitution, or after a group's close.
-		"(echo $(gh pr ready 2))",
-		"(echo `gh pr ready 2`)",
+		// An ask after a group's close.
 		"if (gh pr view 1) then gh pr ready 2; fi",
 		"for n in 12; do x=1 gh pr ready $n; done",
 		// A quote of the kind whose escapes the gate's reading of data
@@ -408,8 +530,17 @@ describe("a shape the gate can't read that may ask people", () => {
 			"holds `gh`, which it can't read on a line with a backslash outside its quotes.",
 		],
 		[
-			'git fetch; for n in 12; do echo "$(gh pr ready $n)"; done; gh pr view 12',
-			"holds `gh`, which it can't read on a line with a quoted substitution beside quoted words that name gh.",
+			"git fetch; for n in 12; do cat <<EOF\n$(gh pr ready $n)\nEOF\ndone; gh pr view 12",
+			"holds `gh`, which it can't read on a line with a substitution it can't read beside words that name gh.",
+		],
+		// A create in a substitution is held as one beside a loop is.
+		[
+			"git fetch; u=$(gh pr create --fill); echo $u",
+			"The council-first guard holds `gh pr create --fill`, whose title and description are read only in a simple form.",
+		],
+		[
+			"git fetch; u=$(gh pr create --draft --fill); echo $u",
+			"The council-first guard holds `gh pr create --draft --fill`, whose title and description are read only in a simple form.",
 		],
 	])("says why it can't read: %s", async (command, why) => {
 		expect((await gate()(command))?.reason).toContain(why);
@@ -417,11 +548,11 @@ describe("a shape the gate can't read that may ask people", () => {
 
 	it("says where the gh it can't read stands, and the short way on", async () => {
 		const result = await gate()(
-			"cd core; F=$(gh api repos/o/r/pulls/11500 --jq '.head.sha'); git fetch -q origin $F",
+			"cd core; F=$(sudo gh api repos/o/r/pulls/11500 --jq '.head.sha'); git fetch -q origin $F",
 		);
 
 		expect(result?.reason).toContain(
-			"The council-first guard holds `gh`, which it can't read where it stands in `F=$(gh api repos/o/r/pulls/11500 --jq '')`.",
+			"The council-first guard holds `gh`, which it can't read where it stands in `sudo gh api repos/o/r/pulls/11500 --jq ''`.",
 		);
 		expect(result?.reason).toContain(
 			"What the guard holds, given a call of its own, leaves the rest to run as it is written.",

@@ -245,7 +245,7 @@ describe("routing a need", () => {
 		expect(found).toMatchObject({ path: ["C"], fit: "C" });
 	});
 
-	// On 24 November "core nix gate checks" went to a cell on Delta's
+	// On 24 November "core nix gate checks" went to a cell on Ridge's
 	// signature checks, sharing only "checks", past every core.nix cell.
 	it("goes to a cell working on more of it over the rarest word's only holder", () => {
 		const found = routeNeed(asked("A", "core", "nix", "gate", "checks"), {

@@ -7,7 +7,7 @@
 //! holder is a stand-in that says what it was given.
 
 use super::agent_machines::answers;
-use super::begins_again::{booted, left_by_a_boot, line};
+use super::begins_again::{booted, judged, left_by_a_boot, line};
 use super::*;
 use crate::declared::Kind;
 
@@ -195,7 +195,11 @@ async fn a_session_gone_is_regrown_by_its_line_and_answered_once_present_and_tol
         panic!("it is told once that it was regrown: {told:?}");
     };
     let text = told["text"].as_str().unwrap_or_default();
-    assert_eq!(told["from"], json!("machine"), "by the machine: {told}");
+    assert_eq!(
+        (&told["from"], &told["act"]),
+        (&json!("machine"), &json!("regrown")),
+        "by the machine, saying what it tells of: {told}"
+    );
     assert!(
         text.contains("regrew you")
             && text.contains("asked by the person")
@@ -205,9 +209,48 @@ async fn a_session_gone_is_regrown_by_its_line_and_answered_once_present_and_tol
     );
 }
 
+// A session regrown on a worker machine, whose row named the cell
+// that asked for it, named none once it was present again: the
+// regrow's start is the node's own, in a new hold, and it named
+// nobody. The line keeps who asked for the session's cell, so the
+// row names them in the hold begun and that hold's line keeps the
+// word, laid of the old one before the session stands there.
+#[tokio::test]
+async fn a_session_regrown_names_the_maker_its_line_keeps() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let maker = json!({"cell": "OSPREY"});
+    let made = json!({"ran": "none", "made_by": maker});
+    left_by_a_boot(&skiff, dir.path(), "a1", ("s-gone", "GONE01"), &made);
+
+    let its = ("s-gone", "GONE01");
+    let (answered, given, _let_go) = regrown(&skiff, dir.path(), "GONE01", its).await;
+
+    let held = given_after(&given, "--id");
+    assert_eq!(
+        answered["Ok"]["Regrew"]["started"]["held"],
+        json!(held),
+        "it is regrown: {answered}"
+    );
+    let none = json!({});
+    comes_back::stands_in(&skiff.store, dir.path(), its, held, &none);
+    judged(&skiff).await;
+    let rows = skiff.lock().state.sessions();
+    let row = rows.iter().find(|one| easing::id(one) == "s-gone");
+    let row = serde_json::to_value(row).expect("a row in JSON");
+    assert_eq!(
+        (&row["held"], &row["made_by"]),
+        (&json!(held), &maker),
+        "its row names who asked for its cell in the hold begun: {row}"
+    );
+    let laid = line(dir.path(), held).expect("the new hold's line is kept");
+    assert_eq!(laid["made_by"], maker, "as that hold's line does: {laid}");
+}
+
 // A regrow begins a session by what a line says of it and nothing
 // else, so it says why where no one line does: none names it here,
-// its node is another machine's, or two holds each keep it.
+// its node is another machine's that no link reaches, or two holds
+// each keep it.
 #[tokio::test]
 async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -232,8 +275,11 @@ async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let elsewhere = refused(&skiff, dir.path(), "FAR001").await;
     assert_eq!(
         elsewhere.as_deref(),
-        Ok("FAR001 is a session of tern, whose own node regrows it: ask it there"),
-        "a session of another machine"
+        Ok(
+            "FAR001 is a session of tern, whose node wasn't asked: no link reaches tern \
+             now. Ask it there"
+        ),
+        "a session of another machine that no link reaches"
     );
 
     let ran = json!({"ran": "none"});
@@ -670,3 +716,6 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
         "of 258 the two that ended first go"
     );
 }
+
+mod carried;
+mod under_way;

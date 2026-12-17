@@ -352,18 +352,25 @@ fn a_presence_says_when_he_last_wrote_in_its_session() {
 /// loop yet: what its asks and watches wake a loop with is heard on
 /// the channel it holds, for a case to take each turn by hand or to
 /// give to a loop ([`daemon`]).
-struct Wired {
-    shared: Arc<Shared>,
-    places: Places,
-    heard: mpsc::Receiver<Heard>,
-    folder: PathBuf,
+pub(super) struct Wired {
+    pub(super) shared: Arc<Shared>,
+    pub(super) places: Places,
+    pub(super) heard: mpsc::Receiver<Heard>,
+    pub(super) folder: PathBuf,
 }
 
-/// The places wired to a socket, as main.rs wires them.
+/// The places wired to a socket, as main.rs wires them on a machine
+/// that runs no node.
 fn wired(case: &str) -> Wired {
+    wired_to(case, None)
+}
+
+/// The places wired to a socket, as main.rs wires them, their realm's
+/// node at `node` where there is one.
+pub(super) fn wired_to(case: &str, node: Option<&Path>) -> Wired {
     const DOMAIN: Domain = Domain {
         name: "agents",
-        kinds: &["row", "head"],
+        kinds: &["row", "head", "drawer"],
         sole: &[],
         named_only: &[],
     };
@@ -372,7 +379,7 @@ fn wired(case: &str) -> Wired {
     std::fs::create_dir_all(&folder).expect("a folder for the socket");
     let (to, heard) = mpsc::channel();
     let kept = folder.join("reopen.json");
-    let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), (&kept, None), &to);
+    let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), (&kept, node), &to);
     let places = follow(&shared, to, asks, &folder.join("steer"));
     let listener = serve::listen(&folder.join(SOCKET)).expect("the daemon's socket");
     serve::accept(Arc::clone(&shared), listener);

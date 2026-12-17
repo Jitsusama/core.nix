@@ -35,7 +35,6 @@ mod watching;
 mod who_writes;
 mod wont_run;
 
-#[cfg(target_os = "linux")]
 pub use counting::{Counter, Hears, Lost, Moving, Placing};
 
 use crate::band::{Band, Space};
@@ -491,7 +490,6 @@ pub struct Guard {
     /// The thread measuring them, while it does, and what stops it.
     measuring: Option<measuring::Measuring>,
     /// The counts of the disks for their account, and the one under way.
-    #[cfg(target_os = "linux")]
     counts: counting::Counts,
     /// When the measures the last guard left began, until this one's
     /// first steps act on them.

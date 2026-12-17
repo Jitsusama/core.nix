@@ -392,6 +392,8 @@ if (arriving) {
 	}
 	// Why the READMEs above its quest weren't laid, kept in its record.
 	let unlaid: string | undefined;
+	// How long each step of arriving took, once it ended, said home too.
+	let howLong: Timed | undefined;
 	// The room, whether a pi here runs the session, and the telling of
 	// its trees as its lines are said: made where a test holds each.
 	const here = arrivingHere({
@@ -476,11 +478,13 @@ if (arriving) {
 				);
 			}
 		},
-		timed: (timed) =>
-			logTiming(
+		timed: (timed) => {
+			howLong = timed;
+			return logTiming(
 				{ act: "arrive", subject: session, from: thisMachine(), to: from },
 				timed,
-			),
+			);
+		},
 		takeNotes: async (carried, notes) => {
 			const store = await openMemoryStore(await memoryDbPath());
 			const { judging, holds } = keepingHolds();
@@ -725,6 +729,7 @@ if (arriving) {
 					...(copied.length === 0 ? {} : { copied }),
 				},
 				lacking,
+				howLong,
 			);
 		} catch (error) {
 			process.stderr.write(

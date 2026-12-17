@@ -7,6 +7,7 @@
 use super::*;
 
 mod minute;
+mod parked;
 
 /// How many findings of idle lanes `store` holds.
 pub(super) fn told_idle(store: &Memory) -> usize {
@@ -74,7 +75,7 @@ async fn a_node_started_again_tells_no_cell_of_an_idle_stretch_it_told_before() 
     );
 
     // It runs a turn and sits idle afresh: another stretch.
-    lane_idle(&store, 31);
+    lane_idle(&store, 36);
     again.read_sessions();
     again.tell_idle();
     assert_eq!(told_idle(&store), 2, "which it is told of as ever");
@@ -151,7 +152,7 @@ async fn what_an_earlier_node_kept_for_every_realm_is_told_to_no_cell_again() {
     );
 
     // It runs a turn and sits idle afresh: another stretch.
-    lane_idle(&store, 31);
+    lane_idle(&store, 36);
     again.read_sessions();
     again.tell_idle();
     assert_eq!(told_idle(&store), 2, "which it is told of as ever");
@@ -529,7 +530,7 @@ async fn an_idle_lane_elsewhere_is_told_by_its_hold_once_none_here_bears_it() {
 
     fs::remove_file(skiff.held.join("5e551011.json")).expect("its record goes");
     fs::remove_file(hold::socket(&skiff.held, "5e551011")).expect("its socket goes");
-    lane_idle(&store, 31);
+    lane_idle(&store, 36);
     skiff.read_sessions();
     skiff.tell_idle();
     let told = idle_findings(&store);
@@ -538,8 +539,8 @@ async fn an_idle_lane_elsewhere_is_told_by_its_hold_once_none_here_bears_it() {
     // so the next is found by the stretch it tells of.
     let mut lines = told.iter().map(|told| lane_line(told));
     assert_eq!(
-        lines.find(|line| line.contains("idle 31 min")),
-        Some("- LANE01 on tern, held 5e551011, idle 31 min, titled \"untitled\""),
+        lines.find(|line| line.contains("idle 36 min")),
+        Some("- LANE01 on tern, held 5e551011, idle 36 min, titled \"untitled\""),
         "by its hold, which ends it from here: {told:?}"
     );
 }

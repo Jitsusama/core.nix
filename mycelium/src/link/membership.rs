@@ -185,6 +185,14 @@ pub struct Hello {
     /// comes, and none is asked of it.
     #[serde(default)]
     pub unbegun: bool,
+    /// Whether it hands its node the other end's ask to regrow a
+    /// session its machine keeps the line of
+    /// ([`Frame::Regrow`](super::Frame::Regrow)), or refuses it
+    /// saying why; an end older than this skips the frame, as one it
+    /// can't read, so the asker would wait on an answer that never
+    /// comes, and none is asked of it.
+    #[serde(default)]
+    pub regrows: bool,
     /// Whether it weighs an arrival the other end would ask, as it
     /// would answer one, and starts nothing
     /// ([`Frame::Weigh`](super::Frame::Weigh)), or refuses it saying
@@ -348,6 +356,15 @@ pub struct Hello {
     /// none it asks is answered.
     #[serde(default)]
     pub chemosense: bool,
+    /// Whether it reads the `surface` a steer's frame says
+    /// ([`Frame::Steer`](super::Frame::Steer)) and has its node mark
+    /// the steer by it, or refuses the steer where a page asked it
+    /// and no mark was laid. An end older than this drops the word
+    /// unread and delivers the steer unmarked, which its session
+    /// reads as the person's own line, so none is sent a steer a
+    /// page asked.
+    #[serde(default)]
+    pub steers_surface: bool,
 }
 
 /// Which machines a node links with.
@@ -545,6 +562,7 @@ impl Membership for Realm {
             stood: true,
             stays: true,
             unbegun: true,
+            regrows: true,
             weighs: true,
             stands: true,
             secrets: true,
@@ -567,6 +585,7 @@ impl Membership for Realm {
             biddings: true,
             arrangements: true,
             chemosense: true,
+            steers_surface: true,
         }
     }
 

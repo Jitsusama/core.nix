@@ -262,7 +262,7 @@ pub(super) async fn serve<S: Store>(
         Ok(
             asked @ (Asked::AgainOwn(_)
             | Asked::UnnameOwn {}
-            | Asked::ParkOwn {}
+            | Asked::ParkOwn { .. }
             | Asked::StoodOwn {}
             | Asked::HeldOwn {}
             | Asked::Typed(_)
@@ -398,7 +398,9 @@ impl<S: Store> Present<'_, S> {
                         ending = its;
                         reply
                     }
-                    Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
+                    Ok(Asked::ParkOwn { wakes_at }) => {
+                        own::park(self.shared, (self.pid, self.started), &wakes_at)
+                    }
                     Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
                     Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),

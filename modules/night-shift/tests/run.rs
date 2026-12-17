@@ -629,6 +629,27 @@ fn a_failing_job_fails_the_run_with_its_status() {
 }
 
 #[test]
+fn a_job_that_asks_for_a_later_try_ends_the_run_75_as_a_wait() {
+    let machine = Machine::new();
+    let output = machine.run("", "exit 75");
+    assert_eq!(output.status.code(), Some(75), "{}", said(&output));
+    assert!(
+        !machine.state("test-job.done").exists(),
+        "a job that asked for a later try left a done mark"
+    );
+    assert!(
+        said(&output).contains("the job asked for a later try, which goes on"),
+        "{}",
+        said(&output)
+    );
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !errors.contains("later try") && !errors.contains("failed"),
+        "a job that asked for a later try was said as a failure: {errors}"
+    );
+}
+
+#[test]
 fn a_command_that_isnt_there_fails_the_run() {
     let machine = Machine::new();
     let output = Command::new(env!("CARGO_BIN_EXE_night-shift"))

@@ -157,6 +157,14 @@ QtObject {
                 run.steps.filter(step => step.rest).length, run.steps[0].past],
             [["follows", "hails"], { pose: Mail.DRAWN.posts[Trots.STOOD], x: Mail.OVER,
                 faces: -1, set: "laden" }, true, 1, 1]);
+        // A pivot where he stood and then a creep read as a stop and a spin
+        // (Joel, 2026-12-16: "natural flow of what it does"); the round's
+        // turns are held the same way in margin-cat-letters.qml.
+        expect("packed on the side she leaves by, he turns to her through a step into his "
+            + "run: each drawing of the turn a pixel on, and his trot whole from the first",
+            Ledge.drawn(ran(packed(-1, false), 544, 4533)).slice(0, 5)
+                .map(on => [on.stands.puppy.x - 638, frames(on)]),
+            [[1, 4], [1, 5], [1, 4], [0, 3], [-2, 2]]);
         expect("while she walks he trots, no faster than she does; she sat, he gallops",
             [Math.max(...way.filter(on => on.ends <= sits && on.y === 0).map(on => on.came)),
                 Math.max(...way.filter(on => on.ends > sits).map(on => on.came)),

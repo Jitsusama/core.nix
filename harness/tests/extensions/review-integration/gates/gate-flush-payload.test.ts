@@ -39,7 +39,7 @@ function lines(panel: GatePanel): string[] {
 describe("the payload of a write gate", () => {
 	it("starts on the margin the gate's own rows keep, not held off it", () => {
 		const drawn = lines({
-			destination: "quay/world#2000980 · meteorite",
+			destination: "quay/world#2000980 · elsewhere",
 			payload: { body: "Fixed in 0671cb0." },
 		});
 
@@ -52,7 +52,7 @@ describe("the payload of a write gate", () => {
 
 	it("keeps quoted context inset, since quoting is the point there", () => {
 		const drawn = lines({
-			destination: "quay/world#2000980 · meteorite",
+			destination: "quay/world#2000980 · elsewhere",
 			context: [{ who: "C4 marlo", body: "Why not a plain mutex?" }],
 			payload: { body: "Fixed in 0671cb0." },
 		});

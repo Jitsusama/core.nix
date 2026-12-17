@@ -116,7 +116,9 @@ const BESIDE: &str = ".before-share-";
 
 /// Takes `folder` away, unless something works inside it. A folder made
 /// read-only, as Go's module cache is, is made writable so its files can
-/// go.
+/// go. One that is there no longer once it comes to be removed, or goes
+/// while it is, was taken by another hand, as each link that hears a
+/// quest ended sweeps the one scratch: there is none, and nothing failed.
 pub fn take_away(folder: &Path, users: &dyn Users) -> Removal {
     if !folder.exists() {
         return Removal::Absent;
@@ -126,6 +128,7 @@ pub fn take_away(folder: &Path, users: &dyn Users) -> Removal {
     }
     match remove(folder) {
         Ok(()) => Removal::Removed,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Removal::Absent,
         Err(error) => Removal::Stuck(error),
     }
 }
@@ -436,6 +439,34 @@ mod tests {
         assert!(
             !elsewhere.join("plan.md").exists(),
             "while what the link leads to lost its own"
+        );
+    }
+
+    /// Another link's sweep of the same scratch, come first: it takes
+    /// the folder away as this sweep asks what works inside it.
+    struct Sweeping(PathBuf);
+
+    impl Users for Sweeping {
+        fn inside(&self, _: &Path) -> bool {
+            fs::remove_dir_all(&self.0).expect("swept by another");
+            false
+        }
+    }
+
+    // Each link that hears a quest ended at both its ends sweeps the
+    // one scratch. The sweep that comes second finds it gone under
+    // its hands, which is no failure to tell the log of.
+    #[test]
+    fn a_scratch_another_sweep_took_first_is_absent_and_no_failure() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir_all(scratch.join("clone")).expect("made");
+        fs::write(scratch.join("clone/notes.md"), "notes\n").expect("written");
+
+        let taken = take_away_keeping_aside(&scratch, &Sweeping(scratch.clone()));
+        assert!(
+            matches!(taken, Removal::Absent),
+            "wanted a scratch gone before this sweep removed it absent, not {taken:?}"
         );
     }
 

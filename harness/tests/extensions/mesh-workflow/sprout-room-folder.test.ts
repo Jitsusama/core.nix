@@ -20,12 +20,21 @@ import { AT_ITS_NODE, answering, said, seat } from "./support/sprout.ts";
 const ENDS =
 	"so 221afaaf sprouts nothing there: a lane begins in a folder within its asker's tree, named with --in, or in that tree itself, with `mycelium --realm tide sprout -- WORDS`";
 
+/** How a node of 17 December 2026 ends one, which may name a repository too. */
+const ENDS_NEWER =
+	"so 221afaaf sprouts nothing there: name with --in a folder within its asker's tree or a repository as <host>:<owner>/<repo>, or leave --in out for that tree itself";
+
 /** What the node says was wrong with each folder a room's session named. */
 const WRONG = [
 	"/home/tern/zone/rows isn't there: No such file or directory (os error 2)",
 	"/data/trees/w-17/src/zone/rows isn't there: Permission denied (os error 13)",
 	"/data/src/skiff isn't within its hold's tree, /data/trees",
 ];
+
+/** Each folder's refusal, as a node of either day ends it. */
+const REFUSALS = [ENDS, ENDS_NEWER].flatMap((ends) =>
+	WRONG.map((wrong) => [wrong, ends] as const),
+);
 
 /** A node's refusal `why`, as mycelium writes one it was answered. */
 const refusing = (why: string): Ran => ({
@@ -39,25 +48,30 @@ const INSTEAD =
 	/ Don't ask again with this folder\. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: .* name a cloud machine beside this one in machine, with the zone as folder\.$/u;
 
 describe("a folder a room's node refuses", () => {
-	it.each(WRONG)("says what was wrong and what to ask: %s", async (wrong) => {
-		const { run } = answering(refusing(`${wrong}, ${ENDS}`));
-		const answer = await sproutFrom(
-			{ words: "tea", folder: "zone/rows" },
-			"/home/tern",
-			"42P0R4",
-			run,
-			undefined,
-			seat(),
-		);
-		const text = said(answer);
-		expect(text).toContain(
-			`⊘ Nothing was sprouted: ${wrong}, so 221afaaf sprouts nothing there. Don't ask again`,
-		);
-		expect(text).toMatch(INSTEAD);
-		// Neither mycelium's own command nor the same folder again.
-		expect(text).not.toMatch(/--in|mycelium --realm|same words, folder/u);
-		expect(answer.details).toEqual({});
-	});
+	it.each(REFUSALS)(
+		"says what was wrong and what to ask: %s, %s",
+		async (wrong, ends) => {
+			const { run } = answering(refusing(`${wrong}, ${ends}`));
+			const answer = await sproutFrom(
+				{ words: "tea", folder: "zone/rows" },
+				"/home/tern",
+				"42P0R4",
+				run,
+				undefined,
+				seat(),
+			);
+			const text = said(answer);
+			expect(text).toContain(
+				`⊘ Nothing was sprouted: ${wrong}, so 221afaaf sprouts nothing there. Don't ask again`,
+			);
+			expect(text).toMatch(INSTEAD);
+			// Neither mycelium's own command nor the same folder again.
+			expect(text).not.toMatch(
+				/--in|mycelium --realm|<host>|same words, folder/u,
+			);
+			expect(answer.details).toEqual({});
+		},
+	);
 
 	it("says any other refusal of a room's node as it came", async () => {
 		const why =

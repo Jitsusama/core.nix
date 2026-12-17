@@ -111,11 +111,11 @@ export function recentEvents(
 
 /** What each quest action that moves a document's stage says it did. */
 const STAGE_WORDS: Readonly<Record<string, string>> = {
-	think: "is being thought through",
-	draft: "was drafted",
-	build: "is being built",
-	conclude: "was concluded",
-	retire: "was retired",
+	think: "is being foraged for",
+	draft: "was colonised",
+	build: "is fruiting",
+	conclude: "sporulated",
+	retire: "was aborted",
 };
 
 /**

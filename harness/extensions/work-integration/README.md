@@ -475,6 +475,38 @@ carries, and no other checkout's push hears of it. A sentence
 belongs to the entry it was written in, so a folder spelled twice
 says only what the entry that is its road holds.
 
+## A Call That Names No Tree
+
+Every action past `tree`, `snapshot`, `trees`, `tidy` and `reclaim`
+acts on one held tree, and a call may leave `tree` out where this
+session asked for exactly one worktree with `work tree`: that one is
+used. The broker lists every tree the machine's records hold, since
+a tree outlives the session that cut it, and the choice was once
+made over all of them, so on a machine many sessions share no call
+held exactly one. In the day to 17 December five sessions there
+were refused so, one with 99 trees named for a session that had cut
+one.
+
+A session's own are the worktrees it cut or took up by asking, and
+those whose records name it, as a session a pi host resumed after a
+restart holds its own. A plain pi's record names its process, so one
+resumed in a new process names its tree, as a listing marks it an
+earlier session's, and a tree the process ran for an earlier
+conversation is that one's until this one asks for it or lists it.
+Several are still a question, naming only those, and none is said
+with how a tree is named. A snapshot, a tree a carry
+made, another session's tree and a hypha's tree are acted on only by
+name: a hypha lists every tree it ever cut and several sessions
+extend one at once, so extending it says nothing of which tree a
+session works in. A tree that is named is found among all that are
+held, as before. `tidy` and `reclaim` choose their checkout by their
+own rule, which this leaves alone.
+
+Another package asks the same of the layer it hears on `work:ready:v1`,
+with `ownWorktrees`, rather than reading the records for itself: the
+hypha tool adopts a session's own tree that git reads as a main
+checkout without asking force.
+
 ## Trees It Did Not Cut
 
 A quest cuts its own trees and records them in its own front
@@ -578,7 +610,8 @@ next run, and no tree's own name can pass for one half removed. So
 nothing a checkout didn't write is removed, and the line says what
 stands moved out (`keptOut`: its `folders`, its `files` and `mb`
 by the record each take writes beside the folder it filled, and
-`oldestDays`); no sweep takes that. A tree that can't be read so
+`oldestDays`); that goes thirty days on, as below. A tree that
+can't be read so
 stays whole, the line saying why (`kept`, its first twenty, and
 `keptMore`): one with no `.git-was` file, one that still holds a
 `.git`, one that is or holds a repository of its own, one whose
@@ -1136,6 +1169,38 @@ says them all the same. The claims go through the same handle: a
 sweep whose first ask of them throws fails with nothing taken, and
 its second, before the idle phase, lets none of the holders' let-go
 trees go.
+
+`sweep-kept.json` names the trees a run kept, and nothing named
+every folder: one no record names is in no line and no row. So
+`node scripts/pi-sweep.ts --folders` sweeps nothing and lists, on
+stdout, every folder where the broker cuts its trees
+(`sweep-folders.ts`, `lib/core/work/folders-listed.ts`), a line
+each, its fields parted by tabs: its path; who holds it by kind (a
+live session, a parked record, a hypha's claim with the ids of
+those that list it, nothing, or two of those); whether it is spent or why it
+stays; its bytes as `du` counts them; when it was made and its
+record last used, or `no record`; and the newest write under it,
+where it was sized whole. It judges nothing: why a folder stays is
+the last run's word in `sweep-kept.json`, or else the rule whose
+memory holds it as kept (`idle-kept.json`, `provided-kept.json`,
+`others-kept.json`, `ended-kept.json`) with when that rule judged
+it, as a verdict may have lapsed since and only git in the tree
+says so. Spent is said only of a folder a sweep moved aside to
+remove or made again where it took a tree, and a folder no rule
+named reads `unjudged`. A parked record is one whose holders
+aren't seen running, and a session that cut its tree in an
+earlier process may read as one: its record's last use, minutes
+old, is what tells it from one left behind. On a Mac each size says it is at most that, since a cloned
+file counts whole each time.
+The sizes are walked for a minute, or the seconds `--within=`
+gives, the folders nothing holds first, so a bound that stops them
+still leaves every folder its line; the last line says what was
+not reached, a reading it couldn't make among it. It takes no turn
+at the lock, loads no provider, and changes no tree and no record:
+the records are read with none dropped, where the broker's own
+recall drops one whose tree is gone. Redirect it to a file, as a
+machine's listing runs to thousands of lines.
+
 A sweep that failed, or left trees unjudged, says so into the
 machine's count of its own pains too, once a run (`sweep-pain.ts`):
 its log and its runner's journal are read by nobody until a disk
@@ -1571,10 +1636,75 @@ index, the tree and the record back, saying the tree as kept. A
 copy of the index found with no note keeps the tree, never written
 over.
 
-Left as they are: nothing removes a ref under `refs/pi-aside/`, so
-each stays until someone deletes it; a session that later resumes
-on a tree taken so is not told the ref; and a host's own sweep,
-which paces nothing, keeps such trees as before.
+Work kept so goes in its turn (`lib/core/work/kept-work/`,
+`sweep-kept-work.ts`). A ref under `refs/pi-aside/`, and a folder
+moved out of a tree set aside to `stranded-kept/`, is kept thirty
+days from its making: the moment a ref's own name carries, the
+newest write of a folder or of its record. The sweeper outside
+every host then takes it, five a run and the oldest first, pausing
+before each as before an idle take, in a run that had its turn and
+before it ends the owner rows, under the sweep's own watch for a
+call, and beginning none once it has spent ten minutes. One stays past its days while a
+hypha it was kept for has a living session on this machine, by the
+reading the sessionless rule goes by
+(`extensions/quest-workflow/sessions/living-hyphae.ts`): a ref by
+the hyphae its commit's record says claimed the tree, a folder by
+a living hypha listing a tree of its name, and a room's tree put
+aside by a living hypha listing the tree at the place it was put
+aside from. What works in a thing is asked again after the pause,
+the moment before it goes. It stays too where that
+reading isn't whole, where a record says the tree was claimed and
+names none of its hyphae or more than it lists, where its making can't be
+dated, and, for a folder, while the tree it came out of still
+stands set aside or something works in it. One whose record names
+nobody goes by its days alone. A ref is deleted only while it
+names the commit that was read, and never through a symbolic ref
+laid among them; the commit then stands until that
+repository's own collection prunes it, and after that nothing
+brings the work back. So each taking is a line of the runner's
+journal and of `sweep.log` (`keptWork`), naming the ref with its
+repository and its whole commit, or the folder with its files and
+size, and a line says how many stand, how many are past their
+days and why each that stays does. A machine takes nothing until
+a run of it has named a thing that would go: that run names each,
+the first five in the journal and up to two hundred in `sweep.log`
+(`keptWork.listed`), takes none and leaves a mark beside the notes
+saying when, and the run after takes them. A run that finds
+nothing past its days leaves no mark, so the first taking never
+follows a listing of nothing. Once the mark stands, every run
+whose reading of living hyphae was whole writes it anew, and one
+that finds it
+older than the week a session counts as living lists again and
+takes none: a machine off that long reads every hypha as left
+until its sessions are back. A repository's refs have a first run
+of their own, kept in its note, so one git couldn't list when the
+machine's mark was made is still named a run before any ref in it
+goes. Each taking is logged as it begins (`keptWorkTaking`), so a
+run that dies in one leaves a word of it; a folder or a tree that
+wouldn't go whole is said as one part of which may be gone.
+
+The refs lie in the repositories, and a sweep reads only those
+whose trees ended that run. So each putting aside notes its
+checkout under `aside-refs/` in the work state folder, and the
+refs made before the notes were are found once from `sweep.log`,
+which names the checkout of every one (`asideIn`). A note goes
+once its repository holds no such ref, or once its checkout is
+gone from a folder that still stands (`keptWorkNotesDropped`);
+where that folder is gone too, as on a disk not mounted this hour,
+the note waits. A repository git couldn't list, one the fence's
+guard won't run git in, and one whose list can't be parted whole
+into refs, as a record holding the parting bytes leaves it, is
+said and judged by no run until it can be.
+
+Left as they are: a ref in a repository no note and no line of the
+log names is never found, so it stays until someone deletes it; a
+machine whose `sweep.log` went with its lane finds only the refs
+put aside since; a ref made by a run that died before its note
+was written is found only if the log named it before that one
+reading; a session that later resumes on a tree taken so is not
+told the ref; a hypha whose only session has been parked, or has
+run with no window and no host, for over a week reads as left; and a host's own sweep, which paces nothing,
+keeps such trees as before and takes no kept work.
 
 A session that joins a snapshot as a sweep takes it finds it gone
 once its own claim is written, and cuts it afresh.
@@ -2054,6 +2184,35 @@ host that held the conversation between two sightings and wrote
 nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
+
+At the same moments, and under a look for a call of its own, made
+as it comes to take, it passes
+over the strict sandbox's folders (`sweep-sandbox.ts`,
+`lib/internal/sandbox/folders-pass.ts`): each strict session's
+temporary folder and its folder of gcloud's settings, under
+`~/.cache/pi-sandbox`, and the temporary folder of a process with
+no session. One goes once nothing in it changed for seven days, no
+roster holds its session, no session of its name is on the mesh
+and no process stands in it; what that costs is the temporary
+files of a session resumed after a week it changed none of them
+in. The pass removes through the folder held open, since fenced
+commands may write `~/.cache` and could turn a removal by path. A
+machine takes none until a pass of it has counted a folder that
+may go: that pass says how many and the bytes they hold, and the
+pass a day on takes them, two gibibytes or two hundred thousand
+files at most and for five minutes at most, the longest unchanged
+first; one that stopped there is taken up an hour on. A pass that
+can't stamp its start only counts, since nothing would hold the
+next one off. A session's folder stays where the mesh can't be
+read whole, which is where a realm may be left out, a folder of
+presences can't be listed, or its own presence stands and can't be
+read as one; on a machine no host ever kept a roster on, no roster
+holds it. Its line says what it took and counts what stayed, each
+under why: `sandbox folders: took 3, holding 1048576 bytes; left:
+held by a roster or on the mesh 4;` and so on, naming the first
+folder that wouldn't go, or `sandbox folders: none taken this
+run:` with the reason, as where what the pass asked the machine
+failed.
 
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each
@@ -2566,10 +2725,14 @@ For the moment the place stands empty between the two renames, a
 reading of the records by another process drops the record of a
 tree whose folder is gone, as it does one removed by hand, and the
 carries that record kept go with it.
-Nothing removes a tree put aside, and one put
-aside carries no name of whose it was beyond its place and time, so
-each such return costs the room one more checkout's files until
-someone takes them out. An older carried tree isn't told from a
+A tree put aside is kept thirty days, counted again from the last
+time its own git moved, and then taken by the sweeper outside
+every host as other work kept for an ended session is
+(`lib/internal/carry/earlier-kept.ts`); the session is told so as
+it arrives. One put aside carries no name of whose it was beyond
+its place and time, so it stays past its days only while a living
+hypha lists the tree at the place it was put aside from, which is
+the carried session's own by then. An older carried tree isn't told from a
 newer one standing there, so a session carried back with less than
 it left, by a carry that hasn't arrived there, has the tree with
 more put aside, whole. Each tree an

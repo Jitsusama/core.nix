@@ -224,7 +224,7 @@ onLinux {
       sited = lib.concatStringsSep " " (lib.toList sites.ExecStart);
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, the store's own door for a line said into the void with its places in a realm (or is told one in none), reads the harness where it isn't installed, outlives a switch, isn't declared for its node to prove by its unit and the system's link to its program, or asks systemd of a unit the account doesn't run, for the shell or for the sessions' terminal, or takes the sites' server for another unit, slice or program than the account runs it as."
+      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, the store's own door for a line said into the void with its places in a realm (or is told one in none), takes a read of a landing from any program as only a check's daemon may, reads the harness where it isn't installed, outlives a switch, isn't declared for its node to prove by its unit and the system's link to its program, or asks systemd of a unit the account doesn't run, for the shell or for the sessions' terminal, or takes the sites' server for another unit, slice or program than the account runs it as."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock --void-with " started
         && lib.hasInfix "/scripts/void-line.ts\",\"--record\",\"" started
@@ -232,6 +232,9 @@ onLinux {
         && lib.hasInfix "/mesh-workflow/messages\",\"--quests\",\"" started
         && lib.hasInfix "/quest-workflow/quests\",\"--node\",\"%t/mycelium/harbour.sock\"]" started
         && !lib.hasInfix "--void-with" alone
+        # What the person read is taken from the launcher alone (src/read.rs).
+        && !lib.hasInfix "--reads-from-any" started
+        && !lib.hasInfix "--reads-from-any" alone
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
         && !lib.hasInfix "--map" started
         && !lib.hasInfix "--map" alone

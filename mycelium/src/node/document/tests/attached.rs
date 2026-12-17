@@ -16,7 +16,7 @@ use crate::wire::{Document, Kept};
 const LIST: &str = "attachments";
 
 /// What refuses a name that is no document and no attachment.
-const UNNAMED: &str = "the quest's hypha names no such document";
+const UNNAMED: &str = "the hypha's record names no such document";
 
 /// Writes `text` as kestrel's attachment `name` in `store`.
 fn attach(store: &Path, name: &str, text: impl AsRef<[u8]>) {

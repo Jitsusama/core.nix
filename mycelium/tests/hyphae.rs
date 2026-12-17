@@ -152,7 +152,7 @@ fn node(asked: &Value) -> Value {
     let (record, readme) = match named["quest"].as_str() {
         Some(KESTRL) => (kestrl(), README),
         Some(OSPREY) => (osprey(), STEERS),
-        _ => return json!({"Err": "this machine holds no such quest"}),
+        _ => return json!({"Err": "this machine holds no such hypha"}),
     };
     let document = match named["document"].as_str() {
         None | Some("plans/unsaid.md") => {
@@ -171,7 +171,7 @@ fn node(asked: &Value) -> Value {
 /// the first quest's record and README, and its plan kept home.
 fn worker(asked: &Value) -> Value {
     let Some(named) = asked.get("Hyphae") else {
-        return json!({"Err": "not an ask of the worker socket: no read of its quests"});
+        return json!({"Err": "not an ask of the worker socket: no read of its hyphae"});
     };
     let Some(quest) = named["quest"].as_str() else {
         let (records, more) = match named["after"].as_str() {
@@ -186,7 +186,7 @@ fn worker(asked: &Value) -> Value {
         return json!({"Ok": {"Hyphae": {"records": records, "more": more}}});
     };
     if quest != KESTRL {
-        return json!({"Err": "this machine holds no such quest"});
+        return json!({"Err": "this machine holds no such hypha"});
     }
     let document = match named["document"].as_str() {
         None => return json!({"Ok": {"Hypha": {"record": kestrl()}}}),
@@ -397,7 +397,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
 /// terminal would follow, as no mesh name does, to be seen escaped.
 fn worker_that_read(asked: &Value) -> Value {
     let Some(named) = asked.get("Hyphae") else {
-        return json!({"Err": "not an ask of the worker socket: no read of its quests"});
+        return json!({"Err": "not an ask of the worker socket: no read of its hyphae"});
     };
     let from = "tern\u{1b}[2J";
     match (named["quest"].as_str(), named["document"].as_str()) {
@@ -410,7 +410,7 @@ fn worker_that_read(asked: &Value) -> Value {
             let document = json!({"Said": README});
             json!({"Ok": {"Hypha": {"record": osprey(), "document": document, "from": from}}})
         }
-        (Some(_), _) => json!({"Err": "this machine holds no such quest"}),
+        (Some(_), _) => json!({"Err": "this machine holds no such hypha"}),
     }
 }
 
@@ -487,7 +487,7 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
     let (ran, _) = on_a_worker_machine(home.path(), &socket, &["show", OSPREY, "-o", "json"]);
     assert!(!ran.status.success(), "a quest not held fails: {ran:?}");
     assert!(
-        String::from_utf8_lossy(&ran.stderr).contains("this machine holds no such quest"),
+        String::from_utf8_lossy(&ran.stderr).contains("this machine holds no such hypha"),
         "in the node's own words: {ran:?}"
     );
 
@@ -564,7 +564,7 @@ fn an_answer_that_is_none_fails_in_words() {
     );
     // Its list is the daemon interface's, and fails as the node's too.
     let (ran, _) = on_a_machine(home.path(), &socket, &["list"]);
-    let unlisted = format!("the node at {} didn't list its quests", socket.display());
+    let unlisted = format!("the node at {} didn't list its hyphae", socket.display());
     assert!(
         self::told(&ran).contains(&unlisted),
         "which node, and what of it: {ran:?}"
@@ -639,7 +639,7 @@ fn a_machine_lists_from_after_a_quests_id_as_a_worker_machine_does() {
     let (ran, _) = on_a_machine(home.path(), &socket, &["list", "--after", "../x"]);
     let told = told(&ran);
     assert!(
-        told.contains("the index is listed from after a quest's id"),
+        told.contains("the index is listed from after a hypha's id"),
         "in the words a room's node refuses it in: {told}"
     );
     assert_eq!(taken(&asked), [""; 0], "and the node is asked nothing");
@@ -648,7 +648,7 @@ fn a_machine_lists_from_after_a_quests_id_as_a_worker_machine_does() {
     assert!(ran.status.success(), "none after the last is no failure");
     assert_eq!(
         printed,
-        format!("The node lists no quest after {OSPREY}.\n"),
+        format!("The node lists no hypha after {OSPREY}.\n"),
         "and is said as none after it, not as none at all"
     );
 }
@@ -786,7 +786,7 @@ fn a_node_the_command_starts_answers_the_word_itself() {
     let (held, _) = of_its_node(home, &["show", OSPREY]);
     let told = told(&held);
     assert!(
-        told.contains("no such quest"),
+        told.contains("no such hypha"),
         "a quest the node doesn't hold fails as one it doesn't hold: {told}"
     );
 }

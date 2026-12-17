@@ -776,7 +776,7 @@ mod tests {
                                  "warn": 0.8},
                                 {"name": "week", "unit": "share", "windowHours": 168,
                                  "warn": 0.8}]},
-                {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+                {"name": "delta", "label": "Ridge team token", "kind": "team", "whose": "team"},
             ],
             "feeds": [{"name": "plan", "label": "Claude", "command": ["f"],
                        "budget": "claude"}],

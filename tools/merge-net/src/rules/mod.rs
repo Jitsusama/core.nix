@@ -5,8 +5,11 @@
 //! main's lists have moved (`heard`, `agree`).
 
 pub mod agree;
+mod by_area;
 pub mod heard;
 pub mod lock;
+
+pub use by_area::ByArea;
 
 use crate::watch::Changed;
 
@@ -31,10 +34,18 @@ pub struct Area {
     /// Whether a change to it is also sent through one VM test end to end,
     /// for what runs VM tests, whose change moves none of them.
     pub there: bool,
+    /// Whether a change to it owes its tests by the subtests that reach
+    /// what it touched, as a test that owns a moved file is owed, rather
+    /// than whole: a module's source and the tests that pin what it
+    /// does, which a revert mends and whole runs would hold each head for.
+    pub subtests: bool,
 }
 
 /// The word among an area's tests that sets `there`.
 const THERE: &str = "there";
+
+/// The word among an area's tests that sets `subtests`.
+const SUBTESTS: &str = "subtests";
 
 /// The areas `must-run.txt` names.
 pub fn areas() -> Vec<Area> {
@@ -42,8 +53,23 @@ pub fn areas() -> Vec<Area> {
 }
 
 /// Read areas from lines of `name: path... => test...`, skipping comments
-/// and blank lines, or say which line doesn't read.
+/// and blank lines, or say which line doesn't read. No two share a
+/// name, which is how an area is told from another once read.
 pub fn parse(text: &str) -> Result<Vec<Area>, String> {
+    let areas = lines(text)?;
+    let twice = areas.iter().enumerate().find_map(|(at, area)| {
+        let earlier = &areas[..at];
+        let again = earlier.iter().any(|earlier| earlier.name == area.name);
+        again.then(|| area.name.clone())
+    });
+    match twice {
+        Some(name) => Err(format!("an area is named twice: {name}")),
+        None => Ok(areas),
+    }
+}
+
+/// Each line of `text` as its area, or the first that doesn't read.
+fn lines(text: &str) -> Result<Vec<Area>, String> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -61,14 +87,18 @@ pub fn parse(text: &str) -> Result<Vec<Area>, String> {
             };
             let mut tests = words(tests);
             let there = tests.iter().any(|test| test == THERE);
-            tests.retain(|test| test != THERE);
+            let subtests = tests.iter().any(|test| test == SUBTESTS);
+            tests.retain(|test| test != THERE && test != SUBTESTS);
             let area = Area {
                 name: name.trim().to_owned(),
                 paths: words(paths),
                 tests,
                 there,
+                subtests,
             };
-            if area.paths.is_empty() || (area.tests.is_empty() && !area.there) {
+            // An area owed by subtests has tests to owe them of.
+            let sent_through = area.there && !area.subtests;
+            if area.paths.is_empty() || (area.tests.is_empty() && !sent_through) {
                 return Err(format!("an area needs paths and tests: {line}"));
             }
             Ok(area)
@@ -79,12 +109,30 @@ pub fn parse(text: &str) -> Result<Vec<Area>, String> {
 /// What a change has to run first: each area it touches, with the files
 /// that touch it, the VM tests among `known` the areas name, sorted, and
 /// the areas to send through one VM test. With no names known, the tests
-/// are the areas' patterns.
+/// are the areas' patterns. The tests of an area marked `subtests` are
+/// apart, in `subtests`, each owed by the subtests that reach what the
+/// change touched; `whole` says whether it touches an area not so
+/// marked, or one a test is sent through, of which `needs` says more
+/// than the tests.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Needs {
     pub touched: Vec<(String, Vec<String>)>,
     pub tests: Vec<String>,
     pub there: Vec<String>,
+    pub subtests: Vec<String>,
+    pub whole: bool,
+}
+
+impl Needs {
+    /// The VM tests owed by the subtests that reach the change: those
+    /// `owning` a file of it and those an area marked `subtests` names,
+    /// sorted, each once.
+    pub fn by_subtests(&self, owning: &[String]) -> Vec<String> {
+        let mut owed: Vec<String> = owning.iter().chain(&self.subtests).cloned().collect();
+        owed.sort();
+        owed.dedup();
+        owed
+    }
 }
 
 /// Say which areas `files` touch, and which of `known`'s VM tests they run.
@@ -92,22 +140,38 @@ pub struct Needs {
 /// those run, since the rest would give main's result.
 pub fn needs(areas: &[Area], files: &[String], known: Option<&[String]>) -> Needs {
     let mut found = Needs::default();
-    let mut patterns: Vec<&str> = Vec::new();
+    let mut whole: Vec<&str> = Vec::new();
+    let mut reaching: Vec<&str> = Vec::new();
     for area in areas {
         let hit: Vec<String> = files
             .iter()
             .filter(|file| area.paths.iter().any(|path| matches(path, file)))
             .cloned()
             .collect();
-        if !hit.is_empty() {
-            found.touched.push((area.name.clone(), hit));
-            if area.there {
-                found.there.push(area.name.clone());
-            }
-            patterns.extend(area.tests.iter().map(String::as_str));
+        if hit.is_empty() {
+            continue;
         }
+        found.touched.push((area.name.clone(), hit));
+        if area.there {
+            found.there.push(area.name.clone());
+        }
+        found.whole |= area.there || !area.subtests;
+        let named = if area.subtests {
+            &mut reaching
+        } else {
+            &mut whole
+        };
+        named.extend(area.tests.iter().map(String::as_str));
     }
-    found.tests = match known {
+    found.tests = among(known, &whole);
+    found.subtests = among(known, &reaching);
+    found
+}
+
+/// The names among `known` that one of `patterns` matches, or the
+/// patterns themselves with no names known, sorted, each once.
+fn among(known: Option<&[String]>, patterns: &[&str]) -> Vec<String> {
+    let mut tests: Vec<String> = match known {
         Some(names) => names
             .iter()
             .filter(|name| patterns.iter().any(|pattern| matches(pattern, name)))
@@ -115,9 +179,9 @@ pub fn needs(areas: &[Area], files: &[String], known: Option<&[String]>) -> Need
             .collect(),
         None => patterns.iter().map(|&pattern| pattern.to_owned()).collect(),
     };
-    found.tests.sort();
-    found.tests.dedup();
-    found
+    tests.sort();
+    tests.dedup();
+    tests
 }
 
 /// What a change touching `files` runs first, given `said`, what
@@ -323,6 +387,12 @@ mod tests {
     fn a_line_without_its_tests_is_refused() {
         parse("boot: modules/plymouth/*").expect_err("a line with no `=>` was read");
         parse("boot: => vm-boot-*").expect_err("a line with no paths was read");
+        let twice = parse("boot: a/* => vm-a\nlock: b/* => vm-b\nboot: c/* => vm-c\n");
+        assert_eq!(
+            twice,
+            Err("an area is named twice: boot".to_owned()),
+            "two areas of one name were read, though a name is how one is told from another"
+        );
         parse("# a comment\n\nboot: a/* => vm-a\n")
             .expect("a comment or a blank line was taken for an area");
     }
@@ -492,6 +562,146 @@ mod tests {
             let needs = needs(&areas(), &words(file), Some(&known));
             assert_eq!(needs, Needs::default(), "{file}");
         }
+    }
+
+    #[test]
+    fn a_change_to_the_agents_source_names_the_tests_that_walk_its_rows_by_subtests() {
+        // On 16 December #13451 moved the agents daemon's source, named
+        // no VM test and merged with none run: the two that walk its
+        // rows failed on main for three hours and twelve minutes, until
+        // #13599, whose own change to that source named only the one
+        // whose file it moved.
+        let pinned = words("vm-desktop-launcher-finds-sessions vm-desktop-looks");
+        let moved = "changed  agents\nchanged  vm-desktop-captures\n\
+                     changed  vm-desktop-launcher-finds-sessions\nchanged  vm-desktop-looks\n\
+                     changed  vm-desktop-looks-rows\n";
+        let source = "modules/agents/src/cell_page.rs modules/agents/src/lib.rs \
+                      modules/agents/src/networks_place.rs modules/agents/src/rested.rs \
+                      modules/agents/src/started_by.rs modules/agents/src/watching.rs \
+                      modules/daemon-serve/src/serve/demand.rs";
+        let beside = "check-descriptions/agents-makes-the-launchers-rows.nix \
+                      modules/agents/contract/README.md modules/agents/contract/realm.json \
+                      modules/daemon-serve/checks.nix";
+        let found = first(
+            &areas(),
+            &words(&format!("{beside} {source}")),
+            Some(moved),
+            None,
+        );
+        assert_eq!(
+            found,
+            Needs {
+                touched: vec![("agents' rows".to_owned(), words(source))],
+                subtests: pinned.clone(),
+                ..Needs::default()
+            },
+            "#13451's paths don't name the two tests by their subtests, and none whole"
+        );
+        let again = "modules/agents/contract/README.md modules/agents/src/networks_place.rs \
+                     tests/desktop/looks/desktop-looks-vm-test.py";
+        let found = first(&areas(), &words(again), Some(moved), None);
+        assert_eq!(found.subtests, pinned, "#13599's paths don't name both");
+        // Only what moved from main is owed, as of any area.
+        let found = first(
+            &areas(),
+            &words(source),
+            Some("changed  vm-desktop-looks\n"),
+            None,
+        );
+        assert_eq!(found.subtests, words("vm-desktop-looks"));
+        // The daemon is compiled from more than its own source, and a row
+        // reworded through its lock or a crate it reads is the same
+        // change by another door (the round on #13722). Each pattern of
+        // the line is walked alone, so one taken off it is missed (the
+        // round on #13843: the serving crate's came off and none failed).
+        for compiled in [
+            "modules/agents/Cargo.lock",
+            "modules/agents/Cargo.toml",
+            "modules/agents/src/rested.rs",
+            "modules/daemon-serve/Cargo.toml",
+            "modules/daemon-serve/src/serve/demand.rs",
+            "modules/ready-rows/Cargo.toml",
+            "modules/ready-rows/src/fuzzy.rs",
+            "modules/system/Cargo.toml",
+            "modules/system/src/homes.rs",
+            "modules/terminal-kit/Cargo.toml",
+            "modules/terminal-kit/src/environment.rs",
+        ] {
+            let found = first(&areas(), &words(compiled), Some(moved), None);
+            assert_eq!(found.subtests, pinned, "{compiled} names neither");
+        }
+        // A head that moves nothing the daemon is compiled from names
+        // neither by this line, whatever of the daemon's else it moves.
+        let found = first(
+            &areas(),
+            &words(&format!("{beside} modules/agents/package.nix")),
+            Some(moved),
+            None,
+        );
+        assert_eq!(found, Needs::default());
+        // What else it is built with is left to the net, as the line says.
+        let left = "modules/agents/contract/places.json modules/agents/tests/words.json \
+                    modules/quickshell/launcher/words/agents.json \
+                    modules/spend-watch/contract/collection/hold-renting.json \
+                    modules/theme/glyphs.nix";
+        let found = first(&areas(), &words(left), Some(moved), None);
+        assert_eq!(
+            found.subtests,
+            Vec::<String>::new(),
+            "a file the line leaves to the net names one"
+        );
+    }
+
+    #[test]
+    fn an_area_marked_subtests_owes_its_tests_by_them_and_none_whole() {
+        let areas = parse(
+            "rows: rows/src/* => vm-rows vm-looks subtests\n\
+             boot: boot/* => vm-boot-*\n\
+             runner: runner/* => vm-looks there subtests\n",
+        )
+        .unwrap();
+        assert_eq!(
+            areas
+                .iter()
+                .map(|area| (area.subtests, area.there, area.tests.len()))
+                .collect::<Vec<_>>(),
+            [(true, false, 2), (false, false, 1), (true, true, 1)],
+            "the word wasn't read as a mark, or was kept among the tests"
+        );
+        parse("rows: rows/src/* => subtests").expect_err("no test to owe subtests of was read");
+        parse("rows: rows/src/* => there subtests").expect_err("no test was read, sent through");
+        let known = words("vm-boot-a vm-looks vm-rows");
+        let found = needs(&areas, &words("rows/src/a.rs"), Some(&known));
+        assert_eq!(
+            (found.subtests.clone(), found.tests.clone(), found.whole),
+            (words("vm-looks vm-rows"), Vec::new(), false),
+            "a module's source ran its tests whole, or owed none by their subtests"
+        );
+        // Beside an area that runs whole, each is owed its own way, and
+        // one sent through a test says so as any other does.
+        let found = needs(&areas, &words("boot/a rows/src/a.rs"), Some(&known));
+        assert_eq!(
+            (
+                found.subtests,
+                found.tests,
+                found.whole,
+                found.touched.len()
+            ),
+            (words("vm-looks vm-rows"), words("vm-boot-a"), true, 2)
+        );
+        let found = needs(&areas, &words("runner/a"), Some(&known));
+        assert_eq!(
+            (found.subtests.clone(), found.there.clone(), found.whole),
+            (words("vm-looks"), words("runner"), true)
+        );
+        // With no names known the patterns stand, so the ask is made.
+        let found = needs(&areas, &words("rows/src/a.rs"), None);
+        assert_eq!(found.subtests, words("vm-looks vm-rows"));
+        // Owed with those that own a file of the change, each once.
+        assert_eq!(
+            found.by_subtests(&words("vm-z vm-looks")),
+            words("vm-looks vm-rows vm-z")
+        );
     }
 
     #[test]

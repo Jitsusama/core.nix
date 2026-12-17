@@ -81,6 +81,14 @@ came_whole() {
 		echo "holds no record that reads"
 }
 
+# When a session's arrival ended, by its file here, one `came_whole`
+# read as whole: the time the landing machine wrote in it, by that
+# machine's clock, or nothing where it says none in words.
+ended_at() {
+	local file="$arrivals/$1/outbox.from-$to/$2.arrival.json"
+	jq -r '.at | strings | gsub("\\p{Cc}"; " ") | .[0:40]' "$file" 2>/dev/null || true
+}
+
 # What a session's arrival says of its quest's scratch, by its file
 # here, one `came_whole` read as whole, from the landing machine or
 # from one named after the session. Its first line is `laid`,

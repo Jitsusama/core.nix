@@ -46,6 +46,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   shares, as `--ssh-keeps-copies` names it.
 - `keeps.rs`: what a node keeps going for as long as it runs, beside
   what it serves: its probing, its ways and its counting of itself.
+- `laying.rs`: what `mycelium run --lay` and `mycelium ran` take,
+  the laying and the ask each puts to its node's own socket or the
+  worker socket it was told, and the holder a node starts for a
+  laid run.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
 - `node_awaited.rs`: how long a process a pinned key started waits
@@ -68,9 +72,13 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `regrowing.rs`: what `mycelium regrow` takes, and the regrow it
   asks its node's own socket or the worker socket it was told.
-- `running.rs`: what `mycelium run` takes, and a run asked at a
+- `running.rs`: what `mycelium run` takes, a run asked at a
   commit (`--commit REPOSITORY@ID`), asked once of the one machine
-  it names.
+  it names, a run fed its asker's input (`--input`), and a
+  stranger's run (`--stranger`), asked only where a machine says
+  the words one goes through; and a run asked of a node until a
+  machine takes it, asked of another where the one placed turned it
+  away, and how `mycelium run` ends where none ran it.
 - `sending.rs`: what `mycelium send` takes: who says the line, a
   session by its name or a program that is no session by its label,
   and what the node is asked to send for either.
@@ -82,6 +90,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the line to type alone.
 - `sprouting.rs`: what `mycelium sprout` takes, and the surface it
   says asks.
+- `stands_asked.rs`: what `mycelium stands` takes, and how the
+  sessions it names stand as the node asked answers, on its own
+  machine or on the machine `--on` names.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
