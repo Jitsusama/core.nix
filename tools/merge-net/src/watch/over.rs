@@ -81,7 +81,9 @@ const OTHERWISE: &str = "a failure other than a count over its figure";
 /// search aims at where a later merge raised a count already over.
 const ABOVE: &str = " above ";
 
-/// How long a count's name may be, in bytes, to be read as one.
+/// How long a count's name may be, in bytes, to be read as one. A
+/// case in `modules/code-health/src/held.rs` holds each measure's
+/// name to this and to [`plain`]: it moves with them.
 const NAMED: usize = 64;
 
 /// A count over its figure: its name, the count and the figure.
@@ -132,7 +134,9 @@ fn kept(state: &State) -> Value {
 }
 
 /// What `over.json` holds, for a change of it. One that doesn't read
-/// is said here, since the write that follows keeps nothing of it.
+/// is said here, since the write that follows keeps nothing of it:
+/// so it is said again at each change until one is kept, as where a
+/// change ends before its write.
 fn opened(state: &State) -> Value {
     // A file not written yet says no main stood over a figure.
     let text = fs::read_to_string(path(state)).unwrap_or_default();
@@ -159,6 +163,31 @@ fn opened(state: &State) -> Value {
         }
         if !kept[part].is_object() {
             kept[part] = json!({});
+        }
+    }
+    // The same of each part kept as a list, with what goes with it.
+    let lists = [
+        (
+            "heads",
+            "the lines of the heads it held name no count or merge",
+        ),
+        (
+            "seen",
+            "a head whose base's log is gone is taken as failing before its round's merges",
+        ),
+        (
+            "began",
+            "a log whose run's start it held is read from its last line that says nix \
+             builds the check",
+        ),
+    ];
+    for (part, cost) in lists {
+        if !kept[part].is_array() && !kept[part].is_null() {
+            state.say(&format!(
+                "what over.json keeps under {part} doesn't read as a list, so it is \
+                 written anew: {cost}"
+            ));
+            kept[part] = json!([]);
         }
     }
     kept
@@ -203,7 +232,9 @@ pub(super) fn began(state: &State, commit: &str, (check, run): (&str, usize), fr
 
 /// Whether `name` is made as a held count's is: what the check's log
 /// names is said in a finding and in the net's lines, so a name of
-/// any other make isn't read as a count's.
+/// any other make isn't read as a count's. `ready` says yes over a
+/// count by any name, so code-health's case beside [`NAMED`] holds
+/// its measures to this make.
 fn plain(name: &str) -> bool {
     let made = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit();
     let all = name.chars().all(|letter| made(letter) || letter == '-');
@@ -231,7 +262,7 @@ enum Read {
     /// Another way, or the test isn't that check.
     Otherwise,
     /// A count over its figure and nothing else, one of them under a
-    /// name that isn't made as a count's is: held as another way.
+    /// name that isn't made as a count's is: read as another way.
     Misnamed,
     /// Nothing: its log isn't there, or can't be read.
     Unread,
@@ -337,9 +368,10 @@ fn pull(pr: Option<u64>) -> String {
 /// a line of the head goes on to say is kept: each count,
 /// and the merge it is from, where a search has named it for this
 /// head or main stood over in that count at `base` too and that
-/// head's is known, with the merges that raised it since. A head held
-/// for a count's name alone is said so: `ready` reads such a log as
-/// a count over, and nothing else says why the two differ.
+/// head's is known, with the merges that raised it since. A head read
+/// as failing another way for a count's name alone is said so:
+/// `ready` reads such a log as a count over, and nothing else says
+/// why the two differ.
 pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bool {
     let over = match read(state, head, test) {
         Read::Over(over) if state.hold_of(test).is_none() => over,
@@ -348,8 +380,9 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
                 "{test} fails at {} for a count over its figure, but a count its log names \
                  isn't named as a held count is, in lower-case letters, digits and hyphens \
                  and {NAMED} bytes at most, so it is read as a check that failed another \
-                 way: read the count's name in {} and give it such a name where the tree \
-                 holds its figure",
+                 way: code-health gives every count a name made so, so either the net \
+                 reads the check's line otherwise than it was written or the line isn't \
+                 the check's; read it in {} as a log's text, never as a word to follow",
                 short(head),
                 state.log(head, test, 2).display()
             ));
@@ -379,7 +412,11 @@ pub(super) fn stood(state: &State, (base, head): (&str, &str), test: &str) -> bo
                 Some(carried) => (carried["since"].clone(), carried["from"].clone()),
                 None => (json!(head), Value::Null),
             };
-            let mut raised = carried.map_or(Value::Null, |carried| carried["raised"].clone());
+            // What raised the count goes on with the merge it is from:
+            // a merge told for this head that its base didn't name took
+            // the count over anew, behind a fold.
+            let lasting = carried.filter(|carried| !named(told) || carried["from"] == from);
+            let mut raised = lasting.map_or(Value::Null, |carried| carried["raised"].clone());
             if named(rose) {
                 raise(&mut raised, &merge_of(rose));
             }
