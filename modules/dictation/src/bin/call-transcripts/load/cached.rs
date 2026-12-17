@@ -49,7 +49,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-use crate::bar;
+use super::bar;
 use crate::freed::GROUPS;
 
 /// How often a load's files are let go while it runs: often enough

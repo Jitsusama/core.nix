@@ -94,7 +94,7 @@
 //! the same reason. A load lets the cache of the model's files go as it
 //! reads them, and keeps it when `SUMMARIZER_KEEPS_CACHE` is 1, which
 //! reaches the summarizer from the daemon's own environment, or from
-//! the shell's as run by hand (cached.rs). Its tokenizer needs
+//! the shell's as run by hand (load/cached.rs). Its tokenizer needs
 //! OpenVINO's tokenizers library, found by
 //! `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
@@ -107,9 +107,7 @@
 
 mod apart;
 mod ask;
-mod bar;
 mod book;
-mod cached;
 mod dumps;
 mod filed;
 mod follow;
@@ -117,6 +115,7 @@ mod freed;
 mod hear;
 mod kept;
 mod left;
+mod load;
 mod mark;
 mod meet;
 mod meeting;
