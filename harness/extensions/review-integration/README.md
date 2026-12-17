@@ -196,6 +196,16 @@ machines need to be treated the same").
   run in the strict sandbox reads neither say: it reads strangers'
   text, so what it would post is not theirs to have bid on, and a
   node lists neither to it.
+- A say that lets a post go, a press to post or an arrangement that
+  posts, is read only from a listener that stands apart from the
+  session's own account (`lib/mesh/stands-apart.ts`): a worker
+  machine's socket, in a folder of the node's own account. At home
+  the node serves in the person's own runtime folder, where any
+  command of a session could listen in its place and say they let a
+  post go; what is listed there may hold a post back and never lets
+  one go, and no row is laid there, since a press could post
+  nothing. A post there goes by the list and by the person behind
+  the session, as before.
 
 A node that lists no biddings, by not answering in time, by knowing
 no such kind or by a record for the change that doesn't read whole,
@@ -231,17 +241,18 @@ gate. One row stands for a change, the same review is shown once
 while its row is fresh (a day), or once more for a press that
 could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
-with no person, or where no node lists their biddings, since no
-press could come back. Where no row is laid the refusal says what
-it said before.
+with no person, or where no node that stands apart lists their
+biddings, since no press could come back. Where no row is laid the
+refusal says what it said before.
 
-Known wrong, 16 December. A worker machine's node serves a session
-neither kind until the node's change of that day reaches it, so a
-session there reads nothing said and lays no row. No link carries
-an arrangement, so a worker machine's node keeps none. Nothing asks
-a node to keep either say yet: the launcher's press is not built,
-and a node drops the bid from a want's choice until its own change
-carries it. A press is read as made after a showing by two
+Known wrong, 17 December. A worker machine's node serves a session
+neither kind until it runs the node's change of 16 December, so a
+session there reads nothing said and lays no row. At home, and on
+any machine whose node runs as the person's own account, no press
+and no arrangement posts and no row is laid, until the node there
+runs as an account of its own as a worker machine's does. No
+surface asks a node to keep an arrangement; the list root declares
+is the one maker of a standing say with no press. A press is read as made after a showing by two
 machines' clocks, the node's that kept the press and the session's
 that dated the showing; where they disagree by more than the time
 they took to press, the review is shown again, once; where the

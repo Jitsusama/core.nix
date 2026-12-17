@@ -15,6 +15,10 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `shows-a-held-review.test.ts`: a review held for want of their
   say, shown to them on a row, and let go by their press to post
   the draft they were shown.
+- `posts-only-by-a-node-apart.test.ts`: a say that lets a post go
+  is read only from a node no command of the session's account
+  could stand in for; at home what is listed may hold, never post,
+  and no row is laid.
 - `asks-its-node-once.test.ts`: one decision asks the session's
   node once, a post not let go says whether its node said nobody
   asked, was not asked or has not said, and a start still going is

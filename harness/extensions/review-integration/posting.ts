@@ -436,11 +436,13 @@ export async function postingFor(
 	const node = await biddenFor(bound, session, proposal, reads, asking.draft);
 	const bidden = node?.bidden;
 	const pressed = node?.pressed === undefined ? {} : { pressed: node.pressed };
+	// A row asks for a press, so none where no press to post is read.
+	const rows = node !== undefined && !node.unpressable;
 	if (bidden?.says === "hold") {
 		return {
 			may: false,
 			why: bidden.why,
-			...(bidden.waits === undefined
+			...(bidden.waits === undefined || !rows
 				? {}
 				: rowFor({
 						held: "asked",
@@ -473,7 +475,7 @@ export async function postingFor(
 	return {
 		may: false,
 		why: `${listed.why} ${nobodyBehind(none)}`,
-		...(node === undefined
+		...(!rows
 			? {}
 			: rowFor({
 					held: "unexpected",
