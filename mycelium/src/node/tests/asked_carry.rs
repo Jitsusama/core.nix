@@ -9,6 +9,7 @@ use super::carried_beside::as_its_links_end;
 use super::carries_itself::skiff_given_a_session_alone;
 use super::carries_itself::told_its_session;
 use super::run_whole::QUEST;
+use super::weighed::on_its_word::quest_reads;
 use super::weighed::{WEIGHED, handed, skiff_given_a_session, weighs_beside};
 use super::*;
 use crate::share::exchange::AskedGiven;
@@ -585,14 +586,6 @@ async fn a_programs_carry_is_kept_naming_its_session_and_laid_for_the_machines_m
         kept,
         "and kestrel made skiff, so the same line is laid in the quest's outbox for it"
     );
-}
-
-/// Lays `readme` as the README of the quest skiff's session is held
-/// in, in the store of quests skiff keeps in `dir`.
-fn quest_reads(dir: &Path, readme: &str) {
-    let quest = dir.join("places").join("quests").join(QUEST);
-    fs::create_dir_all(&quest).expect("the quest's folder");
-    fs::write(quest.join("README.md"), readme).expect("its README");
 }
 
 // A session whose quest had ended on the machine it rested on
