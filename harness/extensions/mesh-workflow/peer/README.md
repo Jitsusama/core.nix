@@ -30,7 +30,8 @@ add a level every import then names.
   from outside: the ask their words went on to, and an answer that
   named none.
 - `steer-unshown.ts`: what the session reads over their words that
-  named no ask, where its question has said more than one.
+  named no ask, where its question has said more than one, and over
+  their words written to an ask that gave way.
 - `again.ts`: an ask from outside that the session begin again,
   handed to whoever weighs it, and its answer sent to the asker.
 - `hearing.ts`: who is still there, taking each message once, judging
