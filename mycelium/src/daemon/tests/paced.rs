@@ -172,6 +172,24 @@ fn read(answer: &str) -> Option<(u64, Instant)> {
     Some((moved, Instant::now()))
 }
 
+/// Notes the moment each answer past its first comes to the watch
+/// `running`, and moves both of `holds`'s kinds as each does, as on
+/// a node whose kinds move again before a watch has sent.
+fn moved_at_each_send(holds: &Arc<Paired>, running: &Running) -> Arc<Mutex<Vec<Instant>>> {
+    let sends = Arc::new(Mutex::new(Vec::new()));
+    let (holds, noted) = (Arc::clone(holds), Arc::clone(&sends));
+    let mut seen = running.0.clone();
+    tokio::spawn(async move {
+        while seen.changed().await.is_ok() {
+            let came = seen.borrow_and_update().map(|(_, came)| came);
+            noted.lock().expect("its sends").extend(came);
+            holds.moves(0);
+            holds.moves(1);
+        }
+    });
+    sends
+}
+
 /// A watch of each of `holds`'s kinds, each sent its kind whole.
 async fn watching_both(holds: &Arc<Paired>) -> [Running; 2] {
     let mut running = [watch_paired(holds, 0, 0), watch_paired(holds, 1, 1)];
@@ -271,6 +289,40 @@ async fn kinds_whose_builds_take_time_stay_at_one_moment_while_both_keep_moving(
         sessions[2], teams[2],
         "the next moment that builds one builds the other"
     );
+}
+
+// The pace a viewer is owed stands, whatever a moment's builds
+// took: a watch whose kind is built late at one moment and at once
+// at the next is sent no sooner than a window after its last send,
+// so no watch is sent more than ten times in any ten windows.
+#[tokio::test(start_paused = true)]
+async fn a_watch_is_sent_at_most_ten_times_in_any_ten_windows() {
+    let holds = Paired::new();
+    let running = watching_both(&holds).await;
+    let sends = [0, 1].map(|at| moved_at_each_send(&holds, &running[at]));
+    holds.moves(0);
+    holds.moves(1);
+    // The second kind built at their first moment takes forty
+    // milliseconds, and every build after it none.
+    let (begun, ending) = holds.slows_after(1);
+    begun.await.expect("the second kind built at their moment");
+    tokio::time::advance(Duration::from_millis(40)).await;
+    ending.send(()).expect("a build that waits on it");
+    tokio::time::sleep(BETWEEN_SENDS * 13).await;
+    for (kind, sends) in PAIR.iter().zip(&sends) {
+        let sends = sends.lock().expect("its sends").clone();
+        assert!(
+            sends.len() > 11,
+            "the {kind} watch is sent window after window: {sends:?}"
+        );
+        let crowded = sends
+            .windows(11)
+            .find(|span| span[10] - span[0] < BETWEEN_SENDS * 10);
+        assert_eq!(
+            crowded, None,
+            "the {kind} watch is sent eleven times within ten windows"
+        );
+    }
 }
 
 // The same node: the last kind built at a moment is built as long
