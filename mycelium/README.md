@@ -649,16 +649,17 @@ The harness mesh's messages and presence, carried between machines:
   on it as a taint that says never: it would come up and take
   no work. It reads so by the last record the machine said,
   which stands while it is stopped: that mark lifts only once
-  a person starts the machine and it says itself without it.
-  It reads so by its maker's marks, for as long as the make
-  stands. And it reads so by a line of the node's taints file
-  (`--vias-taints`), which a person takes out again while the
-  machine is stopped, and which bars only a machine whose
-  record declares anything at all. The node's own cordon only
-  prefers not and bars no start, nor does a taint of any other
-  key, whatever it says. While the taints file was never read
-  the node starts none, as it makes none: it can't tell which
-  machines the file sets aside. A start is one of its
+  a person starts the machine and the machine says itself
+  without the mark. It reads so by its maker's marks, for as
+  long as the make stands. And it reads so by a line of the
+  node's taints file (`--vias-taints`), which a person takes
+  out again while the machine is stopped, and which bars only
+  a machine whose record is there and declares something. The
+  node's own cordon only prefers not and bars no start, nor
+  does a taint of any other key, whatever it says. While the
+  taints file has not been read the node starts none, as it
+  makes none: it can't tell which machines the file sets
+  aside. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
