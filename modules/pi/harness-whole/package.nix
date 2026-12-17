@@ -90,6 +90,9 @@ let
     "skills/google-workspace-guide"
   ];
   named = commit != null;
+  # Keeps node from warning, on every run of a script of the harness's,
+  # that its package doesn't say which kind of module it holds.
+  quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
 in
 pkgs.stdenv.mkDerivation (_finalAttrs: {
   pname = "agentic-harness-pi";
@@ -176,7 +179,7 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
     # only name of it that stays as takes change.
     mkdir -p "$out/bin"
     printf '%s\n' '#!${pkgs.runtimeShell}' \
-      "exec ${lib.getExe nodejs} --disable-warning=MODULE_TYPELESS_PACKAGE_JSON $out/scripts/own-pain.ts \"\$@\"" \
+      "exec ${lib.getExe nodejs} ${quiet} $out/scripts/own-pain.ts \"\$@\"" \
       >"$out/bin/own-pain"
     chmod +x "$out/bin/own-pain"
     runHook postInstall
@@ -226,8 +229,13 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       fi
     ''}
     ${lib.getExe nodejs} -e "require('$out/node_modules/sqlite3')"
-    if ! HOME=$PWD "$out/bin/own-pain" 2000-01-01 >/dev/null; then
-      echo "the harness's own-pain command doesn't run its count" >&2
+    # Said and read back under the build's own folder, so nothing of it
+    # is left in what a machine takes: a command that ran nothing, or
+    # dropped its words, would end 0 as well.
+    HOME=$PWD "$out/bin/own-pain" met failed harness-build "The build said a pain" \
+      >/dev/null || true
+    if ! HOME=$PWD "$out/bin/own-pain" | grep -q "programs said 1 of their own"; then
+      echo "the harness's own-pain command doesn't keep a pain said to its count" >&2
       exit 1
     fi
     for gone in ${lib.escapeShellArgs leftOut}; do

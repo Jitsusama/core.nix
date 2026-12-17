@@ -19,40 +19,49 @@ let
   ran = lib.splitString " " (one follower.Service.ExecStart);
   rows = import ./lines.nix;
   # Whether a row is one the count takes and its source still writes:
-  # a program the count can name, a kind of pain, words of a length the
-  # count keeps with no digit in them, and every word it looks for
-  # written, on one line, in the file it names.
+  # a program the count can name, a process and a unit the journal can,
+  # a kind of pain, words of a length the count keeps with no digit in
+  # them, and one line of the file it names that opens its words as the
+  # row says, where it says, and holds every word the row looks for.
   sound =
     row:
+    let
+      opened = "\"${row.opens or ""}";
+      written = line: lib.hasInfix opened line && lib.all (held: lib.hasInfix held line) row.holds;
+    in
     builtins.match "[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}" row.program != null
+    && builtins.match "[A-Za-z0-9_.-]{1,15}" row.comm != null
+    && builtins.match "[a-z0-9-]+" row.unit != null
     && lib.elem row.kind [
       "failed"
       "refused"
     ]
     && builtins.match "[^0-9\n]{1,160}" row.words != null
     && row.holds != [ ]
-    && lib.all (held: held != "" && lib.hasInfix held (builtins.readFile row.said)) row.holds;
+    && lib.all (held: held != "") row.holds
+    && lib.any written (lib.splitString "\n" (builtins.readFile row.said));
 in
 # They read the Linux workstation's own units, which a Mac can't evaluate.
 onLinux {
   # One unit of the account's follows its journal for as long as its
   # session lasts, in the background, begun again a minute after it ends,
-  # given the count's script, journalctl and the table, only where the
-  # harness's count is installed; and a Mac gets none.
+  # given the count's script, journalctl, the table and the reading of a
+  # line, only where the harness's count is installed; and a Mac gets none.
   pi-has-a-journal-line-say-a-pain =
     holds "pi-has-a-journal-line-say-a-pain"
-      "The unit that says the journal's pains into the harness's count isn't wanted by the account's session, runs outside background.slice, isn't begun again a minute after it ends, isn't given the count's script, journalctl and the table, runs where the harness has no count, or a Mac is given one."
+      "The unit that says the journal's pains into the harness's count isn't wanted by the account's session, runs outside background.slice, isn't begun again a minute after it ends, isn't given the count's script, journalctl, the table and the reading of a line, runs where the harness has no count, or a Mac is given one."
       (
         follower.Install.WantedBy == [ "default.target" ]
         && follower.Service.Slice == "background.slice"
         && follower.Service.Restart == "always"
         && follower.Service.RestartSec == "1min"
-        && lib.length ran == 4
+        && lib.length ran == 5
         && lib.hasSuffix "/bin/pi-journal-pain" (lib.elemAt ran 0)
         && lib.hasSuffix "/current/scripts/own-pain.ts" (lib.elemAt ran 1)
         && one follower.Unit.ConditionPathExists == lib.elemAt ran 1
         && lib.hasSuffix "/bin/journalctl" (lib.elemAt ran 2)
         && lib.hasSuffix "-pi-journal-pain-lines.json" (lib.elemAt ran 3)
+        && lib.hasSuffix "-pain-of.jq" (lib.elemAt ran 4)
         && !((account macWorkstation).systemd.user.services ? pi-journal-pain)
       );
 
@@ -61,15 +70,20 @@ onLinux {
   # source fails here rather than being read by nothing from then on.
   pi-reads-lines-their-programs-still-write =
     holds "pi-reads-lines-their-programs-still-write"
-      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, tells it words that are empty, too long or hold a digit, looks for no words, or looks for words the source file it names no longer writes on one line."
+      "A row of modules/pi/journal-pain/lines.nix names a program or a kind the count doesn't take, or a process or unit the journal couldn't, tells it words that are empty, too long or hold a digit, looks for no words, or looks for an opening and words that no one line of the source file it names writes any more."
       (lib.all sound rows);
 
   # The program the unit runs is held to each case in hears-a-pain.sh,
   # with a stand-in count and journalctl: which lines it says and under
   # what name, which it passes over, where it begins, how often it says
-  # one pain, and that the count failing fails nothing.
-  pi-hears-a-pain-in-the-journal = pkgs.runCommandLocal "pi-hears-a-pain-in-the-journal" { } ''
-    ${lib.getExe pkgs.bash} ${./hears-a-pain.sh} ${lib.elemAt ran 0}
-    touch $out
-  '';
+  # one pain, and that the count failing fails nothing. It is given the
+  # table the unit is given too, so every row of that counts a line made
+  # of its own words.
+  pi-hears-a-pain-in-the-journal =
+    pkgs.runCommandLocal "pi-hears-a-pain-in-the-journal" { nativeBuildInputs = [ pkgs.jq ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./hears-a-pain.sh} \
+          ${lib.elemAt ran 0} ${lib.elemAt ran 4} ${lib.elemAt ran 3}
+        touch $out
+      '';
 }

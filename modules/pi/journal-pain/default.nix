@@ -13,6 +13,10 @@
 # A program that writes plain lines and speaks no fields, as the node
 # does, changes nothing at all: lines.nix names the lines it already
 # writes that are pains, and the unit reads those as they are said.
+# A line with the fields written from one of the slices pi's sessions
+# and their jobs run in (host.nix, modules/slices) is passed over: a
+# session's commands are fenced from where the count is kept, and the
+# journal must not be a way round that.
 # Only the account's journal: what root's programs write is kept in none
 # of the account's counts yet. The unit names no realm, so a line is kept
 # in the home realm's count. It starts with the account's session where
@@ -26,11 +30,17 @@
 }:
 let
   harness = config.jitsusama.pi-packages.harness.install;
-  # The table as the unit's program reads it: each row's program, words
-  # and what the count is told, without the source file checks.nix holds
-  # it to.
+  # The table as the unit's program reads it: the slices the sessions run
+  # in, and each row's writer, words and what the count is told, without
+  # the source file checks.nix holds it to.
   lines = pkgs.writeText "pi-journal-pain-lines.json" (
-    builtins.toJSON (map (row: removeAttrs row [ "said" ]) (import ./lines.nix))
+    builtins.toJSON {
+      sessions = [
+        "agents"
+        "jobs"
+      ];
+      lines = map (row: removeAttrs row [ "said" ]) (import ./lines.nix);
+    }
   );
   heard = pkgs.writeShellApplication {
     name = "pi-journal-pain";
@@ -55,12 +65,13 @@ in
           "${harness}/current/scripts/own-pain.ts"
           (lib.getExe' pkgs.systemd "journalctl")
           "${lines}"
+          "${./pain-of.jq}"
         ];
         # Beneath what Joel uses: it sleeps on the journal, and a pain
         # starts a node that reads the count's files.
         Slice = "background.slice";
         # The journal's follower ends when the journal is rotated away
-        # under it or can't be read. It begins again after the last line
+        # under it or can't be read. It begins again after the last pain
         # it handled, a minute on so a journal that can't be read isn't
         # asked without end.
         Restart = "always";

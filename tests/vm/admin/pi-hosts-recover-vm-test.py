@@ -78,6 +78,24 @@ PAINLESS = (
 )
 # What the count is given of the line with a pain in it.
 SAID_OF_LINE = "met|failed|portal|A join did not begin again"
+# The same line written from the slice pi's sessions run in, which is passed over.
+FROM_A_SESSION = (
+    "systemd-run --user --quiet --wait --collect --slice=agents.slice sh -c "
+    + shlex.quote(
+        "printf '%s\\n' MESSAGE=said SYSLOG_IDENTIFIER=portal OWN_PAIN=failed"
+        " 'OWN_PAIN_WORDS=A session said so' | logger --journald; sleep 1"
+    )
+)
+# A program named as the node is, and a run of it in a unit named as a realm's node is,
+# writing a plain line of the node's that the follower's table reads as a pain.
+NODE_FOLDER = "/home/alice/a-node"
+NODE = f"{NODE_FOLDER}/mycelium"
+NODE_WRITES = "sleep 1; echo 'told 0AB12C of 2 lanes ended with no end asked'; sleep 1"
+NODE_RUNS = f"systemd-run --user --quiet --wait --collect --unit=mycelium-test {NODE}"
+SAID_OF_NODE = "met|failed|mycelium|Lanes ended with no end asked"
+# A line with a pain in it written while the follower is down.
+PAINED_WHILE_DOWN = PAINED.replace("A join did not begin again", "A window failed")
+SAID_WHILE_DOWN = "met|failed|portal|A window failed"
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -350,7 +368,10 @@ def test_a_journal_line_with_a_pain_in_it_is_said_into_the_harness_s_count(boote
     """A line a program of alice's writes to the journal with a pain in it is said into the count.
 
     The follower begins at now, so a line written before it reads is not for it: the line is
-    written until one is said. A line without the fields is never said, whatever its words.
+    written until one is said. A line without the fields is never said, whatever its words,
+    nor one written from among the sessions. A plain line of the node's is said by its row of
+    the table, known by the process and unit the journal names. A pain written while the
+    follower is down is said once it is up, from the cursor it kept.
     """
     booted.until(SAYING_DONE)
     booted.run(f"rm -f {SAID}")
@@ -359,3 +380,18 @@ def test_a_journal_line_with_a_pain_in_it_is_said_into_the_harness_s_count(boote
     booted.run(PAINLESS)
     booted.until(f"{PAINED} && sleep 1 && test -s {SAID}")
     assert set(booted.run(f"cat {SAID}").splitlines()) == {SAID_OF_LINE}
+
+    booted.run(FROM_A_SESSION)
+    booted.run(f"mkdir -p {NODE_FOLDER}")
+    booted.run(f"printf '#!/bin/sh\\n%s\\n' {shlex.quote(NODE_WRITES)} > {NODE} && chmod +x {NODE}")
+    booted.until(f"{NODE_RUNS} && sleep 1 && grep -qxF {shlex.quote(SAID_OF_NODE)} {SAID}")
+
+    booted.run(f"systemctl --user stop {FOLLOWER}")
+    booted.run(PAINED_WHILE_DOWN)
+    booted.run(f"systemctl --user start {FOLLOWER}")
+    booted.until(f"grep -qxF {shlex.quote(SAID_WHILE_DOWN)} {SAID}")
+    assert set(booted.run(f"cat {SAID}").splitlines()) == {
+        SAID_OF_LINE,
+        SAID_OF_NODE,
+        SAID_WHILE_DOWN,
+    }
