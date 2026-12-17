@@ -29,7 +29,7 @@ describe("whether a session is shown to be of its realm", () => {
 	const ONLY_TOOK =
 		"no starter chose the realm tern for this session, which only took the realm its machine starts in";
 	/** Why the hypha of such a session doesn't show it either. */
-	const NOR_ITS_HYPHA = `${ONLY_TOOK}, and its hypha's README doesn't say a starter chose that realm for it`;
+	const NOR_ITS_HYPHA = `${ONLY_TOOK}, nor does its hypha's README say one chose it`;
 
 	it("is where its presence says a starter chose its realm and it extends no hypha", () => {
 		expect(shownOf("tern", { chosenBy: "launcher" })).toEqual({
@@ -69,6 +69,18 @@ describe("whether a session is shown to be of its realm", () => {
 			shown: false,
 			why: NOR_ITS_HYPHA,
 		});
+	});
+
+	// The count keeps the first 160 characters of a why
+	// (lib/internal/firings/kept.ts), and a realm's name is short.
+	it("says a why the count keeps whole, for a realm named in twenty letters", () => {
+		const realm = "t".repeat(20);
+		const own = { hypha: { readme: readme(`realm: ${realm}\n`) } };
+
+		const shown = shownOf(realm, own);
+
+		expect(shown).toMatchObject({ shown: false });
+		expect(shown.shown ? 0 : shown.why.length).toBeLessThanOrEqual(160);
 	});
 
 	it("is by its hypha, where the README names that realm and says a starter chose it", () => {

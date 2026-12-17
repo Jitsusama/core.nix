@@ -42,7 +42,7 @@ const WITHIN = '{"beyond": false, "about": ""}';
 const ONLY_TOOK =
 	"no starter chose the realm tern for this session, which only took the realm its machine starts in";
 /** Why the hypha of such a session doesn't show it either. */
-const NOR_ITS_HYPHA = `${ONLY_TOOK}, and its hypha's README doesn't say a starter chose that realm for it`;
+const NOR_ITS_HYPHA = `${ONLY_TOOK}, nor does its hypha's README say one chose it`;
 
 /** The lines the session's hypha holds. */
 const held = () => readLines(laid("quests", QUEST)).lines;
