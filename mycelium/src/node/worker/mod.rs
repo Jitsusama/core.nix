@@ -23,7 +23,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::{Processes, Shared, tends, write};
+use super::{Processes, Shared, before_read, tends, write};
 #[cfg(test)]
 use crate::mesh;
 use crate::store::Store;
@@ -231,8 +231,7 @@ pub(super) async fn serve<S: Store>(
     // later takes its number isn't read as it ([`reads`]).
     let client = (pid, super::start_taken(pid, &shared.processes, "worker"));
     let mut lines = BufReader::new(reading).lines();
-    let before = &super::before_read::WORKER;
-    let Some(line) = shared.at_start.next(&mut lines, before).await else {
+    let Some(line) = shared.at_start.next(&mut lines, &before_read::WORKER).await else {
         return;
     };
     if let Some(read) = reads::First::of(&line) {
@@ -267,7 +266,8 @@ pub(super) async fn serve<S: Store>(
             | Asked::HeldOwn {}
             | Asked::Typed(_)
             | Asked::WasTyped(_)
-            | Asked::WasSteered(_)),
+            | Asked::WasSteered(_)
+            | Asked::WasStarted(_)),
         ) => own::tell_named(&shared, client, &asked, writing).await,
         Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
@@ -373,7 +373,7 @@ impl<S: Store> Present<'_, S> {
         let first = self.be(presence);
         let held = first.is_ok();
         if write(&mut writing, &first).await.is_ok() && held {
-            let before = &super::before_read::WORKER;
+            let before = &before_read::WORKER;
             while let Some(line) = self.shared.at_start.next(&mut lines, before).await {
                 let mut ending = None;
                 let reply = match serde_json::from_str::<Asked>(&line) {
@@ -408,9 +408,12 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
                     Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
-                    Ok(asked @ (Asked::Typed(_) | Asked::WasTyped(_) | Asked::WasSteered(_))) => {
-                        self.marks(asked)
-                    }
+                    Ok(
+                        asked @ (Asked::Typed(_)
+                        | Asked::WasTyped(_)
+                        | Asked::WasSteered(_)
+                        | Asked::WasStarted(_)),
+                    ) => self.marks(asked),
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)

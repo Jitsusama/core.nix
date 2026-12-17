@@ -3,8 +3,10 @@
 //! is marked typed only for the pi the node proves owns its session,
 //! and whether it was is told to whoever asks; a steer is marked
 //! where the node saw the person's own login ask it, and its mark is
-//! told once, to the session it was sent to; and every refusal is
-//! one line that ends on a way.
+//! told once, to the session it was sent to; a start is marked where
+//! the node began it here for the person's own login, and its mark
+//! is told once, to a pi it proves owns the session it asks for;
+//! and every refusal is one line that ends on a way.
 //!
 //! Each case asks in the line a client writes and reads the line a
 //! client reads, and names no type of the marks, so each is refused
@@ -14,6 +16,7 @@
 use super::*;
 
 mod at_a_worker;
+mod started;
 mod steered;
 mod typed;
 mod words;

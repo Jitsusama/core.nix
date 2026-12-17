@@ -1164,8 +1164,19 @@ builds itself (`modules/nix-offload/offload/src/changed.rs`).
 ## VM Tests Held Before the Merge
 
 Last, it refuses a head until each VM test `needs` named for it
-has a pass kept at the commit being merged: one kept at an earlier
-commit of the same change ran another tree, and doesn't count. A test
+has a pass kept at the commit being merged. One kept at an earlier
+commit of the same change ran another tree, and counts only for a test
+nix gives, at the head, the very derivation it has at that commit: the
+same build, so its pass there is one of what the head builds
+(`ready/carried/before.rs`). Only a test with no pass at the head is
+asked of, once, at the newest earlier commit that keeps its pass, among
+the commits a `needs` answer is carried from; another change's pass is
+never read. A pass by subtests stands on the whole check's derivation
+being one at both commits: the subtests' own derivation isn't asked.
+Where the derivations differ, or nix refuses to say, the
+test is owed at the head; where nix was stopped, killed or never ran,
+`ready` says to ask again. A machine that builds none of its own checks
+asks nix nothing, and counts no earlier pass. A test
 named to run whole is passed by
 its whole check alone, built at a clean tree with `nix-offload there --here`;
 one named for the subtests that reach the change is passed by that too,
@@ -1195,7 +1206,8 @@ other. Built alone it keeps no whole pass while those fail;
 failure in those alone as the net does, and keeps its pass. That run
 builds every VM test the change moved and keeps a pass only when all of
 it passes; one nix-offload replayed onto a main a lent builder keeps is
-kept under the replay's commit, which `ready` doesn't read.
+kept under the replay's commit, which counts as an earlier commit of
+the change does.
 
 Neither record is signed: they keep a lane from forgetting a test, not
 from lying about one.

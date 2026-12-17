@@ -1,1 +1,1 @@
-{ "modules/pineapple" = 13; }
+{ "modules/pineapple" = 3; }
