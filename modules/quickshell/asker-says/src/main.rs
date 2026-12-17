@@ -75,9 +75,9 @@ impl Says {
 
     fn said(&self) -> String {
         match (&self.quest, &self.session) {
-            (None, None) => "it says no quest or session\n".to_owned(),
+            (None, None) => "it says no hypha or session\n".to_owned(),
             (quest, session) => format!(
-                "quest {}{}, session {}\n",
+                "hypha {}{}, session {}\n",
                 quest.as_deref().unwrap_or("unsaid"),
                 self.title
                     .as_deref()
@@ -100,7 +100,7 @@ fn quest_shaped(value: &str) -> bool {
     let parts: Vec<&str> = value.split('-').collect();
     match parts.as_slice() {
         [short] => six(short),
-        ["QEST", date, short] => {
+        ["QEST" | "HYPH", date, short] => {
             date.len() == 8 && date.bytes().all(|byte| byte.is_ascii_digit()) && six(short)
         }
         _ => false,
@@ -255,7 +255,7 @@ fn says(proc: &Path, quests: &Path, pid: u32) -> Says {
 fn help() -> Help {
     Help::new(
         "asker-says",
-        "says the quest, its title and the session a process says it runs under",
+        "says the hypha, its title and the session a process says it runs under",
     )
     .command("PID", "what PID, or the nearest parent, says")
     .example(

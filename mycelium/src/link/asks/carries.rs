@@ -1,5 +1,6 @@
 //! A carry of a quest's sessions from one machine to another: what
-//! the two ends tell each other of the carries their nodes ordered,
+//! the two ends tell each other of the carries their nodes ordered
+//! (`told_home.rs` for what a made machine tells the one that made it),
 //! the asking of one, the arrival of one asked back, the carrying of
 //! this machine's own sessions as the other end asks, and whether a
 //! take-back spent a carry.
@@ -46,13 +47,19 @@ impl<S: Store> End<S> {
     /// Tells the other end of the carries this end's machine's node
     /// ordered, if the two ends tell each other so. An end that made
     /// the other's machine ([`Arrivals::Tells`]) tells it only those
-    /// that go to that machine, as [`Self::tell_arriving`] says.
+    /// that go to that machine, as [`Self::tell_arriving`] says, and
+    /// the machine it made tells it, where it is the end kept as
+    /// having made it, only those that leave that machine
+    /// ([`Self::tell_its_maker`]).
     pub(in crate::link) async fn send_carries(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if self.arrivals == Arrivals::Tells {
             return self.tell_arriving(writing).await;
+        }
+        if self.arrivals == Arrivals::Keeps && self.made_by_other() {
+            return self.tell_its_maker(writing).await;
         }
         if !self.shows {
             return Ok(());
@@ -121,7 +128,9 @@ impl<S: Store> End<S> {
     /// names another is refused with all told beside it, and what was
     /// kept stays. Nothing an end tells that no key a hand pinned
     /// to its name proved lets go or takes the place of what the
-    /// maker told under that name ([`Self::put_told`]).
+    /// maker told under that name ([`Self::put_told`]). What a worker
+    /// this node made tells of its own is kept as [`Self::keep_made`]
+    /// says.
     ///
     /// [`Exchange::made_by_the_other`]: crate::share::exchange::Exchange::made_by_the_other
     pub(in crate::link) fn keep_carries(&self, carries: &[Value]) {
@@ -136,6 +145,9 @@ impl<S: Store> End<S> {
             self.kept(&record, Err(refusal(why)));
             self.kept(&record, self.put_told(&[]));
             return;
+        }
+        if self.keeps_made() {
+            return self.kept(&record, self.keep_made(carries));
         }
         if self.arrivals == Arrivals::Keeps && self.made_by_other() {
             let here = |carry: &Value| {
@@ -686,8 +698,7 @@ impl<S: Store> End<S> {
             quest,
             to,
             from: other.clone(),
-            unit: asked.unit,
-            why: asked.why,
+            asked,
         };
         tokio::spawn(async move {
             let reply = starts::carry_asked(node, carry).await;

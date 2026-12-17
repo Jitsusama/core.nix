@@ -294,7 +294,7 @@ fn a_stop_no_second_ask_agreed_with_is_kept_and_a_resume_typed_beside_it_never_i
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "the stop is kept, as a stop may come from anyone: {}",
         came.journal
     );
@@ -395,14 +395,14 @@ fn a_stop_in_an_answer_still_cut_after_asking_again_is_kept() {
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "what an answer still cut gave is read for its stops: {}",
         came.journal
     );
     assert!(
         came.journal
             .lines()
-            .filter(|line| line.contains("in an answer no second ask agreed with:"))
+            .filter(|line| line.contains("in an answer that couldn't be read:"))
             .all(|line| !line.contains("https://") && line.contains(":unconfirmed:")),
         "each could be typed, so the stop links nowhere its text names, and is named by the \
          key it's kept under: {}",
@@ -448,7 +448,7 @@ fn a_stop_beside_a_result_typed_in_a_message_is_kept() {
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "yet each result it names whole is read for its stops: {}",
         came.journal
     );
@@ -676,7 +676,7 @@ fn a_stop_only_the_first_of_answers_still_cut_gave_is_kept() {
     );
     assert!(
         came.journal
-            .contains("<5>a stop, in shadow, in an answer no second ask agreed with: "),
+            .contains("<5>a stop, in shadow, in an answer that couldn't be read: "),
         "a stop an earlier answer gave is kept though a later one cuts it: {}",
         came.journal
     );

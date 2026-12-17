@@ -24,16 +24,16 @@ import type { EventBus } from "@earendil-works/pi-coding-agent";
 import type { Held } from "../../lib/internal/firings/kept.ts";
 import { LINE_MARK } from "../../lib/internal/firings/line-need.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
-import { NODE_PATIENCE_MS, nodeSocket } from "../../lib/mesh/node.ts";
+import { nodeSocket } from "../../lib/mesh/node.ts";
 import {
 	askWasTypedAt,
 	findTypedSayer,
 	sayTypedAt,
-	type TypedAnswer,
 	type TypedSayer,
 	type Vouch,
 	vouchFor,
 	type WasTypedAnswer,
+	withinPatience,
 } from "../../lib/mesh/typed-mark.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 
@@ -136,15 +136,6 @@ export async function carriedVouch(
 	});
 }
 
-/** `asking`, or no node reached once a node's patience has run out. */
-function within(asking: Promise<TypedAnswer>): Promise<TypedAnswer> {
-	let timer: NodeJS.Timeout | undefined;
-	const late = new Promise<TypedAnswer>((resolve) => {
-		timer = setTimeout(() => resolve({ kind: "unreached" }), NODE_PATIENCE_MS);
-	});
-	return Promise.race([asking, late]).finally(() => clearTimeout(timer));
-}
-
 /**
  * This machine's node for a session with the environment `env`: where
  * the machine names a worker socket, a line is said typed on the
@@ -162,7 +153,9 @@ export function nodeDoor(
 		say: async (said) => {
 			if (worker === undefined) return sayTypedAt(nodeSocket(env), said);
 			const link = findTypedSayer(bus);
-			return link === undefined ? { kind: "unreached" } : within(link(said));
+			return link === undefined
+				? { kind: "unreached" }
+				: withinPatience(link(said));
 		},
 		ask: (asked) => askWasTypedAt(worker ?? nodeSocket(env), asked),
 		count,

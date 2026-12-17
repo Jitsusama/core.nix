@@ -49,7 +49,7 @@ fn unread(of: Option<&str>) -> String {
 fn counts(record: &Value) -> String {
     quest_of(record).map_or_else(
         || {
-            "so it counts for no session, as what was read of its sayer keeps no quest it names"
+            "so it counts for no session, as what was read of its sayer keeps no hypha it names"
                 .to_owned()
         },
         |quest| {

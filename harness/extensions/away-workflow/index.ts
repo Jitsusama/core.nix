@@ -664,7 +664,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 */
 	const settlesFirst = (
 		ctx: ExtensionContext,
-		finished: Pick<RunSummary, "lastText">,
+		finished: Pick<RunSummary, "lastText" | "changes">,
 		earlier = false,
 	) => {
 		const nobody = noPersonHere();
@@ -676,7 +676,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
-		const asked = here.asksAnew(finished.lastText);
+		const asked = here.asksAnew(finished);
 		const words = nobody ? askedOfNobody : undefined;
 		const text = beforeAsking(asked, settleFirst, words, earlier);
 		if (text === undefined) return false;
@@ -865,7 +865,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 
 	pi.on("agent_settled", async (event, ctx) => {
 		latest = ctx;
-		const ran = run;
+		const ran = here.ran(run);
 		run = NOTHING_RUN;
 		const fromOutside = takeStoppedFromOutside();
 		// A stopped run answers no send-back: the next bare wait starts afresh.
@@ -885,14 +885,14 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			// An ask sent back to be settled first is not said to them, and
 			// the run that answers it is judged in its place.
 			if (askBefore(ctx, finished) || settlesFirst(ctx, finished)) return;
-			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			if (ctx.hasUI || hosted()) here.settled(ctx, finished);
 			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed(undefined, ran);
+		const answers = here.passed(undefined, ran, settledAborted(event));
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.

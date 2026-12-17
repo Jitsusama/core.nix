@@ -484,7 +484,7 @@ impl<'s, 'a> Page<'s, 'a> {
             rest.map(|(id, thing, value)| self.under("footprint", id, &name(thing), value)),
         );
         let node = self.under("footprint", "node", &name("node"), &unread());
-        rows.push(node_cost::on_page(spoken, machine, node));
+        rows.push(node_cost::on_page(self.survey, machine, node));
         // When it booted, as a time the shell words: what Traffic's day
         // is a mean since.
         let up = name("up-since");

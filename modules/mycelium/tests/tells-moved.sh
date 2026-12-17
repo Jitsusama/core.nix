@@ -90,12 +90,13 @@ for answer in "$refused" "$failed" "{}"; do
 	if "$tells" "$work/mycelium" home BALANCE peer.kelp01 2>"$work/why"; then
 		fail "a line the node didn't send ended well: $answer"
 	fi
-	grep -qF "$answer" "$work/why" || fail "the node's answer wasn't said: $answer"
+	why=$(cat "$work/why")
+	[ "$why" = "tells-moved: the node didn't send the hour's moves: $answer" ] ||
+		fail "the node's answer wasn't said as the one line it says: $why"
 done
 
-# Asked with fewer words than a program, a realm, a name and a group, it
-# ends 64 as a command asked wrongly does, having read and sent nothing:
-# a name with no group would be sent to nobody and count as told.
+# Asked with each count of words short of its usage, it ends 64 having
+# said that usage and run no mycelium.
 standin "$line" 0
 short=("$work/mycelium" home BALANCE)
 for words in 0 1 2 3; do

@@ -1,6 +1,8 @@
 //! The kinds of record the node holds itself in the daemon interface,
 //! named once, in the order `hello` and the node's own reading of
-//! them go by, and the fields of each that move.
+//! them go by, and the fields of each that move. What a client says
+//! its viewers show is no kind and is held in no record
+//! ([`shows`]).
 
 use std::collections::BTreeMap;
 
@@ -11,6 +13,8 @@ use super::{
     BUILDER, EVENT, SESSION_LIVE, arrangements, bidding, cell, ended, formed, hub, hyphae, network,
     sensing, starts, team, tie, woven,
 };
+
+mod shows;
 
 /// The kind of what the node's judge of what leaves a machine
 /// answered of each message ([`crate::store::leaves`]).

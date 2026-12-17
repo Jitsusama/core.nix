@@ -16,7 +16,7 @@ pub fn help() -> Help {
     .lists_every_option()
     .example(
         "jobs-broker run -- nix build .#thing",
-        "runs the build in a scope of its own, in its quest's slice",
+        "runs the build in a scope of its own, in its hypha's slice",
     )
     .example(
         "jobs-broker status pi-agent-proxy.socket",
@@ -29,11 +29,11 @@ pub fn help() -> Help {
         )
         .example(
             "jobs-broker run --quest 0tud09 -- cargo test",
-            "runs the tests in the quest's slice",
+            "runs the tests in the hypha's slice",
         )
         .option(
             "--quest QUEST",
-            "the quest whose slice it runs in; the session's",
+            "the hypha whose slice it runs in; the session's",
         )
         .option("--socket PATH", "the broker's socket; the runtime folder's")
         .argument("-- COMMAND...", "the command, and every word after it")

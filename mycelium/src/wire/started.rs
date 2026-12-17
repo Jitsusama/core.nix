@@ -1,4 +1,8 @@
-//! A program started held, as a node answers the start that began it.
+//! A program started held, as a node answers the start that began it;
+//! what a node's book of starts is asked to do, as the socket is
+//! asked it of this machine's node and of a machine it made; and
+//! the words a link's end opens with where an arrival started
+//! nothing.
 
 use std::path::{Path, PathBuf};
 
@@ -48,6 +52,21 @@ pub struct Started {
     /// from before it leaves it out whichever is so.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub no_starter: bool,
+    /// The fence the node that began its hold began it in, by the word
+    /// that node says beside the hold: `none`, `fence` or `strict`,
+    /// and `none` is said where it began in no fence. Left out it is
+    /// not said, and never means no fence: a node from before it
+    /// leaves it out, and so does an answer that came through one.
+    /// Only the node that began the hold says it; a node that hands
+    /// the answer on hands it on as it came and never fills it in. A
+    /// word this build doesn't know reads as not said, and the rest of
+    /// the answer reads whole ([`crate::record::word_or_none`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::record::word_or_none"
+    )]
+    pub fence: Option<crate::declared::Kind>,
 }
 
 /// The tree a launcher's cut made for a start, as the hold's lines
@@ -132,12 +151,25 @@ impl Started {
             held,
             folder: PathBuf::new(),
             attach,
+            fence: None,
             address: None,
             launched: false,
             tree: None,
             no_starter: false,
         }
     }
+}
+
+/// What is asked of a node's book of starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StartsAct {
+    /// Refuse every agent's start till the person resumes them.
+    Stop,
+    /// Let agents start again, within their limits.
+    Resume,
+    /// Only say how they stand.
+    List,
 }
 
 /// What a link's end opens its refusal of a carried session's arrival

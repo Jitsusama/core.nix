@@ -198,6 +198,9 @@ ShellRoot {
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
+        // Whether the daemon kept an answer, the node refusing to hand it its session just
+        // then, which Agents' answerKept tells as held: neither put nor refused.
+        property bool keeps: false
         // What it gives For You, as a source's `forYou` (ForYou.js's given).
         property var forYou: []
 
@@ -253,6 +256,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says },
             chose.beside === undefined ? {} : { beside: chose.beside })]);
             answeredHis = answeredHis.concat([his === true]);
+            if (keeps) {
+                then(false, "", false, false, true);
+                return;
+            }
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -5978,6 +5985,31 @@ ShellRoot {
                 && misparked?.verbs()[2]?.ask
                     === "your answer \u00b7 kept until its session is heard again",
             JSON.stringify([misparked?.side, misparked?.verbs()[2]?.ask]));
+        // One whose machine is out of reach (Sessions.qml's unheardAsks marks it) says
+        // that, at its side and in its drawer, whatever its record reads of its session:
+        // heard still by the daemon's word and not parked, as the daemon says one for
+        // the minute before it reads it unheard, it is no session waking. His answer is
+        // asked kept as an unheard one's is, and the foot says where it goes.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { beyondReach: true, unheard: false, parked: false })];
+        const beyond = goneRow();
+        const beyondFacts = (beyond?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        beyond?.verbs()[0].run();
+        const beyondSaid = [beyond?.side, beyondFacts.slice(-1), beyond?.verbs()[2]?.ask,
+            theLauncher.said[0][0], Sessions.unheardAnswered,
+            actsOf(beyond ?? { verbs: () => [] })];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an ask whose machine is out of reach says so on its row and in its drawer, "
+            + "offers what an unheard one does, and his answer is asked kept",
+            JSON.stringify(beyondSaid) === JSON.stringify(["out of reach",
+                [["Session", "out of reach"]],
+                "your answer \u00b7 kept until its session is heard again",
+                "North kept \u00b7 it's given once its session is heard again",
+                [["GONEA", { want: `question@${goneAt}`, value: "north" }]], actsOf(gone)]),
+            JSON.stringify(beyondSaid));
         // As Super+N's letter it is said from that record too, the only place it
         // stands: named for its session, saying its line and what led to it, each
         // answer below saying what follows it, and held still, with no session
@@ -7608,6 +7640,18 @@ ShellRoot {
                     "Session E may not have your answer: nothing said whether it arrived", ""]]),
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.unheard = false;
+        theLauncher.said = [];
+        // One the daemon kept, the node refusing to hand it on while its machine was out of
+        // reach, says kept on the foot: not answered, which its session hasn't heard, and
+        // not refused, which sent him to answer again a row that had left his list.
+        agents.keeps = true;
+        inside[0].run();
+        expect("an answer the daemon kept for a session the node couldn't tell says kept",
+            agents.answered.length === 3 && !theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said) === JSON.stringify([[
+                    "Yes, push it kept \u00b7 it's given once its session is heard again", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.keeps = false;
         agents.answered = agents.answered.slice(0, 1);
         theLauncher.said = [];
         // Refused by answerKept, a second to an ask he answered, it says why on the foot.

@@ -55,6 +55,12 @@ folder for each thing asked.
   each piece without waiting on it, and how a piece out of turn stops
   its run. The node's end of a link the other machine dialled says
   a run's pieces by the same saying (`../carried/feeds.rs`).
+- `given.rs`: a lane a worker machine beside this one sprouts here,
+  of a quest its node says it gives this machine on its own word.
+  When such a lane starts as any start of a machine beside does,
+  when this end first keeps that it holds the quest on that
+  machine's word, with no handover marked as taken, and the one
+  sentence that refuses it, why going to the log alone.
 - `lends.rs`: a lend one machine asks of another. What this end
   lends and through whom, what it was handed to lend from, the
   answering of a lend asked of this machine, and why an end is asked
@@ -143,6 +149,11 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `told_home.rs`: what a machine tells the machine that made it of
+  the carries that left it, and what that machine's end keeps of
+  them: only over a link whose far name a make of its own node
+  booked, and only lines that name that machine as where their
+  session left. Which worker's telling is dropped is here too.
 - `unlike.rs`: the asks an end answers no because the other end is
   a worker's, counted on this machine as refusals a machine made for
   the person wouldn't meet, and the answer each such refusal is:
@@ -158,6 +169,15 @@ folder for each thing asked.
   refusal that carries them says for itself, and those of which
   proof a start wants, where `start_refused` in `starting.rs` says
   them.
+- `unstarted.rs`: the words that open the refusal of a start this
+  end handed nothing on for, those that promise nothing started,
+  told only to an end whose hello says it reads them. The refusals
+  in `starting.rs` and `given.rs` open by it.
+- `uses.rs`: what sessions use on a machine, both halves. This
+  machine's node asks it of another over the link that reaches it
+  now, dialling nothing and waiting for no link; and an end hands
+  the other end's ask to its own node by its own machine's name,
+  only for an end something proved and within a node's bounds.
 
 The node's own half of a start, a run, a carry and a lend, and the
 asks that have a file of their own in the folder above, move in by

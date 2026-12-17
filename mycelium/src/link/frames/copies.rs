@@ -476,6 +476,7 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
+        | Frame::Uses { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::Carry { .. }
@@ -500,7 +501,8 @@ pub(in crate::link) const fn crosses(frame: &Frame, side: Side, way: Way) -> boo
         | Frame::Carries { .. }
         | Frame::Hands(_)
         | Frame::Ways { .. }
-        | Frame::Watched { .. } => false,
+        | Frame::Watched { .. }
+        | Frame::Got { .. } => false,
     }
 }
 

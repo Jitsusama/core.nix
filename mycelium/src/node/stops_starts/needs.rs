@@ -71,6 +71,11 @@ impl Need {
         }
         short.more.unwrap_or(1).max(1)
     }
+
+    /// Whether [`NEED_SAID`] readings together have said one more.
+    pub(super) fn together(&self) -> bool {
+        self.said >= NEED_SAID
+    }
 }
 
 /// The starts an armed node asked at need, in memory alone: a node
@@ -124,6 +129,37 @@ impl Asks {
             now.saturating_duration_since(*ended) < SETTLES_WITHIN && !settled(machine)
         });
         asked.asking.len().saturating_add(asked.started.len())
+    }
+}
+
+/// The starts asked at need as a look reads them, by machine.
+#[derive(Debug, Default)]
+pub(super) struct Out {
+    /// Those under way.
+    pub(super) asking: Vec<String>,
+    /// Those that ended well inside [`SETTLES_WITHIN`].
+    pub(super) started: Vec<String>,
+    /// Those their provider didn't start, inside
+    /// [`ASKED_AGAIN_AFTER`] of that end.
+    pub(super) refused: Vec<String>,
+}
+
+impl Asks {
+    /// The starts asked at need as they stand at `now`, by machine,
+    /// letting none go: what a look reads to say what holds a start
+    /// ([`super::unstarted`]).
+    pub(super) fn held(&self, now: Instant) -> Out {
+        let asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let inside = |ended: &BTreeMap<String, Instant>, within: Duration| {
+            let lately = |at: &Instant| now.saturating_duration_since(*at) < within;
+            let kept = ended.iter().filter(|(_, at)| lately(at));
+            kept.map(|(machine, _)| machine.clone()).collect()
+        };
+        Out {
+            asking: asked.asking.iter().cloned().collect(),
+            started: inside(&asked.started, SETTLES_WITHIN),
+            refused: inside(&asked.refused, ASKED_AGAIN_AFTER),
+        }
     }
 }
 

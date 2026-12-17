@@ -31,25 +31,29 @@ import {
 	type ShareRead,
 	shareQuestChanges,
 } from "../../lib/mesh/looks/changes-shared.ts";
+import { groundsOf, isCodeGround } from "../../lib/mesh/looks/grounds.ts";
+import { machineAsked } from "../../lib/mesh/looks/machine-held.ts";
 import {
 	changesKeptHere,
 	dueToAsk,
 	keepStands,
+	landingsOf,
 	type OwnChange,
 	ownChanges,
 	ownQueryFor,
+	repositoryOf,
 	saidStands,
 	standsFrom,
 } from "../../lib/mesh/looks/own-landed.ts";
-import type { TrunkHeld } from "../../lib/mesh/looks/reach.ts";
 import {
-	type RunGh,
-	type Trunk,
-	trunkHeldBy,
-	unansweredOf,
-} from "../../lib/mesh/looks/trunk-held.ts";
+	heldReadOn,
+	type MachineHeld,
+	machinesReadOn,
+} from "../../lib/mesh/looks/reach-read.ts";
+import type { RunGh, Trunk } from "../../lib/mesh/looks/trunk-held.ts";
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
+	dayCounted,
 	MISSION_WINDOW_MS,
 	type MissionChanges,
 	type MissionSpend,
@@ -76,7 +80,8 @@ export interface MissionsSources {
 	readonly trunkHeld: string;
 	/**
 	 * The machines that say what they are built from, as the node told
-	 * them; undefined where no node answered.
+	 * them, each with the code its living sessions run
+	 * (lib/mesh/code-run.ts); undefined where no node answered.
 	 */
 	readonly built: readonly BuiltFrom[] | undefined;
 	/** Runs `gh`; one that answers nothing asks no host. */
@@ -99,9 +104,12 @@ function statementOf(sql: string): string {
 		.join("\n");
 }
 
-/** The query for one side of the spend, since `from`. */
-function spendQuery(file: string, from: number): string {
-	return statementOf(sqlFile(new URL(file, import.meta.url), { from }));
+/** The query for one side of the spend, with `values` written in. */
+function spendQuery(
+	file: string,
+	values: Readonly<Record<string, number>>,
+): string {
+	return statementOf(sqlFile(new URL(file, import.meta.url), values));
 }
 
 /** The number each quest's rows say under `column`, summed by quest. */
@@ -133,18 +141,29 @@ function machinesByQuest(rows: readonly Row[]): Map<string | null, string[]> {
 	);
 }
 
-/** Every quest's spend in the window, here and as said from other machines. */
+/**
+ * Every quest's spend in the window since `from`, here and as said
+ * from other machines, and of it what was spent on `day`, the UTC day
+ * the daily count is made of.
+ */
 async function spendSince(
 	query: MissionsQuery,
 	from: number,
+	day: { readonly from: number; readonly to: number },
 ): Promise<MissionSpend[]> {
-	const [here, elsewhere, offers] = await Promise.all([
-		query(spendQuery("./missions-here.sql", from)).then((rows) =>
+	const [here, elsewhere, offers, dayHere, daySaid] = await Promise.all([
+		query(spendQuery("./missions-here.sql", { from })).then((rows) =>
 			byQuest(rows),
 		),
-		query(spendQuery("./missions-elsewhere.sql", from)),
-		query(spendQuery("./missions-offers.sql", from)).then((rows) =>
+		query(spendQuery("./missions-elsewhere.sql", { from })),
+		query(spendQuery("./missions-offers.sql", { from })).then((rows) =>
 			byQuest(rows, "offers"),
+		),
+		query(spendQuery("./missions-day-here.sql", day)).then((rows) =>
+			byQuest(rows),
+		),
+		query(spendQuery("./missions-day-elsewhere.sql", { from: day.from })).then(
+			(rows) => byQuest(rows),
 		),
 	]);
 	const said = byQuest(elsewhere);
@@ -156,6 +175,7 @@ async function spendSince(
 			said: said.get(quest) ?? 0,
 			saidBy: saidBy.get(quest) ?? [],
 			offers: offers.get(quest) ?? 0,
+			day: (dayHere.get(quest) ?? 0) + (daySaid.get(quest) ?? 0),
 		}))
 		.filter((one) => one.here > 0 || one.said > 0);
 }
@@ -258,30 +278,23 @@ async function readDue(
 
 /**
  * What every machine in `built` holds of each of `trunks`, less every
- * trunk a machine's host gave no answer of: a landing reads as live by
- * the machine furthest behind, so one machine's answer never stands
- * for the one that gave none, and that trunk's landings are not known.
+ * trunk a machine's host gave no answer of (reach-read.ts): a landing
+ * reads as live by the machine furthest behind, so one machine's
+ * answer never stands for the one that gave none, and that trunk's
+ * landings are not known.
  */
 async function heldBy(
 	sources: MissionsSources,
 	trunks: readonly Trunk[],
-): Promise<TrunkHeld[]> {
-	const built = sources.built ?? [];
-	const held = await Promise.all(
-		built.map((one) =>
-			trunkHeldBy(
-				sources.trunkHeld,
-				one.commit,
-				trunks,
-				sources.gh,
-				sources.now,
+): Promise<MachineHeld[]> {
+	const { trunkHeld, gh, now } = sources;
+	return heldReadOn(
+		await Promise.all(
+			(sources.built ?? []).map((one) =>
+				machineAsked(trunkHeld, one, trunks, gh, now),
 			),
 		),
 	);
-	const unanswered = new Set(
-		built.flatMap((one) => unansweredOf(sources.trunkHeld, one.commit, trunks)),
-	);
-	return held.flat().filter((one) => !unanswered.has(one.repository));
 }
 
 /** What this machine reads of the changes `quest` proposed, for its row. */
@@ -305,7 +318,7 @@ export async function gatherMissions(
 	sources: MissionsSources,
 ): Promise<MissionsInput> {
 	const from = sources.now - MISSION_WINDOW_MS;
-	const spend = await spendSince(query, from);
+	const spend = await spendSince(query, from, dayCounted(sources.now));
 	const named = spend.flatMap((one) =>
 		one.quest === null ? [] : [{ ...one, quest: one.quest }],
 	);
@@ -326,7 +339,21 @@ export async function gatherMissions(
 	);
 	const proposed = read();
 	const all = [...proposed.values()].flatMap((changes) => changes ?? []);
-	const held = await heldBy(sources, trunksOf(all));
+	const trunks = trunksOf(all);
+	const machines = await heldBy(sources, trunks);
+	const held = machines.flatMap((one) => one.held);
+	const grounds = new Set(
+		landingsOf(all).flatMap(({ change }) =>
+			groundsOf(repositoryOf(change.url), change.stands?.moves),
+		),
+	);
+	const reach = machinesReadOn(machines, grounds);
+	// Said only where a landing is held against the harness's code.
+	const running = [...grounds].some(isCodeGround)
+		? machines.flatMap(({ machine, running: code = [] }) =>
+				code.map((one) => ({ machine, ...one })),
+			)
+		: undefined;
 	const unnamed = spend.find((one) => one.quest === null);
 	return {
 		now: sources.now,
@@ -346,5 +373,7 @@ export async function gatherMissions(
 			since,
 		})),
 		held,
+		...(reach ? { reach } : {}),
+		...(running ? { running } : {}),
 	};
 }

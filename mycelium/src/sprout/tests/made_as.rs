@@ -128,7 +128,7 @@ fn an_id_to_make_a_quest_under_that_is_none_is_refused_by_its_key_and_shown_in_p
         assert_eq!(
             refused.why,
             format!(
-                "osprey makes no quest under {shown}, so nothing was started: `quest_as` is \
+                "osprey makes no hypha under {shown}, so nothing was started: `quest_as` is \
                  one to 40 letters, digits and dashes, no dash first. Name one so written, or \
                  leave it out and the session mints its own"
             ),
@@ -159,11 +159,48 @@ fn a_refusal_of_the_id_a_quest_is_made_under_is_under_240_where_its_machine_is_3
     }
 }
 
+// A cell's brief to another runs to pages, and most are said at
+// the socket of a worker's node, which takes 8192 bytes of words.
+// A seed holds twice that in UTF-16 units, so a brief of any
+// length said there keeps its seed and the id in it, as does one
+// twice as long at the node's own socket, and one unit more goes
+// unseeded as ever. Held to 4000, a seed left most briefs' ids
+// behind, and their askers with an address nothing answers to.
+#[test]
+fn a_brief_of_pages_keeps_its_seed_and_the_id_its_quest_is_made_under() {
+    let named = serde_json::json!({"quest_as": UNDER});
+    for units in [8192, 16_384] {
+        let brief = "a".repeat(units);
+        let asked = started_saying(&[&brief], &named).expect("it starts");
+        let seed = seed_given(&asked.start);
+        let held = seed.as_ref().map(|seed| {
+            let words = seed["words"].as_str().map(str::len);
+            (words, seed["quest_as"].clone())
+        });
+        assert_eq!(
+            held,
+            Some((Some(units), serde_json::json!(UNDER))),
+            "words of {units} units keep their seed, whole, and the id in it"
+        );
+        assert_eq!(
+            asked.left_out.reasons,
+            Vec::<String>::new(),
+            "words of {units} units leave nothing out"
+        );
+    }
+    let past = "a".repeat(16_385);
+    let unseeded = started_saying(&[&past], &named).expect("it starts all the same");
+    assert!(
+        seed_given(&unseeded.start).is_none(),
+        "one unit more goes unseeded"
+    );
+}
+
 /// What a seed left out says of the id `id` that went with it.
 fn goes_with_its_seed(id: &str) -> String {
     format!(
-        "the id its quest was to be made under, {id}, goes with its seed, so its session \
-         makes that quest under an id of its own"
+        "the id its hypha was to be made under, {id}, goes with its seed, so its session \
+         makes that hypha under an id of its own"
     )
 }
 
@@ -188,13 +225,41 @@ fn a_seed_left_out_for_its_words_says_the_id_went_with_it() {
         [
             format!(
                 "its seed is left out, its id with it: {} UTF-16 units of words, past the \
-                 {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+                 {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
                  session of it started again can't tell it made one",
                 SEED_MOST + 1
             ),
             goes_with_its_seed(UNDER),
         ],
         "and what that leaves says the id went too"
+    );
+}
+
+// A lane a worker's session sprouts is handed a seed only to carry
+// the id, so where that seed is left out the lane is the one naming
+// no id: no command of a sprout's own is written for it, and what
+// was left out says why the seed went and that the id went with it.
+#[test]
+fn a_lane_whose_seed_is_left_out_has_no_command_and_says_the_id_went() {
+    let long = "a".repeat(SEED_MOST + 1);
+    let (command, left_out) = Sprouted::lane_made_under(("4UHC5Q", None), &long, None, UNDER);
+
+    assert!(
+        command.is_none(),
+        "words too long for a seed leave the lane no sprout's command"
+    );
+    assert_eq!(
+        left_out,
+        [
+            format!(
+                "its seed is left out, its id with it: {} UTF-16 units of words, past the \
+                 {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
+                 session of it started again can't tell it made one",
+                SEED_MOST + 1
+            ),
+            goes_with_its_seed(UNDER),
+        ],
+        "and what that leaves says why the seed went and that the id went too"
     );
 }
 
@@ -210,7 +275,7 @@ fn a_seed_left_out_for_what_it_was_told_says_the_id_went_with_it() {
         gone,
         Some(format!(
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
-             {SEED_MOST} a session reads, so its first words alone make the quest, and a \
+             {SEED_MOST} a session reads, so its first words alone make the hypha, and a \
              session of it started again can't tell it made one, {}",
             SEED_MOST + 1,
             goes_with_its_seed(UNDER)

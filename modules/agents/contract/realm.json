@@ -677,12 +677,6 @@
       "here": false,
       "machine": "heron",
       "attach": ["ssh", "heron"],
-      "stuck": {
-        "case": "peer",
-        "since": "2026-12-14T11:48:00.000Z",
-        "on": "TIDE01",
-        "why": "waits on Tide Tables's answer"
-      },
       "presence": {
         "addresses": ["NETS01"],
         "session": "s-nets01",
@@ -690,6 +684,12 @@
         "cwd": "/home/joel/src/kelp",
         "busy": false,
         "state": "listening",
+        "stuck": {
+          "why": "peer-silent",
+          "since": 1797248880000,
+          "by": "session",
+          "of": "[4c1d09aa] to TIDE01"
+        },
         "changed": "2026-12-14T11:40:00.000Z",
         "questInfo": {
           "id": "QEST-20261206-NETS01",

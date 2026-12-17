@@ -14,7 +14,7 @@ agents daemon runs at each Return.
   line's thread, a line taken back), what it answers and what it says
   when something fails.
 - **`claim.ts`**: which live cell claims a line: one whose address
-  he says, or one whose quest holds what he links or attaches as its
+  he says, or one whose hypha holds what he links or attaches as its
   own, and only where the node lists a cell there. Prose is never
   routed by its words.
 - **`need.ts`**: what the cell is sent: his words whole as a carried

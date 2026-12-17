@@ -44,7 +44,7 @@ enum Bears {
 
 /// Each kind of frame, in the order the link lists them, with what
 /// it bears.
-const KINDS: [(&str, Bears); 51] = [
+const KINDS: [(&str, Bears); 53] = [
     ("Hello", Bears::Nothing),
     ("Have", Bears::Nothing),
     // A message as its sender wrote it.
@@ -85,6 +85,7 @@ const KINDS: [(&str, Bears); 51] = [
     ("Regrow", Bears::Nothing),
     ("Weigh", Bears::Unjudged),
     ("Stands", Bears::Nothing),
+    ("Uses", Bears::Nothing),
     // The person's own, released at their own login.
     ("Secret", Bears::Nothing),
     ("Take", Bears::Nothing),
@@ -110,6 +111,8 @@ const KINDS: [(&str, Bears); 51] = [
     ("Hands", Bears::Nothing),
     ("Ways", Bears::Nothing),
     ("Watched", Bears::Nothing),
+    // The ids of lines a worker kept, and nothing a line says.
+    ("Got", Bears::Nothing),
     // The units a machine's cells wrote in their own wants.
     ("Senses", Bears::Unjudged),
     // A need's words, who asked them and where its session runs.

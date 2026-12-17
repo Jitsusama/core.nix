@@ -208,6 +208,12 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub stands: bool,
+    /// Whether it hands its node the other end's ask what sessions
+    /// use here ([`Frame::Uses`](super::Frame::Uses)), or refuses
+    /// it saying why; an end older than this skips the frame, as
+    /// one it can't read, so none is asked of it.
+    #[serde(default)]
+    pub uses: bool,
     /// Whether it hands its node a secret's value the other end's
     /// machine sends it ([`Frame::Secret`](super::Frame::Secret)),
     /// or refuses it saying why; an end older than this skips the
@@ -320,6 +326,11 @@ pub struct Hello {
     /// skips the frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub watched: bool,
+    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
+    /// this end takes. An end that says none takes eight and is never
+    /// said a view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched_most: Option<usize>,
     /// Whether it reads which session asks a session's entries (the
     /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
     /// hands such an ask to its node as that session's
@@ -372,6 +383,12 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it takes a worker's word of the lines it got by
+    /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
+    /// copy of one so named. An end older than this skips the
+    /// frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub got: bool,
 }
 
 /// Which machines a node links with.
@@ -572,6 +589,7 @@ impl Membership for Realm {
             regrows: true,
             weighs: true,
             stands: true,
+            uses: true,
             secrets: true,
             stops: true,
             starts_of: true,
@@ -587,6 +605,7 @@ impl Membership for Realm {
             lists: true,
             unattended: true,
             watched: true,
+            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
             away: true,
             biddings: true,
@@ -594,6 +613,7 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
+            got: true,
         }
     }
 

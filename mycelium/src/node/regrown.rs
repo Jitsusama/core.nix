@@ -617,7 +617,7 @@ impl<S: Store> Shared<S> {
                  and another account than this node's could have written it"
             ));
         }
-        tree_again::place(kept, line)
+        tree_again::place(kept, line, self.starts_apart)
             .map(drop)
             .map_err(|why| format!("{session} isn't regrown: {why}"))
     }

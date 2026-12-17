@@ -87,6 +87,11 @@ pub trait Ears {
     fn waiting(&self, _query: &str) -> bool {
         false
     }
+
+    /// A round's two answers, each with its search's query, weighed by
+    /// what both gave: ears that read a wording may refuse both, keeping
+    /// what they gave for [`Ears::unread`]. Any other leaves them be.
+    fn together(&mut self, _answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {}
 }
 
 /// What a search gave that couldn't be read, kept for what it may say.
@@ -97,7 +102,8 @@ pub struct Unread {
     pub agreed: Vec<Message>,
     /// Messages no second ask agreed with, any of which could be typed:
     /// only a stop among them is taken, as a stop may come from anyone,
-    /// and never a resume.
+    /// and never a resume. So is what answers refused for their wording
+    /// gave, agreed though it was: judged in full, it'd be written down.
     pub unagreed: Vec<Message>,
 }
 
@@ -151,10 +157,10 @@ impl Ears for Api<'_> {
     }
 }
 
-/// A tool gateway reading Slack for Joel, its answers worded for a model
-/// (src/gateway.rs reads them).
+/// A tool gateway reading Slack for Joel, its searches answered in words
+/// for a model (src/gateway.rs reads them), a thread in Slack's own JSON.
 ///
-/// Its answers are prose a message's writer can type, so each is read
+/// A search's answer is prose a message's writer can type, so each is read
 /// only when a second ask for one fewer agrees with it: a typed result
 /// is numbered "of" one count, so the same text can't pass for both, as
 /// it could for one answer the gateway cut short where the real results
@@ -172,6 +178,16 @@ impl Ears for Api<'_> {
 /// such gap. What an answer it can't read, or whose page went
 /// unanswered, gave is kept for the round ([`Unread`]), so a stop in it
 /// isn't lost while the search is deaf or waits.
+///
+/// Answers in which most writers only repeat another, saying no word of
+/// their own ([`gateway::wording`]), can't be read either: a wording
+/// that hides texts from the judge would else be heard and judge nothing
+/// a stop, with no word of it anywhere. A round's two are weighed
+/// together ([`Ears::together`]), as one wording words both, and both
+/// are deaf, told in Joel's row, until enough writers show their own
+/// words. What they gave is kept for its stops alone, so the last read
+/// stays put and a search finds it again after. Meanwhile each asks for
+/// its newest page alone, not every page back to a last read far off.
 pub struct Through {
     gateway: Gateway,
     /// How many rounds each search's answer, by its query, has left
@@ -190,6 +206,8 @@ pub struct Through {
     /// What each search's last answer, by its query, gave that it
     /// couldn't read.
     unread: HashMap<String, Unread>,
+    /// Whether a refusal for their wording stands, so each search asks its newest page alone.
+    hidden: bool,
     /// Writes the row of its own saying what a search, by its query, is
     /// about to read on past, and says whether it was written: a gap is
     /// read on only once it is, so the last read never moves past a span
@@ -224,6 +242,7 @@ impl Through {
             waiting: HashSet::new(),
             told: HashSet::new(),
             unread: HashMap::new(),
+            hidden: false,
             record,
         }
     }
@@ -253,7 +272,7 @@ impl Through {
     /// What the round counts as, when it can't say.
     pub fn me(&mut self) -> Result<String, Round> {
         let said = self.called("slack_who_am_i", &json!({}))?;
-        let id = inner(&said, "result")
+        let id = gateway::wrapped(&said, "result")
             .lines()
             .find_map(|line| line.strip_prefix("User ID:"))
             .map(|id| id.trim().to_owned())
@@ -282,7 +301,7 @@ impl Through {
             asked["before"] = json!(before.to_string());
         }
         let said = self.called("slack_search_public_and_private", &asked)?;
-        Ok(inner(&said, "results"))
+        Ok(gateway::wrapped(&said, "results"))
     }
 
     /// What `tool` says, or what the round counts it as: a failure naming
@@ -586,6 +605,10 @@ impl Ears for Through {
         self.unread.remove(query);
         self.waiting.remove(query);
         let (found, asked, cuts) = self.agreed(query, None)?;
+        // Its newest page alone, or what a cut left of it, to weigh and keep for its stops.
+        if self.hidden {
+            return Ok(found);
+        }
         let cut = !cuts.is_empty();
         let cut_to = |why: String| cut_to(&cuts, asked, why);
         // Fewer than asked for, never cut, is every message it finds. Any
@@ -661,13 +684,17 @@ impl Ears for Through {
     }
 
     fn root(&mut self, channel: &str, thread: &str) -> Option<String> {
-        let said = self
-            .called(
-                "slack_read_thread",
-                &json!({ "channel_id": channel, "message_ts": thread, "limit": 1 }),
-            )
-            .ok()?;
-        crate::gateway::root(&inner(&said, "messages"))
+        let asked =
+            json!({ "channel_id": channel, "message_ts": thread, "limit": 1, "format": "json" });
+        let said = self.called("slack_read_thread", &asked).ok()?;
+        let root = gateway::root(&said, thread);
+        if let Err(why) = root {
+            eprintln!(
+                "<4>the gateway gave no first message for the thread {thread} in {channel}, so a \
+                 stop said in it reaches the wider: {why}"
+            );
+        }
+        root.ok()
     }
 
     fn unread(&mut self, query: &str) -> Unread {
@@ -677,15 +704,52 @@ impl Ears for Through {
     fn waiting(&self, query: &str) -> bool {
         self.waiting.contains(query)
     }
-}
 
-/// The text a gateway's tool wraps under `key` in a JSON object, or its
-/// whole answer when it isn't wrapped.
-fn inner(said: &str, key: &str) -> String {
-    serde_json::from_str::<Value>(said)
-        .ok()
-        .and_then(|value| value.get(key).and_then(Value::as_str).map(str::to_owned))
-        .unwrap_or_else(|| said.to_owned())
+    /// Both searches' messages, with the pages each read and what one
+    /// read in part agreed, are weighed as one, so a search of few
+    /// writers is refused beside the other's many and never judges as
+    /// quoted what both found. Refused, what they gave is kept for its
+    /// stops, as what no second ask agreed with is, and nothing is
+    /// written down as heard and so never judged again. A search unasked
+    /// is refused with them; one whose sign-in was refused or missing
+    /// keeps that meaning, as do two that weren't answered. A refusal ends
+    /// only on writers enough showing words of their own; that round read
+    /// newest pages alone, so it's unasked, and the next reads back.
+    fn together(&mut self, answers: [(&str, &mut Result<Vec<Message>, Round>); 2]) {
+        let mut seen = HashSet::new();
+        let agreed = answers
+            .iter()
+            .flat_map(|(query, answer)| {
+                let kept = self.unread.get(*query).map(|kept| kept.agreed.iter());
+                answer.iter().flatten().chain(kept.into_iter().flatten())
+            })
+            .filter(|message| seen.insert(message.key()));
+        let heard = answers.iter().any(|(_, answer)| answer.is_ok());
+        let turned = match gateway::wording(agreed) {
+            gateway::Wording::Hides(why) => {
+                eprintln!("<4>what the gateway's searches gave can't be read: {why}");
+                Round::Deaf(Deafness::Unreadable)
+            }
+            gateway::Wording::Reads if self.hidden => {
+                eprintln!("<5>what the gateway's searches give reads as its writers' words again");
+                Round::Unasked
+            }
+            gateway::Wording::Unshown if self.hidden && heard => Round::Deaf(Deafness::Unreadable),
+            _ => return,
+        };
+        self.hidden = turned != Round::Unasked;
+        for (query, answer) in answers {
+            let kept = self.unread.entry(query.to_owned()).or_default();
+            let agreed = std::mem::take(&mut kept.agreed);
+            kept.unagreed.extend(agreed);
+            if let Ok(found) = answer {
+                kept.unagreed.append(found);
+            }
+            if matches!(answer, Ok(_) | Err(Round::Unasked)) {
+                *answer = Err(turned);
+            }
+        }
+    }
 }
 
 #[cfg(test)]

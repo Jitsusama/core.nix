@@ -59,8 +59,8 @@ fn sized(entry: &Value) -> [String; 4] {
 /// held, where this machine's names weren't told.
 fn carried(entry: &Value) -> [String; 4] {
     let quests = match entry["quests"].as_u64().unwrap_or(0) {
-        1 => "1 quest".to_owned(),
-        quests => format!("{quests} quests"),
+        1 => "1 hypha".to_owned(),
+        quests => format!("{quests} hyphae"),
     };
     let oldest = entry["oldest_seconds"]
         .as_f64()

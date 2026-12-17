@@ -32,8 +32,8 @@ use crate::store::Reading;
 /// The most makings back a link's choice may be and still take what
 /// moved since: one further back is chosen anew. A making is a
 /// reading in which a stub was made anew: one in which a session
-/// said a word, and every reading while one session is held on two
-/// machines, one of whose stubs is made anew at each. A link asks
+/// said a word, or one of the stubs of a session held on two
+/// machines was made anew. A link asks
 /// at each it is woken for, so one this far behind was held up, and
 /// what is kept for it is bounded by this and not by how long that
 /// lasts.

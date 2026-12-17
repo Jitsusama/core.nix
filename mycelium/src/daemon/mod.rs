@@ -31,15 +31,17 @@ mod built;
 pub mod fields;
 mod made;
 mod records;
+mod shows;
 mod split;
 #[cfg(test)]
 mod tests;
 mod watching;
 
-pub use ask::{Ask, Refusal, What, read, refused};
+pub use ask::{Ask, CarryAsk, Refusal, What, read, refused};
 pub use built::{Built, Given};
 pub use made::Made;
 pub use records::{Build, Record, changes, key, record};
+pub use shows::{SHOWS_MOST, Shown, Shows};
 use watching::{Watching, keep_watching};
 
 /// How many answers wait for a slow reader before a watch waits too; a
@@ -200,12 +202,14 @@ pub trait Steers: Send + Sync + 'static {
     /// why it wasn't carried: only the person's own login asks it. Said
     /// with `why`, it is a program's ask that the room the quest's seat
     /// runs on carry it to the room `to`, answered once that room's
-    /// node has told its seat, or why it didn't.
+    /// node has told its seat, or why it didn't; `standing` says how
+    /// long that order stands, or that the program takes it back.
     fn carry(
         &self,
         quest: &str,
         to: &str,
         why: Option<&str>,
+        standing: crate::carry::Standing,
     ) -> impl Future<Output = Result<Value, String>> + Send;
 
     /// Searches what sessions wrote as `asked` says, a `recall` as its
@@ -239,16 +243,19 @@ pub const BETWEEN_SENDS: std::time::Duration = std::time::Duration::from_secs(1)
 /// ask after it on `lines`, writing to `writing`, until it hangs up.
 pub async fn speak<H, R, W>(holds: Arc<H>, first: Ask, mut lines: Lines<R>, mut writing: W)
 where
-    H: Holds + Steers,
+    H: Holds + Steers + Shows,
     R: AsyncBufRead + Unpin,
     W: AsyncWrite + Unpin,
 {
     let (answering, mut answers) = mpsc::channel::<String>(WAITING_ANSWERS);
     let mut watches: HashMap<String, Watching> = HashMap::new();
+    // Let go as this ends, however it does, which takes back what
+    // the client said its viewers show.
+    let mut showing = shows::Showing::of(&holds);
     let mut asked = Some(Ok(first));
     loop {
         let now = match asked.take() {
-            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches) {
+            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches, &mut showing) {
                 Some(Answer::Said(said)) => Some(said),
                 // Made off the node's one async thread, but awaited here,
                 // so the connection asks one at a time as it always did,
@@ -397,12 +404,14 @@ enum Answer {
 /// watch, which answers through `answering` for as long as it lasts, a
 /// steer, which answers through it once its session's machine has it
 /// unless what it says is no steer, or an unwatch, which answers not
-/// at all.
-fn answer<H: Holds + Steers>(
+/// at all. What the client says its viewers show is held by
+/// `showing`, its connection's.
+fn answer<H: Holds + Steers + Shows>(
     holds: &Arc<H>,
     ask: Ask,
     answering: &mpsc::Sender<String>,
     watches: &mut HashMap<String, Watching>,
+    showing: &mut shows::Showing<H>,
 ) -> Option<Answer> {
     let begun = std::time::Instant::now();
     let Ask { id, what } = ask;
@@ -496,12 +505,9 @@ fn answer<H: Holds + Steers>(
             });
             return None;
         }
-        What::Carry { quest, to, why } => {
+        What::Carry(carry) => {
             // A carry waits for its sessions to end, which takes minutes.
-            let holds = Arc::clone(holds);
-            later(answering, id, begun, async move {
-                Ok(("carried", holds.carry(&quest, &to, why.as_deref()).await?))
-            });
+            later(answering, id, begun, carried(Arc::clone(holds), carry));
             return None;
         }
         What::Recall(asked) => {
@@ -509,6 +515,7 @@ fn answer<H: Holds + Steers>(
             later_saying(answering, id, begun, recalled(Arc::clone(holds), asked));
             return None;
         }
+        What::Shows(shown) => showing.says(&id, shown),
     };
     let mut answer = answered.unwrap_or_else(|refusal| refused(&id, &refusal));
     if let Some(fields) = answer.as_object_mut() {
@@ -576,6 +583,19 @@ async fn steered<H: Steers>(
     let machine = holds.steer(&address, &said).await?;
     let steered = json!({"machine": machine});
     Ok(Map::from_iter([("steered".to_owned(), steered)]))
+}
+
+/// What `holds` answers the carry `asked`, under the field that says
+/// so, or why it wasn't carried, owning both until it has.
+async fn carried<H: Steers>(
+    holds: Arc<H>,
+    asked: CarryAsk,
+) -> Result<(&'static str, Value), String> {
+    let (quest, to, why) = (&asked.quest, &asked.to, asked.why.as_deref());
+    Ok((
+        "carried",
+        holds.carry(quest, to, why, asked.standing).await?,
+    ))
 }
 
 /// What `holds` answers a recall of `asked`, owning both until it has.

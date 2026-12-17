@@ -17,7 +17,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { takesSaid } from "../../../../lib/internal/carry/arrival-takes.ts";
 import type { Part } from "../../../../lib/internal/carry/scratch-parts.ts";
 import { layParts } from "../../../../lib/internal/carry/scratch-parts-laid.ts";
 import {
@@ -300,12 +299,27 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 });
 
 describe("whether a carry may pack its scratch in parts", () => {
-	const lays = takesSaid({ isFolder: () => false });
+	/** A landing that reads its parts only as its arrival comes on. */
+	const atOnce =
+		'{"takes":1,"roomTrees":false,"wants":true,"scratchParts":true}';
+	/** One that starts its session ahead of them and lays them once landed. */
+	const lays = `${atOnce.slice(0, -1)},"scratchPartsAwaited":true}`;
 
-	it("is yes only where its node says its bulk road reaches and the landing says it lays parts", () => {
+	it("is yes only where its node says its bulk road reaches and the landing says it lays parts that follow", () => {
 		expect(partsFor({ to: "tern", bulk: true, takes: lays }, MACHINE)).toEqual({
 			parts: MACHINE,
 		});
+	});
+
+	it("is no toward a landing that reads its parts only as it arrives, which a node's parts come after", () => {
+		const awaitedAlone = '{"takes":1,"scratchPartsAwaited":true}';
+		const notTrue = `${atOnce.slice(0, -1)},"scratchPartsAwaited":"yes"}`;
+		for (const takes of [atOnce, awaitedAlone, notTrue]) {
+			expect(
+				partsFor({ to: "tern", bulk: true, takes }, MACHINE),
+				takes,
+			).toEqual({});
+		}
 	});
 
 	it("is no where either word is missing, or the landing's is none it reads", () => {

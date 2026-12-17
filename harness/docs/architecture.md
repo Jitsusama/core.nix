@@ -39,7 +39,7 @@ mutation directly. See `lib/guardian/` for the public contract
 
 ## Guard Policy
 
-Every guard in the package, guardian, interceptor, quest gate or
+Every guard in the package, guardian, interceptor, hypha gate or
 tool confirmation, declares a class (approval, form or safety)
 and runs under a mode: off, redirect or block. Block is a panel
 for an approval and a refusal, every time, for anything else.
@@ -58,7 +58,7 @@ The defaults follow one rule: block where a mistake reaches
 somebody else, cannot be undone, or has one right form, and
 redirect everywhere else. So the commit, PR, issue and review
 approvals redirect, Slack and Google block, the PR, issue and
-commit form guards block, the quest's write gates redirect, and
+commit form guards block, the hypha's write gates redirect, and
 safety blocks only the irrecoverable.
 
 Each extension declares its own guards when it loads, from the
@@ -109,7 +109,7 @@ removed. For state the model should always know, register a
 standing context (`registerStandingContext` in `lib/prompt`,
 exported as `agentic-harness.pi/prompt`): it freezes the text
 into the system prompt once per session and says each change
-as a message. Over a month the two patterns this replaced, a quest
+as a message. Over a month the two patterns this replaced, a hypha
 line re-rendered into the system prompt and TDD reminders
 filtered out once a loop ended, cost about $600 at list in
 rewrites that told the model nothing new. There is no exception:

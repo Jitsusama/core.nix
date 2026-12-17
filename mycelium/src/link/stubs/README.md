@@ -2,6 +2,12 @@
 
 What `../stubs.rs` keeps apart from itself for its length:
 
+- `before.rs`: what a making keeps of the one before it. What was
+  made of each presence is kept in the reading's own order, and the
+  next reading is walked beside it: a presence whose very body
+  stands where it stood is given the stub made of it, and only one
+  that moved, came or went is asked after by its session. A body
+  is held weakly, by its place.
 - `choice.rs`: what a link was last told, kept for the link, and how
   it follows the stubs as they are made again. A choice stands while
   all it was chosen by stands; where a making moved only what stubs
@@ -14,4 +20,10 @@ What `../stubs.rs` keeps apart from itself for its length:
   reach. Every link of a node reads both of a reading alike but for
   the machine at its own far end, so the reading is walked once, by
   the first link to ask, and each link after is answered from that.
+- `spared.rs`: what holds a stub back from a worker that would
+  refuse it. A machine the worker links itself is spared while no
+  more of its sessions are held here than the worker keeps of
+  another's, and for a while after it passes that. A link just
+  opened is told no stub until its far end says what it links,
+  or says anything else where that word goes, behind its Have.
 - `tests/`: modules of its tests kept apart.

@@ -45,6 +45,7 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
+        | Frame::Uses { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -75,6 +76,7 @@ pub(super) fn awaited(frame: &Frame) -> bool {
         | Frame::EndedHere { .. }
         | Frame::Ways { .. }
         | Frame::Watched { .. }
+        | Frame::Got { .. }
         | Frame::Follow { .. }
         | Frame::Carries { .. }
         | Frame::Hello(_)
@@ -162,6 +164,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Regrow { .. }
         | Frame::Weigh { .. }
         | Frame::Stands { .. }
+        | Frame::Uses { .. }
         | Frame::Secret { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
@@ -177,6 +180,7 @@ pub(in crate::link) const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Hands(_)
         | Frame::Ways { .. }
         | Frame::Watched { .. }
+        | Frame::Got { .. }
         | Frame::Follow { .. }
         | Frame::Carries { .. } => true,
         Frame::Hello(_)
@@ -281,6 +285,7 @@ pub(in crate::link) const fn asks(frame: &Frame) -> bool {
             | Frame::Regrow { .. }
             | Frame::Weigh { .. }
             | Frame::Stands { .. }
+            | Frame::Uses { .. }
             | Frame::Secret { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }

@@ -5,41 +5,42 @@
 //! cell what changed. So a session waiting on a thread is told when it
 //! moves, and asks Slack nothing itself.
 //!
-//! A unit is `slack/WORKSPACE/channels/CHANNEL`, a channel by its id,
-//! whose `latest` is the stamp of its newest message;
-//! `slack/WORKSPACE/channels/CHANNEL/THREAD`, a thread by the stamp of
-//! the message that opened it, with `latest`, its newest reply's stamp,
-//! and `replies`, how many it has; or `slack/WORKSPACE/mentions/USER`,
-//! what waits on the person signed in, by their id, with `waiting`, how
-//! many messages wait on them now, `latest`, the stamp of the newest
-//! that has waited in a channel since the daemon started, which only
-//! ever rises, and `where`, the id of the channel that one is in
-//! (`waits.rs`). WORKSPACE is the one word the machine gives the
-//! workspace signed in to (`SLACK_SENSE_WORKSPACE`, home.nix); a unit
-//! of any other, of any other shape or of what waits on somebody else
-//! is read by nothing here (`unit.rs`). Every reading is made with the
-//! person's own sign-in, which no cell holds, so a unit a machine opens
-//! is a reading it grants.
+//! A unit is `slack/WORKSPACE/channels/CHANNEL`, a channel by its id, whose
+//! `latest` is the stamp of its newest message;
+//! `slack/WORKSPACE/channels/CHANNEL/THREAD`, a thread by the stamp of the
+//! message that opened it, with `latest`, its newest reply's stamp, and
+//! `replies`, how many it has; or `slack/WORKSPACE/mentions/USER`, what
+//! waits on the person signed in, by their id, with `waiting`, how many
+//! messages wait on them now, `latest`, the stamp of the newest that has
+//! waited in a channel since the daemon started, which only ever rises, and
+//! `where`, the id of the channel that one is in (`waits.rs`). WORKSPACE is
+//! the one word the machine gives the workspace signed in to
+//! (`SLACK_SENSE_WORKSPACE`, home.nix); a unit of any other, of any other
+//! shape or of what waits on somebody else is read by nothing here
+//! (`unit.rs`). Every reading is made with the person's own sign-in, which
+//! no cell holds, so a unit a machine opens is a reading it grants.
 //!
-//! A direct message's is never granted, one person's or a group's.
-//! Which conversations are direct is Slack's to say and never read from
-//! an id's letters, and a conversation is read as a channel only on
-//! Slack's own word that it is one: `conversations.info`, asked once
-//! before anything of it is read and kept while a unit names it or a
-//! message waits in it (`sorts.rs`). The list `client.counts` gives
-//! each round of the person's direct messages only ever shuts one, and
-//! the list it files a conversation in opens none. A conversation Slack
-//! says is direct is asked nothing of, one it won't say the sort of is
-//! read as no channel, and of a message that waits on the person in
-//! either a cell is told only that one more waits.
+//! A direct message's is never granted by it, one person's or a group's. Which
+//! conversations are direct is Slack's to say and never read from an id's
+//! letters, and a conversation is read as a channel only on Slack's own
+//! word that it is one: `conversations.info`, asked once before anything of
+//! it is read and kept while a unit names it or a message waits in it
+//! (`sorts.rs`). The list `client.counts` gives each round of the person's
+//! direct messages only ever shuts one, and the list it files a
+//! conversation in opens none. A conversation Slack says is direct is asked
+//! nothing of and told to a cell only as direct, save where what is read
+//! with is lent to the machine, as a cloud machine's token is, which its
+//! cells read with too (`direct.rs`); one it won't say the sort of is read
+//! as no channel, and of a message that waits on the person in either a
+//! cell is told only that one more waits.
 //!
-//! Only stamps, counts and ids leave: each is read from Slack's answer
-//! by its own letters and dropped where it isn't of them, so no text, no
-//! name and no title of anything in Slack is ever an argument, a line
-//! handed to mycelium or a word in the journal, whose lines here hold
-//! counts, ids and mycelium's own words alone. A check plants a message
-//! and fails where any of its words shows in what the daemon writes or
-//! says (`tests/stand_in/sensing.rs`).
+//! Only stamps, counts, ids and the word `direct` leave: each is read from
+//! Slack's answer by its own letters and dropped where it isn't of them, so
+//! no text, no name and no title of anything in Slack is ever an argument,
+//! a line handed to mycelium or a word in the journal, whose lines here
+//! hold counts, ids and mycelium's own words alone. A check plants a
+//! message and fails where any of its words shows in what the daemon writes
+//! or says (`tests/stand_in/sensing.rs`).
 //!
 //! Slack is asked of no more than [`MOST_A_ROUND`] units a round, each
 //! round taking up where the last left off, so however many units cells
@@ -94,6 +95,7 @@
 //! says, so a daemon that reads nothing it was asked to, Slack refusing
 //! every unit of it, shows failing on the node's networks.
 
+mod direct;
 mod round;
 mod sorts;
 mod unit;
@@ -254,6 +256,9 @@ pub struct Sense {
     /// What waits on the person, as cells are told of it.
     waits: Waits,
     told: Told,
+    /// Whether what is read with is lent to the machine, so a unit of a
+    /// direct message is read for its cell (`direct.rs`).
+    lent: bool,
 }
 
 impl Sense {
@@ -295,6 +300,7 @@ impl Sense {
             sorts: Sorts::default(),
             waits: Waits::default(),
             told: Told::default(),
+            lent: false,
         })
     }
 
@@ -394,6 +400,7 @@ impl Sense {
                 handed.insert(0, (unit, fields));
             }
         }
+        self.tell_direct(&mut handed, &shaped, listed);
         self.sorts.tells(notes);
         let lines: String = handed
             .into_iter()
@@ -471,21 +478,6 @@ impl Sense {
         }
         self.answers(notes);
         true
-    }
-
-    /// Those of `shaped`, the units of a shape read here, that are read
-    /// for cells: every one but a unit of a conversation Slack says is
-    /// a direct message.
-    fn read_for_cells(&self, shaped: &[(Unit, Wanted)], listed: &Listed) -> Vec<(Unit, Wanted)> {
-        shaped
-            .iter()
-            .filter(|(_, wanted)| {
-                wanted
-                    .conversation()
-                    .is_none_or(|id| self.sorts.of(id, listed) != Some(Sort::Direct))
-            })
-            .cloned()
-            .collect()
     }
 
     /// Whether the sign-in is of the workspace read for cells, said once
@@ -590,7 +582,7 @@ impl Sense {
             Some(sort) => sort,
             None => self.sorts.asked(slack, account, channel)?,
         };
-        if sort == Sort::Direct {
+        if sort == Sort::Direct && !self.lent {
             return Err(Short::Direct);
         }
         let asked = match wanted {
