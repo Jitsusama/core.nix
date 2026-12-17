@@ -11726,12 +11726,11 @@ impl Exchange {
             && worker_writes(&shared)
             && body.whole_over().is_none()
             && held.ledger.sends(&self.other, key);
-        // The copy sent a worker is marked once a file a worker, so
-        // that mark alone is written soon and not now.
+        // A copy sent is marked once a file, so it waits for another line.
         if sight.is_new() || asked {
             held.keep()?;
         } else if sent {
-            held.keep_soon(held.ledger.sent_again(&self.other, key))?;
+            held.keep_sent_soon(held.ledger.sent_again(&self.other, key))?;
         }
         if sight == Sight::Changed {
             self.unsay(id, key);
