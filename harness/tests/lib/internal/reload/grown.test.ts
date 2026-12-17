@@ -1,11 +1,12 @@
 /** Whether a process has grown past what a reload in place gives back. */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sessionCell } from "../../../../lib/core/session/index.ts";
 import {
+	GAIN_BYTES,
 	GROWN_BYTES,
 	grown,
-	imageNow,
+	imageAtLay,
 } from "../../../../lib/internal/reload/grown.ts";
 import { noteReload } from "../../../../lib/internal/reload/rest.ts";
 
@@ -26,19 +27,66 @@ describe("a process grown by reloading in place", () => {
 		);
 	});
 
-	it("reads its size from the process and its reloads from the session's cell", () => {
+	it("is not one that holds little more than at its first lay, which a start gives little back to", () => {
+		const atFirstLay = GROWN_BYTES * 2;
+		expect(
+			grown({
+				resident: atFirstLay + GAIN_BYTES,
+				reloadedInPlace: true,
+				atFirstLay,
+			}),
+		).toBe(false);
+	});
+
+	it("is one that holds more than the gain over its first lay", () => {
+		const atFirstLay = GROWN_BYTES * 2;
+		expect(
+			grown({
+				resident: atFirstLay + GAIN_BYTES + 1,
+				reloadedInPlace: true,
+				atFirstLay,
+			}),
+		).toBe(true);
+	});
+
+	describe("read at a lay", () => {
 		const reloaded = sessionCell<number>("agentic-harness.reload.reloaded-at");
-		reloaded.clear();
-		try {
-			const before = imageNow("the-session");
-			expect(before.reloadedInPlace, "none noted yet").toBe(false);
-			expect(before.resident, "what this process holds").toBeGreaterThan(0);
+		const first = sessionCell<number>("agentic-harness.reload.first-lay-held");
+		const forget = () => {
+			reloaded.clear();
+			first.clear();
+		};
+		beforeEach(forget);
+		afterEach(forget);
+
+		it("says what this process holds", () => {
+			expect(imageAtLay("the-session").resident).toBeGreaterThan(0);
+		});
+
+		it("keeps what it held at its first lay through the reloads after it", () => {
+			expect(imageAtLay("the-session", 300)).toEqual({
+				resident: 300,
+				reloadedInPlace: false,
+			});
 
 			noteReload("the-session");
 
-			expect(imageNow("the-session").reloadedInPlace).toBe(true);
-		} finally {
-			reloaded.clear();
-		}
+			expect(imageAtLay("the-session", 500)).toEqual({
+				resident: 500,
+				reloadedInPlace: true,
+				atFirstLay: 300,
+			});
+		});
+
+		it("knows no first lay of a process that had reloaded in place before one was read", () => {
+			noteReload("the-session");
+
+			imageAtLay("the-session", 700);
+
+			expect(
+				imageAtLay("the-session", 800),
+				"a start refused at one lay is asked for at the next",
+			).toEqual({ resident: 800, reloadedInPlace: true });
+		});
 	});
 });

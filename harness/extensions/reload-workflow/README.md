@@ -646,8 +646,13 @@ or with a turn put off for its reload, it reloads as before and says
 why once in a `reload-waiting` entry; nothing is shown. The measure is
 the process's own and no clock's: a restart in place keeps the pid and
 the time the process began, so its age says nothing of its image. One
-that never reloaded in place is left, however large, so a pi that is
-large from its start takes a lay by reload between any two restarts.
+that never reloaded in place is left, however large, and what a
+process holds at the first lay it takes is kept with it: it starts
+again only once it holds 128 MB more, so a pi that is large from its
+start doesn't start again at every second lay with nothing given
+back. A process this first reaches by a reload has no such first lay,
+and the bound alone decides it. A reload somebody asked for while the
+follower read what came in is left to run.
 The lay that brings this to a pi reloads it in place, since the code
 before hands that one on. Not a hosted conversation, which its host
 reloads in the host's own process and nothing starts again alone; and

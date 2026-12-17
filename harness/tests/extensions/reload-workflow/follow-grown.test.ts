@@ -175,6 +175,40 @@ describe("a plain pi whose process has grown, at a lay", () => {
 		expect(asks, "its holder is asked nothing").toEqual([]);
 	});
 
+	it("reloads in place a process that holds little more than at its first lay", async () => {
+		const { follower, prompted, asks } = await laid({
+			image: { ...GROWN, atFirstLay: GROWN.resident - 1 },
+			answer: (ask) => {
+				ask.restarting = true;
+			},
+		});
+
+		follower?.consider();
+
+		await until("the reload is asked for", () => prompted.length > 0);
+		expect(prompted).toEqual(["/harness reload"]);
+		expect(asks, "a start would give little back").toEqual([]);
+	});
+
+	it("leaves a reload somebody asked for while git was, which a start would drop", async () => {
+		const { follower, prompted, asks } = await laid({
+			image: GROWN,
+			answer: (ask) => {
+				ask.restarting = true;
+			},
+		});
+
+		follower?.consider();
+		// Asked as the follower reads what came in, before it hands on.
+		const theirs = { reason: "try a tree", by: "person", tree: "/a/tree" };
+		reloadSlot().request = { ...theirs, by: "person" };
+
+		await quietFor(QUIET_MS, 4);
+		expect(asks, "its holder is asked nothing").toEqual([]);
+		expect(prompted, "their reload is theirs to run").toEqual([]);
+		expect(reloadSlot().request).toEqual(theirs);
+	});
+
 	it("reloads in place, and says why once, where its holder can't start it again", async () => {
 		const { follower, prompted, entries, notices, asks } = await laid({
 			image: GROWN,

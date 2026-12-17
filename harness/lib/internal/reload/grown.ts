@@ -20,13 +20,19 @@
  * pis of that read grew by 41 to 216 MB over the same seven hours of
  * lays, so a count says little of what is held.
  *
- * Only a process that has reloaded in place counts. One that never has
- * holds what its own conversation and work need, much of which a start
- * reads back, so a pi that is large from its start takes a lay by
- * reload between any two starts rather than start again at each.
+ * Only a process that has reloaded in place counts, and only one that
+ * holds enough more than at the first lay it took. One that never
+ * reloaded holds what its own conversation and work need, which a
+ * start reads back: a pi large from its start would begin again past
+ * the bound, and start again at every second lay with nothing given
+ * back. So what a process holds at its first lay is kept with it, and
+ * a start waits until it holds {@link GAIN_BYTES} more. A process that
+ * had reloaded in place before any lay was read here, as each has that
+ * this code first reached by a reload, has no such first lay, and the
+ * bound alone decides it.
  */
 
-import type { SessionRef } from "../../core/session/index.ts";
+import { type SessionRef, sessionCell } from "../../core/session/index.ts";
 import { reloadedInPlace } from "./rest.ts";
 
 /**
@@ -36,23 +42,57 @@ import { reloadedInPlace } from "./rest.ts";
  */
 export const GROWN_BYTES = 600 * 1024 * 1024;
 
-/** What a process says of itself. */
+/**
+ * How much more than at its first lay a process holds before a start
+ * is worth its while: about what a hundredth of a core at rest cost
+ * in that read.
+ */
+export const GAIN_BYTES = 128 * 1024 * 1024;
+
+/** What a process says of itself at a lay. */
 export interface Image {
 	/** Its resident size, in bytes. */
 	readonly resident: number;
 	/** Whether it has reloaded in place since it began. */
 	readonly reloadedInPlace: boolean;
+	/** Its resident size at the first lay it took, where that was read. */
+	readonly atFirstLay?: number;
 }
 
-/** This process, as the session `ref` names knows it. */
-export function imageNow(ref: SessionRef): Image {
+/**
+ * What a process held at the first lay it took, kept with the session
+ * as its reloads are: on plain pi, with the process.
+ */
+const FIRST_LAY_CELL = "agentic-harness.reload.first-lay-held";
+
+/**
+ * This process at a lay, as the session `ref` names knows it, holding
+ * `resident` bytes. Its first lay is noted as it is read, and only of
+ * a process that hasn't reloaded in place: any later is no first.
+ */
+export function imageAtLay(
+	ref: SessionRef,
+	resident: number = process.memoryUsage.rss(),
+): Image {
+	const reloaded = reloadedInPlace(ref);
+	const first = sessionCell<number>(FIRST_LAY_CELL, ref);
+	const atFirstLay = first.get();
+	if (!reloaded && atFirstLay === undefined) first.set(resident);
 	return {
-		resident: process.memoryUsage.rss(),
-		reloadedInPlace: reloadedInPlace(ref),
+		resident,
+		reloadedInPlace: reloaded,
+		...(atFirstLay === undefined ? {} : { atFirstLay }),
 	};
 }
 
-/** Whether `image` has grown past the bound by reloading in place. */
+/**
+ * Whether `image` has grown by reloading in place: past the bound,
+ * and past what it held at its first lay by more than the gain.
+ */
 export function grown(image: Image): boolean {
-	return image.reloadedInPlace && image.resident > GROWN_BYTES;
+	return (
+		image.reloadedInPlace &&
+		image.resident > GROWN_BYTES &&
+		image.resident - (image.atFirstLay ?? 0) > GAIN_BYTES
+	);
 }

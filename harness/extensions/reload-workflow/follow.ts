@@ -90,7 +90,7 @@ import {
 	watchHeads,
 	whenToReload,
 } from "../../lib/internal/reload/follow.ts";
-import { type Image, imageNow } from "../../lib/internal/reload/grown.ts";
+import { type Image, imageAtLay } from "../../lib/internal/reload/grown.ts";
 import {
 	installOfVersion,
 	isSwapped,
@@ -218,7 +218,7 @@ export async function follow(
 		owedRetryMs = OWED_RETRY_MS,
 		restMs = REST_MS,
 		loadedAt = LOADED,
-		image = () => imageNow(ctx),
+		image = () => imageAtLay(ctx),
 	}: {
 		env?: NodeJS.ProcessEnv;
 		quietMs?: number;
@@ -506,10 +506,16 @@ export async function follow(
 			// code through a reload, but not what it imports from outside its
 			// folder, so the session starts again where its holder can and
 			// reloads only where it can't (extension-links.ts). So does one
-			// whose process has grown by reloading in place (grown.ts).
+			// whose process has grown by reloading in place (grown.ts), but
+			// under a reload asked for while git was, which a start would drop.
 			const changes = linkChanges(extensions, startedAt);
+			const asked = reloadSlot().request !== undefined;
 			const over =
-				changes.length > 0 ? overLinks(changes) : overGrowth(image());
+				changes.length > 0
+					? overLinks(changes)
+					: asked
+						? undefined
+						: overGrowth(image());
 			if (over !== undefined) {
 				startingAgain = false;
 				if (reloadSlot().turnOwed === true) {
