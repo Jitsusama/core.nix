@@ -277,9 +277,25 @@ const HARNESS: &str = "/home/worker/.local/state/pi/agentic-harness.pi/work/tree
 /// no whole path, or before pi's own words or the model's.
 fn words_that_name_no_harness_tree(id: &str) -> Vec<Value> {
     let mut rows = vec![
-        json!(["pi", "--session", id, "--harness-tree", HARNESS, "--harness-tree", HARNESS]),
+        json!([
+            "pi",
+            "--session",
+            id,
+            "--harness-tree",
+            HARNESS,
+            "--harness-tree",
+            HARNESS
+        ]),
         json!(["pi", "--session", id, "--harness-tree"]),
-        json!(["pi", "--session", id, "--harness-tree", HARNESS, "--model", "m"]),
+        json!([
+            "pi",
+            "--session",
+            id,
+            "--harness-tree",
+            HARNESS,
+            "--model",
+            "m"
+        ]),
         json!(["pi", "--harness-tree", HARNESS, "--session", id]),
         json!(["--harness-tree", HARNESS, "pi", "--session", id]),
         json!(["pi", "--session", id, "--model", "--harness-tree", HARNESS]),
@@ -407,11 +423,24 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
         let written: Option<Value> = fs::read(held.join("5e551011.again"))
             .ok()
             .and_then(|body| serde_json::from_slice(&body).ok());
-        assert_eq!(written, Some(reloaded), "its harness tree as it named it, last");
-        let bare = json!(["pi", "--session", id, "--harness-tree", "/world/trees/t/harness"]);
+        assert_eq!(
+            written,
+            Some(reloaded),
+            "its harness tree as it named it, last"
+        );
+        let bare = json!([
+            "pi",
+            "--session",
+            id,
+            "--harness-tree",
+            "/world/trees/t/harness"
+        ]);
         let mut alone = client_of(&machine);
         let named = alone.ask(&json!({"AgainOwn": {"command": bare}}));
-        assert!(named.get("Ok").is_some(), "a harness tree with no model: {named}");
+        assert!(
+            named.get("Ok").is_some(),
+            "a harness tree with no model: {named}"
+        );
     })
     .await
     .expect("the worker's run");
