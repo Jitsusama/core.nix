@@ -257,11 +257,17 @@ impl Heard {
     /// an inbox, and how the starts stand, which the node is asked each
     /// few seconds and once more as he lets them start, and a window on a
     /// session elsewhere shutting under it, which the shell says of a join
-    /// that ended by no key of his. Each kind is named, so one added is
-    /// weighed here before it builds.
+    /// that ended by no key of his. An answer of his kept that the node
+    /// was never handed is the fleet's: the keep hands it again each few
+    /// seconds for as long as its machine is away, and weighed as his,
+    /// each miss took the floor away for the makings after it, so the
+    /// rows were made at every thing heard all the while (a council,
+    /// 2026-12-17). Each kind is named, so one added is weighed here
+    /// before it builds.
     pub const fn whose(&self) -> Whose {
         match self {
-            Self::Sessions(_)
+            Self::WantGiven(_, wants::kept::Gave::Missed(_))
+            | Self::Sessions(_)
             | Self::SessionsStand(_)
             | Self::Jobs(_)
             | Self::Landings(_)
