@@ -35,7 +35,7 @@ import {
 import { GLANCE, NOTED, noted } from "../delivery.ts";
 import { parkHeavyCalls, parkWaitingCalls, reloading } from "../leases.ts";
 import { assistantText, endsForGood, userText } from "../talks.ts";
-import { typedRunEnded } from "../typed-say.ts";
+import { typedRunEnded } from "../tools/end-typed.ts";
 import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
 import { endAsks } from "./asks-end.ts";
 import type { Handing } from "./handing.ts";

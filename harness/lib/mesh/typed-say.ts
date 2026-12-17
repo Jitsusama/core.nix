@@ -63,6 +63,15 @@ export interface TypedSay {
 export type Unread = "no-yes" | "not-awaited" | "into-a-run";
 
 /**
+ * What a session told its hold stands is told where the person's
+ * plain yes is awaited from the end of the run under way: it tells
+ * them so, since a yes is theirs to type only once a reply has told
+ * them it ends this, and never reads one itself.
+ */
+export const YES_AWAITED =
+	"Their plain yes ends it too: tell them so in one plain line of this reply, which asks nothing itself, as that a plain yes typed here as their next line is taken as their done on the row. The harness reads that line itself, only as their first after this reply, and tells this session of it: never take a yes on this session's own reading.";
+
+/**
  * The session of `state` is told, by its own mesh_end, that the hold
  * whose row was laid at `since` stands. Answers that their yes is
  * awaited from the end of the run under way; or, inside a run a line

@@ -45,9 +45,9 @@ describe("a plain yes typed to a session whose hold stands", () => {
 	it("takes nothing where the harness's judge reads more than a yes in it", () => {
 		const state = toldAndReplied();
 
-		expect(lineTyped(state, begins("yes, but ship the page first"), SINCE)).toBe(
-			"no-yes",
-		);
+		expect(
+			lineTyped(state, begins("yes, but ship the page first"), SINCE),
+		).toBe("no-yes");
 	});
 
 	it("takes nothing as their second line after that reply", () => {
@@ -99,9 +99,9 @@ describe("a plain yes typed to a session whose hold stands", () => {
 	it("takes nothing for a row laid anew since the reply that told them", () => {
 		const state = toldAndReplied();
 
-		expect(
-			lineTyped(state, begins("yes"), "2026-12-17T05:00:00.000Z"),
-		).toBe("not-awaited");
+		expect(lineTyped(state, begins("yes"), "2026-12-17T05:00:00.000Z")).toBe(
+			"not-awaited",
+		);
 	});
 
 	it("is heard as no word on a hold where none stands", () => {

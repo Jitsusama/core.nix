@@ -25,7 +25,6 @@ import { OWN_END_OTHERWISE, selfEndTarget } from "../../../lib/mesh/end.ts";
 import { groupNamed } from "../../../lib/mesh/group.ts";
 import { closeThroughHost, hostedHere } from "../../../lib/mesh/host-close.ts";
 import { holdTold } from "../../../lib/mesh/typed-say.ts";
-import { typedSayOf } from "../typed-say.ts";
 import { endingOf } from "./end-own.ts";
 import {
 	carriedOn,
@@ -33,6 +32,7 @@ import {
 	type OwnEndParams,
 	ownEnd,
 } from "./end-self.ts";
+import { typedSayOf } from "./end-typed.ts";
 import { type Answer, answer, type EndProcess, type Local } from "./local.ts";
 
 /**

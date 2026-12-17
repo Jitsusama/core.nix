@@ -259,7 +259,24 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. A row they did not
+    laid anew, and one say stands for one end. A plain yes they
+    type in the session's window is that answer too
+    (`tools/end-typed.ts`, `lib/mesh/typed-say.ts`), since on 17
+    December one typed there was met by a second «Nothing ended».
+    The harness's own judge reads it (`saysPlainYes`), never the
+    session, and none is guessed: only their first line after the
+    reply of a run in which the session was told its hold stands,
+    never a line typed into a run under way, and none after a run
+    they stopped or that failed. It is written where their press
+    writes it, so the row leaves their list at once; they are
+    told what their yes takes, and the session to call mesh_end
+    again. Any other line takes nothing and changes nothing: the
+    row stands as it was for their press, and the session is told
+    to say what each press does and to ask them to type nothing.
+    The session's log keeps each with their line whole, as
+    `mesh-end-hold-typed-yes` and `mesh-end-hold-typed-unread`,
+    the second with why it was not read as a yes, so the judge is
+    widened on a count. A row they did not
     settle, laid while the record named nobody, is the session's
     own to take back once the record names a cell's address as who
     asked for the work, by an `asker` line written since or the
@@ -297,7 +314,10 @@ Pieces, so a change to one piece touches that piece's note.
     a row unmarked two minutes after it was written, on any
     worker machine, and puts the ask to them on its own
     `Needs you:` line, once; a later call then says that ask
-    stands, word for word. The two minutes bound a wait on the
+    stands, word for word. The ask offers no yes typed there,
+    which is awaited once and no longer after a later reply: the
+    session says that apart, in one plain line, where it is told
+    to. The two minutes bound a wait on the
     word (`UNLAID_AFTER_MS` there); a word that comes after them
     tells the session nothing and takes no ask back, so the ask
     may stand beside the row once their machine lays it. Such a row is

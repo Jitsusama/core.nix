@@ -25,14 +25,21 @@ import {
 	forgetTypedSay,
 	TYPED_UNREAD,
 	TYPED_YES,
-} from "../../../extensions/mesh-workflow/typed-say.ts";
+	yesAwaitedOn,
+} from "../../../extensions/mesh-workflow/tools/end-typed.ts";
 import {
 	forgetTypedLines,
 	keepTypedLine,
 } from "../../../lib/guardian/typed-lines.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { saidAt } from "../../../lib/mesh/remains.ts";
+import { YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import {
+	UNLAID_AFTER_MS,
+	unlaidTold,
+	unlaidToTell,
+} from "../../../lib/mesh/waiting-laid.ts";
 import {
 	agreed,
 	dir,
@@ -318,6 +325,16 @@ describe("a session whose end no row holds", () => {
 describe("a session on a worker machine whose ask for their say stands", () => {
 	it("is told an end comes on their plain yes, and its standing ask offers none", async () => {
 		const { end } = await held(false);
+		// Told, at the bound, that the word has not come for its row.
+		await unlaidToTell(
+			{
+				folder: fixture.paths.waiting ?? "",
+				quest: () => QUEST,
+				owner: () => ({ session, address: "7M6JKG" }),
+			},
+			true,
+			(rowNow()?.said ?? 0) + UNLAID_AFTER_MS,
+		);
 
 		const again = await end();
 
@@ -333,6 +350,31 @@ describe("a session on a worker machine whose ask for their say stands", () => {
 			"a plain yes typed here as their next line is taken as their done on the row",
 		);
 		expect(again).not.toMatch(/cannot end on a word typed there/u);
+	});
+
+	it("awaits their yes from the end of the run the telling at the bound begins", async () => {
+		const { runEnds, types } = await held(false);
+		await runEnds();
+		const { ctx } = windowOf();
+
+		// Two minutes on, the session is told its row stands unconfirmed.
+		const awaited = yesAwaitedOn(ctx as never);
+
+		expect(awaited, "their yes is awaited from that run's end").toBe(true);
+		expect(unlaidTold(ROW, awaited)).toContain(YES_AWAITED);
+		expect(unlaidTold(ROW, false)).not.toContain("plain yes");
+		expect(
+			yesAwaitedOn({ ...ctx, hasUI: false } as never),
+			"none is awaited where no window stands",
+		).toBe(false);
+		await runEnds();
+
+		types("yes");
+
+		expect(
+			rowNow(),
+			"their yes after that reply takes the row",
+		).toBeUndefined();
 	});
 
 	it("says of a line that took nothing that the row is pressed only once at their side", async () => {

@@ -30,7 +30,7 @@ import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { markCarriedStill } from "../carrying.ts";
 import { type Entry, leftToIn } from "../glances.ts";
 import { keptOffIn, quietIn } from "../quiet.ts";
-import { hearTypedSay } from "../typed-say.ts";
+import { hearTypedSay } from "../tools/end-typed.ts";
 import { uncountedToldIn } from "../uncounted-told.ts";
 import { tellBegunAgain } from "./again.ts";
 import { carryLooks, carryOwnChanges } from "./bus.ts";

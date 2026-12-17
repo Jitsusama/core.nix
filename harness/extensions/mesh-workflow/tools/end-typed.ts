@@ -1,10 +1,10 @@
 /**
  * A plain yes the person types in a session's window, taken as their
  * «done» on the row that session's own end laid for their say
- * (tools/end-self.ts); which line is one is lib/mesh/typed-say.ts's.
+ * (end-self.ts); which line is one is lib/mesh/typed-say.ts's.
  *
  * Their yes is written where their press of the row writes it
- * (wait.ts's `answerToDo`): the mark their say is read from is kept,
+ * (../wait.ts's `answerToDo`): the mark their say is read from is kept,
  * and the row leaves the folder and the session's presence at once.
  * They are told in their window what it takes, and the session, in
  * the run their line begins, to call mesh_end again, which goes on.
@@ -33,31 +33,32 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { SessionRef } from "../../lib/core/session/identity.ts";
-import { sessionSlot } from "../../lib/core/session/index.ts";
+import type { SessionRef } from "../../../lib/core/session/identity.ts";
+import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	type TypedLine,
 	tellTypedLines,
-} from "../../lib/guardian/typed-lines.ts";
-import { endedOnReply } from "../../lib/internal/session/ended-on-reply.ts";
-import { FROM_PERSON } from "../../lib/mesh/address.ts";
-import { flowFolder } from "../../lib/mesh/own-flow.ts";
-import { rowLaid, rowName } from "../../lib/mesh/remains.ts";
-import { TO_DO_WANT } from "../../lib/mesh/steer.ts";
+} from "../../../lib/guardian/typed-lines.ts";
+import { endedOnReply } from "../../../lib/internal/session/ended-on-reply.ts";
+import { FROM_PERSON } from "../../../lib/mesh/address.ts";
+import { flowFolder } from "../../../lib/mesh/own-flow.ts";
+import { rowLaid, rowName } from "../../../lib/mesh/remains.ts";
+import { TO_DO_WANT } from "../../../lib/mesh/steer.ts";
 import {
+	holdTold,
 	lineTyped,
 	runEnded,
 	type TypedSay,
 	type Unread,
-} from "../../lib/mesh/typed-say.ts";
+} from "../../../lib/mesh/typed-say.ts";
 import {
 	type WaitingItem,
 	waitingKnown,
 	waitingOf,
-} from "../../lib/mesh/waiting.ts";
-import { NOTED } from "./delivery.ts";
-import type { MeshState } from "./peer/mesh.ts";
-import { answerToDo, sayToDos, type Waiting } from "./wait.ts";
+} from "../../../lib/mesh/waiting.ts";
+import { NOTED } from "../delivery.ts";
+import type { MeshState } from "../peer/mesh.ts";
+import { answerToDo, sayToDos, type Waiting } from "../wait.ts";
 
 /** What of a session's mesh its person's typed word reads and writes. */
 type On = Pick<MeshState, "waiting" | "peer"> & {
@@ -95,7 +96,11 @@ type Read = Unread | "unwritten";
 
 /** What `session` keeps of the person's typed word on its hold. */
 export function typedSayOf(session: SessionRef): TypedSay {
-	return sessionSlot<TypedSay>("pi:mesh-end-hold-typed-say", session, () => ({}));
+	return sessionSlot<TypedSay>(
+		"pi:mesh-end-hold-typed-say",
+		session,
+		() => ({}),
+	);
 }
 
 /** Forget what `session` keeps of it, as it becomes another session. */
@@ -104,6 +109,26 @@ export function forgetTypedSay(session: SessionRef): void {
 	delete state.since;
 	delete state.awaits;
 	delete state.theirLine;
+}
+
+/**
+ * Whether the person's plain yes is awaited from the end of the run
+ * under way in `session`, which is told outside mesh_end that the
+ * hold its own end laid stands, as at the bound its row stands
+ * unconfirmed (peer/waits.ts): only where a window of theirs stands
+ * to type in, it laid a row, and no line of theirs typed while the
+ * row stood is in that run.
+ */
+export function yesAwaitedOn(
+	session:
+		| Partial<Pick<ExtensionContext, "hasUI" | "sessionManager">>
+		| undefined,
+): boolean {
+	const manager = session?.sessionManager;
+	if (session?.hasUI !== true || manager === undefined) return false;
+	const laid = rowLaid(flowFolder(), manager.getSessionId());
+	if (laid === undefined) return false;
+	return "awaited" in holdTold(typedSayOf({ sessionManager: manager }), laid);
 }
 
 /** The hold of a session's own end that stands, and its row. */
@@ -169,8 +194,7 @@ const WHY_MOST = 200;
 /** What the person is told their yes takes. */
 function takesSaid(row: WaitingItem): string {
 	const why = row.why.replace(/\s+/gu, " ").trim();
-	const short =
-		why.length > WHY_MOST ? `${why.slice(0, WHY_MOST - 1)}…` : why;
+	const short = why.length > WHY_MOST ? `${why.slice(0, WHY_MOST - 1)}…` : why;
 	return `Your yes takes: the end of this session with your ask unfinished (${short}).`;
 }
 

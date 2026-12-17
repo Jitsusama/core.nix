@@ -71,6 +71,7 @@ import {
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
+import { YES_AWAITED } from "../../../lib/mesh/typed-say.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 
 /** What a session says of its own end, beside its address. */
@@ -354,15 +355,6 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  */
 const UNCONFIRMED =
 	"Nothing confirms it is at the person's side, so this session is not held on it as if they were reading it; nothing ends either, since nothing of theirs is closed without their say, and their say is taken only from their own answer to the row or from a plain yes of theirs that the harness itself reads in a line typed here.";
-
-/**
- * What a hold's answer adds where the person's plain yes is awaited
- * from the end of the run under way: the session tells them so, since
- * a yes is theirs to type only once a reply has told them it ends
- * this, and never reads one itself.
- */
-const YES_AWAITED =
-	"Their plain yes ends it too: tell them so in one plain line of this reply, asking nothing, as that a plain yes typed here as their next line is taken as their done on the row. The harness reads that line itself, only as their first after this reply, and tells this session of it: never take a yes on this session's own reading.";
 
 /**
  * What a hold's answer adds inside a run a line of the person's began

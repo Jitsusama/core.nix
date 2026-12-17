@@ -31,15 +31,12 @@ describe("a line the person types in the session's window", () => {
 		);
 		const pi = fakePi();
 		hearTypedWords(pi);
-		const types = (text: string, streamingBehavior?: "steer" | "followUp") =>
-			pi.recorded.handlers
-				.get("input")
-				?.forEach((handler) =>
-					handler(
-						{ type: "input", source: "interactive", text, streamingBehavior },
-						ctx,
-					),
-				);
+		const types = (text: string, streamingBehavior?: "steer" | "followUp") => {
+			const event = { type: "input", source: "interactive", text };
+			for (const handler of pi.recorded.handlers.get("input") ?? []) {
+				handler({ ...event, streamingBehavior }, ctx);
+			}
+		};
 
 		types("yes");
 		types("go ahead", "steer");
