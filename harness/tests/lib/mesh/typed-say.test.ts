@@ -162,14 +162,23 @@ describe("a reply that ends on the ask to end", () => {
 	it.each([
 		["no words", ""],
 		["other words", "A row waits on you."],
-		["the ask named before another ask", `\u00ab${END_ASK}\u00bb\n\nNeeds you: a login`],
+		[
+			"the ask named before another ask",
+			`\u00ab${END_ASK}\u00bb\n\nNeeds you: a login`,
+		],
 		["the ask reworded", "Needs you: type yes to end this session."],
-		["words after the ask on its line", `Needs you: ${END_ASK} Or say carry on.`],
+		[
+			"words after the ask on its line",
+			`Needs you: ${END_ASK} Or say carry on.`,
+		],
 		[
 			"the ask off its mark with labelled lines under it",
 			`I once wrote: ${END_ASK}\nOptions: carry on, or rest.`,
 		],
-		["a line of its own under the ask", `Needs you: ${END_ASK}\nOr say carry on.`],
+		[
+			"a line of its own under the ask",
+			`Needs you: ${END_ASK}\nOr say carry on.`,
+		],
 	])("reads %s as not ending on it", (_, reply) => {
 		expect(endsOnAsk(reply), reply).toBe(false);
 	});

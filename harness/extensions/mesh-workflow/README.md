@@ -266,8 +266,10 @@ Pieces, so a change to one piece touches that piece's note.
     The harness's own judge reads it (`saysPlainYes`), never the
     session, and none is guessed: only their first line after the
     reply of a run in which the session was told its hold stands,
-    never a line typed into a run under way, and none after a run
-    they stopped or that failed. It is written where their press
+    or after a reply that ends on the ask to end word for word,
+    whichever run wrote it, so the ask does what it says; never a
+    line typed into a run under way, and none after a run they
+    stopped or that failed. It is written where their press
     writes it, so the row leaves their list at once; they are
     told what their yes takes, and the session to call mesh_end
     again. Any other line takes nothing and changes nothing: the

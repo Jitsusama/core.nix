@@ -45,6 +45,8 @@ import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { rowLaid, rowName } from "../../../lib/mesh/remains.ts";
 import { TO_DO_WANT } from "../../../lib/mesh/steer.ts";
 import {
+	askTold,
+	endsOnAsk,
 	holdTold,
 	lineTyped,
 	runEnded,
@@ -60,6 +62,7 @@ import { isLaid } from "../../../lib/mesh/waiting-laid.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { NOTED } from "../delivery.ts";
 import type { MeshState } from "../peer/mesh.ts";
+import { assistantText } from "../talks.ts";
 import { answerToDo, sayToDos, type Waiting } from "../wait.ts";
 
 /** What of a session's mesh its person's typed word reads and writes. */
@@ -148,7 +151,7 @@ interface Hold {
  * where its row still stands as its own; nothing where it is on no
  * mesh, laid none, the row is gone, or what waits can't be read.
  */
-function holdOf(m: On): Hold | undefined {
+function holdOf(m: Pick<On, "waiting" | "peer">): Hold | undefined {
 	const { waiting, peer } = m;
 	const quest = waiting?.quest();
 	if (!waiting || !peer || quest === undefined) return undefined;
@@ -294,12 +297,23 @@ export function hearTypedSay(
 }
 
 /**
- * The run under way in `session` ended, on the `messages` pi gives:
- * only one that ended on a reply told the person its hold stands.
+ * The run under way in `session`, on the mesh `m`, ended on the
+ * `messages` pi gives: only one that ended on a reply told the
+ * person its hold stands. A reply that ends on the ask to end, where
+ * the hold stands and a window is there to type in, told them a yes
+ * ends this whichever run wrote it, so theirs is awaited after it:
+ * an ask read with none awaited would not do what it says.
  */
 export function typedRunEnded(
-	session: SessionRef,
+	m: Pick<On, "waiting" | "peer">,
+	session: SessionRef & Pick<ExtensionContext, "hasUI">,
 	messages: readonly unknown[] | undefined,
 ): void {
-	runEnded(typedSayOf(session), endedOnReply(messages ?? []));
+	const state = typedSayOf(session);
+	const told = endedOnReply(messages ?? []);
+	runEnded(state, told);
+	if (!(told && session.hasUI)) return;
+	if (!endsOnAsk(assistantText(messages?.at(-1)))) return;
+	const hold = holdOf(m);
+	if (hold !== undefined) askTold(state, hold.laid);
 }

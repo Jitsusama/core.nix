@@ -69,14 +69,47 @@ export const YES_AWAITED =
 	"Their plain yes ends it too: tell them so in one plain line of this reply, which asks nothing itself, as that a plain yes typed here as their next line is taken as their done on the row. The harness reads that line itself, only as their first after this reply, and tells this session of it: never take a yes on this session's own reading.";
 
 /**
+ * The ask itself, as the person reads it. A reply that ends on these
+ * words has told them a yes ends the session, so the harness awaits
+ * one after it ({@link endsOnAsk}): the words do what they say.
+ */
+export const END_ASK =
+	"Type yes to end this session; any other line keeps it and is taken as work.";
+
+/**
  * What the ask a session writes puts to the person where no row of
  * its is confirmed at their side and their plain yes is awaited: one
  * question, whether it may end. An ask that offers «carry on or stay
  * resting» beside it lets «go ahead», meant as carry on, end the
  * session.
  */
-export const YES_ASKED =
-	"one question only, whether this session may end, in these words: «Type yes to end this session; any other line keeps it and is taken as work.» It offers no carrying on and no resting, which a yes could be read of instead. The harness reads their line itself, only as their first after this reply, and tells this session of it: never take a yes on this session's own reading.";
+export const YES_ASKED = `one question only, whether this session may end, in these words: «${END_ASK}» It offers no carrying on and no resting, which a yes could be read of instead. The harness reads their line itself, only as their first after this reply, and tells this session of it: never take a yes on this session's own reading.`;
+
+/** What opens a line that is part of the ask above it (want-parts.ts). */
+const PART = /^(?:Led to it|Options|I'd choose|Holds up):/u;
+
+/** What may close the ask's line after its words: a quote or emphasis. */
+const CLOSES = /[\s»"'*_`]+$/u;
+
+/**
+ * Whether `reply` ends on the ask, word for word: its last line ends
+ * on {@link END_ASK}, or its `Needs you:` line does and only the
+ * lines that make an ask whole stand under it, which are part of
+ * that line. A reply that names the ask and ends on another, or one
+ * that rewords it, puts another question, and a yes to it is not a
+ * yes to this.
+ */
+export function endsOnAsk(reply: string): boolean {
+	const lines = reply
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+	const under = [...lines].reverse().findIndex((line) => !PART.test(line));
+	const line = under < 0 ? undefined : lines.at(-1 - under);
+	if (line === undefined) return false;
+	if (!line.replace(CLOSES, "").endsWith(END_ASK)) return false;
+	return under === 0 || line.startsWith("Needs you:");
+}
 
 /** A word that assents by itself and tells nobody to act. */
 const ASSENT =
@@ -115,6 +148,17 @@ function onlyAssents(typed: string): boolean {
 export function holdTold(state: TypedSay, since: string): void {
 	state.since = since;
 	state.awaits = "soon";
+}
+
+/**
+ * A reply of the session of `state` ended on the ask
+ * ({@link endsOnAsk}) while the hold whose row was laid at `since`
+ * stands: it told them a yes ends this, whichever run wrote it, so
+ * theirs is awaited as their first line after it.
+ */
+export function askTold(state: TypedSay, since: string): void {
+	state.since = since;
+	state.awaits = true;
 }
 
 /**
