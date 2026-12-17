@@ -86,6 +86,7 @@ mod let_go;
 mod let_words;
 mod owed;
 mod unborne;
+pub mod ungiven;
 mod unreached;
 
 pub use ended::Listed;
@@ -360,6 +361,8 @@ pub struct Kept {
     gone: let_go::Gone,
     /// Since when each address reads as ended (ended.rs).
     ended: ended::Reading,
+    /// The answers let go with no ask left to say so (ungiven.rs).
+    ungiven: ungiven::Ungiven,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -858,6 +861,7 @@ impl Kept {
             stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
             gone: let_go::Gone::default(),
             ended: ended::Reading::default(),
+            ungiven: ungiven::Ungiven::default(),
         };
         lines.extend(unmatched);
         (kept, lines)
