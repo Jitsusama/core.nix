@@ -144,6 +144,19 @@ QtObject {
                 same({ home: { x: 937, y: 0 } }).bound, same({ heard: false }).bound,
                 Grounds.leaves(fell, null, lower, null).bound],
             [{ x: 1 }, undefined, undefined, undefined, undefined]);
+        const floor = { x: 703, y: 856 };
+        const lands = { home: null, place: floor, sitting: false, departing: true,
+            bound: { x: 703, y: 856, column: null } };
+        const sat = Grounds.arrives(lands, floor);
+        expect("the row come down where she's bound and she there in her landing yet: to the "
+            + "ledge she sits there already, bound nowhere",
+            [sat.home, sat.sitting, sat.departing, sat.bound], [floor, true, false, null]);
+        const down = Object.assign({}, lands, { place: { x: 703, y: 400 } });
+        const onward = Object.assign({}, lands, { bound: { x: 937, y: 0 } });
+        expect("never while she's on her way down yet, landed there bound on elsewhere, or "
+            + "with no row there",
+            [Grounds.arrives(down, floor), Grounds.arrives(onward, floor),
+                Grounds.arrives(lands, null)], [down, onward, lands]);
     }
 
     function falls(expect: var): void {
@@ -158,6 +171,9 @@ QtObject {
         const beside = Grounds.falls(half.fall,
             Object.assign({}, at, { y: half.y, her: 300, clock: 1516 }));
         expect("she straight under it and further on, it's beside her", beside.y, 300);
+        expect("she held there a tenth of a second, it's at her height yet and never past her",
+            Grounds.falls(beside.fall, Object.assign({}, at, { y: 300, her: 300, clock: 1616 })).y,
+            300);
         const alone = Grounds.falls(beside.fall,
             Object.assign({}, at, { y: 300, her: null, clock: 1532 }));
         expect("she gone aside, it goes on down from there at the speed it had, no hitch: "
@@ -182,7 +198,8 @@ QtObject {
         const sat = stood(Mail.posed(Mail.DRAWN.sits, 76, "sat"), null);
         const falls = Grounds.aloft(sat, 400);
         expect("sat side on as its ground goes: its seated fall, where it sat, the pile and "
-            + "the bag as they lay",
+            + "the bag as they lay, so a lying letter falls only with its ground gone, all "
+            + "of the row at one speed",
             [falls.puppy.pose, falls.puppy.x, falls.lie, falls.bag, falls.beat],
             ["puppySettlingFalling", 76, [14, 19], 51, "falls"]);
         const lain = stood(Mail.posed(Mail.DRAWN.lies, 76, "lying"), null);

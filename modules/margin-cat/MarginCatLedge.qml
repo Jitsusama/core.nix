@@ -447,9 +447,9 @@ Item {
     function settle(read: var): void {
         if (rode.on)
             return;
-        const [hid, now] = [unseen(false), Grounds.leaves(
+        const [hid, now] = [unseen(false), Grounds.arrives(Grounds.leaves(
             Letters.reads(read ?? Object.assign({ home }, doing), laidAt, drawnAt),
-            up ? drawnAt : null, column, heard.bound)];
+            up ? drawnAt : null, column, heard.bound), up && perch === null ? drawnAt : null)];
         // The row's fall waits on no blink: a window niri grows into the
         // place is over the row at once, the ledge drawn under the windows.
         const held = !read && (stale() || (blink.running && Letters.unsettled(home, doing)));

@@ -130,6 +130,18 @@ function leaves(now, drawn, column, last) {
         y: now.home.y, left: 0, column, tops: null, tiles: now.tiles, fell: true } }) : now;
 }
 
+// What she does `now` as the ledge takes it, a row up and `drawn` where
+// she's bound and she there herself, in her landing yet (a real niri,
+// 2026-12-17: her last window closed, the row came down beside her and
+// the puppy packed it for the seat it lay at, and sprang): to the
+// ledge she sits there already, so the row lies as it lay.
+function arrives(now, drawn) {
+    const down = Boolean(drawn && now.bound && now.place)
+        && Letters.there(now.bound, drawn) && Letters.there(now.place, drawn);
+    return down ? Object.assign({}, now, { home: { x: drawn.x, y: drawn.y }, sitting: true,
+        departing: false, bound: null }) : now;
+}
+
 // How long a fall of so `deep` has lasted at a fall's `speed`
 // (Ways.fallen, turned about), in seconds.
 function lasted(speed, deep) {
@@ -156,8 +168,10 @@ function falls(fall, at) {
     if (at.her !== null && at.her < at.y) {
         return { y: at.her, landed: false, fall: { from: at.her, at: at.clock } };
     }
-    const own = begun.from + Ways.fallen(speed, (at.clock - begun.at) / 1000);
-    const y = Math.min(at.to, Math.max(at.y, own, at.her ?? at.y));
+    // Beside her it's at her height and no lower: its own fall would edge
+    // it past her a turn and back the next.
+    const own = at.her ?? begun.from + Ways.fallen(speed, (at.clock - begun.at) / 1000);
+    const y = Math.min(at.to, Math.max(at.y, own));
     return { y, landed: y >= at.to - 0.5, fall: { from: begun.from,
         at: at.clock - lasted(speed, y - begun.from) * 1000 } };
 }

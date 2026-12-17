@@ -996,9 +996,16 @@ ShellRoot {
     readonly property var high: ({ left: 20, top: 200, width: 720 })
     readonly property var foot: ({ left: 20, top: 600, width: 720 })
     // Whether any drawing he was seen in was a spring or a drop from
-    // over the screen's top.
+    // over the screen's top: none of the row's own fall, where an idle
+    // that had him lying falls him in his drop's drawings.
     function flew(): bool {
-        return seen.some(on => /Springing|DroppingA|DroppingB/.test(on.pose));
+        return seen.some(on => on.beat !== "falls"
+            && /Springing|DroppingA|DroppingB/.test(on.pose));
+    }
+    // Whether he's drawn falling with the row, his bag off: seated, or
+    // from whatever idle he was in (the rule cases hold which).
+    function falling(): bool {
+        return /^puppy(SettlingFalling|WaitingFalling|DroppingA|DroppingB)$/.test(ledge.pose);
     }
 
     // Her window is taken into the column beside it as its lower row (a
@@ -1067,26 +1074,32 @@ ShellRoot {
         doing = falls(340);
         after(50, () => {
             expect("its ground gone as she falls: the row is beside her, all as it lay, he "
-                + "in his seated fall",
-                [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], ledge.pose,
+                + "in his fall",
+                [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], falling(),
                     ledge.showing],
-                [{ x: 250, y: 340 }, lay, "puppySettlingFalling", null]);
+                [{ x: 250, y: 340 }, lay, true, null]);
             doing = falls(450);
             after(50, () => {
                 expect("and beside her further down, nothing packed",
                     [ledge.drawnAt, ledge.lie.length], [{ x: 250, y: 450 }, 2]);
-                home = { x: 250, y: 536 };
-                doing = does({ place: { x: 250, y: 536 }, tiles: [] });
-                until("landed on the floor with her", () => rests(2) && ledge.fall === null
-                    && ledge.drawnAt.y === 536, () => {
-                    expect("she sits on the floor: the row landed with her, he down on his "
-                        + "haunches and then sat as he was, the pile as it lay",
-                        [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], blank, flew(),
-                            seen.some(on => on.pose === "puppySettlingLanding"),
-                            seen.every(on => on.beat === "falls" || on.beat === "lands"
-                                || on.beat === "")],
-                        [{ x: 250, y: 536 }, lay, 0, false, true, true]);
-                    drops();
+                // Down on the floor she's in her landing a while, bound there
+                // yet (a real niri, 2026-12-17: he packed for a seat he lay at).
+                doing = falls(536);
+                after(400, () => {
+                    home = { x: 250, y: 536 };
+                    doing = does({ place: { x: 250, y: 536 }, tiles: [] });
+                    until("landed on the floor with her", () => rests(2)
+                        && ledge.fall === null && ledge.drawnAt.y === 536, () => {
+                        expect("she sits on the floor: the row landed with her, he down on "
+                            + "his haunches and then sat as he was, the pile as it lay, "
+                            + "nothing packed as she landed",
+                            [ledge.drawnAt, [ledge.lie, ledge.bagAt, ledge.puppyAt], blank,
+                                flew(), seen.some(on => /Landing$/.test(on.pose)),
+                                seen.every(on => on.beat === "falls" || on.beat === "lands"
+                                    || on.beat === "")],
+                            [{ x: 250, y: 536 }, lay, 0, false, true, true]);
+                        drops();
+                    });
                 });
             });
         });
@@ -1116,8 +1129,7 @@ ShellRoot {
             doing = goes({ x: 250, y: 440 });
             after(50, () => {
                 expect("the row rides down beside her under the growing window's edge",
-                    [ledge.drawnAt, ledge.lie.length, ledge.pose],
-                    [{ x: 250, y: 440 }, 2, "puppySettlingFalling"]);
+                    [ledge.drawnAt, ledge.lie.length, falling()], [{ x: 250, y: 440 }, 2, true]);
                 doing = goes({ x: 250, y: 536 });
                 after(50, () => {
                     doing = goes({ x: 300, y: 536 });
