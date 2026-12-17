@@ -44,10 +44,23 @@ function asked(want, asking) {
 // What an answer to `answers` (asked's, or a row's) names to the agents daemon: the want's
 // id, and the count of its raising where its session says one, which the daemon passes to
 // the session, so one to an ask since raised anew under the id is refused there, by the
-// session itself, rather than read as his answer to the newer ask.
+// session itself, rather than read as his answer to the newer ask. His own words to an ask
+// of no choices name the count it says for them (wordsRaising).
 function naming(answers) {
-    const raised = raising(answers);
+    const raised = raising(answers) ?? wordsRaising(answers);
     return Object.assign({ want: answers.want }, raised === null ? {} : { raised });
+}
+
+// The count of the raising `answers` say for his own words to name, where they list no
+// choice and take his words (the agents daemon's wants/own_words.rs, `ownRaised`); null for
+// any other, and where it's no count. Under a name of its own and read by naming alone: such
+// an ask's raising moves where the ask doesn't, as when its session starts again, so read as
+// `raised` is, by the bell and by what holds his Return (asksOf), the same ask rang anew and
+// his words were held back for a count (VV0WMB's ruling, 2026-12-17).
+function wordsRaising(answers) {
+    const alone = answers?.own === true && Array.isArray(answers?.choices)
+        && answers.choices.length === 0;
+    return alone ? Raised.count(answers.ownRaised) : null;
 }
 
 // The count of the raising `answers` are of, as the harness says one (Raised.js's count);
