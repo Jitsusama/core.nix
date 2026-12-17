@@ -80,6 +80,23 @@ enum Said {
     Words(String),
 }
 
+impl Said {
+    /// What his `answer` says: what he typed, cut at `TYPED_AT_MOST`
+    /// characters, or the label of what he chose among `choices`,
+    /// else its value. None where it says neither.
+    fn of(answer: &Value, choices: Option<&Vec<Value>>) -> Option<Self> {
+        if let Some(typed) = answer["other"].as_str() {
+            return Some(Self::Words(typed.chars().take(TYPED_AT_MOST).collect()));
+        }
+        let value = answer["value"].as_str()?;
+        let label = choices
+            .into_iter()
+            .flatten()
+            .find_map(|choice| (choice["value"] == value).then(|| choice["label"].as_str())?);
+        Some(Self::Label(label.unwrap_or(value).to_owned()))
+    }
+}
+
 /// One such answer.
 #[derive(Clone, Debug, PartialEq)]
 struct One {
@@ -159,16 +176,7 @@ impl Stood {
     /// the label of what he chose, else its value.
     fn ungiven(&self, why: &str, now_ms: i64) -> One {
         let answer = self.answer.as_ref();
-        let typed = answer.and_then(|answer| answer["other"].as_str());
-        let chose = answer.and_then(|answer| {
-            let value = answer["value"].as_str()?;
-            let choices = self.record["answers"]["choices"].as_array();
-            let label = choices
-                .into_iter()
-                .flatten()
-                .find_map(|choice| (choice["value"] == value).then(|| choice["label"].as_str())?);
-            Some(label.unwrap_or(value).to_owned())
-        });
+        let choices = self.record["answers"]["choices"].as_array();
         let mut ask = self.record.clone();
         unwritten(&mut ask);
         if let Some(fields) = ask.as_object_mut() {
@@ -182,9 +190,7 @@ impl Stood {
                 .unwrap_or(now_ms),
             why: let_go::said_why(why),
             let_go_at: now_ms,
-            said: typed
-                .map(|typed| Said::Words(typed.chars().take(TYPED_AT_MOST).collect()))
-                .or_else(|| chose.map(Said::Label)),
+            said: answer.and_then(|answer| Said::of(answer, choices)),
             served: false,
         }
     }
@@ -361,7 +367,32 @@ impl Ungiven {
     /// it is let go at `now_ms`: every let-go that leaves no ask to
     /// say so comes through here.
     pub(super) fn made(&self, one: &Stood, why: &str, now_ms: i64) {
-        let made = one.ungiven(why, now_ms);
+        self.laid(one.ungiven(why, now_ms));
+    }
+
+    /// Keeps that his `answer` to the session at `address` reached
+    /// nobody, the node having refused it for `why` at `now_ms`,
+    /// where no ask is kept that it answers (`Kept::laid`): the
+    /// record is made of what the answer itself holds, its want's
+    /// kind and start by its id, with no words of the ask and, no
+    /// choices being at hand, the value he chose for its label.
+    pub(super) fn made_unasked(&self, address: &str, answer: &Value, why: &str, now_ms: i64) {
+        let want = answer["want"].as_str().unwrap_or("");
+        let (kind, since) = want.split_once('@').unwrap_or((want, ""));
+        self.laid(One {
+            address: address.to_owned(),
+            ask: json!({"address": address, "wants": kind, "since": since}),
+            answered_at: now_ms,
+            why: let_go::said_why(why),
+            let_go_at: now_ms,
+            said: Said::of(answer, None),
+            served: false,
+        });
+    }
+
+    /// Keeps `made`, saying the journal's line of one let go unread
+    /// for the count, and writes the records.
+    fn laid(&self, made: One) {
         let mut records = self.held();
         if let Some(line) = records.made(made) {
             eprintln!("{line}");

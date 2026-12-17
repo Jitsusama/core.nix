@@ -75,6 +75,28 @@ impl Stood {
 }
 
 impl Kept {
+    /// Whether an answer of his is kept for the thing `answer` names
+    /// under `address`, by any name `Kept::answered` takes for it,
+    /// that says what `answer` says: the same choice and the same
+    /// words typed. An answer that names no thing is held against
+    /// each kept under the address.
+    fn kept_saying(&self, address: &str, answer: &Value) -> bool {
+        let names = |thing: &Value| {
+            let Some(want) = answer["want"].as_str() else {
+                return true;
+            };
+            let own = super::own_words(thing);
+            let served = own.as_ref().and_then(|own| own["want"].as_str());
+            let offered = thing["answers"]["want"].as_str();
+            offered == Some(want) || served == Some(want) || super::id(thing) == want
+        };
+        let alike =
+            |kept: &Value| kept["value"] == answer["value"] && kept["other"] == answer["other"];
+        self.asks.iter().any(|one| {
+            one.address == address && names(&one.record) && one.answer.as_ref().is_some_and(alike)
+        })
+    }
+
     /// Marks as kept for reach each ask kept under one of
     /// `addresses`: those whose sessions the node lists on a machine
     /// out of reach. The one writer of that mark, which the file
@@ -108,8 +130,11 @@ impl Kept {
     /// keep that moved since: another answer of his to that ask was
     /// laid first, or its session asks it no more. It is then kept
     /// nowhere, what is kept standing as it did, and the line says
-    /// so. Any other answer is kept as `answered` keeps it, with no
-    /// line.
+    /// so; it reached nobody with no ask left to say it, so a record
+    /// of it stands (`ungiven.rs`), but for one that says what the
+    /// answer kept for that ask says, which is a second press and
+    /// nothing lost (DM2UB0, 2026-12-17). Any other answer is kept
+    /// as `answered` keeps it, with no line.
     #[must_use = "its line is the journal's"]
     pub fn laid(&mut self, address: &str, answer: &Value, now_ms: i64) -> (bool, Option<String>) {
         let Some(why) = answer["unreached"].as_str() else {
@@ -126,6 +151,9 @@ impl Kept {
         if !self.answered(&address, &kept, now_ms) {
             if let Some((at, heard)) = at.zip(heard) {
                 self.asks[at].unheard = heard;
+            }
+            if !self.kept_saying(&address, &kept) {
+                self.ungiven.made_unasked(&address, &kept, why, now_ms);
             }
             let line = format!(
                 "agents: the person's answer to {address}, which the node wouldn't hand on \
