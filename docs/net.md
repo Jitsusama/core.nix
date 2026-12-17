@@ -101,30 +101,48 @@ ends 1, nothing being left to merge, before it asks whether it is main's own.
 
 A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
-alone: it moved nothing that reaches the head's change, as a kept weighing
-is asked, and git merges the two with no conflict. A main that moved
+alone. The yes is then said for the main that was weighed. Left alone is by
+paths: main moved no path the head moves, one it took away or renamed
+counted as moved, and git merges the two with no conflict. Until 17 December
+2026 it was by what reaches the change, and a head of `mycelium/` was weighed
+again at every move of that folder; that night main moved 70 times in an
+hour, a weighing took minutes, and #13662 was weighed whole and green seven
+times in seventy minutes with no yes.
+
+Some moves have the head weighed again whatever paths they are. A main that
+moved `flake.nix` or `flake.lock`, which every check is built from, or
 merge-net's own files, and a main that doesn't come after the one weighed,
-are never read so. A head that moves a file under `harness/` is read so only
-where main's move left alone what the harness's gate reads of main and the
-folder that lands: main's `harness/` is the same tree, the `harness/` git
-makes of the head and main is the same tree, main moved no entry that gate
-refuses and no path its list of judges names, and the pass is not read at a
-join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
-main its gate was read on. Where the move met the gate and git can merge the
-two, the head is told which of those it was before it is weighed again,
-whatever else has it weighed again, and that the weighing made again says
-what is asked of its writer. The move is kept as a line of `through.jsonl`
-under a word for it (`met-folder`, `met-refused`, `met-join`, `met-judge` or
-`met-landed`), so the causes can be counted. A head
-that moves a file under `mycelium/` is read so only where main moved no file
-of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
-nothing of the head: the crate's folder then lands as it was
-weighed, and the yes says which main its gates were read on. What that
-gives up is whether a VM test's pass
-carries to the merge, asked at the main weighed and not of what main moved
-since. Such a yes
-is said with both mains and kept as a line of `through.jsonl`, and what the
-two make together is the net's to judge after the merge
+are never read as leaving a head alone. Nor is a move under a weighing one
+of whose gates judged nothing of the head, which the head is told. A head
+that moves a file under `mycelium/` is weighed again where main moved a
+`Cargo.lock` at the top or under `mycelium/`, `mycelium/Cargo.toml`, or a
+file the crate's gate is made of, which ready's gate for the crate reads
+from main for every head: any file under `mycelium/scripts` or
+`mycelium/nix` but the two scripts of the pages, by the one list a lent gate
+is held to (`GATE` less `ASIDE` in
+`tools/merge-net/src/ready/writers/lent.rs`). A head that moves a file under
+`harness/` is weighed again where main moved an entry its gate refuses, a
+file that gate reads from main for every head (a script or a list at the
+top of `harness/scripts/`, `harness/package.json`, `harness/pnpm-lock.yaml`)
+or a path its list of judges names; and where its pass is read at a join,
+the paths are asked from the join's main, an earlier one than the main
+weighed (`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
+harness's gate and git can merge the two, the head is told which of those it
+was before it is weighed again, whatever else has it weighed again, and that
+the weighing made again says what is asked of its writer. The move is kept
+as a line of `through.jsonl` under a word for it (`met-refused`, `met-read`,
+`met-judge`, `met-join` or `met-since`), so the causes can be counted.
+
+What this gives up: two changes that share no path, each green at the main
+weighed, can be red together, and that red lands on main. For a head of
+`mycelium/`, two that don't compile together both land, and what pays for
+it is the whole run made of main once a writer's change has landed, clippy
+in it, which says the red to both; and whether a VM test's pass carries to
+the merge is asked at the main weighed and not of what main moved since.
+For a head of `harness/`, what its suite makes of the two together is said
+of main after the merge. Such a yes is said with both mains and kept as a
+line of `through.jsonl`, a harness head's under a word of its own
+(`yes-harness`), so a red main can be laid beside the heads that stood so
 (`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
 the head is weighed again at the main that is, five times at most, and then
 told to ask again (`tools/merge-net/src/ready/stands.rs`).
