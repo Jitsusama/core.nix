@@ -70,8 +70,11 @@ interface Started {
 	readonly listed: SessionIdentity;
 	/** How the terminal's process ended, once it has. */
 	readonly ended: Promise<EndedTerminalPi>;
-	/** Hang its terminal up, as a stopped hold's does. */
-	hangUp(): void;
+	/**
+	 * Hang its terminal up, as a stopped hold's does: once it shows
+	 * `shown`, where that is given.
+	 */
+	hangUp(shown?: string): void;
 }
 
 /**
@@ -90,7 +93,7 @@ async function started(pi: string): Promise<Started> {
 		`The host wrote:\n${host.errors()}\nThe terminal's process wrote:\n${ran}`;
 	const cwd = folders(sealed).trusted();
 	const words = `Say hello. ${randomUUID()}`;
-	let hangUp = () => {};
+	let hangUp: (shown?: string) => void = () => {};
 	const ended = runTerminalPi({
 		seal: sealed,
 		packageDir: pi,
@@ -99,7 +102,7 @@ async function started(pi: string): Promise<Started> {
 		bare: true,
 		env: { [SCREEN_VARIABLE]: "none", QUEST_WORKFLOW_FIRST_TEXT: words },
 		withinMs: HAND_MS + ROUND_TRIP_MS + END_MS,
-		hangUp: new Promise<void>((hung) => {
+		hangUp: new Promise<string | undefined>((hung) => {
 			hangUp = hung;
 		}),
 	});
@@ -286,14 +289,16 @@ onLinux(
 			expect(host.errors(), "the host's journal says what it told").toContain(
 				"left for plain pi, so its tender is told to become it",
 			);
-			hangUp();
-			const terminal = await ended;
 			// pi's frame took the tender's lines' place: it names the session by
-			// its address, which a tender's line, naming its id, never does.
+			// its address, which a tender's line, naming its id, never does. A
+			// pi is there before its frame names it, so the hang-up waits on it.
+			const address = sessionAddress(listed.sessionId);
+			hangUp(address);
+			const terminal = await ended;
 			expect(
 				terminal.screen.join("\n"),
 				"its terminal shows pi's frame for the session",
-			).toContain(sessionAddress(listed.sessionId));
+			).toContain(address);
 		});
 	},
 	HAND_MS * 2 + ROUND_TRIP_MS * 2,
