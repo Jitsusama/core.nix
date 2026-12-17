@@ -3,7 +3,6 @@
 
 use super::asked::mark;
 pub use super::passes::LastPass;
-use super::unmeasured::Moment;
 pub use super::who_writes::Writing;
 use super::{Guard, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
@@ -642,7 +641,7 @@ impl Guard {
                     continue;
                 };
                 let found = measure(disk);
-                let at = Moment::now(out.answered());
+                let at = out.answered();
                 let mut beaten = held();
                 let judged = (&bands, home.as_deref());
                 if let Some(answered) = beaten.answered((disk, by), (&found, at), judged) {

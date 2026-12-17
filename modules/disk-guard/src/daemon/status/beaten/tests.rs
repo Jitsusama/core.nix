@@ -30,12 +30,14 @@ pub(super) const SAID_WITHIN: Duration = Duration::from_secs(30);
 // had the status, the step warned of a disk that had answered,
 // for as long as its own write had taken, and the pacer's beat
 // left the disk unmeasured. The case holds the status as that
-// step does, with the thread's measure of the first disk held
-// until it is told to answer: while it is out a step warns of it,
-// and from its answering, which the thread says with no status
-// had, none does. A pacer's beat is out until its answer is
-// taken: it is the step's own thread, which the heartbeat's waits
-// on for as long as it is listed.
+// step does, with the thread's measure of its second disk held
+// until it is told to answer, the first measured and taken before
+// it: while it is out a step warns of it, and from its answering,
+// which the thread says with no status had, none does. Each
+// measure says its own: said by one word for the thread, the
+// second was answered as it went out. A pacer's beat is out
+// until its answer is taken: it is the step's own thread, which
+// the heartbeat's waits on for as long as it is listed.
 #[test]
 fn a_heartbeats_measure_answered_is_out_no_longer_while_its_thread_waits_for_the_status() {
     let (_home, mut guard) = of_two_disks();
@@ -43,7 +45,7 @@ fn a_heartbeats_measure_answered_is_out_no_longer_while_its_thread_waits_for_the
     let ((reached, within), (release, until)) = (mpsc::channel(), mpsc::channel());
     let both = Mutex::new((reached, until));
     guard.measure_with(Arc::new(move |path| {
-        if path == one {
+        if path == two {
             let (reached, until) = &*both.lock().unwrap();
             reached.send(()).unwrap();
             until.recv().unwrap();
@@ -55,13 +57,20 @@ fn a_heartbeats_measure_answered_is_out_no_longer_while_its_thread_waits_for_the
         let out = |out: &Out| out.by == By::Heartbeat && out.is_out();
         held.out.iter().any(out)
     };
-    let (measuring, pacer, beside, of_it) = std::thread::scope(|scope| {
+    // The channels' ends are the scope's own, let go as it ends
+    // however it does, so a measure held is never left waiting for
+    // a case that unwound.
+    let guard = &guard;
+    let (measuring, pacer, beside, of_it) = std::thread::scope(move |scope| {
         scope.spawn(beat);
-        within.recv().unwrap();
+        (within.recv_timeout(SAID_WITHIN))
+            .expect("the heartbeat's beat reached no measure of its second disk");
         let later = wall_now() + 3.0;
         let mut held = guard.beaten.lock().unwrap();
-        let measuring = held.steps((two, Asking::Room), later).is_some();
-        held.returned(two, By::Step);
+        let warned = held.steps((one, Asking::Room), later);
+        let silent = "hasn't answered the heartbeat's measure";
+        let measuring = warned.is_some_and(|warned| warned.contains(silent));
+        held.returned(one, By::Step);
         release.send(()).unwrap();
         let began = Instant::now();
         while measures(&held) {
@@ -73,8 +82,8 @@ fn a_heartbeats_measure_answered_is_out_no_longer_while_its_thread_waits_for_the
             std::thread::yield_now();
         }
         let pacer = held.asks(later, By::Step).0;
-        let beside = held.begun(two, later, By::Step);
-        (measuring, pacer, beside, held.begun(one, later, By::Step))
+        let beside = held.begun(one, later, By::Step);
+        (measuring, pacer, beside, held.begun(two, later, By::Step))
     });
     let pacers = Asked::by_beat(&guard.beaten, two, By::Step).map(|out| out.answered());
     let held = guard.beaten.lock().unwrap();

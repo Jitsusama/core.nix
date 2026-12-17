@@ -280,13 +280,14 @@ impl<'a> Asked<'a> {
         if !held.begins(path, wall_now(), by) {
             return None;
         }
-        let its = |out: &&Out| out.path == path && out.by == by;
-        let done = held.out.iter().rev().find(its).and_then(Out::done);
+        // What `begins` listed, last and in this hold of the
+        // status, so nothing has moved it.
+        let done = held.out.last().and_then(Out::done);
         Some(Asked(beaten, path, by, done))
     }
 
-    /// Says the measure answered, and answers when, with no hold
-    /// of the status: the heartbeat's thread waits for the status
+    /// Says the measure answered, and answers its moment, with no
+    /// hold of the status: the heartbeat's thread waits for the status
     /// to take its answer in, behind a step that holds it through
     /// its own write and may take it again first. Found out on
     /// the disk all that while, a measure that had returned was
@@ -294,12 +295,16 @@ impl<'a> Asked<'a> {
     /// it, said answered after no time at all, and kept a pacer's
     /// beat from the disk (`Out::is_out`). A pacer's beat says
     /// nothing so: it is the step's own thread, which the
-    /// heartbeat's waits on while it is listed.
-    pub(super) fn answered(&self) -> f64 {
+    /// heartbeat's waits on while it is listed. The measure is
+    /// numbered before it is said answered: said first, a
+    /// pacer's measure let in by it could be numbered the
+    /// earlier, and its newer word lost to this one.
+    pub(super) fn answered(&self) -> Moment {
+        let at = Moment::now(wall_now());
         if let Some(done) = &self.3 {
             done.store(true, Ordering::Release);
         }
-        wall_now()
+        at
     }
 }
 
