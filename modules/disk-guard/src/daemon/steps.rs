@@ -62,6 +62,7 @@ impl Guard {
             answers,
             answers_path,
             watched: BTreeMap::new(),
+            unheld: super::watching::Unheld::default(),
             last: None,
             failed: None,
             passing: None,

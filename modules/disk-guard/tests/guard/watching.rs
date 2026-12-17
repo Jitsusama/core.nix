@@ -13,6 +13,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 const SAYING: &str = "DISK_GUARD_TEST_WATCHING_SAYS";
 
+/// What a line says of a folder whose lookup fails with no disk held
+/// for it.
+const UNWATCHED: &str = "; the guard watches no disk for it until it is found";
+
 /// Puts at `folder` a link to itself, which is there and leads
 /// nowhere: looking it up fails, and not as a folder that is gone.
 fn unfound(folder: &Path) {
@@ -208,10 +212,16 @@ fn said_over(named: &str, folder: &str, steps: &[(f64, Lies, u64)]) -> Option<Ve
                 && line.contains(&format!("; {mount} stays watched"));
             let lasts = lasts.split(" since ").next().unwrap_or(lasts);
             Some(format!("held{lasts}, warned {warned}"))
+        } else if let Some((looked, lasts)) = line.split_once(UNWATCHED) {
+            let warned = warned && looked.contains(&format!("/{folder}: "));
+            let lasts = lasts.split(" since ").next().unwrap_or(lasts);
+            Some(format!("unwatched{lasts}, warned {warned}"))
         } else if let Some((disk, over)) = line.split_once(" fails no longer: ") {
             let named = disk.ends_with(&format!("looking up the folders on {mount}"));
             let over = counted(over);
-            Some(format!("again, named {named}: {over}, warned {warned}"))
+            let whose = ["again", "again of the folder"];
+            let whose = whose[usize::from(disk.ends_with(&format!("/{folder}")))];
+            Some(format!("{whose}, named {named}: {over}, warned {warned}"))
         } else {
             let gone = " is watched no longer, with failures still open: ";
             let Some((disk, over)) = line.split_once(gone) else {
@@ -265,6 +275,41 @@ fn a_folder_that_cant_be_looked_up_is_said_as_it_begins_and_once_found_a_minute(
         "the failing lookup isn't said once as a warning naming the folder, or its end \
          once and plainly, naming the disk, after a minute found, with every step it \
          failed"
+    );
+}
+
+// A guard started while a folder's lookup fails has no disk to hold
+// for it: the failure was thrown away, and the guard watched no disk
+// for the folder at every step with no line. It is said of the
+// folder itself, once as it begins, and once, plainly, when the
+// folder has been looked up for a minute.
+#[test]
+fn a_folder_that_cant_be_looked_up_at_a_guards_start_is_said_with_no_disk_held() {
+    use Lies::{Found, Unfound};
+    let steps = [
+        (0.0, Unfound, 10),
+        (5.0, Unfound, 10),
+        (10.0, Found, 10),
+        (15.0, Found, 10),
+        (70.0, Found, 10),
+        (75.0, Found, 10),
+    ];
+    let Some(said) = said_over(
+        "a_folder_that_cant_be_looked_up_at_a_guards_start_is_said_with_no_disk_held",
+        "scratch",
+        &steps,
+    ) else {
+        return;
+    };
+    assert_eq!(
+        said,
+        [
+            "unwatched, warned true",
+            "again of the folder, named false: 2 steps went unread, warned false"
+        ],
+        "a lookup that failed from a guard's start, no disk held for its folder, isn't \
+         said once as a warning naming the folder, or its end once and plainly, naming \
+         the folder, after a minute looked up, with every step it failed"
     );
 }
 

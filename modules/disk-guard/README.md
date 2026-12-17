@@ -3185,7 +3185,13 @@ name.
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
   is gone lies on no disk, and a disk is held no longer once another
-  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  answers where it was mounted (`src/daemon/watching.rs`). A
+  folder whose lookup fails with no disk to hold, as at a guard
+  started while it fails or once its hold has ended, is said
+  itself, as a warning that no disk is watched for it, as that
+  begins and a day on, and plainly once it has been looked up for
+  a minute; one a disk comes to be held for is said by that disk
+  from then. The guard
   says the failing lookup as a warning as it begins and a day on,
   and plainly once no lookup has failed for a minute, whether the
   folder was found or went. A disk

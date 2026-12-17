@@ -2,6 +2,7 @@
 //! store, lies on, and each for as long as that folder is there.
 
 mod first;
+mod unheld;
 
 use super::outage::{Told, lasted};
 use super::status::{Asking, held_as_out, looked_as_out};
@@ -15,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::PoisonError;
 use std::{fs, io};
+pub(super) use unheld::Unheld;
 
 /// The pool the folder `path` lies on, as `lookup` says it. A path
 /// that isn't there, or is no folder, lies on none. One that can't
@@ -178,6 +180,7 @@ impl Guard {
             })
             .collect();
         let mut unfound: BTreeMap<u64, String> = BTreeMap::new();
+        let mut unheld: BTreeMap<&Path, Option<String>> = BTreeMap::new();
         let store = (self.config.system.is_some() || self.config.nix.profiles.is_some())
             .then_some(self.config.nix.store.as_path());
         for path in self
@@ -207,6 +210,9 @@ impl Guard {
                         let disk = seen.get(device).or_else(|| self.watched.get(device));
                         disk.is_some_and(|disk| still_at(&disk.path, *device, |at| self.lies(at)))
                     });
+                    // With no disk to hold, the failure is said of
+                    // the folder itself (`Unheld`).
+                    unheld.insert(path, held.is_none().then(|| error.to_string()));
                     let Some(device) = held else { continue };
                     unfound
                         .entry(device)
@@ -242,6 +248,9 @@ impl Guard {
         }
         for (device, watched) in &mut seen {
             watched.looked_up(tick, unfound.get(device).map(String::as_str));
+        }
+        for unwatched in self.unheld.looked_up(tick, &unheld) {
+            say!("{unwatched}");
         }
         // What is left went. The beats' record is had behind no
         // more than a beat's write, as at each write of the status.

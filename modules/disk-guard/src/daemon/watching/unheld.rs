@@ -1,0 +1,188 @@
+//! Folders whose lookup fails with no disk held for them, and what
+//! the guard says of each for as long as it does.
+
+use super::super::outage::{Outage, Told, lasted};
+use crate::WARNING_LEVEL;
+use crate::clock::Tick;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// The folders of the guard's whose lookup fails with no disk held
+/// for them, each from its first such failure until it has been
+/// looked up for a minute or a disk is held for it. A disk is held
+/// for a folder found on it before, while it answers where it was
+/// mounted, and that disk's own outage says the lookup
+/// (`Watched::looked_up`). With none to hold, the failure was
+/// thrown away: a guard started while a source's folder couldn't be
+/// looked up, or one whose hold another disk's answer had ended,
+/// watched no disk for the folder and said nothing, at every step.
+#[derive(Default)]
+pub(in crate::daemon) struct Unheld(BTreeMap<PathBuf, Outage>);
+
+impl Unheld {
+    /// Takes how each folder whose lookup failed at `tick` stands:
+    /// why it failed, where no disk is held for it, and nothing
+    /// where one is. Answers what is to be said, each line whole:
+    /// that a folder's lookup fails and no disk is watched for it,
+    /// as that begins and a day on, and that it fails no longer
+    /// once the folder has been looked up for a minute, found or
+    /// gone. A folder a disk is held for from now is said by that
+    /// disk's outage, so its own ends here unsaid: left to read on,
+    /// it was said to fail no longer a minute into a lookup that
+    /// failed still.
+    pub(super) fn looked_up(
+        &mut self,
+        tick: &Tick,
+        failed: &BTreeMap<&Path, Option<String>>,
+    ) -> Vec<String> {
+        let mut said = Vec::new();
+        for (path, why) in failed {
+            let Some(why) = why else {
+                self.0.remove(*path);
+                continue;
+            };
+            let outage = self.0.entry(path.to_path_buf()).or_default();
+            let Some(told) = outage.failed(tick, why) else {
+                continue;
+            };
+            let unwatched = format!(
+                "{WARNING_LEVEL}disk-guard: looking up {}: {why}; the guard watches no \
+                 disk for it until it is found",
+                path.display()
+            );
+            said.push(match told {
+                Told::Begins => unwatched,
+                Told::Lasts {
+                    since,
+                    failed: tries,
+                    ..
+                } => {
+                    let since = crate::clock::stamp(since);
+                    format!("{unwatched}, {tries} steps since {since}")
+                }
+            });
+        }
+        self.0.retain(|path, outage| {
+            if failed.contains_key(path.as_path()) {
+                return true;
+            }
+            let Some(over) = outage.read(tick) else {
+                return true;
+            };
+            said.push(format!(
+                "disk-guard: looking up {} fails no longer: {}",
+                path.display(),
+                lasted(&over, "step")
+            ));
+            false
+        });
+        said
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Unheld;
+    use crate::WARNING_LEVEL;
+    use crate::clock::Tick;
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    const DAY: f64 = 86_400.0;
+
+    /// What `unheld` says at `seconds` of the folder `/gone/scratch`,
+    /// whose lookup then failed with no disk held (`Some(false)`),
+    /// failed with one held (`Some(true)`) or didn't fail: each line
+    /// without its date.
+    fn says(unheld: &mut Unheld, seconds: f64, failed: Option<bool>) -> Vec<String> {
+        let why = failed.map(|held| (!held).then(|| "too many links".to_owned()));
+        let failed: BTreeMap<&Path, _> = why
+            .into_iter()
+            .map(|why| (Path::new("/gone/scratch"), why))
+            .collect();
+        let undated = |line: String| match line.split_once(" steps since ") {
+            Some((line, _)) => format!("{line} steps since"),
+            None => {
+                (line.rsplit_once(" at ")).map_or_else(|| line.clone(), |(told, _)| told.to_owned())
+            }
+        };
+        let tick = Tick {
+            wall: seconds,
+            monotonic: seconds,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let said = unheld.looked_up(&tick, &failed);
+        said.into_iter().map(undated).collect()
+    }
+
+    // A folder whose lookup fails with no disk to hold for it is
+    // said, as that begins and a day on, and once it has been looked
+    // up for a minute: thrown away, a guard started while a source's
+    // folder couldn't be looked up watched no disk for it and said
+    // nothing. A lookup that fails inside the minute is part of the
+    // same telling.
+    #[test]
+    fn a_lookup_that_fails_with_no_disk_held_is_said_as_it_begins_a_day_on_and_once_over() {
+        let mut unheld = Unheld::default();
+        let unwatched = format!(
+            "{WARNING_LEVEL}disk-guard: looking up /gone/scratch: too many links; the \
+             guard watches no disk for it until it is found"
+        );
+        let steps = [
+            (0.0, Some(false)),
+            (5.0, Some(false)),
+            (DAY, Some(false)),
+            (DAY + 5.0, None),
+            (DAY + 10.0, Some(false)),
+            (DAY + 15.0, None),
+            (DAY + 70.0, None),
+            (DAY + 75.0, None),
+            (DAY + 80.0, None),
+        ];
+        let said = steps.map(|(seconds, failed)| says(&mut unheld, seconds, failed));
+        let over = "disk-guard: looking up /gone/scratch fails no longer: 4 steps went \
+                    unread, the first";
+        assert_eq!(
+            said,
+            [
+                vec![unwatched.clone()],
+                vec![],
+                vec![format!("{unwatched}, 3 steps since")],
+                vec![],
+                vec![],
+                vec![],
+                vec![],
+                vec![over.to_owned()],
+                vec![],
+            ],
+            "a folder's lookup that failed with no disk held wasn't said as a warning \
+             as it began and a day on, with its steps; or its end wasn't said once, \
+             plainly, a minute after the last lookup that failed, with every step \
+             counted; or something was said between"
+        );
+    }
+
+    // A folder a disk is held for is said by that disk's outage:
+    // its own ends as the hold begins, with no line. Left to read
+    // on, it was said to fail no longer a minute into a lookup that
+    // failed still.
+    #[test]
+    fn a_lookup_a_disk_comes_to_be_held_for_is_said_over_by_no_line() {
+        let mut unheld = Unheld::default();
+        let steps = [
+            (0.0, Some(false)),
+            (5.0, None),
+            (10.0, Some(true)),
+            (15.0, Some(true)),
+            (80.0, None),
+        ];
+        let said = steps.map(|(seconds, failed)| says(&mut unheld, seconds, failed).len());
+        assert_eq!(
+            (said, unheld.0.len()),
+            ([1, 0, 0, 0, 0], 0),
+            "a folder whose lookup failed with no disk held, found and then failing \
+             with one held, was said to fail no longer; or its outage stayed open"
+        );
+    }
+}
