@@ -244,6 +244,49 @@ it(
 	CASE_MS,
 );
 
+// Run everywhere, since it won't sweep wherever it runs: where it can't
+// see every process, for that, and elsewhere for the quests, which
+// aren't where a fresh home keeps them.
+everywhere(
+	"says its own pain when it won't sweep, given only a PATH and a home",
+	async () => {
+		// As a system unit starts it: no XDG folder named, no realm, and
+		// nothing of a session's.
+		const home = mkdtempSync(join(tmpdir(), "pi-sweep-"));
+		made.push(home);
+		const thin = { PATH: process.env.PATH, HOME: home };
+		const pi = join(home, ".local", "state", "pi", "agentic-harness.pi");
+
+		const ran = await run(
+			process.execPath,
+			["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT],
+			{ env: thin, timeout: 20_000 },
+		).catch((error: { code?: unknown }) => error);
+
+		expect(ran, "how the run ended").toMatchObject({ code: 1 });
+		expect(
+			logLines(join(pi, "work")).map((line) => typeof line.failed),
+			"its log, one line saying why it didn't sweep",
+		).toEqual(["string"]);
+		const pains = join(pi, "own-pain", "pains.jsonl");
+		expect(
+			(existsSync(pains) ? readFileSync(pains, "utf8") : "")
+				.split("\n")
+				.filter((line) => line !== "")
+				.map((line) => JSON.parse(line) as Record<string, unknown>),
+			"the machine's count of its own pains",
+		).toEqual([
+			expect.objectContaining({
+				kind: "failed",
+				tool: "program:tree-sweep",
+				words: "A sweep failed before its end",
+				session: "program",
+			}),
+		]);
+	},
+	CASE_MS,
+);
+
 it("waits its turn behind another sweep rather than standing down", async () => {
 	const { home, work } = freshHome();
 	// A lock it can't take or read, as one another sweep is making, let
