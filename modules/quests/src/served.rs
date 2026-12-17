@@ -310,7 +310,7 @@ mod tests {
             ),
         ];
         let (rows, said) = making(&open, &[], &[]);
-        assert_eq!(said, "3 open, 1 driving", "still open, no longer driving");
+        assert_eq!(said, "3 open, 1 apical", "still open, no longer apical");
         let keys: Vec<&Value> = rows.iter().map(|row| &row["key"]).collect();
         assert_eq!(
             keys,
@@ -329,7 +329,7 @@ mod tests {
         );
         assert_eq!(
             rows[2]["side"],
-            json!([{"said": "subquest"}, {"at": 20_788 * day + 9 * 3_600_000, "as": "day",
+            json!([{"said": "ramus"}, {"at": 20_788 * day + 9 * 3_600_000, "as": "day",
                 "said": "no session on it · taken up {time}"}]),
             "when it was taken up, where nothing says when it was last written"
         );
