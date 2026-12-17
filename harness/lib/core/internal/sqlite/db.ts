@@ -23,6 +23,30 @@ interface Sqlite3Database {
 	interrupt(): void;
 }
 
+/** Minimal shape of the driver's copy of one database into another. */
+interface Sqlite3Backup {
+	step(pages: number, cb: (err: Error | null) => void): void;
+	finish(cb: (err: Error | null) => void): void;
+	readonly completed: boolean;
+	readonly failed: boolean;
+}
+
+/** A driver's database that can put another in its place. */
+interface BackedUp extends Sqlite3Database {
+	backup(
+		filename: string,
+		destName: string,
+		sourceName: string,
+		filenameIsDest: boolean,
+		cb: (err: Error | null) => void,
+	): Sqlite3Backup;
+}
+
+/** Whether the driver's database can put another in its place, which its typings don't say. */
+function backsUp(database: Sqlite3Database): database is BackedUp {
+	return "backup" in database && typeof database.backup === "function";
+}
+
 /** What a statement did to the table it ran against. */
 export interface RunResult {
 	/** Rows the statement inserted, updated or deleted. */
@@ -66,13 +90,13 @@ function unchanging(path: string): string {
 	return `file:${steps}?immutable=1`;
 }
 
-/** Open a SQLite database at the given path (`:memory:` for tests). */
-export async function openDb(
+/** Open the driver's own database at the given path. */
+async function driverOpen(
 	dbPath: string,
-	options: OpenOptions = {},
-): Promise<Db> {
+	options: OpenOptions,
+): Promise<Sqlite3Database> {
 	const sqlite3 = await import("sqlite3");
-	const database: Sqlite3Database = await new Promise((resolve, reject) => {
+	return await new Promise((resolve, reject) => {
 		// The driver's own default is read-write, create and full mutex;
 		// read-only swaps the first two and keeps the third. A file
 		// nothing changes is named as an address that says so, which
@@ -93,6 +117,10 @@ export async function openDb(
 			(err) => (err ? reject(err) : resolve(opened)),
 		);
 	});
+}
+
+/** The promise-speaking handle to a database the driver opened. */
+function handle(database: Sqlite3Database): Db {
 	return {
 		run: (sql, params = []) =>
 			new Promise((resolve, reject) => {
@@ -117,4 +145,88 @@ export async function openDb(
 				database.close((err) => (err ? reject(err) : resolve()));
 			}),
 	};
+}
+
+/** Open a SQLite database at the given path (`:memory:` for tests). */
+export async function openDb(
+	dbPath: string,
+	options: OpenOptions = {},
+): Promise<Db> {
+	return handle(await driverOpen(dbPath, options));
+}
+
+/** How one database is put in another's place. */
+export interface RestoreOptions {
+	/** Pages a step, after a first step of one page. */
+	readonly pages: number;
+	/** How long a step waits for the database's write lock, in milliseconds. */
+	readonly waitsMs: number;
+	/** What the log is cut back to once it is folded in, in bytes. */
+	readonly logBytes: number;
+	/**
+	 * Asked after each step but the last: a reason ends the restore
+	 * there, the database as it was.
+	 */
+	readonly between?: () => Promise<string | undefined>;
+}
+
+/**
+ * Put the database in the file at `from` in the place of the one at
+ * `dbPath`, by the driver's own backup, as one transaction of that
+ * database's: every connection that holds it open reads the new one
+ * at its next statement, and a restore ended before its last step
+ * leaves the old. Answers with the reason `between` gave, where it
+ * gave one. The log is then folded into the file, which cuts the file
+ * to its new size; where a reader holds the log, a later writer's
+ * checkpoint does.
+ */
+export async function restoreDb(
+	dbPath: string,
+	from: string,
+	options: RestoreOptions,
+): Promise<string | undefined> {
+	const database = await driverOpen(dbPath, {});
+	const db = handle(database);
+	try {
+		if (!backsUp(database)) {
+			throw new Error("This driver puts no database in another's place.");
+		}
+		await db.exec(`PRAGMA busy_timeout = ${options.waitsMs}`);
+		await db.exec(`PRAGMA journal_size_limit = ${options.logBytes}`);
+		const backup: Sqlite3Backup = await new Promise((resolve, reject) => {
+			const begun: Sqlite3Backup = database.backup(
+				from,
+				"main",
+				"main",
+				false,
+				(err) => (err ? reject(err) : resolve(begun)),
+			);
+		});
+		const step = (pages: number): Promise<void> =>
+			new Promise((resolve, reject) => {
+				backup.step(pages, (err) => (err ? reject(err) : resolve()));
+			});
+		try {
+			// One page first: it takes the database's write lock, so what
+			// `between` then reads of the database no writer changes after.
+			for (let pages = 1; ; pages = options.pages) {
+				await step(pages);
+				if (backup.completed) break;
+				if (backup.failed) {
+					throw new Error(`The copy of ${from} into ${dbPath} failed.`);
+				}
+				const reason = await options.between?.();
+				if (reason !== undefined) return reason;
+			}
+		} finally {
+			// Ended before its last step, this undoes what the steps wrote.
+			await new Promise<void>((resolve) => {
+				backup.finish(() => resolve());
+			});
+		}
+		await db.all("PRAGMA wal_checkpoint(TRUNCATE)").catch(() => undefined);
+		return undefined;
+	} finally {
+		await db.close().catch(() => undefined);
+	}
 }
