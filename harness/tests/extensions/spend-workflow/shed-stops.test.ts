@@ -124,6 +124,21 @@ describe("what pauses a shedding", () => {
 		);
 	});
 
+	it("starts its weighing anew where the kernel's total falls", () => {
+		const { state, stops } = machine({ appsIo: pressure(0, 0, 5_000_000) });
+		state.now = 5000;
+		state.appsIo = pressure(0, 0, 0);
+		expect(stops.waits()).toBeUndefined();
+		expect(stops.reads()).toMatchObject({ appsDiskWait: [0, 0] });
+
+		state.now = 10_000;
+		state.appsIo = pressure(0, 0, 150_000);
+
+		expect(stops.waits()).toBe(
+			"The apps' disk wait reads 3%, past twice the 1% before the run.",
+		);
+	});
+
 	it("weighs nothing of a run with less than a second behind it", () => {
 		const { state, stops } = machine({ appsIo: pressure(0, 0, 0) });
 

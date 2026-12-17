@@ -87,7 +87,7 @@ export interface ShedDeps {
 	readonly clock?: () => number;
 	/** Bytes free beside the ledger. */
 	readonly room?: (dir: string) => number;
-	/** The machine's stops, asked at each piece's end. */
+	/** The machine's stops, asked at each piece's end and again after each rest. */
 	readonly pause?: () => string | undefined;
 	/** Why the run rests before its next piece, asked until it says nothing. */
 	readonly waits?: () => string | undefined;

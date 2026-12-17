@@ -114,7 +114,11 @@ export function homeStops(
 	/** Take a sample of a pressure file's total, where the machine keeps one. */
 	const sampled = (kept: Sample[], pressure: string | undefined) => {
 		const total = some(pressure, "total");
-		if (total !== undefined) kept.push({ at: clock(), total });
+		if (total === undefined) return undefined;
+		// A total that fell is a slice made anew: what was counted
+		// before says nothing of it, so the weighing starts again.
+		if (total < (kept.at(-1)?.total ?? total)) kept.length = 0;
+		kept.push({ at: clock(), total });
 		return total;
 	};
 	/**
@@ -123,13 +127,15 @@ export function homeStops(
 	 * old, else the first, so a run younger than the span is weighed
 	 * whole.
 	 */
-	const over = (kept: readonly Sample[], span: number) => {
+	const over = (kept: Sample[], span: number) => {
 		const newest = kept.at(-1);
 		let against = kept[0];
 		if (newest === undefined || against === undefined) return undefined;
 		for (const sample of kept) {
 			if (sample.at <= newest.at - span) against = sample;
 		}
+		// Nothing older is asked for again, and a long run keeps no more.
+		kept.splice(0, kept.indexOf(against));
 		return { rose: newest.total - against.total, ms: newest.at - against.at };
 	};
 	const began = sampled(stalls, from.appsMemory());

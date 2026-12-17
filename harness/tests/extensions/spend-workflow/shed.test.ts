@@ -330,6 +330,28 @@ describe("the ledger's shedding, settled", () => {
 		expect((await held()).length).toBe(3);
 	});
 
+	it("ends for its minutes while it rests, and says the rests it took", async () => {
+		await aged(4);
+		let at = 0;
+
+		await run({
+			byHand: true,
+			pieceRows: 2,
+			atMostMs: 3000,
+			clock: () => at,
+			waits: () => "The disk waits.",
+			rest: async (ms: number) => {
+				at += ms;
+			},
+		});
+
+		expect(record()).toMatchObject({
+			paused: "Its 3000 ms were spent; the next run takes the rest.",
+			whole: false,
+			rests: { count: 4, ms: 4000 },
+		});
+	});
+
 	it("says no rests of a run that took none", async () => {
 		await aged(4);
 
