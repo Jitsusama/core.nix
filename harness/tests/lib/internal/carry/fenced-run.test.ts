@@ -29,6 +29,7 @@ import {
 	fenceLaid,
 } from "../../../../lib/internal/carry/fenced-run.ts";
 import type { Sandbox } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { shellHere } from "../../../../lib/internal/shell/shell-here.ts";
 import {
 	SSH_GUARD_MACHINES,
 	SSH_GUARD_OFF,
@@ -58,6 +59,7 @@ async function runs(drawn: Sandbox = INSIDE): Promise<Fenced> {
 	const fenced = await fencedFor(
 		{ session: "this-session", cwd: checkout },
 		drawn,
+		shellHere,
 		unguarded,
 	);
 	if (!fenced) throw new Error("no fence was laid for it");
@@ -100,10 +102,11 @@ describe("whether a fence is laid for a session's commands", () => {
 		const place = { session: "this-session", cwd: checkout };
 		expect(
 			[
-				await fencedFor(place, { kind: "none" }, unguarded),
+				await fencedFor(place, { kind: "none" }, shellHere, unguarded),
 				await fencedFor(
 					place,
 					{ kind: "refused", reason: "no fence on this machine" },
+					shellHere,
 					unguarded,
 				),
 			],
@@ -114,8 +117,11 @@ describe("whether a fence is laid for a session's commands", () => {
 	// Answered as no fence, its session would go without its checkout.
 	it("throws where one is laid and its ssh guard can't be read, so it is never taken for no fence", async () => {
 		await expect(
-			fencedFor({ session: "this-session", cwd: checkout }, INSIDE, () =>
-				Promise.reject(new Error("a config that can't be read")),
+			fencedFor(
+				{ session: "this-session", cwd: checkout },
+				INSIDE,
+				shellHere,
+				() => Promise.reject(new Error("a config that can't be read")),
 			),
 		).rejects.toThrow(
 			"this session's ssh guard couldn't be read, so nothing is started inside its fence",
