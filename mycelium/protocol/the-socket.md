@@ -7840,11 +7840,11 @@ whose asker the node can't see as the person's own login is refused
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
 `typed_here` out ``, which says no more of what asks, so that it
-stays one line whatever asks. Nothing is begun for any of them. `mycelium sprout
---typed-here` says it, and refuses it itself from a worker's
-session. A node from before `typed_here` refuses a sprout that says
-it, as any field it doesn't know, naming the field, so the command
-asks once more without it, at once, saying on its error stream
+stays one line whatever asks. Nothing is begun for any of them.
+`mycelium sprout --typed-here` says it, and refuses it itself from a
+worker's session. A node from before `typed_here` refuses a sprout
+that says it, as any field it doesn't know, naming the field, so the
+command asks once more without it, at once, saying on its error stream
 `mycelium sprout: the node here is from before a sprout said its
 words were typed where it was asked, so it is asked once more
 without it: its session isn't told the person typed them`.
@@ -7859,9 +7859,9 @@ alone: the node keeps nothing of it, trusts nothing by it and
 counts the start as it does any other, and the word only lowers
 what the words may ask. It is 1 to 32 letters and digits and is
 never said back; one that isn't, one said beside `typed`,
-`typed_here` or `behind`, and one whose `words` are a link alone are each refused
-by the code `not_a_cell` in one line that ends on a way, and
-nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
+`typed_here` or `behind`, and one whose `words` are a link alone are
+each refused by the code `not_a_cell` in one line that ends on a way,
+and nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
 refuses it itself from a worker's session. A node from before
 `asker` refuses a sprout that says it, as any field it doesn't
 know, naming the field, and begins nothing; its asker asks no
