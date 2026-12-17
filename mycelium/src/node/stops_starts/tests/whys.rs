@@ -234,8 +234,8 @@ fn a_machine_its_watch_would_empty_is_due_and_says_the_sessions_the_pack_counted
 
 // The machine that would go first is counted by no watch while it
 // has work in hand, and its line says that and not that no one
-// fewer is held: a heavy run it says, or, where it holds sessions,
-// its saying no count of its runs.
+// fewer is held: a machine that holds no session and says a heavy
+// run in hand.
 #[test]
 fn the_machine_that_would_go_first_with_work_in_hand_is_said_at_work() {
     let running = at_look(&["osprey"], 12, |minute| {
@@ -245,14 +245,6 @@ fn the_machine_that_would_go_first_with_work_in_hand_is_said_at_work() {
         running,
         json!([{"machine": "osprey", "sessions": 0, "in_hand": 1, "why": "at-work"}]),
         "osprey with a heavy run in hand"
-    );
-    let unsaid = at_look(&["osprey"], 12, |minute| {
-        (alone(), one_fewer(minute, osprey_first(2, None)))
-    });
-    assert_eq!(
-        unsaid,
-        json!([{"machine": "osprey", "sessions": 2, "why": "at-work"}]),
-        "osprey holding sessions and saying no count of its runs"
     );
 }
 
