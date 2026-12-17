@@ -17,6 +17,8 @@ import { describe, expect, it } from "vitest";
 import { bundleTree } from "../../../lib/core/work/carry.ts";
 import { git } from "../../support/git-fixture.ts";
 import {
+	asksWhatNames,
+	asksWhatStandsAt,
 	borrowing,
 	commit,
 	exec,
@@ -39,17 +41,14 @@ const OWN = /^refs\/(heads|remotes\/[^/]+)\/main$/;
 
 /**
  * Those of `asks` that walk branches other than the store's own: each
- * but one of what stands at a commit, which git answers by reading
- * where each ref points, and one of the store's own branch alone. An
- * ask that names no ref is of every ref the store holds.
+ * but one of the store's own branch alone. What stands at a commit is
+ * asked with no word of what holds it, so it is none of them. An ask
+ * that names no ref is of every ref the store holds.
  */
 const walks = (asks: readonly (readonly string[])[]): (readonly string[])[] =>
 	asks.filter((args) => {
 		const refs = args.filter((arg) => arg.startsWith("refs/"));
-		return (
-			!args.some((arg) => arg.startsWith("--points-at=")) &&
-			(refs.length === 0 || !refs.every((ref) => OWN.test(ref)))
-		);
+		return refs.length === 0 || !refs.every((ref) => OWN.test(ref));
 	});
 
 /** The tree at `tree` bundled through `through`, told its store. */
@@ -141,11 +140,12 @@ describe("naming what a bundle needs by its machine's store", () => {
 	});
 
 	// A ref of the store's that no tree views and nobody asked of, left
-	// naming no object by a fetch that stopped, fails git's reading of
-	// what stands at a commit and none of its walks. The tree's view of
+	// naming no object by a fetch that stopped, fails any reading that
+	// opens what each ref names. What stands at a commit is read from
+	// the names alone, so it is answered there too. The tree's view of
 	// main is old and another stands at the need, so by its own views
 	// the need would be named by that one.
-	it("asks of every branch, as before, where git can't say what stands at the need", async () => {
+	it("asks no more where a ref nobody asked of names no object", async () => {
 		const { store, tree, main } = await borrowing();
 		const second = await git(tree, "rev-parse", `${main}~1`);
 		const first = await git(tree, "rev-parse", `${main}~2`);
@@ -166,7 +166,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 			kind: "bundled",
 			carried: { commits: 1, needs: [{ commit: second, on: "origin/main" }] },
 		});
-		expect(walks(asks), "every branch is walked once").toHaveLength(1);
+		expect(walks(asks), "no ask walks every branch its tree views").toEqual([]);
 	});
 
 	// A tree that views no remote has its store asked of its own branch
@@ -177,7 +177,7 @@ describe("naming what a bundle needs by its machine's store", () => {
 		const { store, tree, main } = await borrowing();
 		const through = (command: string, args: readonly string[]) => {
 			const ofStore = args.some((arg) => arg.startsWith("--git-dir="));
-			if (ofStore && args.some((arg) => arg.startsWith("--points-at="))) {
+			if (ofStore && asksWhatStandsAt(args)) {
 				const stdout = `${main} refs/remotes/fork/main\n`;
 				return Promise.resolve({ code: 0, stdout, stderr: "" });
 			}
@@ -203,13 +203,9 @@ describe("naming what a bundle needs by its machine's store", () => {
 		const { store, tree, main } = await borrowing();
 		const walked: (readonly string[])[] = [];
 		const through = (command: string, args: readonly string[]) => {
-			if (!args.some((arg) => arg.startsWith("--contains="))) {
-				return exec(command, args);
-			}
+			if (!asksWhatNames(args)) return exec(command, args);
 			const none = { code: 0, stdout: "", stderr: "" };
-			if (args.some((arg) => arg.startsWith("--points-at="))) {
-				return Promise.resolve(none);
-			}
+			if (asksWhatStandsAt(args)) return Promise.resolve(none);
 			walked.push(args);
 			return Promise.resolve(walked.length === 1 ? none : STOPPED);
 		};
