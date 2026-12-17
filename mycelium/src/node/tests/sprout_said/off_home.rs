@@ -67,3 +67,135 @@ fn a_sprout_that_says_where_it_goes_or_is_asked_on_a_machine_that_costs_money_st
         "on a machine that costs money one saying neither is kept where its folder is"
     );
 }
+
+// Work nobody named a machine for began on the machine it was asked
+// on, kept there by its folder or chosen there by placement, so each
+// start a cell made for itself on the person's own machine was one
+// more session there. Such a sprout is judged as needing the cloud
+// and naming no machine: the person's and an agent's, on a machine
+// that declares nothing or no cost, and the person's where what the
+// machine declares isn't known.
+#[test]
+fn a_sprout_nothing_names_a_machine_for_needs_the_cloud_on_the_persons_own_machine() {
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    for (by, known, whose) in [
+        (
+            By::Person,
+            Ok(None),
+            "the person's, osprey declaring nothing",
+        ),
+        (agent, Ok(None), "an agent's, osprey declaring nothing"),
+        (
+            By::Person,
+            Ok(Some(Declared::default())),
+            "the person's, osprey declaring no cost",
+        ),
+        (
+            By::Person,
+            Err(NotKnown),
+            "the person's, what osprey declares not known",
+        ),
+    ] {
+        let judged = judged_as(by, &known, |_| ());
+        assert_eq!(
+            judged.start.work.needs,
+            [Need::Cloud],
+            "{whose}: it needs the cloud and names no machine"
+        );
+    }
+}
+
+// Once it has started, the log says by the sprout's id that its
+// machine asked it of the cloud and why, before what else its judging
+// keeps for then: here that no rule moved it, what osprey declares
+// not being known. The machine the lines open on is the stand-in's.
+#[test]
+fn a_sprout_asked_of_the_cloud_says_so_in_the_log_once_it_has_started() {
+    let judged = judged_as(By::Person, &Err(NotKnown), |_| ());
+    let said = said_once_started(&judged, "held-1");
+    let ends: Vec<&str> = said
+        .lines()
+        .filter(|line| line.starts_with("sprout sprout-"))
+        .filter_map(|line| line.split_once(", held as held-1: "))
+        .map(|(_, why)| why)
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            "nothing named a machine for this work, so osprey, one of the person's own \
+             machines, asked it of the cloud",
+            "what osprey declares wasn't known as this was judged, the reading of its file \
+             having given no answer, so no rule it declares moved this work",
+        ],
+        "a line says osprey asked it of the cloud, and the next that no rule moved it: {said}"
+    );
+}
+
+/// The way skiff ends the refusal of a sprout it asked of the cloud.
+const WAY: &str = ". No machine was named for this work, which skiff, one of the person's own \
+                   machines, asks of the cloud alone: name that machine to begin it there.";
+
+/// What skiff, asking `providers` for a machine, answers the person's
+/// sprout that names no machine and no need, as the socket writes
+/// it, and what its log says of it. The sprout is waited on a second
+/// for a session, so one that began on skiff answers too.
+async fn answered_unnamed(providers: &[&Path]) -> (Value, String) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let named = providers
+        .iter()
+        .map(|program| program.display().to_string());
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    skiff.providers = named.collect();
+    let sprout = Sprout {
+        on: None,
+        ..sprout_on_skiff(dir.path())
+    };
+    let sprouting = skiff.sprouted_within(sprout, Duration::from_secs(1));
+    let answer = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("a sprout is answered within the case's patience");
+    (serde_json::to_value(answer).expect("its answer"), logged())
+}
+
+// Asked so, a sprout no cloud machine takes was refused in words
+// that spoke only of the cloud, which its asker never asked for.
+// The refusal keeps those words and its code, and ends on why the
+// cloud was asked and how to begin the work on skiff all the same;
+// the log's one line says it began nowhere in the same words.
+#[tokio::test]
+async fn a_sprout_asked_of_the_cloud_that_none_takes_is_told_how_to_begin_it_there() {
+    let (refused, said) = answered_unnamed(&[]).await;
+    let why = "nowhere: skiff hasn't said a cloud machine; and no provider offers a machine";
+    assert_eq!(
+        refused["Refused"],
+        json!({"code": "no_machine", "why": format!("{why}{WAY}")}),
+        "the refusal keeps its code and its own words, and ends on the way to begin it on skiff"
+    );
+    assert!(
+        said.lines().count() == 1 && said.ends_with(&format!(" began nowhere: {why}{WAY}\n")),
+        "the log's one line says it began nowhere in the same words: {said}"
+    );
+}
+
+// A refusal whose own words run long would bury the way past what
+// an asker reads at a glance. Told its asker it runs to 240 letters
+// at most, its own words cut at the last of their clauses that fits
+// and the way whole; the log keeps every word. The provider's name
+// alone is past what fits.
+#[tokio::test]
+async fn a_long_refusal_gives_way_to_the_way_for_its_asker_and_is_whole_in_the_log() {
+    let place = tempfile::tempdir().expect("a place for the provider");
+    let absent = place.path().join("a-provider".repeat(12));
+    let (refused, said) = answered_unnamed(&[&absent]).await;
+    assert_eq!(
+        refused["Refused"]["why"],
+        json!(format!("nowhere: skiff hasn't said a cloud machine{WAY}")),
+        "its asker is told the clause that fits, then the way whole: {refused}"
+    );
+    let whole = format!("; {} couldn't say what it offers: ", absent.display());
+    assert!(
+        said.lines().count() == 1 && said.contains(&whole) && said.ends_with(&format!("{WAY}\n")),
+        "the log's one line keeps the refusal's own words whole, then the way: {said}"
+    );
+}
