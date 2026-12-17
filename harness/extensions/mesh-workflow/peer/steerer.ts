@@ -21,7 +21,10 @@ import {
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
-import type { Earlier } from "../../../lib/internal/session/askings.ts";
+import {
+	askingsOf,
+	type Earlier,
+} from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -416,7 +419,7 @@ export function createSteerer(m: MeshState) {
 				sessionKeyOf(at),
 				tell,
 				(words, to) => talkedInAnswer(one, words, at.isIdle?.() ?? true, to),
-				(want, raised) => m.askings.of(want, raised),
+				(want, raised) => askingsOf(m).of(want, raised),
 			);
 		}
 		if (!(m.paths.looks && m.peer)) {

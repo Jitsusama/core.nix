@@ -7,6 +7,7 @@
 import { carryHoldsYet } from "../../../lib/internal/carry/under-way.ts";
 import { onConcluded } from "../../../lib/internal/quest/fields/concluded.ts";
 import { onSessionQuest } from "../../../lib/internal/quest/sessions/session-quest.ts";
+import { askingsOf } from "../../../lib/internal/session/askings.ts";
 import { onCode } from "../../../lib/internal/session/code.ts";
 import { onDid } from "../../../lib/internal/session/events.ts";
 import { onFooter } from "../../../lib/internal/session/footer.ts";
@@ -217,7 +218,7 @@ const STILL_HEARING = "a message it heard is not handed over yet";
  * yet write to it (lib/internal/session/askings.ts).
  */
 export function heardWant(m: MeshState, event: WantEvent): void {
-	m.askings.heard(event);
+	askingsOf(m).heard(event);
 	if (event.said === null) {
 		m.wanting.delete(event.kind);
 		m.peer?.settle(event.kind);

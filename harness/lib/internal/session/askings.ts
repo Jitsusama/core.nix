@@ -139,6 +139,21 @@ export function createAskings(): Askings {
 	};
 }
 
+/** Each owner's memory of its session's askings. */
+const kept = new WeakMap<object, Askings>();
+
+/**
+ * The memory of askings `owner` keeps, made where it has none: one
+ * for as long as its owner lives. Kept beside the owner rather than
+ * as a field of it, so what hears a session's wants and what reads
+ * them share one memory without the owner's maker making it.
+ */
+export function askingsOf(owner: object): Askings {
+	const made = kept.get(owner) ?? createAskings();
+	kept.set(owner, made);
+	return made;
+}
+
 /**
  * What a talk said on a session's bus says of the asking its words
  * were written to; nothing for a talk that names none, which was
