@@ -46,6 +46,7 @@ const ASKING: Duration = Duration::from_secs(5);
 /// says is near this, and a line with no end fills no memory.
 const ANSWER: usize = 64 * 1024 * 1024;
 
+pub mod keyed;
 pub mod machine;
 pub(crate) mod waited;
 
