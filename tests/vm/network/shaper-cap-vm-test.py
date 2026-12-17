@@ -64,7 +64,7 @@ JOBS_FLOWS = 8
 JOBS_FLOW_BYTES = 5_000_000
 # The repository a prefetch clones, as shaper-cap.nix's git-repository.sh makes it: about
 # 40 MB, which takes half a minute at the cap.
-REPOSITORY = f"git://{FAR}/world"
+REPOSITORY = f"git://{FAR}/wharf"
 REPOSITORY_BYTES = 40_000_000
 # Of those, the least the agents' queue must have sent, so the fetch was held in the cap's
 # class rather than slowed elsewhere.
@@ -235,12 +235,12 @@ class Rig:
         return round(JOBS_FLOWS * JOBS_FLOW_BYTES * 8 / 1000 / seconds)
 
     def prefetch(self) -> None:
-        """Start a fetch of the repository, as World's prefetch runs, in the background slice."""
-        self.client.succeed(f"rm -rf {HOME}/world")
+        """Start a fetch of the repository, as a heavy checkout's runs, in the background slice."""
+        self.client.succeed(f"rm -rf {HOME}/wharf")
         self.timed(
             "background.slice",
-            "world-prefetch",
-            f"{BIN}/git clone --quiet --bare {REPOSITORY} {HOME}/world",
+            "heavy-prefetch",
+            f"{BIN}/git clone --quiet --bare {REPOSITORY} {HOME}/wharf",
             wait=False,
         )
 
@@ -351,8 +351,8 @@ def test_a_call_on_the_empty_line_is_whole_and_unslowed(rig: Rig) -> None:
     )
 
 
-def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
-    """A fetch from the background slice, as World's prefetch makes, is held near the cap.
+def test_heavy_prefetch_keeps_to_the_cap(rig: Rig) -> None:
+    """A fetch from the background slice, as a heavy checkout's makes, is held near the cap.
 
     On 7 December the prefetch took a 323 MiB pack in 19.55 s over the VPN, about 140 Mbit/s,
     on a home line Joel asked be kept for him. A call comes down meanwhile, losing nothing,
@@ -364,7 +364,7 @@ def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
     since = rig.now_ms()
     result = rig.call()
     during = rig.way_back(since, rig.now_ms())
-    seconds = rig.took("world-prefetch")
+    seconds = rig.took("heavy-prefetch")
     kbit = round(REPOSITORY_BYTES * 8 / 1000 / seconds)
     through, policed = rig.queued() - queued, rig.policed() - policed
     count, sent = lost(result)
