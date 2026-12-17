@@ -634,8 +634,8 @@ itself gives it (A Carry an Orchestrator Orders, below): where the
 machine held nothing of the quest its mark in `given` is the carry's
 own, as that ask writes it, a gift to read becomes a session marked
 as the person's, and a machine that writes the quest already is left
-as it is. So what the session writes of the quest's record where it landed
-is taken home. A machine's word gives no more than that machine
+as it is. So what the session writes of the quest's record where it
+landed is taken home. A machine's word gives no more than that machine
 holds. The quest is one this node's own marks say the teller was
 given to write, whole or as a session. The teller is one this node's
 own link let in as a worker, and the machine the session went to is
@@ -1944,8 +1944,8 @@ where the order was told is told `ordered-carry-withdrawn` and keeps
 the order no more, and the last line names those told, `{"step":
 "withdrawn", "sessions": [ADDRESS, ...]}`. A session that already
 left goes on, and so does one that took the order up before it read
-the steer: its node carries it on. `--stands` is refused with `--itself` or
-`--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
+the steer: its node carries it on. `--stands` is refused with `--itself`
+or `--though-unshown`, and `--withdrawn` with `--why`, `--stands`,
 `--itself` or `--though-unshown`.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
@@ -3011,8 +3011,8 @@ realm's balance as `mycelium balance --follow` does and holds what
 is seen in most of the last ten readings. A machine kept lively is
 over there once past its ceiling, as placement judges it, so it
 carries to one with room though its queue names no limit it is past;
-past its ceiling alone, it puts none to sleep. Once its readings have said
-for ten minutes that its machine is over its limits, whether or not
+past its ceiling alone, it puts none to sleep. Once its readings have
+said for ten minutes that its machine is over its limits, whether or not
 another has room, it would put its sessions that wait to sleep where
 they are while it is past its memory limit in eight of the last ten
 readings and in the latest, since a sleep frees memory and needs no
