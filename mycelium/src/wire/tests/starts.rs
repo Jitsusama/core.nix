@@ -1,9 +1,10 @@
 //! What a start says beside its work: its title, who asked for
 //! its cell, its zone and whether it is strict, each left out
 //! where none so an older end reads it, and what a title may be.
-//! And the fence a start's answer says its hold began in: the key
-//! left out where none is said, and a word this build doesn't know
-//! read as not said, the rest of the answer whole.
+//! And the fence a start's answer says its hold began in: each word
+//! handed on as it was said, the key left out where none is said, and
+//! a word this build doesn't know read as not said, the rest of the
+//! answer whole.
 
 use std::path::PathBuf;
 
@@ -233,6 +234,22 @@ fn a_starts_answer_whose_fence_this_build_doesnt_know_reads_whole_without_it() {
             handed_on(&said),
             answer_fenced(None),
             "wanted the answer read whole and its fence {unknown} read as not said"
+        );
+    }
+}
+
+// The node that begins a hold says the fence it began it in, and a
+// node that hands its answer on says the same word: what asked the
+// start reads which fence its hold began in, wherever that was, and
+// takes none on trust from what the start declared.
+#[test]
+fn a_starts_answer_says_each_fence_on_as_it_read_it() {
+    for word in ["none", "fence", "strict"] {
+        let said = answer_fenced(Some(json!(word)));
+        assert_eq!(
+            handed_on(&said),
+            said,
+            "wanted the fence `{word}` handed on as it was said"
         );
     }
 }
