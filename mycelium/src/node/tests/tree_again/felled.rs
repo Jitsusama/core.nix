@@ -263,7 +263,7 @@ async fn a_tree_its_program_refuses_stands_and_the_log_says_why_once() {
     looks_at_holds(&skiff);
     looks_at_holds(&skiff);
     let why = format!(
-        "the tree {NAME} cut for the hold f1 is left standing, for a hand to take down: what \
+        "the tree {NAME} cut for the hold f1 is left standing and asked for no more: what \
          takes it down ended 3, saying: it holds work its repository lacks"
     );
     said_since(before, &why).await;
@@ -278,6 +278,29 @@ async fn a_tree_its_program_refuses_stands_and_the_log_says_why_once() {
         !due(dir.path(), "f1") && felled(dir.path()) == format!("fence {NAME}\n"),
         "and it is due no longer, so the program ran once: {said}"
     );
+}
+
+// A program that fails and says nothing gave no reason to repeat.
+// So the log says it said not why, and ends on no open «saying:».
+#[tokio::test]
+async fn a_tree_its_program_leaves_without_a_word_is_said_to_be_left_not_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted_apart(dir.path());
+    fells_trees(&skiff, dir.path(), "exit 3");
+    let tree = stands(dir.path(), NAME);
+    kept_of(dir.path(), "f1", ("s-rows", NAME), 30, &json!({}));
+    ended_here(dir.path(), "f1", 0, &json!({"signal": 15, "asked": true}));
+    let before = crate::lines::said().len();
+
+    looks_at_holds(&skiff);
+    looks_at_holds(&skiff);
+    let why = format!(
+        "the tree {NAME} cut for the hold f1 is left standing and asked for no more: what \
+         takes it down ended 3, and said not why"
+    );
+    let said = said_since(before, &why).await;
+    assert!(tree.exists(), "the tree stands: {said}");
+    assert!(!said.contains("saying:"), "nothing is quoted of it: {said}");
 }
 
 // The program may be unable to judge a tree for a cause that
@@ -483,8 +506,8 @@ async fn a_tree_named_as_no_node_names_one_is_handed_to_no_program() {
         looks_at_holds(&skiff);
     }
     let said = crate::lines::said()[before..].join("\n");
-    let left = "the tree ../worker cut for the hold f1 is left standing, for a hand to take \
-                down: what was laid due of it could be written by another account than this \
+    let left = "the tree ../worker cut for the hold f1 is left standing and asked for no \
+                more: what was laid due of it could be written by another account than this \
                 node's, or names a tree as no node here names one";
     assert_eq!(said.matches(left).count(), 1, "said once: {said}");
     assert!(
