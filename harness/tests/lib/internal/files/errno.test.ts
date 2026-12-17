@@ -23,7 +23,7 @@ it("takes six of the system's faults as faults of the moment, the six the disk g
 });
 
 it("takes for none a failure that carries no fault's name", () => {
-	expect(isPassingFault(new Error("EMFILE"))).toBe(false);
-	expect(isPassingFault({ code: 24 })).toBe(false);
-	expect(isPassingFault(undefined)).toBe(false);
+	const unnamed = [new Error("EMFILE"), { code: 24 }, undefined];
+
+	expect(unnamed.filter(isPassingFault)).toEqual([]);
 });

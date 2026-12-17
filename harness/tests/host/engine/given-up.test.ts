@@ -214,7 +214,10 @@ describe("the marker a host that starts rests a conversation on", () => {
 		expect(said).toEqual([
 			`host: ${A}'s park marker couldn't be read for the moment, so nothing is rested on it. Said once, though others may follow.`,
 		]);
-		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, 1), say)).toBe(true);
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, 1), say),
+			"rested on once it reads",
+		).toBe(true);
 	});
 
 	it("is one naming this boot's token, though the boot's time reads later than its file's", async () => {
