@@ -294,3 +294,110 @@ fn a_walk_that_finds_each_file_as_it_was_held_leaves_the_files_shared() {
         "and takes no file to change, so the files are the kept copy's still"
     );
 }
+
+/// Sets the time the file at `path` was last changed to `at`.
+fn changed_at(path: &Path, at: SystemTime) {
+    let file = fs::File::options().write(true).open(path);
+    let set = file.and_then(|file| file.set_modified(at));
+    set.expect("the file's time set");
+}
+
+/// A quest under `dir` whose record holds [`NOTES`], last changed
+/// `at`, walked and kept: the quest and the ledger kept as read.
+fn walked_with_notes(dir: &Path, ledgers: &Ledgers, at: SystemTime) -> (Quest, Arc<Ledger>) {
+    let quest = quest(dir);
+    write(&quest, "attachments/notes.md", "notes\n");
+    changed_at(&quest.record.join("attachments/notes.md"), at);
+    kept(ledgers, |ledger| {
+        ledger.scan(&quest, "kestrel").expect("walked");
+    });
+    let read = ledgers.look(QUEST).expect("looked");
+    (quest, read)
+}
+
+// A look walks only the folders a watch heard change. Each file held
+// of a folder it left unwalked was taken to change before the walk
+// knew it carried none of them, so each such look copied the files.
+#[test]
+fn a_walk_of_one_shared_folder_takes_no_file_of_another_and_leaves_the_files_shared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    let scratch = dir.path().join("scratch");
+    let hour_back = SystemTime::now() - Duration::from_secs(3600);
+    for file in ["handover/work.bundle", "notes/found.md"] {
+        let path = scratch.join(file);
+        let folder = path.parent().expect("a file has a folder");
+        fs::create_dir_all(folder).expect("its folder made");
+        fs::write(&path, "held\n").expect("the file written");
+        changed_at(&path, hour_back);
+    }
+    let both = BTreeSet::from(["handover".to_owned(), "notes".to_owned()]);
+    let quest = quest(dir.path()).sharing(scratch, both);
+    kept(&ledgers, |ledger| {
+        ledger.scan(&quest, "kestrel").expect("walked");
+    });
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        read.files.len(),
+        2,
+        "a file of each folder is held: {:?}",
+        read.files
+    );
+    let one = quest.walking(&BTreeSet::from(["notes".to_owned()]));
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let scan = held.ledger.scan_past(&one, "kestrel");
+    let scan = scan.expect("walked again");
+    assert!(!scan.is_new, "the walk finds nothing new: {scan:?}");
+    assert_eq!(
+        held.ledger.files, read.files,
+        "the file of the folder left unwalked is held as it was"
+    );
+    assert!(
+        held.ledger.files.same(&read.files),
+        "and none is taken to change, so the files are the kept copy's still"
+    );
+}
+
+#[test]
+fn a_file_found_as_it_is_held_while_its_time_is_too_new_to_stand_leaves_the_files_shared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    // Changed an hour on by its own clock, so no walk takes its size
+    // and time to stand for what it read, and each reads it again.
+    let hour_on = SystemTime::now() + Duration::from_secs(3600);
+    let (quest, read) = walked_with_notes(dir.path(), &ledgers, hour_on);
+    assert_eq!(
+        read.files.get(NOTES).map(|entry| entry.seen),
+        Some(None),
+        "the file is held, with no size and time standing for it"
+    );
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let scan = held.ledger.scan(&quest, "kestrel").expect("walked again");
+    assert!(!scan.is_new, "the walk finds nothing new: {scan:?}");
+    assert!(
+        held.ledger.files.same(&read.files),
+        "the file read again and found as held is entered by nothing"
+    );
+}
+
+#[test]
+fn a_look_at_a_file_never_held_that_is_not_there_leaves_the_files_shared() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let ledgers = Ledgers::in_state(dir.path());
+    let hour_back = SystemTime::now() - Duration::from_secs(3600);
+    let (quest, read) = walked_with_notes(dir.path(), &ledgers, hour_back);
+    // As a file written and renamed away between a watch's word of it
+    // and the look that word brings.
+    let absent = shared_of("record/attachments/notes.md.tmp").expect("a record's key");
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let sight = held.ledger.scan_one(&quest, &absent, "kestrel");
+    assert_eq!(
+        sight.expect("looked at"),
+        Sight::Same,
+        "a file never held and not there is no news"
+    );
+    assert!(
+        held.ledger.files.same(&read.files),
+        "and takes no file to change, so the files are the kept copy's still"
+    );
+}

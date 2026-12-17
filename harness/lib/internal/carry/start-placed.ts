@@ -37,6 +37,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
+import type { Fenced } from "./fenced-ran.ts";
 import { type HandedTree, underHome, withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 
@@ -48,14 +49,48 @@ export interface StartPlaced {
 	readonly place: string;
 	/** The worktrees linked to it that lie inside it, never added, which its patch leaves out. */
 	readonly inside?: readonly string[];
+	/**
+	 * The runs inside its session's fence, where its git settings are
+	 * ones a fenced command can write: its bundle and its patch are
+	 * then made by such a run, and no git of the carry's own is
+	 * started in it (start-fenced.ts).
+	 */
+	readonly fenced?: Fenced;
 }
 
-/** `start` where `path` is the checkout it names; nothing otherwise. */
+/**
+ * The checkout a session was started in, where its carry leaves it
+ * and the session goes without it: one a fenced command can write
+ * the git settings of, whose session runs its commands in no fence
+ * (start-taken.ts).
+ */
+export interface StartStays {
+	/** The checkout, where it stands on this machine. */
+	readonly folder: string;
+	/** Why it stays, as the session is told. */
+	readonly stays: string;
+}
+
+/** `start` where a carry takes it; nothing where it takes none or the checkout stays. */
+export function startGoing<Placed extends StartPlaced>(
+	start: Placed | StartStays | undefined,
+): Placed | undefined {
+	return start === undefined || "stays" in start ? undefined : start;
+}
+
+/**
+ * `start` where `path` is the checkout it names; nothing otherwise.
+ * Told by the name where the two are written alike, and only then by
+ * where each leads: a fenced command can turn a folder it may write
+ * into a link between two looks, and a path read then as some other
+ * tree would have the carry's own git started in it.
+ */
 export function startAt(
 	path: string,
 	start: StartPlaced | undefined,
 ): StartPlaced | undefined {
-	return start !== undefined && folderAt(path) === folderAt(start.folder)
+	if (start === undefined) return undefined;
+	return path === start.folder || folderAt(path) === folderAt(start.folder)
 		? start
 		: undefined;
 }

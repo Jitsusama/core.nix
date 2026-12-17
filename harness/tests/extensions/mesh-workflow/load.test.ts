@@ -131,8 +131,13 @@ describe("a session's load", () => {
 			at: laid,
 			load: { now: { heard: 1 } },
 		});
-		// Laid for another reason, the record says the count as it stands.
+		// Laid for another reason, the record says the count as last told,
+		// so a step or a footer moves no load in it.
 		await fire("agent_start");
+		expect(ownPresence()?.at).not.toBe(laid);
+		expect(ownPresence()?.load?.now.heard).toBe(1);
+		// A run's end says it as it stands, in the record that end lays.
+		await fire("agent_end");
 		expect(ownPresence()?.load?.now.heard).toBe(5);
 	});
 
@@ -162,7 +167,7 @@ describe("a session's load", () => {
 		);
 	});
 
-	it("glances at a landing's note to its repository's network once its hour has no room", async () => {
+	it("glances at news naming only its repository once its hour has no room", async () => {
 		// Its folder is a checkout of widgets, so it owns the name and hears the network.
 		mkdirSync(join(fixture.root, ".git"));
 		writeFileSync(
@@ -176,7 +181,7 @@ describe("a session's load", () => {
 		const landed = fromElsewhere({
 			from: "J6OCG0",
 			to: ["#repo/widgets"],
-			text: "J6OCG0 landed widgets#12, Count the Widgets Twice. https://example.com/acme/widgets/pull/12 Said by the mesh; feedback to J6OCG0.",
+			text: "widgets#12 is on main now, Count the Widgets Twice: rebase over it.",
 		});
 		const mine = fromElsewhere({
 			from: "LUQ49E",

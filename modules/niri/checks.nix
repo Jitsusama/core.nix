@@ -199,6 +199,9 @@ onLinux {
   # a bind may name, power-off-monitor and power-on-monitor, and no setting:
   # the config a niri before it reads is the same while no bind names
   # them, and the shell asks for them over IPC only once niri says it can.
+  # says-frames-by-the-minute.patch adds an action of the same kind,
+  # MeasureFrames, which has niri say each frame's line for a while; a
+  # niri before it refuses only the action, and says every line anyway.
   niri-patches-add-no-settings =
     let
       kept = [
@@ -208,6 +211,7 @@ onLinux {
         "panel-saturation.patch"
         "render-deadline-action.patch"
         "powers-off-each-output.patch"
+        "says-frames-by-the-minute.patch"
       ];
       patches = lib.filter (
         patch: !lib.elem (baseNameOf (toString patch)) kept

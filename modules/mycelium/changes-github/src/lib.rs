@@ -22,6 +22,12 @@
 //! program (asking.rs), so a GitHub that is slow costs the units still
 //! unasked and never those it answered.
 //!
+//! A machine GitHub's owner lets in by no sign-in, as a cloud machine
+//! an organization's allow list leaves out, reads that owner's changes
+//! through a tool gateway instead (gateway.rs): a change's own unit
+//! alone, by four reads the gateway's tools make, put in the shape the
+//! query's answer has so one reading says a change's fields either way.
+//!
 //! A line says only what mycelium keeps of a change (change.rs): where
 //! it stands, never its title, its words or who wrote them. What is said
 //! of a refusal or a failed asking is this program's own words and the
@@ -33,6 +39,7 @@ pub mod asked;
 pub mod asking;
 pub mod change;
 pub mod ending;
+pub mod gateway;
 pub mod open;
 pub mod query;
 pub mod read;

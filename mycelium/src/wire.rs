@@ -20,7 +20,7 @@ use crate::flow::{Crossing, Refusal};
 use crate::group::Pattern;
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Message, Returning, Session};
+use crate::record::{Begins, Cause, Message, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -30,8 +30,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{ArrivalKept, Asked, Asker, Behind};
+mod bearing;
+pub use bearing::{Bearing, LayBearing, TEXT_MOST, sum_of};
 mod bid;
 pub use bid::{Bid, Bidden};
+mod by;
+pub use by::By;
 mod business;
 pub use business::{Business, Linked};
 mod chemosense;
@@ -50,6 +54,7 @@ mod joined;
 pub use joined::{Afar, Joined};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
+pub mod marked;
 mod model;
 pub use model::Model;
 mod none_joined;
@@ -61,10 +66,14 @@ pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
 pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
+mod returned;
+pub use returned::{Returned, Unread};
 mod saying;
 pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
+mod stands;
+pub use stands::Stands;
 mod started;
 pub use started::{CutTree, Started};
 mod stay;
@@ -85,101 +94,7 @@ mod unbegun;
 pub use unbegun::Unbegun;
 mod watch;
 pub use watch::Watch;
-
-/// How a session stands on the machine asked, as its node can say
-/// it of an id: exactly one of these. Whoever reads it purges what
-/// was held in a session's name, so everything the node can't know
-/// reads [`Stands::Unknown`], which keeps a claim, and
-/// [`Stands::Ended`] is said only of a session the node's record of
-/// every end tells as it is asked.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "is", rename_all = "lowercase")]
-pub enum Stands {
-    /// Its process runs here.
-    Runs,
-    /// It is parked here where its holder can wake it, or is coming
-    /// back through a turn.
-    Parked,
-    /// It left for the machine `to`, which said it started it: how it
-    /// stands is that machine's to say from then on.
-    Carried {
-        /// The machine that started it.
-        to: String,
-    },
-    /// It ended here for good, as this node has seen `since` then.
-    Ended {
-        /// When this node first saw it ended.
-        since: String,
-        /// The rules the node that noted that end judged it by,
-        /// each by its word, as its record keeps them: `seat` and
-        /// `spoke` where sessions run as another account than the
-        /// node; where they run as its own, `own`, `seen` and
-        /// `leaving` of a session the node watched leave, `own`
-        /// then `seen` of one it didn't or as a node older than
-        /// `leaving` noted it, and `own` alone as a node older
-        /// than `seen` noted it. None of an end a node older than
-        /// they are noted. Whoever
-        /// purges on an end takes one that lacks a word it needs
-        /// as no end.
-        #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        by: Vec<String>,
-    },
-    /// Nothing this node knows says which: no session of its own by
-    /// that id, one that left with no word that it started elsewhere,
-    /// one that ended before the node's record began or is yet to
-    /// settle, or a node that can't read all it needs just now.
-    Unknown,
-}
-
-impl Stands {
-    /// The most ids one ask names.
-    pub const MOST: usize = 256;
-
-    /// The longest id an ask over a link may name, in bytes; a
-    /// session's id is 36.
-    pub const ID_MOST: usize = 128;
-
-    /// Whether an ask that names `sessions` names no more than those
-    /// bounds: what an end of a link holds the other end's ask to
-    /// before its node is handed it, since the other end chooses
-    /// what it names and a node says what it is handed.
-    #[must_use]
-    pub fn named_within(sessions: &[String]) -> bool {
-        sessions.len() <= Self::MOST && sessions.iter().all(|id| id.len() <= Self::ID_MOST)
-    }
-}
-
-/// How it is said in a terminal, after its session's id; what the
-/// node named is escaped, so nothing it holds steers a terminal.
-impl std::fmt::Display for Stands {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Runs => f.write_str("runs here"),
-            Self::Parked => f.write_str("is parked here, to be woken"),
-            Self::Carried { to } => {
-                write!(f, "was carried to {}, which started it", to.escape_debug())
-            }
-            Self::Ended { since, by } => {
-                write!(
-                    f,
-                    "ended here for good, as this node has seen since {}",
-                    since.escape_debug()
-                )?;
-                if by.is_empty() {
-                    return f.write_str(", noted by a node that says no rule it judged by");
-                }
-                let rules: Vec<String> = by
-                    .iter()
-                    .map(|rule| rule.escape_debug().to_string())
-                    .collect();
-                write!(f, ", judged by {}", rules.join(", "))
-            }
-            Self::Unknown => {
-                f.write_str("isn't known to have ended: nothing here says how it stands")
-            }
-        }
-    }
-}
+mod words;
 
 /// What a client asks of the node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -691,6 +606,8 @@ pub enum Request {
     Arrange(Arrange),
     /// Keep an arrangement a link of this node's heard ([`Arranged`]).
     Arranged(Arranged),
+    /// Lay the realm's bearing ([`LayBearing`]); answered [`Response::Bearing`].
+    LayBearing(LayBearing),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -751,6 +668,17 @@ pub enum Request {
     /// from the hold it runs in, kept while the connection stays open
     /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
     Tends(Tends),
+    /// A pi's word that the person typed a line at its own terminal
+    /// ([`marked::TypedLine`]); see the protocol's The Person's Marks.
+    Typed(marked::Said<marked::TypedLine>),
+    /// Whether a line of a sum was said typed ([`marked::WasTyped`]).
+    WasTyped(marked::Said<marked::WasTyped>),
+    /// Whether this node saw the person ask a steer a session took
+    /// from its inbox ([`marked::WasSteered`]), answered once.
+    WasSteered(marked::Said<marked::WasSteered>),
+    /// A link's end having its node mark a steer that crossed its
+    /// link, before it names the file in ([`marked::SteerCrossed`]).
+    SteerCrossed(marked::Said<marked::SteerCrossed>),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -897,6 +825,7 @@ pub enum Request {
         /// The source, as a unit opens with it.
         source: String,
         /// What each unit holds, a line each.
+        #[serde(deserialize_with = "words::list")]
         lines: Vec<serde_json::Value>,
     },
     /// What the cell at `cell` is told of what it senses: each of its
@@ -1256,7 +1185,7 @@ impl<'de, S: Keys> serde::de::Visitor<'de> for OrNone<S> {
 
     /// A list says none, and is read to its end as a value is.
     fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        while said.next_element::<serde_json::Value>()?.is_some() {}
+        while said.next_element::<words::Word>()?.is_some() {}
         Ok(None)
     }
 
@@ -1383,7 +1312,7 @@ impl<'de> serde::de::Visitor<'de> for Said {
     /// A list names none, and is read to its end as a value is, so
     /// one no read holds is no start here either.
     fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        while said.next_element::<serde_json::Value>()?.is_some() {}
+        while said.next_element::<words::Word>()?.is_some() {}
         Ok(None)
     }
 
@@ -1391,7 +1320,7 @@ impl<'de> serde::de::Visitor<'de> for Said {
     fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
         let mut keys = 0_usize;
         let mut cell = None;
-        while let Some((key, value)) = said.next_entry::<String, serde_json::Value>()? {
+        while let Some((key, words::Word(value))) = said.next_entry::<String, words::Word>()? {
             keys += 1;
             if let ("cell", serde_json::Value::String(address)) = (key.as_str(), value) {
                 cell = Some(address);
@@ -1649,32 +1578,26 @@ pub struct Run {
     /// handing on its worker's run says it: one asked here keeps none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_on: Option<String>,
-}
-
-/// Who asks a run: the person, or an agent and the fence it runs in.
-/// Ordered from loosest to strictest.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum By {
-    /// The person's own login.
-    Person,
-    /// An agent, in this fence.
-    Agent(Kind),
-}
-
-impl std::fmt::Display for By {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            By::Person => f.write_str("the person"),
-            By::Agent(kind) => write!(f, "a {kind} agent"),
-        }
-    }
+    /// The commit this run runs at, where it runs at one, and the
+    /// command it runs there ([`crate::run::at_commit`]): it names
+    /// none of its own then. Left out where none, so an older node
+    /// or end reads a run that names no command, as for
+    /// [`Self::act`], and runs nothing with no commit laid.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<Box<crate::run::at_commit::Commit>>,
+    /// Whether the code it runs is not the person's own
+    /// ([`crate::run::stranger`]). Written only where it is, and a
+    /// node from before the word reads past it, so it is asked only
+    /// of a machine that says the words such a run goes through.
+    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
+    pub stranger: crate::run::stranger::Whose,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
 /// of a shape this build doesn't read: it is for the log alone, so an
 /// ask is never refused for its shape.
 fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>, D::Error> {
-    let said = serde_json::Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(serde_json::from_value(said).ok())
 }
 
@@ -2148,9 +2071,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line, where
-        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
-        /// text reads here. A node too old to say lays none.
+        /// The surface the node proved asks it, where it laid one on its
+        /// line, or on its mark where it crossed a link: a word
+        /// [`Sprout::is_a_surface`] passes, though any text reads here.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
@@ -2176,6 +2099,7 @@ pub enum Response {
     /// How the update asked for ended, as the machine's updater said it:
     /// one JSON object naming its `step`, such as `done` or `refused`, and
     /// the commit the machine runs after it.
+    #[serde(deserialize_with = "words::word")]
     Updated(serde_json::Value),
     /// How the take of the build a machine runs went, as it kept it
     /// ([`Request::Stood`]). Every field it can't vouch for is null.
@@ -2206,9 +2130,11 @@ pub enum Response {
     /// as `took`, or `pointed back` or `unproved` with `why`; or
     /// `restarting`, from a machine asked of its own node to take
     /// mycelium, whose fact says the rest once it has started again.
+    #[serde(deserialize_with = "words::word")]
     Taken(serde_json::Value),
     /// How the person's carry asked for ended: the carry's last line,
     /// naming the machine it went to and each session started there.
+    #[serde(deserialize_with = "words::word")]
     Carried(serde_json::Value),
     /// The orchestrations asked for, recorded.
     Orchestrated,
@@ -2228,6 +2154,7 @@ pub enum Response {
         /// Whether the person has stopped agents starting sessions.
         stopped: bool,
         /// The newest starts.
+        #[serde(deserialize_with = "words::list")]
         newest: Vec<serde_json::Value>,
         /// The machines that stop has to do with and why they may
         /// be too few, each said under two names
@@ -2241,6 +2168,8 @@ pub enum Response {
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
+    /// The bearing the node keeps ([`Request::LayBearing`]), summed.
+    Bearing(Box<Bearing>),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2262,6 +2191,15 @@ pub enum Response {
     Spawned,
     /// The session is tended until its tender hangs up.
     Tends,
+    /// The line said typed is marked.
+    Typed,
+    /// The mark of the line asked of, or none where none is held.
+    WasTyped(Option<marked::TypedMark>),
+    /// The mark of the steer asked of, dropped as it is answered, or
+    /// none where none is held.
+    WasSteered(Option<marked::SteerMark>),
+    /// The steer that crossed is marked.
+    SteerCrossed,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
@@ -2300,12 +2238,14 @@ pub enum Response {
         why: Vec<String>,
     },
     /// What a cell is told of what it senses, a record a sense.
+    #[serde(deserialize_with = "words::list")]
     Sensed(Vec<serde_json::Value>),
     /// What a machine is told of the units it said its cells sense,
     /// written in its older word, which every node reads.
     #[serde(rename = "RoomSensed", alias = "MachineSensed")]
     MachineSensed {
         /// What each unit that moved holds, a line each.
+        #[serde(deserialize_with = "words::list")]
         lines: Vec<serde_json::Value>,
         /// The count to ask after next.
         count: u64,
@@ -2316,6 +2256,7 @@ pub enum Response {
     /// What this machine's reader found of a recall asked for another
     /// machine ([`Request::Recall`]): `recalled`, `unread` and
     /// `unread_why`, as the daemon interface's answer carries them.
+    #[serde(deserialize_with = "words::object")]
     Recalled(serde_json::Map<String, serde_json::Value>),
     /// A session's entries are being read on `machine`, and an
     /// [`Entered`] a line follows ([`Request::Entries`]).
@@ -2349,116 +2290,6 @@ pub enum DialTurn {
     /// address they come from. Ask again, held (`within`), to be
     /// told as the link stands and the count clears.
     NotYet,
-}
-
-/// What a session's own machine's node says of it for a link to
-/// carry beside its presence ([`Request::Returns`]): the two words of
-/// its row that only that node can say. Either in a shape this build
-/// can't read, as a later node may say it, is read as none said: it
-/// costs that word and no other, of its session or of another the
-/// answer names. So is all a node says of a session, where that is
-/// no map of words. What was so read is noted by its key (`unread`)
-/// for the asker to say, never by what it said.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct Returned {
-    /// The holds it stood in before the one it stands in now, newest
-    /// first, as its row says them ([`Session::held_before`]).
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub held_before: Vec<String>,
-    /// How its return after a boot stands, as its row says it
-    /// ([`Session::returning`]), without the node's own sentence
-    /// (`said`): that is for a hand on its machine, and crosses no
-    /// link.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub returning: Option<Returning>,
-    /// What of it this build couldn't read, where it read an answer:
-    /// a reader's own note, which no node says and nothing sends.
-    #[serde(skip)]
-    pub unread: Vec<Unread>,
-}
-
-/// A word of what a node says of a session's return that this build
-/// couldn't read ([`Returned::unread`]), named as a line says it: by
-/// the key it was said under, and never by what it said.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Unread {
-    /// All it said of the session, which was no map of words.
-    Entry,
-    /// The holds it stood in before, or one among them.
-    HeldBefore,
-    /// How its return stands.
-    Returning,
-}
-
-impl std::fmt::Display for Unread {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(match self {
-            Self::Entry => "every word",
-            Self::HeldBefore => "`held_before`",
-            Self::Returning => "`returning`",
-        })
-    }
-}
-
-impl<'de> Deserialize<'de> for Returned {
-    /// Reads what a node says of a session so that a shape this build
-    /// can't read costs its word and not the answer ([`Self::read`]).
-    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
-        Ok(Self::read(serde_json::Value::deserialize(from)?))
-    }
-}
-
-impl Returned {
-    /// The most sessions one ask names.
-    pub const MOST: usize = 1024;
-
-    /// What `said`, a node's word of one session, holds that this
-    /// build reads. A word left out or said as null is none said.
-    /// Holds that are no list are none, and anything among them but
-    /// a string is left out; a return that doesn't read is none; and
-    /// anything but a map of words, null among it, says neither. Each
-    /// of those is noted by its key.
-    fn read(said: serde_json::Value) -> Self {
-        use serde_json::Value;
-        let Value::Object(mut words) = said else {
-            return Self {
-                unread: vec![Unread::Entry],
-                ..Self::default()
-            };
-        };
-        let mut unread = Vec::new();
-        let held_before = match words.remove("held_before") {
-            None | Some(Value::Null) => Vec::new(),
-            Some(Value::Array(ids)) => {
-                let read: Vec<String> = (ids.iter().filter_map(Value::as_str))
-                    .map(str::to_owned)
-                    .collect();
-                if read.len() < ids.len() {
-                    unread.push(Unread::HeldBefore);
-                }
-                read
-            }
-            Some(_) => {
-                unread.push(Unread::HeldBefore);
-                Vec::new()
-            }
-        };
-        let returning = match words.remove("returning") {
-            None | Some(Value::Null) => None,
-            Some(said) => {
-                let read = serde_json::from_value(said).ok();
-                if read.is_none() {
-                    unread.push(Unread::Returning);
-                }
-                read
-            }
-        };
-        Self {
-            held_before,
-            returning,
-            unread,
-        }
-    }
 }
 
 /// A session a node keeps a line of, so that it comes back after a
@@ -2500,6 +2331,7 @@ pub struct KeptHold {
     /// whole and as the line says it, with why it began nothing where
     /// it didn't. Left out where it was never asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "words::or_none")]
     pub again: Option<serde_json::Value>,
     /// How it stands, in one of five words: [`Self::STANDS`],
     /// [`Self::ASKED`], [`Self::WAITS`], [`Self::FAILED`] or
@@ -2507,7 +2339,8 @@ pub struct KeptHold {
     /// other word, as a later build may.
     pub state: String,
     /// Who begins it again, of one a boot ended, as its row says
-    /// it ([`Returning::begins`]). Left out of any other.
+    /// it ([`crate::record::Returning::begins`]). Left out of any
+    /// other.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -2522,7 +2355,7 @@ pub struct KeptHold {
     )]
     pub cause: Option<Cause>,
     /// The fence it ran in, said wherever `begins` is
-    /// ([`Returning::ran`]).
+    /// ([`crate::record::Returning::ran`]).
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
@@ -2637,6 +2470,7 @@ mod tests {
     use super::*;
 
     mod arrange;
+    mod as_said;
     mod asker;
     mod behind;
     mod bid;
@@ -2645,6 +2479,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod marked;
     mod regrow;
     mod relayed_ended;
     mod runs;
@@ -2706,34 +2541,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    #[test]
-    fn a_run_says_a_link_proved_it_only_where_one_did() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
-        let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
-            panic!("a run: {said}");
-        };
-        assert!(
-            !run.proven,
-            "a run saying nothing of it is proven by no link"
-        );
-        assert!(
-            !serde_json::to_string(&run)
-                .expect("a run writes")
-                .contains("proven"),
-            "and says nothing of it, as nodes before it wrote runs"
-        );
-        let proven = Run {
-            proven: true,
-            ..run
-        };
-        let written = serde_json::to_string(&proven).expect("a run writes");
-        assert!(written.contains(r#""proven":true"#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Run>(&written).expect("it reads back"),
-            proven
-        );
     }
 
     // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
@@ -3623,44 +3430,5 @@ mod tests {
                  {other}"
             );
         }
-    }
-
-    // Between nodes an act is a run that names no command and says
-    // its act, with who asked it where a node proved a session asks.
-    // A run that is none writes no such key, so a node from before the
-    // word is sent every run as it was. What that node makes of a run
-    // that says its act is shown where a node hears it
-    // (`src/node/tests/acted.rs`), not here.
-    #[test]
-    fn a_run_says_the_act_it_is_only_where_it_is_one_and_any_other_writes_no_such_key() {
-        let act = r#""act":{"name":"wake-watcher","asker":"K3STR1"}"#;
-        let said = format!(r#"{{"Run":{{"work":{{}},"command":[],"from":"tern",{act}}}}}"#);
-        let request = serde_json::from_str::<Request>(&said).expect("a run saying its act reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(act),
-            "its act and who asked it are written as said: {written}"
-        );
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request,
-            "what it writes reads back as the run it was, its act and asker among it"
-        );
-        let unasked = r#"{"Run":{"work":{},"command":[],"act":{"name":"wake-watcher"}}}"#;
-        let request = serde_json::from_str::<Request>(unasked).expect("an act of no asker reads");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(r#""act":{"name":"wake-watcher"}"#),
-            "an act no session was proved to ask says no asker: {written}"
-        );
-        let plain = r#"{"Run":{"work":{},"command":["true"]}}"#;
-        let request = serde_json::from_str::<Request>(plain).expect("a run reads");
-        let written = serde_json::to_value(&request).expect("a run writes");
-        assert_eq!(
-            written["Run"].get("act"),
-            None,
-            "a run that is no act writes no such key, as nodes before the word wrote \
-             runs: {written}"
-        );
     }
 }

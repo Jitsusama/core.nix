@@ -10,7 +10,7 @@
 use std::path::PathBuf;
 
 use super::at_home::the_agents;
-use super::{Shared, Untold, counts_here, temporary_for};
+use super::{Shared, Untold, counts_here, machines_scratch, temporary_for, temporary_of};
 use crate::store::Store;
 use crate::wire::{By, Run};
 
@@ -99,6 +99,43 @@ impl<S: Store> Shared<S> {
             }
             Err(Untold::Folder(why)) => {
                 self.untemporary(started, why, beside);
+                None
+            }
+        }
+    }
+
+    /// The temporary folder a run let by the word of which machine
+    /// made both rooms ([`Run::made_alike`]) is told and begins in,
+    /// kept in its record `started`: the `tmp` of a scratch this node
+    /// keeps for the room that asked alone ([`machines_scratch`]), made
+    /// as a quest's is ([`temporary_of`]). The quest such a run names
+    /// is its asking session's own word, which the machine that made
+    /// this one gave that room no part in, so it is never begun in
+    /// that quest's scratch, shared here or not. An agent's run from
+    /// any other machine that names no folder and no quest that counts
+    /// here is told the same ([`Self::temporary`]).
+    async fn temporary_beside(
+        &self,
+        asked: &Run,
+        started: &mut serde_json::Value,
+    ) -> Option<PathBuf> {
+        let (scratch, from) = (self.scratch.clone(), asked.from.clone()?);
+        let told = tokio::task::spawn_blocking(move || {
+            let unkept = || format!("this machine keeps no scratch for {from:?}");
+            let scratch = scratch.ok_or_else(unkept)?;
+            let unnamed = || format!("{from:?} is no name a folder may be named by");
+            let folder = machines_scratch(&from).ok_or_else(unnamed)?;
+            temporary_of(&scratch, &folder)
+        })
+        .await
+        .unwrap_or_else(|error| Err(format!("its room's scratch couldn't be made: {error}")));
+        match told {
+            Ok(temporary) => {
+                started["temporary"] = serde_json::json!(temporary);
+                Some(temporary)
+            }
+            Err(why) => {
+                self.untemporary(started, why, true);
                 None
             }
         }

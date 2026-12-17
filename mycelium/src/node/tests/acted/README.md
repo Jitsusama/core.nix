@@ -26,3 +26,10 @@ module of it that shares its helpers:
   past that one's end. Seconds in any shape but a whole number above
   none leave the act unread, its asker told what the key holds and
   whose it is to mend, and the acts beside it stand.
+- `hyphae.rs`: an act whose machine names the hyphae it runs for
+  (`hyphae`). It runs for a session of one of them, read of the
+  presence this node holds by the asker's address and machine
+  together, an id the same under either word it opens with, and for
+  the person; a session of another hypha, or of none the node holds,
+  is refused naming the first the act runs for, a count of the
+  rest and its own, once in the log and under 240 characters.

@@ -24,6 +24,7 @@ import { constants } from "node:os";
 import { dirname } from "node:path";
 import { reap } from "../shell/reap.ts";
 import { socketName } from "../socket-name.ts";
+import type { NestProgram } from "../workplace/nest-programs.ts";
 import { NIX_STORE, nestedProgram } from "./fence-nest.ts";
 import { isSignal } from "./fence-nest-ask.ts";
 
@@ -46,6 +47,14 @@ export interface NestServe {
 	readonly words: readonly string[];
 	/** Where programs must lie; the store, but in a test. */
 	readonly store?: string;
+	/** The programs it runs, and no other. */
+	readonly programs: readonly NestProgram[];
+}
+
+/** What the runner runs: the programs, and where they must lie. */
+interface Runs {
+	readonly store: string;
+	readonly programs: readonly NestProgram[];
 }
 
 /** A line the asker sends. */
@@ -68,7 +77,12 @@ export function serveNest(serve: NestServe): Promise<never> {
 	const journal = journalOn(serve.journalFd);
 	const running = new Set<ChildProcess>();
 	const server = createServer((socket) =>
-		answer(socket, serve.store ?? NIX_STORE, journal, running),
+		answer(
+			socket,
+			{ store: serve.store ?? NIX_STORE, programs: serve.programs },
+			journal,
+			running,
+		),
 	);
 	return new Promise(() => {
 		let began = false;
@@ -158,7 +172,7 @@ function journalOn(fd: number | undefined): (line: object) => void {
 /** Serves one asker on `socket`: one program, start to end. */
 function answer(
 	socket: Socket,
-	store: string,
+	runs: Runs,
 	journal: (line: object) => void,
 	running: Set<ChildProcess>,
 ): void {
@@ -182,7 +196,7 @@ function answer(
 			}
 			if (asked.t === "ask") {
 				if (child !== undefined) continue;
-				child = started(asked, mark, store, journal, say, () => socket.end());
+				child = started(asked, mark, runs, journal, say, () => socket.end());
 				if (child) running.add(child);
 				const ran = child;
 				ran?.on("close", () => running.delete(ran));
@@ -213,13 +227,13 @@ function answer(
 function started(
 	asked: Extract<Asked, { t: "ask" }>,
 	mark: string,
-	store: string,
+	runs: Runs,
 	journal: (line: object) => void,
 	say: (line: object) => void,
 	done: () => void,
 ): ChildProcess | undefined {
 	const [given, ...args] = asked.argv;
-	const nested = nestedProgram(given ?? "", store);
+	const nested = nestedProgram(given ?? "", runs.programs, runs.store);
 	if ("refused" in nested) {
 		say({ t: "refused", why: nested.refused });
 		done();

@@ -39,6 +39,7 @@ import setup, {
 	STALE_MS,
 	STARTING_MS,
 	type Sweeper,
+	socketFolder,
 	sweepShortFolders,
 	TRANSPILED_ROOT,
 } from "./temp-root.ts";
@@ -393,6 +394,30 @@ describe("a test run's temp root", () => {
 			]);
 			expect(process.env.TMPDIR, "given back").toBe("/tmp/pi-quest-x");
 		});
+	});
+});
+
+describe("a test's folder for its sockets", () => {
+	it("is made in the run's short folder, where the run names one", () => {
+		vi.stubEnv(SOCKET_ROOT, "/tmp/vs-abc123");
+		try {
+			expect(socketFolder("sk-"), "the folder made").toBe(
+				"/tmp/vs-abc123/sk-XXXXXX",
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
+	it("is made in the temp folder, where the run names no short one", () => {
+		vi.stubEnv(SOCKET_ROOT, undefined);
+		try {
+			expect(socketFolder("sk-"), "the folder made").toBe(
+				`${join(tmpdir(), "sk-")}XXXXXX`,
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });
 

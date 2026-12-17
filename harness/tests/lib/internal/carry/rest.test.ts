@@ -286,7 +286,7 @@ describe("carrying what a quest's steered sessions left", () => {
 		expect(said).toContainEqual({ kind: "done", files: [] });
 		const failed = said.at(-1);
 		expect(failed?.kind === "failed" ? failed.why : "").toMatch(
-			/^one thing was refused, so the carry isn't whole: the quest's own trees: /,
+			/^one thing was refused, so the carry isn't whole: the hypha's own trees: /,
 		);
 		expect(existsSync(held), "the folder in its way stays").toBe(true);
 	});

@@ -181,13 +181,17 @@ pub fn judged_among(
         Some(judged_too(shared, &files, &since))
     };
     let same = |candidate: &str| {
-        ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
+        let whole = ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
             // The id only finds it: its pass speaks for the head where
-            // it makes the head's own tree.
-            same_tree(repo, (&base, candidate), (&branched, commit))
-                .then(|| shared_since(candidate, base))
-                .flatten()
-        })
+            // it makes the head's own tree, or one that differs from it
+            // in mycelium's pages alone (`ready/writers/lent.rs`).
+            let carried = same_tree(repo, (&base, candidate), (&branched, commit))
+                || ready::writers::lent::recut(repo, main, candidate, commit);
+            carried.then(|| shared_since(candidate, base)).flatten()
+        });
+        // Or its id is the head's once the notes are left out of both.
+        let noteless = || ready::writers::lent::unnoted(repo, main, candidate, commit);
+        whole.or_else(|| shared_since(candidate, noteless()?))
     };
     let candidates = ready::speakers(
         commit,

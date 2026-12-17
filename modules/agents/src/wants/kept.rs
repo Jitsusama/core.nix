@@ -46,15 +46,23 @@
 //! them from when he wrote them. Where it says the line no more they
 //! go under the header, as an answer to a question does.
 //!
-//! His answer is held in this daemon's memory alone, never in the
-//! file: a program he runs may write there, and an answer read from
-//! it would be handed to a session as his with no press of his. So a
-//! daemon started again holds each ask and no answer, and one he had
-//! answered whose session is still unheard is his to answer again.
-//! That is no silent loss: the file says that he answered and when,
-//! never what, so the ask comes back saying when he answered it, and
-//! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! His answer is never in the file: a program he runs may write
+//! there, and an answer read from it would be handed to a session as
+//! his with no press of his. It is held in this daemon's memory, and
+//! handed at each change to the service manager, sealed, which hands
+//! it back to the daemon it starts next (`owed`): so a start of the
+//! daemon inside his login leaves an ask he answered as it was, off
+//! his list and owed its session. The manager's store ends with his
+//! login. Past a log-out or a reboot the daemon holds each ask and no
+//! answer, and one he had answered whose session is still unheard is
+//! his to answer again. That is no silent loss: the file says that
+//! he answered and when, never what, so the ask comes back saying
+//! when he answered it, and the journal says the loss once. A mark
+//! laid there by another hand makes a row say he answered before,
+//! and grants nothing. The page an answer in his words was pressed
+//! on is held with it, in memory and in what the manager is handed,
+//! so the answer is handed as a page's past a start too
+//! (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -68,7 +76,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
+
+mod owed;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
@@ -279,13 +290,15 @@ pub enum Gave {
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -294,6 +307,9 @@ pub struct Kept {
     asks: Vec<Stood>,
     /// Whether what the file should hold moved since it was written.
     unwritten: bool,
+    /// What the service manager was last handed of his answers, which
+    /// it keeps past a start of the daemon (owed.rs).
+    stored: owed::Store,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -702,8 +718,19 @@ impl Kept {
     /// What `path` keeps, or none where it isn't there, with the
     /// journal's line where a file that is there can't be read, or
     /// holds entries that are no ask, so each says why none stands.
+    /// Each ask is read with the answer of his the service manager
+    /// hands this daemon back for it (owed.rs), as it stood before
+    /// the start.
     #[must_use = "its lines are the journal's"]
     pub fn read(path: &Path) -> (Self, Vec<String>) {
+        let (answers, mut lines) = owed::handed();
+        let (kept, read) = Self::read_with(path, answers.as_ref());
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read`, with the `answers` handed back, or none.
+    fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
@@ -727,10 +754,12 @@ impl Kept {
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
         let mut read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
         let left = entries.len() - read.len();
+        let unmatched = owed::given_back(&mut read, answers);
         // One kept beside a first says only that he answered a thing:
-        // with no such mark, as where the node had taken his answer,
-        // it has nothing to say, and it is served as no ask.
-        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some());
+        // with no such mark and no answer handed back, as where the
+        // node had taken his answer before a log-out, it has nothing
+        // to say, and it is served as no ask.
+        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
         let mut lines: Vec<String> = (left > 0)
             .then(|| {
                 format!(
@@ -755,24 +784,37 @@ impl Kept {
                 quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
+        // An answer dropped is still in the manager's hands until the
+        // answers are handed it again, so they are at the next write.
         let kept = Self {
-            unwritten: read.iter().any(|(_, anew)| *anew),
+            unwritten: read.iter().any(|(_, anew)| *anew) || unmatched.is_some(),
             asks: read.into_iter().map(|(one, _)| one).collect(),
+            stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
         };
+        lines.extend(unmatched);
         (kept, lines)
     }
 
     /// Writes the asks to `path` whole, renamed into place, where what
-    /// it should hold moved since it was last written.
+    /// it should hold moved since it was last written, his answers
+    /// handed to the service manager first (owed.rs): a daemon stopped
+    /// between the two is handed an answer the file doesn't mark,
+    /// which it takes, and never a mark with no answer behind it.
     ///
     /// # Errors
     ///
-    /// Why the file couldn't be written; it is written again at the
-    /// next move.
+    /// Why the file couldn't be written, or the manager not handed his
+    /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
         if !self.unwritten {
             return Ok(());
         }
+        let said = self.answers_said();
+        let stored = self.stored.keep(&said).map_err(|why| {
+            io::Error::other(format!(
+                "his answers aren't kept past a start of this daemon: {why}"
+            ))
+        });
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -805,7 +847,7 @@ impl Kept {
         fs::write(&writing, json!({"v": 1, "asks": asks}).to_string())?;
         fs::rename(&writing, path)?;
         self.unwritten = false;
-        Ok(())
+        stored
     }
 
     /// Takes what the sessions ask now, `made` (wants.rs's `records`),
@@ -1428,6 +1470,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()
@@ -1692,7 +1735,7 @@ mod tests {
 
     /// The record wants.rs makes of a question `address` asks, begun
     /// at `since` and summing as `sum`.
-    fn asks(address: &str, since: &str, sum: &str) -> Value {
+    pub(super) fn asks(address: &str, since: &str, sum: &str) -> Value {
         json!({
             "key": format!("want:agents:{address}"),
             "kind": "want",
@@ -1708,12 +1751,12 @@ mod tests {
         })
     }
 
-    const NOON: i64 = 1_797_336_000_000;
-    const AT: &str = "2026-12-15T12:00:00.000Z";
+    pub(super) const NOON: i64 = 1_797_336_000_000;
+    pub(super) const AT: &str = "2026-12-15T12:00:00.000Z";
 
     /// What is served of `made` once `kept` has heard it at `now_ms`
     /// with every other address standing as `heard` says.
-    fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
+    pub(super) fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
     }
@@ -1792,7 +1835,7 @@ mod tests {
 
     /// SKIFF's ask of `sum` kept, its session gone unheard a millisecond
     /// past noon and his yes to it kept a millisecond after that.
-    fn answered_unheard(sum: &str) -> Kept {
+    pub(super) fn answered_unheard(sum: &str) -> Kept {
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, sum)], Heard::Unheard, NOON);
         let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
@@ -3039,7 +3082,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    /// His answer lives in the daemon's memory alone. The file is one a
+    /// His answer is never read from the file. The file is one a
     /// program he runs may write, so an answer found in it is no press
     /// of his: none is written there and none is taken from there, and
     /// an ask read with one stands unanswered (HBZALA's read of

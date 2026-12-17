@@ -1,0 +1,7 @@
+{
+	"name": "SETTLED_MS",
+	"where": "lib/internal/fence/fence-disk.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long ago a folder must have last changed before a walk keeps what it read of it by the folder's change time: far past the tick a kernel stamps a change with, so a change made after a kept read always shows a later time and the folder is read again."
+}

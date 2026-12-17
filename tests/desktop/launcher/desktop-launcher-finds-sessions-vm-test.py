@@ -501,7 +501,7 @@ def test_agents_resumes_a_closed_orchestrator_where_it_left_off_from_one_row(
     # index names the session to resume, which ran in ~/lighthouse, as
     # pi's file for it says, never the index's sessions, which can hold
     # one long dead.
-    a_quest_offers_to_orchestrate(desktop)
+    a_quest_steps_in_to_start_here(desktop)
     lighthouse_listed(desktop)
     lighthouse = listed_quest(
         "QEST-20261022-TESTQA",
@@ -524,13 +524,11 @@ def test_agents_resumes_a_closed_orchestrator_where_it_left_off_from_one_row(
     desktop.launcher_until(
         lambda shown: shown["held"] == ["agents"] and "Start New Work" in shown["rows"]
     )
-    # Starting one on a quest lists the quests themselves; one orchestrating already
-    # reopens on its own row, so its step in holds Start Here alone.
+    # Starting one on a quest lists the quests themselves, each stepping in to Start Here.
     onto_a_quest(desktop)
     desktop.shoot("launcher-agents-start")
     desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:1] == ["Start Here"])
-    assert "Orchestrate" not in desktop.showing()["rows"], desktop.showing()
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "ID"])
     desktop.close_launcher()
     # The closed orchestrator stands dimmed among the orchestrations at rest, a network
     # nothing moves in, its Return reopening it, as its row says.
@@ -610,10 +608,10 @@ def orchestrations_at_rest(desktop: Desktop) -> None:
     )
 
 
-def a_quest_offers_to_orchestrate(desktop: Desktop) -> None:
-    """Start New Work lists a quest nothing orchestrates, whose step in offers Orchestrate.
+def a_quest_steps_in_to_start_here(desktop: Desktop) -> None:
+    """Start New Work lists a quest with no session, whose step in holds Start Here.
 
-    It holds Start Here, then Orchestrate, never a question asked first.
+    Its facts come next: no second act stands between, and no question is asked first.
     """
     desktop.as_account(
         f"rm -f {HARNESS}/quest-workflow/orchestrators.json {PI_PRESENCE}/testqa.json"
@@ -622,7 +620,7 @@ def a_quest_offers_to_orchestrate(desktop: Desktop) -> None:
     desktop.in_agents()
     onto_a_quest(desktop)
     desktop.follow()
-    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "Orchestrate"])
+    desktop.launcher_until(lambda shown: shown["rows"][:2] == ["Start Here", "ID"])
     desktop.shoot("launcher-agents-start-quest")
     desktop.close_launcher()
 

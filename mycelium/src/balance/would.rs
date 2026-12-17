@@ -12,7 +12,11 @@
 //! verdict looks back ten minutes, and a machine stopped on ten quiet
 //! minutes is started again by the next burst. It is said to stop
 //! only where it holds no session and has no work in hand either, as
-//! a run lent to it ([`IN_HAND`]), and the count is of lines read:
+//! a run lent to it ([`IN_HAND`]), and to empty only where it has
+//! said no heavy run in hand through the whole count ([`at_work`]):
+//! a session with a run out is carried nowhere, and a machine
+//! emptied about a run is refused its stop and filled again. The
+//! count is of lines read:
 //! minutes no line was read in begin it again ([`MISSED_SECONDS`]).
 //! A line the watch holds nothing of only for being short of
 //! readings of the machines weighed, as when one of them read stale
@@ -28,7 +32,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::pack::Verdicts;
-use super::{HELD_FROM, Pack, Verdict};
+use super::{Emptiest, HELD_FROM, Pack, Verdict};
 
 /// How long a watch holds one fewer of the same machine, unbroken,
 /// before it says what it would do with it: twenty minutes. Replayed
@@ -195,12 +199,11 @@ impl Held {
             watched.verdict.is_none() && watched.readings < HELD_FROM && watched.taken.is_none();
         let machine = self.machine.clone()?;
         let named = pack.emptiest.as_ref()?;
-        let at_work = named.sessions == 0 && named.cores_taken >= IN_HAND;
         let says_the_same = self.verdict == Verdict::OneFewer
             && pack.verdict == Some(Verdict::OneFewer)
             && named.machine == machine
             && self.holds == Some(named.sessions > 0)
-            && !at_work
+            && !at_work(named)
             && !pack.short
             && !pack.kept.contains(&machine);
         let follows =
@@ -214,6 +217,22 @@ impl Held {
         self.passed = self.passed.saturating_add(1);
         Some(self)
     }
+}
+
+/// Whether the machine a pack `named` has work in hand, so is
+/// neither to stop nor to empty. One that holds no session has it
+/// where its room says a heavy run in hand or [`IN_HAND`] of its
+/// cores are taken, which a run that says no count still takes.
+/// One that holds sessions has it unless its room says none in
+/// hand: its cores taken hold its sessions' own work, which moves
+/// with them, so they say nothing of a run, and a line that says no
+/// count of its runs, as one kept by a build from before it, is no
+/// word that it has none.
+fn at_work(named: &Emptiest) -> bool {
+    if named.sessions > 0 {
+        return named.in_hand != Some(0);
+    }
+    named.in_hand.is_some_and(|runs| runs > 0) || named.cores_taken >= IN_HAND
 }
 
 /// Those `pack` says could go together with `machine`, the emptiest
@@ -251,7 +270,7 @@ impl Unbroken {
     /// held some: a machine just emptied is quiet for the whole of
     /// the count before it would stop, and a line that reads its
     /// sessions wrongly for a minute stops nothing. A machine with
-    /// no session and work in hand is neither to stop nor to empty,
+    /// work in hand ([`at_work`]) is neither to stop nor to empty,
     /// and a pack whose emptiest isn't the machine held says nothing
     /// of that machine, so each breaks the count too. Beside a stop
     /// or an emptying it names those that may go at once with the
@@ -275,8 +294,7 @@ impl Unbroken {
         let emptiest = pack.and_then(|pack| pack.emptiest.as_ref());
         let named = emptiest.filter(|one| Some(&one.machine) == machine.as_ref());
         let holds = named.map(|one| one.sessions > 0);
-        let at_work = named.is_some_and(|one| one.sessions == 0 && one.cores_taken >= IN_HAND);
-        if verdict == Verdict::OneFewer && (holds.is_none() || at_work) {
+        if verdict == Verdict::OneFewer && (holds.is_none() || named.is_some_and(at_work)) {
             self.held = None;
             return None;
         }

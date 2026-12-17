@@ -51,6 +51,7 @@ fn as_a_node_before_typed(folder: &Path) -> Answer {
         needs: Vec<serde_json::Value>,
         cwd: Option<std::path::PathBuf>,
         model: Option<String>,
+        surface: Option<String>,
     }
     #[derive(serde::Deserialize)]
     enum Old {
@@ -69,8 +70,9 @@ fn as_a_node_before_typed(folder: &Path) -> Answer {
                     needs,
                     cwd,
                     model,
+                    surface,
                 } = read;
-                drop((words, folder, from, on, needs, cwd, model));
+                drop((words, folder, from, on, needs, cwd, model, surface));
                 started
             }
             Err(error) => serde_json::json!({"Err": format!("not a request: {error}")}),

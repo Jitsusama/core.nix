@@ -6,6 +6,7 @@
 import type { Kind, Walk } from "./needs.ts";
 import type { Beside } from "./outcome.ts";
 import type { PushClass } from "./push-class.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** One piece of heavy work, waiting for its turn or running. */
 export interface Job {
@@ -313,9 +314,7 @@ export function isVm(job: Pick<Job, "kind">): boolean {
  */
 export function isQuick(job: Job): boolean {
 	if (job.quick !== true || job.cappable !== true) return false;
-	return (
-		job.kind === "build" || (job.kind === "world-walk" && job.walk === "push")
-	);
+	return job.kind === "build" || (job.kind === WALK && job.walk === "push");
 }
 
 /**

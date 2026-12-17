@@ -77,6 +77,7 @@ import {
 } from "../wait.ts";
 import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
+import { steerVouches } from "./steer-vouched.ts";
 
 /**
  * How long after a session starts it first takes its steer inboxes.
@@ -562,6 +563,7 @@ export function createSteerer(m: MeshState) {
 			root,
 			addresses: () => m.peer?.addresses ?? [],
 			leaves: leavesForStart,
+			vouches: steerVouches(m),
 			deliver: (one, inbox) => {
 				// Never the person's carry: `by` names whom the steer claims
 				// carries it, an orchestrator or this machine's node, not proof

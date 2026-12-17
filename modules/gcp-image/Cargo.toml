@@ -1,0 +1,19 @@
+# gcp-image puts gcp-provider's node image in a cloud project without a
+# byte of it leaving the house: a lender sends the tarball it built
+# through a URL the house signed for that one object, and the house makes
+# the image from that object alone (src/lib.rs says how).
+[package]
+name = "gcp-image"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# What gcloud answers with --format=json: an object's generation and hash,
+# an image's id, a disk's source image.
+serde_json = "1"
+# The copy's sha256, checked against the one its build wrote.
+sha2 = "0.10"
+# Its help, usage and failures take the shape every command of ours does.
+terminal-kit = { path = "../terminal-kit" }

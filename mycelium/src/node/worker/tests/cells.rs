@@ -26,6 +26,10 @@ fn links_fared() -> u32 {
 // pace: so it takes the machines as the node holds them and reads
 // no link's files. The count is held to rise where the kind is
 // served, so a count that counted nothing would not pass here.
+// The count is a thread's own, and this case's runtime has the one
+// thread, on which the node answers: with a `multi_thread` flavour
+// on the case, or the answer moved off the node's task to another
+// thread, the count would stand still though the files were read.
 #[tokio::test]
 async fn a_read_of_this_machines_cells_reads_how_no_link_fared() {
     let dir = tempfile::tempdir().expect("a temporary folder");

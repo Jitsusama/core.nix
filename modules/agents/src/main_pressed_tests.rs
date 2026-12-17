@@ -11,6 +11,11 @@ use agents::said::Said;
 
 use super::*;
 
+/// Cases of words that say they are a page's, and of a page's answer
+/// kept, in a file of their own since this one is near its length.
+#[path = "main_page_tests.rs"]
+mod page;
+
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
 /// each says back the surface the node laid.
@@ -166,7 +171,11 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
-    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
+    // The realm's node is named as the daemon's own word of what the
+    // launcher shows dials it (in_view.rs), at a socket nothing listens
+    // on, so a case's node is asked only what the case asks.
+    let realm = folder.join("realm").join("node.sock");
+    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&realm)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
     let presses = match shell {
@@ -187,6 +196,7 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         told,
         (starts, Said::default()),
         presses,
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -685,6 +695,7 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
         address: "SKIFF".to_owned(),
         ask,
         record: Value::Null,
+        surface: None,
     };
     let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
     assert_eq!(

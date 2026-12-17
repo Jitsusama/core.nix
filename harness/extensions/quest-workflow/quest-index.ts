@@ -4,10 +4,10 @@
  * The launcher's Agents place lists quests with their documents and
  * sessions, and starts a session for one. It reads them from
  * `quests.json` in quest-workflow's state folder rather than parsing
- * every README in QML. Like `orchestrators.json`, the file is looked at
- * again after every quest action and at each session start, and
- * written only when it changed. What a session is doing now stays in
- * presence, and what waits on the person in the waiting files.
+ * every README in QML. The file is looked at again after every quest
+ * action and at each session start, and written only when it changed.
+ * What a session is doing now stays in presence, and what waits on the
+ * person in the waiting files.
  *
  * `start` is where a new session for the quest opens, chosen as
  * `quest spawn` chooses it (newest tree, then a recent session's
@@ -23,11 +23,12 @@
  * The concluded and retired quests, which the launcher finds as it is
  * typed in, are kept apart in `ended.json`, with less of each: no
  * documents or session to reopen, which an ended quest has no more of.
- * Each still names the sessions it last attached and the orchestrator
- * above it, as an open quest's record does, since a session it held can
- * outlive it and the node proves who may end that hold by them (KP0L6A,
- * 17 November). Only a session whose last quest it was is named, by
- * the README that holds it attached, else the session registry, else
+ * Each still names the sessions it last attached, as an open quest's
+ * record does, since a session it held can outlive it (KP0L6A, 17
+ * November). Neither list names a session above a quest: until 16
+ * December an entry said the address of the nearest marked hypha above
+ * it as its `orchestrator`. Only a session whose last quest it was is
+ * named, by the README that holds it attached, else the session registry, else
  * where it last says it started: one that moved on answers to where it
  * went, open or ended. They are many
  * more than the open ones and change mostly as a quest ends or reopens,
@@ -53,7 +54,6 @@ import {
 	type TakenUp,
 } from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
-import { orchestrationOf } from "../../lib/internal/quest/fields/orchestration.ts";
 import {
 	ancestorTreesOf,
 	resolveSpawnCwd,
@@ -71,18 +71,14 @@ import {
 	indexSessionFiles,
 	type LivenessSnapshot,
 } from "../../lib/internal/quest/sessions/session-liveness.ts";
+import { isLiveStatus } from "../../lib/internal/quest/status.ts";
 import { rosterHolds } from "../../lib/internal/session/host-holds.ts";
 import { questAddress } from "../../lib/mesh/address.ts";
 import { createPresences } from "../../lib/mesh/presence.ts";
 import type { QuestSession } from "../../lib/quest/index.ts";
 import type { TerminalProbe } from "../../lib/terminal/index.ts";
 import { writeWhenChanged } from "./desktop/file.ts";
-import {
-	byRank,
-	isOpen,
-	orchestratorsIn,
-	writeOrchestrators,
-} from "./desktop/orchestrators.ts";
+import { emptyOrchestrators } from "./desktop/orchestrators.ts";
 import { loadRecords } from "./sessions/records.ts";
 
 /** One document of a quest, as the desktop lists it. */
@@ -119,8 +115,6 @@ export interface QuestIndexEntry {
 	readonly priority: string;
 	readonly rank: number;
 	readonly parent?: string;
-	/** The address of the orchestrator it answers to, when one is above it. */
-	readonly orchestrator?: string;
 	readonly documents: readonly QuestIndexDocument[];
 	/**
 	 * Its sessions still running, by id: attached and not found dead, so a
@@ -164,8 +158,6 @@ export interface EndedQuestEntry {
 	readonly "quest.kind": string;
 	readonly status: string;
 	readonly parent?: string;
-	/** The address of the orchestrator it answered to, when one was above it. */
-	readonly orchestrator?: string;
 	/** The sessions it last attached, by id, running or not. */
 	readonly sessions: readonly string[];
 	/** The folder a new session for it opens in. */
@@ -188,12 +180,14 @@ let again = false;
 
 /**
  * Bring both of the desktop's lists up to date with the quests as they
- * stand, from one walk of the store: this index and `orchestrators.json`.
- * Calls made while one is under way fold into one more pass after it. A
- * list that can't be built or written leaves the last one standing: no
- * quest action waits on it or fails for it. Each pass asks the node
- * once which quests it took up from worker machines, so the open list
- * says which of them were left behind.
+ * stand, from one walk of the store: this index and the ended quests.
+ * The list of orchestrators an earlier install left is emptied on the
+ * way (desktop/orchestrators.ts). Calls made while one is under way
+ * fold into one more pass after it. A list that can't be built or
+ * written leaves the last one standing: no quest action waits on it or
+ * fails for it. Each pass asks the node once which quests it took up
+ * from worker machines, so the open list says which of them were left
+ * behind.
  */
 export function keepDesktopListsCurrent(
 	questsRoot: string,
@@ -214,7 +208,7 @@ export function keepDesktopListsCurrent(
 				// a host, so no list is written from a walk older than it.
 				const { index } = await discoverQuestsAfresh(questsRoot);
 				try {
-					writeOrchestrators(orchestratorsIn(index));
+					emptyOrchestrators();
 				} catch {
 					// The quest index is still worth writing; the next pass retries.
 				}
@@ -280,8 +274,7 @@ export function questsIn(
 			const entry = index.quests.get(id);
 			if (!entry) continue;
 			const fm = entry.doc.frontMatter;
-			if (isOpen(fm.status)) {
-				const by = orchestrationOf(id, read).by;
+			if (isLiveStatus(fm.status)) {
 				const summary = extractSectionParagraph(entry.doc.body, "summary");
 				const sessions = fm.sessions.map((s) => deriveLiveness(s, snapshot));
 				const start = resolveSpawnCwd({
@@ -328,7 +321,6 @@ export function questsIn(
 					priority: fm.priority,
 					rank: fm.rank,
 					...(fm.parent ? { parent: fm.parent } : {}),
-					...(by ? { orchestrator: questAddress(by) } : {}),
 					documents: entry.documents.map(({ doc }) => ({
 						id: doc.frontMatter.id,
 						kind: doc.frontMatter.kind,
@@ -365,7 +357,7 @@ export function endedQuestsIn(
 	const read = (id: string) => index.quests.get(id)?.doc.frontMatter;
 	const lastOn = holders(index, registered);
 	return [...index.quests.entries()]
-		.filter(([, entry]) => !isOpen(entry.doc.frontMatter.status))
+		.filter(([, entry]) => !isLiveStatus(entry.doc.frontMatter.status))
 		.sort(([a], [b]) => a.localeCompare(b))
 		.map(([id, entry]) => {
 			const fm = entry.doc.frontMatter;
@@ -382,7 +374,6 @@ export function endedQuestsIn(
 				})),
 				ancestors: ancestorTreesOf(fm.parent ?? undefined, read),
 			}).cwd;
-			const by = orchestrationOf(id, read).by;
 			return {
 				id,
 				address: questAddress(id),
@@ -393,7 +384,6 @@ export function endedQuestsIn(
 				"quest.kind": fm.kind,
 				status: fm.status,
 				...(fm.parent ? { parent: fm.parent } : {}),
-				...(by ? { orchestrator: questAddress(by) } : {}),
 				sessions: fm.sessions
 					.map((session) => session.id)
 					.filter((session) => lastOn(session) === id),
@@ -521,8 +511,15 @@ function lastQuests(
 
 function openSessions(index: QuestIndex): QuestSession[] {
 	return [...index.quests.values()]
-		.filter((entry) => isOpen(entry.doc.frontMatter.status))
+		.filter((entry) => isLiveStatus(entry.doc.frontMatter.status))
 		.flatMap((entry) => entry.doc.frontMatter.sessions);
+}
+
+/** Siblings in their order: by rank, then by id. */
+function byRank(index: QuestIndex): (a: string, b: string) => number {
+	const rank = (id: string) =>
+		index.quests.get(id)?.doc.frontMatter.rank ?? Number.MAX_SAFE_INTEGER;
+	return (a, b) => rank(a) - rank(b) || a.localeCompare(b);
 }
 
 /** Sessions' activity and whether their processes are gone. */

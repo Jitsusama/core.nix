@@ -96,6 +96,7 @@ type ProposeRequest = {
 function recordingProvider(
 	can: Partial<AuthoringCapabilities> = {},
 	diff?: string,
+	headCommit?: string,
 ) {
 	const asked: ProposeRequest[] = [];
 	const provider = stubProvider({
@@ -132,6 +133,7 @@ function recordingProvider(
 						author: { id: "dana.okafor" },
 						base: request.base,
 						head: request.head,
+						...(headCommit === undefined ? {} : { headCommit }),
 						url: "https://example.invalid/1",
 					};
 				},
@@ -269,6 +271,89 @@ describe("proposing through the tool", () => {
 		expect(JSON.stringify(await offer(proposal))).toContain(
 			"\\n   size: 1 program, 0 test, 1 comment and 0 document lines added, 1 removed, in 1 file of 1 zone (lib); 1.0 lines of test, comment and document to each of program",
 		);
+	});
+
+	describe("a draft whose other lines outweigh its program", () => {
+		/** A diff of 20 lines of program and 100 of test. */
+		const HEAVY = [
+			"diff --git a/lib/a.ts b/lib/a.ts",
+			"--- a/lib/a.ts",
+			"+++ b/lib/a.ts",
+			"@@ -0,0 +1,20 @@",
+			...Array.from({ length: 20 }, (_, at) => `+const a${at} = ${at};`),
+			"diff --git a/tests/a.test.ts b/tests/a.test.ts",
+			"--- a/tests/a.test.ts",
+			"+++ b/tests/a.test.ts",
+			"@@ -0,0 +1,100 @@",
+			...Array.from({ length: 100 }, (_, at) => `+it(${at});`),
+			"",
+		].join("\n");
+		const ASKED = "Marking it ready is refused at this size";
+
+		/**
+		 * A host that keeps remarks, none said yet, whose change says its
+		 * head when `head` names one.
+		 */
+		function keepingRemarks(diff: string, head?: string) {
+			const { provider } = recordingProvider({}, diff, head);
+			return {
+				...provider,
+				conversation: { ...signedInAs("robin"), messages: async () => [] },
+			};
+		}
+
+		// Five refusals in three sessions in a day on one machine: ready
+		// asked for the remark, which nothing had said was wanted.
+		it("is told the remark ready will ask for, by its head", async () => {
+			registerReviewProvider(keepingRemarks(HEAVY, `abc1234${"0".repeat(33)}`));
+
+			expect(JSON.stringify(await offer(proposal))).toContain(
+				'\\n   Marking it ready is refused at this size until a remark on the change (review_say comment) opens \\"Size at abc1234: \\" and says in one line why its tests, comments and documents need to outweigh its program; or cut them down first. The commit named is its head now, and a later head wants the remark at its own.',
+			);
+		});
+
+		it("is told nothing of it where its lines don't outweigh its program", async () => {
+			const light = [
+				"diff --git a/lib/a.ts b/lib/a.ts",
+				"--- a/lib/a.ts",
+				"+++ b/lib/a.ts",
+				"@@ -1 +1 @@",
+				"-const a = 0;",
+				"+const a = 1;",
+			].join("\n");
+			registerReviewProvider(keepingRemarks(light, `abc1234${"0".repeat(33)}`));
+
+			expect(JSON.stringify(await offer(proposal))).not.toContain(ASKED);
+		});
+
+		it("is told nothing of it where it goes up for review, which marks nothing ready after", async () => {
+			registerReviewProvider(keepingRemarks(HEAVY, `abc1234${"0".repeat(33)}`));
+			const stub = activate();
+			witnessCouncilsWith(async () => true);
+
+			const answer = await toolNamed(stub, "review_offer").execute(
+				"1",
+				{ ...proposal, draft: false },
+				undefined,
+				undefined,
+				HEADLESS,
+			);
+
+			expect(JSON.stringify(answer)).toContain("size: 20 program, 100 test");
+			expect(JSON.stringify(answer)).not.toContain(ASKED);
+		});
+
+		// The change is up by then, so a head its host can't say must not
+		// read as the proposal failing.
+		it("still says the change went up, with its size, where its host can't say its head", async () => {
+			registerReviewProvider(keepingRemarks(HEAVY));
+
+			const answer = JSON.stringify(await offer(proposal));
+
+			expect(answer).toContain("quay/world#1");
+			expect(answer).toContain("size: 20 program, 100 test");
+			expect(answer).not.toContain(ASKED);
+		});
 	});
 
 	it("says its size went unread where the backend gives no diff", async () => {
@@ -412,6 +497,50 @@ describe("proposing before our own council has read it", () => {
 
 		expect(asked).toHaveLength(0);
 		expect(JSON.stringify(held)).toContain("No council of ours has read");
+	});
+
+	// Five sessions in a day on one machine put a draft up, which asks no
+	// council, and first heard of the wait as a refusal at ready.
+	it("tells a draft that marking it ready waits on a council, and how to start one", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged(proposal, false);
+
+		expect(asked.map((request) => request.draft)).toEqual([true]);
+		expect(JSON.stringify(answer)).toContain(
+			"Marking it ready waits on a council of ours over main..topic: run review_ask start on it at its head before you mark it ready; it counts once started.",
+		);
+	});
+
+	it("says nothing of a council to a draft in a repository the person lists as their own", async () => {
+		mkdirSync(dirname(packageConfigPath()), { recursive: true });
+		writeFileSync(
+			packageConfigPath(),
+			JSON.stringify({ sections: { review: { own: ["quay/world"] } } }),
+		);
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		let answer: unknown;
+		try {
+			answer = await offerJudged(proposal, false);
+		} finally {
+			rmSync(packageConfigPath(), { force: true });
+		}
+
+		expect(asked.map((request) => request.draft)).toEqual([true]);
+		expect(JSON.stringify(answer)).not.toContain("council");
+	});
+
+	it("says nothing of a council to a change that went up for review, a council having read it", async () => {
+		const { provider, asked } = recordingProvider();
+		registerReviewProvider(provider);
+
+		const answer = await offerJudged({ ...proposal, draft: false }, true);
+
+		expect(asked.map((request) => request.draft)).toEqual([false]);
+		expect(JSON.stringify(answer)).not.toContain("council");
 	});
 
 	it("opens it unread in a repository the person lists as their own", async () => {

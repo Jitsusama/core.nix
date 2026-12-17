@@ -3321,11 +3321,8 @@ Provider {
     // still and saying for how long (ForYouHolds.besideOf's seconds), as its first's does;
     // the list is said anew as that count turns, so a held For You makes its row again.
     readonly property var besideKept: ({ said: null, held: [] })
-    readonly property var besideAsks: besideAlike(besideKept,
-        Sessions.running.concat(Sessions.parked))
-    function besideAlike(kept, sessions) {
-        const all = sessions.reduce((rows, session) => rows.concat(
-            ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
+    readonly property var besideAsks: besideAlike(besideKept, ForYouHolds.besideEach)
+    function besideAlike(kept, all) {
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
             each.one.since, each.one.said, each.one.whole, each.one.seconds,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");

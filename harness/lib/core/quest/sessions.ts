@@ -23,7 +23,7 @@ export function attachSessionToLoaded(
 	state: QuestState,
 	session: QuestSession,
 ): { ok: true; added: boolean } | { ok: false; guidance: string } {
-	if (!state.questDir) return { ok: false, guidance: "Load a quest first." };
+	if (!state.questDir) return { ok: false, guidance: "Extend a hypha first." };
 	return attachSessionInQuestDir(state.questDir, session);
 }
 
@@ -171,7 +171,7 @@ export function detachSessionFromLoaded(
 	state: QuestState,
 	sessionId: string,
 ): { ok: true; detached: boolean } | { ok: false; guidance: string } {
-	if (!state.questDir) return { ok: false, guidance: "Load a quest first." };
+	if (!state.questDir) return { ok: false, guidance: "Extend a hypha first." };
 	return detachSessionInQuestDir(state.questDir, sessionId);
 }
 

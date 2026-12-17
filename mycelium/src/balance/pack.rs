@@ -36,10 +36,10 @@
 //! them, by their space and memory alone
 //! ([`emptiest_first::carried`]). The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
-//! name, among those that may be drained ([`kept`]), and only it is
-//! tried. Otherwise, or with every one kept, they stay as they are.
-//! Beside one fewer a reading names each that could go alone, the
-//! emptiest first, and how many of those together
+//! name, of those that may be drained ([`emptiest_first::kept`]), and
+//! only it is tried. Otherwise, or with every one kept, they stay as
+//! they are. Beside one fewer a reading names each that could go
+//! alone, the emptiest first, and how many of those together
 //! ([`emptiest_first`]).
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
@@ -73,7 +73,9 @@ mod emptiest_first;
 mod held;
 mod reached;
 pub(super) mod unplaced;
+mod waited;
 
+pub use emptiest_first::Emptiest;
 pub use held::VerdictHeld;
 
 /// Whether the machines that cost money and take work pack. Each part
@@ -145,6 +147,10 @@ pub struct Pack {
     /// beside those taken for every verdict ([`unplaced`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unplaced: Option<unplaced::Unplaced>,
+    /// The runs nodes say they turned away for want of cores or
+    /// memory, summed ([`waited`]): no verdict reads it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub waited: Option<crate::facts::Waited>,
     /// How many machines' worth is short, said beside one more.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub more: Option<usize>,
@@ -345,19 +351,6 @@ pub enum Lacks {
     Room,
 }
 
-/// The machine that would be drained first.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Emptiest {
-    /// The machine.
-    pub machine: String,
-    /// The sessions it holds, which would move.
-    pub sessions: usize,
-    /// The cores work may use on it.
-    pub cores: u32,
-    /// How many of those are taken, in whole cores.
-    pub cores_taken: f64,
-}
-
 /// What one minute says of the machines weighed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -379,6 +372,8 @@ struct Weighed<'a> {
     memory: u64,
     used: u64,
     sessions: usize,
+    /// The heavy runs it says it has in hand, running and waiting.
+    in_hand: Option<u32>,
     space: bool,
     /// Whether sessions go there, as they don't where runs alone do.
     takes_sessions: bool,
@@ -415,11 +410,17 @@ pub(super) fn read(
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names(&mut counted.iter()),
-        kept: names(&mut counted.iter().chain(&apart).filter(|one| kept(one))),
+        kept: names(
+            &mut counted
+                .iter()
+                .chain(&apart)
+                .filter(|one| emptiest_first::kept(one)),
+        ),
         refusing: names(&mut apart.iter()),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
         unplaced: unplaced::read(machines, now),
+        waited: waited::read(machines, now),
         ..Pack::default()
     };
     let mut weighed = Vec::new();
@@ -495,31 +496,13 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     pack.cores_taken = Some(taken);
     pack.memory = Some(memory);
     pack.memory_used = Some(used);
-    pack.emptiest = emptiest.map(|one| Emptiest {
-        machine: one.machine.name.clone(),
-        sessions: one.sessions,
-        cores: one.cores,
-        cores_taken: one.taken,
-    });
+    pack.emptiest = emptiest.map(Emptiest::of);
     if verdict == Verdict::OneFewer {
         (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent, held);
     } else if verdict == Verdict::OneMore {
         let cores = weighed.iter().map(|one| one.cores);
         pack.more = Some(unplaced::more(unplaced.as_ref(), taken - most, cores));
     }
-}
-
-/// Whether `machine` is kept: never software's to drain or stop, by
-/// what it declares ([`crate::declared::Declared::kept`]). This is the
-/// one place that reads it: a kept machine is weighed as any other
-/// that doesn't refuse, named as kept whether it does or not, and
-/// never the one to go. Its own word alone keeps it: a machine that
-/// runs within it isn't weighed, and that one's word, which lapses
-/// with its node and which any machine could say of another, keeps no
-/// host.
-fn kept(machine: &Machine) -> bool {
-    let declared = machine.declared.as_ref();
-    declared.is_some_and(|said| said.kept == crate::declared::Kept::Yes)
 }
 
 /// The cores work on `machine` may use, as placement counts them: those
@@ -575,6 +558,7 @@ fn weigh<'a>(
     let held = machine
         .holds
         .map_or(0, |holds| usize::try_from(holds).unwrap_or(usize::MAX));
+    let in_hand = machine.room.as_ref().and_then(|room| room.in_hand);
     Ok(Weighed {
         machine,
         cores,
@@ -582,6 +566,7 @@ fn weigh<'a>(
         memory,
         used: memory.saturating_sub(free),
         sessions: known.max(held),
+        in_hand: in_hand.map(|runs| runs.running.saturating_add(runs.waiting)),
         space: roomy,
         takes_sessions: true,
     })
@@ -613,10 +598,12 @@ mod tests {
 
     mod emptiest_first;
     mod half;
+    mod in_hand;
     mod machines;
     mod out_of_reach;
     mod runs;
     mod unplaced;
+    mod waited;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
@@ -653,6 +640,7 @@ mod tests {
                 "memory": 1536 * GIB, "memory_used": 300 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "wren", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -931,6 +919,7 @@ mod tests {
                 "memory": 3 * 384 * GIB, "memory_used": 120 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
+                    "in_hand": 0,
                 },
                 "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
@@ -1162,7 +1151,9 @@ mod tests {
         let line = serde_json::to_value(read(&known, &sessions, now())).expect("a reading");
         assert_eq!(
             line["pack"]["emptiest"],
-            json!({"machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0}),
+            json!({
+                "machine": "tern", "sessions": 1, "cores": 96, "cores_taken": 0.0, "in_hand": 0,
+            }),
             "a machine holds the more of what its node counts and the mesh knows there"
         );
     }
