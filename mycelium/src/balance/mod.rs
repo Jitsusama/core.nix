@@ -100,9 +100,9 @@ pub(crate) fn why_kept(why: &str) -> String {
     kept
 }
 
-/// Processor pressure, in percent, at which a machine is over: the
-/// harness queue's own line, past which it starts no build beside a VM
-/// test.
+/// Processor pressure, in percent, at which a machine with half its
+/// cores busy is over ([`crate::room::felt`]): the harness queue's own
+/// line, past which it starts no build beside a VM test.
 pub const OVER_CPU_PRESSURE: f64 = 70.0;
 
 /// Memory pressure, in percent, at which no job starts in the harness
@@ -256,17 +256,15 @@ pub struct Load {
     /// `stall`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub load: Option<f64>,
-    /// Whether it is over: its queue says it is past a limit, its
-    /// processor pressure is at [`OVER_CPU_PRESSURE`], or it is past the
-    /// ceiling it is kept lively to.
+    /// Whether it is over: its room says it is past a limit, or it is
+    /// past the ceiling it is kept lively to.
     pub over: bool,
-    /// The limits it is past: those its queue says, and its processor
-    /// where its pressure is at [`OVER_CPU_PRESSURE`]. It is
-    /// [`over`](Self::over) when this isn't empty or it is past its
+    /// The limits it is past, as its room says them, its own node having
+    /// weighed its load; its processor by a pressure at
+    /// [`OVER_CPU_PRESSURE`] only where its room says nothing of them. It
+    /// is [`over`](Self::over) when this isn't empty or it is past its
     /// [`lively`](Self::lively) ceiling; a reading kept before it was said
-    /// has none. Empty says only that no limit is known past: its queue
-    /// may say it is past none, or be too old to say or say no room at
-    /// all, and these read the same here.
+    /// has none. Empty says only that no limit is known past.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub past: Vec<Limit>,
     /// Why it is past the ceiling it is kept lively to, where it is:
@@ -453,12 +451,12 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .into_iter()
         .flatten()
         .reduce(f64::max);
-    let mut past: Vec<Limit> = room.and_then(|room| room.over.clone()).unwrap_or_default();
-    if room.is_some_and(|room| room.pressure.cpu >= OVER_CPU_PRESSURE)
-        && !past.contains(&Limit::Cpu)
-    {
-        past.push(Limit::Cpu);
-    }
+    // A room is taken at its word of what it is past, and judged by its
+    // pressure only where it says nothing of it.
+    let past: Vec<Limit> = room.map_or_else(Vec::new, |room| {
+        let pressed = (room.pressure.cpu >= OVER_CPU_PRESSURE).then_some(Limit::Cpu);
+        (room.over.clone()).unwrap_or_else(|| Vec::from_iter(pressed))
+    });
     let lively = machine
         .declared
         .as_ref()
@@ -540,7 +538,7 @@ fn stranded(one: &Load, machines: &[Machine]) -> Option<&'static str> {
         .find(|machine| machine.name == one.machine)
         .and_then(|machine| machine.room.as_ref())
         .map(|room| room.pressure.cpu)?;
-    if cpu >= OVER_CPU_PRESSURE && memory < STRANDED_MEMORY {
+    if one.past.contains(&Limit::Cpu) && memory < STRANDED_MEMORY {
         Some("processor")
     } else if memory >= FULL_MEMORY && one.processor.unwrap_or(cpu / 100.0) < ROOM_STALL {
         Some("memory")
