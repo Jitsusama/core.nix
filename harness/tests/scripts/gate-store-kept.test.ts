@@ -255,7 +255,10 @@ describe("what the gates' store keeps of the commits it names", () => {
 		expect(answered.said).toContain(
 			"merge-gate: the gates' store names 1 commit(s), each named by a gate in the last 14 days, so none goes",
 		);
-		expect(existsSync(join(on.home, "dropped"))).toBe(false);
+		expect(
+			existsSync(join(on.home, "dropped")),
+			"a list of what went, with nothing gone",
+		).toBe(false);
 	});
 
 	// A run's naming writes the commit's file anew, which alone would keep
@@ -420,7 +423,7 @@ describe("what the gates' store is collected of", () => {
 		expect(answered.said).toContain(
 			"merge-gate: the gates' store is collected",
 		);
-		expect(await holds(on, fresh)).toBe(true);
+		expect(await holds(on, fresh), "the run's own, an hour old").toBe(true);
 	});
 
 	it("counts a store never collected from when it was made, so a new one waits its day", async () => {
