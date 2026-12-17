@@ -361,8 +361,10 @@ function saidHome(
  * it gives one. Parts it names are laid once every one has landed,
  * and the record then says how many, as `scratchParts`. Laid or
  * not, the arrival's record is written anew with what the laying
- * said, under `scratchLate` where it was laid
- * to its end and `scratchTried` where not, and, on a `room`, the
+ * said, under `scratchLate` where it was laid to its end and
+ * `scratchTried` where not, each the second the laying ended by
+ * `at.ended`, since gigabytes are laid over many seconds and the
+ * session is told that time; and, on a `room`, the
  * same is said home; what of that couldn't be done is answered and
  * fails nothing, and nothing is said home that the record here
  * doesn't bear out.
@@ -370,7 +372,11 @@ function saidHome(
 export function layLanded(
 	awaited: Awaited,
 	session: string,
-	at: { readonly now: number; readonly room: boolean },
+	at: {
+		readonly now: number;
+		readonly room: boolean;
+		readonly ended?: () => number;
+	},
 ): LaidLate | undefined {
 	if (!landed(awaited)) return undefined;
 	const { parts } = awaited;
@@ -384,7 +390,7 @@ export function layLanded(
 			: partsLaidLate(parts, { ...landingOf(awaited), now: at.now }),
 		awaited.handover,
 	);
-	const when = new Date(at.now).toISOString();
+	const when = new Date(at.ended?.() ?? at.now).toISOString();
 	// As it was read, but for the scratch: what else it says, and what
 	// a later harness wrote there, is the arrival's still.
 	const anew = {
@@ -429,6 +435,8 @@ export function laysLate(at: {
 	readonly session: string;
 	readonly now: number;
 	readonly room: boolean;
+	/** The clock a laying's end is read from; `now` where none is given. */
+	readonly ended?: () => number;
 }): Lays | undefined {
 	const { workspaces, session, now, room } = at;
 	const newest = newestArrival(session, workspaces, now);
@@ -440,7 +448,7 @@ export function laysLate(at: {
 		return { did: "home", unsaid: saidHome(scratch, session, anew) };
 	}
 	const awaited = awaitedBy(newest, workspaces, session, true);
-	const late = awaited && layLanded(awaited, session, { now, room });
+	const late = awaited && layLanded(awaited, session, at);
 	return late && { did: "read", late };
 }
 
@@ -476,7 +484,7 @@ export function laysAsked(
 		process.stdout.write(`${JSON.stringify({ kind: "failed", why: HOW })}\n`);
 		process.exit(ASKED_WRONGLY);
 	}
-	const did = laysLate({ ...at, session, now: Date.now() });
+	const did = laysLate({ ...at, session, now: Date.now(), ended: Date.now });
 	const took = takesLaid({ ...at, session, now: Date.now() });
 	const lines = [
 		did === undefined
