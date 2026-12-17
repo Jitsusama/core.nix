@@ -40,13 +40,14 @@ impl Stood {
     }
 
     /// The journal's line as that seen is let go, its session heard
-    /// and showing the look no more.
+    /// and showing the look no more. What its session wrote stays on
+    /// the one line (`quoted`).
     pub(super) fn seen_let_go(&self) -> String {
         format!(
             "agents: {}'s look at {} that the person marked seen is shown no more by its \
              session, so the seen is let go",
             self.address,
-            self.record["since"].as_str().unwrap_or("")
+            super::quoted(self.record["since"].as_str().unwrap_or(""))
         )
     }
 
