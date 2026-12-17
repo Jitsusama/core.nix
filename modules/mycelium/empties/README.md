@@ -226,6 +226,14 @@ between. A release is decided from that file, runs later.
   again. A `wanting` that is no list, or holds what is no object, is
   passed over there as one that can't be read, and so is a `wants` that
   is no object.
+- **It moves no session that holds a to-do only the person can say is
+  done.** One whose presence lists such a to-do (an entry of
+  `presence.toDos` with `done: "person"`) is passed over, named or not,
+  whatever machine it would go to, and no word asks past it: it stays
+  where the to-do was raised, with the others of its quest, so that
+  machine goes on telling the person of it. One known done by a check or
+  a signal keeps no session. A session whose `toDos` is no list, or holds
+  what is no object, is passed over as one whose to-dos can't be read.
 - **It judges each session three times.** From the list the run first
   reads, from a list read just before the session's own asking, since a
   carry takes minutes and the person may sit down at a session while the
