@@ -252,7 +252,14 @@ Pieces, so a change to one piece touches that piece's note.
     (`ends-unfinished-<address>`, a name mesh_wait refuses), and
     their say is their own answer to it, kept as it is taken
     (`wait.ts`): a row gone by any other hand is no say and is
-    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
+    laid anew, and one say stands for one end. A row they did not
+    settle is the session's own to take back once the record names
+    a cell as who asked for the work, by an `asker` line written
+    since or the cell its work split from: the call says so, the
+    hypha's Journey keeps a line of it and the end goes on as a
+    cell's ask does. No other row is in its reach, and a row it
+    can't take back still holds it.
+    On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
     kind, its own words of what it learnt and leaves undone, and
     what it asks the person, which leaves their list as it ends)

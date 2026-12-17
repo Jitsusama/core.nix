@@ -101,6 +101,8 @@ function cell(over: Partial<OwnEnding> = {}): { own: OwnEnding; seen: Seen } {
 			},
 			settle: () => {
 				seen.settled += 1;
+				// Gone by the session's own hand, which is no say of theirs.
+				seen.row = "gone";
 			},
 		},
 		journal: (line) => {
@@ -535,5 +537,133 @@ describe("a cell on the person's own ask ending itself", () => {
 		expect(said).toContain("no folder is kept here");
 		expect(seen.closed).toEqual([]);
 		expect(seen.put).toEqual([]);
+	});
+});
+
+describe("a cell whose record names a cell once its row is laid", () => {
+	/** A record that names nobody, with no cell live: read as the person's. */
+	const NOBODYS: Partial<OwnEnding> = {
+		reading: { ...ASKED_BY_CELL, asker: { by: "nobody" } },
+		web: [],
+	};
+	const UNDELIVERED = { undelivered: "The page is not live." };
+
+	/** The cell with its row laid while its record named nobody. */
+	async function laid(over: Partial<OwnEnding> = NOBODYS) {
+		const made = cell(over);
+		await ownEnd(made.own, UNDELIVERED);
+		expect(rowLaid(dir, "skiff-session")).toBeDefined();
+		return made;
+	}
+
+	it("takes its own row back, forgets it and ends by the cell's road", async () => {
+		const { own, seen } = await laid();
+
+		// An `asker` line naming a cell was added once the row stood.
+		const said = await ownEnd({ ...own, reading: ASKED_BY_CELL }, {});
+
+		expect(seen.settled).toBe(1);
+		expect(rowLaid(dir, "skiff-session")).toBeUndefined();
+		expect(said).toMatch(
+			/^The row laid for the person's say at 06:00Z is taken back: /u,
+		);
+		expect(said).toContain("the work was a cell's ask");
+		expect(said).toContain("nothing of the person's was closed");
+		expect(seen.rows, "no row is laid anew").toHaveLength(1);
+		expect(seen.put.map((one) => one.to)).toEqual(["need"]);
+		expect(seen.closed).toHaveLength(1);
+		expect(record()).toMatchObject([
+			{ kind: "end", asker: "cell", his_say: 0 },
+		]);
+		expect(seen.journal[0]).toContain("took back the row");
+	});
+
+	it("says so too where its remains then wait on its web", async () => {
+		const { own, seen } = await laid();
+
+		const said = await ownEnd(
+			{ ...own, reading: ASKED_BY_CELL, web: ["HARBOR"] },
+			{},
+		);
+
+		expect(said).toMatch(/^The row laid .* is taken back: /u);
+		expect(said).toContain("Nothing ended yet: its remains are put to HARBOR");
+		expect(seen.settled).toBe(1);
+		expect(seen.closed).toEqual([]);
+		// The next call holds no row and says nothing more of one.
+		expect(await ownEnd({ ...own, reading: ASKED_BY_CELL }, {})).toMatch(
+			/^Nothing ended: no cell has answered/u,
+		);
+	});
+
+	it("lays no row anew where the one it laid went by another hand", async () => {
+		const { own, seen } = await laid();
+		seen.row = "gone";
+
+		const said = await ownEnd({ ...own, reading: ASKED_BY_CELL }, {});
+
+		expect(said).toMatch(/^The row laid .* is gone and is not laid anew: /u);
+		expect(seen.settled, "nothing is left to take back").toBe(0);
+		expect(seen.rows).toHaveLength(1);
+		expect(rowLaid(dir, "skiff-session")).toBeUndefined();
+		expect(seen.closed).toHaveLength(1);
+	});
+
+	it("leaves a row they settled as their say", async () => {
+		const { own, seen } = await laid();
+		seen.row = "settled";
+
+		const said = await ownEnd({ ...own, reading: ASKED_BY_CELL }, {});
+
+		expect(said).not.toContain("taken back");
+		expect(seen.settled).toBe(0);
+		expect(seen.closed).toHaveLength(1);
+		expect(record()).toMatchObject([{ asker: "cell", his_say: 1 }]);
+	});
+
+	it("holds to the row of a hypha the person asked for", async () => {
+		const theirs: Partial<OwnEnding> = {
+			reading: { ...ASKED_BY_CELL, asker: { by: "person" } },
+		};
+		const { own, seen } = await laid(theirs);
+
+		const said = await ownEnd(own, {});
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(seen.settled).toBe(0);
+		expect(rowLaid(dir, "skiff-session")).toBeDefined();
+		expect(seen.put).toEqual([]);
+	});
+
+	it("holds to the row of a record that still names nobody", async () => {
+		const { own, seen } = await laid();
+		seen.row = "gone";
+
+		// A cell come live on its mission makes the work no cell's ask.
+		const said = await ownEnd({ ...own, web: ["HARBOR"] }, {});
+
+		expect(said).toMatch(/^Nothing ended: the row .* is gone/u);
+		expect(said).toContain("laid anew");
+		expect(seen.settled).toBe(0);
+		expect(seen.put).toEqual([]);
+	});
+
+	it("ends nothing where its row could not be taken back", async () => {
+		const { own, seen } = await laid();
+		const stuck: OwnEnding = {
+			...own,
+			reading: ASKED_BY_CELL,
+			// Rows that can't be read or written: the row may still stand.
+			row: { ...own.row, settle: () => {} },
+		};
+
+		const said = await ownEnd(stuck, {});
+
+		expect(said).toMatch(
+			/^Nothing ended: the row laid .* could not be taken back/u,
+		);
+		expect(rowLaid(dir, "skiff-session")).toBeDefined();
+		expect(seen.put).toEqual([]);
+		expect(seen.closed).toEqual([]);
 	});
 });

@@ -15,6 +15,7 @@ import type { OwnReading } from "../../../lib/mesh/own-reading.ts";
 import {
 	carriedOnLine,
 	dropRemains,
+	dropRowLaid,
 	endedLately,
 	endLine,
 	hisSayFirst,
@@ -204,6 +205,20 @@ describe("what a cell keeps of having put its remains", () => {
 		expect(rowLaid(dir, "the-session")).toBe("2026-12-16T05:00:00.000Z");
 		dropRemains(dir, "the-session");
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
+	});
+
+	it("forgets a row it took back, and nothing else it keeps", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		keepRemains(dir, "the-session", KEPT_AT_FIVE);
+		keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z");
+		keepRowLaid(dir, "another-session", "2026-12-16T05:00:00.000Z");
+
+		dropRowLaid(dir, "the-session");
+
+		expect(rowLaid(dir, "the-session")).toBeUndefined();
+		expect(remainsKept(dir, "the-session")).toEqual(KEPT_AT_FIVE);
+		expect(rowLaid(dir, "another-session")).toBeDefined();
 	});
 
 	it("reads a torn or foreign file as nothing kept", () => {

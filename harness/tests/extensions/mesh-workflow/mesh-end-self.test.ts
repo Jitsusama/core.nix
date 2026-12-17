@@ -4,13 +4,23 @@
  * answers, and the person's row is laid first where the work is theirs.
  */
 
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
 import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { isRemainsSaid } from "../../../lib/mesh/remains.ts";
-import { settleWaiting, waitingOf } from "../../../lib/mesh/waiting.ts";
+import {
+	addWaiting,
+	settleWaiting,
+	waitingOf,
+} from "../../../lib/mesh/waiting.ts";
 import {
 	cellIn,
 	fixture,
@@ -252,6 +262,45 @@ describe("a session ending itself over the mesh", () => {
 		});
 		expect(journey()).toContain("7M6JKG ended itself with the work unfinished");
 		expect(journey()).toContain("The east route is unchecked.");
+	});
+
+	it("takes back the row it laid once its hypha's record says the cell its work split from", async () => {
+		onQuest();
+		const { end, fire, quits } = await ending(await node([asker], []));
+		const folder = fixture.paths.waiting ?? "";
+		const rows = () => waitingOf(folder, QUEST).map((one) => one.id);
+		await end({ undelivered: "The ferry timetable page is not live." });
+		// Another cell ending on the same hypha laid a row of its own.
+		const [own] = waitingOf(folder, QUEST);
+		if (own) addWaiting(folder, { ...own, id: "ends-unfinished-other1" });
+		expect(rows()).toEqual([ROW, "ends-unfinished-other1"]);
+
+		// Its record names no asker, and now says the cell that sprouted it.
+		const readme = join(fixture.paths.quests, QUEST, "README.md");
+		writeFileSync(
+			readme,
+			readFileSync(readme, "utf8").replace(
+				"\n---\n#",
+				"\nsplit-from: HARBR1\n---\n#",
+			),
+		);
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).toMatch(
+			/^The row laid for the person's say at \d\d:\d\dZ is taken back: /u,
+		);
+		expect(rows(), "only its own row is in its reach").toEqual([
+			"ends-unfinished-other1",
+		]);
+		expect(said).toContain("closes once this turn ends");
+		await fire("agent_end");
+		await expect.poll(() => quits.length).toBe(1);
+		expect(fallow().at(-1)).toMatchObject({
+			kind: "end",
+			asker: "cell",
+			his_say: 0,
+		});
+		expect(journey()).toContain("took back the row");
 	});
 
 	it("takes back an end made earlier in the turn when it is asked again", async () => {

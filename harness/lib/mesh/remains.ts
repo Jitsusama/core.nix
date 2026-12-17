@@ -19,7 +19,12 @@
  * a say»). A record that names nobody is read as theirs only where no
  * cell is live on the mission to answer for it: a cell another cell
  * started keeps no asker in its record yet, and a row for every such
- * end would be noise where its web can judge.
+ * end would be noise where its web can judge. A row the cell laid is
+ * its own to take back once the record names a cell, by an `asker`
+ * line or the cell its work split from: the work was then never the
+ * person's, and the row would hold a session on a say they owe nobody
+ * (17 December, a cell another cell had sprouted, held by a row for
+ * work the person never asked for).
  *
  * The question's words are the cell's own beside counts of its record;
  * nothing a stranger wrote goes in.
@@ -353,6 +358,17 @@ export function keepRowLaid(dir: string, session: string, at: string): boolean {
 /** When `session` laid the row for the person's say, or nothing where it laid none. */
 export function rowLaid(dir: string, session: string): string | undefined {
 	return markOf(dir, session, "row");
+}
+
+/**
+ * Forget that `session` laid the row for the person's say, and
+ * nothing else it keeps: for a row it took back because its record
+ * came to name a cell as who asked for its work, so no later call
+ * reads a row as laid that was never the person's to settle.
+ */
+export function dropRowLaid(dir: string, session: string): void {
+	const file = remainsFile(dir, session);
+	if (file !== undefined) rmSync(`${file}.row`, { force: true });
 }
 
 /**

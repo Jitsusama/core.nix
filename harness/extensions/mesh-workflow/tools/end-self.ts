@@ -9,7 +9,9 @@
  *
  * - the person has their say first, once, from one row, where the
  *   quest's record says the work was theirs and nothing it holds is
- *   known to have reached them. The session waits on the row;
+ *   known to have reached them. The session waits on the row, and
+ *   takes it back itself only once that record names a cell as who
+ *   asked for the work, which was then never theirs;
  * - its remains go as one question to the cells live on its mission,
  *   three at most, and it waits on one answer: a cell takes them up,
  *   or says it should carry on, which the session then says here;
@@ -50,6 +52,7 @@ import { ownLeft, ownRecordCounted } from "../../../lib/mesh/own-record.ts";
 import {
 	carriedOnLine,
 	dropRemains,
+	dropRowLaid,
 	endedLately,
 	endLine,
 	hisSayFirst,
@@ -186,15 +189,54 @@ const UNDELIVERED_ASK =
 	"Call mesh_end again with `undelivered` saying in plain words they can read cold what they asked for that is not delivered and what ending now leaves undone; it is laid as that row, and this session waits on it.";
 
 /**
+ * Whether the person had their say, with what became of a `row` the
+ * session laid for it and they did not settle; or what the call
+ * answers while their say is still to come.
+ */
+type Said =
+	| { readonly waits: string }
+	| { readonly had: boolean; readonly row?: string };
+
+/**
+ * What becomes of the row laid at `laid`, which the person did not
+ * settle, now that the record names a cell as who asked for the
+ * session's work: by an `asker` line written since, or by the cell
+ * its work split from. The work was never theirs, so the session
+ * takes its own row back where it still `stands`, forgets that it laid
+ * one and goes on by the cell's road, saying so. No other row is in
+ * its reach, and a row that stands after that still holds it: it does
+ * not go while a row of its own waits on them.
+ */
+function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
+	const at = Date.parse(laid);
+	const row = `row laid for the person's say at ${clock(at)}`;
+	const why =
+		"this hypha's record names a cell as who asked for its work, so the work was a cell's ask and nothing of the person's was closed";
+	if (stands) {
+		own.row.settle();
+		if (own.row.state(at, own.now()) === "waits") {
+			return {
+				waits: `Nothing ended: the ${row} could not be taken back, and this session does not go while a row of its own stands for them. It is this session's to take back, since ${why}: call mesh_end again.`,
+			};
+		}
+		own.journal(`Its cell ${own.cell} took back the ${row}: ${why}.`);
+	}
+	dropRowLaid(own.dir, own.session);
+	return {
+		had: false,
+		row: `The ${row} is ${stands ? "taken back" : "gone and is not laid anew"}: ${why}. Its end goes by the cell's road.`,
+	};
+}
+
+/**
  * Whether the person had their say, or what the call answers while it
  * is still to come. A row once laid is theirs to settle whatever the
  * web has become since, and one that is gone with no word that they
- * settled it is laid anew: a row gone by another hand is no say.
+ * settled it is laid anew: a row gone by another hand is no say. Only
+ * a record that has come to name a cell as who asked for the work
+ * frees a row they did not settle ({@link rowNotTheirs}).
  */
-async function hisSay(
-	own: OwnEnding,
-	params: OwnEndParams,
-): Promise<{ readonly waits: string } | { readonly had: boolean }> {
+async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	const laid = rowLaid(own.dir, own.session);
 	if (laid === undefined && !hisSayFirst(own.reading, own.web.length)) {
 		return { had: false };
@@ -204,6 +246,9 @@ async function hisSay(
 	if (laid !== undefined) {
 		const state = own.row.state(Date.parse(laid), own.now());
 		if (state === "settled") return { had: true };
+		if (own.reading.asker.by === "cell") {
+			return rowNotTheirs(own, laid, state === "waits");
+		}
 		if (state === "waits") {
 			return {
 				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session. Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
@@ -379,42 +424,20 @@ function ownWordsLine(params: OwnEndParams): string {
 }
 
 /**
- * The session `own` ending itself, as `params` say: what its call
- * answers. It closes, once its turn is over, only where the answer
- * says so.
+ * The end of the session `own` once the person's say is `had` or not
+ * owed: its remains put or read, the line of its end kept and its
+ * close asked, or what the call answers while one of them waits.
  */
-export async function ownEnd(
+async function endOnceSaid(
 	own: OwnEnding,
 	params: OwnEndParams,
+	had: boolean,
 ): Promise<string> {
-	// An end made earlier in this turn is taken back with its close:
-	// this call says anew whether the session ends, and a close left
-	// standing would quit a session just answered that nothing ended.
-	if (endedLately(own.dir, own.session, own.now())) {
-		own.stay();
-		carriedOn(
-			own,
-			params.carryOn
-				? "it said it carries on before its turn was over"
-				: "it was asked to end again before its turn was over",
-		);
-	}
-	if (params.carryOn) {
-		const laid = rowLaid(own.dir, own.session) !== undefined;
-		if (laid) own.row.settle();
-		dropRemains(own.dir, own.session);
-		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
-	}
-	const by = `mesh_end from ${own.cell}, of itself`;
-	let went: Went = { kept: undefined };
-	let had = false;
-	if (own.quest !== undefined) {
-		const say = await hisSay(own, params);
-		if ("waits" in say) return say.waits;
-		had = say.had;
-		went = await remainsGone(own, params);
-		if ("waits" in went) return went.waits;
-	}
+	const went: Went =
+		own.quest === undefined
+			? { kept: undefined }
+			: await remainsGone(own, params);
+	if ("waits" in went) return went.waits;
 	const { kept, taker } = went;
 	const line = endLine({
 		session: own.session,
@@ -450,8 +473,43 @@ export async function ownEnd(
 		}
 	}
 	dropRemains(own.dir, own.session);
-	own.close(by);
+	own.close(`mesh_end from ${own.cell}, of itself`);
 	return `This session closes once this turn ends; nothing is signalled and nobody ended it but itself. ${where} ${ownWordsLine(params)}`;
+}
+
+/**
+ * The session `own` ending itself, as `params` say: what its call
+ * answers. It closes, once its turn is over, only where the answer
+ * says so. Where it took back the row it laid for the person's say,
+ * the answer opens with that.
+ */
+export async function ownEnd(
+	own: OwnEnding,
+	params: OwnEndParams,
+): Promise<string> {
+	// An end made earlier in this turn is taken back with its close:
+	// this call says anew whether the session ends, and a close left
+	// standing would quit a session just answered that nothing ended.
+	if (endedLately(own.dir, own.session, own.now())) {
+		own.stay();
+		carriedOn(
+			own,
+			params.carryOn
+				? "it said it carries on before its turn was over"
+				: "it was asked to end again before its turn was over",
+		);
+	}
+	if (params.carryOn) {
+		const laid = rowLaid(own.dir, own.session) !== undefined;
+		if (laid) own.row.settle();
+		dropRemains(own.dir, own.session);
+		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
+	}
+	const say: Said =
+		own.quest === undefined ? { had: false } : await hisSay(own, params);
+	if ("waits" in say) return say.waits;
+	const ended = await endOnceSaid(own, params, say.had);
+	return say.row === undefined ? ended : `${say.row} ${ended}`;
 }
 
 /** What sending `text` from this session came to. */
