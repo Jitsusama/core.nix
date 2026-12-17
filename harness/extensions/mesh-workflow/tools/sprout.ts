@@ -136,7 +136,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming no machine, leave it out: the lane begins where the room cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the room's node can read it, so a zone's path, the session's own tree and the room's checkout are each refused. From one naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
 			}),
 		),
 		machine: Type.Optional(
@@ -396,7 +396,7 @@ const FOLDER_REFUSED = ": a lane begins in a folder within its asker's tree";
  * left out begins the lane.
  */
 const LEAVE_FOLDER_OUT =
-	"Don't ask again with this folder. From a cloud room's session that names no machine, call mesh_sprout with folder left out: the lane begins where the room cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. The room's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the room's checkout are not. To have a tree cut for a zone before the lane starts, name a room beside this one in machine, with the zone as folder.";
+	"Don't ask again with this folder. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: the lane begins where this machine cuts its trees, and its session cuts a tree of its own, so say the repository or zone in the words. This machine's node takes a folder only within that place and only one its own account can read, which a zone's path, a session's own tree and the machine's checkout are not. To have a tree cut for a zone before the lane starts, name a cloud machine beside this one in machine, with the zone as folder.";
 
 /**
  * What is said where the node of a worker's `seat` refused the folder

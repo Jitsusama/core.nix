@@ -36,7 +36,7 @@ const refusing = (why: string): Ran => ({
 
 /** What the answer says to ask in the folder's place. */
 const INSTEAD =
-	/ Don't ask again with this folder\. From a cloud room's session that names no machine, call mesh_sprout with folder left out: .* name a room beside this one in machine, with the zone as folder\.$/u;
+	/ Don't ask again with this folder\. From a session on a cloud machine that names no machine, call mesh_sprout with folder left out: .* name a cloud machine beside this one in machine, with the zone as folder\.$/u;
 
 describe("a folder a room's node refuses", () => {
 	it.each(WRONG)("says what was wrong and what to ask: %s", async (wrong) => {
