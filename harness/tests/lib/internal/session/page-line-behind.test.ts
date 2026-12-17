@@ -145,18 +145,18 @@ describe("a line the person's page said, in a session's log", () => {
 				branch: [START, said(WORDS)],
 				env: NODE,
 				args: [],
-				ask: async () => undefined,
+				ask: async () => ({ none: "nobody" }),
 			}),
 			"a typed line there is theirs",
-		).toEqual({ by: "line" });
+		).toEqual({ behind: { by: "line" } });
 		expect(
 			await personBehind(session(), {
 				branch: [START, said(FROM_PAGE)],
 				env: NODE,
 				args: [],
-				ask: async () => undefined,
+				ask: async () => ({ none: "nobody" }),
 			}),
-		).toBeUndefined();
+		).toEqual({ none: { node: "said-none" } });
 	});
 
 	it("takes nothing from a session its node says they started", async () => {
@@ -165,9 +165,9 @@ describe("a line the person's page said, in a session's log", () => {
 				branch: [said(FROM_PAGE)],
 				env: NODE,
 				args: [],
-				ask: async () => ASKED,
+				ask: async () => ({ who: ASKED }),
 			}),
-		).toEqual({ by: "start", from: "home" });
+		).toEqual({ behind: { by: "start", from: "home" } });
 	});
 
 	it("is none either where a page answered a look, on their list or after it left", () => {
