@@ -121,17 +121,25 @@ describe("a close held on a row, tried again while the row stands", () => {
 		const { concludes, plans, row } = await hypha();
 		const write = await plans("- [ ] open item");
 		await concludes();
+		const was = row();
 		write("- [ ] open item", "- [ ] another");
 
 		await concludes();
 
+		expect(was?.asked).toContain("with 1 item of its plan unchecked");
 		expect(row()?.asked).toContain("with 2 items of its plan unchecked");
+		expect(row()?.ask?.raised, "the row was not raised anew").not.toBe(
+			was?.ask?.raised,
+		);
 	});
 
 	it("says nothing of a row that keeps its words where the call is the first", async () => {
 		const { retires } = await hypha();
 
-		expect(refusal(await retires())).not.toContain("calling again");
+		const held = refusal(await retires());
+
+		expect(held).toContain("The retire is held on a row in their launcher");
+		expect(held).not.toContain("calling again");
 	});
 });
 
@@ -184,6 +192,18 @@ describe("a close held on a row, once a line they typed that was no yes ended it
 		expect(held).toContain(
 			"Once nothing of it is open it concludes on no word of theirs.",
 		);
+	});
+
+	it("is told the same where a conclude gives no reason after, or more stands open", async () => {
+		const { concludes, plans, types, row } = await hypha();
+		const write = await plans("- [ ] open item");
+		await concludes();
+		types("not now");
+
+		expect(refusal(await concludes("")), "no reason").toContain(THEY_WROTE);
+		write("- [ ] open item", "- [ ] another");
+		expect(refusal(await concludes()), "more open").toContain(THEY_WROTE);
+		expect(row(), "a row rose over their line").toBeUndefined();
 	});
 
 	it("is not taken by a yes they type after it: that yes answers nothing that waits", async () => {

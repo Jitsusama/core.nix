@@ -155,6 +155,17 @@ describe("an act whose row says what it asks, tried again while it waits", () =>
 		expect(standing()).toEqual(was);
 		expect(holds(wants, "nobody wants it", NOON + MINUTE), "other").toBe(true);
 	});
+
+	it("is the one ask still after a start of its session: its row stands as it was raised again", () => {
+		holds(rows().wants, "its work moved");
+		const again = startsAgain();
+		const was = again.standing();
+
+		expect(holds(again.wants, "nobody wants it", NOON + 2 * HOUR)).toBe(false);
+
+		expect(was?.said).toContain("its work moved");
+		expect(again.standing(), "its row moved").toEqual(was);
+	});
 });
 
 describe("an act whose row says what it asks, once they type a line", () => {
@@ -212,11 +223,33 @@ describe("an act whose row says what it asks, once they type a line", () => {
 		expect(holds(again.wants, "nobody wants it", NOON + 2 * HOUR)).toBe(false);
 	});
 
-	it("is asked anew once it has waited half a day", () => {
-		const { wants, standing } = rows();
-		holds(wants, "its work moved");
+	it("is not asked again for another thing either, left by their line or on its row", () => {
+		const other = `${ASKS}, and 2 drafts`;
+		const byLine = rows();
+		holds(byLine.wants, "its work moved");
 		types("not now", NOON + MINUTE);
 
+		expect(holds(byLine.wants, "why", NOON + 2 * MINUTE, other)).toBe(false);
+		expect(byLine.standing(), "a row rose over their line").toBeUndefined();
+
+		forgetWanted(SESSION);
+		const onRow = rows();
+		holds(onRow.wants, "its work moved");
+		onRow.pick("Keep It Open");
+
+		expect(holds(onRow.wants, "why", NOON + 2 * MINUTE, other)).toBe(false);
+		expect(onRow.standing(), "a row rose over their answer").toBeUndefined();
+	});
+
+	it("is asked anew once it has waited half a day from when it was first held", () => {
+		const { wants, standing } = rows();
+		holds(wants, "its work moved");
+		types("not now", NOON + 11 * HOUR);
+
+		expect(
+			holds(wants, "its work moved", NOON + 12 * HOUR - 1),
+			"a millisecond short of half a day",
+		).toBe(false);
 		expect(holds(wants, "its work moved", NOON + 12 * HOUR)).toBe(true);
 
 		expect(standing()?.said).toContain("its work moved");
