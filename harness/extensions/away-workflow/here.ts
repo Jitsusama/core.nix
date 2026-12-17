@@ -287,7 +287,7 @@ export function hereWants(
 	const answering: Answering = freshAnswering();
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
-	/** When their newest line was written, of any kind. */
+	/** When their newest line to the session as it asks now was written. */
 	let wroteAt: number | undefined;
 	/**
 	 * End the question their line was written to, since the reply to
@@ -502,14 +502,17 @@ export function hereWants(
 	};
 	return {
 		wrote(at, awaited = true, toLook = false, to = undefined) {
-			wroteAt = Math.max(wroteAt ?? at, at);
 			// Written to an asking that gave way to another ask, or to
 			// none: they answer nothing asked now. The frame their words
 			// come under tells the session so (mesh-workflow's steer.ts).
+			// So they are no line to an ask an earlier reply of the run
+			// ended on either: left to the reply to them, which need not
+			// end on it, that ask is said to nobody.
 			if (to !== undefined && to.asking !== "again") {
 				if (awaited) heard(answering, at);
 				return [];
 			}
+			wroteAt = Math.max(wroteAt ?? at, at);
 			// Words written before it stood answer nothing it asks: before
 			// it first did, or for an ask taken back and asked again,
 			// before it was asked again, when nothing stood.
