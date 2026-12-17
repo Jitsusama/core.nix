@@ -14,7 +14,8 @@
 use std::io;
 use std::path::Path;
 
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt as _};
+use tokio::net::UnixStream;
 
 /// Joins the holder serving `socket` for a terminal elsewhere: every
 /// byte `input` gives goes to the holder and every byte the holder
@@ -25,9 +26,35 @@ use tokio::io::{AsyncRead, AsyncWrite};
 /// When the holder can't be joined, or `output` takes no more.
 pub async fn piped(
     socket: &Path,
-    input: impl AsyncRead + Unpin,
-    output: impl AsyncWrite + Unpin,
+    mut input: impl AsyncRead + Unpin,
+    mut output: impl AsyncWrite + Unpin,
 ) -> io::Result<()> {
-    let _ = (socket, input, output);
-    Err(io::Error::other("a join through a pipe isn't written yet"))
+    let stream = UnixStream::connect(socket).await?;
+    // Kept for as long as this join lives, as a join from a terminal
+    // here keeps its own.
+    let _mark = super::joins::mark(socket);
+    let (mut from, mut to) = stream.into_split();
+    let showing = async {
+        match tokio::io::copy(&mut from, &mut output).await {
+            // A holder that ends with something said to it unread
+            // resets the connection after all it showed.
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+            Err(error) => return Err(error),
+        }
+        // The far terminal reads the stream's end as the holder's.
+        output.shutdown().await
+    };
+    // An input that ends and one that fails are both a near end
+    // gone, and a holder that takes no more ends the showing too.
+    let typing = async {
+        let _ = tokio::io::copy(&mut input, &mut to).await;
+    };
+    tokio::pin!(showing);
+    tokio::select! {
+        shown = &mut showing => shown,
+        // Returning lets the connection go, which its holder reads
+        // as this join leaving.
+        () = typing => Ok(()),
+    }
 }

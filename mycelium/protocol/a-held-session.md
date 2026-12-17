@@ -474,6 +474,17 @@ as this login reads the file. An attach asked through a machine's
 link key is told only that nothing is held, and that the session
 ended, never how.
 
+`mycelium attach --piped <id>` joins the session held as `<id>` for a
+terminal on another machine. What comes in on its input goes to the
+holder as it came, and what the holder shows goes out as it came;
+nothing else is written out. The terminal says a join's own frames
+into the stream, which ends at the holder, so this end passes them
+on unread. It is a join as any other: marked beside its hold's record where the
+holder counts none itself, and over once the holder lets go or its
+input ends, so a window that dropped is never counted as joined. A
+link key may ask it, as an attach, of a hold named by its id alone,
+and a node from before this refuses the words as no ask a key makes.
+
 A holder is told to end by a mark and a signal and knows nothing of
 who asked, so a node that passes an end on keeps who asked it first,
 beside the hold's record, as `<id>.asker` (mode 0600): `{"since",

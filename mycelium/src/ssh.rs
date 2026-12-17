@@ -133,7 +133,8 @@ impl Asked {
 /// A node asks `mycelium link --realm REALM` for a link and `mycelium
 /// --realm REALM attach ID` to join a session, or `holds ID attach` as
 /// it is spelt now, or `attach --host KEY --session ID` for a
-/// conversation within a pi host, which may end in `--by person` or
+/// conversation within a pi host, or `attach --piped ID` to join a
+/// session for a terminal elsewhere; the hosted one may end in `--by person` or
 /// `--by agent` ([`by`]), each word plain,
 /// since those are all that a node dials with, and a person's `mycelium
 /// attach --through` asks `attach --on MACHINE ID`, a session held on
@@ -178,6 +179,10 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         }
         [program, "bulk", "--realm", asked] if is_mycelium(program) => {
             realm_is(asked).map(|()| Asked::Bulk)
+        }
+        // Ahead of an attach here, whose id would else read `--piped`.
+        [program, "--realm", asked, "attach", "--piped", id] if is_mycelium(program) => {
+            realm_is(asked).and_then(|()| piped(id))
         }
         // Ahead of an attach here, whose id would else read `--on`.
         [
@@ -267,6 +272,17 @@ fn held(id: &str) -> Result<Asked, String> {
         Err(format!("{id:?} names no session held in this realm"))
     } else {
         Ok(Asked::Attach(id.to_owned()))
+    }
+}
+
+/// Joining the session held as `id` through a pipe, if it is shaped as
+/// a holder's id: the one word of the asker's that picks what is
+/// joined, so it is let be nothing else.
+fn piped(id: &str) -> Result<Asked, String> {
+    if shaped_as_a_holds_id(id) {
+        Ok(Asked::AttachPiped(id.to_owned()))
+    } else {
+        Err(format!("{id:?} is shaped as no hold's id"))
     }
 }
 

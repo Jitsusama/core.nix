@@ -202,10 +202,10 @@ mod tabled;
 use tabled::{print_line, write_line};
 #[path = "main/bulk_landing.rs"]
 mod bulk_landing;
-#[path = "main/piped.rs"]
-mod piped;
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/piped.rs"]
+mod piped;
 #[path = "main/reader.rs"]
 mod reader;
 use reader::{left, reader_left};
@@ -2469,6 +2469,16 @@ struct Attaching {
         conflicts_with_all = ["words", "host", "first_wait"]
     )]
     through_here: bool,
+    /// Joins the hold named for a terminal on another machine: this
+    /// command's input goes to its holder and what the holder shows
+    /// comes out. A node's word, never the person's.
+    #[arg(
+        long,
+        hide = true,
+        requires = "id",
+        conflicts_with_all = ["on", "host", "through"]
+    )]
+    piped: bool,
 }
 
 /// What is asked of the sessions held on this machine, by the words after
@@ -2630,6 +2640,7 @@ fn tree(action: &Action) -> Option<Result<Tree, String>> {
             id,
             on: None,
             through: None,
+            piped: false,
             ..
         }) if !id.is_empty() => Tree::Attach(id.join(" ")),
         Action::Again { id, command } => Tree::Again {
@@ -10119,7 +10130,11 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
         first_wait,
         through,
         through_here,
+        piped,
     } = asked;
+    if piped {
+        return piped::attach_piped(realm, &id.join(" "));
+    }
     let id = (!id.is_empty()).then(|| id.join(" "));
     if through_here {
         return match (on, id) {
