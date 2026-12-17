@@ -577,9 +577,28 @@ fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result
     ))
 }
 
+/// The fields of a session `waits` asks the node for: since when it
+/// has wanted its person, and what its want points him at where
+/// that is a look, with what the look offers him, which is all that
+/// tells a look that asks nothing of him from one he answers
+/// (looks/shows.rs). They are whether it runs `here` and the eight
+/// of [`LINES`] a look is read from, its want's kind to whether it
+/// takes his words, said once there so the two asks can't come to
+/// read a look differently.
+pub const WAITS: [&str; 9] = {
+    let mut fields = ["here"; 9];
+    let mut next = 1;
+    while next < fields.len() {
+        fields[next] = LINES[next + 3];
+        next += 1;
+    }
+    fields
+};
+
 /// Every session the node holds, each with since when it has wanted
-/// its person (`wants.since`) and nothing else of it but its key: a
-/// session's record is hundreds of fields, and the list is asked
+/// its person (`wants.since`), the look its want points him at with
+/// what that offers ([`WAITS`]) and nothing else of it but its key:
+/// a session's record is hundreds of fields, and the list is asked
 /// whenever who needs Joel changes. A session that wants nothing is
 /// listed with no time.
 ///
@@ -590,8 +609,7 @@ fn asked_within(node: &Node, ask: &Value, waited: Duration) -> io::Result<Result
 /// before a list took `fields` does, or with no list at all: an
 /// answer that names no record isn't every session saying no time.
 pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
-    let fields = ["wants.since"];
-    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": WAITS});
     asked(node, &list)
         .map_err(|why| unavailable(node, &why))?
         .map(|answer| answer["records"].as_array().cloned())

@@ -3,7 +3,8 @@
 //! machine that made it, kept as told with the machine that told it
 //! where it takes the place of the one held, and any other refused
 //! saying why, the name it was handed in and what is shown of why
-//! held to their bounds.
+//! held to their bounds; and one that says root's list declared it
+//! kept from this node's maker alone.
 
 use super::super::makers::{BESIDE, Keeps, MAKER, a_machine};
 use super::super::sprout_said::surface::hearing;
@@ -236,4 +237,49 @@ async fn an_arrangement_is_taken_from_the_end_of_a_nodes_link_with_its_maker_and
         let why = refused(&skiff, handed_as(&skiff, from, &said).await);
         assert_eq!(why, NO_END, "a machine beside's end that names {from}");
     }
+}
+
+// The list is laid on the machine the person's worker machines are
+// made from, and goes one way: out to them. A worker machine that
+// could tell its maker one so declared would post in the person's
+// name, on every machine, for an author no list of theirs names.
+#[tokio::test]
+async fn one_that_says_roots_list_declared_it_is_kept_from_this_nodes_maker_alone() {
+    let mut said = told("stands", jiff::Timestamp::now());
+    said["by"] = json!("declared");
+    said["surface"] = json!("root");
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = a_made_machine(dir.path(), Keeps::AsAWorker, MAKER);
+    assert_eq!(
+        kept(handed_as(&skiff, MAKER, &said).await),
+        brought(said.clone(), MAKER),
+        "a worker machine keeps what its maker's list declared, as the maker's"
+    );
+    let (mut skiff, _, _dir) = proving(By::Person);
+    skiff.client = i32::try_from(std::process::id()).ok();
+    let why = refused(&skiff, handed_as(&skiff, "osprey", &said).await);
+    let here = &skiff.machine;
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: osprey says root's list declared it, and one so \
+             declared is kept only from the machine that made {here}; declare it in root's \
+             list there"
+        ),
+        "a node no machine made, handed one by a link it keeps itself"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
+    let mut every = told("stands", jiff::Timestamp::now());
+    every["repository"] = json!("*");
+    every["paths"] = json!([]);
+    let why = refused(&skiff, handed_as(&skiff, "osprey", &every).await);
+    assert_eq!(
+        why,
+        format!(
+            "{here} keeps no arrangement: osprey tells one for every repository that no \
+             list of root's declared; arrange it there for one repository"
+        ),
+        "one for every repository that says a press made it"
+    );
+    assert!(why.chars().count() < 240, "a refusal runs long: {why}");
 }

@@ -10,7 +10,10 @@
   that couldn't be run is told under a name of its own, by a telling killed five seconds
   past its minute, which is said as one that may have been sent where it ended as one
   stopped there does; a giving up whose telling failed after a switch began is told once
-  more after the read, and no other is; a green asked for is
+  more after the read, in words that say it is the second and with its answer kept apart,
+  where the read found the node answering, couldn't be run or told of a silent node what
+  the node then took, and neither through a node that stayed silent and took no telling
+  nor where the first telling ended well; a green asked for is
   left alone; a red is built once more, at whatever the green then
   is, and two reds running are kept with the failed tests' names, told once and not built again;
   the pace holds a look after a pass, a move and a kept red; a green the remote's main doesn't

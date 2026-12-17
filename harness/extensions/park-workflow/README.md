@@ -316,9 +316,10 @@ its window and in its awake note. A refusal holds the clock's next
 try for half an hour, as any failed park does, and never its
 person's next Park. Only
 the switch's `off` and `PI_PARK=off` refuse the person there, a log
-not yet written, a room whose launcher keeps no conversation
-across a start (`PI_ROOM_KEEPS_SESSIONS`), where a wake would open
-an empty one, and a seat whose record lies anywhere but directly in
+not yet written, a launcher that did not say, as the session began,
+that it keeps a conversation across a start
+(`PI_ROOM_KEEPS_SESSIONS`), where a wake would open an empty one,
+and a seat whose record lies anywhere but directly in
 pi's sessions folder, as one a carry brought does, since its node
 wakes it by its id from that folder alone and would find nothing;
 the clock's park of such a seat is refused the same. One a carry
@@ -335,6 +336,15 @@ wakes it where no conversation is found. A pi that a
 seat's command started never parks: its
 node finds a hold by the asker's forebears, so its park would name
 and mark the seat's.
+
+Each thing a launcher says here is read as the park is judged, from
+the file its machine lays at `/etc/pi-launcher/says`, a word a line
+(`keeps-sessions`, `begins-carried`, `begins-where-held`,
+`cut-takes-moved`), and from the variable named above only where no
+file is laid (`lib/internal/reload/launcher-says.ts`). So a launcher
+laid under a running session is read at its next look, and a word
+the file lacks is taken back whatever the session began with.
+Something laid there that can't be read says nothing.
 
 Nothing takes the node's mark back, and a marked hold is parked by
 its next exit whatever the code. So a turn or a typed line begun

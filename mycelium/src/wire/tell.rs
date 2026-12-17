@@ -11,6 +11,7 @@ pub struct Tell {
     /// The session's address.
     pub address: String,
     /// What is said, as the launcher writes it.
+    #[serde(deserialize_with = "super::words::word")]
     pub steer: serde_json::Value,
     /// Whether the end of a link says it for the person, as the
     /// tell of a carry that end runs: the link's key proved the

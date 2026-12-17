@@ -35,7 +35,10 @@
 //! removes none for it.
 //!
 //! Knowing an old id grants nothing: the row names a hold, and a
-//! join of that hold meets the judge every join meets.
+//! join of that hold meets the judge every join meets. A starter's
+//! end asked by an old id is led by the same file to the hold its
+//! session stands in now ([`Kept::held_last`]), and meets there the
+//! judge a starter's end meets ([`Shared::end_start`]).
 //!
 //! What is kept is the node's own word, and is held to that where
 //! another account could write here. Nothing is kept from a line
@@ -182,6 +185,18 @@ impl Kept {
         let mut said = Vec::new();
         kept.take(BACK_MOST).read_to_end(&mut said).ok()?;
         serde_json::from_slice(&said).ok()
+    }
+
+    /// The session this node kept the hold `id` as having held, by
+    /// its own word alone ([`Self::back`]): the one it held last,
+    /// where its program took up more than one. None for an id no
+    /// hold could have, and where nothing is kept of it.
+    pub(super) fn held_last(&self, id: &str) -> Option<String> {
+        if !hold::is_an_id(id) {
+            return None;
+        }
+        let folder = self.there().ok().flatten()?;
+        Self::back(&folder, id).map(|back| back.session)
     }
 
     /// Each hold the folder keeps as one a session stood in, at

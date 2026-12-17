@@ -53,6 +53,18 @@ first: who carried a session begins no second run. Idle, or
 once a run has ended since the session started, it goes as any
 machine's word does.
 
+Another is handed over by somebody else where they ask: a
+node's word that it regrew the session (`"act": "regrown"`
+beside its words, from the machine). It is offered on the bus
+to whoever holds the session's own word of what was cut off,
+which says the two as one, the node's first
+([`lib/mesh/regrown-word.ts`](../../../lib/mesh/regrown-word.ts));
+taken by nobody, it goes as any machine's word does. `regrown`
+is no act of a steer's: it asks nothing, and a harness from
+before it reads the words alone. Once the first look at a
+start's inboxes has ended, that is said on the bus too, for
+whoever waited on it.
+
 A steer that also carries an `id` (letters, digits, `.`, `-`
 and `_`, at most 64) opens a talk: what became of it goes, one
 JSON line per change with its `at`, into
@@ -120,3 +132,48 @@ A run a steer ends, by a Stop or by a Pause landing mid-run,
 leaves away mode on: the session marks the stop as from outside its
 window (`stoppingFromOutside` in `lib/internal/away/state.ts`), so
 it is not taken for the person pressing Escape.
+
+## Whose a Steer Is
+
+A steer's file says whom it claims, never who wrote it: anything
+running as the person's account can lay one signed as him. Mycelium's
+node proves which of his surfaces asked a steer, and lays that on the
+line, but the line lies in the same file. So a talk, a resume with
+words, an answer, a close and a carry that claim the person are his
+only where this machine's node says so at a socket
+([`lib/mesh/steer-vouch.ts`](../../../lib/mesh/steer-vouch.ts)).
+
+As a session takes such a file, after it has claimed it, it asks its
+node `WasSteered {address, name, sha}`: the inbox's address, the
+file's name and the sha256 of its bytes, and none of its words. The
+node answers what it laid (`surface`, `at`, `typed`), once for a
+steer, or nothing. What the answer is read as:
+
+- **A vouch**: the steer is his, and carries what the node laid as
+  `asked`, which is never read from the file.
+- **Nothing**, from a node that knows the word: its words reach the
+  session under the harness's header, as a writer's nobody vouches
+  for, and its act is not taken; the session is told which act lay
+  there. The log says so once a file, as `mesh-steer-unvouched`.
+- **The word refused as unknown**, by a node from before it, or a
+  machine that names no node: the steer is read by the name its file
+  claims, as before the word. The log says so once a session.
+- **No node answering** within `NODE_PATIENCE_MS`: read by its name
+  too, said once a file. A node that says nothing can't be told
+  older from newer, and one restarts at each update, so a no there
+  would turn his words away where no node holds the word yet.
+
+Reading by name ends in a later change, once every node of his
+holds the word: from then silence and a refusal of the word are a
+no as well.
+
+A stop, a park, a pause, a bare resume, a fill and a move ask
+nothing and are taken from anything of his account: a line or a
+window undoes a stop and a park, and a cell may hold and wake a
+session anyway.
+
+A worker's node is asked nothing yet, so there a steer is read by
+its name too. A steer he typed at the machine that made the worker
+crosses a link whose end writes the inbox itself, and the worker's
+node holds no mark for it until that end lays one; a nothing there
+would say «not marked», not «not his».

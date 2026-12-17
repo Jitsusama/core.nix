@@ -1,0 +1,10 @@
+# The arm that never stops asking for another turn, so its cap of turns stops it.
+model = "alder"
+effort = "endless"
+way = "session"
+start = "scripts/session.py"
+
+[caps]
+turns = 3
+usd = 50.0
+minutes = 5.0

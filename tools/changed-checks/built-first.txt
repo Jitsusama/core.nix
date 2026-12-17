@@ -1,0 +1,33 @@
+# The checks long to build, which `changed-checks` evaluates before the
+# rest of what a change reaches, and begins building while it evaluates
+# the rest (tools/changed-checks/src/ahead.rs).
+#
+# A gate's build began once every ordinary check was evaluated, and the
+# gate ended when its longest chain of builds did. On 16 December 2026
+# one that moved mycelium's crate began its build 315 s in and took
+# 926 s. The chains below are the long ones in the gates of that day,
+# by what cargo and pytest said of each in their logs: at the median
+# 373 s to lint the crate in 25 gates, 336 s to type-check it for a
+# Mac, 299 s to build the package in 55, and 190 s for the longer of
+# the pages' two builds. The cases on niri begin only once the package
+# or the agents daemon is built, and pytest then took, at the median,
+# 207 s for a part of the agents' in 70 gates, 114 to 122 s for a part
+# of the launcher's and the cat's in 41, and 212 s for the cat's cases
+# that run in one.
+#
+# This is a hint and judges nothing: a check named here is built when
+# it moved, as any is, only sooner, and one left off is built with the
+# rest. So name a check here when its build, or what its build waits
+# on, is among a gate's longest, with what it took; a few are enough,
+# since each is evaluated in a chunk nearly its own. A line is a
+# check's name as the flake holds it, never a derivation's own. A
+# check the flake doesn't have fails every-check-built-first-exists.
+mycelium-passes-clippy
+mycelium-type-checks-for-a-mac
+mycelium-as-shipped
+mycelium-says-its-pages
+an-agents-return-does-its-harmless-act-on-niri
+the-launcher-answers-whats-typed-on-niri
+the-launcher-opens-on-what-it-kept-on-niri
+the-margin-cat-follows-the-keys-on-niri
+the-margin-cat-plays-more-the-less-he-types-on-niri

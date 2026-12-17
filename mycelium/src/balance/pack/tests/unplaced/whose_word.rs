@@ -80,9 +80,9 @@ fn the_sentence_says_what_the_placers_lists_are_short_of() {
     let short = |by: u32| sentence(&four(21, vec![listing(hub(44, 552, 1444, 0), "heron", by)]));
     let (none, one, three) = (short(0), short(1), short(3));
     assert!(
-        none.contains("want one more")
+        !none.contains("want one more")
             && none.contains("the longest for 1444 s, their lists short of no machine"),
-        "a list short of none is said beside the verdict the cores gave: {none}"
+        "a list short of none is said, and its cores ask for no machine: {none}"
     );
     assert!(
         one.ends_with("their lists short of 1 machine")

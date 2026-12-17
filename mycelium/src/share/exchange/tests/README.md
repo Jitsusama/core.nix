@@ -35,7 +35,9 @@ an area, each a module of that `tests` that shares its helpers:
   its five readers between them; one written again, in place or by
   a file put in its place, reads as it now says and is opened once
   more; one just written is opened at each ask until it has settled;
-  one a hand took away opens nothing. The gifts' folder and a
+  one a hand took away opens nothing; and a pipe laid in a mark's
+  place holds its ask until it is written into, and reads as what
+  was written. The gifts' folder and a
   machine's folder of marks are each listed once while they stand
   and once more as a machine or a quest is first given; a folder
   that can't be listed is tried at each ask. Two states keep apart,
@@ -115,6 +117,10 @@ an area, each a module of that `tests` that shares its helpers:
   comes back. What an end keeps names every other file of the record
   at its state, and outlasts the end of a ledger that names its
   README alone.
+- `rests.rs`: a look that rests: a link whose last whole look said
+  nothing looks whole again only once something it minds moved,
+  something waits on it, or a minute passed; what a rest would
+  have kept back is told the log once a link.
 - `reopened_here.rs`: a quest that ended on a machine, which stopped
   sharing it, and is live there again while another machine names it
   live with a README that holds no change the ended one lacks. Taken

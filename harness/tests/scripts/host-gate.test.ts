@@ -50,8 +50,10 @@ import "../../scripts/host-test-there.sh";
 // holds the gate's list to it.
 import "../../host/service/proof.ts";
 import "../../lib/core/internal/keyring/secrets.ts";
+import "../../lib/internal/files/errno.ts";
 import "../../lib/internal/process/pid-namespace.ts";
 import "../../lib/internal/process/process-global.ts";
+import "../../lib/internal/reload/launcher-says.ts";
 import "../support/memory-secret-store.ts";
 
 const run = promisify(execFile);

@@ -13,8 +13,10 @@ that book and says from it.
   holder itself ended where that doesn't read. A node started
   again over a book whose holds ended while none ran says, at its
   first judgement and at none after, the end each holder kept, and
-  none of an outcome that doesn't read; and a hold a session names
-  at that first judgement says no end. The holder is a
+  none of an outcome that doesn't read; a hold a session names
+  at that first judgement says no end; and a hold whose holder
+  still ran then says its end at the first judgement after that
+  holder is gone. The holder is a
   stand-in; no case has a real holder keep an outcome and end.
 - `first.rs`: the first session that names a start's hold, as a
   node keeps it at a judgement and tells the cell that asked for

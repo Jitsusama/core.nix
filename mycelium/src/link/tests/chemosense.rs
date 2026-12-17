@@ -7,7 +7,7 @@
 
 // The session that asks, its hold, and what skiff's node says of that
 // hold are those a quest is asked for, since one judge reads both.
-use super::read_as_here::{BY, HELD, NO_START, OURS, SESSION, YES};
+use super::read_as_here::{BY, HELD, OURS, SESSION, STRICT, YES};
 use super::*;
 
 /// What skiff's node says of its own records to the words asked.
@@ -284,7 +284,7 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
 #[tokio::test]
 async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense() {
     let node = Says {
-        reads: NO_START,
+        reads: STRICT,
         chemosense: nodes_answer(&of_its_records()),
         waits: None,
     };
@@ -296,8 +296,7 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
 
     let refusal = "skiff answers a chemosense for a session of tern's as it would for the same \
                    session here, by the fence skiff's own book of starts wrote for its hold, \
-                   and no hold of tern's in that book reads so: skiff's book holds no start of \
-                   that hold";
+                   and no hold of tern's in that book reads so: that hold was started strict";
     assert_eq!(answer, Err(refusal.to_owned()));
     assert_eq!(
         heard,
@@ -306,7 +305,7 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
     );
     let line = format!(
         "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, whose session doesn't \
-         read as here (skiff's book holds no start of that hold), and was refused"
+         read as here (that hold was started strict), and was refused"
     );
     assert_eq!(said_since(before), [line]);
 }

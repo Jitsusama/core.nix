@@ -220,6 +220,27 @@ fn two_states_keep_their_gifts_apart() {
     assert_eq!((ours.0, theirs.0), (1, 1), "each opens its own mark once");
 }
 
+// A mark is opened as any file is, so a pipe laid in its place holds
+// its reader until a writer comes, and reads as what that one wrote.
+#[test]
+fn a_mark_that_is_a_pipe_reads_as_what_is_written_into_it() {
+    let skiff = Machine::new("skiff");
+    let folder = marks_of(&skiff, "tern");
+    fs::create_dir_all(&folder).expect("its folder of marks");
+    let pipe = folder.join(QUEST);
+    let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+    assert!(made.expect("mkfifo runs").success(), "the pipe is laid");
+    // A pipe opens to be written only once it is open to be read, so
+    // this writes once the ask below has opened the mark.
+    let wrote = std::thread::spawn(move || fs::write(pipe, WRITES));
+    assert!(
+        skiff.places.given_to_write("tern", QUEST),
+        "the ask waits for the pipe's writer and reads what it wrote"
+    );
+    let wrote = wrote.join().expect("the writer ended");
+    assert!(wrote.is_ok(), "which wrote into the pipe: {wrote:?}");
+}
+
 // As many folders of marks as are kept at the most, and one more.
 #[test]
 fn a_machine_past_the_most_kept_empties_the_keeping_and_is_kept_itself() {
