@@ -5,7 +5,8 @@
 # The first says a build is on where pgrep finds a cargo, a rustc or a
 # nix build, each asked for as the Mac's builder tells them and as
 # nixpkgs wraps them, which the machine's own pgrep finds a process so
-# named by, or where the lock is a link under three hours old whose
+# named by, where it finds a nix of root's, asked for by that account
+# and the whole name, or where the lock is a link under three hours old whose
 # holder runs; says none where pgrep finds none and the lock is absent,
 # a file, old, dated ahead or a gone holder's; never opens what lies at
 # the lock's name; and says it can't tell where pgrep can't.
@@ -64,15 +65,16 @@ ended() {
 	[[ ${status} == "$1" ]] || fail "$2: it ended ${status}, not $1"
 }
 
-# No build: none of the three, and no lock. It says nothing, having
-# asked once for each, the nix build's two words as one.
+# No build: none of the four, and no lock. It says nothing, having
+# asked once for each, the nix build's two words as one and root's nix
+# by root's account and the whole name.
 asks
 ended 1 "no build"
 [[ ! -s ${here}/said ]] || fail "with no build on it said something"
-wanted=$'-x|\\.?cargo(-wrapped)?|\n-x|\\.?rustc(-wrapped)?|\n-f|nix build|'
-[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not once each for a cargo, a rustc and a nix build"
+wanted=$'-x|\\.?cargo(-wrapped)?|\n-x|\\.?rustc(-wrapped)?|\n-f|nix build|\n-u|0|-x|nix|'
+[[ $(<"${here}/pgrep-asked") == "${wanted}" ]] || fail "pgrep was asked '$(<"${here}/pgrep-asked")', not once each for a cargo, a rustc, a nix build and root's nix"
 
-# Each of the three is a build, said by its name.
+# Each of the four is a build, said by its name.
 echo 0 >"${here}/pgrep-ends-1"
 asks
 ended 0 "a cargo"
@@ -87,6 +89,13 @@ echo 0 >"${here}/pgrep-ends-3"
 asks
 ended 0 "a nix build"
 says "a nix build runs here" "a nix build"
+rm -f "${here}/pgrep-ends-3"
+echo 0 >"${here}/pgrep-ends-4"
+asks
+ended 0 "root's nix"
+says "git-upkeep-a-build-is-on: root's nix runs here" "root's nix"
+rm -f "${here}/pgrep-ends-4"
+echo 0 >"${here}/pgrep-ends-3"
 
 # A pgrep that can't say of one rules no build out, though it finds
 # none of the others, and a build it does find is still one.
@@ -98,6 +107,12 @@ asks
 ended 69 "a pgrep that can't say"
 says "it can't tell whether a cargo runs here (pgrep exited 3)" "a pgrep that can't say"
 rm -f "${here}/pgrep-ends-1"
+# Of root's nix too, the last it asks for.
+echo 2 >"${here}/pgrep-ends-4"
+asks
+ended 69 "a pgrep that can't say of root's nix"
+says "it can't tell whether root's nix runs here (pgrep exited 2)" "a pgrep that can't say of root's nix"
+rm -f "${here}/pgrep-ends-4"
 
 # The machine's own pgrep finds a process named as a cargo is, and as
 # nixpkgs names the one it wraps: a copy of this shell under each name.
