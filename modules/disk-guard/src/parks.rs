@@ -105,8 +105,9 @@ pub struct Parks {
     /// The markers that told less than one should: those that couldn't be
     /// read as a JSON object or were too large to be, the folder of them
     /// where that can't be, those naming a quest by no id or one there's
-    /// no README of, those dated over an hour ahead, and those naming
-    /// a boot while this boot's token was unread. Each keeps no less
+    /// no README of, those dated over an hour ahead, those naming
+    /// a boot while this boot's token was unread, and those a fault of
+    /// the moment kept from being opened. Each keeps no less
     /// than a guard that read no marker kept. Counted with them, and
     /// holding nothing: one written since this boot that names
     /// another. A survey's line counts them all and names the first.
@@ -191,15 +192,20 @@ pub fn read(
         }
         // A marker that can't be read as an object names no boot, so
         // is judged by its time, and no quest, so keeps of its quest's
-        // what a guard that read none kept, and is counted.
+        // what a guard that read none kept, and is counted. One that a
+        // fault of the moment kept from being opened says nothing of
+        // itself, a boot it names least of all, so it holds whatever
+        // its time, as the harness leaves one untold.
         let said = says(&path);
+        let unopened = said.is_err();
+        let said = said.ok().flatten();
         let said = said.as_ref().and_then(serde_json::Value::as_object);
         let named = said
             .and_then(|said| said.get("boot"))
             .and_then(serde_json::Value::as_str)
             .filter(|named| !named.is_empty());
         let since = written.is_some_and(|at| at >= booted);
-        if !token.made(named, since) {
+        if !unopened && !token.made(named, since) {
             // One written since this boot that names another is let go,
             // as the harness lets it go, and counted: the clock went
             // back, or the harness reads another token than this does.
@@ -209,7 +215,8 @@ pub fn read(
             continue;
         }
         // One that names a boot this guard couldn't judge it by holds
-        // with its boot untold.
+        // with its boot untold. One it couldn't open names no quest,
+        // and is counted for that.
         let unjudged = named.is_some() && *token == Token::Unread;
         let mut told = !unjudged && written.is_some_and(|at| at - now <= AHEAD);
         match path.file_stem().and_then(|name| name.to_str()) {
@@ -240,11 +247,32 @@ pub fn read(
 
 /// What the marker at `path` says, where it's a file of no more than
 /// `READ` bytes holding JSON, so one swapped for a link or a pipe, or
-/// grown, since it was listed is read as neither.
-fn says(path: &Path) -> Option<serde_json::Value> {
-    // One that can't be opened or read says nothing, which its caller
-    // counts: it holds by its name alone.
-    serde_json::from_slice(&small(path, READ).ok()?).ok()
+/// grown, since it was listed is read as neither. An error is a fault
+/// of the moment that kept it from being opened or read, which says
+/// nothing of the file: this process out of open files, say. Read as a
+/// marker that names no boot, it was judged by its time, and a clock
+/// stepped forward then let go a park of this boot for as long as the
+/// fault lasted.
+fn says(path: &Path) -> Result<Option<serde_json::Value>, Error> {
+    // The faults the harness reads as of the moment (its
+    // `isPassingFault`), so the two judge one marker alike.
+    const PASSING: [i32; 6] = [
+        libc::EMFILE,
+        libc::ENFILE,
+        libc::EAGAIN,
+        libc::EBUSY,
+        libc::EINTR,
+        libc::ENOMEM,
+    ];
+    match small(path, READ) {
+        Ok(text) => Ok(serde_json::from_slice(&text).ok()),
+        Err(error) if (error.raw_os_error()).is_some_and(|fault| PASSING.contains(&fault)) => {
+            Err(error)
+        }
+        // One that can't be opened or read for what it is says
+        // nothing, which its caller counts: it holds by its name alone.
+        Err(_) => Ok(None),
+    }
 }
 
 /// What the file at `path` holds, where it's a file of no more than
@@ -369,12 +397,17 @@ mod tests {
         let whole = home.path().join("whole.json");
         std::fs::write(&whole, r#"{"quest":"QEST-20200101-HELDAA"}"#).unwrap();
         assert!(
-            says(&whole).is_some_and(|said| said["quest"] == "QEST-20200101-HELDAA"),
+            (says(&whole).ok().flatten())
+                .is_some_and(|said| said["quest"] == "QEST-20200101-HELDAA"),
             "a whole marker said nothing"
         );
         let link = home.path().join("link.json");
         std::os::unix::fs::symlink(&whole, &link).unwrap();
-        assert_eq!(says(&link), None, "a marker was read through a link");
+        assert_eq!(
+            says(&link).ok(),
+            Some(None),
+            "a marker was read through a link, or a link read as a fault of the moment"
+        );
         let pipe = home.path().join("pipe.json");
         let name = CString::new(pipe.as_os_str().as_bytes()).unwrap();
         assert_eq!(
@@ -384,7 +417,7 @@ mod tests {
         );
         let (said, heard) = std::sync::mpsc::channel();
         let read = pipe.clone();
-        let reader = std::thread::spawn(move || said.send(says(&read)));
+        let reader = std::thread::spawn(move || said.send(says(&read).ok()));
         let idle = Duration::from_secs(5);
         let timed = test_pace::Timed::start();
         let told = heard.recv_timeout(timed.allowed(idle));
@@ -395,7 +428,7 @@ mod tests {
         reader.join().unwrap().unwrap();
         assert_eq!(
             told,
-            Ok(None),
+            Ok(Some(None)),
             "a pipe named as a marker was waited on or read: {}",
             timed.said(idle)
         );

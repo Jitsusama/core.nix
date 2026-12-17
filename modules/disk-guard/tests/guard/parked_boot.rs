@@ -117,6 +117,84 @@ fn a_marker_that_names_its_boot_is_judged_by_the_token_whatever_its_time() {
     );
 }
 
+/// Set where the case below runs again as a process of its own, which
+/// may run out of open files without starving the suite's.
+#[cfg(target_os = "linux")]
+const STARVED: &str = "DISK_GUARD_TEST_PARKED_OUT_OF_OPEN_FILES";
+
+// A marker that a fault of the moment keeps from being opened says
+// nothing of itself, so it holds and is counted, as the harness leaves
+// one untold. Judged by its time, as one that names no boot is, a
+// clock stepped forward let go a park of this boot for as long as the
+// guard was out of open files. The case runs again in a process that
+// leaves itself one open file more, which the folder's listing takes,
+// so the marker's own open fails as it does for a guard out of them.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_marker_no_file_could_be_opened_for_holds_and_is_counted() {
+    use std::os::fd::AsRawFd;
+    if std::env::var_os(STARVED).is_none() {
+        let case = "parked_boot::a_marker_no_file_could_be_opened_for_holds_and_is_counted";
+        crate::said_in(case, STARVED, "1");
+        return;
+    }
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    let named = parked.join("s-this.json");
+    file(&named, r#"{"boot":"boot-a"}"#);
+    written_ago(&named, 3600.0);
+    // A boot the clock dates a day after the marker, as one stepped
+    // forward dates it.
+    let (at, this) = (now(), Token::Read("boot-a".to_owned()));
+    let read = || {
+        let clock = (at + DAY, at);
+        disk_guard::parks::read(&parked, &quests, clock, &this, &Awake::default())
+    };
+    let whole = read();
+    let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
+    let mut kept = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: each call reads or sets this process's own limit through
+    // a struct that lives across it.
+    let starved = unsafe {
+        assert_eq!(
+            libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept),
+            0,
+            "the limit"
+        );
+        let short = libc::rlimit {
+            rlim_cur: libc::rlim_t::try_from(lowest).unwrap() + 1,
+            ..kept
+        };
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const short),
+            0,
+            "lowered"
+        );
+        let starved = read();
+        assert_eq!(
+            libc::setrlimit(libc::RLIMIT_NOFILE, &raw const kept),
+            0,
+            "raised"
+        );
+        starved
+    };
+    assert_eq!(
+        (whole.sessions, whole.untold),
+        (set(&["s-this"]), vec![]),
+        "a marker that names this boot, read whole, didn't hold or was counted"
+    );
+    assert_eq!(
+        (starved.sessions, starved.untold),
+        (set(&["s-this"]), vec![named]),
+        "a marker of this boot that no file could be opened for, dated before a \
+         boot the clock stepped past, was let go; or it wasn't counted"
+    );
+}
+
 // This boot's token is the kernel's line for it, trimmed, read no
 // further than a token is long; a line that isn't there, is empty or
 // isn't words is no token read. The kernel's own reads as one.
