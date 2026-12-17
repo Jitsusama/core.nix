@@ -5,6 +5,7 @@
 use super::Watched;
 use super::outage::SAID_AGAIN;
 use super::running::Running;
+use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::state::Memory;
@@ -83,19 +84,21 @@ pub(super) fn taken_as_frozen(
 /// descriptors run short, so its files are asked for all the same:
 /// taken for another's, one failed read thawed the writer for good.
 /// Its files may not read then either. Where a fault of the moment
-/// keeps the guard from them and none it did read is on a short
-/// disk, the writer may have one open there, and stays frozen where
-/// it is until they read: read as having none, a guard out of open
-/// files thawed it onto the disk it was frozen for. That is said as
-/// it begins and a day on, as an outage that lasts is, by the time
-/// `memory` keeps of it, and not at each step.
+/// keeps the guard from them, none it did read is on a short disk
+/// and a disk watched is short, the writer may have one open there,
+/// and stays frozen where it is until they read: read as having
+/// none, a guard out of open files thawed it onto the disk it was
+/// frozen for. With room on every disk watched, wherever the file
+/// lies has room, and the writer is thawed. The hold is said as it
+/// begins and a day on, as an outage that lasts is, by the time
+/// `memory` keeps of it, and not at each step: a step whose files
+/// read keeps that time, so one that fails after says nothing new.
 pub(super) fn holds_on(
     frozen: &mut Frozen,
     (running, watched): (&Running, &BTreeMap<u64, Watched>),
     memory: &mut Memory,
     tick: &Tick,
 ) -> bool {
-    let said = memory.files_unread.remove(&frozen.unit);
     if !may_hold(frozen, &running.processes) {
         return false;
     }
@@ -106,26 +109,42 @@ pub(super) fn holds_on(
         // what the guard does and not of how the writer stands.
         say!("{}", held_on(&frozen.unit, short));
         frozen.path.clone_from(&short.path);
+        memory.files_unread.remove(&frozen.unit);
         return true;
     }
-    let Some(why) = unread else {
+    // A file unread may lie on any disk watched, so it holds only
+    // where one of them is short.
+    let Some(why) = unread.filter(|_| watched.values().any(|disk| short(&disk))) else {
         return false;
     };
+    let said = memory.files_unread.get(&frozen.unit).map(|(said, _)| *said);
     let said = said.filter(|said| tick.wall - said < SAID_AGAIN);
     let said = said.unwrap_or_else(|| {
         say!("{}", held_unread(&frozen.unit, &why));
         tick.wall
     });
-    memory.files_unread.insert(frozen.unit.clone(), said);
+    let asked = (said, tick.monotonic);
+    memory.files_unread.insert(frozen.unit.clone(), asked);
     true
 }
 
+/// When the files of the writer in `unit` were last asked for and
+/// wouldn't read, by the monotonic clock. They are asked for again a
+/// minute on, as a thaw refused is tried: each ask opens every file
+/// its writer has open, which a guard short of open files did at
+/// every five-second step.
+pub(super) fn unread_since(memory: &Memory, unit: &str) -> Option<f64> {
+    memory.files_unread.get(unit).map(|(_, asked)| *asked)
+}
+
 /// What the log says of the writer in `unit` held on while `why`
-/// keeps its open files from being read.
+/// keeps its open files from being read, asking for a hand: the
+/// guard can't say when they will read.
 fn held_unread(unit: &str, why: &str) -> String {
     format!(
-        "disk-guard: {unit}, taken as frozen with no record, isn't thawed while its open \
-         files won't read ({why}); `systemctl --user thaw {unit}` thaws it by hand"
+        "{WARNING_LEVEL}disk-guard: {unit}, taken as frozen with no record, isn't thawed \
+         while its open files won't read ({why}); `systemctl --user thaw {unit}` thaws it \
+         by hand"
     )
 }
 

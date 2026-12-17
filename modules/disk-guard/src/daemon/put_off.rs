@@ -412,8 +412,8 @@ pub(super) mod tests {
 
     /// A service manager that refuses every thaw, and says each writer is
     /// frozen unless it's `away`.
-    struct Refusing {
-        away: bool,
+    pub(in crate::daemon) struct Refusing {
+        pub(in crate::daemon) away: bool,
     }
 
     impl crate::freeze::Freeze for Refusing {

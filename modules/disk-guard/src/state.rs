@@ -130,11 +130,12 @@ pub struct Memory {
     pub thaws_refused: std::collections::BTreeMap<String, (f64, u32)>,
     /// The frozen writers taken with no record that are held on while
     /// a fault of the moment keeps their open files from being read,
-    /// by unit, with the wall time that was last said: said as it
-    /// begins and a day on, not at every step. Never saved, as a
-    /// guard started reads afresh.
+    /// by unit, with the wall time that was last said and the
+    /// monotonic time the files were last asked for: said as it
+    /// begins and a day on, and asked a minute on, not at every
+    /// step. Never saved, as a guard started reads afresh.
     #[serde(skip)]
-    pub files_unread: std::collections::BTreeMap<String, f64>,
+    pub files_unread: std::collections::BTreeMap<String, (f64, f64)>,
     /// The owners the last look found ended, so one ending since makes
     /// upkeep due, even across a restart.
     #[serde(default)]
