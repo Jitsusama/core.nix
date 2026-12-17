@@ -28,6 +28,8 @@ of every session is here.
   session makes names as its asker, on its node's word, where a
   cell asked the start and the node may not say the person did;
   and, on a machine with no node to ask, on its sprout's seed.
+  Also whether the node may say the person asked the start, read
+  as a hypha that names nobody closes.
 - `split-at-birth.ts`: the cell the first quest a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's

@@ -106,7 +106,7 @@ import {
 	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
-	startTheirsAtSeal,
+	startAtSeal,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
@@ -587,9 +587,9 @@ async function dispatch(
 				params,
 				signal,
 			);
-			// A record that names a cell only by the cell its work split from
-			// says nothing of who asked the start, so its node is asked.
-			const startTheirs = await startTheirsAtSeal(state, params);
+			// A record that names nobody, or a cell only by the cell its work
+			// split from, says nothing of who asked the start: its node is asked.
+			const start = await startAtSeal(state, params);
 			// What a retire would close is said on the row that holds it for
 			// their word, so it is counted before the row is raised.
 			const closing = await draftsAtRetire(state, params.action, params);
@@ -604,7 +604,7 @@ async function dispatch(
 				params,
 				undelivered,
 				askedAt,
-				startTheirs,
+				start,
 				closing,
 			);
 			// A conclude held by the merge alone is kept, so delivery gives it.
