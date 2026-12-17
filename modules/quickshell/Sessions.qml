@@ -69,11 +69,15 @@ Singleton {
     // machine can be reached, and when it last changed. In inUse's order
     // as it stood when they were last made, which the focus moving doesn't
     // make again (SessionWindows.js), so what shows them in that order, or
-    // picks one by it, asks inUse itself.
-    readonly property var running: {
+    // picks one by it, asks inUse itself. Made in the node's telling of a
+    // session's line, it says what it took by name as an opening listens
+    // (Hearing.reader), as `wanting` does: "sessions' telling" said every
+    // reader of the lists together, 45 ms of one turn in his opening of
+    // 18:13:12, 16 Dec 2026, and named none of them.
+    readonly property var running: Hearing.reader("sessions' rows after", () => {
         const windows = niriWindows;
         return inUse(live.map(record => shown(record, windows.pids, windows.opened)));
-    }
+    })
     // Sessions in the order they're shown and picked in: this machine's
     // first, the one whose window was used last first, then those with
     // none; then those elsewhere, the one that changed last first, which
@@ -158,10 +162,11 @@ Singleton {
     // tray and the margin's pi read this list, and the bell (`stopped`)
     // asks the same. One whose machine's link is being made again keeps
     // its place here for a minute (notReached), though it rings nothing.
-    readonly property var wanting: running.concat(parked)
-        .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
-            && !putOff[String(session.address).toUpperCase()])
-        .sort(Waiting.askedBefore)
+    readonly property var wanting: Hearing.reader("sessions' wanting after",
+        () => running.concat(parked)
+            .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
+                && !putOff[String(session.address).toUpperCase()])
+            .sort(Waiting.askedBefore))
     // For how many seconds, in tens, the want of a session that asks him has kept its place
     // with its machine out of reach (Rides.js's ridesOut says from when), or 0: a redial marks
     // every session on its machine out of reach for some seconds, in which TCX6YP's row left
