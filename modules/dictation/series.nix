@@ -65,11 +65,6 @@ let
       rm alone.wav alone.opus
       grep -E '^[0-9.]+ [0-9.]+ ${speaker} ' ${reference} > $out/${name}/voices/${speaker}.ref
     '';
-  recordings = ami.recordings (
-    lib.concatLists (
-      lib.mapAttrsToList (name: { later, ... }: map (letter: "${name}${letter}") ([ "a" ] ++ later)) series
-    )
-  );
   laid =
     name:
     { mine, later }:
@@ -81,12 +76,12 @@ let
         in
         ami.laid "$out/${name}" ./tests/series/${meeting}.ref meeting {
           inherit mine;
-          headsets = recordings.${meeting};
+          headsets = ami.recordings.${meeting};
         };
     in
     ''
       mkdir -p $out/${name}/voices
-      ${lib.concatStrings (lib.zipListsWith (alone name) ami.speakers recordings."${name}a")}
+      ${lib.concatStrings (lib.zipListsWith (alone name) ami.speakers ami.recordings."${name}a")}
       ${lib.concatMapStrings meeting later}
     '';
 in

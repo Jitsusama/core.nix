@@ -152,18 +152,23 @@ rec {
       ];
       inherit hash;
     };
-  # The recordings of the meetings `names`, each meeting's in the speakers'
-  # order, and each fetched only once the one before it has been: asked
-  # for twenty or so at once, the mirror answered 503 to every fetch for
-  # a quarter of an hour and more, where thirty-six asked for one at a
-  # time had all come. What a recording waits for is no part of what it
-  # is, so one fetched before stays as it was.
+  # Each meeting's recordings, in the speakers' order, and each fetched
+  # only once the one before it has been: asked for twenty or so at once,
+  # the mirror answered 503 to every fetch for a quarter of an hour and
+  # more, where thirty-six asked for one at a time had all come. They
+  # wait in one order whoever asks, each series' first meeting and then
+  # the rest, so no two are asked for at once however many checks are
+  # built together, and the first meetings, all that meetings.nix lays
+  # out, wait on none of the rest. What a recording waits for is no part
+  # of what it is, so one fetched before stays as it was.
   recordings =
-    names:
     let
+      names = lib.attrNames headsets;
+      first = lib.filter (lib.hasSuffix "a") names;
+      order = first ++ lib.subtractLists first names;
       wanted = lib.concatMap (
         name: lib.imap0 (i: hash: { inherit name i hash; }) headsets.${name}
-      ) names;
+      ) order;
       after =
         fetched:
         { name, i, hash }:
@@ -177,7 +182,7 @@ rec {
       inOrder = lib.foldl' after [ ] wanted;
       of = at: lib.sublist (at * lib.length speakers) (lib.length speakers) inOrder;
     in
-    lib.listToAttrs (lib.imap0 (at: name: lib.nameValuePair name (of at)) names);
+    lib.listToAttrs (lib.imap0 (at: name: lib.nameValuePair name (of at)) order);
   # The shell that lays the first ten minutes of the meeting `name` out in
   # the folder `into`, by its `reference`: its two sides, its reference, and
   # a line in `sides` naming whose voice, `mine`, is Joel's side; the others'

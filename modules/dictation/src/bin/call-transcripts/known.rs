@@ -12,9 +12,14 @@
 //! whose kept voice is nearest is no further than `NEAR`, the next
 //! nearest person of all those kept, on the call or not, is further by
 //! `CLEAR` or more, the person is on the call, and no other voice of the
-//! call is as near them. A voice of a person with none kept, or of two
-//! who sound alike, stays a numbered voice, since a wrong name is worse
-//! than none.
+//! call is within `NEAR` of them or less than `CLEAR` further from them.
+//! A voice of a person with none kept, or of two who sound alike, stays
+//! a numbered voice, since a wrong name is worse than none.
+//!
+//! A voice is kept from a far end taken to be one person, and only where
+//! it is that far end's one voice (`Largest::alone`): kept from the one
+//! who spoke most of two at a seat, it would later give the other's
+//! name to them.
 //!
 //! On three AMI series (knowing.rs) a voice was 0.04 to 0.26 from its own
 //! person's kept voice and 0.50 or more from anyone else's, and two
@@ -35,9 +40,6 @@ pub const CLEAR: f32 = 0.2;
 /// The fewest pieces a voice is heard in to be named, or kept: half a
 /// minute of speech.
 pub const LEAST_PIECES: usize = 10;
-/// The least of a far end's worded speech its largest voice holds for
-/// that voice to be kept as the one person's on it.
-pub const ONE_VOICE: f64 = 0.5;
 
 /// How a voice sounds over the pieces heard of it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -99,14 +101,10 @@ pub struct Kept {
 /// voices. A voice heard in `LEAST_PIECES` pieces or more, whose nearest
 /// person is within `NEAR` with the next nearest further by `CLEAR` or
 /// more, is that person where they're on the call, under a name nobody
-/// else on it goes by, and no other voice is within `NEAR` of them too.
+/// else on it goes by, and no other voice of the call is within `NEAR` of
+/// them too, or less than `CLEAR` further from them than it is.
 pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Option<&'a str>> {
-    let mut people: Vec<&str> = Vec::new();
-    for person in kept {
-        if !people.contains(&person.name.as_str()) {
-            people.push(&person.name);
-        }
-    }
+    let people = people(kept);
     let apart: Vec<Vec<Option<f32>>> = voices
         .iter()
         .map(|voice| {
@@ -141,20 +139,78 @@ pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Opti
         .map(|voice| {
             let person = clear[voice]?;
             let there = present.iter().filter(|&&one| one == people[person]).count() == 1;
+            let own = apart[voice][person]?;
             let another = (0..voices.len()).any(|other| {
-                other != voice && apart[other][person].is_some_and(|apart| apart <= NEAR)
+                let rivals = |theirs: f32| theirs <= NEAR || theirs < own;
+                other != voice && apart[other][person].is_some_and(rivals)
             });
             (there && !another).then_some(people[person])
         })
         .collect()
 }
 
-/// The sound of a far end that is one person, to keep under their name:
-/// that of its largest voice's worded pieces, where that voice holds
-/// `ONE_VOICE` of the far end's worded speech and `LEAST_PIECES` pieces.
-/// None for a far end where nobody holds that much, as when two share a
-/// seat, or one heard too little.
+/// Those `kept`, by name, each once, in the order they're kept.
+fn people(kept: &[Kept]) -> Vec<&str> {
+    let mut people: Vec<&str> = Vec::new();
+    for person in kept {
+        if !people.contains(&person.name.as_str()) {
+            people.push(&person.name);
+        }
+    }
+    people
+}
+
+/// How each voice of a call sounds, by its number: the sound of the
+/// worded pieces of those `heard` that were `grouped` into it.
+pub fn of_voices(heard: &[Heard], grouped: &[Option<usize>]) -> Vec<Sound> {
+    let voices = grouped.iter().flatten().max().map_or(0, |most| most + 1);
+    (0..voices)
+        .map(|voice| {
+            Sound::of(
+                heard
+                    .iter()
+                    .zip(grouped)
+                    .filter(|(piece, of)| piece.worded && **of == Some(voice))
+                    .map(|(piece, _)| piece.embedding.as_slice()),
+            )
+        })
+        .collect()
+}
+
+/// A far end's largest voice: how it sounds over its worded pieces, and
+/// how many samples of the far end's worded speech lie `outside` it, `of`
+/// how many in all.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Largest {
+    pub sound: Sound,
+    pub outside: usize,
+    pub of: usize,
+}
+
+impl Largest {
+    /// Its sound, to keep under the name of the one person on the far
+    /// end, where it is that far end's one voice: less than `LEAST_SHARE`
+    /// of the worded speech lies outside it, as `voices::group` takes a
+    /// far end to be one person's, and it was heard in `LEAST_PIECES`
+    /// pieces or more. None where more lies outside it, as when two share
+    /// a seat and the other says a tenth of it or more, since whoever
+    /// spoke most there needn't be who the far end is named for.
+    pub fn alone(self) -> Option<Sound> {
+        let one_voice = as_f64(self.of - self.outside) >= 0.5 * as_f64(self.of);
+        (one_voice && self.sound.pieces >= LEAST_PIECES).then_some(self.sound)
+    }
+}
+
+/// The sound of a far end that is one person, to keep under their name
+/// (`Largest::alone`); none where it isn't one voice, or was heard too
+/// little.
 pub fn alone(heard: &[Heard]) -> Option<Sound> {
+    largest(heard)?.alone()
+}
+
+/// The largest of the voices a far end's pieces group into, by the worded
+/// speech each holds; none for a far end with no worded speech.
+pub fn largest(heard: &[Heard]) -> Option<Largest> {
     let worded = |pieces: &[usize]| -> Vec<usize> {
         pieces
             .iter()
@@ -171,7 +227,8 @@ pub fn alone(heard: &[Heard]) -> Option<Sound> {
     let everything: Vec<usize> = (0..heard.len()).collect();
     let groups = voices::groups(heard);
     let largest = groups.iter().max_by_key(|group| said(group))?;
-    if as_f64(said(largest)) < ONE_VOICE * as_f64(said(&everything)) {
+    let all = said(&everything);
+    if all == 0 {
         return None;
     }
     let sound = Sound::of(
@@ -179,7 +236,11 @@ pub fn alone(heard: &[Heard]) -> Option<Sound> {
             .iter()
             .map(|&piece| heard[piece].embedding.as_slice()),
     );
-    (sound.pieces >= LEAST_PIECES).then_some(sound)
+    Some(Largest {
+        sound,
+        outside: all - said(largest),
+        of: all,
+    })
 }
 
 fn as_f64(n: usize) -> f64 {
@@ -242,7 +303,7 @@ mod tests {
 
     #[test]
     fn a_voice_near_one_person_kept_and_far_from_the_rest_takes_their_name() {
-        let voices = [sound(&from_a(0.3), 12), sound(&B, 12)];
+        let voices = [sound(&from_a(0.3), LEAST_PIECES), sound(&B, LEAST_PIECES)];
         assert_eq!(
             who(&voices, &book(), &["A", "B"]),
             [Some("A"), Some("B")],
@@ -266,6 +327,22 @@ mod tests {
             who(&[sound(&from_a(0.1), 12)], &alike, &["A"]),
             [None],
             "a voice as near a kept voice of someone not on the call was named for the one who is"
+        );
+    }
+
+    #[test]
+    fn a_voice_is_named_only_where_the_next_person_kept_is_clear_of_the_nearest() {
+        let alike = [kept("A", &A), kept("C", &from_a(0.15))];
+        assert_eq!(
+            who(&[sound(&A, 12)], &alike, &["A", "C"]),
+            [None],
+            "a voice only 0.15 nearer A's kept voice than C's, short of CLEAR, was named"
+        );
+        let apart = [kept("A", &A), kept("C", &from_a(0.25))];
+        assert_eq!(
+            who(&[sound(&A, 12)], &apart, &["A", "C"]),
+            [Some("A")],
+            "a voice 0.25 nearer A's kept voice than C's, past CLEAR, wasn't named for A"
         );
     }
 
@@ -294,6 +371,22 @@ mod tests {
             who(&voices, &book(), &["A", "B"]),
             [None, None, Some("B")],
             "two voices near A's kept voice weren't both left numbered, or B's lost its name"
+        );
+    }
+
+    #[test]
+    fn a_voice_is_named_only_clear_of_the_calls_other_voices() {
+        let rivals = [sound(&from_a(0.3), 12), sound(&from_a(0.4), 12)];
+        assert_eq!(
+            who(&rivals, &book(), &["A", "B"]),
+            [None, None],
+            "a voice 0.3 from A's kept voice was named with another of the call only 0.1 further"
+        );
+        let clear = [sound(&from_a(0.1), 12), sound(&from_a(0.4), 12)];
+        assert_eq!(
+            who(&clear, &book(), &["A", "B"]),
+            [Some("A"), None],
+            "a voice 0.1 from A's kept voice, the call's other 0.3 further, wasn't named for A"
         );
     }
 
@@ -332,22 +425,32 @@ mod tests {
 
     #[test]
     fn a_far_end_of_one_voice_is_kept_from_its_worded_pieces() {
-        let mut one = far_end(&[(&A, 12)]);
+        let mut one = far_end(&[(&A, LEAST_PIECES)]);
+        one.extend((0..2).map(|_| heard(&A, false)));
         one.extend((0..30).map(|_| heard(&B, false)));
         assert_eq!(
             alone(&one),
-            Some(sound(&A, 12)),
-            "a far end of one voice and hold music wasn't kept as that voice alone"
+            Some(sound(&A, LEAST_PIECES)),
+            "a far end of one voice and hold music wasn't kept as that voice's worded pieces alone"
         );
     }
 
     #[test]
-    fn a_far_end_nobody_holds_half_of_is_not_kept() {
-        let three = far_end(&[(&A, 12), (&B, 10), (&[0.0, 0.0, 1.0], 10)]);
+    fn a_far_end_is_kept_only_where_less_than_a_tenth_of_it_lies_outside_one_voice() {
         assert_eq!(
-            alone(&three),
+            alone(&far_end(&[(&A, 14), (&B, 10)])),
             None,
-            "a far end of three voices, the largest three eighths of it, was kept as one person's"
+            "a far end two share was kept as the voice of whoever said most of it"
+        );
+        assert_eq!(
+            alone(&far_end(&[(&A, 26), (&B, 3)])),
+            None,
+            "a far end with 3 pieces of 29 outside its largest voice was kept as one person's"
+        );
+        assert_eq!(
+            alone(&far_end(&[(&A, 28), (&B, 3)])),
+            Some(sound(&A, 28)),
+            "a far end with 3 pieces of 31 outside its largest voice wasn't kept"
         );
     }
 

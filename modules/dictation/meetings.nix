@@ -27,12 +27,11 @@ let
     IS1009a = "A";
     TS3003a = "B";
   };
-  recordings = ami.recordings (lib.attrNames mine);
   laid =
     name: mine:
     ami.laid "$out" ./tests/meetings/${name}.ref name {
       inherit mine;
-      headsets = recordings.${name};
+      headsets = ami.recordings.${name};
     };
 in
 runCommand "call-transcripts-meetings"
