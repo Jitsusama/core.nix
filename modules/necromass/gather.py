@@ -524,15 +524,9 @@ def pains(ask: Ask, said: str) -> None:
         return
     runs, count = ask.pain
     quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"
-    with contextlib.suppress(OSError, subprocess.SubprocessError):
-        subprocess.run(  # noqa: S603 a program named to this, and words fixed here
-            [runs, quiet, count, "met", "failed", PAINED, said],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=PAIN_WITHIN,
-            check=False,
-        )
+    asked = [runs, quiet, count, "met", "failed", PAINED, said]
+    with contextlib.suppress(FailedError):
+        outcome(asked, PAIN_WITHIN, "the count of pains")
 
 
 def within(value: object, *keys: str) -> object:
