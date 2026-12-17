@@ -14,4 +14,5 @@ a module of it that shares its imports:
   stay at one moment while they keep moving: where each build takes
   its time, where the kind built last at one moment is asked first
   at the next, and where a page's new watch built a kind between
-  two moments.
+  two moments. However long a moment's builds took, no watch is
+  sent more than ten times in any ten windows.
