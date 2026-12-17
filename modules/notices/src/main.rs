@@ -373,7 +373,8 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     })?;
     let most = judge.most.clone().filter(|most| most != "urgent");
     // Written at once, so the shell's history, where it was taken, is
-    // read only the once.
+    // read only the once, and so the id a history set aside begins the
+    // next at is kept: a start with no history counts from one.
     if let Err(why) = store::write(&kept, &holding) {
         eprintln!("notices: can't write {}: {why}", kept.display());
     }
