@@ -440,3 +440,9 @@ function sessionOf(item, known) {
     return parked ? { session: parked, wake: true } : null;
 }
 
+
+// A stub, so the cases of a put-off said in other words fail by what
+// they assert: the code is the next commit's.
+function reworded(_asked, _settled) {
+    return [];
+}

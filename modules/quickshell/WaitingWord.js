@@ -88,3 +88,18 @@ function wordOn(item, done, put) {
     return { gone: false, putOff: false,
         back: anew ? { how: "done", at: done, anew: true, changed: [] } : null };
 }
+
+// Stubs, so the cases that hold what is told and rung as a to-do waits
+// again fail by what they assert: the code is the next commit's.
+function named(_key, _who) {
+    return "";
+}
+function tended(_memory, _heard, now) {
+    return { memory: { since: now, back: {}, same: {} }, lines: [] };
+}
+function owes(_memory, _id, _item) {
+    return false;
+}
+function rung(memory, _id) {
+    return memory;
+}

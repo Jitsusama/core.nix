@@ -58,3 +58,9 @@ function note(each, said, told) {
     const span = waited(each.raisedAt, told.now);
     return words.concat(span === "" ? [] : [fill(said.waitedFor, { span })]).join(" \u00b7 ");
 }
+
+// A stub, so the cases of what a row back under his word says fail by
+// what they assert: the code is the next commit's.
+function backWhy(_back, _said) {
+    return "";
+}

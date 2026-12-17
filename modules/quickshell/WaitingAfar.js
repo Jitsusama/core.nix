@@ -393,3 +393,9 @@ function sayer(item) {
         && ADDRESS.test(address);
     return shaped ? `the session ${address}` : "a session";
 }
+
+// A stub, so the cases of a word of his said in other words fail by
+// what they assert: the code is the next commit's.
+function reworded(_afar, _words) {
+    return [];
+}
