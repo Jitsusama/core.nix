@@ -98,7 +98,7 @@ describe("what the quests have waiting on the person", () => {
 			"Approve the proofs for M6HZ8T (later, 2 min)",
 		);
 		expect(askLine(item({ when: "now", wasReady: true }))).toBe(
-			"Approve the proofs for M6HZ8T (later, as no session runs on its quest, 2 min)",
+			"Approve the proofs for M6HZ8T (later, as no session runs on its hypha, 2 min)",
 		);
 	});
 
@@ -111,7 +111,7 @@ describe("what the quests have waiting on the person", () => {
 		} as const;
 
 		expect(whatWaitsText(waits, 0)).toContain(
-			"What the quests have waiting couldn't be read: EACCES.",
+			"What the hyphae have waiting couldn't be read: EACCES.",
 		);
 		expect(whollyRead(waits), "an unread ask leaves it not wholly read").toBe(
 			false,

@@ -18,6 +18,7 @@ import {
 	PRIORITY_WORDS,
 	saidId,
 	saidKind,
+	saidStanding,
 } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { sessionRealmName } from "../../../lib/internal/machine/realm.ts";
@@ -593,9 +594,7 @@ function renderShow(
 	const fm = projection.frontMatter;
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
-	lines.push(
-		`  kind: ${fm.kind}  status: ${fm.status}  priority: ${fm.priority}  parent: ${fm.parent ?? "none"}  updated: ${fm.updated}`,
-	);
+	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

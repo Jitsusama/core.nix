@@ -801,7 +801,7 @@ describe("a kept hub", () => {
 		const above = await aboveFor(at);
 
 		expect(above).toMatchObject({
-			none: expect.stringContaining("no live cell on a quest above it"),
+			none: expect.stringContaining("no live cell on a hypha above it"),
 		});
 	});
 
@@ -1044,7 +1044,7 @@ describe("a kept hub", () => {
 		const above = await aboveFor(at);
 
 		expect(above).toMatchObject({
-			none: expect.stringContaining("no quest is above it"),
+			none: expect.stringContaining("no hypha is above it"),
 		});
 		expect(asked).not.toHaveBeenCalled();
 	});

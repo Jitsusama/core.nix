@@ -97,7 +97,7 @@ describe("reopen", () => {
 
 			expect(result).toMatchObject({ ok: true });
 			expect(result.ok && result.message).toContain(
-				`Reopened quest ${other}; now active.`,
+				`Regrew hypha ${other}; now growing.`,
 			);
 			expect(result.ok && result.message).toContain(
 				`This session stays on ${loaded}.`,
@@ -112,7 +112,7 @@ describe("reopen", () => {
 
 			await handle(state, fakePi(), ctx, { action: "reopen", id: other });
 
-			expect(journeyOf(dir)).toContain("Reopened the quest.");
+			expect(journeyOf(dir)).toContain("Regrew the hypha.");
 		});
 
 		it("reopens it with no quest loaded", async () => {
@@ -138,7 +138,9 @@ describe("reopen", () => {
 			});
 
 			expect(again).toMatchObject({ ok: false });
-			expect(!again.ok && again.guidance).toContain(`Quest ${other} is active`);
+			expect(!again.ok && again.guidance).toContain(
+				`Hypha ${other} is growing`,
+			);
 			expect(!again.ok && again.guidance).not.toContain(loaded);
 		});
 
@@ -151,12 +153,12 @@ describe("reopen", () => {
 			});
 
 			expect(!result.ok && result.guidance).toContain(
-				"No quest goes by QEST-20200101-NOSUCH",
+				"No hypha goes by QEST-20200101-NOSUCH",
 			);
 			expect(state.questId).toBe(loaded);
 		});
 
-		it("refuses a document's id, since a finished document is never reopened", async () => {
+		it("refuses a document's id, since a finished document is never regrown", async () => {
 			const { state, ctx } = await retiredBeside();
 
 			const result = await handle(state, fakePi(), ctx, {
@@ -165,7 +167,7 @@ describe("reopen", () => {
 			});
 
 			expect(!result.ok && result.guidance).toContain(
-				"a finished document is never reopened",
+				"a finished document is never regrown",
 			);
 		});
 
@@ -207,7 +209,7 @@ describe("reopen", () => {
 				await handle(state, fakePi(), ctx, { action: "undo" }),
 			);
 
-			expect(undone.message).toBe("Undid reopen of 1 quest.");
+			expect(undone.message).toBe("Undid reopen of 1 hypha.");
 			expect(readme(dir)).toMatch(/status:\s*retired/);
 			expect(journeyOf(dir)).toContain("Reverted the reopen (undo).");
 		});
@@ -224,7 +226,7 @@ describe("reopen", () => {
 				await handle(state, fakePi(), ctx, { action: "reopen", id: other }),
 			);
 
-			expect(result.guidance).toContain(`Quest ${other} is paused`);
+			expect(result.guidance).toContain(`Hypha ${other} is paused`);
 			expect(readme(dir)).toMatch(/status:\s*paused/);
 		});
 

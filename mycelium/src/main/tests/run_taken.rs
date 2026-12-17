@@ -346,3 +346,33 @@ fn a_run_that_says_the_flag_twice_tolerates_both_taints() {
         "each key said after the flag is a taint the work tolerates, in the order said"
     );
 }
+
+// A run at a commit is asked by one flag beside the machine it names,
+// and never beside a folder or input: the machine lays the folder it
+// runs in, and the run reads nothing.
+#[test]
+fn a_run_names_the_commit_it_runs_at_and_no_folder_or_input_beside_it() {
+    let at = "nest@0123456789abcdef0123456789abcdef01234567";
+    let line = |more: &[&'static str]| {
+        let line = [
+            "mycelium",
+            "run",
+            "--need",
+            "machine=osprey",
+            "--commit",
+            at,
+        ];
+        let typed = (line.into_iter().chain(more.iter().copied())).chain(["--", "true"]);
+        Command::try_parse_from(typed).map(|asked| asked.action)
+    };
+    assert!(
+        matches!(line(&[]), Ok(Some(Action::Run(_)))),
+        "a run's line that names a commit asks for a run"
+    );
+    for beside in [&["--folder", "/var/empty"][..], &["--input"][..]] {
+        assert!(
+            line(beside).is_err(),
+            "{beside:?} beside a commit is refused as it is typed"
+        );
+    }
+}

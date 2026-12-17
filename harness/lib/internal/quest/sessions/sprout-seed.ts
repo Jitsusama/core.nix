@@ -241,10 +241,10 @@ export function sproutAlias(
  */
 function alsoSaid(also: readonly string[]): string {
 	if (also.length === 1) {
-		return ` Quest ${also[0]} holds this work as well, where one quest should: tell the person, so the two can be made one.`;
+		return ` Hypha ${also[0]} holds this work as well, where one hypha should: tell the person, so the two can be made one.`;
 	}
 	const named = `${also.slice(0, -1).join(", ")} and ${also.at(-1)}`;
-	return ` Quests ${named} hold this work as well, where one quest should: tell the person, so all ${also.length + 1} can be made one.`;
+	return ` Hyphae ${named} hold this work as well, where one hypha should: tell the person, so all ${also.length + 1} can be made one.`;
 }
 
 /**
@@ -277,7 +277,7 @@ export function sproutedWords(
 	const asked = (words: string) => JSON.stringify(words);
 	const fill = joined
 		? " It is the work's source"
-		: " Read it and fill the quest's Summary and Purpose from it";
+		: " Read it and fill the hypha's Summary and Purpose from it";
 	const source = !seed.link
 		? ` from the words it was asked with: ${asked(seed.words ?? "")}.`
 		: linkIs === "place"
@@ -290,9 +290,9 @@ export function sproutedWords(
 		const peers = joined.peers ? ` ${joined.peers}` : "";
 		const others = (joined.also ?? []).filter(isId);
 		const also = others.length ? alsoSaid(others) : "";
-		return `This session was sprouted, and quest ${questId}, which already holds this work, is loaded for it${source}${seed.words ? whose : ""}${asker}${peers}${also} Read its README and Journey before you act, since others may have worked on it; carry it on from where it stands, merge what passes its checks, and tell the person what it needs from them as it comes.`;
+		return `This session was sprouted, and hypha ${questId}, which already holds this work, is extended for it${source}${seed.words ? whose : ""}${asker}${peers}${also} Read its README and Journey before you act, since others may have worked on it; carry it on from where it stands, merge what passes its checks, and tell the person what it needs from them as it comes.`;
 	}
-	return `This session was sprouted, and quest ${questId} is made and loaded for it${source}${seed.words ? whose : ""}${asker} The whole quest is yours: retitle it if its title says the work badly, plan it, build it, merge what passes its checks, and tell the person what it needs from them as it comes, each line saying the work, why it exists, where it stands and what you ask. Nobody else loads it.`;
+	return `This session was sprouted, and hypha ${questId} is germinated and extended for it${source}${seed.words ? whose : ""}${asker} The whole hypha is yours: retitle it if its title says the work badly, plan it, build it, merge what passes its checks, and tell the person what it needs from them as it comes, each line saying the work, why it exists, where it stands and what you ask. Nobody else extends it.`;
 }
 
 /**
@@ -318,7 +318,7 @@ export function toldSaid(seed: SproutSeed): string {
  */
 export function unrecordedSaid(costs: readonly string[]): string {
 	if (costs.length === 0) return "";
-	return ` This start couldn't write all it meant to on the quest, and no log holds what it missed: ${costs.join("; ")}. Tell the person, so a second start of this work has a reason they can find.`;
+	return ` This start couldn't write all it meant to on the hypha, and no log holds what it missed: ${costs.join("; ")}. Tell the person, so a second start of this work has a reason they can find.`;
 }
 
 /**

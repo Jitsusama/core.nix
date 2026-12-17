@@ -104,7 +104,7 @@ export class RecordWatch {
 			this.reported.set(quest, reported);
 		}
 		if (fresh.size === 0) return;
-		return `Quest workflow: that call left a quest record out of shape. Put it right now:\n${describe(fresh)}`;
+		return `Hypha workflow: that call left a hypha record out of shape. Put it right now:\n${describe(fresh)}`;
 	}
 
 	/**
@@ -128,7 +128,7 @@ export class RecordWatch {
 			return;
 		}
 		this.lastAsked = asked;
-		return `Quest workflow: this run left quest records out of shape. Put them right before finishing:\n${describe(left)}`;
+		return `Hypha workflow: this run left hypha records out of shape. Put them right before finishing:\n${describe(left)}`;
 	}
 
 	private breakage(quest: string): Map<string, Breakage> {

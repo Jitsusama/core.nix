@@ -224,7 +224,7 @@ export async function releaseTree(
 	// keeps its record and knows what pruning it means.
 	if (found.providerId === CLAIMED_PROVIDER) {
 		return refuse(
-			`${GLYPH.refused} ${found.path} is held by a quest, not by this tool. Give it back with quest tree-release, passing it as cwd.`,
+			`${GLYPH.refused} ${found.path} is held by a hypha, not by this tool. Give it back with hypha tree-release, passing it as cwd.`,
 		);
 	}
 

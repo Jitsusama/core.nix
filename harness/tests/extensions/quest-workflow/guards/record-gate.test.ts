@@ -75,14 +75,14 @@ describe("the record gate", () => {
 
 	it("refuses removing the README", async () => {
 		const verdict = await check("bash", { command: "rm README.md" });
-		expect(verdict?.reason).toContain("`quest retire`");
+		expect(verdict?.reason).toContain("`hypha regress`");
 	});
 
 	it("refuses a hand-made document", async () => {
 		const verdict = await check("write", {
 			path: join(questDir, "plans/PLAN-20260924-NEW001.md"),
 		});
-		expect(verdict?.reason).toContain("`quest draft`");
+		expect(verdict?.reason).toContain("`hypha colonise`");
 	});
 
 	it("judges another quest's folder while this one is loaded", async () => {
@@ -113,6 +113,6 @@ describe("the record gate", () => {
 
 	it("says it is the quest workflow speaking", async () => {
 		const verdict = await check("write", { path: join(questDir, "x.txt") });
-		expect(verdict?.reason).toMatch(/^Quest workflow: /);
+		expect(verdict?.reason).toMatch(/^Hypha workflow: /);
 	});
 });

@@ -830,18 +830,15 @@ fn reports(
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
     };
-    for period in Period::ALL {
-        for cut in Cut::ALL {
-            let id = format!("{}/{}", period.id(), cut.id());
-            let (tally, rows) = report::tally_of(picture, period, cut);
-            of.push((id.clone(), rows));
-            keep(
-                id.clone(),
-                &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
-                tally.report(period, cut, TOP),
-            );
-            tallies.insert(id, tally);
-        }
+    for (period, cut, tally, rows) in report::tallies(picture) {
+        let id = format!("{}/{}", period.id(), cut.id());
+        of.push((id.clone(), rows));
+        keep(
+            id.clone(),
+            &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
+            tally.report(period, cut, TOP),
+        );
+        tallies.insert(id, tally);
     }
     keep(
         "summary".into(),
@@ -1389,7 +1386,7 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::history::History;
     use crate::time::HOUR;
@@ -1425,7 +1422,7 @@ mod tests {
         );
     }
 
-    pub(super) fn config() -> crate::config::Config {
+    pub(crate) fn config() -> crate::config::Config {
         serde_json::from_value(serde_json::json!({
             "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
             "state": "/none", "zone": "UTC",

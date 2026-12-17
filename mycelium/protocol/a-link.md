@@ -453,7 +453,8 @@ The lines are:
    group it is sent to (`#` and a group, a quest's reaching the quests
    under it) lives, as the presences that end sent say; where it
    answers (`re`) a message from a peer there; where it answers any,
-   this end reached the other as a worker and a message sent to the
+   this end reached the other as a worker, or both are workers and
+   the link proved the other, and a message sent to the
    address that signed the answer would go there; or where its
    addressing can't be judged, as when it names no target or a target
    that is neither. An answer
@@ -1067,8 +1068,18 @@ The lines are:
    once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
-   a far `at` lags by about a minute at most. To a worker such a
-   change goes at most once every 10 minutes, so there a far `at`
+   a far `at` lags by about a minute at most. So goes, to an end
+   that is no worker, what a held session's `step`, `stepDetail`,
+   `strip`, `footer`, `code` and `usage` say while its holder counts
+   no terminal joined to it (`joinedAs`, below), but for when the
+   last turn of one not at work ended, and with them the model
+   calls its `load` counts this hour (`now.calls` and
+   `now.forOthers`), never what that says it was handed: nobody
+   shows it, and a terminal that joins moves its holder's count,
+   which goes at once with all that was held back, while a holder
+   that says no count slows nothing. To a worker a change of only
+   what none reads goes at most once every 10 minutes, so there a
+   far `at`
    lags by about ten minutes at most, and a worker's node reads one
    older by that wherever it reads one. By it that node reads which
    names a session out of reach has left, which the lag may make
@@ -1264,7 +1275,9 @@ The lines are:
    comes with no `held`, so it is a node's word and never the
    session's, though the word of an end older than the field, which
    drops none, is its session's own; it is drawn and nothing is
-   weighed by it. A patch says a change to it as any field's, an end
+   weighed by it, though the end that writes it paces by the count
+   it read (the frame's pace, above). A patch says a change to it
+   as any field's, an end
    older than it keeps the field and reads nothing of it, and a stub
    of a session living elsewhere, which names no `held`, says none;
    a session cut for its reader with its `held` named says it still.
@@ -1371,7 +1384,7 @@ The lines are:
    row said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is
    kept home where the README of this machine's own copy says
-   `documents: home`, read as
+   `documents: home`, or a realm that is not its node's, read as
    [A Quest's Open View](the-socket/hyphae.md#a-quests-open-view) reads it, so a mark
    that can't be read keeps it, and so does a quest this machine
    holds nothing of, whose mark isn't here to read, and words a
@@ -2095,6 +2108,10 @@ The lines are:
     which this end proves nothing of and the node keeps beside
     `from` in its record, steering nothing by it; an end from
     before the word drops it, and its node keeps `from` alone. Its
+    `commit`, where it says one (The Socket, `mycelium run
+    --commit`), is handed on as heard, its command inside it; an
+    end from before the word drops it, which leaves its node a run
+    that names no command, and that node refuses it. Its
     `made` is dropped as it is heard too: the end that
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
@@ -5327,7 +5344,24 @@ Three seams shape a link:
   sender, of at most 64 senders a link. The sessions gone are read at
   a link's first need, and that reading stands a minute or until the
   link lets one of that worker's go, so one let go by another hand
-  is known within the minute. One that names as its sender the
+  is known within the minute. One a worker beside this one signs
+  with a name a session living here answers to is kept where it
+  answers a message (`re`), the link proved that worker, and each
+  session that holds the name lives here in a hold this machine's
+  node started as an arrival from that worker, no earlier than the
+  word's id says it was sent: an answer a session gave before it
+  was carried here with no machine between that kept its lines.
+  The record is this node's own, made as it let the arrival in,
+  so a worker signs so only for a session it carried here itself.
+  The log names the first such line of each sender.
+  Still refused: one signed so that answers nothing, one over a
+  link that proved no worker beside, one for a name held by a
+  session that arrived from another machine or by no carry, one
+  stamped after the hold of the arrival started, which the
+  session never gave on that worker, and each after the session's
+  hold is started again, which says no arrival. The stamp is the
+  worker's to write, so that holds a late word and not a node
+  that lies of one. One that names as its sender the
   worker's own node, letter for letter as a node writes its name,
   `mycelium@` and the worker's machine with each `-` an `_`, is
   kept too where something held the worker to that name before it

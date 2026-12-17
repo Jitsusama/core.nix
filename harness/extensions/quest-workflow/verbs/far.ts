@@ -118,7 +118,7 @@ export function asksNode(state: QuestState, id: string | undefined): boolean {
 function keptWhy(word: string): string {
 	switch (word) {
 		case "Home":
-			return "its quest keeps its documents at home";
+			return "its hypha keeps its documents at home";
 		case "Token":
 			return "it holds something shaped like a token";
 		case "Long":
@@ -188,7 +188,7 @@ export async function showFar(
 		return isId(id) && subdirForDocumentId(id)
 			? saidAfter(
 					here,
-					"If it is a document of a quest kept on another machine, show that quest by its id first: its record names its documents, and this then finds it.",
+					"If it is a document of a hypha kept on another machine, show that hypha by its id first: its record names its documents, and this then finds it.",
 				)
 			: here;
 	}
@@ -249,6 +249,6 @@ export function loadFar(
 	if (!named || !isQuestId(named)) return here;
 	return saidAfter(
 		here,
-		`If another machine keeps it, \`quest show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`quest spawn\`, or by hand with \`mycelium share ${named} --to ${machine} --seat\`. Shared without \`--seat\`, the quest is here to read only.`,
+		`If another machine keeps it, \`hypha show\` reads it through this room's node. Working on it here takes a share of it given to this room for its seat: a session on the machine that keeps it gives one with \`hypha inoculate\`, or by hand with \`mycelium share ${named} --to ${machine} --seat\`. Shared without \`--seat\`, the hypha is here to read only.`,
 	);
 }

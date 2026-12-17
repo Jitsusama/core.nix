@@ -140,7 +140,7 @@ async function endSelf(
 /** mesh_end's words and what it takes, as tools.ts registers them. */
 export const END_TOOL = {
 	description:
-		"End this session by its own address. Any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose quest is concluded or retired ends itself without this. On another's address it ends nothing: a session ends only itself, so ask that session by its address to end itself.",
+		"End this session by its own address. Any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose hypha is autolysed or regressed ends itself without this. On another's address it ends nothing: a session ends only itself, so ask that session by its address to end itself.",
 	parameters: Type.Object({
 		peer: Type.String({
 			description:

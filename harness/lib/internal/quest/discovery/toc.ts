@@ -88,7 +88,7 @@ export function renderToc(index: QuestIndex, taken?: TakenUp): string {
 		}
 	}
 
-	const sections: string[] = ["# Quests", ""];
+	const sections: string[] = ["# Hyphae", ""];
 	for (const { priority, label } of PRIORITY_LABELS) {
 		const group = sortEntries(
 			live.filter((e) => e.doc.frontMatter.priority === priority),

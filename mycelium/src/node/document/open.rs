@@ -11,7 +11,7 @@ use std::fs;
 
 use serde_json::Value;
 
-use super::{Missing, Sent, Text, marked_home, shape_of, text_of};
+use super::{Sent, Text, shape_of, text_of};
 use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::{Holder, Kept, Open, OpenItem, Opened};
@@ -241,8 +241,10 @@ pub(super) fn summary(text: &str) -> Option<String> {
     Some(cut(&paragraph, SUMMARY_MOST).0)
 }
 
-/// The open view of the quest whose `folder` and `readme` were opened
-/// ([`super::opened`]) and whose hypha the index held as `record`: what each
+/// The open view of the quest whose `folder` was opened
+/// ([`super::opened`]), whose README keeps its documents `home` or
+/// doesn't ([`super::marked_home`]), and whose hypha the index held
+/// as `record`: what each
 /// document the record names leaves open ([`opens`]), but its
 /// journey, and its README's Summary ([`summary`]). Every
 /// document read is one the record names, read as one asked for by
@@ -258,20 +260,16 @@ pub(super) fn summary(text: &str) -> Option<String> {
 /// the quest holds, and where one it names couldn't be read, which
 /// fails no view: the rest is said. The sessions that hold the quest
 /// are the node's to say ([`crate::node::Shared::hypha`]).
-pub(super) fn view(
-    folder: &fs::File,
-    readme: fs::File,
-    mut record: Value,
-) -> Result<Sent, Missing> {
+pub(super) fn view(folder: &fs::File, home: bool, mut record: Value) -> Sent {
     let mut view = Open::default();
-    if marked_home(readme)? {
+    if home {
         view.home = true;
         // A record of a quest kept home goes only to an end the quest
         // was given, and a view goes to any: what its README says of
         // it stays home with its documents, its title first, since
         // the title of such a quest may itself be the matter.
         view.keeps_home(&mut record);
-        return Ok(Sent::Open(record, Box::new(view)));
+        return Sent::Open(record, Box::new(view));
     }
     let names: Vec<String> = (record["documents"].as_array().into_iter().flatten())
         .filter_map(|document| document["name"].as_str())
@@ -320,5 +318,5 @@ pub(super) fn view(
         view.documents.push(opened);
     }
     view.more |= unsaid;
-    Ok(Sent::Open(record, Box::new(view)))
+    Sent::Open(record, Box::new(view))
 }

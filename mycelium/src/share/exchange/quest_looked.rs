@@ -18,7 +18,8 @@ pub(super) struct Gathered {
     pub(super) holds: Vec<Say>,
     /// The quests whose whole record it carries, not the README alone.
     pub(super) whole: BTreeSet<String>,
-    /// The quests it passed over, as those above are withheld.
+    /// The quests it passed over: those above, as they are withheld,
+    /// and one ended here that is shared again for another machine.
     pub(super) passed_over: BTreeSet<String>,
 }
 
@@ -26,8 +27,9 @@ impl Exchange {
     /// Looks at quest `id`, one this look serves, as
     /// [`Self::look_quests`] looks at each: it stops one that has
     /// ended or is spent, which only a look that has to `decide` it
-    /// asks, passes over one withheld, and of any other walks what
-    /// changed and gathers in `look` what is said of it.
+    /// asks, passes over one withheld or shared again for another
+    /// machine's sake ([`Self::ends_for_another`]), and of any other
+    /// walks what changed and gathers in `look` what is said of it.
     pub(super) fn looks_at_quest(
         &mut self,
         ledgers: &Ledgers,
@@ -36,8 +38,14 @@ impl Exchange {
         look: &mut Gathered,
     ) -> io::Result<()> {
         let ended = self.ended_as_looked(&id);
-        if ended && self.has_ended_there(&id) && self.stops_ended(ledgers, &id)? {
-            return Ok(());
+        if ended && self.has_ended_there(&id) {
+            if self.ends_for_another(ledgers, &id) {
+                look.passed_over.insert(id);
+                return Ok(());
+            }
+            if self.stops_ended(ledgers, &id)? {
+                return Ok(());
+            }
         }
         if decide && self.spent_here(ledgers, &id)? {
             let why = "was shared for the quests under it, and none is shared now";

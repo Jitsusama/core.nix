@@ -93,7 +93,7 @@ const ASK_PARAMETERS = Type.Object({
 	set: Type.Optional(
 		Type.String({
 			description:
-				"A named roster from review.ask.sets to ask this round, or 'built-in' for the package's own. Only when the person asked for one: otherwise the quest's, the project's or the configured roster is chosen.",
+				"A named roster from review.ask.sets to ask this round, or 'built-in' for the package's own. Only when the person asked for one: otherwise the hypha's, the project's or the configured roster is chosen.",
 		}),
 	),
 	owed: Type.Optional(
@@ -219,7 +219,7 @@ export function registerAskTool(pi: ExtensionAPI): void {
 			"Ask other models about a change: a council, a judge over it, the rounds so far, or a retry of one participant.",
 		promptGuidelines: [
 			"Run a council, which shows its progress and, still running after a minute, moves to the background with its result arriving later as a message of its own; use start only when the person asked for a round in the background, and say that it is running there.",
-			"The roster is chosen, first match winning: the set this round names, the set the loaded quest names (review.ask.quests), the set the project names (review.ask.projects), the review.ask roster, then a built-in roster of four reviewers and a judge. Name a set only when the person asked for one; the answer says which layer chose. A participant with no model runs on the session's model, at high thinking unless it says otherwise.",
+			"The roster is chosen, first match winning: the set this round names, the set the hypha this session extends names (review.ask.quests), the set the project names (review.ask.projects), the review.ask roster, then a built-in roster of four reviewers and a judge. Name a set only when the person asked for one; the answer says which layer chose. A participant with no model runs on the session's model, at high thinking unless it says otherwise.",
 			"When a judge is done, check each of its findings against the source yourself before deciding it, then group what holds up by root cause and fix causes rather than symptoms.",
 			"A council is the discovery pass and a judge consolidates it, so run a council first; a judge with no council to read is refused rather than asked to invent one.",
 			"An id that has raised findings is held to the model, thinking level, tools and persona it meant. Reconfiguring one is refused, and the refusal names both ways out: another id, or release this one and accept that its findings no longer identify who raised them.",
