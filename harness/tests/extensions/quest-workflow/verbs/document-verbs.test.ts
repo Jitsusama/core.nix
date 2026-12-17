@@ -583,7 +583,7 @@ describe("documents of a quest this session has not loaded", () => {
 
 		expect(result.message).toContain(`It belongs to ${other.id}`);
 		expect(readFileSync(other.planPath, "utf8")).toMatch(/stage: concluded/);
-		expect(journeyOf(other.dir)).toContain(`Concluded plan ${other.planId}.`);
+		expect(journeyOf(other.dir)).toContain(`Sporulated plan ${other.planId}.`);
 		expect(readFileSync(join(state.questDir ?? "", "README.md"), "utf8")).toBe(
 			ownReadme,
 		);
@@ -695,7 +695,7 @@ describe("hand edits of owned front matter", () => {
 			tmpRoot,
 		);
 		const owned = verdicts.find((v) => v.guard === "quest-owned-fields");
-		expect(owned?.reason).toContain("`conclude`");
+		expect(owned?.reason).toContain("`sporulate`");
 	});
 
 	it("let everything else in the file through", async () => {

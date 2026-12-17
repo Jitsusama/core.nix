@@ -84,6 +84,18 @@ export function saidActions(kept: string): string[] {
 	return said.length > 0 ? said : [kept];
 }
 
+/**
+ * The word the tool takes for ending a hypha as the workflow keeps it,
+ * for a refusal that names the act: `autolyse` for a conclude and
+ * `regress` for a retire.
+ */
+export function saidSeal(kept: "conclude" | "retire"): string {
+	const said = Object.entries(SAID_ACTIONS).find(
+		([, action]) => action.kept === kept && action.ends === "quest",
+	);
+	return said?.[0] ?? kept;
+}
+
 /** The word an answer gives for each kind a record keeps. */
 const KIND_SAID: Readonly<Record<QuestKind, string>> = {
 	quest: "hypha",
