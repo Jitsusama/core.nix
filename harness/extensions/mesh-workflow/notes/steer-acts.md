@@ -177,7 +177,16 @@ In place of words ([Steer](steer.md)), a steer may carry an
   Otherwise it answers nothing, is kept as no late pick, the
   window says so, and its talk fails saying the look was shown
   again and still waits, where a look that is gone says nothing
-  waits for it. An answer naming none is taken by whichever
+  waits for it. Words for a look that takes only its choices
+  fail its talk saying so, and that it still waits for a pick.
+  An answer to a session that is being carried, which takes
+  nothing here, fails its talk saying the session is moving and
+  that what it answers still waits, to be answered again in a
+  moment: both once said nothing waited, while the row stood.
+  The second is said of nothing else (`ANSWER_CARRIED`), so the
+  talks under an inbox's `replies/` whose `failed` line holds it
+  are the person's answers turned back at a carry, to be
+  counted. An answer naming none is taken by whichever
   showing stands. A look kept before looks counted says none, as
   does one whose file names anything but a whole number from
   one, so an answer naming one is not taken by it and the next
