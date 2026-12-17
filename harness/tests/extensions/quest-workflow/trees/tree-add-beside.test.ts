@@ -4,11 +4,9 @@
  * and an ask that can't be says how a tree is named.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
 	clearTreeProviders,
@@ -17,43 +15,33 @@ import {
 import { listTreesOnQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { disposeRepo, freshRepo } from "../../../support/git-fixture.ts";
-import { createEnvGuard, fakeCtx } from "../_helpers.ts";
+import { fakeCtx } from "../_helpers.ts";
+import { buildState, createQuest } from "../support/verbs.ts";
 
 /** The hypha's first session, and the address a tree beside is named by. */
 const FIRST = "01a2858f-51eb-77cb-8845-fd7400000a11";
 const SECOND = "01a2858f-51eb-77cb-8845-fd7400000b22";
 const SECOND_ADDRESS = "00000b22";
 
-const envGuard = createEnvGuard();
-let tmpRoot: string;
 let repoRoot: string;
-let state: ReturnType<typeof createQuestState>;
+let state: ReturnType<typeof buildState>;
 /** The hypha's id as a tree is named for it, and its record's folder. */
 let own: string;
 let questDir: string;
 
 beforeEach(async () => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "tree-add-beside-"));
 	repoRoot = await freshRepo("tree-add-beside-repo");
 	clearTreeProviders();
 	registerBuiltinTreeProviders();
-	state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
-	const created = await handle(state, fakePi(), fakeCtx(tmpRoot, FIRST), {
-		action: "create",
-		title: "Several Lanes",
-	});
-	if (!created.ok) throw new Error(created.guidance);
-	const details = created.details as { id: string; path: string };
-	own = details.id.toLowerCase();
-	questDir = join(details.path, "..");
+	state = buildState();
+	const hypha = await createQuest(state, "Several Lanes");
+	own = hypha.id.toLowerCase();
+	questDir = dirname(hypha.path);
 });
 
 afterEach(() => {
-	rmSync(tmpRoot, { recursive: true, force: true });
 	disposeRepo(repoRoot);
 	clearTreeProviders();
-	envGuard.leave();
 });
 
 /** A tree-add by `session`, naming a tree only where `name` is given. */
