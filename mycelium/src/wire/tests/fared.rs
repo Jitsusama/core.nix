@@ -83,3 +83,34 @@ fn what_is_said_stuck_past_a_bound_or_in_another_shape_reads_as_not_said_and_the
         );
     }
 }
+
+// An object that names no session says none is stuck, which is not
+// the same as saying nothing: it takes back all said before. So it
+// is written back as an object, and each word as it was said, a key
+// this build knows nothing of among them.
+#[test]
+fn what_is_said_stuck_is_written_back_as_read_and_an_empty_one_apart_from_none_said() {
+    let none = with_stuck(json!({}));
+    assert_eq!(
+        asked_back(&none),
+        none,
+        "wanted «none stuck» written back apart from a key left out"
+    );
+    let mut later = stuck_on("bash: cd /tmp; command -v dt");
+    later["seen"] = json!({"by": "a later build"});
+    let said = with_stuck(json!({"lane-1": stuck_on("a"), "lane-2": later}));
+    assert_eq!(
+        asked_back(&said),
+        said,
+        "wanted each session's word written back whole, as it was read"
+    );
+    let most: serde_json::Map<String, Value> = (0..1024)
+        .map(|one| (format!("lane-{one}"), stuck_on("a")))
+        .collect();
+    let full = with_stuck(Value::Object(most));
+    assert_eq!(
+        asked_back(&full),
+        full,
+        "wanted as many sessions as are kept read, each"
+    );
+}
