@@ -120,14 +120,16 @@ pub(super) fn zone_beside<S: Store>(
 /// it, begins nothing where `zone` is neither a zone a cut may be
 /// given nor a repository as a start carries one: it names a forge
 /// this node doesn't know, said as that is, or nothing a tree is cut
-/// of.
+/// of, said with the word that asks for no repository beside them.
+/// A harness reads that one by its opening, from ` names a zone` to
+/// `its checkout`, so those words stand as they are.
 pub(super) fn names_none(hold: &str, named: &str, zone: Option<&Path>) -> String {
     match zone.and_then(Path::to_str).and_then(crate::sprout::carried) {
         Some(Err(unknown)) => format!("{hold} sprouts nothing on {named}: {}", unknown.why),
         _ => format!(
             "a sprout on {named} names a zone, a path of plain parts within its checkout, \
-             or a repository, as <host>:<owner>/<repo>, which {named} cuts a tree of its \
-             own for, so {hold} sprouts nothing there"
+             a repository, as <host>:<owner>/<repo>, or no repository, as `none`, so \
+             {hold} sprouts nothing there"
         ),
     }
 }

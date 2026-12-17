@@ -16,7 +16,8 @@
   asker until its VM end, so no two askers share one.
 - **VM end:** the second a made machine's run ends, which its provider
   keeps and tells the machine, so it can declare when it leaves.
-- **Logged image:** the image a provider boots, named by the id its image
-  maker logged, so a machine is never made of another of the same name.
+- **Logged image:** the image a provider boots, named by the id its
+  image maker logged, so a machine is never made of another of the same
+  name.
 - **Openings:** a provider's record of each run on a made machine, and
   each one refused, with its time, place and asker.

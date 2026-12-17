@@ -26,6 +26,17 @@ describe("the id a sprout's seed names for its quest", () => {
 		expect(seededId(ID, here())).toEqual({ use: ID });
 	});
 
+	// A starter on one harness mints the id and the session it starts,
+	// on another, judges it, so each takes what the other mints.
+	it("is taken under either prefix a hypha's id opens with", () => {
+		expect(seededId("HYPH-20261216-KESTR1", here())).toEqual({
+			use: "HYPH-20261216-KESTR1",
+		});
+		expect(
+			seededId("HYPH-20261216-KESTR1", here({ stands: () => true })),
+		).toEqual({ refused: "a hypha of that id or tag stands already" });
+	});
+
 	it("is taken where it was minted the day before, as a start over midnight is", () => {
 		expect(seededId("QEST-20261215-KESTR1", here())).toEqual({
 			use: "QEST-20261215-KESTR1",
@@ -55,7 +66,7 @@ describe("the id a sprout's seed names for its quest", () => {
 			"QEST-20261216-kestr1",
 			"QEST-20261216-KESTR12",
 			"PLAN-20261216-KESTR1",
-			"HYPH-20261216-KESTR1",
+			"RHIZ-20261216-KESTR1",
 		]) {
 			expect(seededId(id, here()), id).toEqual({
 				unused: "it isn't an id as a start mints one",

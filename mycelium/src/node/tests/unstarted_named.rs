@@ -20,10 +20,20 @@ mod brought;
 /// carry began. Its record keeps the carry as skiff's.
 fn osprey_keeping_skiffs(dir: &Path) -> (Shared<Memory>, PathBuf, jiff::Timestamp) {
     let (mut osprey, _session, began) = carried_on(dir, "KESTRL");
-    osprey.machine = "osprey".to_owned();
-    let scratch = osprey.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &osprey.hostname);
+    let handover = named_osprey(&mut osprey);
     (osprey, handover, began)
+}
+
+/// Has the node `skiff` go by osprey from here on, the handover its
+/// sessions left HARBOR's quest named for it as they name one, and
+/// answers that handover.
+fn named_osprey(skiff: &mut Shared<Memory>) -> PathBuf {
+    let scratch = skiff.scratch.clone().expect("it shares a scratch");
+    let was = through::handover(&scratch, QUEST, &skiff.machine);
+    skiff.machine = "osprey".to_owned();
+    let handover = through::handover(&scratch, QUEST, &skiff.machine);
+    fs::rename(was, &handover).expect("its handover goes by its name");
+    handover
 }
 
 /// As [`osprey_keeping_skiffs`], its record keeping the carry as

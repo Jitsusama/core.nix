@@ -102,13 +102,13 @@ export function registerWorkTool(pi: ExtensionAPI): void {
 			checkout: Type.Optional(
 				Type.String({
 					description:
-						"For tree and snapshot: a local checkout to cut from. Much cheaper than a remote, and required unless a remote is given.",
+						"For tree and snapshot: a local checkout to cut from. Left out, a repo key that spells its remote, as github:owner/repo does, is cut from the checkout this machine keeps of that repository.",
 				}),
 			),
 			remote: Type.Optional(
 				Type.String({
 					description:
-						"For tree and snapshot: a remote URL, for a repo with no local checkout. Note the git provider refuses to clone rather than spending ten minutes unasked.",
+						"For tree and snapshot: a remote URL, for a repo whose key spells none: the tree is cut from the checkout this machine keeps of it. Note the git provider refuses to clone rather than spending ten minutes unasked.",
 				}),
 			),
 			purpose: Type.Optional(

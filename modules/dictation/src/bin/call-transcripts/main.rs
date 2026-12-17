@@ -91,8 +91,12 @@
 //! removes what another build compiled there. The
 //! summarizer runs on `SUMMARIZER_DEVICE`, the GPU unless it's set, its
 //! compiled model kept in `SUMMARIZER_CACHE`, a folder of its own for
-//! the same reason. Its tokenizer needs OpenVINO's tokenizers library,
-//! found by `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
+//! the same reason. A load lets the cache of the model's files go as it
+//! reads them, and keeps it when `SUMMARIZER_KEEPS_CACHE` is 1, which
+//! reaches the summarizer from the daemon's own environment, or from
+//! the shell's as run by hand (load/cached.rs). Its tokenizer needs
+//! OpenVINO's tokenizers library, found by
+//! `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
 //! A voice is kept from a call with one other person, and a later call's
@@ -103,7 +107,6 @@
 
 mod apart;
 mod ask;
-mod bar;
 mod book;
 mod dumps;
 mod filed;
@@ -112,6 +115,7 @@ mod freed;
 mod hear;
 mod kept;
 mod left;
+mod load;
 mod mark;
 mod meet;
 mod meeting;

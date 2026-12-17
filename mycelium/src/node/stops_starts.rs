@@ -48,7 +48,9 @@
 //! hears it to turn new work from them too. How long a start or a
 //! stop it asked took is a line of the node's timings ([`timed`]).
 //! A machine whose link is let in is filled, by a program a third
-//! file of root's names ([`fills`]).
+//! file of root's names ([`fills`]): the machines the node may
+//! stop, the makes of its book, and those a fourth file names to
+//! be filled and nothing else ([`fills_too`]).
 //! Each look's line of such a node says, for every machine the
 //! file names, the one thing that kept the look from stopping it
 //! ([`whys`]), and of one that reads stopped, or that the node
@@ -85,6 +87,7 @@ mod armed;
 mod cordons;
 mod empties;
 mod fills;
+mod fills_too;
 mod left;
 mod left_unstarted;
 mod needs;

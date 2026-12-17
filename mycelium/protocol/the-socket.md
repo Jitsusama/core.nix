@@ -2897,7 +2897,12 @@ as after `-c` alone, goes through the launcher: a lane's first words
 and a reopened session's id are the two things a node words one after.
 That start, or a carried session's arrival word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
-so pi fences its commands so. Where the node's sessions run as an
+so pi fences its commands so. On a machine whose `declared` says
+`pi_fences_itself`, a sprout's own command, word for word, starts so
+too, as the `pi` it runs: within that machine's launcher its login
+shell reads no profile of the home and finds no `pi`. On every other
+machine a sprout's own command starts within the launcher. Where the
+node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
 opens the node's socket; so there every start held in a fence its
@@ -7926,8 +7931,9 @@ leave `typed_here` out ``; one an agent asks is refused
 asked, which only the person's own login says, and an agent asks
 this one, so nothing was started: leave `typed_here` out ``; and one
 whose asker the node can't see as the person's own login, asking
-from a session signed in to at the machine's own screen and keys
-(The Person's Marks), is refused
+from a session signed in to at the machine's own screen and keys or
+as the program proved to ask for the surface it names (The Person's
+Marks), is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave

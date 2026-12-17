@@ -1,0 +1,7 @@
+{
+	"name": "LIST_PATIENCE_MS",
+	"where": "lib/mesh/to-do-desk.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "How long the desktop's to-do daemon has to list its to-dos when the person's needs are read in a pi window. It answers from memory, so a daemon that hasn't answered by then is passed over: the to-dos are listed from the node all the same, and none is left off by the daemon's word in that read."
+}

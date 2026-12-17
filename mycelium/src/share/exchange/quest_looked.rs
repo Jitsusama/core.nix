@@ -90,8 +90,18 @@ impl Exchange {
             }
         }
         let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
+        // A worker beside this one is told a quest's scratch only
+        // while it is given the quest, as a carry gives it. Told
+        // none at the last look and some at this, it is said the
+        // quest whole: a look before the gift finds what stands in
+        // the handover and keeps it back, and a look says a file
+        // again only where it changed.
+        let handed = !self.sibling() || self.places.given(&self.other, &id);
+        let untold = |told: &Told| told.folders.is_empty() && !looked.scratch.is_empty();
+        let given_since = self.sibling() && handed && self.told.get(&id).is_some_and(untold);
         let anew = !self.told.contains_key(&id)
             || reopened
+            || given_since
             || self.whole.contains(&id) == carried.readme_alone;
         let (walk, record, due) = self.walks(&id, &looked);
         let record = record || anew;
@@ -147,7 +157,7 @@ impl Exchange {
         let reads = self.worker && !self.sent_whole(&id);
         // The machine that keeps copies is told no folder of a
         // quest's scratch, as an end sent its README alone isn't.
-        let bare = carried.readme_alone || self.untaken.keeper.is_some();
+        let bare = carried.readme_alone || self.untaken.keeper.is_some() || !handed;
         let says = self.says_of(&ledger, (bare, reads), ended);
         look.shares.insert(id, says);
         Ok(())

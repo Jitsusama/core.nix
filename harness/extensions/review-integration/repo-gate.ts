@@ -35,11 +35,21 @@
  *   command can write the refs and objects the file is read from, and
  *   the settings git itself runs by. A reload onto a tree is refused
  *   there for the same reason.
- * - As the checkout last fetched it. Nothing is fetched here: a merge
+ * - Believed only as origin has it now. A clone's refs and objects
+ *   are what a fenced command may write, one of another session that
+ *   shares the clone too: it could write a commit that holds the file
+ *   and put the clone's copy of origin's branch at it, for the next
+ *   unfenced merge to run as the account. So the clone's copy says
+ *   only whether a file is there to ask about. Where it shows one,
+ *   origin is asked which branch is its own and where that stands,
+ *   and the file is read at that commit, the branch fetched first
+ *   where the clone lacks it; where origin can't be asked, nothing
+ *   merges, since a gate skipped whenever it can't be read guards
+ *   nothing. Where it shows none, origin is asked nothing: a merge
  *   that pulled a large repository's history over a person's own line
- *   is what a gate's own reads were kept from (merge-gate.ts). Every
- *   sentence that says what was read names the commit it was read at,
- *   so a checkout behind the commit that names the gate shows as one.
+ *   is what a gate's own reads were kept from (merge-gate.ts), and the
+ *   sentence that says none ran names the commit last fetched, so a
+ *   checkout behind the commit that names the gate shows as one.
  *
  * Where no gate ran and the host refuses the merge for a status it
  * wants, the refusal says which status, on which head, and why no
@@ -69,17 +79,21 @@ export const REPO_GATE_FILE = ".pi/merge-gate.json";
 
 /**
  * How long each read of the checkout may take: git reading its own
- * objects, and at most one small file fetched where a clone keeps none.
+ * objects, at most one small file fetched where a clone keeps none,
+ * and origin asked where its own branch stands, or that branch fetched.
  */
 export const READ_MS = 30_000;
 
-/** Origin's own branch as a checkout last fetched it. */
+/**
+ * Origin's own branch as a checkout holds it: as origin said it stands
+ * where a gate was read there, as last fetched where none was found.
+ */
 export interface OriginsOwn {
 	/** The checkout it was read in. */
 	readonly cwd: string;
 	/** The branch, as the checkout tracks it: `origin/main`. */
 	readonly tracking: string;
-	/** The commit the checkout last fetched it at, in full. */
+	/** The commit it is read at, in full. */
 	readonly at: string;
 }
 
@@ -117,8 +131,10 @@ export function ended(ran: GateRun): string {
 
 /**
  * The gate `repo` names for itself, read in the checkout at `cwd` from
- * the file as origin's own branch holds it there, or as origin's
- * `base` does where the clone doesn't say which branch is origin's own.
+ * the file as origin's own branch holds it. Whether one is there to
+ * ask about is read from the clone's copy of that branch, or of
+ * origin's `base` where the clone doesn't say which branch is origin's
+ * own; one that is there is believed only as origin has it now.
  * A session whose commands run in `sandbox` reads none, and that is
  * said as the reason none ran. `queueLands` says whether a queue lands
  * the repo's changes, as its provider tells it, so the file may say
@@ -176,11 +192,8 @@ export async function repoGate(
 	if (tip.code !== 0 || at === "") {
 		return none(`the checkout at ${cwd} has no ${tracking}`);
 	}
-	const origins: OriginsOwn = { cwd, tracking, at };
-	const fetched = `${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)},`;
-
-	const where = `${REPO_GATE_FILE} on ${tracking}`;
-	const held = await heldAt(origins, REPO_GATE_FILE, run);
+	const shown: OriginsOwn = { cwd, tracking, at };
+	const held = await heldAt(shown, REPO_GATE_FILE, run);
 	if (held.kind === "unread") {
 		return {
 			kind: "malformed",
@@ -188,10 +201,78 @@ export async function repoGate(
 		};
 	}
 	if (held.kind === "absent") {
-		return none(`${fetched} holds no ${REPO_GATE_FILE}`);
+		return none(
+			`${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)}, holds no ${REPO_GATE_FILE}`,
+		);
 	}
-	const mend = `It is read as ${fetched} holds it: mend it on ${tracking.replace(/^origin\//, "")} and fetch that, then merge again.`;
-	if (held.kind === "no-file") {
+	return await asOriginHas(repo, shown, held, { run, queueLands });
+}
+
+/**
+ * The gate `repo` names, where the clone's copy of origin's branch,
+ * `shown`, holds a gate file, `held`: read again at the commit origin
+ * now says its own branch stands at, where that is another, since the
+ * clone's copy is what a fenced command may have written.
+ */
+async function asOriginHas(
+	repo: string,
+	shown: OriginsOwn,
+	held: Exclude<Held, { kind: "absent" | "unread" }>,
+	{ run, queueLands }: { run: RunGate; queueLands: boolean },
+): Promise<RepoGate> {
+	const { cwd } = shown;
+	const unread = (what: string, how: string): RepoGate => ({
+		kind: "malformed",
+		problem: `Whether ${repo} names a merge gate couldn't be read in ${cwd}: ${what} ${how}. Merge again once it can be.`,
+	});
+	const read = (line: string) => run(line, cwd, READ_MS);
+
+	const asked = await read("git ls-remote --symref origin HEAD");
+	if (stopped(asked) || asked.code !== 0) {
+		return unread("asking origin where its own branch stands", ended(asked));
+	}
+	// Only the lines that name HEAD itself: ls-remote matches a name as
+	// a path's tail, so a branch called x/HEAD is listed beside it.
+	const branch = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(asked.stdout)?.[1];
+	const at = /^([0-9a-f]{40}|[0-9a-f]{64})\tHEAD$/m.exec(asked.stdout)?.[1];
+	if (branch === undefined || at === undefined) {
+		return {
+			kind: "none",
+			why: `${shown.tracking} in ${cwd} holds a ${REPO_GATE_FILE}, which is believed only as origin's own branch holds it, and origin names no branch as its own`,
+		};
+	}
+	const origins: OriginsOwn = { cwd, tracking: `origin/${branch}`, at };
+	const has = `origin's ${branch}, which origin has at ${at.slice(0, 12)},`;
+
+	let theirs: Held = held;
+	if (at !== shown.at) {
+		// Asked of what the clone holds alone: one that keeps only part
+		// of its history would otherwise fetch the commit by itself.
+		const there = await read(
+			`git --no-lazy-fetch cat-file -e ${quoted(`${at}^{commit}`)}`,
+		);
+		if (stopped(there)) return unread(`looking for ${has}`, ended(there));
+		if (there.code !== 0) {
+			const fetched = await read(
+				`git fetch --quiet origin ${quoted(`refs/heads/${branch}`)}`,
+			);
+			if (stopped(fetched) || fetched.code !== 0) {
+				return unread(`fetching ${branch} from origin`, ended(fetched));
+			}
+		}
+		theirs = await heldAt(origins, REPO_GATE_FILE, run);
+	}
+	if (theirs.kind === "unread") return unread(theirs.what, theirs.how);
+	if (theirs.kind === "absent") {
+		return {
+			kind: "none",
+			why: `${has} holds no ${REPO_GATE_FILE}, whatever ${shown.tracking} in ${cwd} holds`,
+		};
+	}
+
+	const where = `${REPO_GATE_FILE} on ${origins.tracking}`;
+	const mend = `It is read as origin has ${branch} now, at ${at.slice(0, 12)}: mend it on ${branch}, then merge again.`;
+	if (theirs.kind === "no-file") {
 		return {
 			kind: "malformed",
 			problem: `${where} is no file, so it names no gate. ${mend}`,
@@ -199,7 +280,7 @@ export async function repoGate(
 	}
 	let named: unknown;
 	try {
-		named = JSON.parse(held.text);
+		named = JSON.parse(theirs.text);
 	} catch {
 		return {
 			kind: "malformed",
@@ -212,7 +293,7 @@ export async function repoGate(
 	}
 	return gate.kind === "gate"
 		? { ...gate, own: origins }
-		: none(`${where} names none`);
+		: { kind: "none", why: `${where} names none` };
 }
 
 /**

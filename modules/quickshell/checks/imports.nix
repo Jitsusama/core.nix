@@ -121,6 +121,7 @@
     "Waiting.js"
     "WantMoves.js"
     "WantRaisings.js"
+    "WantTurns.js"
     "WantsLeft.js"
     "launcher/Order.js"
     "launcher/Shows.js"
@@ -174,6 +175,11 @@
   ];
   "WaitingAfar.js" = [ "Waiting.js" ];
   "WantMoves.js" = [
+    "SessionLines.js"
+    "Viewers.js"
+    "WantRaisings.js"
+  ];
+  "WantTurns.js" = [
     "SessionLines.js"
     "Viewers.js"
     "WantRaisings.js"

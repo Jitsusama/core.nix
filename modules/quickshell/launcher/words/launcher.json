@@ -24,6 +24,8 @@
         "needs": "needs you",
         "needCount": "{count} need you",
         "needsCount": "1 needs you",
+        "askBack": "back \u00b7 it took nothing of your answer",
+        "askBackBecause": "back \u00b7 it took nothing of your answer: {why}",
         "answerCount": "1 answer",
         "answersCount": "{count} answers",
         "answered": "answered",

@@ -93,12 +93,16 @@ named: none is acted on by saying nothing. An explicit `tree:`
 is never second-guessed, so a typo is reported rather than
 redirected to whatever else is open.
 
-**A repo it can only reach by remote is refused.** There has to
-be a checkout on disk, and if there is not, the refusal names the
-missing path rather than fetching one. That is deliberate: cloning
+**A repo key alone is enough where the machine keeps a checkout.**
+A key that spells its remote, as `github:owner/repo` does, is cut
+from the checkout of that repository in the folders the machine's
+settings name as homes of repositories, proven by its origin's URL
+and never by its folder's name. Where none is kept the ask is
+refused rather than cloned, and the refusal says the clone and the
+call that then works. That is deliberate: cloning
 World takes about ten minutes, and a dead end you can read beats a
 command that silently spends the afternoon. Pass `checkout:` when
-the repo lives somewhere the provider would not guess.
+the repo lives somewhere else, or its key spells no remote.
 
 ## Reading Before Writing
 

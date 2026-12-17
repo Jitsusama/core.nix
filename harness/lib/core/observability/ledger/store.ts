@@ -58,7 +58,7 @@ export type {
 	ElsewhereTotal,
 	HeardElsewhere,
 } from "./elsewhere.ts";
-export { numberLedger } from "./number.ts";
+export { NUMBERED_SUFFIX, numberLedger } from "./number.ts";
 export {
 	LEDGER_QUERY_ROW_CAP,
 	type LedgerReader,
@@ -66,7 +66,10 @@ export {
 } from "./reader.ts";
 export type { CostDimension, CostSlice, LedgerTotal } from "./reports.ts";
 export {
+	type GivesBack,
+	givesBack,
 	oldRows,
+	SHED_SUFFIX,
 	type ShedMarks,
 	type ShedTable,
 	type ShedTableName,
