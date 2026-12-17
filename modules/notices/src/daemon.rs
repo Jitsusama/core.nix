@@ -625,13 +625,22 @@ impl State {
     /// A chat program's daemon said what Joel set in the program, or
     /// couldn't, `None`. What it said is what its notices are judged by
     /// from now on; where it couldn't, what it last said stands, since
-    /// a daemon that can't say hasn't said he set nothing. Answers how
-    /// long until it's asked again.
+    /// a daemon that can't say hasn't said he set nothing. While the
+    /// daemon says it's still learning his bots, as for its first
+    /// minutes after a boot took its own list of them, each bot it said
+    /// before stands beside those it says now: a list still filling
+    /// isn't one a bot left, and a bot's message would knock until it
+    /// was named again. Answers how long until it's asked again.
     pub fn set(&mut self, sender: &str, set: Option<Set>) -> Duration {
-        let Some(set) = set else {
+        let Some(mut set) = set else {
             return posted::RETRY;
         };
         if let Some(addressed) = self.judge.addressed.get_mut(sender) {
+            if set.learning {
+                let known = std::mem::take(&mut addressed.set.bots);
+                let unsaid = known.into_iter().filter(|bot| !set.bots.contains(bot));
+                set.bots.extend(unsaid.collect::<Vec<_>>());
+            }
             addressed.set = set;
         }
         posted::STANDS
@@ -1454,6 +1463,26 @@ mod tests {
         assert_eq!(state.set("slack", None), posted::RETRY, "no reading");
         let id = state.notify(quiet(), 20);
         assert_eq!(kind(&state, id), Some(Kind::Interest), "the last forgotten");
+        // A daemon still learning his bots, as after a boot, says a list
+        // short of one it said before, which stands beside the one it
+        // says now until it's done.
+        let said = json!({"names": ["Ada L"], "bots": ["Pager"], "learning": true});
+        let filling: Set = serde_json::from_value(said).expect("it reads");
+        state.set("slack", Some(filling.clone()));
+        for (from, at) in [("Deploys", 30), ("Pager", 31)] {
+            let id = state.notify(direct(from), at);
+            assert_eq!(kind(&state, id), Some(Kind::Interest), "{from} knocks");
+            state.holding.mark(&[id], true, None, at);
+        }
+        // Done learning, the bots are those it says: one it no longer
+        // says is a person, as one who took a bot's name is.
+        let done = Set {
+            learning: false,
+            ..filling
+        };
+        state.set("slack", Some(done));
+        let left = state.notify(direct("Deploys"), 40);
+        assert_eq!(kind(&state, left), Some(Kind::Needs), "one it let go");
         // A sender not judged by who he is in it holds no reading.
         assert_eq!(state.set("mail", None), posted::RETRY, "another sender");
     }

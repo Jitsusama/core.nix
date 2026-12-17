@@ -97,6 +97,11 @@ pub struct Set {
     /// Those whose direct messages are a program's, as far as the
     /// daemon has learned them.
     pub bots: Vec<String>,
+    /// Whether the daemon is still naming his conversations since it
+    /// started, so `bots` may be short of one it said before: those
+    /// stand until it says it's done (daemon.rs's `State::set`). One
+    /// that doesn't say is taken as done.
+    pub learning: bool,
 }
 
 /// What's asked of the sender's daemon of a channel's notice that names

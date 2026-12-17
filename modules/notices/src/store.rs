@@ -295,6 +295,7 @@ mod tests {
             every_unset: true,
             not_every: vec!["quiet".into()],
             bots: vec!["Merge Bot".into()],
+            learning: true,
         };
         // One with none of his names is no reading, so it isn't held to.
         let nameless = Set {

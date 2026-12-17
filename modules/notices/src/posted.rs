@@ -220,9 +220,9 @@ pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
 pub struct Reads {
     /// Whether anything was said yet.
     said: bool,
-    /// How many bots the daemon knew when it last said, none where it
-    /// couldn't say.
-    bots: Option<usize>,
+    /// How many bots the daemon knew when it last said, and whether it
+    /// said it was still learning them: none where it couldn't say.
+    bots: Option<(usize, bool)>,
     /// Whether a reading stands: one made since this began, or one
     /// kept from before it.
     stands: bool,
@@ -259,25 +259,32 @@ impl Reads {
     /// What the journal says of the daemon at `socket` now it said
     /// `set`, or couldn't.
     pub fn line(&mut self, socket: &Path, set: Option<&Set>) -> Option<String> {
-        let read = set.map(|set| set.bots.len());
-        self.learning = read.is_some() && self.bots != read;
+        let read = set.map(|set| (set.bots.len(), set.learning));
+        let counted = |read: Option<(usize, bool)>| read.map(|(bots, _)| bots);
+        self.learning = read.is_some() && counted(self.bots) != counted(read);
         if self.said && self.bots == read {
             return None;
         }
         let stood = self.stands;
         (self.said, self.bots, self.stands) = (true, read, stood || read.is_some());
         let named = socket.display();
-        let bots = read.unwrap_or_default();
+        let (bots, still) = read.unwrap_or_default();
+        let more = if still {
+            ", and is still learning them, so each it said before stands"
+        } else {
+            ""
+        };
         Some(match set {
             Some(set) if set.every_unset => format!(
                 "{named} says what Joel set in it: {} of his names, and every channel \
-                 tells him every message but {}; it knows {bots} bots that write to him",
+                 tells him every message but {}; it knows {bots} bots that write to \
+                 him{more}",
                 set.names.len(),
                 set.not_every.len()
             ),
             Some(set) => format!(
                 "{named} says what Joel set in it: {} of his names and {} channels that \
-                 tell him every message; it knows {bots} bots that write to him",
+                 tell him every message; it knows {bots} bots that write to him{more}",
                 set.names.len(),
                 set.every_message.len()
             ),
@@ -552,6 +559,24 @@ mod tests {
         assert!(
             never.contains("nothing it said before is kept") && never.contains("to him"),
             "one never read wasn't said as that: {never:?}"
+        );
+        // A daemon still learning his bots is said so, since those it
+        // said before stand meanwhile, and once more as it's done.
+        let mut reads = Reads::default();
+        let filling = Set {
+            learning: true,
+            ..read.clone()
+        };
+        let still = reads.line(chat, Some(&filling)).unwrap_or_default();
+        assert!(
+            still.contains("still learning them"),
+            "one still learning wasn't said so: {still:?}"
+        );
+        assert_eq!(reads.line(chat, Some(&filling)), None, "said at each read");
+        let done = reads.line(chat, Some(&read)).unwrap_or_default();
+        assert!(
+            done.contains("3 bots") && !done.contains("still learning"),
+            "its being done wasn't said: {done:?}"
         );
         // Where a reading was kept from before, that one stands.
         let kept = Reads::after(true).line(chat, None).unwrap_or_default();
