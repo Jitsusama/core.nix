@@ -22,6 +22,8 @@ mod empties;
 mod says_armed;
 // And how it starts a machine it stopped.
 mod starts;
+// And how long a start or a stop it asked took.
+mod timed;
 
 /// The time of a look made `minute` minutes after three.
 fn at(minute: u64) -> String {

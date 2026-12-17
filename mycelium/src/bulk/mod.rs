@@ -11,7 +11,8 @@
 //! ([`sending::Sending`], in [`lines::Sent`]), over one stream after
 //! another where one ends ([`resumed::sent`]); the end the key
 //! reached lands ([`landing::land`]), answering each line
-//! ([`lines::Answered`]).
+//! ([`lines::Answered`]). A node sends for the carry that asks it at
+//! its socket ([`sends::Sends`]), one stream a machine at a time.
 //! The landing end alone chooses where bytes lie: a line names a
 //! quest, a session and a part's file, never a path, and a part is
 //! taken only where a done file this machine already holds names it
@@ -19,12 +20,14 @@
 
 pub mod dialled;
 pub mod done;
+pub mod going;
 pub mod ground;
 pub mod landing;
 pub mod lines;
 pub mod refusals;
 pub mod resumed;
 pub mod sending;
+pub mod sends;
 pub mod unsent;
 
 #[cfg(test)]

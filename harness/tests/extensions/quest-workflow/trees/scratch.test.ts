@@ -11,12 +11,13 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readlinkSync,
+	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	dropTempLink,
@@ -164,6 +165,174 @@ describe("a quest's TMPDIR", () => {
 
 	it("is nothing without a quest", () => {
 		expect(questTempDir(workspaces, null, links)).toBeUndefined();
+	});
+});
+
+describe("a quest's TMPDIR where its scratch lies in a store a group writes", () => {
+	// A cloud machine's node makes each scratch its group's to write, so
+	// it can pack one at a carry, and passes that on to all made inside.
+	// A program that asks who else may write its temporary folder, or any
+	// folder above it, then refuses the scratch's own tmp/: 1,593 of one
+	// crate's tests did, on 16 December, and passed on a laptop.
+	const made: (
+		workspaces: string,
+		quest: string,
+		links: string,
+		folders: undefined,
+		jiti: string | undefined,
+		temps: string,
+	) => string | undefined = questTempDir;
+	const others = 0o022;
+	let temps: string;
+
+	beforeEach(() => {
+		mkdirSync(join(workspaces, QUEST), { recursive: true });
+		chmodSync(workspaces, 0o2770);
+		chmodSync(join(workspaces, QUEST), 0o2770);
+		temps = join(root, "cache", "quest-temp");
+	});
+
+	/** Each folder from `folder` up to the test's own root, with its mode. */
+	const above = (folder: string): [string, number][] => {
+		const top = realpathSync(root);
+		const found: [string, number][] = [];
+		for (let at = folder; at.length > top.length; at = dirname(at)) {
+			found.push([at, lstatSync(at).mode & others]);
+		}
+		return found;
+	};
+
+	it("is a link to a folder no group or other can write, nor any folder above it", () => {
+		const dir = made(workspaces, QUEST, links, undefined, undefined, temps);
+
+		expect(dir).toBe(join(links, `${TEMP_LINK_PREFIX}${QUEST}`));
+		const real = realpathSync(dir ?? "");
+		expect(real).toBe(join(realpathSync(temps), QUEST));
+		expect(above(real)).toEqual(above(real).map(([at]) => [at, 0]));
+		expect(lstatSync(real).mode & 0o077, `${real} is the account's alone`).toBe(
+			0,
+		);
+	});
+
+	it("keeps what a command left in it for the next", () => {
+		const dir = made(workspaces, QUEST, links, undefined, undefined, temps);
+		writeFileSync(join(dir ?? "", "left"), "by a command\n");
+
+		const next = made(workspaces, QUEST, links, undefined, undefined, temps);
+
+		expect(next).toBe(dir);
+		expect(readdirSync(next ?? "")).toContain("left");
+	});
+
+	it("closes a folder of its own found open to a group", () => {
+		mkdirSync(join(temps, QUEST), { recursive: true });
+		chmodSync(join(temps, QUEST), 0o2775);
+
+		const dir = made(workspaces, QUEST, links, undefined, undefined, temps);
+
+		expect(lstatSync(realpathSync(dir ?? "")).mode & others).toBe(0);
+	});
+
+	it("is the scratch's own tmp/, and says so once, where a link stands as its folder", () => {
+		const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+		try {
+			// As a fenced command of another quest could leave one, to have
+			// this quest's temporary files written wherever it leads.
+			const elsewhere = join(root, "elsewhere");
+			mkdirSync(elsewhere);
+			mkdirSync(temps, { recursive: true });
+			symlinkSync(elsewhere, join(temps, QUEST));
+
+			const dir = made(workspaces, QUEST, links, undefined, undefined, temps);
+			made(workspaces, QUEST, links, undefined, undefined, temps);
+
+			expect(realpathSync(dir ?? "")).toBe(realpathSync(tmpOf()));
+			expect(readdirSync(elsewhere)).toEqual([]);
+			const lines = said.mock.calls
+				.map(([line]) => String(line))
+				.filter((line) => line.includes(join(temps, QUEST)));
+			expect(lines).toHaveLength(1);
+		} finally {
+			said.mockRestore();
+		}
+	});
+
+	it("shares the compiled TypeScript every pi shares", () => {
+		const shared = join(root, "system", "jiti");
+
+		const dir = made(workspaces, QUEST, links, undefined, shared, temps);
+
+		expect(readlinkSync(join(dir ?? "", "jiti"))).toBe(shared);
+	});
+
+	it("is what its commands carry, with Go's caches still in its scratch", () => {
+		const carried: (
+			workspaces: string,
+			quest: string,
+			links: string,
+			cache: undefined,
+			temps: string,
+		) => Record<string, string> | undefined = questCommandEnvironment;
+
+		const env = carried(workspaces, QUEST, links, undefined, temps);
+
+		expect(env).toEqual({
+			PI_QUEST: QUEST,
+			TMPDIR: join(links, `${TEMP_LINK_PREFIX}${QUEST}`),
+			GOCACHE: join(workspaces, QUEST, "cache", "go-build"),
+			GOMODCACHE: join(workspaces, QUEST, "cache", "go-mod"),
+		});
+		expect(realpathSync(env?.TMPDIR ?? "")).toBe(
+			join(realpathSync(temps), QUEST),
+		);
+	});
+
+	it("goes with the scratch when its quest is sealed, and stays while a process works in it", async () => {
+		const removed: (
+			root: string,
+			quest: string,
+			users: (dir: string) => number[],
+			temps: string,
+		) => Promise<unknown> = removeQuestWorkspace;
+		made(workspaces, QUEST, links, undefined, undefined, temps);
+		const folder = join(temps, QUEST);
+		writeFileSync(join(folder, "left"), "by a command\n");
+		const inTemp = (dir: string) => (dir === folder ? [1] : []);
+
+		expect(await removed(workspaces, QUEST, inTemp, temps)).toEqual({
+			removed: false,
+			why: "in use",
+		});
+		expect(existsSync(join(workspaces, QUEST)), "the scratch stays").toBe(true);
+		expect(existsSync(folder), "and its temporary folder").toBe(true);
+
+		expect(await removed(workspaces, QUEST, () => [], temps)).toEqual({
+			removed: true,
+		});
+		expect(existsSync(join(workspaces, QUEST)), "the scratch is gone").toBe(
+			false,
+		);
+		expect(existsSync(folder), `${folder} is gone`).toBe(false);
+		expect(existsSync(temps), "the other quests' root stays").toBe(true);
+	});
+
+	it("goes at a seal though the scratch went before it", async () => {
+		const removed: (
+			root: string,
+			quest: string,
+			users: (dir: string) => number[],
+			temps: string,
+		) => Promise<unknown> = removeQuestWorkspace;
+		made(workspaces, QUEST, links, undefined, undefined, temps);
+		rmSync(join(workspaces, QUEST), { recursive: true });
+
+		expect(await removed(workspaces, QUEST, () => [], temps)).toEqual({
+			removed: true,
+		});
+		expect(
+			existsSync(join(temps, QUEST)),
+			"the folder apart is gone though no scratch stood",
+		).toBe(false);
 	});
 });
 
