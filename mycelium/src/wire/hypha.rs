@@ -212,6 +212,9 @@ pub struct Taken {
     pub last_write: Option<String>,
     /// The address of each session the node knows that names the
     /// hypha as the one it works on and lives or is parked, in
-    /// order; none where no such session does.
+    /// order; none where no such session does. Always written, and
+    /// read as none where a node says no word of it, as its last
+    /// write is.
+    #[serde(default)]
     pub named_by: Vec<String>,
 }
