@@ -2215,10 +2215,11 @@ for its quest to be made under isn't one it may name`. A seed
 holds 16384 UTF-16 units of words and this socket takes 8 KiB of
 them, so no lane's seed is left out for its words, and what this
 node tells a lane after them, that it has no repository, is one
-sentence: here the id goes with no seed. Where the seed leaves out
-a cell that is no address, the node's log says `ADDRESS in HOLD
-sprouts a lane naming an id for its quest:` and why. A known wrong:
-on a machine whose pi lays its own
+sentence: so at this socket no id is lost with a seed left out for
+its words. Where the seed leaves out a cell that is no address,
+the node's log says `ADDRESS in HOLD sprouts a lane naming an id
+for its quest:` and why. A known wrong: on a machine whose pi lays
+its own
 fence, a bare `pi` begins told that fence and a sprout's own
 command begins within the launcher the machine declares for it, so
 there a lane that names the id runs within the strict fence's
