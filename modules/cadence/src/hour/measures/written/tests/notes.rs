@@ -176,8 +176,7 @@ fn the_journal_names_the_gates_and_counts_the_changes_left_with_no_writer() {
         written.journal().as_deref(),
         Some(
             "cadence: taken to merge for others, by their own word of a change they \
-             merged: GATE01; changes they merged that nothing says the writer of, left \
-             to their folders' owners: 2"
+             merged: GATE01; changes they merged that the notes say no writer of: 2"
         ),
         "the journal didn't name the gate and count what it left with no writer"
     );

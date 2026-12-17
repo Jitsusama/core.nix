@@ -7,6 +7,7 @@ use std::cell::{Cell, RefCell};
 use super::super::clean;
 use super::super::to_see::tests::{HOUR, MINUTE, TEN, mesh, note, put};
 use super::*;
+use crate::axes::landings::mirror::tests::git;
 use crate::hour::owing::{by_owner, file};
 
 mod notes;
@@ -29,9 +30,9 @@ const LOG: &str = "aaaaaaaaaaaa1111 100 Merge pull request #11 from Jitsusama/wi
 
 /// What git prints of `merges`' trailers: a line for each, its commit
 /// and then what its trailer says, nothing where it has none.
-fn git_says(merges: &[(&str, &str)]) -> Result<String, String> {
+fn git_says(merges: &[(&str, &str)]) -> String {
     let line = |(merge, says): &(&str, &str)| format!("{merge} {says}\n");
-    Ok(merges.iter().map(line).collect())
+    merges.iter().map(line).collect()
 }
 
 /// Code-health's hour with `measure` past its target in core: two
@@ -120,8 +121,7 @@ impl Asked {
 
 // Core's #13299 merged as 1ff0808c4cc4, its message ending
 // `Merged-By-Loop: G9XNTT for RIHGA1`, and on 17 December 2026 the
-// hour laid it to cadence's keeper, whose folders held most of it: no
-// note of the mesh named its writer, and nothing read the merge.
+// hour laid it to cadence's keeper: nothing read the merge.
 #[test]
 fn a_merges_trailer_names_its_writer_where_the_notes_say_none() {
     let trailers = git_says(&[
@@ -129,7 +129,7 @@ fn a_merges_trailer_names_its_writer_where_the_notes_say_none() {
         (SLOW_MERGE, ""),
         (THIRD_MERGE, ""),
     ]);
-    let read = Asked::default().read(SLOW, LOG, trailers, Ok(wrote(&[])));
+    let read = Asked::default().read(SLOW, LOG, Ok(trailers), Ok(wrote(&[])));
     assert_eq!(
         own(&read),
         [
@@ -154,7 +154,7 @@ fn a_trailer_is_believed_before_the_notes_and_the_notes_before_the_folders_owner
         (THIRD_MERGE, ""),
     ]);
     let notes = wrote(&[("core.nix#11", "GATE01"), ("core.nix#12", "WRITER2")]);
-    let read = Asked::default().read(SLOW, LOG, trailers, Ok(notes));
+    let read = Asked::default().read(SLOW, LOG, Ok(trailers), Ok(notes));
     assert_eq!(
         own(&read),
         [
@@ -179,7 +179,7 @@ fn a_trailer_that_names_a_gate_alone_names_no_writer() {
         (SLOW_MERGE, "GATE01 for LOOP"),
         (THIRD_MERGE, "GATE01 for "),
     ];
-    let read = Asked::default().read(SLOW, LOG, git_says(&alone), Ok(wrote(&[])));
+    let read = Asked::default().read(SLOW, LOG, Ok(git_says(&alone)), Ok(wrote(&[])));
     assert_eq!(
         own(&read),
         NO_WRITER,
@@ -187,7 +187,7 @@ fn a_trailer_that_names_a_gate_alone_names_no_writer() {
     );
     // Such a merge falls to the notes, as one with no trailer does.
     let notes = wrote(&[("core.nix#11", "WRITER1")]);
-    let read = Asked::default().read(SLOW, LOG, git_says(&alone), Ok(notes));
+    let read = Asked::default().read(SLOW, LOG, Ok(git_says(&alone)), Ok(notes));
     assert_eq!(
         own(&read)[2],
         "aaaaaaaaaaaa Wide: 47 min, written by WRITER1",
@@ -196,11 +196,19 @@ fn a_trailer_that_names_a_gate_alone_names_no_writer() {
     );
     // Of two such trailers the one the message ends on is the loop's.
     let two = [(WIDE_MERGE, "OTHER01 for DECOY01\u{1f}GATE01 for WRITER1")];
-    let read = Asked::default().read(SLOW, LOG, git_says(&two), Ok(wrote(&[])));
+    let read = Asked::default().read(SLOW, LOG, Ok(git_says(&two)), Ok(wrote(&[])));
     assert_eq!(
         own(&read)[2],
         "aaaaaaaaaaaa Wide: 47 min, written by WRITER1",
         "of two trailers a merge holds, the one its message ends on wasn't believed"
+    );
+    // A trailer that says `for` twice is no loop's, and names nobody.
+    let twice = [(WIDE_MERGE, "GATE01 for OTHER01 for WRITER1")];
+    let read = Asked::default().read(SLOW, LOG, Ok(git_says(&twice)), Ok(wrote(&[])));
+    assert_eq!(
+        own(&read)[2],
+        NO_WRITER[2],
+        "a trailer that names two sessions after its gate named a writer"
     );
 }
 
@@ -236,7 +244,7 @@ fn the_trailers_are_read_in_one_call_and_the_notes_only_for_want_of_a_writer() {
         (THIRD_MERGE, "GATE01 for WRITER3"),
     ];
     let asked = Asked::default();
-    asked.read(SLOW, LOG, git_says(&every), Ok(wrote(&[])));
+    asked.read(SLOW, LOG, Ok(git_says(&every)), Ok(wrote(&[])));
     assert_eq!(
         (asked.calls(), asked.merges.borrow().as_slice()),
         (
@@ -249,7 +257,7 @@ fn the_trailers_are_read_in_one_call_and_the_notes_only_for_want_of_a_writer() {
          whole, and of no other; or the mesh was opened though each has its writer"
     );
     let asked = Asked::default();
-    asked.read(SLOW, LOG, git_says(&every[..2]), Ok(wrote(&[])));
+    asked.read(SLOW, LOG, Ok(git_says(&every[..2])), Ok(wrote(&[])));
     assert_eq!(
         asked.calls(),
         (1, 1),
@@ -258,7 +266,7 @@ fn the_trailers_are_read_in_one_call_and_the_notes_only_for_want_of_a_writer() {
     // A change of another repository, or merged before the log begins,
     // is one the log doesn't hold: nothing is opened for it.
     let asked = Asked::default();
-    let read = asked.read(SLOW, "", git_says(&every), Ok(wrote(&[])));
+    let read = asked.read(SLOW, "", Ok(git_says(&every)), Ok(wrote(&[])));
     assert_eq!(
         (asked.calls(), own(&read)),
         ((0, 0), NO_WRITER.map(str::to_owned).to_vec()),
@@ -277,13 +285,93 @@ fn the_trailers_are_read_in_one_call_and_the_notes_only_for_want_of_a_writer() {
     ];
     for hour in none {
         let asked = Asked::default();
-        asked.read(hour, LOG, git_says(&every), Ok(wrote(&[])));
+        asked.read(hour, LOG, Ok(git_says(&every)), Ok(wrote(&[])));
         assert_eq!(
             asked.calls(),
             (0, 0),
             "git or the mesh was opened for an hour that names no slow change: {hour}"
         );
     }
+}
+
+// What git is asked for is the one thing no stand-in holds: a merge's
+// message as a loop ends it, read by git itself.
+#[test]
+fn git_says_each_merges_trailer_in_one_run() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    let at = dir.path();
+    git(at, &["init", "-q", "-b", "main"]);
+    let merge = |number: &str, ends_on: &str| {
+        let subject = format!("Merge pull request #{number} from Jitsusama/a-branch");
+        let message = ["-m", subject.as_str(), "-m", "Its Title", "-m", ends_on];
+        git(
+            at,
+            &[["commit", "-q", "--allow-empty"].as_slice(), &message].concat(),
+        );
+        git(at, &["rev-parse", "HEAD"])
+    };
+    // A merge before those asked of, which git says nothing of unless
+    // it walks back from them.
+    merge("10", "Merged-By-Loop: GATE01 for OTHER01");
+    let handed = merge("11", "Merged-By-Loop: GATE01 for WRITER1");
+    let bare = merge("12", "Co-Authored-By: A Session <session@example.org>");
+    let alone = merge("13", "Merged-By-Loop: GATE01");
+    let clone = at.join(".git");
+    let said = trailers(&clone, &[&handed, &bare, &alone]);
+    assert_eq!(
+        said,
+        Ok(format!(
+            "{handed} GATE01 for WRITER1\n{bare} \n{alone} GATE01\n"
+        )),
+        "git didn't say each merge it was asked of on a line, in the order asked, with \
+         what its trailer says and nothing of a merge that has none, or said one it \
+         wasn't asked of"
+    );
+    assert_eq!(
+        by_trailer(&said.unwrap_or_default()),
+        wrote(&[(&handed[..SHORT], "WRITER1")]),
+        "the writer a merge's trailer names wasn't read by the first of its commit, or \
+         a merge with no trailer, or a gate's alone, named one"
+    );
+    // Read whole, as the hour reads it: main's log, the clone, and a
+    // mesh that isn't there, which a trailer that names the writer
+    // leaves unopened.
+    let short = &handed[..SHORT];
+    let log = format!("{handed} 100 Merge pull request #11 from Jitsusama/a-branch\n");
+    let hour = json!({"measures": [{
+        "repo": "core.nix", "measure": "edit-to-merge", "now": 59.8, "target": 40.3,
+        "owner": "GATE01", "by_owner": {"GATE01": [format!("{short} Wide: 47 min")]},
+    }]})
+    .to_string();
+    assert_eq!(
+        own(&read(&hour, &log, &clone, &at.join("nowhere"), TEN / 1000)),
+        [format!("{short} Wide: 47 min, written by WRITER1")],
+        "an hour read over a clone of core didn't say a slow change with the writer \
+         its merge's trailer names"
+    );
+    let lacking = "0123456789abcdef0123456789abcdef01234567";
+    assert!(
+        trailers(&clone, &[&handed, lacking]).is_err(),
+        "a merge the clone lacks wasn't a read that failed"
+    );
+}
+
+#[test]
+fn the_journal_says_why_a_read_failed_and_what_a_change_then_falls_to() {
+    assert_eq!(
+        (trailers_unread("git said no"), notes_unread("no mesh")),
+        (
+            "cadence: the trailers of the merges behind the median of minutes to merge \
+             weren't read, so a slow change's writer is the one the mesh's landing notes \
+             name: git said no"
+                .to_owned(),
+            "cadence: the mesh's landing notes weren't read, so a slow change behind the \
+             median of minutes to merge whose merge's trailer names no writer is said \
+             with none: no mesh"
+                .to_owned(),
+        ),
+        "the journal didn't say which read failed, why, and what a change falls to"
+    );
 }
 
 // Asked of each slow change's writer on 17 December 2026, at 59.8
@@ -295,7 +383,7 @@ fn the_trailers_are_read_in_one_call_and_the_notes_only_for_want_of_a_writer() {
 fn no_writer_is_sent_an_ask_of_the_minutes_to_merge() {
     let trailers = git_says(&[(WIDE_MERGE, "GATE01 for WRITER1")]);
     let notes = wrote(&[("core.nix#13", "WRITER3")]);
-    let read = Asked::default().read(SLOW, LOG, trailers, Ok(notes));
+    let read = Asked::default().read(SLOW, LOG, Ok(trailers), Ok(notes));
     let hour = clean(&read);
     let mut ledger = Vec::new();
     let told = file(&mut ledger, &hour, "2026-12-17", 1000);
@@ -312,7 +400,7 @@ fn no_writer_is_sent_an_ask_of_the_minutes_to_merge() {
 fn one_ask_reaches_the_measures_owner_with_the_three_slowest() {
     let trailers = git_says(&[(WIDE_MERGE, "GATE01 for WRITER1")]);
     let notes = wrote(&[("core.nix#13", "WRITER3")]);
-    let read = Asked::default().read(SLOW, LOG, trailers, Ok(notes));
+    let read = Asked::default().read(SLOW, LOG, Ok(trailers), Ok(notes));
     let mut ledger = Vec::new();
     let told = file(&mut ledger, &clean(&read), "2026-12-17", 1000);
     let filed: Vec<(&str, Option<&str>)> = ledger
@@ -351,13 +439,13 @@ fn only_the_median_of_minutes_has_a_writer_said_beside_its_changes() {
         let health = health(measure);
         let asked = Asked::default();
         assert_eq!(
-            asked.read(&health, LOG, git_says(&trailers), Ok(wrote(&[]))),
+            asked.read(&health, LOG, Ok(git_says(&trailers)), Ok(wrote(&[]))),
             health,
             "an entry of {measure}, which names no change, was said anew because it \
              opens as a merge does"
         );
     }
-    let wide = Asked::default().read(WIDE, LOG, git_says(&trailers), Ok(wrote(&[])));
+    let wide = Asked::default().read(WIDE, LOG, Ok(git_says(&trailers)), Ok(wrote(&[])));
     assert_eq!(
         own(&wide)[0],
         "aaaaaaaaaaaa Wide: 24 of 30 files",
@@ -378,7 +466,7 @@ fn a_change_nothing_names_the_writer_of_is_said_with_none() {
     ];
     for (what, change, log) in none {
         let notes = wrote(&[(change, "WRITER1")]);
-        let read = Asked::default().read(SLOW, log, git_says(&[]), Ok(notes));
+        let read = Asked::default().read(SLOW, log, Ok(git_says(&[])), Ok(notes));
         assert_eq!(
             own(&read),
             NO_WRITER,
@@ -407,7 +495,7 @@ fn the_changes_behind_files_per_change_are_asked_of_its_keeper_alone() {
     let asked = Asked::default();
     let trailers = git_says(&[(WIDE_MERGE, "GATE01 for WRITER1")]);
     let notes = wrote(&[("core.nix#11", "WRITER1"), ("core.nix#13", "WRITER1")]);
-    let read = asked.read(WIDE, LOG, trailers, Ok(notes));
+    let read = asked.read(WIDE, LOG, Ok(trailers), Ok(notes));
     let wide = &clean(&read)[0];
     assert_eq!(
         wide.behind,
@@ -483,7 +571,7 @@ fn the_slow_changes_are_their_measures_own_beside_the_wide_ones() {
     };
     let both = json!({ "measures": [measure(SLOW), measure(WIDE)] }).to_string();
     let trailers = git_says(&[(WIDE_MERGE, "GATE01 for WRITER1")]);
-    let read = Asked::default().read(&both, LOG, trailers, Ok(wrote(&[])));
+    let read = Asked::default().read(&both, LOG, Ok(trailers), Ok(wrote(&[])));
     let said = clean(&read);
     assert_eq!(
         said[0].behind,
@@ -532,7 +620,7 @@ fn an_hour_that_names_no_slow_change_is_handed_back_as_it_was() {
     ];
     for hour in none {
         assert_eq!(
-            Asked::default().read(hour, LOG, git_says(&trailers), Ok(wrote(&[]))),
+            Asked::default().read(hour, LOG, Ok(git_says(&trailers)), Ok(wrote(&[]))),
             hour,
             "an hour that names no slow change wasn't handed back as it was"
         );
