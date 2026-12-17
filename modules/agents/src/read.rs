@@ -23,6 +23,7 @@
 //! flag, which checks.nix holds, and it says so as it starts.
 
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::mpsc;
 
 use serde_json::{Value, json};
@@ -31,7 +32,9 @@ use crate::asker;
 use crate::clock;
 use crate::feedback::Landings;
 use crate::sources::Heard;
+use crate::starts::{self, Keeping};
 use crate::wants::kept::ungiven::{self, Ungiven};
+use crate::wants::kept::{FILE, Kept};
 
 /// The ask, as the launcher sends it: `{"ask": "read", "keys": [..]}`.
 pub const ASK: &str = "read";
@@ -39,6 +42,10 @@ pub const ASK: &str = "read";
 /// The flag a check starts the daemon with, where its shell runs
 /// outside the unit a shell is proved by.
 pub const FROM_ANY: &str = "--reads-from-any";
+
+/// The starts kept and the asks kept, as the daemon reads them at its
+/// start.
+pub type Keeps = (Keeping, Kept);
 
 /// What a read is held to: the landings served, by key, and what says
 /// whether a connection is the launcher's. With them, his answers that
@@ -73,6 +80,26 @@ impl Reads {
                 asker::the_shell
             },
         }
+    }
+
+    /// The starts kept and the asks kept, each read from beside
+    /// `kept`, and reads as [`of`] makes them, held too to his
+    /// answers that reached nobody among those asks. All are read
+    /// before the socket listens, so a shell's first ask of which
+    /// starts are kept, and its first clearing of such an answer,
+    /// find them. What the reading of the asks left out, or why none
+    /// is, is said here.
+    ///
+    /// [`of`]: Reads::of
+    pub fn with_keeps(kept: &Path, landings: Landings, from_any: bool) -> (Keeps, Self) {
+        let keeping = Keeping::read(&kept.with_file_name(starts::FILE), clock::now_ms());
+        let (kept, unread) = Kept::read(&kept.with_file_name(FILE));
+        for line in unread {
+            eprintln!("{line}");
+        }
+        let ungiven = kept.ungiven();
+        let reads = Self::of(landings, from_any);
+        ((keeping, kept), Self { ungiven, ..reads })
     }
 
     /// What the shell's word of what he read is answered, on the
