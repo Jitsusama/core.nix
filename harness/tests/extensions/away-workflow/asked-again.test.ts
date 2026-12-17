@@ -453,7 +453,7 @@ describe("a question the session took back and asks again", () => {
 		expect(wants.raised("question")).toBe(next.getTime());
 	});
 
-	it("takes no ask for asked again while a question already stands", () => {
+	it("takes no ask for the one taken back while another question stands, and says that one gave way", () => {
 		writeFileSync(
 			join(dir, "sess-1.json"),
 			JSON.stringify({
@@ -466,7 +466,8 @@ describe("a question the session took back and asks again", () => {
 		wants.say("question", AGAIN, LATER);
 
 		expect(said).toEqual([["question", AGAIN, LATER.toISOString(), undefined]]);
-		expect(again).toEqual([]);
+		const taken = { said: "say which room.", since, at: LATER.toISOString() };
+		expect(again).toEqual([{ asked: AGAIN, taken, changed: true }]);
 	});
 
 	it("remembers nothing of the session before where the next one's file can't be read", () => {

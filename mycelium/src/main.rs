@@ -7499,12 +7499,6 @@ fn given_as(
         Gift::Stands | Gift::Session if writes_it(shares, to, quest) => {
             writing_stays(shares, (to, quest), gift);
         }
-        // The seat's mark is written over the attachments', a seat
-        // being sent what a plain reader is.
-        Gift::Session if shares.given_attachments(to, quest) => tell!(
-            "mycelium: {quest}'s attachments are given to {to} whole no longer, as it is \
-             given a seat: those over 256 KiB stay on this machine from now"
-        ),
         _ => {}
     }
     // Its attachments are given by the one mark: the quest is shared,

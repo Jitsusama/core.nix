@@ -362,7 +362,7 @@ describe("reparent / undo", () => {
 			}),
 		).toEqual({
 			ok: true,
-			message: "Nothing to reparent; every target is already there.",
+			message: "Nothing to rebranch; every target is already there.",
 			details: { changes: [], dryRun: true },
 		});
 		expect(

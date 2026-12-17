@@ -10,7 +10,9 @@
 //! places one `account:google`, each place's files told in its own order,
 //! which records alone don't keep. A record carries its thing under a
 //! field named for its kind, since meetings and documents have a `kind`
-//! of their own. A record's `heard` is when it last changed, so a look at
+//! of their own. A piece of mail that wants him says which of his four
+//! kinds it is as a notice's record does, `noticeKind`: important. A
+//! record's `heard` is when it last changed, so a look at
 //! Google that finds nothing new tells a watch only that the account was
 //! heard, rather than every record again.
 //!
@@ -62,6 +64,13 @@ use crate::state::{Meet, Standing, State};
 /// The interface's version.
 pub const VERSION: u64 = 1;
 
+/// Which of Joel's four kinds mail that wants him is, in the word the
+/// notices daemon says a notice's: kept and counted for him with no
+/// sound, and never what needs him now. Mail's own notice comes signed
+/// by the browser, so the notices daemon can't say it, and what places
+/// a thing by its kind had none to read for mail.
+const MAIL_KIND: &str = "important";
+
 /// The kinds this daemon keeps.
 const KINDS: [&str; 9] = [
     "meeting", "mail", "file", "held", "lately", "call", "account", "row", "drawer",
@@ -112,7 +121,9 @@ pub fn records(state: &State) -> Vec<(String, Value)> {
     // Mail done is still a mail record, its `done` saying how it went,
     // so a watch hears the one it held change rather than vanish.
     for mail in state.mail.iter().chain(&state.finished) {
-        made.push(record("mail", &mail.id, as_value(mail)));
+        let mut value = as_value(mail);
+        value["noticeKind"] = json!(MAIL_KIND);
+        made.push(record("mail", &mail.id, value));
     }
     for document in &state.documents {
         made.push(record("file", &document.id, as_value(document)));
@@ -593,14 +604,10 @@ mod tests {
         assert_eq!(next["changed"][0]["key"], ACCOUNT, "{next}");
     }
 
-    #[test]
-    fn mails_rows_are_heard_by_a_watch_of_their_place_once_words_are_given() {
-        let daemon = Daemon {
-            held: Arc::new(Mutex::new(Held::default())),
-        };
-        let mut state = State::without(Standing::Ready);
-        state.mail = vec![crate::mail::Mail {
-            id: "m1".into(),
+    /// A piece of mail from Ada, by its id.
+    fn from_ada(id: &str) -> crate::mail::Mail {
+        crate::mail::Mail {
+            id: id.into(),
             from: "Ada Lovelace".into(),
             address: "ada@example.com".into(),
             to: String::new(),
@@ -611,11 +618,46 @@ mod tests {
             sent: false,
             went: Vec::new(),
             at: 1_000,
-            page: "https://mail.google.com/mail/u/0/#inbox/m1".into(),
+            page: format!("https://mail.google.com/mail/u/0/#inbox/{id}"),
             body: "On the engine.".into(),
             attachments: Vec::new(),
             done: None,
-        }];
+        }
+    }
+
+    #[test]
+    fn mail_that_wants_joel_says_its_important_and_mail_had_lately_says_no_kind() {
+        let mut state = State::without(Standing::Ready);
+        state.mail = vec![from_ada("m1")];
+        state.finished = vec![from_ada("m2")];
+        state.lately = vec![from_ada("m3")];
+        let said: Vec<(String, Value)> = records(&state)
+            .into_iter()
+            .filter(|(_, record)| record["kind"] != "account")
+            .map(|(key, record)| {
+                let thing = &record[record["kind"].as_str().expect("a kind")];
+                assert_eq!(thing["subject"], "Engines", "{key} lost its mail");
+                (key, thing["noticeKind"].clone())
+            })
+            .collect();
+        let important = json!("important");
+        assert_eq!(
+            said,
+            [
+                ("mail:m1".to_owned(), important.clone()),
+                ("mail:m2".to_owned(), important),
+                ("lately:m3".to_owned(), Value::Null),
+            ]
+        );
+    }
+
+    #[test]
+    fn mails_rows_are_heard_by_a_watch_of_their_place_once_words_are_given() {
+        let daemon = Daemon {
+            held: Arc::new(Mutex::new(Held::default())),
+        };
+        let mut state = State::without(Standing::Ready);
+        state.mail = vec![from_ada("m1")];
         let (told, lines) = mpsc::channel();
         let (asks, _) = mpsc::channel();
         daemon.say(&state, 1);
