@@ -90,7 +90,7 @@ export function reopens(spawn: StagedSpawn): boolean {
 
 /** Why a spawn was listed, as its listing says. */
 function whyOf(spawn: StagedSpawn): string {
-	return `quest spawn for ${spawn.questId}`;
+	return `hypha inoculate for ${spawn.questId}`;
 }
 
 /**
@@ -293,7 +293,7 @@ export function refusedAway(
 		spawn.started === undefined
 			? "and this one was started on none: a pi a person starts bare, and one started again, reopened or adopted since, is started on none"
 			: `which is ${spawn.started}`;
-	return `Nothing was started: this session's commands run in the ${inside} sandbox, and a spawn onto ${spawn.away} gives that machine quest ${spawn.questId}, outside the sandbox. From inside a sandbox a spawn gives another machine only the quest this session was started on, ${has}. Start it on this machine, or from a session started on that quest.`;
+	return `Nothing was started: this session's commands run in the ${inside} sandbox, and a spawn onto ${spawn.away} gives that machine hypha ${spawn.questId}, outside the sandbox. From inside a sandbox a spawn gives another machine only the hypha this session was started on, ${has}. Start it on this machine, or from a session started on that hypha.`;
 }
 
 /**

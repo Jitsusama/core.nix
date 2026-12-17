@@ -10,6 +10,15 @@ stop = "Every item is read by both readers in both orders; nothing is added once
 repeats = 1
 seed = 1
 calls_at_once = 4
+# Files of the trial's that hold nothing private, which `trial publish` copies out with the
+# report and the declaration; everything else it leaves behind.
+public = []
+
+# What makes a piece good enough to use, by one of the measures below: the report then says
+# what a piece that will do costs from each arm, the ones that won't counted in.
+[good_enough]
+measure = "read-cold"
+at_least = 7
 
 # What wraps an item's context in the text every arm holds before the person's line.
 [frame]

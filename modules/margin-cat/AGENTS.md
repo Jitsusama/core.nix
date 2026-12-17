@@ -1287,7 +1287,7 @@ the letters lie for among them (docs/design.md, The Next Letter).
 - Held by `margin-cat-rests.qml`: "sat, he blinks, once or twice: a few frames"
 - Held by `margin-cat-rests.qml`: "holding a letter out he blinks and, one rest in eight, wags"
 - Held by `margin-cat-rests.qml`: "up at her in one drawing; about on his seat"
-- Held by `margin-cat-rests.qml`: "or he lies down by his crouch, chin on his paws"
+- Held by `margin-cat-rests.qml`: "or he lies down, chin on his paws: he slides down"
 - Held by `margin-cat-rests.qml`: "where her top ends at his sit he looks up at her instead"
 - Held by `margin-cat-letters.qml`: "answered, the letter he held out goes back in his bag,
   and he sits at ease"
@@ -1381,7 +1381,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-ledge-view.qml`: "he's held where he'd come nearer her"
 - Held by `margin-cat-ledge-view.qml`: "in the air only over the gap"
 - Held by `margin-cat-leaps.qml`: "squat, back off it and down"
-- Held by `margin-cat-ledge-view.qml`: "he waits on his own top"
+- Held by `margin-cat-ledge-view.qml`: "he sits where his way leaves his own top"
 - Held by `margin-cat-letters.qml`: "go after her at once only as she's off for another window"
 - Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws"
@@ -1432,7 +1432,7 @@ it, and her yarn lying where it comes to lie fades.
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
-- Owed since 2026-12-15: "follow after the kitty" where her way climbs: it goes by the air.
+- Held by `margin-cat-comes.qml`: "he's in behind her on her last stretch"
 - Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood"
 - Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on"
 - Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way"

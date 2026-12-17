@@ -28,9 +28,10 @@
 //! - `whys.rs`: why a session whose carry failed isn't started again,
 //!   as `back.rs` and `failed.rs` both say it.
 //! - `looked_at.rs`: the carries the node ordered as far back as
-//!   settling looks, and those of the last day, read off its record.
+//!   settling looks, and those of the last day, read off its record,
+//!   which a look that finds it past its length trims first.
 //! - `counted.rs`: how long that record is, said in the node's log
-//!   once as it starts.
+//!   once as it starts, and the trim of one past its length.
 
 mod arrival_said;
 mod back;

@@ -422,7 +422,7 @@ describe("journal", () => {
 			}),
 		);
 
-		expect(result.guidance).toContain("No quest or document has the id");
+		expect(result.guidance).toContain("No hypha or document has the id");
 		expect(readFileSync(join(state.questDir ?? "", "README.md"), "utf8")).toBe(
 			readmeBefore,
 		);

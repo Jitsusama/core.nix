@@ -15,6 +15,7 @@ import {
 	FIRST_PI_UNNAMED,
 	type HeldPi,
 	KEEPS_NONE,
+	OWN_IS_ANOTHER,
 	recordNamer,
 	STRICT_NAMED_NONE,
 	type Unnamed,
@@ -53,11 +54,17 @@ function onWorker(env: NodeJS.ProcessEnv = {}): HeldPi {
 	};
 }
 
-/** A namer whose node's hold was started with `first`, and what it heard. */
-function namerOf(first: readonly string[], refuses?: string) {
+/**
+ * A namer whose node's hold was started with `first`, and what it
+ * heard; its launcher's words are read from `saysAt` where one is
+ * given. Its node says the hold's own session only once `heard.own`
+ * is set, as a node from before that word never does.
+ */
+function namerOf(first: readonly string[], refuses?: string, saysAt?: string) {
 	const heard = {
 		named: [] as (readonly string[])[],
 		unnamed: [] as Unnamed[],
+		own: undefined as string | undefined,
 		tookBack: 0,
 		held: 0,
 		at: 0,
@@ -65,10 +72,13 @@ function namerOf(first: readonly string[], refuses?: string) {
 	const namer = recordNamer({
 		say: (unnamed) => heard.unnamed.push(unnamed),
 		astray: () => undefined,
+		...(saysAt === undefined ? {} : { saysAt }),
 		now: () => heard.at,
 		held: async () => {
 			heard.held += 1;
-			return { ok: true, command: first };
+			return heard.own === undefined
+				? { ok: true, command: first }
+				: { ok: true, command: first, ownSession: heard.own };
 		},
 		name: async (_socket, command) => {
 			heard.named.push(command);
@@ -130,6 +140,48 @@ describe("a pi on a worker machine", () => {
 		);
 	});
 
+	it("names a first pi whose node says its hold's own session is it", async () => {
+		const { namer, heard } = namerOf(["pi", "say the seed"]);
+		heard.own = SESSION;
+
+		namer.runs(onWorker());
+		await until("it is named", () => heard.named.length === 1);
+
+		expect(heard.named).toEqual([[...CARRIES_ON, "--model", "kestrel/large"]]);
+		expect(heard.unnamed).toEqual([]);
+	});
+
+	it("asks again after a while for a first pi, and names it once its node says it is its hold's own", async () => {
+		const { namer, heard } = namerOf(["pi", "say the seed"]);
+		namer.runs(onWorker());
+		await until("it says why", () => heard.unnamed.length === 1);
+
+		heard.own = SESSION;
+		heard.at = ASKS_AGAIN_AFTER_MS;
+		namer.ended();
+
+		await until("it is named", () => heard.named.length === 1);
+		expect(heard.held).toBe(2);
+		expect(heard.unnamed.map((one) => one.why)).toEqual([FIRST_PI_UNNAMED]);
+	});
+
+	it("names nothing while its node holds another session as its hold's own, and says so once", async () => {
+		const { namer, heard } = namerOf(["pi", "say the seed"]);
+		heard.own = "another";
+
+		namer.runs(onWorker());
+		await until("it says why", () => heard.unnamed.length === 1);
+		namer.ended();
+		heard.at = ASKS_AGAIN_AFTER_MS;
+		namer.ended();
+		await until("it asks again", () => heard.held === 2);
+
+		expect(heard.named).toEqual([]);
+		expect(heard.unnamed).toEqual([
+			{ session: SESSION, why: OWN_IS_ANOTHER, first: false },
+		]);
+	});
+
 	it.each([
 		["runs strictly fenced", { PI_SANDBOX: "strict" }, STRICT_NAMED_NONE],
 		["keeps no record", { [KEEPS_SESSIONS_ENV]: undefined }, KEEPS_NONE],
@@ -146,6 +198,31 @@ describe("a pi on a worker machine", () => {
 			expect([heard.held, heard.named.length]).toEqual([0, 0]);
 		},
 	);
+
+	it("is named where the file its launcher lays says it keeps a record, though what it runs with says nothing", async () => {
+		const says = join(dir, "launcher-says");
+		writeFileSync(says, "keeps-sessions\n");
+		const { namer, heard } = namerOf(CARRIES_ON, undefined, says);
+
+		namer.runs(onWorker({ [KEEPS_SESSIONS_ENV]: undefined }));
+		await until("it is named", () => heard.named.length === 1);
+
+		expect(heard.unnamed).toEqual([]);
+	});
+
+	it("asks its node nothing where that file says no word, though what it runs with says it keeps one", async () => {
+		const says = join(dir, "launcher-says");
+		writeFileSync(says, "# no word\n");
+		const { namer, heard } = namerOf(CARRIES_ON, undefined, says);
+
+		namer.runs(onWorker());
+		await until("it says why", () => heard.unnamed.length === 1);
+
+		expect(heard.unnamed).toEqual([
+			{ session: SESSION, why: KEEPS_NONE, first: false },
+		]);
+		expect([heard.held, heard.named.length]).toEqual([0, 0]);
+	});
 
 	it("is named again once what its hold was named was taken back", async () => {
 		const { namer, heard } = namerOf(CARRIES_ON);

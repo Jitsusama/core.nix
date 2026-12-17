@@ -126,8 +126,24 @@ fn serving(answer: fn(&str, &Value, u64) -> String) -> (String, Called) {
     (url, called)
 }
 
+/// `text` as the gateway words a message's since 27 November: each line
+/// behind a quote's mark, a blank one as the mark alone.
+fn quoted(text: &str) -> String {
+    let lines = text.lines().map(|line| {
+        if line.is_empty() {
+            ">".to_owned()
+        } else {
+            format!("> {line}")
+        }
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
 /// What the fake gateway's `tool` says, wrapped as the gateway wraps it,
-/// a minute after a stop was said at `now`.
+/// a minute after a stop was said at `now`, worded as the gateway words
+/// a message since 27 November ([`quoted`]), a tag with the name it
+/// shows, and a thread's first message with its replies' count inside
+/// the quote.
 fn said(tool: &str, now: u64) -> String {
     let ts = format!("{}.000100", now - 60);
     let said = match tool {
@@ -139,14 +155,22 @@ fn said(tool: &str, now: u64) -> String {
              Time: today\nMessage_ts: {ts}\n\
              Permalink: [link](https://example.slack.com/archives/C0ONE00001/p{}\
              ?thread_ts={THREAD}&cid=C0ONE00001)\n\
-             Text: \n<@{JOEL}> pineapple override\n\n---\n",
-            ts.replace('.', "")
+             Text: \n{}\n\n---\n",
+            ts.replace('.', ""),
+            quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
         ) }),
         "slack_read_thread" => json!({ "messages": format!(
             "=== THREAD PARENT MESSAGE ===\nFrom: Someone (U0OTHER001)\nTime: today\n\
              Message TS: {THREAD}\n\
-             a review, please: https://code.example.com/example/shop/pull/12\n\n\
-             === THREAD REPLIES (0 total) ===\n"
+             {}\n\n\
+             === THREAD REPLIES (1 of 2 replies) ===\n\n--- Reply 1 of 1 ---\n\
+             From: Someone Else <someone@example.com> (U0OTHER001)\nTime: today\n\
+             Message TS: {ts}\n{}\n",
+            quoted(
+                "a review, please: https://code.example.com/example/shop/pull/12\n\
+                 Thread: 2 replies (latest: today)"
+            ),
+            quoted(&format!("<@{JOEL}|Joel Gerber> pineapple override"))
         ) }),
         _ => json!({}),
     };

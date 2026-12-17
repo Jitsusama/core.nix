@@ -73,6 +73,7 @@ import {
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
 import { askedOnlyByClosing } from "./asking.ts";
+import type { Folded } from "./folded.ts";
 import {
 	type KeptCause,
 	type OverCause,
@@ -190,6 +191,8 @@ export interface KeptStore {
 	askedAgain?(again: AskedAgain): void;
 	/** A line of its person's came while `ask` stood: for the session to be told. */
 	written?(ask: string): void;
+	/** A question was folded under a look, or said beside some: for its log. */
+	folded?(fold: Folded): void;
 }
 
 /** An owner's wants, the question and `Blocked:` among them kept on disk. */
@@ -206,9 +209,23 @@ export interface KeptWants extends OwnWants {
 	 * Answers whether it is kept so: where no session is known to keep
 	 * it for, or its file can't be written, nothing is, and the
 	 * question is the caller's to say. A line a look asks already keeps
-	 * the words that first said it.
+	 * the words that first said it. A question newly kept so is said in
+	 * the log, with whether `only` it named the choice its session
+	 * would take.
 	 */
-	sayByLook(said: string, asked: string, look: KeptLook, now?: Date): boolean;
+	sayByLook(
+		said: string,
+		asked: string,
+		look: KeptLook,
+		now?: Date,
+		only?: boolean,
+	): boolean;
+	/**
+	 * Say in the log that the question `said` was said by itself while
+	 * looks that ask stood beside it, folded with none: `own` of the
+	 * session's, `others` of another session of its hypha.
+	 */
+	unfolded(said: string, own: number, others: number): void;
 	/** What stands of this kind, as far as its file and this copy know. */
 	standing(kind: KeptKind): KeptWant | undefined;
 	/**
@@ -513,6 +530,16 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		const since = new Date(kept.since);
 		wants.say(kept.kind, kept.said, since, kept.asked, false, answer, said);
 	};
+	/** The question last logged as said beside looks, and how many. */
+	let beside: string | undefined;
+	/** Log `fold`: a count, never worth the judging of a run's end. */
+	const logFold = (fold: Folded) => {
+		try {
+			store.folded?.(fold);
+		} catch {
+			// Unwritten: one fewer is counted.
+		}
+	};
 	/** Log what became of `wrote` at `now`, where their line was written to it. */
 	const logOutcome = (
 		wrote: KeptWant,
@@ -605,7 +632,15 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			wants.say("question", said, now, asked, false, true);
 			keep("question", said, now, asked, true);
 		},
-		sayByLook(said, asked, look, now = new Date()) {
+		unfolded(said, own, others) {
+			const asked = keptLine(said);
+			// Once for a line and its looks, however often it is said again.
+			const pair = `${own} ${others} ${asked}`;
+			if (own + others === 0 || pair === beside) return;
+			beside = pair;
+			logFold({ asked, beside: { own, others } });
+		},
+		sayByLook(said, asked, look, now = new Date(), only = false) {
 			session();
 			const before = held.get("question");
 			// A line a look asks already keeps the words that first said it.
@@ -620,7 +655,10 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			else keep("question", said, now, asked, false, look, false);
 			// Unwritten, a reload would lose it: the caller's to say, and
 			// its say keeps the question as one said.
-			return held.get("question")?.look !== undefined && save();
+			const folded = held.get("question")?.look !== undefined && save();
+			const named = only ? { choiceNamedOnlyInQuestion: true as const } : {};
+			if (folded) logFold({ asked: keptLine(said), look, ...named });
+			return folded;
 		},
 		settle(kind) {
 			session();
