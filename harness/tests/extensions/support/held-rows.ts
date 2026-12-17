@@ -74,8 +74,9 @@ export function processEnds(): void {
 /**
  * Hear the rows this session raises from here on, its wants `shown`
  * to the person as the mesh shows them, or not: the row that stands,
- * and a pick of the answer it offers as `label`, which answers
- * nothing where no row offers it.
+ * and a pick of the answer it offers as `label`, naming the count
+ * the row showed as a launcher's pick does, which answers nothing
+ * where no row offers it.
  */
 export function rowsHeard(shown = true) {
 	if (shown) showWants();
@@ -91,9 +92,12 @@ export function rowsHeard(shown = true) {
 		const standing = row();
 		const choice = standing?.ask?.choices.find((one) => one.label === label);
 		if (standing === undefined || choice === undefined) return false;
-		return answerWant(wantId("approval", standing.since), {
-			value: choice.value,
-		});
+		return answerWant(
+			wantId("approval", standing.since),
+			{ value: choice.value },
+			undefined,
+			standing.ask?.raised,
+		);
 	};
 	return { row, picks };
 }

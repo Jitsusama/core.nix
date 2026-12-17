@@ -162,7 +162,12 @@ describe("an ask that only shows something", () => {
 			ask: { choices: [{ value: SEEN, label: "Just See" }], raised: 2 },
 		});
 		expect(
-			answerWant(wantId("approval", AT.toISOString()), { value: SEEN }, wants),
+			answerWant(
+				wantId("approval", AT.toISOString()),
+				{ value: SEEN },
+				wants,
+				2,
+			),
 			"the look",
 		).toBe(true);
 		expect(seen).toEqual([{ value: SEEN }]);

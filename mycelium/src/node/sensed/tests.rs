@@ -724,6 +724,11 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
 /// A node on skiff that keeps its receptors under `dir`, told who its
 /// clients are by a stand-in for /proc there.
 fn node(dir: &Path) -> Shared<Memory> {
+    node_over(dir, Memory::default())
+}
+
+/// As [`node`], over `store`.
+fn node_over<S: Store>(dir: &Path, store: S) -> Shared<S> {
     let mut given = crate::node::tests::bare(dir.join("steer"), None);
     given.processes = crate::node::Processes::Folder(dir.join("proc"));
     given.receptors = Some(dir.join("receptors"));
@@ -733,7 +738,7 @@ fn node(dir: &Path) -> Shared<Memory> {
     };
     let (to_dial, _) = tokio::sync::mpsc::unbounded_channel();
     let node = (membership.hello(), dir.join("node"));
-    Shared::of(Memory::default(), node, given, to_dial).0
+    Shared::of(store, node, given, to_dial).0
 }
 
 /// Tells the stand-in for /proc under `dir` that this process is one

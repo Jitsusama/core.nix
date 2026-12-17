@@ -822,6 +822,11 @@ and keeps sessions its own way:
   `lib/compaction/trim-thinking.ts`.
 - `last-end.ts`: the marker kept where the session's last answered
   request ended, with where it goes in `lib/compaction/last-end.ts`.
+- `as-it-goes.ts`: the three changes to a request before it is kept,
+  in their order: the trim, the last end's marker, and the standing
+  text cut before the session's folder so sessions in other folders
+  read the part they share, with where it is cut in
+  `lib/compaction/folder-breakpoint.ts`.
 - `head.ts`: the session's first head, put back ahead of each request,
   with what changed in `lib/internal/session/first-head.ts`.
 - `pi-summary.ts`: the `pi` provider, pi's own summariser.

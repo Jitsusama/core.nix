@@ -23,8 +23,8 @@
 import { createConnection, type Socket } from "node:net";
 import { isRecord } from "../internal/record.ts";
 import { socketName } from "../internal/socket-name.ts";
-import { meshGroupOf } from "./flow.ts";
 import { ENVELOPE, type Message, messageFrom } from "./message.ts";
+import { meshGroupOf } from "./node-group.ts";
 import { linesOf } from "./node-watch.ts";
 
 /**

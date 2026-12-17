@@ -426,7 +426,9 @@ to a pick is not listed as answering you):
     launcher knows an asking by that count, so words you wrote to
     the first question, sent with the count you were shown, are
     never taken as answering the second; an answer that names no
-    count still goes to whichever stands. Such words reach the
+    count is taken by neither, and your words in one reach the
+    session as a line that names no ask, for it to judge which
+    you answered. Words sent with a count reach the
     session as a line of yours all the same, and the frame they
     come under says what became of the asking you wrote to
     (mesh-workflow's [Steer](../mesh-workflow/notes/steer.md)).

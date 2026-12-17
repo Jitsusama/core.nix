@@ -336,12 +336,13 @@ function fromHand(holding, dropping, stepped) {
 // since it falls onto whichever is under where he lets go (the GPU rig, 2026-11-16: knowing only
 // its own, it fell past a lower top to the floor); and while a trip next door has it `ranging`,
 // from its asking where the tops beside its own are until it's home again, since the top it
-// crosses to and sits on is another window's to move or close. At rest, and on a scene's wander,
-// which stays over its own window, only the tile under it is, so the shut shell hears no other
-// (2026-11-12: watching every tile made it hear each of 20 resizes).
+// crosses to and sits on is another window's to move or close; and while her puppy is `scouting`
+// its way in or out over other tops than hers (the ledge's `scouts`), as she sits. At rest, and
+// on a scene's wander, which stays over its own window, only the tile under it is, so the shut
+// shell hears no other (2026-11-12: watching every tile made it hear each of 20 resizes).
 function travels(cat) {
     return (!!cat.going && !cat.handsBack) || !!cat.moving || !!cat.resting
-        || !!cat.holding || !!cat.ranging;
+        || !!cat.holding || !!cat.ranging || !!cat.scouting;
 }
 
 // A drawing given a quarter turn, clockwise for `turn` 1 and back for -1,
