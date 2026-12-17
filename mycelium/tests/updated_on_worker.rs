@@ -11,21 +11,15 @@
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
+use std::os::unix::fs::DirBuilderExt as _;
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
+use no_node_socket::{anothers, home};
 use serde_json::{Value, json};
 
-/// A home whose node, were there one, would go by `skiff`.
-fn home() -> tempfile::TempDir {
-    let home = tempfile::tempdir().expect("a home");
-    let state = home.path().join("s/mycelium");
-    fs::create_dir_all(&state).expect("the state folder");
-    fs::write(state.join("machine"), "skiff\n").expect("the machine's name");
-    home
-}
+mod no_node_socket;
 
 /// `mycelium update skiff` under `home`, where no node's socket is,
 /// told the worker socket at `worker` and that it is held in the
@@ -164,20 +158,6 @@ fn an_update_typed_where_a_nodes_own_socket_is_asks_that_socket_as_ever() {
         json!({"Ok": {"Updated": {"step": "unchanged"}}}),
         "and how its updater ended is printed as it answered"
     );
-}
-
-/// Where a worker socket of another account's would stand: a name no
-/// file bears, in a folder another account than the one running the
-/// tests holds, which is how the command reads whose a socket that
-/// isn't there is.
-fn anothers(home: &Path) -> PathBuf {
-    let me = fs::metadata(home).expect("the home's facts").uid();
-    let folder = ["/", "/nix/store", "/etc", "/usr"]
-        .into_iter()
-        .map(Path::new)
-        .find(|folder| fs::metadata(folder).is_ok_and(|facts| facts.uid() != me));
-    let folder = folder.expect("a folder another account holds: these cases run as no system's");
-    folder.join("no-node-of-this-account.sock")
 }
 
 #[test]
