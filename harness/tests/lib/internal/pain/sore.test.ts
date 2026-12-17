@@ -4,9 +4,7 @@
  * then does, put it or end with nothing put, is kept in the pain's
  * mark, and decides who is told next. Sessions that meet the pain in
  * the same moment never both get one telling, and none writes over
- * what another kept. A told session may also say the pain was its own
- * doing, as one on a cloud machine did of five calls its own clock cut
- * short on 16 December 2026: that is kept, and no more is said.
+ * what another kept.
  *
  * A program's own pain has no session in it: the program says it, the
  * fifth alike in a day leaves a mark that names nobody told, and the
@@ -30,7 +28,6 @@ import {
 	PROGRAM_LINES_AN_HOUR,
 	PROGRAM_SORE_A_DAY,
 	PUT_WITHIN_MS,
-	painOwn,
 	painPut,
 	programPainFor,
 	SAID_FOR_MS,
@@ -369,91 +366,6 @@ describe("what a told session does with it", () => {
 			await countPain(folder(), later(15, "session-f"), true),
 		).toBeUndefined();
 		expect((await markKept(folder(), BODY_SIGN))?.told).toHaveLength(3);
-	});
-
-	it("keeps a told session's word that it was its own doing, and says no more", async () => {
-		await nearlySore();
-		await countPain(folder(), pain(0), true);
-		const own = { at: "2026-12-16T12:02:00.000Z", why: "A clock of my own" };
-
-		expect(
-			await painOwn(folder(), BODY_SIGN, own),
-			"what became of the word",
-		).toBe("own");
-
-		expect((await markKept(folder(), BODY_SIGN))?.own).toEqual({
-			...own,
-			session: "session-a",
-		});
-		// Still sore, and past the told session's time: its word stands.
-		expect(
-			await countPain(
-				folder(),
-				later(PUT_WITHIN_MS / 60_000 + 1, "session-d"),
-				true,
-			),
-		).toBeUndefined();
-	});
-
-	it("gives nothing back of a pain its session said was its own doing", async () => {
-		await nearlySore();
-		await countPain(folder(), pain(0), true);
-		const first = { at: "2026-12-16T12:02:00.000Z", why: "A clock of my own" };
-		await painOwn(folder(), BODY_SIGN, first);
-
-		expect(
-			await tellingBack(folder(), BODY_SIGN, "session-a"),
-			"whether a telling was given back",
-		).toBe(false);
-		// Said again: the first word stands.
-		await painOwn(folder(), BODY_SIGN, {
-			at: "2026-12-16T12:09:00.000Z",
-			why: "Said again",
-		});
-
-		expect(await markKept(folder(), BODY_SIGN)).toMatchObject({
-			told: [{ at: "2026-12-16T12:00:00.000Z", session: "session-a" }],
-			own: { ...first, session: "session-a" },
-		});
-	});
-
-	it("keeps no such word of a pain nobody was told of, or one put", async () => {
-		const own = { at: "2026-12-16T12:02:00.000Z", why: "A clock of my own" };
-		expect(
-			await painOwn(folder(), BODY_SIGN, own),
-			"of a pain never found sore",
-		).toBe("unmarked");
-		await programSore();
-		expect(
-			await painOwn(folder(), COPY_SIGN, own),
-			"of a program's pain no session was told of",
-		).toBe("untold");
-		await nearlySore();
-		await countPain(folder(), pain(0), true);
-		await painPut(folder(), BODY_SIGN, {
-			at: "2026-12-16T12:01:00.000Z",
-			session: "session-a",
-			to: ["PPXNM0"],
-		});
-
-		expect(await painOwn(folder(), BODY_SIGN, own), "of a pain put").toBe(
-			"put",
-		);
-
-		expect((await markKept(folder(), BODY_SIGN))?.own).toBeUndefined();
-		expect((await markKept(folder(), COPY_SIGN))?.own).toBeUndefined();
-	});
-
-	it("keeps no such word once the pain's mark is past its week", async () => {
-		await nearlySore();
-		await countPain(folder(), pain(0), true);
-
-		expect(
-			await painOwn(folder(), BODY_SIGN, {
-				at: new Date(NOON + SAID_FOR_MS).toISOString(),
-				why: "A clock of my own",
-			}),
-		).toBe("unmarked");
 	});
 
 	it("finds a pain afresh that is still sore once its mark's week is out", async () => {

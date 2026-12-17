@@ -16,10 +16,15 @@
  * Whether there is a cause for a cell at all is the other part. The
  * first pain to go sore on a machine, on 16 December 2026, was five
  * calls a session's own clock had cut short: no rule can tell that
- * from a tool that failed, and the session could. So it is told how
- * to say the pain was its own doing, by the count's own command
- * (`scripts/own-pain.ts mine`), and the count then says no more of it
- * and reads it apart from a pain nobody put.
+ * from a tool that failed, and the session could. So a session that
+ * alone met a pain is told how to say it was its own doing: one bash
+ * call that only echoes the pain's signature, `mine:` and why. The
+ * reading takes the word from the call itself (`reading.ts`), as it
+ * takes a put from a send, since a fenced command can write nothing
+ * where the count is kept; what became of the word is said under the
+ * echo's own answer ({@link ownAnswer}). A session told of a pain
+ * other sessions met too is not offered it: one session can speak
+ * for no other's calls.
  *
  * A program's pain is told to a session that never met it, the next
  * on the machine to end a call, since a program can put nothing to
@@ -37,19 +42,13 @@
  * first call to a cell working on it.
  */
 
-import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type Pain, PROGRAM_NAMED } from "../../lib/internal/pain/kept.ts";
-import type { Sore } from "../../lib/internal/pain/sore.ts";
+import type { Owned, Sore } from "../../lib/internal/pain/sore.ts";
 import { count } from "../../lib/ui/count.ts";
 
 /** The custom message a session is told of a sore pain with. */
 export const SORE_MESSAGE = "own-pain-sore";
-
-/** The count's own command, where this harness keeps it. */
-const COUNT = fileURLToPath(
-	new URL("../../scripts/own-pain.ts", import.meta.url),
-);
 
 /** How much of a session's id a line shows. */
 const SESSION_SHOWN = 8;
@@ -78,6 +77,37 @@ function programWords(sore: Sore): string {
 	].join("\n");
 }
 
+/** How a session that alone met `sore` says it was its own doing. */
+function ownWords(sore: Sore): string[] {
+	if (sore.sessions !== 1) return [];
+	return [
+		"",
+		`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with one bash call that does nothing else: \`echo "${sore.sign} mine: WHY"\`, WHY being why in a few words. This count reads the call, and says under its answer whether your word was kept; once it is, no more is said of this pain here while its mark lasts.`,
+	];
+}
+
+/** Why a session's word that a pain was its own doing was not kept. */
+const NOT_OWN: Record<Exclude<Owned, "kept" | "said">, string> = {
+	unmarked: "no pain of that signature is marked sore here",
+	put: "a session put it to the network already",
+	program: "a program said it, so it was no session's doing",
+	shared:
+		"other sessions met it too, and you can speak only for your own calls; put it to the network",
+	untold: "yours is not the session last told of it",
+	unkept: "its mark could not be written",
+};
+
+/** What a session reads under its echo of what `became` of its word for `sign`. */
+export function ownAnswer(sign: string, became: Owned): string {
+	if (became === "kept") {
+		return `This machine's count kept your word: ${sign} was this session's own doing, and no more is said of it here while its mark lasts.`;
+	}
+	if (became === "said") {
+		return `This machine's count already keeps a word that ${sign} was a session's own doing.`;
+	}
+	return `This machine's count did not keep your word of ${sign}: ${NOT_OWN[became]}.`;
+}
+
 /** The words a session is told of `sore` in. */
 export function soreWords(sore: Sore): string {
 	if (sore.program === true) return programWords(sore);
@@ -88,8 +118,7 @@ export function soreWords(sore: Sore): string {
 		...sore.lines.map(shown),
 		"",
 		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
-		"",
-		`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with bash: \`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${COUNT} mine ${sore.sign} WHY\`, WHY being why in a few words. Nothing more is then said of this pain here for a week.`,
+		...ownWords(sore),
 	].join("\n");
 }
 

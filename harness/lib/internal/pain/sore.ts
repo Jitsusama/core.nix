@@ -25,9 +25,10 @@
  *   lasts.
  * - its own: the told session said the pain was its own doing and no
  *   cell's to mend ({@link painOwn}), as where a clock of its own cut
- *   its calls short. Only the session holds enough to tell that, so
- *   its word is kept, and nothing more is said of the pain while the
- *   mark lasts.
+ *   its calls short. Only the session holds enough to tell that, and
+ *   only of calls that were all its own, so its word is kept where no
+ *   other session met the pain, and nothing more is said of the pain
+ *   while the mark lasts.
  * - given back: the told session's run ended with nothing put
  *   ({@link tellingBack}), so the next other session to meet the pain
  *   is told in its place, until {@link TOLD_AT_MOST} have been: a pain
@@ -159,16 +160,24 @@ export interface Mark {
 	};
 }
 
-/** What became of a told session's word that a pain was its own doing. */
+/** What became of a session's word that a pain was its own doing. */
 export type Owned =
-	/** The mark says so, by this word or one before it. */
-	| "own"
+	/** This word was written into the mark. */
+	| "kept"
+	/** A word before it stands, and this one changes nothing. */
+	| "said"
 	/** No mark of the pain lives: it was never found sore, or long ago. */
 	| "unmarked"
-	/** No session was told of it, so none can have weighed it. */
-	| "untold"
 	/** A session put it to the network already. */
-	| "put";
+	| "put"
+	/** A program said it, so no session's doing made it. */
+	| "program"
+	/** Other sessions met it too, and one can't speak for their calls. */
+	| "shared"
+	/** The session saying so is not the one last told of it. */
+	| "untold"
+	/** The mark was there and could not be written. */
+	| "unkept";
 
 /** The file in `folder` that keeps what became of the pain `sign`. */
 export function soreMark(folder: string, sign: string): string {
@@ -584,42 +593,49 @@ export async function painPut(
 }
 
 /**
- * Keep the word of the session told of the pain `sign` that it was
- * its own doing, said at `own.at` with why, and answer what became of
- * the word. It is kept under the session last told, since only a told
- * session is given the way to say it; the first such word stands, and
- * none is kept of a pain put already, one nobody was told of, or one
- * with no living mark. Never throws.
+ * Keep the word of `own.session` that the pain `sign` was its own
+ * doing, said at `own.at` with why, and answer what became of the
+ * word. It is kept only from the session last told of the pain, and
+ * only where every line of the pain in the day is that session's: one
+ * session can speak for no other's calls, and a program's pain was no
+ * session's doing. The first such word stands, and none is kept of a
+ * pain put already or one with no living mark. Never throws.
  */
 export async function painOwn(
 	folder: string,
 	sign: string,
-	own: { readonly at: string; readonly why: string },
+	own: NonNullable<Mark["own"]>,
 ): Promise<Owned> {
+	const now = Date.parse(own.at);
+	/** Why `mark` takes no such word, or nothing where it takes it. */
+	const refused = (mark: Mark | undefined): Owned | undefined => {
+		if (mark === undefined || !lives(mark, now)) return "unmarked";
+		if (mark.put !== undefined) return "put";
+		if (mark.own !== undefined) return "said";
+		if (mark.program === true) return "program";
+		return mark.told.at(-1)?.session === own.session ? undefined : "untold";
+	};
 	try {
-		const now = Date.parse(own.at);
-		const weighed = (mark: Mark | undefined): Owned | undefined => {
-			if (mark === undefined || !lives(mark, now)) return "unmarked";
-			if (mark.put !== undefined) return "put";
-			if (mark.own !== undefined) return "own";
-			return mark.told.length === 0 ? "untold" : undefined;
-		};
-		const seen = weighed(await markKept(folder, sign));
+		const seen = refused(await markKept(folder, sign));
 		if (seen !== undefined) return seen;
+		const rows = await painsSince(folder, now - SORE_WINDOW_MS);
+		if (rows.some((row) => row.sign === sign && row.session !== own.session)) {
+			return "shared";
+		}
 		return await alone(folder, sign, async () => {
-			// Read again, alone: a put may have landed since.
+			// Read again, alone: a put or another's telling may have landed.
 			const mark = await markKept(folder, sign);
-			const session = mark?.told.at(-1)?.session;
-			const settled = weighed(mark);
-			if (mark === undefined || session === undefined) return "unmarked";
-			if (settled !== undefined) return settled;
-			await keepMark(folder, { ...mark, own: { ...own, session } });
-			return "own";
+			const settled = refused(mark);
+			if (mark === undefined || settled !== undefined) {
+				return settled ?? "unmarked";
+			}
+			await keepMark(folder, { ...mark, own });
+			return "kept";
 		});
 	} catch {
-		// A folder that stopped taking writes: the word goes unkept, and
-		// the pain is told on as one not put.
-		return "unmarked";
+		// The mark was held too long by another, or the folder stopped
+		// taking writes: the word is not kept, and the pain is told on.
+		return "unkept";
 	}
 }
 

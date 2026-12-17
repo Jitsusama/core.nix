@@ -11,7 +11,8 @@
  * time the machine's sessions paid before any cell could be working
  * on it. A pain the told session said was its own doing is counted
  * apart, as neither put nor left: it was weighed by the one session
- * that could, and there was no cause for a cell.
+ * that could, and there was no cause for a cell. A put outranks that
+ * word: a pain some session went on to put is counted as put alone.
  *
  * Known wrong: a pain's mark lasts a week and a later finding of the
  * same pain writes over it, so a day read more than a week on has lost
@@ -55,7 +56,7 @@ export interface FoundOfDay {
 	readonly to?: readonly string[];
 	/** Whole minutes from its first call to its put. */
 	readonly minutes?: number;
-	/** When its told session said it was its own doing, and why. */
+	/** When its told session said it was its own doing, and why; none of a pain put. */
 	readonly ownAt?: string;
 	readonly why?: string;
 }
@@ -111,7 +112,8 @@ function foundOf(mark: Mark): FoundOfDay {
 				Math.round((Date.parse(put.at) - Date.parse(mark.since)) / MINUTE_MS),
 			),
 		}),
-		...(own !== undefined && { ownAt: own.at, why: own.why }),
+		...(put === undefined &&
+			own !== undefined && { ownAt: own.at, why: own.why }),
 	};
 }
 

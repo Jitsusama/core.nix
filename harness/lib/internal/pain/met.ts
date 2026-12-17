@@ -186,6 +186,24 @@ export function signatureWords(text: string): string {
 	return words;
 }
 
+/**
+ * What is taken out of words a caller chose: a quote mark left with
+ * no pair, which would end the quoting a session is told them in, and
+ * the marks that are no width or turn a line about, which hide what a
+ * line says.
+ */
+const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
+
+/**
+ * The six words kept of what a caller said in its own words, a
+ * program of its pain or a session of why a pain was its own doing:
+ * made alike again once the marks are out, as a line read back is
+ * held to.
+ */
+export function plainWords(said: string): string {
+	return signatureWords(signatureWords(said).replace(NO_WORD, ""));
+}
+
 /** The signature of a pain of `kind` from `tool` that opens with `words`. */
 export function signOf(kind: PainKind, tool: string, words: string): string {
 	const digest = createHash("sha1")

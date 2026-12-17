@@ -35,16 +35,6 @@
  * on its count. A node that can't load it exits otherwise, so a unit
  * calls it where its failure is ignored.
  *
- * A session told of a sore pain that was its own doing, as where a
- * clock of its own cut its calls short, says so in place of a need:
- *
- *   node scripts/own-pain.ts mine pain-0123456789 WHY…
- *
- * The signature is the one it was told, and WHY a few words, kept as
- * a pain's own are. The word is kept in the pain's mark, nothing more
- * is said of the pain while the mark lasts, and the day counts it
- * apart from a pain put and a pain left. It exits as `met` does.
- *
  * The daily measure takes the same count as a section, a row for each
  * of the whole UTC days before it is made ({@link painsSection}), so
  * the machine says each morning, with no cell asking, how many of the
@@ -59,14 +49,11 @@ import {
 	PROGRAM_NAMED,
 	painsFolder,
 } from "../lib/internal/pain/kept.ts";
-import { SIGN, signatureWords, signOf } from "../lib/internal/pain/met.ts";
+import { plainWords, signOf } from "../lib/internal/pain/met.ts";
 import {
 	countProgramPain,
-	markKept,
-	type Owned,
 	PROGRAM_LINES_AN_HOUR,
 	PROGRAM_SORE_A_DAY,
-	painOwn,
 } from "../lib/internal/pain/sore.ts";
 import { keepPainMove, soreWhy } from "../lib/internal/pain/strained.ts";
 import { count } from "../lib/ui/count.ts";
@@ -183,23 +170,6 @@ export async function painsSection(
 const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;
 
 /**
- * What is taken out of a program's words: a quote mark left with no
- * pair, which would end the quoting a session is told them in, and
- * the marks that are no width or turn a line about, which hide what
- * a line says.
- */
-const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
-
-/**
- * The six words kept of what a program said of its pain, or a session
- * of why a pain was its own: made alike again once the marks are out,
- * as a line read back is held to.
- */
-function plainWords(said: string): string {
-	return signatureWords(signatureWords(said).replace(NO_WORD, ""));
-}
-
-/**
  * Why this account can keep no line in `folder` that its sessions
  * would read, or nothing where it can: root's files there are ones
  * the sessions can't use, and a folder another account owns is not
@@ -288,57 +258,9 @@ async function said(
 	return 0;
 }
 
-/** Why a word that a pain was a session's own doing was not kept. */
-const NOT_OWN: Record<Exclude<Owned, "own">, string> = {
-	unmarked: "no pain of that signature is marked sore here",
-	untold: "no session here was told of it",
-	put: "a session put it to the network already",
-};
-
-/** Keep a told session's word that a pain was its own doing. */
-async function owned(
-	argv: readonly string[],
-	say: (line: string) => void,
-	now: Date,
-): Promise<number> {
-	const [sign, ...rest] = argv;
-	const why = plainWords(rest.join(" "));
-	if (sign === undefined || !SIGN.test(sign) || why === "") {
-		console.error(
-			"own-pain: say a pain you were told of was your own doing as `mine pain-0123456789 WHY…`, the signature as you were told it and why in a few words.",
-		);
-		return 2;
-	}
-	const folder = painsFolder();
-	const before = await markKept(folder, sign);
-	const became = await painOwn(folder, sign, { at: now.toISOString(), why });
-	if (became !== "own") {
-		console.error(
-			`own-pain: ${sign} not kept as a session's own doing: ${NOT_OWN[became]}.`,
-		);
-		return 0;
-	}
-	// The first word is the one kept; one after it says nothing new.
-	if (before !== undefined && before.own === undefined) {
-		await keepPainMove(
-			before,
-			{
-				moved: "unneeded",
-				why: "the session told of it said it was its own doing",
-			},
-			now.getTime(),
-		);
-	}
-	say(
-		`${sign} kept as the told session's own doing: nothing more is said of it while its mark lasts.`,
-	);
-	return 0;
-}
-
 /**
  * Read the day `argv` names, print it, and answer the exit code; or,
- * after `met`, keep the pain a program says of itself, and after
- * `mine`, a told session's word that a pain was its own doing.
+ * after `met`, keep the pain a program says of itself.
  */
 export async function main(
 	argv: readonly string[],
@@ -347,7 +269,6 @@ export async function main(
 	uid: number | undefined = process.getuid?.(),
 ): Promise<number> {
 	if (argv[0] === "met") return said(argv.slice(1), say, now, uid);
-	if (argv[0] === "mine") return owned(argv.slice(1), say, now);
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(

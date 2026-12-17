@@ -154,6 +154,7 @@ describe("a day of a machine's pains", () => {
 		await countPain(folder(), pain(0), true);
 		await painOwn(folder(), BODY_SIGN, {
 			at: "2026-12-16T12:02:00.000Z",
+			session: "session-a",
 			why: "A clock of my own",
 		});
 
@@ -169,6 +170,19 @@ describe("a day of a machine's pains", () => {
 			put: 0,
 			own: 1,
 		});
+
+		// Another session went on to put it: a put outranks the word.
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:10:00.000Z",
+			session: "session-d",
+			to: ["PPXNM0"],
+		});
+
+		const day = await painDay(folder(), "2026-12-16");
+		expect(day).toMatchObject({ put: 1, own: 0 });
+		expect(day?.found[0]?.ownAt, "when a pain put was said its own").toBe(
+			undefined,
+		);
 	});
 
 	it("counts what a program said of itself apart from any session", async () => {

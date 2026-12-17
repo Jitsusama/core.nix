@@ -12,3 +12,8 @@ its own finished calls for pains.
   and ended run each leave in the mark, and that the reading answers
   every event with nothing, writes no entry and breaks no call where
   its file can't be kept.
+- **`own-word.test.ts`**: a told session's word that a pain was its
+  own doing: offered to a session that alone met the pain, read from
+  a bash call that only echoes it, kept under that session, answered
+  under the echo, and kept from no other session or command.
+- **`support/`**: the session these tests drive.

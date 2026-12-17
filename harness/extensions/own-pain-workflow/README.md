@@ -156,9 +156,10 @@ what became of the finding:
   hold the signature: the told session, or any other. Nothing more is
   said of the pain for a week.
 - **its own**: the told session said the pain was its own doing and
-  no cell's to mend, with `node scripts/own-pain.ts mine`, the pain's
-  signature and why in a few words, as its telling says. Nothing more
-  is said of the pain for a week, and the day counts it apart.
+  no cell's to mend, by one bash call that only echoes the pain's
+  signature, `mine:` and why in a few words, as its telling says.
+  Nothing more is said of the pain for a week, and the day counts it
+  apart.
 - **given back**: the told session's run ended with nothing put, so
   the next other session to meet the pain is told in its place. After
   three the pain is left, and counted as found and not put.
@@ -171,9 +172,23 @@ session can make. The first pain to go sore on a machine, on 16
 December 2026, was five calls to one tool that a session's own clock
 had cut short within seven minutes. The session weighed its telling,
 put nothing, and was right; the count could then only say "not put"
-and tell the next two sessions the same. So a telling now gives the
-command to say so with, and its six words of why are kept in the
-mark as a pain's own are.
+and tell the next two sessions the same. So a session that alone met
+a pain is told how to say so:
+
+```sh
+echo "pain-3f0c9a1b2d mine: a clock of my own cut them short"
+```
+
+The echo does nothing. The reading takes the word from the call
+itself, as it takes a put from a send, because a session's commands
+run fenced and can write nothing where the count is kept, and because
+the reading knows which session is speaking. It keeps six words of
+why, made alike as a pain's own are, and says under the echo's own
+answer whether the word was kept or why not. The word is kept only
+from the session last told, only where every line of the pain in the
+day is that session's, and never of a program's pain: one session
+can speak for no other's calls. A put outranks it: a pain some
+session goes on to put is counted as put.
 
 A session is told of a pain once while its mark lasts. One whose run
 had ended by the time its call was counted is not told: the telling
@@ -206,9 +221,11 @@ A program's pain waits on a session being at work on the machine: on
 one with none, it stands in the count as found and not put. A told
 session's word that a pain was its own is taken as said: one that
 calls a real cause its own quiets it for the week, on that machine,
-and the day's count is where its six words of why are read. A pain
-said by a program is not offered that word, since the session told
-of it met none of it.
+and the day's count is where its six words of why are read. Nothing
+takes the word back but removing the mark by hand. A session still
+running the harness before this drops the word when it next writes
+the mark, so in the days sessions take it up a pain said one's own
+can be told once more.
 
 ## The Record of Strains
 
@@ -247,7 +264,7 @@ keep.
 
 No tool, no command, nothing in any prompt, no session entry and no
 model call. A call that went as asked costs one test of how its
-answer opens. Once in five minutes, for a session that could put a
+answer opens, and a bash call one test more of its command. Once in five minutes, for a session that could put a
 need, it also costs a look: one listing of the pains folder and a
 read of each mark there, a small file for each pain gone sore in the
 last fortnight. A pain costs one line appended and, for a session

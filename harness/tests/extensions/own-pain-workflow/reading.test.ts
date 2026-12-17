@@ -2,8 +2,8 @@
  * A session reads its own finished calls for pains: each is a line in
  * the machine's file, the session whose call makes a pain sore is told
  * once, and what it then sends says the pain was put to the network.
- * It is told too how to say the pain was its own doing, by the count's
- * own command, where no cell has a cause to mend.
+ * A session's word that a pain was its own doing has its own file,
+ * `own-word.test.ts`.
  * The seeded case is a pull request's description refused for its
  * shape, which one cloud machine's sessions met 93 times in ten days
  * of December 2026 with nobody told.
@@ -14,17 +14,12 @@
  */
 
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ownPainWorkflow from "../../../extensions/own-pain-workflow/index.ts";
 import { registerOwnPain } from "../../../extensions/own-pain-workflow/reading.ts";
 import { SORE_MESSAGE } from "../../../extensions/own-pain-workflow/telling.ts";
 import { painsFolder } from "../../../lib/internal/pain/kept.ts";
-import {
-	countProgramPain,
-	markKept,
-	painOwn,
-} from "../../../lib/internal/pain/sore.ts";
+import { countProgramPain, markKept } from "../../../lib/internal/pain/sore.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { strainsKept } from "../../../lib/mesh/strain.ts";
 import {
@@ -36,100 +31,11 @@ import {
 } from "../../lib/internal/pain/support/seeded.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { scratchFolder } from "../../support/firings-scratch.ts";
-
-/** The count's own command, as a session is told to run it. */
-const COUNT = fileURLToPath(
-	new URL("../../../scripts/own-pain.ts", import.meta.url),
-);
-
-/** The answer the seeded refusal gives. */
-const BODY_REFUSED =
-	"⊘ This pull request body is not yet in the shape the github-pr-format skill\nsets for a reader who will not open the diff.";
-
-/** pi's event for a call that ran and ended. */
-const ended = (toolName: string, text: string, isError = false) => ({
-	type: "tool_execution_end",
-	toolCallId: "call-1",
-	toolName,
-	result: { content: [{ type: "text", text }] },
-	isError,
-	durationMs: 12,
-});
+import { BODY_REFUSED, ended, eTold, session } from "./support/a-session.ts";
 
 /** A guard's refusal that opens with no mark, answered before the tool ran. */
 const SLEEP_REFUSED =
 	"A sleep of 120 s holds this session and hears nothing meanwhile.";
-
-/** What a session is, where a case wants it other than mid-run with a mesh. */
-interface Shape {
-	readonly tools?: readonly string[];
-	/** Whether its run has ended, as pi says it. */
-	readonly idle?: boolean;
-	/** Whether its run is being stopped. */
-	readonly stopping?: boolean;
-	/** Whether pi refuses its messages, as a pi the session replaced does. */
-	readonly deaf?: boolean;
-}
-
-/** A session with the reading on it. */
-function session(id: string, shape: Shape = {}) {
-	const tools = shape.tools ?? ["bash", "mesh_send"];
-	const pi = fakePi({
-		getActiveTools: () => [...tools],
-		...(shape.deaf && {
-			sendMessage: () => {
-				throw new Error("stale");
-			},
-		}),
-	});
-	const reading = registerOwnPain(pi);
-	const ctx = {
-		sessionManager: { getSessionId: () => id },
-		isIdle: () => shape.idle === true,
-		signal: { aborted: shape.stopping === true },
-	};
-	/** pi saying `event`, back as soon as its handlers answer. */
-	const hears = async (name: string, event: unknown) => {
-		const answers: unknown[] = [];
-		for (const handler of pi.recorded.handlers.get(name) ?? []) {
-			answers.push(await handler(event, ctx));
-		}
-		return answers;
-	};
-	/** pi saying `event`, back once whatever it started is kept. */
-	const says = async (name: string, event: unknown) => {
-		const answers = await hears(name, event);
-		await reading.counted();
-		return answers;
-	};
-	return {
-		pi,
-		hears,
-		says,
-		counted: () => reading.counted(),
-		/** The seeded refusal, met by this session. */
-		refused: () =>
-			says("tool_execution_end", ended("review_offer", BODY_REFUSED)),
-		/** This session sending `text` by mesh_send, answered `answer`. */
-		sends: (text: string, answer = "Sent as Q7BIQQ: 12:02 [428c19fc]") =>
-			says("tool_result", {
-				type: "tool_result",
-				toolCallId: "call-2",
-				toolName: "mesh_send",
-				input: { intent: "question", to: "need", text },
-				content: [{ type: "text", text: answer }],
-				details: answer.startsWith("Sent")
-					? { sent: true, reached: ["PPXNM0"] }
-					: { sent: false },
-				isError: false,
-			}),
-		/** What this session was told, each as its words. */
-		told: () =>
-			pi.recorded.sent
-				.filter((message) => message.customType === SORE_MESSAGE)
-				.map((message) => String(message.content)),
-	};
-}
 
 const root = scratchFolder("own-pain-reading-");
 beforeEach(() => {
@@ -173,8 +79,6 @@ describe("the seeded case", () => {
 				"  12:00Z  e  ⊘ This pull request body is",
 				"",
 				`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what refused and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${BODY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
-				"",
-				`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with bash: \`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${COUNT} mine ${BODY_SIGN} WHY\`, WHY being why in a few words. Nothing more is then said of this pain here for a week.`,
 			].join("\n"),
 		);
 	});
@@ -271,15 +175,6 @@ describe("what is told, and how", () => {
 	});
 });
 
-/** Five sessions met the seeded refusal, and `e` was told. */
-async function eTold() {
-	const sessions = ["a", "b", "c", "d", "e"].map((id) => session(id));
-	for (const { refused } of sessions) await refused();
-	const told = sessions[4];
-	if (told === undefined) throw new Error("no fifth session");
-	return told;
-}
-
 describe("what a told session does next", () => {
 	it("gives the telling back where its run ends with nothing put", async () => {
 		const told = await eTold();
@@ -303,23 +198,6 @@ describe("what a told session does next", () => {
 		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
 			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
 		]);
-	});
-
-	it("gives nothing back once it said the pain was its own doing", async () => {
-		const told = await eTold();
-		await painOwn(painsFolder(), BODY_SIGN, {
-			at: "2026-12-16T12:02:00.000Z",
-			why: "A clock of my own",
-		});
-
-		await told.says("agent_end", { type: "agent_end" });
-
-		expect((await markKept(painsFolder(), BODY_SIGN))?.told).toEqual([
-			{ at: "2026-12-16T12:00:00.000Z", session: "e" },
-		]);
-		const next = session("f");
-		await next.refused();
-		expect(next.told(), "what the next session to meet it is told").toEqual([]);
 	});
 
 	it("takes a send that went to nobody as no put, and reads it as a pain", async () => {
