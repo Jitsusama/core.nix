@@ -498,26 +498,7 @@ file is as much a session's to write as the outcome is.
 `mycelium holds <id> end` asks the node `{"End": {"held"}}` to end a
 held session for good, on whichever machine holds it: here, or over the
 link reaching that machine (`End` above), never by SSH. The person's
-own login ends any. A session ends one only on the machine where both
-run, once that node's record of orchestrations proves it orchestrates
-the held session's quest (Carrying a Quest); a presence
-naming its orchestrator proves nothing. The held session is the one
-whose presence names the hold's process or its wake file: where
-more than one of this machine's does, the asker must be proved of
-each, but for one the node would answer `ended` of (`Stands`),
-whose presence doesn't say parked and names a process of its own
-that the kernel says runs no more, left out only where the hold's
-record names a running program that is another found there's own
-process by its presence. The
-node's log names each it left out, and how it told it stands, as
-the asker is proved of the rest. A session no open quest's
-record holds is judged by the record of quests that ended, served as
-`ended-quest` (`records` `quests`, `key` `id`), whose one quest
-holding it in `sessions` names its `orchestrator` by address: the asker
-must head that orchestrator's open quest by this node's record and by
-that quest's record, and the mesh must put the ended quest's sessions
-and the asker in that orchestrator's group. Only that orchestrator
-ends them so, never one above it. A session also ends the hold it
+own login ends any. A session ends the hold it
 runs in, here, once the kernel shows its process below that hold's
 program; a parked hold runs none. A fenced session, told no hold's id,
 asks `mycelium holds self end`, which asks the worker socket
@@ -527,10 +508,15 @@ own machine, that command asks this node `End` of the hold its holder
 named it in `MYCELIUM_HELD`, which is judged as any `End` is; in no
 hold at all it asks nothing and says so. The cell this node's book
 of starts names as the starter
-of a start held here ends it as its starter, orchestrating
-nothing, and the log says whose start it was: a hold whose program
-parked before any session ran has no session and no quest, so no
-orchestrator could be proved of it. But for the starts below that
+of a start held here ends it as its starter, and the log says whose
+start it was: a hold whose program parked before any session ran has
+no session to end it. No other session ends a hold, whatever it
+leads or says of itself, and a presence that names a hold or an
+orchestrator proves nothing: such a session is refused as `<machine>
+ends <held> for the session that runs in it or the cell that started
+it, and <address> is neither: tell that session to end its own, or
+end the hypha, whose end ends its holds; the person ends it too`. But
+for the starts below that
 bring a carried session in or back, or are shaped as one that
 does, the book names as the starter of an agent's start the cell
 it booked as starting it, where it booked one, and names none of
@@ -661,9 +647,7 @@ where the answer is of another hold; why that machine refused is
 said to it after this node's words, plain and bounded, why no
 answer came is said as this node's own, and an answer that is no
 end is named by none of what it said, each as the worker socket
-says it (`EndStarted`, The Worker Socket). An orphan's end is
-sent to no other machine: this machine's link refuses it, in the
-words `End` of [A Link](a-link.md#a-link) gives. The person is
+says it (`EndStarted`, The Worker Socket). The person is
 answered as that machine
 answered, a refusal as it came and the link's word as it is; an
 answer that is no end reaches the person as
@@ -704,84 +688,33 @@ alone, as any end a cell asks ends one hold and the person's alone
 ends what a hold sprouted (The Worker Socket): nothing it sprouted,
 and nothing the hold asked sprouted; the answer is of the hold
 asked, which the asking node holds it to; and the log names both
-holds. An orphan's end is followed the same way, barred by what the
-node sees of the hold the session stands in now.
+holds.
 
-Once the cell the book names as a hold's starter has ended, no
-session on any machine standing at any address it goes by, nor as a
-session its open quest's record attaches, since a carried session
-runs under a new address, that
-hold's end passes to the starter's own orchestrator, and past it
-only to the person, who ends any already. A starter last seen on a
-machine out of reach isn't taken as ended. The orchestrator is the
-one this node's record of orchestrations names first above the one
-open quest whose id ends in the starter's address, never one higher,
-which the quests' record must name too; or, where no open quest goes
-by it, the one the record of ended quests names. Where more than one
-open quest goes by it, or none does and more than one ended quest
-does, nobody but the person ends it. A hold two living sessions
-claim has no one starter, as every reader of the book holds it. Either
-way the asker must be that orchestrator by every record:
-this node's record says its session goes by that address
-and heads that orchestrator's open quest, whose record holds the
-session, and the mesh puts it in that orchestrator's group. The
-asker's word is never taken for who it orchestrates. It must say how
-the hold's tree stands,
-`mycelium holds <id> end --tree handed-back`, `pushed`, `clean` or
-`drop`, and its word is kept only in the end's log line, beside the
-quest the work returns to: the end takes away neither the tree nor
-the session's log. The machine holding it refuses while the starter
-stands there, while no presence there shows the hold, as what it
-does can't then be told, while any session in the hold is at work,
-waiting on a job of its own (as its presence's `waits` says, or a
-background lease there, which the idle
-notice reads too, or where the task reading the leases was lost; a
-leases folder that can't be read counts every session as holding
-none, and bars no end), or waiting on the
-person, or steers wait unread in the inbox of any
-address it goes by, or that inbox can't be read, since only there are
-its presences and inboxes at hand. A parked session still bars it by
-its unread steers and its question to the person, since its holder
-starts it again on either; one whose pi quit bars it by its steers.
-A node wakes no parked session for a `park` dated no later than its
-own clock (The Socket), so one waiting unread is not counted among
-those steers, nor among a standing session's; a file there that
-can't be read is.
-The jobs are read between two looks at the sessions: the earlier as
-the node last judged them before the read, the later of a judgement
-begun once the jobs were read. A session in the hold that came
-between the two, or whose state, since when it stands so, or last
-turn's end changed between them, bars the end, since the jobs' read
-may have missed what it took up meanwhile. A presence may say
-`changed`: an ISO time, a string written as `at` is, which a harness
-that says it writes as it first writes the presence and again each
-time its session goes from idle to a run or from a run to idle, and at
-no beat. The node reads it where it reads as a time no later than the
-node's own clock as the later look is made, and a change in it then
-bars the end too. A `changed` that is absent, no such string, or ahead
-of that clock says nothing, and its presence is read as if it said
-none. A session whose presence says none of the three as a time, read
-so, bars the end where that presence was written again, so a beat of
-it between the looks does: a harness may say since when only while a
-run is under way and a turn's end only once a model call has ended, as
-pi's does by its owner's reading, so a lane idle since it started may
-say neither, and is told by `changed` once its harness writes it. Each
-mark is compared as it is written. A change the store's watch hasn't
-told it of by the later look may still be missed. Where the sessions
-aren't judged again within ten seconds of the jobs' read the end is
-refused too, sooner than a node relaying the end stops waiting for its
-answer where the jobs' read itself was short. Either is to be asked
-again.
-Each refusal opens with its word, as a link's answer is
-plain text: `no_word:` where the tree's standing goes unsaid, `busy:`
-(for one at work or waiting on its job, or one that came or changed
-since the node judged its sessions before reading its jobs),
-`unreachable:` (for a starter out of reach, a hold no presence
-shows, or sessions not judged again past the jobs' read),
-`waits_on_person:` and `unread_steers:`. No link carries the end:
-one asked of a hold on another machine is refused by this machine's
-link, and one a node from before this sends as `{"Orphaned": ...}`
-is refused by the link it reaches, which asks its node nothing
+Once the cell the book names as a hold's starter has ended, that
+hold's end passes to nobody: its own session ends it, and the
+person ends any. A session that asks the end of a hold on another
+machine, and that the book of the node it asks doesn't name as that
+hold's starter, is refused there, and nothing is asked of that
+machine: `<held> is
+held on <machine>, and this node's book doesn't name <address> its
+starter: tell its session to end its own, or end the hypha, whose
+end ends its holds; its starter or the person ends it too`. Where
+the book names no starter of it the words say `names no starter of
+it` and end `the person ends it too`; where no presence shows the
+hold they open `This node's book says <held> was started on
+<machine>, and`. An `End` may say `tree`, `handed_back`,
+`pushed`, `clean` or `drop`, as `mycelium holds <id> end --tree`
+writes it: it is read, and nothing is judged or kept by it.
+`{"EndOrphan": ...}` (The Socket), which a client from before this
+may ask for the orchestrator of a starter that has ended, is read
+as an ask of its own, never as that starter's end, and refused as
+`<machine> ends nothing for the orchestrator of a starter that has
+ended, so <held> isn't ended for <ender>: tell its session to end
+its own, or end the hypha, whose end ends its holds; the person
+ends it too`, nothing read of the hold and each of the two it names
+said in eight letters at most. No link carries such an end: one a
+node from before this sends as `{"Orphaned": ...}` is refused by
+the link it reaches, which asks its node nothing
 (`End` of [A Link](a-link.md#a-link)).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
@@ -803,8 +736,8 @@ says listens at its socket, which is told to end (`TERM`), tells
 its own program as a holder told to end does, and is killed past
 the hold's ten seconds; its record and socket go, and the answer's
 `ending` says which. Its own machine's node ends it so for the
-person's own login alone: which session runs in it, started it or
-orchestrates it is judged by what a record names, so a session is
+person's own login alone: which session runs in it or started it
+is judged by what a record names, so a session is
 refused, told that and that the person ends it. An end that reaches
 the hold without the list, a person's over a link, a starter's of a
 start it relayed or that of a sprout never present, ends it the

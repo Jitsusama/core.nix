@@ -3060,9 +3060,9 @@ A hold sprouted from another ends with it only where that one was
 ended by an act that means what it sprouted too: the person's own
 end of it, at the node's own socket or over a proven link, and the
 node's own as it ends such a family. An end a cell asks ends the
-one hold, whoever the cell is to it: its orchestrator's, its
+one hold, whoever the cell is to it: its own session's and its
 starter's (`End` as its starter, and `EndStarted` of a lane held
-here) and an orphan's each leave what it sprouted living. As such
+here) each leave what it sprouted living. As such
 an end
 is asked the node keeps that it was, in a folder of its own beside
 the folder of held sessions, that folder's path with the extension
