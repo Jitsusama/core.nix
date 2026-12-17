@@ -174,6 +174,10 @@ an area, each a module of that `tests` that shares its helpers:
   a ledger that names none; any other record set to wait is said
   once; and a share or a carry of one that waits is refused with the
   finding to tell.
+- `session_sent.rs`: what a worker given a session on a quest is
+  sent of the quest's attachments: each whole, by hand or for a
+  carry, and nothing of its handover; a reader given a session is
+  said those that stayed home.
 - `scratch_named.rs`: the archive of a quest's scratch that a carry's
   done file names beside it. A worker the carry goes to is sent it
   whatever its size, and no other worker is; a name said as a path

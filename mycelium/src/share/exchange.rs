@@ -15731,6 +15731,7 @@ mod tests {
     mod reopened_here;
     mod rests;
     mod scratch_named;
+    mod session_sent;
     mod took_said;
     mod watcher_asked;
     mod watcher_failed;
@@ -25419,14 +25420,12 @@ mod tests {
     // record came home; the one gift that takes a worker's writing home was
     // the carry's, which sent the handover whole with it then, 133
     // MB of one that day up the home line. A session's gift takes home what
-    // the worker writes of the record and sends it what a reader is sent:
-    // neither the handover nor an attachment past 256 KiB. A share that
-    // says nothing of writing leaves it, and given the quest to write
+    // the worker writes of the record and sends it no handover. A share
+    // that says nothing of writing leaves it, and given the quest to write
     // whole, the worker is sent the rest.
     #[test]
     fn a_share_that_gives_a_session_gives_writing_and_sends_no_handover() {
         let (skiff, _) = read_by_tern(&[("note.md", 6)]);
-        let large = gallery(&skiff, 1, false);
         let mark = skiff.places.given_to("tern").join(QUEST);
         fs::write(&mark, "seat\n").expect("marked");
         let tern = Machine::new("tern");
@@ -25438,15 +25437,10 @@ mod tests {
         talk(&mut near, &mut far);
         assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
         let handover = tern.places.scratch.join(QUEST).join(HANDOVER);
-        assert!(
-            !handover.join("skiff/note.md").exists()
-                && !tern.places.record(QUEST).join("attachments").exists(),
-            "a seat is sent neither the handover nor a large attachment"
-        );
-        assert!(
-            sent(&mut near, &large).is_empty() && sent(&mut near, &note).is_empty(),
-            "nor is either sent when asked"
-        );
+        let handed = handover.join("skiff/note.md").exists();
+        assert!(!handed, "a seat is sent no handover");
+        let asked = sent(&mut near, &note);
+        assert!(asked.is_empty(), "nor is it sent when asked: {asked:?}");
         let told = stay_home_said(before);
         assert!(
             matches!(told.as_slice(), [line] if line.contains("a worker given a seat on it")),
@@ -25482,7 +25476,7 @@ mod tests {
         );
         let said = holds_said(&mut near);
         assert!(
-            said.contains(&large) && said.contains(&note),
+            said.contains(&note),
             "and is said what stayed home: {said:?}"
         );
     }
