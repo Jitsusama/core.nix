@@ -1,8 +1,9 @@
 //! How an armed node starts a machine its watch would start, in
 //! cases: which machines it keeps as stopped and where, which of
 //! them a look has it start, how seldom, which machine another
-//! stopped it may start too, and that an asking starts a machine at
-//! its place for whom it was made and keeps how it ended.
+//! stopped it may start too, that it starts none cordoned outright,
+//! and that an asking starts a machine at its place for whom it was
+//! made and keeps how it ended.
 
 use std::fs;
 use std::time::Duration;
@@ -14,12 +15,14 @@ use tokio::time::Instant;
 use super::acts::{asked, line, may, osprey, outside, skiff_beside_osprey, skiff_that_made_osprey};
 use super::empties::{looks, only_kept_line};
 use crate::balance::Act;
+use crate::declared::{Effect, Taint};
 use crate::facts::{self, Readiness};
 use crate::node::stops_starts::acts::{ASKED_AGAIN_AFTER, Acting};
 use crate::node::stops_starts::starts::{
     Begun, By, SETTLES_WITHIN, STOPPED, STOPPED_MOST, Started, Starting, due_start, forget_stopped,
     keep_stopped, stopped, to_start,
 };
+use crate::placement::CORDONED;
 use crate::store::Store as _;
 
 /// `names`, each its own.
@@ -272,6 +275,100 @@ fn a_look_may_start_a_machine_another_stopped_twenty_minutes_ago_or_more() {
             "{what} is none to start"
         );
     }
+}
+
+/// `machine` as the node holds it with the taint `key` on it, after
+/// one that only prefers not, refusing work as hard as `effect`
+/// says.
+fn marked(mut machine: facts::Machine, key: &str, effect: Effect) -> facts::Machine {
+    let taint = |key: &str, effect| Taint {
+        key: key.to_owned(),
+        effect,
+        why: "as a hand or the node laid it".to_owned(),
+    };
+    machine.declared.get_or_insert_with(Default::default).taints =
+        vec![taint("person-works", Effect::PreferNot), taint(key, effect)];
+    machine
+}
+
+// A machine cordoned outright, as one a hand set aside and then
+// stopped is, is none to start, whoever stopped it: it would come
+// up taking none. One the node's own cordon marks, which only
+// prefers not, is started as any is; and so is one that refuses by
+// another key, since the node lays such a taint of its own on each
+// machine its ways mark as reaching world, and would else start
+// none of those.
+#[test]
+fn a_look_starts_no_machine_cordoned_outright() {
+    let now = Timestamp::now();
+    let armed = may(&["heron", "kestrel", "osprey", "tern", "wren"]);
+    let stopped = |name: &str, key: &str, effect| {
+        marked(stopped_since(name, (now, 3_000), TERMINATED), key, effect)
+    };
+    let others = [
+        stopped("heron", "person-rests", Effect::Never),
+        stopped("kestrel", CORDONED, Effect::PreferNot),
+        stopped("osprey", CORDONED, Effect::Never),
+        stopped("tern", CORDONED, Effect::Never),
+        stopped("wren", "world", Effect::Never),
+    ];
+    assert_eq!(
+        to_start(&armed, &others, &[], now),
+        names(&["heron", "kestrel", "wren"]),
+        "of those another stopped, only one cordoned outright is none to start"
+    );
+    let kept = names(&["tern", "wren"]);
+    assert_eq!(
+        to_start(&armed, &others, &kept, now),
+        names(&["heron", "kestrel", "wren"]),
+        "nor is one the node stopped itself, where one it stopped that refuses by \
+         another key is"
+    );
+    assert_eq!(
+        to_start(&armed, &others[..2], &names(&["tern"]), now),
+        names(&["heron", "kestrel", "tern"]),
+        "one it stopped that it holds no record of is: a record alone bars a start"
+    );
+    let reached = [marked(
+        super::machine("tern", None),
+        CORDONED,
+        Effect::Never,
+    )];
+    assert_eq!(
+        to_start(&armed, &reached, &names(&["tern"]), now),
+        names(&[]),
+        "one it stopped is barred by its record though that reads other than stopped"
+    );
+}
+
+// While the node's taints file was never read it can't tell which
+// machines a line of it sets aside, and holds every machine from
+// work by a taint of its own: one started then would come up and
+// take none, so none is, of those another stopped or its own, as
+// none is made.
+#[test]
+fn a_look_starts_none_while_its_taints_file_is_unread() {
+    let now = Timestamp::now();
+    let armed = may(&["kestrel", "osprey", "tern"]);
+    let stopped = |name: &str, effect| {
+        let record = stopped_since(name, (now, 3_000), TERMINATED);
+        marked(record, "taints-unread", effect)
+    };
+    let unread = [
+        stopped("kestrel", Effect::Never),
+        stopped("osprey", Effect::Never),
+    ];
+    assert_eq!(
+        to_start(&armed, &unread, &names(&["tern"]), now),
+        names(&[]),
+        "neither one another stopped nor one it stopped itself"
+    );
+    let read = [stopped("kestrel", Effect::PreferNot), unread[1].clone()];
+    assert_eq!(
+        to_start(&armed, &read[..1], &names(&["tern"]), now),
+        names(&["kestrel", "tern"]),
+        "the key that only prefers not is no such hold"
+    );
 }
 
 // After a start that ended well none begins for ten minutes, so the
