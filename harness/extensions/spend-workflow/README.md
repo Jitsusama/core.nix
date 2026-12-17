@@ -453,15 +453,24 @@ call past thirty days or a turn past sixty (asked of each reader on
   the ledger keeps and 256 MiB, saying the figure, and leaves the
   ledger to a pass that holds the keepers' lease.
 - **It pauses at a piece's end** ([`shed-stops.ts`](shed-stops.ts))
-  when the kernel's reclaim has given up on a node, when the apps'
-  memory stalled more than 100,000 us in the minute before, or when
-  the apps' disk wait over ten seconds passes twice what it was in the
-  five minutes before the run, which is as far back as the kernel
-  keeps it. The record says why.
+  when the kernel's reclaim has given up on a node or when the apps'
+  memory stalled more than 100,000 us in the minute before. The
+  record says why.
+- **It rests between pieces** while the apps' disk wait, over the
+  run's own last ten seconds, passes twice what it was in the five
+  minutes before the run, which is as far back as the kernel keeps
+  it, and never less than twice one percent. A shedding's own deletes
+  make the apps wait: on a ledger of 9 GB four pieces took an idle
+  machine's apps to 2.9%. So it reads the wait again each second,
+  holding nothing, and takes its next piece once the wait is under
+  the bar; a wait that a minute of rests leaves there is somebody
+  else's, and the run ends on it. The record says `rests`, how many
+  and how long in all.
 - **`ledger-shed.json`** says the last run: the times shed before,
   each table's rows, pieces and lock time, the file and log before
   and after, the capture, the room, the process's peak memory and
-  bytes written, the three stops as last read, and `overBound` where
+  bytes written, its rests, the three stops as last read, and
+  `overBound` where
   the ledger keeps more than 4 GiB with everything old enough shed.
   A run refused or failed since adds `refused` or `failed` to it, with
   why, and the next whole run takes that away. Lock time is counted

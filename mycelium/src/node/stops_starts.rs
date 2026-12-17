@@ -48,7 +48,8 @@
 //! stop it asked took is a line of the node's timings ([`timed`]).
 //! Each look's line of such a node says, for every machine the
 //! file names, the one thing that kept the look from stopping it
-//! ([`whys`]).
+//! ([`whys`]), and of one that reads stopped the one thing that
+//! holds its start ([`unstarted`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -77,6 +78,7 @@ mod fills;
 mod needs;
 mod starts;
 mod timed;
+mod unstarted;
 mod whys;
 
 /// How often a node that looks does: as often as a follower reads
@@ -648,6 +650,7 @@ impl<S: Store> Shared<S> {
             let reading = balance::read(&machines, &sessions, now);
             let lands = empties::landings(&reading);
             let weighing = whys::Weighing::of(&reading);
+            let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             if let Some(stood) = stood {
                 said!("{stood}");
@@ -656,6 +659,8 @@ impl<S: Store> Shared<S> {
             if let Some(may) = may {
                 line.word = armed::ARMED;
                 machines = looking.whys(&line, &may, &weighing);
+                self.unstarted(&line, &may, &held, &folder, &mut machines)
+                    .await;
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
                 self.starts_by(&line, &may, held, &folder).await;

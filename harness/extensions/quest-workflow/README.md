@@ -941,7 +941,9 @@ while it waits its turn leaves without running.
   instead (`a|b` for either), each with its section and its
   number in the file for a `read` with an offset; a bare
   number is an item wherever the document has any, and words
-  to find in one with none. A README's search reads its
+  to find in one with none. The search reads the front
+  matter too, said as what a line found there sits under. A
+  README's search reads its
   hypha's Journey too, file by file under
   `attachments/journey/` and the two whole files from
   before, since a README's Journey section only points
@@ -981,7 +983,19 @@ while it waits its turn leaves without running.
   --seat`), since a share without `--seat` gives it to read
   only. The ask is made after the tool's shared
   turn, since a node may wait a minute and three quarters on
-  the machine it hangs from, and a stopped call ends it. A
+  the machine it hangs from, and a stopped call ends it.
+  Words searched in such a quest's README are searched in its
+  Journey too (`lib/internal/quest/documents/far-journey.ts`):
+  the node lists the
+  quest's attachments under the name `attachments` and
+  answers each file by name, so the Journey's files are asked
+  for one by one, the newest day first, 40 at the most and
+  none after an ask that failed. Where the node gives no
+  list, a list that leaves files unnamed, no text of a file
+  or more files than are asked for, the answer counts what
+  was not read and names `mesh_recall` with the words sought,
+  and says only of the part that was read that it holds
+  nothing. A
   refusal says the node's own words, on one line; a node from
   before the ask leaves the room's own refusal as it was. A
   list or a `find` is still the room's own files alone. On a
