@@ -159,6 +159,34 @@ fn a_ledger_held_back_unwritten_keeps_a_link_from_resting() {
     assert!(rested(&mut near), "and it rests once that is written");
 }
 
+// A node's links to its workers are ends of one process, which
+// holds a ledger back for each word a worker says: with any
+// ledger's waiting ending every link's rest, a busy node's links
+// never rested.
+#[test]
+fn a_workers_link_rests_through_a_ledger_held_back_of_a_quest_it_isnt_given() {
+    let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+    shared(&skiff, BESIDE, "# Beside\n");
+    let given = skiff.places.give_to_write("tern", QUEST);
+    given.expect("tern is given the one quest");
+    let mut near = linked_to(&skiff, &tern).for_worker();
+    assert!(rested(&mut near), "a look rests once nothing moves");
+    let held_back = |id: &str| {
+        let held = skiff.places.ledgers().hold(id).expect("held");
+        held.keep_soon(|_| {}).expect("kept soon");
+    };
+    held_back(BESIDE);
+    assert_eq!(
+        whole_of(&mut near, 3),
+        0,
+        "another quest's ledger waits to be written"
+    );
+    held_back(QUEST);
+    assert_eq!(whole_of(&mut near, 1), 1, "its own quest's waits too");
+    skiff.places.ledgers().write_unwritten();
+    assert!(rested(&mut near), "and it rests once both are written");
+}
+
 #[test]
 fn a_look_that_rests_is_counted_among_those_that_read_who_was_given_what() {
     let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
