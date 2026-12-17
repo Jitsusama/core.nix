@@ -76,17 +76,9 @@ const SLACK = 1.25;
  */
 function slightlyOver(violation: BodyViolation): NearMiss | undefined {
 	if (violation.kind !== "shape" || violation.limit <= 0) return undefined;
-	const { section, rule, limit, actual, excerpt } = violation;
-	const most = Math.ceil(limit * SLACK);
-	if (!isCounted(rule) || actual > most) return undefined;
-	return {
-		section,
-		rule,
-		limit,
-		actual,
-		most,
-		...(excerpt === undefined ? {} : { excerpt }),
-	};
+	const { rule, limit, actual } = violation;
+	if (!isCounted(rule) || actual > Math.ceil(limit * SLACK)) return undefined;
+	return { ...violation, rule };
 }
 
 /**
@@ -103,10 +95,10 @@ function slightlyOver(violation: BodyViolation): NearMiss | undefined {
  *
  * A count no more than a quarter over its ceiling is let through. A
  * body refused for something else is told of those counts too, after
- * everything it must fix: a sentence at 50 words went through unsaid,
- * and the rewrite that mended a refused section wrote two code spans
- * out as words, took it to 51 and was refused a second time (190HSR,
- * 17 December). A body that is not refused is told nothing.
+ * everything it must fix: a sentence over its 40 words went through
+ * unsaid, and the rewrite that mended a refused section wrote two code
+ * spans out as words, took it to 51 and was refused a second time
+ * (190HSR, 17 December). A body that is not refused is told nothing.
  */
 export function proposalComplaint(
 	title: string | undefined,
@@ -153,9 +145,9 @@ export function proposalComplaint(
 	const broken = blocks.filter(([, block]) => block !== "");
 
 	if (broken.length === 0) return undefined;
-	// Only a refusal that sends the body back for a rewrite says the
-	// counts it let through: a title mended alone leaves the body as it
-	// was, so nothing there can tip.
+	// Only a refusal that asks for the body to be rewritten says the
+	// counts it let through: a title refused alone asks no change of the
+	// body, so nothing there need tip.
 	const rewritten = broken.some(([form]) => form !== "titles");
 	const said = broken
 		.map(([, block]) => block)

@@ -77,35 +77,28 @@ function line(v: ShapeViolation): string {
 /** The rules that count, whose count a caller may let run a little over. */
 export type CountedRule = "words" | "sentences" | "codeSpans" | "sentenceWords";
 
-/** A count over its ceiling that a caller let through. */
-export interface NearMiss {
-	/** The heading the count sits under. */
-	readonly section: string;
-	readonly rule: CountedRule;
-	/** The ceiling the rule sets. */
-	readonly limit: number;
-	/** What the section holds, in the rule's unit. */
-	readonly actual: number;
-	/** The highest count still let through; one more is refused. */
-	readonly most: number;
-	/** The opening of the sentence, for a sentence's words. */
-	readonly excerpt?: string;
-}
+/** A counted rule's violation that a caller let through. */
+export type NearMiss = ShapeViolation & { readonly rule: CountedRule };
 
-/** One line per count let through, saying how far it is from a refusal. */
+/**
+ * One line per count let through: what it is and the ceiling it is
+ * over. How far over a caller lets a count run is left unsaid, since a
+ * writer told the number aims at it.
+ */
 function nearLine(near: NearMiss): string {
 	const name = nameOf(near.section);
-	const refusedAt = near.most + 1;
 	switch (near.rule) {
 		case "words":
-			return `${name} is ${near.actual} words, over its ceiling of ${near.limit}; at ${refusedAt} it is refused.`;
+			return near.deeper
+				? `${name} opens with ${near.actual} words, over its opening's ceiling of ${near.limit}.`
+				: `${name} is ${near.actual} words, over its ceiling of ${near.limit}.`;
 		case "sentences":
-			return `${name} is ${plural(near.actual, "sentence", "sentences")}, over its ceiling of ${near.limit}; at ${refusedAt} it is refused.`;
+			return `${name} is ${plural(near.actual, "sentence", "sentences")}, over its ceiling of ${near.limit}.`;
 		case "codeSpans":
-			return `${name} has ${near.actual} code spans, over its ceiling of ${near.limit}; at ${refusedAt} it is refused.`;
+			return `${name} has ${near.actual} code spans, over its ceiling of ${near.limit}.`;
 		case "sentenceWords": {
 			const quoted = near.excerpt ? ` ("${near.excerpt}")` : "";
-			return `${name} has a ${near.actual}-word sentence${quoted}, over the ${near.limit} a sentence may run; at ${refusedAt} words it is refused. A code span counts as one word of it, so one written out as words lengthens it.`;
+			return `${name} has a ${near.actual}-word sentence${quoted}, over the ${near.limit} a sentence may run.`;
 		}
 	}
 }
@@ -113,15 +106,26 @@ function nearLine(near: NearMiss): string {
 /**
  * Format the counts a caller let through into a note that follows a
  * refusal made for something else, or "" if there are none.
+ *
+ * Its lines are indented rather than listed with a dash: the learning
+ * sensor counts each dashed line under a refusal as a reason it was
+ * refused, and these are not.
  */
 export function formatNearBlock(near: readonly NearMiss[]): string {
 	if (near.length === 0) return "";
+	const sentence = near.some((n) => n.rule === "sentenceWords");
 	return [
-		"These counts are over their ceilings as well, by little enough that",
-		"they go through on their own, so they are not why this was refused.",
-		"A rewrite that adds to one has it refused next time:",
+		"These counts are over their ceilings as well. They went through and",
+		"are not why this was refused, but one that grows in the rewrite may",
+		"be refused next time, so do not add to them:",
 		"",
-		...near.map((n) => `- ${nearLine(n)}`),
+		...near.map((n) => `  ${nearLine(n)}`),
+		...(sentence
+			? [
+					"",
+					"A code span counts as one word of its sentence, so one written out as words lengthens it.",
+				]
+			: []),
 	].join("\n");
 }
 
