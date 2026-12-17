@@ -88,6 +88,7 @@ mod let_go;
 mod let_words;
 mod owed;
 mod seen;
+mod turned;
 mod unborne;
 mod unreached;
 
@@ -258,6 +259,9 @@ struct Stood {
     /// last made, each by its key in the node's listing: held in this
     /// daemon's memory alone, so one read from the file names none.
     askers: Askers,
+    /// The answers handed for it by their talks, and the mark of one
+    /// its session turned back (turned.rs).
+    turned: turned::Tie,
 }
 
 /// The sessions known to have asked an ask kept. Held in memory
@@ -366,6 +370,8 @@ pub struct Kept {
     ended: ended::Reading,
     /// His answers the node took as they were steered (left.rs).
     steered: left::Steered,
+    /// The answers read as turned back, not said yet (turned.rs).
+    unsaid: turned::Unsaid,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -605,6 +611,7 @@ impl Stood {
             woke_at: None,
             listing: Listing::Named,
             askers: Askers::default(),
+            turned: turned::Tie::default(),
         }
     }
 
@@ -873,6 +880,7 @@ impl Kept {
             gone: let_go::Gone::default(),
             ended: ended::Reading::default(),
             steered: left::Steered::default(),
+            unsaid: turned::Unsaid::default(),
         };
         lines.extend(unmatched);
         (kept, lines)

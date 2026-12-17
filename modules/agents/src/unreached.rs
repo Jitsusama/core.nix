@@ -145,7 +145,7 @@ pub fn kept(
         if let Some((address, answer)) = told_of
             && let Some(want) = answer["want"].as_str()
         {
-            let _ = told.send(Heard::WantTaken(address, want.to_owned()));
+            let _ = told.send(Heard::WantTaken(address, want.to_owned(), None));
         }
         return said(asked, answered);
     };
@@ -357,20 +357,23 @@ mod tests {
             "answers": {"want": "which"}});
         let wants = Wants::default();
         let _ = wants.hold([&want].into_iter(), 0);
-        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true});
+        let asked = json!({"ask": "answer", "address": "SKIFF", "value": "this", "keyed": true,
+            "talk": "answer-7-1"});
         let told_of = |answered: Value| {
             let (told, heard) = mpsc::channel();
             let _ = kept(&wants, &asked, answered, (0, None), &told);
             let taken = heard.try_iter().filter_map(|said| match said {
-                Heard::WantTaken(address, want) => Some((address, want)),
+                Heard::WantTaken(address, want, talk) => Some((address, want, talk)),
                 _ => None,
             });
             taken.collect::<Vec<_>>()
         };
+        let talk = Some("answer-7-1".to_owned());
         assert_eq!(
             told_of(json!({"steered": "SKIFF"})),
-            [("SKIFF".to_owned(), "which".to_owned())],
-            "the loop wasn't told, once, which want the node took his answer to"
+            [("SKIFF".to_owned(), "which".to_owned(), talk)],
+            "the loop wasn't told, once, which want the node took his answer to, and \
+             under which talk"
         );
         for code in [
             "unanswered",

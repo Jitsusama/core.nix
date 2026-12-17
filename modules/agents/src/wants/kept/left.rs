@@ -120,18 +120,23 @@ impl Kept {
     /// answered from here on (`Steered`). Only an ask served of
     /// itself is marked, the one a session's record is of: a thing
     /// beside it leaves with no line, and one kept beside for an
-    /// answer owed has a road of its own.
-    pub fn took(&mut self, address: &str, want: &str) {
+    /// answer owed has a road of its own. The `talk` that answer
+    /// named, where its shell named one, is tied to the ask, so
+    /// what its session says of that talk is read as said of this
+    /// ask (turned.rs).
+    pub fn took(&mut self, address: &str, want: &str, talk: Option<&str>) {
         let address = capitals(address);
-        let named = |one: &&Stood| {
+        let named = |one: &&mut Stood| {
             let offered = one.record["answers"]["want"].as_str();
             let names = offered == Some(want) || id(&one.record) == want;
             one.address == address && !one.beside() && names
         };
         self.steered.kept(&self.asks);
-        let Some(one) = self.asks.iter().find(named) else {
+        let Some(one) = self.asks.iter_mut().find(named) else {
             return;
         };
+        one.turned.answered(talk);
+        self.unwritten = true;
         if self.steered.holds(one) {
             return;
         }
@@ -353,7 +358,7 @@ mod tests {
         let question = format!("question@{AT}");
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
-        kept.took("skiff", &question);
+        kept.took("skiff", &question, None);
         assert_eq!(
             said(&mut kept, Heard::Without, NOON + 1),
             [answered("question")],
@@ -361,7 +366,7 @@ mod tests {
         );
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[look()], Heard::Without, NOON);
-        kept.took("SKIFF", &format!("approval@{AT}"));
+        kept.took("SKIFF", &format!("approval@{AT}"), None);
         assert_eq!(
             said(&mut kept, Heard::Without, NOON + 1),
             [answered("look")],
@@ -369,7 +374,7 @@ mod tests {
         );
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
-        kept.took("SKIFF", &question);
+        kept.took("SKIFF", &question, None);
         let next = [asks("SKIFF", "2026-12-15T12:05:00.000Z", "bb")];
         assert_eq!(
             kept.heard(&next, |_| Heard::Without, NOON + 1),
@@ -378,7 +383,7 @@ mod tests {
         );
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
-        kept.took("SKIFF", &question);
+        kept.took("SKIFF", &question, None);
         let _ = said(&mut kept, Heard::Unheard, NOON + 1);
         let _ = said(&mut kept, Heard::Without, NOON + 2);
         assert_eq!(
@@ -409,7 +414,7 @@ mod tests {
         ] {
             let mut kept = Kept::default();
             let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
-            kept.took("SKIFF", &question);
+            kept.took("SKIFF", &question, None);
             let _ = served(&mut kept, &[again], Heard::Without, NOON + 1);
             assert_eq!(
                 said(&mut kept, Heard::Without, NOON + 2),
@@ -423,7 +428,7 @@ mod tests {
         ] {
             let mut kept = Kept::default();
             let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Without, NOON);
-            kept.took(address, want);
+            kept.took(address, want, None);
             assert_eq!(
                 said(&mut kept, Heard::Without, NOON + 1),
                 dropped,
@@ -443,7 +448,7 @@ mod tests {
         let path = folder.join(FILE);
         kept.write(&path).expect("the asks written");
         let before = std::fs::read(&path).expect("the file read");
-        kept.took("SKIFF", &format!("question@{AT}"));
+        kept.took("SKIFF", &format!("question@{AT}"), None);
         let _ = served(
             &mut kept,
             &[asks("SKIFF", AT, "aa")],

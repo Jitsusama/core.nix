@@ -120,8 +120,10 @@ pub enum Heard {
     WantGiven(String, wants::kept::Gave),
     /// The node took Joel's answer, steered to the session heard at
     /// this address, to the want named so (unreached.rs), so that
-    /// want's leaving is said as answered (wants/kept/left.rs).
-    WantTaken(String, String),
+    /// want's leaving is said as answered (wants/kept/left.rs), and
+    /// the talk that answer named, where its shell named one, so the
+    /// keep reads what its session says of it (wants/kept/turned.rs).
+    WantTaken(String, String, Option<String>),
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -720,8 +722,8 @@ impl Inputs {
                     eprintln!("{line}");
                 }
             }
-            Heard::WantTaken(address, want) => {
-                self.kept_wants.took(address, want);
+            Heard::WantTaken(address, want, talk) => {
+                self.kept_wants.took(address, want, talk.as_deref());
                 return false;
             }
             _ => {}
@@ -2423,7 +2425,7 @@ pub(crate) mod tests {
             Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
-            Heard::WantTaken(String::new(), String::new()),
+            Heard::WantTaken(String::new(), String::new(), None),
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),

@@ -74,6 +74,30 @@ pub fn is_answers(id: &str) -> bool {
         .is_some_and(|(at, nth)| whole(at) && whole(nth))
 }
 
+/// The id of the talk an answer kept names as it is handed the node at
+/// `at_ms` (wants/kept/turned.rs).
+pub fn minted(at_ms: i64) -> String {
+    let _ = at_ms;
+    format!("{BEGINS}0-0")
+}
+
+/// How one answer went, as its session said it on its talk's lines.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Went {
+    /// Its session's address, in capitals.
+    pub address: String,
+    /// The id of its talk.
+    pub id: String,
+    /// Why its session took nothing of it; none where it took it.
+    pub why: Option<String>,
+}
+
+/// How each answer among the node's talk `records` went, whole.
+pub fn each<'a>(records: impl Iterator<Item = &'a Value>) -> Vec<Went> {
+    let _ = records;
+    Vec::new()
+}
+
 /// When an answer was sent and which of that moment's it was, from its
 /// id, `answer-<ms>-<n>`, so the newest are known without their lines.
 fn sent(id: &str) -> (u64, u64) {
@@ -256,6 +280,81 @@ mod tests {
             ]),
             "the newest three by when they were sent, a talk's record never one, nor one \
              with no line of how it went, nor one whose id is no answer's"
+        );
+    }
+
+    /// An answer the daemon kept and hands later names a talk of the
+    /// daemon's own minting, so its session says how it went too. The
+    /// launcher counts its ids up from one in a QML int, so one whose
+    /// count is past every such int is never the launcher's, and a
+    /// refusal of the one is never read as a refusal of the other.
+    #[test]
+    fn an_id_the_daemon_mints_is_an_answers_and_never_one_the_launcher_mints() {
+        let at = 1_797_336_000_000;
+        let id = minted(at);
+        assert!(is_answers(&id), "{id} is no answer's id");
+        assert_eq!(
+            id_of(&json!(id)),
+            Ok(Some(id.as_str())),
+            "{id} names no talk"
+        );
+        let (when, nth) = sent(&id);
+        assert_eq!(
+            when, 1_797_336_000_000,
+            "{id} says another moment than its handing"
+        );
+        assert!(
+            nth > u64::from(u32::MAX),
+            "{id} counts {nth}, which a launcher counting in a QML int may mint too"
+        );
+        assert_ne!(minted(at + 1), id, "two handings named one talk");
+    }
+
+    /// What a session is served is how the answers the launcher sent
+    /// went, the newest three: one the daemon minted is none of them,
+    /// and takes no place among them. Read whole, for the keep, every
+    /// one is there, the daemon's too.
+    #[test]
+    fn a_receipt_of_the_daemons_minting_is_read_whole_and_served_to_no_shell() {
+        let failed = json!([{"stage": "failed", "why": "raised again since"}]);
+        let taken = json!([{"stage": "delivered"}]);
+        let ours = minted(9);
+        let records = [
+            record("skiff", "answer-5-1", &taken),
+            record("SKIFF", "answer-6-1", &taken),
+            record("SKIFF", "answer-7-1", &failed),
+            record("SKIFF", &ours, &failed),
+            record("SKIFF", "answer-4-1", &taken),
+            record("SKIFF", "talk-8-1", &failed),
+        ];
+        let served: Vec<Value> = by_address(records.iter())["SKIFF"]
+            .iter()
+            .map(|one| one["id"].clone())
+            .collect();
+        assert_eq!(
+            served,
+            [
+                json!("answer-7-1"),
+                json!("answer-6-1"),
+                json!("answer-5-1")
+            ],
+            "the three a shell is served held one it never sent, or lost one it did"
+        );
+        let went = |id: &str, why: Option<&str>| Went {
+            address: "SKIFF".to_owned(),
+            id: id.to_owned(),
+            why: why.map(str::to_owned),
+        };
+        assert_eq!(
+            each(records.iter()),
+            [
+                went("answer-5-1", None),
+                went("answer-6-1", None),
+                went("answer-7-1", Some("raised again since")),
+                went(&ours, Some("raised again since")),
+                went("answer-4-1", None),
+            ],
+            "read whole, each answer's going is there, the daemon's own too, and no talk's"
         );
     }
 
