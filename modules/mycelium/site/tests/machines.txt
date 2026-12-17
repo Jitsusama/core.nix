@@ -8,7 +8,7 @@ is Osprey.Local
 is repo.core-nix
 is a_b
 is a-
-is v2s-gcp-provider-s99ia2-1795647845
+is skiff-cloud-room-s99ia2-1795647845
 is cloud
 is aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 not

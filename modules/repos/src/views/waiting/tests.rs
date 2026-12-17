@@ -158,12 +158,12 @@ fn nothing_leads_where_nothing_waits_or_no_login_is_declared() {
 #[test]
 fn the_collection_reads_whole_at_forty_and_names_each_change_whole() {
     let mut record = waiting_on_joel();
-    record.roots.push(format!("{HOME}/world/trees"));
+    record.roots.push(format!("{HOME}/wharf/trees"));
     let room = Room::Cells(40);
     let text = drawn(&record, room);
     assert_eq!(layout::overrun(&text, room), None, "{text}");
     assert_eq!(for_you(&text), LEADS, "{text}");
-    assert!(text.contains("under ~/src and ~/world/trees"), "{text}");
+    assert!(text.contains("under ~/src and ~/wharf/trees"), "{text}");
 }
 
 #[test]
