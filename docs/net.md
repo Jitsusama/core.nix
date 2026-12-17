@@ -664,6 +664,10 @@ counted under, and whose tests the run runs over that folder once the rules
 have passed; `ready/harness/by_tests.rs`), and the run's `merged-HEAD8.log`
 names the head, the main it was merged with, the folder git makes of those two, and
 main's copy of the rules (`tools/merge-net/src/ready/harness/merged.rs`).
+Where a path both moved is the tests', the file must also hold the line
+`tests N rc=0` before its last, N being the test files that ended 0 over
+that folder, one or more; a file with that line where no such path is lets
+no head by either, so a list on a main whose run runs no test weighs nothing.
 That main's `harness` is origin's main's still, or it is a commit origin's
 main was at since the head left it, since which main has moved no path of
 `harness/` that the head moved, those given to the rules alone or to their
