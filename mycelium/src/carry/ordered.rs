@@ -837,4 +837,25 @@ mod tests {
             "and the line is kept"
         );
     }
+
+    // A session works on the one hypha whose record holds it: held
+    // by none, or by two, it is no one hypha's.
+    #[test]
+    fn a_session_is_of_the_one_hypha_whose_record_holds_it() {
+        assert_eq!(
+            super::quest_of(known("s-harbour", "HARBOR"), &quests()),
+            Ok("QEST-20261115-HARBOR".to_owned()),
+            "HARBOR's record alone holds its session"
+        );
+        assert!(
+            super::quest_of(known("s-stray", "STRAY1"), &quests()).is_err(),
+            "a session no record holds is of no hypha"
+        );
+        let mut twice = quests();
+        twice[5]["sessions"] = json!(["s-threads", "s-harbour"]);
+        assert!(
+            super::quest_of(known("s-harbour", "HARBOR"), &twice).is_err(),
+            "nor is one two records hold"
+        );
+    }
 }
