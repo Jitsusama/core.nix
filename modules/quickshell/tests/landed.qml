@@ -377,5 +377,61 @@ QtObject {
             .map(daemon => Landed.written(daemon));
         if (wires[0] !== true || wires.slice(1).some(other => other !== false))
             failures.push(`an ask is written only to a daemon that holds a wire: ${wires}`);
+        toTry(failures);
+    }
+
+    // The daemon's records as the launcher holds them, by key: a landing's, and the `try`
+    // that says it waits in For You or was read there (modules/agents/src/landed.rs).
+    function landing(key, order, fields) {
+        return { kind: "landed", key, order, landed: Object.assign({ key, what: key }, fields) };
+    }
+    function trying(landed, order, read) {
+        return { kind: "try", key: `try:${landed}`, order, try: { landing: landed, read } };
+    }
+    function heldBy(records) {
+        const held = {};
+        for (const one of records)
+            held[one.key] = one;
+        return held;
+    }
+
+    // What For You holds of the landings is the daemon's `try` records and nothing a
+    // landing's own record says, so one its sender took back before he read it, which the
+    // daemon serves no `try` for, is in To Try nowhere and in no count of it; and once he
+    // has read it in Landed, when the daemon serves its `try` with that time, it is one line
+    // of History and still no row of To Try (DM2UB0, 2026-12-17).
+    function toTry(failures) {
+        const shown = value => JSON.stringify(value);
+        const ordered = served => served.slice().sort((one, other) => one.order - other.order);
+        const readAt = Date.parse("2026-12-17T03:00:00Z");
+        const tookBack = Date.parse("2026-12-17T02:26:08Z");
+        const held = withdrawn => heldBy([
+            landing("landed:waits", 3, { read: null }), trying("landed:waits", 2, null),
+            landing("landed:was-read", 2, { read: readAt }), trying("landed:was-read", 1, readAt),
+            trying("landed:gone", 4, null)
+        ].concat(withdrawn));
+        const sifted = records => {
+            const each = Landed.sifted(Landed.tries(records, ordered));
+            return [each.waiting.map(one => one?.key ?? null),
+                each.read.map(tried => [tried.one?.key ?? null, tried.read])];
+        };
+        const others = [["landed:waits"], [["landed:was-read", readAt]]];
+        const unread = sifted(held([landing("landed:taken-back", 1,
+            { read: null, withdrawn: tookBack })]));
+        if (shown(unread) !== shown(others))
+            failures.push(`a landing taken back unread, served with no try, is in To Try and ${
+                ""}History nowhere, and the others stand in the order served, one whose ${
+                ""}landing isn't held left out: gave ${shown(unread)}, meant ${shown(others)}`);
+        const read = sifted(held([landing("landed:taken-back", 1,
+            { read: readAt, withdrawn: tookBack }), trying("landed:taken-back", 0, readAt)]));
+        const meant = [others[0], [["landed:taken-back", readAt]].concat(others[1])];
+        if (shown(read) !== shown(meant))
+            failures.push(`a landing taken back and read since is one line of History and no ${
+                ""}row of To Try: gave ${shown(read)}, meant ${shown(meant)}`);
+        const odd = sifted(heldBy([landing("landed:odd", 1, { read: null }),
+            trying("landed:odd", 1, undefined)]));
+        if (shown(odd) !== shown([[], []]))
+            failures.push(`a try that says neither that it waits nor when it was read is in ${
+                ""}neither: gave ${shown(odd)}`);
     }
 }

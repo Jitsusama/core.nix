@@ -252,6 +252,28 @@ function journalled(name, wrote, answer, said) {
 // the landing as though he'd left it and took its row from To Try while he
 // stood in its step, so the step, its fold then holding nothing, went from
 // under him.
+// What For You holds of the landings, of `held`, the daemon's records by key: each `try`
+// it serves (landed.rs), in the order `ordered` puts them, as the landing it names and when
+// he read it, null while it waits in To Try. One naming a landing that isn't held is left
+// out. A landing's own record decides nothing here, so one the daemon serves no `try` for,
+// as one its sender took back before he read it, is in For You nowhere.
+function tries(held, ordered) {
+    const served = Object.values(held).filter(one => one?.kind === "try" && one.try);
+    return ordered(served)
+        .map(one => ({ one: held[one.try.landing]?.landed ?? null, read: one.try.read }))
+        .filter(tried => tried.one !== null);
+}
+
+// Those of `all`, what `tries` gave, that wait in To Try, `waiting`, each its landing, and
+// those he has read, `read`, for For You's History, each with when; one that says neither
+// is in neither.
+function sifted(all) {
+    return {
+        waiting: all.filter(tried => tried.read === null).map(tried => tried.one),
+        read: all.filter(tried => typeof tried.read === "number")
+    };
+}
+
 function on(drawn, steps) {
     const stood = steps.length > 0 ? steps[steps.length - 1].row : null;
     return String(drawn?.readsLanding ?? "") || String(stood?.readsLanding ?? "");
