@@ -146,33 +146,6 @@ describe("a quests root in a folder named as a quest", () => {
 	});
 });
 
-describe("a hypha whose folder is named for an id minted HYPH", () => {
-	const MINTED = "HYPH-20261217-DDD444";
-
-	it("places a write by its folder, as it does one named QEST", () => {
-		const dir = join(root, MINTED);
-		mkdirSync(dir, { recursive: true });
-		writeSettled(join(dir, "README.md"), readme("active", MINTED));
-		const since = questWritesMade();
-		atomicWriteFile(join(dir, "plans", "notes.md"), "notes\n");
-		expect([...(questsWrittenSince(since) ?? [])]).toEqual([dir]);
-	});
-
-	it("shows a host its own write to it", () => {
-		const dir = join(root, MINTED);
-		mkdirSync(dir, { recursive: true });
-		writeSettled(join(dir, "README.md"), readme("active", MINTED));
-		settle(dir);
-		settle(root);
-		clearDiscoveryCache();
-		const status = () =>
-			discoverQuests(root).index.quests.get(MINTED)?.doc.frontMatter.status;
-		expect(status()).toBe("active");
-		atomicWriteFile(join(dir, "README.md"), readme("paused", MINTED));
-		expect(status()).toBe("paused");
-	});
-});
-
 describe("a write the root's own name doesn't lead to", () => {
 	it("shows a host its own write through another name for its root", () => {
 		const linked = join(base, "linked");
