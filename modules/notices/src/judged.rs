@@ -190,7 +190,9 @@ impl Judge {
     /// him the same way, and never chimes: nobody is stuck until he reads
     /// it. The calendar's telling that a meeting he's in with others has
     /// begun `chimes` where shown too, since the people in it are
-    /// waiting on him. One the safe word sends, critical, `alarms`, so
+    /// waiting on him. A critical one saying the machine is about to
+    /// stop `chimes` where shown as well ([`Judge::stopping`]). One the
+    /// safe word sends, critical, `alarms`, so
     /// the shell sounds it even while notices are held or a call is on.
     /// Where the machine keeps every sender to a level, the notice is
     /// held and counted by that level, and sounds as it would have
@@ -331,19 +333,39 @@ impl Judge {
         self.senders.meetings.contains(&notice.app.to_lowercase())
     }
 
-    /// Whether a meeting's notice said again in place knocks as it's
-    /// raised: where it now tells that the people in it are waiting on
-    /// him and its card would show, so a reminder still open knocks at
-    /// the meeting's start and the next meeting's reminder said over it
+    /// Whether its sender is one whose critical notice says the machine
+    /// is about to stop, as senders.json says them.
+    fn of_stopping(&self, notice: &Notice) -> bool {
+        self.senders.stopping.contains(&notice.app.to_lowercase())
+    }
+
+    /// Whether a notice says the machine is about to stop: a critical
+    /// one from the battery or the disk guard. Joel was told another
+    /// program sounds only then, and it was built as his kind needs with
+    /// no sound, so his battery ran out in silence (E6N55C, 2026-12-17).
+    /// It knocks as a message to him does, under the same holds.
+    pub fn stopping(&self, notice: &Notice) -> bool {
+        notice.urgency == Urgency::Critical && self.of_stopping(notice)
+    }
+
+    /// Whether a notice said again in place knocks as it's raised, for
+    /// the two senders whose telling changes in place. A meeting's does
+    /// where it now tells that the people in it are waiting on him and
+    /// its card would show, so a reminder still open knocks at the
+    /// meeting's start and the next meeting's reminder said over it
     /// doesn't; that a start knocks once is the daemon's to hold
-    /// (daemon.rs's `once`). None for any other sender's, whose judging
-    /// stays as it was.
+    /// (daemon.rs's `once`). One from a sender that says the machine is
+    /// about to stop does where it's now critical and its card would
+    /// show, and no more once it isn't, as a battery charging again:
+    /// the battery says it's low and then, in place, that it's critical.
+    /// None for any other sender's, whose judging stays as it was.
     pub fn knocks(&self, notice: &Notice, quiet: bool) -> Option<bool> {
-        if !self.of_meetings(notice) {
+        if !self.of_meetings(notice) && !self.of_stopping(notice) {
             return None;
         }
         let asked = self.asked(notice, None);
-        Some(self.awaited(notice) && reach(asked).shows(quiet))
+        let knocks = self.awaited(notice) || self.stopping(notice);
+        Some(knocks && reach(asked).shows(quiet))
     }
 
     /// The level a notice asks for and its sender is let reach, as it
@@ -375,8 +397,10 @@ impl Judge {
         notice.urgent = reach.urgent;
         notice.held = !reach.shows(quiet);
         // A meeting he's in with others knocks as it starts, as a
-        // message to him does: the people in it are waiting on him.
-        notice.chimes = (to == Some(To::Him) || self.awaited(notice)) && shown;
+        // message to him does: the people in it are waiting on him. So
+        // does one saying the machine is about to stop.
+        let knocks = to == Some(To::Him) || self.awaited(notice) || self.stopping(notice);
+        notice.chimes = knocks && shown;
         notice.followed = to == Some(To::Followed) && shown;
         notice.notice_kind = self.kind_as(notice, to);
         // Someone stopping Joel's agents with his safe word is heard
@@ -610,6 +634,46 @@ mod tests {
         // No other sender knocks by saying the same, nor is judged again.
         let other = saying("mail", yes(), yes());
         assert_eq!(chimes(&judge, other, false), (false, None));
+    }
+
+    #[test]
+    fn one_saying_the_machine_is_about_to_stop_knocks_where_its_card_would_show() {
+        let chimes = |judge: &Judge, app: &str, urgency: Urgency, quiet: bool| {
+            let mut one = from(app, urgency);
+            let knocks = judge.knocks(&one, quiet);
+            judge.judge(&mut one, quiet);
+            (one.chimes, knocks, one.alarms)
+        };
+        let judge = addressing();
+        let knocks = (true, Some(true), false);
+        assert_eq!(chimes(&judge, "Battery", Urgency::Critical, false), knocks);
+        assert_eq!(
+            chimes(&judge, "Disk guard", Urgency::Critical, false),
+            knocks
+        );
+        // A critical one's card shows through Quiet, so it's said to
+        // knock there too, and the shell holds the knock as it holds any.
+        assert_eq!(chimes(&judge, "Battery", Urgency::Critical, true), knocks);
+        // Only low, it knocks for nothing, and is said so in place.
+        let silent = (false, Some(false), false);
+        assert_eq!(chimes(&judge, "Battery", Urgency::Normal, false), silent);
+        // Kept to a count by its sender's level, it's silent.
+        let mut counted = addressing();
+        counted.levels.insert("battery".into(), "count".into());
+        assert_eq!(
+            chimes(&counted, "Battery", Urgency::Critical, false),
+            silent
+        );
+        // Where the machine draws no card, it knocks as one that does.
+        let mut cardless = addressing();
+        cardless.most = Some("count".into());
+        assert_eq!(
+            chimes(&cardless, "Battery", Urgency::Critical, false),
+            knocks
+        );
+        // No other program knocks by being critical.
+        let other = (false, None, false);
+        assert_eq!(chimes(&judge, "mail", Urgency::Critical, false), other);
     }
 
     #[test]
