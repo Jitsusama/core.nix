@@ -73,6 +73,8 @@ const disposers: (() => unknown)[] = [];
 const reply = (text: string, more: Record<string, unknown> = {}) => ({
 	role: "assistant",
 	stopReason: "stop",
+	timestamp: Date.now(),
+	durationMs: 0,
 	content: [{ type: "text", text }],
 	...more,
 });
@@ -312,12 +314,14 @@ describe("an ask a reply ended on, with a reply to a peer after it", () => {
 		await done.ends(ASK, "Done: the peer took the first.");
 		await done.fire("agent_settled", {});
 		expect(done.said()).toEqual([]);
+		expect(done.carried()).toEqual([]);
 
 		forgetWants();
 		const waiting = await started();
 		await waiting.ends(ASK, "Waiting: the peer's merge.");
 		await waiting.fire("agent_settled", {});
 		expect(waiting.said()).toEqual([]);
+		expect(waiting.carried()).toEqual([]);
 
 		forgetWants();
 		const blocked = await started();
@@ -338,6 +342,50 @@ describe("an ask a reply ended on, with a reply to a peer after it", () => {
 
 		expect(pi.said()).toEqual([]);
 		expect(pi.carried()).toEqual([]);
+	});
+
+	it("is said though a line of theirs came before the reply that asked", async () => {
+		const pi = await started();
+		vi.setSystemTime(T0 - 30_000);
+		await pi.fire("input", { text: "go on", source: "interactive" });
+		vi.setSystemTime(T0);
+
+		await pi.ends(ASK);
+		later(3.6);
+		await pi.ends(TO_PEER);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["question", LINE]]);
+		expect(pi.question().since).toBe(new Date(T0).toISOString());
+	});
+
+	it("is said through the tools the reply to the peer called", async () => {
+		const pi = await started();
+
+		await pi.ends(
+			ASK,
+			{
+				role: "assistant",
+				stopReason: "toolUse",
+				content: [{ type: "text", text: "Looking." }, { type: "toolCall" }],
+			},
+			TO_PEER,
+		);
+		await pi.fire("agent_settled", {});
+
+		expect(pi.said()).toEqual([["question", LINE]]);
+	});
+
+	it("is not sent back where the run after it was stopped and pi's event does not say so", async () => {
+		vi.stubEnv("PI_SETTLE_FIRST", undefined);
+		const pi = await started();
+
+		await pi.ends(ASK);
+		await pi.ends(reply("Telling the pe", { stopReason: "aborted" }));
+		await pi.fire("agent_settled", {});
+
+		expect(pi.sentBack).toEqual([]);
+		expect(pi.said()).toContainEqual(["question", LINE]);
 	});
 
 	it("is said, unweighed, where the run after it was stopped", async () => {

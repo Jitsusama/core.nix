@@ -294,6 +294,7 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 			aborted: false,
 			repliedAt: 2_300,
 			earlierAsk: { lastText: ASK, endedAt: 1_500 },
+			askCleared: true,
 		});
 		expect(earlierAskOf(run)).toEqual({ lastText: ASK, endedAt: 1_500 });
 	});
@@ -308,6 +309,40 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 			lastText: "",
 			earlierAsk: { lastText: ASK, endedAt: 1_000 },
 		});
+	});
+
+	it("is kept through the tools the reply after it called", () => {
+		const run = summarize(
+			[
+				said(ASK, { timestamp: 1_000, durationMs: 500 }),
+				{ role: "user", content: [{ type: "text", text: "a peer wrote" }] },
+				{
+					role: "assistant",
+					stopReason: "toolUse",
+					content: [{ type: "text", text: "Looking." }, { type: "toolCall" }],
+				},
+				{ role: "toolResult", content: [] },
+				said("Told the peer."),
+			],
+			9_000,
+		);
+
+		expect(run.toolCalls).toBe(1);
+		expect(earlierAskOf(run)).toEqual({ lastText: ASK, endedAt: 1_500 });
+	});
+
+	it("is not brought back by runs added up after a reply took it back", () => {
+		const asked = summarize([said(ASK), said("Waiting on j27.")], 1_000);
+		const answer = summarize(
+			[said("j27 is at the tests.\n\nNeeds you: nothing"), said("Told.")],
+			2_000,
+		);
+
+		expect(asked.earlierAsk).toBeDefined();
+		expect(combine(asked, answer).earlierAsk).toBeUndefined();
+		expect(
+			combine(asked, summarize([said("Told.")], 2_000)).earlierAsk,
+		).toEqual({ lastText: ASK, endedAt: 1_000 });
 	});
 
 	it("gives way to a newer ask, and to a reply that says nothing is left", () => {

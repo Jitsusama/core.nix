@@ -617,10 +617,13 @@ the settling that ends on another ask, on `Done:`, `Waiting:`,
 it, which the reply to that line settles as it does an ask that
 stood. Where you stopped the run after it, it is listed without
 being sent back; while you are away it is judged as any reply is,
-which lists no `Needs you:` line. Each such settling leaves an
-`away-ask-carried` entry in the session's log with the ask's line,
-when its reply ended and what was done with it: `raised`, `stood`
-(it was listed on that line already), `sent-back` or `away`.
+which lists no `Needs you:` line. Each such ask leaves an
+`away-ask-carried` entry in the session's log as it is judged, with
+its line, when its reply ended and what was done with it: `raised`,
+`stood` (it was listed on that line already), `sent-back` or `away`.
+None is left in a session nobody is at, for a run stopped while you
+are away, or while a run that only named a job is sent back, whose
+answer is judged with it.
 
 A session its node says was started with no person has nobody for a
 `Needs you:` line to reach, and what it wants is said to no one. Its

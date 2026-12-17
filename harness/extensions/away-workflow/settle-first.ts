@@ -36,9 +36,12 @@
  * the session settled, is weighed the same way and once: its line is
  * sent back saying it was a reply before the last that asked, and
  * where it was itself the answer to a send-back it goes on to them,
- * as of when that reply ended. Each such settling is said in the
- * session's log ({@link EARLIER_ASK_ENTRY}), since until 17 December
- * 2026 nothing read such an ask and no list showed the loss.
+ * as of when that reply ended. Each such ask is said in the
+ * session's log as it is judged ({@link EARLIER_ASK_ENTRY}), since
+ * until 17 December 2026 nothing read one and no list showed the
+ * loss. None is said in a session nobody reads, for a run stopped
+ * while its person is away, or while a run that only named a job is
+ * sent back (job-wait.ts), whose answer is judged with it.
  */
 
 /** The log entry that says an ask was sent back before it reached its person. */
@@ -73,7 +76,8 @@ export interface CarriedAsk {
 	readonly endedAt: string;
 	/**
 	 * What was done with it: `raised` to its person, as of when its
-	 * reply ended; `stood` already on that line, so nothing was said
+	 * reply ended, by itself or under a look of that reply's that
+	 * asks it; `stood` already on that line, so nothing was said
 	 * anew; `sent-back` to be weighed as a first ask is; or left to
 	 * the absence that judges a run while its person is `away`.
 	 */

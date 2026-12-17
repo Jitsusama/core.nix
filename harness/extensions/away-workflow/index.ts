@@ -703,7 +703,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	const askBefore = (ctx: ExtensionContext, ran: RunSummary, weigh = true) => {
 		const earlier = ctx.hasUI || hosted() ? here.earlier(ran) : undefined;
 		if (earlier === undefined) return false;
-		const back = weigh && settlesFirst(ctx, earlier, true);
+		const back = weigh && !ran.aborted && settlesFirst(ctx, earlier, true);
 		const fate = back ? "sent-back" : "judged";
 		pi.appendEntry(EARLIER_ASK_ENTRY, carriedAsk(earlier, fate));
 		if (!back) here.settled(ctx, earlier.lastText, earlier.endedAt);

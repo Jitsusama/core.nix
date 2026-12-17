@@ -75,6 +75,11 @@ export interface RunSummary {
 	 * reply since took that ask back or asked anew.
 	 */
 	readonly earlierAsk?: EarlierAsk;
+	/**
+	 * Whether a reply before its last took back, or asked in the place
+	 * of, whatever ask stood before this run began.
+	 */
+	readonly askCleared?: boolean;
 }
 
 /** A run in which nothing was said or done. */
@@ -253,7 +258,9 @@ export function afterRun(
 
 /**
  * When an assistant message ended: when its request started and how
- * long it ran, as pi says both, else `now`.
+ * long it ran, as pi says both, else `now`. One that says no length,
+ * as an older pi's does, ended no sooner than it started, and a line
+ * its person wrote while it ran is then taken as written after it.
  */
 function endOf(message: object, now: number): number {
 	const began = "timestamp" in message ? message.timestamp : undefined;
@@ -320,18 +327,21 @@ export function summarize(
 }
 
 /**
- * The ask that stands once another reply follows `run`'s last: the
- * one that last reply ended on; none where it ended saying nothing is
- * left for its person, as `Done:`, `Waiting:` and `Needs you: nothing`
- * do; and else the one that stood before it.
+ * The ask that stands once another reply follows `run`'s last, and
+ * whether that leaves none of what stood before `run`: the one that
+ * last reply ended on; none where it ended saying nothing is left for
+ * its person, as `Done:`, `Waiting:` and `Needs you: nothing` do; and
+ * else the one that stood before it.
  */
-function askAfter(run: RunSummary): EarlierAsk | undefined {
+function askAfter(run: RunSummary): { ask?: EarlierAsk; cleared: boolean } {
 	const { lastText, repliedAt: endedAt } = run;
-	if (endedAt === undefined) return run.earlierAsk;
-	if (askIn(lastText) !== undefined) return { lastText, endedAt };
+	const kept = { ask: run.earlierAsk, cleared: run.askCleared === true };
+	if (endedAt === undefined) return kept;
+	if (askIn(lastText) !== undefined)
+		return { ask: { lastText, endedAt }, cleared: true };
 	const ending = endingOf(lastText);
 	const nothingLeft = ending === "done" || ending === "waiting";
-	return nothingLeft || needsNothing(lastText) ? undefined : run.earlierAsk;
+	return nothingLeft || needsNothing(lastText) ? { cleared: true } : kept;
 }
 
 /**
@@ -339,18 +349,21 @@ function askAfter(run: RunSummary): EarlierAsk | undefined {
  * settles. The ask `earlier` left standing is kept beside `later`'s
  * last text, which is all that was judged before 17 December 2026: a
  * reply that ended `Needs you:` with a reply to a peer after it was
- * read by nothing. Exact where `later` is one reply, as each is in a
- * {@link summarize}; a `later` of several replies carries the ask
- * though one of them before its last took it back.
+ * read by nothing. Not where a reply of `later` before its last took
+ * that ask back or asked anew.
  */
 export function combine(earlier: RunSummary, later: RunSummary): RunSummary {
-	const earlierAsk = later.earlierAsk ?? askAfter(earlier);
+	const before = askAfter(earlier);
+	const carried = later.askCleared === true ? undefined : before.ask;
+	const earlierAsk = later.earlierAsk ?? carried;
+	const askCleared = later.askCleared === true || before.cleared;
 	return {
 		lastText: later.lastText,
 		toolCalls: earlier.toolCalls + later.toolCalls,
 		aborted: later.aborted,
 		...(later.repliedAt === undefined ? {} : { repliedAt: later.repliedAt }),
 		...(earlierAsk === undefined ? {} : { earlierAsk }),
+		...(askCleared ? { askCleared } : {}),
 	};
 }
 

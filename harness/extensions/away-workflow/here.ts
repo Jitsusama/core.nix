@@ -325,7 +325,9 @@ export function hereWants(
 		);
 	/**
 	 * The look they can answer that is the ask `line` makes, where one
-	 * is: one raised since `since`, or the one that asks `standing` on
+	 * is: one raised since `since` and by `until`, when the reply that
+	 * asks ended, since a look a later reply raised is not an earlier
+	 * reply's ask; or the one that asks `standing` on
 	 * this very line. Never where a question
 	 * stands by itself: that one was asked before the look was, so the
 	 * look is not it said twice. `laid` is the look as this run raised
@@ -335,12 +337,13 @@ export function hereWants(
 		line: string,
 		since: number,
 		standing: KeptWant | undefined,
+		until: number,
 	): { look: KeptLook; laid?: Asking["look"] } | undefined => {
 		const by = standing?.look;
 		if (standing !== undefined && by === undefined) return undefined;
 		// The newest raised is the one their list shows.
 		const raised = asking()
-			.filter((one) => one.at !== undefined && one.at > since)
+			.filter(({ at }) => at !== undefined && at > since && at <= until)
 			.at(-1);
 		if (raised !== undefined) {
 			const { kind, target } = raised.look;
@@ -453,7 +456,7 @@ export function hereWants(
 			// that look asks. Never where the reply answers a line of
 			// theirs, whose words are what they wait for.
 			const stood = other ? undefined : standing;
-			const by = answers ? undefined : asker(asked, since, stood);
+			const by = answers ? undefined : asker(asked, since, stood, now);
 			if (folds(asked, text, by)) return;
 			// What makes it whole, where the reply said any under its mark.
 			const parts = askPartsIn(text);
