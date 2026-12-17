@@ -114,7 +114,8 @@ stands where the head was weighed against it, or moved and left the head
 alone. The yes is then said for the main that was weighed. Left alone is by
 paths: main moved no path the head moves, one it took away or renamed
 counted as moved, no file either moved names a path the other took away,
-and git merges the two with no conflict. A page both moved stops no yes
+and git merges the two with no conflict, by the plain merge that reads no
+attributes of the tree's or the asker's. A page both moved stops no yes
 where git merges it and no build or check reads it as data: a file whose
 name ends in `.md`, and none of these. One named `AGENTS.md`,
 `AGENTS.override.md` or `CLAUDE.md` in either case, which a size's ceiling
@@ -152,9 +153,12 @@ is held to (`GATE` less `ASIDE` in
 file the package is installed from (`harness/package.json`,
 `harness/pnpm-lock.yaml`, `harness/pnpm-workspace.yaml`, `harness/.npmrc`),
 a file that gate reads from main for every head (a script or a list at the
-top of `harness/scripts/`) or a path its list of judges names; and at any
-move where that list can't say, main keeping none, or one that names no
-path, or one with a line that names no file main holds. A pass read at a
+top of `harness/scripts/`) or a path its list of judges names. Where that
+list can't say, main keeping none, or one that names no path, or one with a
+line that names no file main holds, the head is weighed again at a move of
+main under `harness/`, where each line of the list lies, and at every move
+where the stale line lies outside it. Such a head is told that nothing is
+asked of it and that a head which mends main's list ends it. A pass read at a
 join is asked no more than one read at the head, but where the join's file
 names no main the one weighed holds
 (`tools/merge-net/src/ready/harness/met.rs`). Where the move met the
@@ -162,8 +166,9 @@ harness's gate and git can merge the two, the head is told which of those it
 was before it is weighed again, whatever else has it weighed again, and that
 the weighing made again says what is asked of its writer. The move is kept
 as a line of `through.jsonl` under a word for it (`met-refused`,
-`met-install`, `met-read`, `met-judge`, `met-unlisted` or `met-join`), so
-the causes can be counted.
+`met-install`, `met-read`, `met-judge`, `met-join`, or for a list that
+can't say `met-unkept`, `met-pathless` or `met-stale`), so the causes can be
+counted.
 
 What this gives up: two changes that share no path, each green at the main
 weighed, can be red together, and that red lands on main. For a head of
