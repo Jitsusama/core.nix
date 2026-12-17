@@ -5704,15 +5704,15 @@ impl<S: Store> End<S> {
         self.say_machine(machine, writing).await
     }
 
-    /// This end's machine, measured now. Measuring reads a few files,
-    /// or runs `sysctl` on a Mac, so it runs away from the link's own
-    /// work.
+    /// This end's machine, measured now, or as its node's links last
+    /// measured it ([`Self::measures_once`]). Measuring reads a few
+    /// files, or runs `sysctl` on a Mac, so it runs away from this.
     async fn measured(&mut self) -> io::Result<Machine> {
         let (here, realm) = (self.here.clone(), self.realm.clone());
         let sources = match &self.declared {
             Declaring::Sources(sources) => (**sources).clone(),
             Declaring::Measured(measure) => {
-                let measure = measure.clone();
+                let measure = self.measures_once(measure);
                 let mut machine = tokio::task::spawn_blocking(move || measure())
                     .await
                     .map_err(io::Error::other)?;

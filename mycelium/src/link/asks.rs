@@ -11,6 +11,7 @@ pub(super) mod chemosense;
 mod ends;
 pub(super) mod feeding;
 pub(super) mod lends;
+pub(super) mod measured;
 pub(super) mod older;
 mod own_word;
 pub(super) mod quests;
