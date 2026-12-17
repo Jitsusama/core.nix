@@ -12,6 +12,7 @@ import { sandboxFor } from "../../../lib/internal/sandbox/sandbox.ts";
 import { unlaidTold, unlaidToTell } from "../../../lib/mesh/waiting-laid.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { NOTED } from "../delivery.ts";
+import { yesAwaitedOn } from "../tools/end-typed.ts";
 import { settledText } from "../wait.ts";
 import type { MeshState } from "./mesh.ts";
 import { type RunsCheck, rememberedGuard, sessionCheck } from "./own-checks.ts";
@@ -25,7 +26,7 @@ export type WaitsOn = Pick<
 		readonly pi: Pick<ExtensionAPI, "sendMessage">;
 		readonly ctx:
 			| (Pick<ExtensionContext, "isIdle"> &
-					Partial<Pick<ExtensionContext, "cwd" | "sessionManager">>)
+					Partial<Pick<ExtensionContext, "cwd" | "sessionManager" | "hasUI">>)
 			| undefined;
 		readonly pausing: { readonly paused: boolean };
 		readonly leasing: Pick<MeshState["leasing"], "lapsed">;
@@ -116,7 +117,8 @@ export function createWaits(m: WaitsOn) {
 		if (row === undefined || !m.ctx) return;
 		const message = {
 			customType: NOTED,
-			content: unlaidTold(row.id),
+			// The run this begins tells them, so their yes is awaited from its end.
+			content: unlaidTold(row.id, yesAwaitedOn(m.ctx)),
 			display: true,
 		};
 		if (!(m.ctx.isIdle?.() ?? false)) {
