@@ -1001,6 +1001,10 @@ let
     # the quest it says it runs under, read by its name alone, so the shell
     # never holds the secrets beside it (asker-says/src/main.rs).
     "POLKIT_ASKER_SAYS=${lib.getExe (pkgs.callPackage ./asker-says/package.nix { })}"
+    # How many realms the account joins, by which a start of Joel's from
+    # the launcher says he chose its realm only where one is linked, so
+    # his press could have meant no other (Sessions.qml's chose).
+    "REALMS_LINKED=${toString (lib.length realmsLinked)}"
   ]
   # The pi the machine's account names (modules/pi's program), which every
   # session the shell starts on this machine runs (Sessions.qml's piWord).
@@ -1012,6 +1016,11 @@ let
     lib.optional (machinesPi != null)
       ''"${lib.replaceStrings [ "%" ] [ "%%" ] (lib.escape [ "\\" "\"" ] "MACHINES_PI=${machinesPi}")}"'';
   machinesPi = config.jitsusama.pi.program or null;
+  # The realms this account's mycelium nodes run: its own first, then
+  # each it also joins.
+  realmsLinked =
+    lib.optional ((config.jitsusama.mycelium.realm or null) != null) config.jitsusama.mycelium.realm
+    ++ lib.attrNames (config.jitsusama.mycelium.alsoJoins or { });
   # What the shell's environment never holds, whatever sets it, each name's
   # reason given where the unit takes them (UnsetEnvironment, below).
   shellUnsets = [
@@ -1765,9 +1774,7 @@ in
         order = 92;
         source = "machines";
         weight = 0.9;
-        realms =
-          lib.optional ((config.jitsusama.mycelium.realm or null) != null) config.jitsusama.mycelium.realm
-          ++ lib.attrNames (config.jitsusama.mycelium.alsoJoins or { });
+        realms = realmsLinked;
       };
       # Every receptor of those realms' nodes, each taking in one outside
       # source for the cells: how it stands and what it took in, watched as
@@ -1776,9 +1783,7 @@ in
         order = 94;
         source = "receptors";
         weight = 0.9;
-        realms =
-          lib.optional ((config.jitsusama.mycelium.realm or null) != null) config.jitsusama.mycelium.realm
-          ++ lib.attrNames (config.jitsusama.mycelium.alsoJoins or { });
+        realms = realmsLinked;
       };
       # The date's week, day of the year, UTC, zone and epoch.
       today = {

@@ -175,16 +175,18 @@ function leftByWalk(walk, more, joined, holds) {
     return left;
 }
 
-// The words that ask `realm`'s node to start a session on another machine
-// (Sessions.qml's startOn): on `on`, or wherever the node places it where
+// The words that ask `to.realm`'s node to start a session on another machine
+// (Sessions.qml's startOn): on `to.on`, or wherever the node places it where
 // that's empty, loading `quest` where one is named, in `folder`. With
 // `folder` empty no folder is named, and the node begins it at the home of
-// the machine it lands on.
-function elsewhere(realm, on, quest, folder) {
-    return ["mycelium", "--realm", realm, "start"]
-        .concat(on === "" ? [] : ["--need", `machine=${on}`])
+// the machine it lands on. `chose` is what his start leaves on its pi,
+// that he chose its realm (Sessions.qml's chose), one word or none.
+function elsewhere(to, quest, folder, chose) {
+    const told = (quest === "" ? [] : [`QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`]).concat(chose);
+    return ["mycelium", "--realm", to.realm, "start"]
+        .concat(to.on === "" ? [] : ["--need", `machine=${to.on}`])
         .concat(folder === "" ? [] : ["--folder", folder], ["--"])
-        .concat(quest === "" ? [] : ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`], ["pi"]);
+        .concat(told.length > 0 ? ["env"].concat(told) : [], ["pi"]);
 }
 
 // What starts the session `id` again with `pi`, the word above: where
