@@ -964,9 +964,9 @@ process, the node's record of holds names the hold that process
 runs in, and the node lists one session in that hold. A hold that
 lists no session is refused `no
 session is listed in <hold>, so none is there to read a session's
-entries; ask that session's quest for them`, one that lists more
+entries; ask that session's hypha for them`, one that lists more
 than one `more than one session is listed in <hold>, so which of
-them reads can't be told; ask that session's quest for them`; a
+them reads can't be told; ask that session's hypha for them`; a
 process in no hold here is refused as every ask of an asker's own
 hold is. Where the node itself says it started the hold in the
 agent fence or in none, by the word it keeps of each hold it
@@ -985,7 +985,7 @@ of which session each hold is for must keep the session listed
 alone in its hold, since a presence says its own id, and one it
 doesn't is refused `this node's record doesn't say session <id>
 stands alone in <hold>, so it reads no session's entries here; ask
-that session's quest for them`. Either takes its turns as one that
+that session's hypha for them`. Either takes its turns as one that
 asks at the node's own socket. The node's log says `the session in
 <hold> asks for session <id>'s entries` of an ask that is begun,
 each line about once a minute. Of an ask refused it names the hold

@@ -2273,7 +2273,7 @@ session on no quest, one on a quest that names no realm or another's
 or keeps its documents home, one whose quest's README can't be read
 and any session of a node that keeps no store to show it by, is
 refused as `MACHINE doesn't carry ADDRESS: its node finds it on no
-quest its realm shares, so nothing shows its words may leave: start a
+hypha its realm shares, so nothing shows its words may leave: start a
 new session on TO instead`, `elsewhere` for `on TO` where the carry
 names no machine, one line for every reason, 238 characters where the
 address is 36 and each machine's name 34. The reason is kept on the
@@ -2316,7 +2316,7 @@ stands. One carry is one use: nothing is kept that lets the next
 carry by. Each session so carried is a line of the day's file whose
 `answer` is `persons-word`, every use of it, and the log says each.
 To their own login the refusal ends on that door, `MACHINE doesn't
-carry ADDRESS: its node finds it on no quest its realm shares, so
+carry ADDRESS: its node finds it on no hypha its realm shares, so
 nothing shows its words may leave: ask again with --though-unshown to
 carry it all the same`, 233 characters at those lengths.
 

@@ -255,7 +255,7 @@ to a worker's session as it is said (The Worker Socket). The
 sender of a message that stays is told so by the node, in one
 finding that answers it, once a day for each reason: `MACHINE
 sends your line ID to no other machine: its node finds your
-session on no quest its realm shares, so nothing shows its words
+session on no hypha its realm shares, so nothing shows its words
 may leave: say it to a cell here instead`, the one line whatever
 the judge's reason, 234 characters at a machine's name of 34 and
 an id of 36; or, of a word unknown, `…: it bears a word this
@@ -7585,7 +7585,7 @@ and begins nothing; `mycelium sprout --quest` then asks nothing
 more, since the same ask without the quest starts a session that
 makes a quest of its own where one was named, and ends ``the node
 here is older than --quest, so nothing was started: `mycelium sprout
--- WORDS`, with no --quest, starts a lane that makes a quest of its
+-- WORDS`, with no --quest, starts a lane that makes a hypha of its
 own``, at a worker socket as at the
 node's own; with `-o json` it prints that as `{"Err": WORDS}`, as a
 socket answers a failure. A node from before `typed` too names that
@@ -7817,7 +7817,17 @@ can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
 where it has that, is a sprout's own still, once, there, with that
 value, by which its session's presence says a sprout chose its
-realm; a node takes that word and has no sprout's command say it.
+realm. A node has a sprout's command say it where the sprout is
+asked at its own socket by a session it proved, begins on that
+machine, and that session's own presence there says under
+`realmChosenBy` a starter's word in shape: a small letter, then
+small letters, digits and dashes, 32 in all at most. So a lane
+takes the realm of the session that sprouts it and says so, and one
+it sprouts in turn says it too. No other command says it: not a
+sprout that begins on another machine, not one asked below a
+worker's hold, and not one whose asker says no word, or one out of
+shape. A session begun again as its machine starts is told the word
+no second time.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
@@ -9424,9 +9434,19 @@ line of an end, the start keeps it while the node runs and the
 telling fails once, `MACHINE keeps how N of those holds ended only
 while its node runs: its book's file took no line of them, and says
 each when it is next written whole, so none need be told again`.
-The node's log says nothing of a telling. No link carries either
-word yet: until one does, a node that relayed a start says nothing
-of how its hold ended.
+The node's log says nothing of a telling. A link carries both: the
+end on the machine that began the holds asks `"RelayedEnded"` and
+tells the other end, which gives its node `"EndedFrom"`
+(`EndedHere`, frame 41). An end the node keeps in its own process
+asks neither here: it reads and writes the node's book itself.
+Three kinds of hold stay unsaid by the node that counted their
+starts. One is a hold that ends once 64 the same machine relayed
+later have ended, which no answer says. Another is every hold
+relayed over a link whose other end is from before the frame. The
+last is every hold relayed over a link the other machine dialled
+to or from a machine whose sessions run as the node's own account,
+where the node proves no asker the end of a link and so answers
+and takes neither word.
 
 `"Secret"` hands the node a secret's value the person released at
 the machine that made this one, with the one command he approved for
@@ -11544,7 +11564,7 @@ machine that is none of the person's own, as a carry is (Carrying
 a Quest). A session shown to be the realm's work has its run sent
 on; any other, and an agent no session is proved of, is refused
 before anything is said to a link, as `MACHINE sends TO no run of
-this session: its node finds it on no quest its realm shares, so
+this session: its node finds it on no hypha its realm shares, so
 its words stay: run it on MACHINE instead`, one line for every
 reason, 219 characters at machines' names of 34, the reason kept
 as a line of the day's file in the folder `leaves`. The person's
@@ -11672,9 +11692,9 @@ MACHINE to mend`; of a root that binds no tree, `MACHINE's node
 finds no work tree by ROOT: REASON. While that holds, a run another
 machine's agent asks is found in a work tree only where a record
 names it. That is for whoever keeps MACHINE to mend`; of pi's
-records unread, `MACHINE's node reads no session's quest under
+records unread, `MACHINE's node reads no session's hypha under
 SESSIONS: REASON. While that holds, each session holding a work tree
-reads as working no quest, and a run another machine's agent asks in
+reads as working no hypha, and a run another machine's agent asks in
 such a tree is refused. That is for whoever keeps MACHINE to mend`;
 and, for each bound a listing is past half of, `RECORDS, where
 MACHINE's node reads the records of work trees, holds more than half

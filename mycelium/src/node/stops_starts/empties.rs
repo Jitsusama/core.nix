@@ -453,7 +453,7 @@ impl Hands {
                 (None, Some(why))
             }
             (Emptying::On(_), None) => {
-                let why = "it shares no quests, so it has no folder an arrival is read back from";
+                let why = "it shares no hyphae, so it has no folder an arrival is read back from";
                 (None, Some(why.to_owned()))
             }
             (Emptying::On(program), Some(scratch)) => {

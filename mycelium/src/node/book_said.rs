@@ -8,7 +8,7 @@ use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
 use crate::wire::{ReadsAs, ReadsAsHere, Response};
 
-mod relayed;
+pub(super) mod relayed;
 
 impl<S: Store> Shared<S> {
     /// The cell this node's book says started each session held here

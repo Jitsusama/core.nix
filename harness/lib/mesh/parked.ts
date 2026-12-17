@@ -7,7 +7,9 @@
  * its marker stands, and it is taken as there: what is sent to it rests
  * on disk until it starts again, as for any peer between runs. A sender
  * wakes it for a message that would give it a turn were it there and
- * idle: a question or hold sent to it, or an answer to it. Judged as attention.ts judges for a receiver, without a
+ * idle: a question or hold sent to it, an answer to it, or a line the
+ * person typed, carried to it as a need: his ask went to this cell
+ * alone, and would rest until its next start. Judged as attention.ts judges for a receiver, without a
  * classifier, so a message noted or glanced at waits for its next start.
  *
  * A steer is read as the peer starts. A talk wakes it, since a running
@@ -225,7 +227,12 @@ function wakesOnceReached(
 		askedEach: asksEach(message, listener),
 		now,
 	});
-	return heed.attention === "turn";
+	// His typed line, carried to it alone, acts once the mesh settles: a
+	// turn all the same.
+	return (
+		heed.attention === "turn" ||
+		(heed.attention === "act" && heed.carried === true)
+	);
 }
 
 /**

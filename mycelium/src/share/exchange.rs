@@ -5353,7 +5353,7 @@ impl Exchange {
             let said = given.len().max(reaches.len());
             if said > 0 && !std::mem::replace(&mut self.given_said.0, true) {
                 said!(
-                    "{} said which machines were given or reach {said} of its quests, and \
+                    "{} said which machines were given or reach {said} of its hyphae, and \
                      didn't make this machine, so that word is no record here",
                     self.other
                 );
@@ -14188,7 +14188,7 @@ impl Late {
 /// `id`, can't be read now, which `fault` says.
 fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> String {
     format!(
-        "{} of {} is owed to {other}, the machine that keeps copies of the quests this \
+        "{} of {} is owed to {other}, the machine that keeps copies of the hyphae this \
          machine shares, and can't be read now ({fault}), so it is tried again less and \
          less often, to once a minute, and said once it reads, as is any other such file, \
          of which no more is said on this link",
@@ -14204,9 +14204,9 @@ fn owed_unread_by_a_keeper(other: &str, id: &str, key: &str, fault: &str) -> Str
 #[must_use]
 pub fn kept_from_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {} stays home from {other}, the machine that keeps copies of the quests this \
+        "{} of {} stays home from {other}, the machine that keeps copies of the hyphae this \
          machine shares, as an open view would keep it: for what it holds, its length among \
-         that, or for its quest's README keeping its documents home; so its copy there lacks \
+         that, or for its hypha's README keeping its documents home; so its copy there lacks \
          it or holds it as it last crossed, as with any other such file, of which no more is \
          said on this link",
         opening_of(key),
@@ -14227,8 +14227,8 @@ fn opening_of(said: &str) -> String {
 /// opening ([`opening_of`]).
 fn untaken_of_a_keeper(other: &str, id: &str) -> String {
     format!(
-        "{other}, the machine that keeps copies of the quests this machine shares, spoke of \
-         {}, and nothing it says of a quest is taken: no file, no deletion and no quest it \
+        "{other}, the machine that keeps copies of the hyphae this machine shares, spoke of \
+         {}, and nothing it says of a hypha is taken: no file, no deletion and no hypha it \
          names, of which no more is said on this link",
         opening_of(id)
     )
@@ -14239,8 +14239,8 @@ fn untaken_of_a_keeper(other: &str, id: &str) -> String {
 /// here `key` of quest `id`, each by its opening ([`opening_of`]).
 fn unsent_to_a_keeper(other: &str, id: &str, key: &str) -> String {
     format!(
-        "{} of {}, asked for by {other}, the machine that keeps copies of the quests this \
-         machine shares, is not sent it, nor is any other file no open view of a quest \
+        "{} of {}, asked for by {other}, the machine that keeps copies of the hyphae this \
+         machine shares, is not sent it, nor is any other file no open view of a hypha \
          reads, of which no more is said on this link",
         opening_of(key),
         opening_of(id)
@@ -24394,8 +24394,8 @@ mod tests {
         assert_eq!(kept.len(), 1, "one line a link: {kept:?}");
         let wanted = format!(
             "record/plans/PLAN-20261116-PASSED.md of {QUEST} stays home from wren, the machine \
-             that keeps copies of the quests this machine shares, as an open view would keep \
-             it: for what it holds, its length among that, or for its quest's README keeping \
+             that keeps copies of the hyphae this machine shares, as an open view would keep \
+             it: for what it holds, its length among that, or for its hypha's README keeping \
              its documents home; so its copy there lacks it or holds it as it last crossed, \
              as with any other such file, of which no more is said on this link"
         );

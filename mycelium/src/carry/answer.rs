@@ -229,7 +229,7 @@ pub(super) fn answered(
             let owed = crossed.ended_said(quest, to);
             let unheld = unheld(hands, (quest, here, to), watched, &rest);
             return Err(format!(
-                "{}{unread}{owed}{unheld}; a carry asked again carries only the quest's \
+                "{}{unread}{owed}{unheld}; a carry asked again carries only the hypha's \
                  trees and won't say whether they run, so look with `mycelium sessions`",
                 each.join("; ")
             ));
