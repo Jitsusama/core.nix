@@ -41,3 +41,8 @@ its length, each a module of it:
   or holding a character a log line writes as an escape (a control,
   a line or paragraph separator, a format character), at the bound
   too, declares none.
+- `takes_bulk.rs`: a machine declares that its node takes a bulk
+  stream, said as `true` and said again so, and a node reads it of
+  that machine's own record; a machine from before the word, one
+  that says it in any other shape and one nothing is known of take
+  none, and the rest stands.

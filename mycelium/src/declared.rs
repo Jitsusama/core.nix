@@ -29,12 +29,14 @@ mod escapes;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod kind;
 mod leaves_by;
 mod lends;
 mod raw;
 mod rules_told;
 mod seal;
 mod surfaces;
+mod takes_bulk;
 mod trees;
 
 use basin::basin_or_none;
@@ -44,11 +46,13 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+pub use kind::Kind;
 use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
 use surfaces::proves_or_none;
+pub use takes_bulk::{TakesBulk, takes_bulk};
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -358,6 +362,14 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// Whether its node takes a bulk stream ([`crate::bulk`]): the
+    /// build its link keys run lands the parts of a carried session's
+    /// scratch, so a session carried there may pack its scratch in
+    /// parts. Said as `true`, by its built configuration alone; one
+    /// saying nothing, as one built before the word, or saying it in
+    /// any other shape takes none ([`takes_bulk()`]).
+    #[serde(default, skip_serializing_if = "TakesBulk::is_unsaid")]
+    pub takes_bulk: TakesBulk,
     /// What a node here proves a surface by, as a sprout says which
     /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
     /// where it declares none, and where it says so in a shape this
@@ -797,28 +809,6 @@ pub struct NeedsIn {
     /// What such work needs, no cores or memory among it
     /// ([`without_a_runs_needs`]).
     pub needs: Vec<Need>,
-}
-
-/// The fence an agent session runs in, as the harness names it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Kind {
-    /// None: the session runs as its account does.
-    None,
-    /// The agent fence, open through the doors it names.
-    Fence,
-    /// The strict fence, shut but for the doors it names.
-    Strict,
-}
-
-impl std::fmt::Display for Kind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Kind::None => "unfenced",
-            Kind::Fence => "fenced",
-            Kind::Strict => "strictly fenced",
-        })
-    }
 }
 
 /// What a fence lets a session reach: each by the name the machine's
@@ -1684,6 +1674,7 @@ mod tests {
     mod on_no_pipe;
     mod rules_heard;
     mod surfaces;
+    mod takes_bulk;
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;

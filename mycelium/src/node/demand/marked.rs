@@ -109,6 +109,7 @@ pub(super) fn said_nothing() -> Declared {
         prefers_in: Vec::new(),
         trees: None,
         carry_takes: None,
+        takes_bulk: crate::declared::TakesBulk::Unsaid,
         proves_surfaces: None,
         leaves_by: None,
     }
