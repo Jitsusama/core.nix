@@ -26,12 +26,6 @@
       "a pi host's process restarts as systemd restarts it; the machine isn't rebooted";
     "jitsusama.pi.hosts" =
       "a pi host is the harness's process holding many pi conversations, not a machine";
-    "jitsusama.quest-backup.calendar" = "the quest-backup program's options, by its name";
-    "jitsusama.quest-backup.identities" = "the quest-backup program's options, by its name";
-    "jitsusama.quest-backup.machine" = "the quest-backup program's options, by its name";
-    "jitsusama.quest-backup.recipients" = "the quest-backup program's options, by its name";
-    "jitsusama.quest-backup.remote" = "the quest-backup program's options, by its name";
-    "jitsusama.quest-backup.repository" = "the quest-backup program's options, by its name";
     "jitsusama.theme.icons" = "the icon theme is GTK's, named as it names it";
     "jitsusama.theme.palette" = "a theme's palette is its colours, not the launcher";
     "jitsusama.theme.syntax.operator" = "an operator is a code token, such as =, not a person";
