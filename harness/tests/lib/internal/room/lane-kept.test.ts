@@ -74,20 +74,20 @@ const noteOf = (into: string): KeptNote =>
 /** A kept file as its parts, joined and decoded, give it back. */
 function backFrom(into: string, file: string): Buffer {
 	const kept = noteOf(into).kept.find((one) => one.file === file);
-	const text = (kept?.parts ?? [])
-		.map((part) => readFileSync(join(into, part), "utf8"))
-		.join("");
-	return Buffer.from(text, "base64");
+	const read = Buffer.concat(
+		(kept?.parts ?? []).map((part) => readFileSync(join(into, part))),
+	);
+	return kept?.as === "text" ? read : Buffer.from(String(read), "base64");
 }
 
 describe("a lane's capture kept in its hypha's record", () => {
-	it("is each file as text that decodes to it, named in a note with how it comes back", () => {
+	it("is its text as it was, for a scan of the record to read, named in a note with how it comes back", () => {
 		const { raw, into } = captured();
 
 		const kept = keepInRecord(CAPTURE, raw, into, 1024 * 1024);
 
 		expect(kept).toEqual({ ok: true });
-		expect(backFrom(into, "files/notes.md").toString()).toBe("only here\n");
+		expect(readFileSync(join(into, "0001.txt"), "utf8")).toBe("only here\n");
 		const note = noteOf(into);
 		expect(note).toMatchObject({ folder: CAPTURE.folder, files: ["notes.md"] });
 		expect(note.kept).toEqual([
@@ -95,7 +95,8 @@ describe("a lane's capture kept in its hypha's record", () => {
 				file: "files/notes.md",
 				bytes: 10,
 				sha256: createHash("sha256").update("only here\n").digest("hex"),
-				parts: ["0001-001.b64"],
+				as: "text",
+				parts: ["0001.txt"],
 			},
 		]);
 		expect(note.back[0]).toContain("base64 -d");
@@ -115,6 +116,10 @@ describe("a lane's capture kept in its hypha's record", () => {
 			backFrom(into, "clone-1.bundle").equals(bundle),
 			"decodes whole",
 		).toBe(true);
+		expect(noteOf(into).kept.map((one) => [one.file, one.as])).toEqual([
+			["clone-1.bundle", "base64"],
+			["files/notes.md", "text"],
+		]);
 		const sizes = readdirSync(into).map(
 			(name) => statSync(join(into, name)).size,
 		);
@@ -125,7 +130,7 @@ describe("a lane's capture kept in its hypha's record", () => {
 		expect(audit.strays).toEqual([]);
 	});
 
-	it("keeps a link as where it led, and an empty file as one empty part", () => {
+	it("keeps a link as where it led, and an empty file as one empty text", () => {
 		const { raw, into } = captured();
 		symlinkSync("../elsewhere", join(raw, "files", "there"));
 		writeFileSync(join(raw, "files", "empty"), "");

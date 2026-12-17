@@ -96,12 +96,9 @@ describe("a lane's folder at its session's end", () => {
 		expect(note.kept.map((one: { file: string }) => one.file)).toEqual([
 			"files/notes.md",
 		]);
-		expect(
-			Buffer.from(
-				readFileSync(join(captureOf(at), "0001-001.b64"), "utf8"),
-				"base64",
-			).toString(),
-		).toBe("only here\n");
+		expect(readFileSync(join(captureOf(at), "0001.txt"), "utf8")).toBe(
+			"only here\n",
+		);
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toContain(
 			`A spawn made the folder ${at.lane} on kestrel for session ${SESSION}`,

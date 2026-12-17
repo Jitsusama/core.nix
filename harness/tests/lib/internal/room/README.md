@@ -18,9 +18,9 @@ machine reads it, and where its sessions keep the work tool's trees.
   session's or one lying elsewhere is never read as it.
 - **`lane-capture.test.ts`**: what a capture of a lane's folder
   holds, how it reads back, and what keeps it from being made.
-- **`lane-kept.test.ts`**: a capture kept in a hypha's record as
-  text that decodes to it, within what an attachment may be, so the
-  record still seals.
+- **`lane-kept.test.ts`**: a capture kept in a hypha's record, its
+  text as it was and the rest as text that decodes to it, within what
+  an attachment may be, so the record still seals.
 - **`lane-goes.test.ts`**: a lane's folder goes at its session's
   end only once its capture is kept, and stays, said with why, where
   a session stands in it, a tree is held in it or the capture fails.

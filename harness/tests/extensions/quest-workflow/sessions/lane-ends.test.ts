@@ -91,12 +91,7 @@ describe("a session's lane as the session shuts down", () => {
 		const capture = join(at.record, "attachments", "lanes", basename(at.lane));
 		expect(went).toEqual({ kind: "went", capture });
 		expect(lies(at.lane)).toBe("gone");
-		expect(
-			Buffer.from(
-				readFileSync(join(capture, "0001-001.b64"), "utf8"),
-				"base64",
-			).toString(),
-		).toBe("only here\n");
+		expect(readFileSync(join(capture, "0001.txt"), "utf8")).toBe("only here\n");
 		expect(at.lines[0]).toContain("it ended itself with mesh_end");
 	});
 
