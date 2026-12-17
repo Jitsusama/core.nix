@@ -63,12 +63,7 @@ import {
 import { runtimeDir } from "../../lib/internal/paths.ts";
 import type { SessionHost } from "../engine/index.ts";
 import type { HostLeaving } from "../engine/session-host.ts";
-import {
-	childFolder,
-	type HostKind,
-	hostKeyParts,
-	socketFits,
-} from "./address.ts";
+import { childFolder, type HostKind, hostKeyParts } from "./address.ts";
 import { hostRefusal } from "./dispatch.ts";
 import type {
 	ENDINGS,
@@ -160,9 +155,8 @@ export function scrubSystemd(env: NodeJS.ProcessEnv): void {
 /**
  * The slot a child was started for, from PI_HOST_CHILD_KEY and
  * PI_HOST_CHILD_SOCKET and the slot file beside the socket. Refuses a
- * key no host goes by, a socket outside the key's children's folder or
- * too long for a Unix address, and a slot file it can't read or whose
- * entry isn't one a roster holds.
+ * key no host goes by, a socket outside the key's children's folder,
+ * and a slot file it can't read or whose entry isn't one a roster holds.
  */
 export function childSlot(env: NodeJS.ProcessEnv): ChildSlot {
 	const { key, realm, kind, socket, slot, slotFile, folder } =
@@ -231,8 +225,6 @@ export function childSlotPlaces(env: NodeJS.ProcessEnv): ChildSlotPlaces {
 		throw new Error(
 			`PI_HOST_CHILD_SOCKET must name SLOT.sock in ${children}, not ${socket || "nothing"}`,
 		);
-	if (!socketFits(socket))
-		throw new Error(`${socket} is too long for a Unix socket`);
 	return {
 		key,
 		realm,

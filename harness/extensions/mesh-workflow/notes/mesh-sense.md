@@ -1,8 +1,9 @@
 # `mesh_sense`
 
 `mesh_sense`: set up a receptor that watches (monitors) a pull
-request or Slack, asking for word of something outside the machine
-rather than polling it (`lib/mesh/sense.ts`, `lib/mesh/sensed.ts`),
+request, Slack, a calendar or a call, asking for word of something
+outside the machine rather than polling it (`lib/mesh/sense.ts`,
+`lib/mesh/sensed.ts`),
 as Joel asked on 4 December for "anything that we are tempted to
 poll really that is some sort of media from outside of the
 system". `want` says a sense, a unit and its terms in mycelium's
@@ -13,7 +14,43 @@ tool's own words name the two it was told of, a change
 (`changes/HOST/OWNER/NAME/NUMBER`) and Slack (a channel, a
 thread or one person's mentions, with the fields `latest`,
 `replies` and `where`, which the node holds to pointers: it
-tells no message's text, author or channel's name). A unit is
+tells no message's text, author or channel's name). They name a
+calendar too, as core's reader says it (its
+`modules/google/senses.json`): the calendar whole
+(`calendar/WORD/events`, with `events`, `underway`, `soon` and
+`moved`) and one meeting (`calendar/WORD/events/ID`, with `starts`,
+`ends`, `state`, `guests` and `answer`), in times, counts and fixed
+words, never a meeting's title, a person or its place. Beside it
+they name `calendar/WORD-near`, with `near` and `since`: whether a
+meeting is on or starts within ten minutes and nothing else, the one
+unit of the calendar a machine's table lets leave it, so a cell on a
+cloud machine can hold what would interrupt a meeting without being
+told a count, an id or a time of one. `near` is `unknown` where
+the calendar couldn't be read or Google has gone unheard, and the
+words tell a cell to hold to that as it would to `yes`: the cell is
+on another machine and can't see that the reader stopped, and the
+laptop's own meeting gate counts a calendar that doesn't answer as a
+meeting near. They name the mail, as core's reader says it (its
+`modules/google/senses-mail.json`): the mail that wants the person
+(`mail/WORD/inbox`, with `waiting`, `latest` and `thread`) and one
+conversation (`mail/WORD/threads/ID`, with `messages`, `latest`,
+`from` and `state`), never who wrote, a subject or a word of one.
+Joel asked for his mail to be sensed on 16 December, and anyone at
+all can write to him, so the words say beside the unit what the
+cell told may do: read it and tell him, and nothing more from a
+mail's own words, reading the body through a subagent that holds
+only the mail's read. The limit is said there because those words
+are all a session knows of the unit, and no cell stands by to say
+it. And they name
+the calls a machine writes down, as core's reader says them (its
+`modules/call-transcripts/senses.json`): the calls whole
+(`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)
+and one call (`calls/WORD/calls/STAMP`, with `starts`, `ends` and
+`state`), never a word of a transcript, which the cell told reads on
+the machine that holds it. Joel asked on 6 December for receptors to
+be "the one avenue to get live updates on delta prs, github prs,
+slack messages, calendar events, transcription transcripts, call
+transcripts". A unit is
 matched letter for letter against what the machine's node
 senses, so the words say a change's host as the node knows it
 (`github.com`, and `delta` for World). The node judges a
@@ -76,7 +113,9 @@ things alone: its line in the index of tools to load, the line
 `mesh_send` says of it, and what a search of tools matches, its
 description. Its own line and its description's opening carry
 the words a person asks in (receptor, watch, monitor, pull
-request, PR, Slack thread), and `mesh_send`'s line says receptor,
+request, PR, Slack thread, meeting, calendar, mail, email, call), and
+`mesh_send`'s
+line says receptor,
 monitors, pull request, PR and Slack, after Joel wrote on 11
 December that he found it "very hard to tell cells to setup
 receptors": a search for "monitor a PR" had loaded another tool.

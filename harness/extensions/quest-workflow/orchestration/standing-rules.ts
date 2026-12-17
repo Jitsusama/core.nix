@@ -1,16 +1,24 @@
 /**
- * An orchestrator's standing rules, flowing down to the quests below it.
+ * The standing rules a quest's sessions read: another quest's Context,
+ * and its own where that stands.
  *
- * The person writes the rules every quest in an orchestration follows
- * into the orchestrator quest's README, under Context. Each session
- * was told to read that README before starting, and the mission's was
- * 49 KB, of which the Context section is about 4 KB. This puts that
- * section, and only it, in the prompt of every session on a quest
- * below a marked orchestrator, as a standing context (lib/prompt): it
- * freezes into the system prompt at the first turn, and a later edit
- * to the section, or a session loading a quest under another
- * orchestrator, is said once as a message. The orchestrator's own
- * session reads its README itself and gets nothing here.
+ * A quest names in its own README the quest whose Context it works
+ * to (`works-to`, quest/fields/works-to.ts), and that section, and
+ * only it, is put in the prompt of each of its sessions as a
+ * standing context (lib/prompt): it freezes into the system prompt at
+ * the first turn, and a later edit to the section, or the quest
+ * naming another, is said once as a message. The quest so named is
+ * told nothing and orders nothing by it.
+ *
+ * Until that field, only a mark did this: the Context of a quest
+ * marked an orchestrator was pushed into every quest below it, since
+ * each session had been told to read that README before starting and
+ * the mission's was 49 KB, of which the Context is about 4 KB. That
+ * road still stands for a quest that names none, until the mark
+ * itself is taken out, and such a session is told beside the rules
+ * how to keep them by naming that quest itself. A quest that names
+ * one reads no orchestrator's. The orchestrator's own session reads
+ * its README itself and gets nothing here.
  *
  * A quest whose README says `context-stands: true` carries its own
  * Context after them, for a session whose whole work is its Context,
@@ -18,10 +26,13 @@
  */
 
 import { readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { extractSection } from "../../../lib/internal/quest/documents/quest-doc.ts";
 import { orchestrationOf } from "../../../lib/internal/quest/fields/orchestration.ts";
+import {
+	WORKS_TO,
+	worksTo,
+} from "../../../lib/internal/quest/fields/works-to.ts";
 import { readmeFor } from "../../../lib/internal/quest/workspace/above.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 import type { QuestFrontMatter } from "../../../lib/quest/types.ts";
@@ -44,34 +55,60 @@ export const STANDING_RULES: StandingContextWording = {
  * on, is not in it.
  */
 const CARRIED =
-	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the quest itself lives on another machine, and an edit made there since is not in them.";
+	"These were read from a copy of that README brought here with this session's carry, as old as that carry: the hypha itself lives on another machine, and an edit made there since is not in them.";
 
 /** Reads a quest's README by id, or undefined when it has none. */
 export type ReadmeReader = (quest: string) => string | undefined;
 
 /**
  * The standing rules for a session on this quest: the Context section
- * of the orchestrator quest above it, then the quest's own when its
- * README says it stands, or null when neither has any.
+ * of the quest its README names as the one it works to, or with none
+ * named that of the orchestrator quest above it, then the quest's own
+ * when its README says it stands, or null when none has any.
  */
 export function standingRulesFor(
 	quest: string,
 	read: ReadmeReader,
 ): string | null {
-	return rulesOf(quest, orchestratorOf(quest, read), read);
+	return rulesOf(quest, sourceOf(quest, read), read);
+}
+
+/** The quest whose Context a quest's sessions read, and by which road. */
+interface Source {
+	readonly quest: string;
+	/** Named in the quest's own README, or found by a mark above it. */
+	readonly road: "named" | "mark";
 }
 
 /**
- * The orchestrator's rules, said to be `carried` where they were read
- * from a copy, then the quest's own Context where it stands.
+ * Whose Context `quest` reads: the quest its own README names, which
+ * wins, or the orchestrator above it while one is marked.
+ */
+function sourceOf(quest: string, read: ReadmeReader): Source | undefined {
+	const own = read(quest);
+	const said = own ? parseQuestFrontMatter(own)?.frontMatter : undefined;
+	const named = said ? worksTo(said) : undefined;
+	if (named !== undefined) return { quest: named, road: "named" };
+	const by = orchestratorOf(quest, read);
+	return by === undefined ? undefined : { quest: by, road: "mark" };
+}
+
+/**
+ * The rules of the quest `from` names, said to be `carried` where they
+ * were read from a copy, then the quest's own Context where it stands.
  */
 function rulesOf(
 	quest: string,
-	by: string | undefined,
+	from: Source | undefined,
 	read: ReadmeReader,
 	carried = false,
 ): string | null {
-	const above = by === undefined ? null : rulesIn(by, read(by));
+	const above =
+		from === undefined
+			? null
+			: from.road === "named"
+				? namedIn(from.quest, read(from.quest))
+				: rulesIn(from.quest, read(from.quest));
 	const parts = [
 		above !== null && carried ? `${above}\n\n${CARRIED}` : above,
 		ownContextOf(quest, read(quest)),
@@ -131,19 +168,16 @@ export function standingRules(
 				asked.set(id, standsAs(id));
 				return textAt(found(id).path);
 			};
-			const by = orchestratorOf(quest, read);
-			const copy = by === undefined ? undefined : found(by).copy;
-			last = { quest, read: asked, rules: rulesOf(quest, by, read, copy) };
+			const from = sourceOf(quest, read);
+			const copy = from === undefined ? undefined : found(from.quest).copy;
+			last = { quest, read: asked, rules: rulesOf(quest, from, read, copy) };
 		}
 		return last.rules;
 	};
 }
 
 /** The quest orchestrating `quest`, by id, as its READMEs say, if any. */
-export function orchestratorOf(
-	quest: string,
-	read: ReadmeReader,
-): string | undefined {
+function orchestratorOf(quest: string, read: ReadmeReader): string | undefined {
 	const seen = new Map<string, QuestFrontMatter | undefined>();
 	const frontMatter = (id: string) => {
 		if (!seen.has(id)) {
@@ -158,11 +192,40 @@ export function orchestratorOf(
 	return orchestrationOf(quest, frontMatter).by;
 }
 
-function rulesIn(by: string, readme: string | undefined): string | null {
+/** The Context section of a README, or nothing where it has none. */
+function contextIn(readme: string | undefined): string {
 	const body = readme ? parseQuestFrontMatter(readme)?.body : undefined;
-	const context = body ? extractSection(body, "context").join("\n").trim() : "";
+	return body ? extractSection(body, "context").join("\n").trim() : "";
+}
+
+/**
+ * The Context of the quest this one's README names as the one it
+ * works to, said as its own choice; that no README of it is here,
+ * where none is, since a name that reads nothing would pass unseen.
+ */
+function namedIn(named: string, readme: string | undefined): string | null {
+	const chosen = `This hypha's own README names ${named} as the hypha whose Context it works to (\`${WORKS_TO}\`)`;
+	if (readme === undefined) {
+		return `${chosen}, and this machine holds no README of it, so none of that Context is here: read it where that hypha lives, or name another with hypha config.`;
+	}
+	const context = contextIn(readme);
 	if (!context) return null;
-	return `The quest orchestrating this one, ${by}, sets these for every quest below it, from its README's Context section, so its README need not be read for them:\n\n${context}`;
+	return `${chosen}, so that README need not be read for it:\n\n${context}`;
+}
+
+/**
+ * An orchestrator's Context for a quest below it that names none to
+ * work to, and how the quest keeps it once the mark goes.
+ */
+function rulesIn(by: string, readme: string | undefined): string | null {
+	const context = contextIn(readme);
+	if (!context) return null;
+	return `The hypha orchestrating this one, ${by}, sets these for every hypha below it, from its README's Context section, so its README need not be read for them:\n\n${context}\n\n${keptBy(by)}`;
+}
+
+/** What a quest reading a Context by a mark is told, after it. */
+function keptBy(by: string): string {
+	return `These are here by ${by}'s mark, a road being taken out of the harness: once that mark is cleared they leave this prompt. To keep working to them, name that hypha in this hypha's own README with hypha config (ref \`${WORKS_TO}=${by}\`), as any hypha may of any other.`;
 }
 
 function ownContextOf(
@@ -173,12 +236,7 @@ function ownContextOf(
 	if (parsed?.frontMatter._extra?.["context-stands"] !== true) return null;
 	const context = extractSection(parsed.body, "context").join("\n").trim();
 	if (!context) return null;
-	return `This quest, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
-}
-
-/** A reader of each quest's README under a quests root. */
-export function readmeIn(questsRoot: string): ReadmeReader {
-	return (quest) => textAt(join(questsRoot, quest, "README.md"));
+	return `This hypha, ${quest}, sets these in its own README's Context section, so its README need not be read for them:\n\n${context}`;
 }
 
 /** The README at `path`, or nothing where none can be read. */

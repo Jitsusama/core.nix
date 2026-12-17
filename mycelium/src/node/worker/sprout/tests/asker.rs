@@ -199,6 +199,8 @@ fn proved_of(cell: &str) -> Asking {
         stood: None,
         surface: None,
         session: Some(("01b2".to_owned(), cell.to_owned())),
+        no_machine: false.into(),
+        fed: None,
     }
 }
 

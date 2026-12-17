@@ -54,7 +54,9 @@ pub(super) fn machine<S: Store>(shared: &Shared<S>, named: &str) -> Option<Strin
 /// needs the machine `named`, for `node`, which vouches the session
 /// that asks: where it was asked to run, and what it says as it
 /// goes. The record of runs keeps it as any run asked here, with the
-/// machine it was asked through, and how it ended.
+/// machine it was asked through, and how it ended; an act
+/// ([`Run::act`]) by its name and who asked it, in its command's
+/// place, as the node keeps any act.
 ///
 /// # Errors
 ///
@@ -67,7 +69,7 @@ pub(super) async fn asked<S: Store>(
     let now = jiff::Timestamp::now();
     let id = format!("{}.{}", node.machine, now.as_nanosecond());
     let session = node.vouched.as_ref().and_then(|one| one.charged.clone());
-    let started = json!({
+    let mut started = json!({
         "run": id,
         "at": now.to_string(),
         "by": asked.by,
@@ -76,9 +78,15 @@ pub(super) async fn asked<S: Store>(
         "on": named,
         "through": maker,
         "folder": asked.folder,
-        "command": crate::run::kept_command(&asked.command),
         "quest": asked.quest,
     });
+    match asked.act.as_deref() {
+        Some(act) => {
+            started["act"] = json!(act.name);
+            started["asker"] = json!(act.asker);
+        }
+        None => started["command"] = json!(crate::run::kept_command(&asked.command)),
+    }
     let said = run_asked::afar(&node.asks, (maker, &node.machine), asked, None).await?;
     crate::run::journal(&node.runs.journal, &started);
     let journal = node.runs.journal.clone();

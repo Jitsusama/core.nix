@@ -6,7 +6,8 @@
  * A provider that hears `ended` may move a tree's uncommitted work to
  * files of its own and remove the tree, where it would otherwise
  * refuse. So the word is said only where all of this holds: the quest
- * scaffolded the tree, no other live quest tracks it, the provider
+ * scaffolded the tree, its record names this machine, no other live
+ * quest tracks it, the provider
  * asked is the one the tree's record names, the quest's sessions were
  * read whole, no session of it stands within the tree, and the machine
  * says nothing else does either, whoever's quest it is
@@ -14,6 +15,16 @@
  * always was, which a provider refuses where the tree holds work. A
  * `tree-release` still hands that provider the way to say a line
  * (`heardOf`), since one may keep something aside at a forced release.
+ *
+ * A tree moved to this machine, which stands here under the record of
+ * the machine it left (tree-place.ts's `standsHereUnrecorded`), is
+ * known to be the quest's by its path alone: nothing on this machine
+ * says the quest cut the folder that stands here. So it gets a plain
+ * release and no more. Its provider is never told its work has ended,
+ * and force isn't taken for it, since either may discard work that
+ * only this folder holds; what is said of one is at this file's end.
+ * A sealing asks the same plain release of one (seal.ts), and leaves
+ * it standing, said with why, where its provider refuses.
  *
  * Known wrong, each a read that fails toward the word: an entry of the
  * quest's sessions that won't parse is left out of a read that still
@@ -55,10 +66,18 @@ import {
 	canonicalPath,
 	isWithin,
 } from "../../../lib/internal/quest/workspace/git-signals.ts";
-import { treesHere } from "../../../lib/internal/quest/workspace/tree-place.ts";
+import {
+	machinesNaming,
+	treePlace,
+	treesHere,
+} from "../../../lib/internal/quest/workspace/tree-place.ts";
+import { setPendingPrune } from "../../../lib/internal/quest/workspace/trees.ts";
 import type { QuestSession, QuestTree } from "../../../lib/quest/index.ts";
 import { noun } from "../../../lib/ui/count.ts";
+import { displayPath } from "../../../lib/ui/path.ts";
+import { logHarnessEntry } from "../lifecycle.ts";
 import type { QuestState } from "../state.ts";
+import { ok, type QuestResult, refuse } from "./shared.ts";
 import { elseStoodIn, machineHere } from "./tree-stood-in.ts";
 
 /** The most of a provider's line the record keeps. */
@@ -269,7 +288,7 @@ export function whyItStands({
 			: []),
 		...(left.length > 0
 			? [
-					`${noun(left.length, "session")} that left the quest and may still run within it: ${left.map(reasoned).join("; ")}`,
+					`${noun(left.length, "session")} that left the hypha and may still run within it: ${left.map(reasoned).join("; ")}`,
 				]
 			: []),
 	].join("; ");
@@ -357,7 +376,9 @@ export function prunesSaid(said: readonly PruneSaid[]): string | undefined {
 /**
  * Why a release of `tree` by `provider` isn't told its work has ended
  * by what the quest's own record says, or nothing where that part of
- * the header above holds.
+ * the header above holds. A moved tree's word is always withheld; nor
+ * would another live quest's record of one be seen, naming the
+ * machine it left as it does.
  */
 export function whyWithheld(
 	state: QuestState,
@@ -365,16 +386,17 @@ export function whyWithheld(
 	provider: TreeProvider,
 	within: Within,
 ): string | undefined {
-	if (tree.origin !== "scaffolded") return "the quest didn't cut the tree";
+	if (tree.origin !== "scaffolded") return "the hypha didn't cut the tree";
+	if (treePlace(tree) === "elsewhere") return onPathAlone(tree);
 	if (tree.providerId !== provider.id) {
 		return `the tree's record doesn't name the provider asked, ${provider.id}`;
 	}
-	if (!within.whole) return "the quest's sessions couldn't be read whole";
+	if (!within.whole) return "the hypha's sessions couldn't be read whole";
 	if (within.attached.length > 0) return "a session stands within it";
 	const other = heldByAnotherQuest(state, tree.path);
 	return other === undefined
 		? undefined
-		: `another live quest, ${other}, tracks the tree`;
+		: `another live hypha, ${other}, tracks the tree`;
 }
 
 /** What the machine said of who else stands within a tree. */
@@ -494,7 +516,7 @@ export function heardOf(
 				}
 				if (!appendJourneyByPath(questDir, pruneSaid(heard))) {
 					throw new Error(
-						`The Journey of the quest at ${questDir} didn't take what was said of the tree at ${tree.path}.`,
+						`The Journey of the hypha at ${questDir} didn't take what was said of the tree at ${tree.path}.`,
 					);
 				}
 				lines.push(one);
@@ -534,10 +556,78 @@ export function atItsEnd(
 	const withheld = questDir
 		? (whyWithheld(state, tree, provider, within) ??
 			(asked === undefined
-				? "the quest's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
+				? "the hypha's own record withheld the word a moment before, so the machine wasn't asked who else stands within it"
 				: asked.stoodIn?.why))
-		: "no quest is loaded";
+		: "this session extends no hypha";
 	const heard = withheld === undefined ? heardOf(state, tree, said) : undefined;
 	if (!heard) return { told: {}, settled: () => undefined, withheld };
 	return { told: { ended: true, ...heard.told }, settled: heard.settled };
+}
+
+/** The ways on for a moved tree that a plain release doesn't take. */
+const WAYS_ON =
+	"Record and push the work it holds and release it again, or leave it standing for the machine's sweep of trees to take by its own rules.";
+
+/** Why a moved tree gets no more than a plain release. */
+function onPathAlone(tree: QuestTree): string {
+	return `the hypha's record of it names another machine, ${tree.host}, so only its path says the folder here is the tree it cut`;
+}
+
+/** What stands in place of an offer of force, for a moved tree. */
+export function noForce(tree: QuestTree): string {
+	return `Force isn't taken for it: ${onPathAlone(tree)}.`;
+}
+
+/** Why a forced release of a moved tree is refused, or nothing unforced. */
+export function forceUntaken(
+	tree: QuestTree,
+	force: boolean,
+): string | undefined {
+	return force
+		? `Tree at ${displayPath(tree.path)} isn't released by force: ${onPathAlone(tree)}. Release it without force, which takes a tree with nothing in it to lose. ${WAYS_ON}`
+		: undefined;
+}
+
+/**
+ * What a moved tree's release says where its provider refused it: two
+ * ways on that are a session's own and need nobody's word.
+ */
+export function blockedMoved(tree: QuestTree, message: string): string {
+	return `Tree release blocked: ${message} ${WAYS_ON} ${noForce(tree)}`;
+}
+
+/**
+ * What is said of a tree released here that only other machines'
+ * records name: its folder went and every record stays, since only
+ * the machine a record names drops it. A record that stays is not
+ * word that a folder stands there, since the tree may have been moved
+ * from it, so the answer says that too, for whoever reads the quest's
+ * trees next. It promises no release there: that machine may be gone.
+ */
+export function releasedFromHere(
+	state: QuestState,
+	{ path }: QuestTree,
+	trees: readonly QuestTree[],
+	also: string,
+	said: readonly PruneSaid[],
+): QuestResult {
+	if (!state.questDir) return refuse("Extend a hypha first.");
+	const machines = machinesNaming(path, trees);
+	const named =
+		machines.length > 1
+			? `${machines.slice(0, -1).join(", ")} and ${machines.at(-1)}`
+			: machines[0];
+	const stay =
+		machines.length === 1
+			? `record of it on ${named} stays, for ${named} alone to drop, though the folder it names`
+			: `records of it on ${named} stay, each for its own machine alone to drop, though the folder each names`;
+	setPendingPrune(state.questDir, null, { clearPath: path });
+	logHarnessEntry(
+		state,
+		`Released tree at ${path} from this machine; the hypha's ${stay} may no longer stand there.`,
+	);
+	return ok(
+		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The hypha's ${stay} may no longer stand there.${also}`,
+		{ path, prunesSaid: said, recordedOn: machines },
+	);
 }

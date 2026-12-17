@@ -3,6 +3,7 @@
  * glances, one line each.
  */
 
+import { saidByNode } from "../../lib/mesh/address.ts";
 import { homeOf } from "../../lib/mesh/group.ts";
 import {
 	clock,
@@ -45,6 +46,15 @@ export const UNVOUCHED = "mesh-unvouched";
  * so a lane that stops signing as its quest says why in its own log.
  */
 export const HELD_ELSEWHERE = "mesh-held-elsewhere";
+
+/**
+ * The customType of the log entry for a steer that claims the person
+ * and isn't read on this machine's node's vouch: one no node vouched
+ * for, whose words came under the harness's header, once a file; and,
+ * once a session, that no node here knows the word, so steers are
+ * read by the name their file claims (peer/steer-vouched.ts).
+ */
+export const STEER_UNVOUCHED = "mesh-steer-unvouched";
 
 /**
  * The customType of the log entry for what a start's catch-up couldn't
@@ -95,14 +105,15 @@ const TOLD_HERE =
  * session's own presence (look-want.ts), with its choices, and the
  * pick comes back as a message. So where its run carries on or they
  * are away it points a look, and where it has nothing to open the
- * look opens the session's own window. Looks fold on what they open
+ * look opens the session's own window, which show_person takes only
+ * with choices (tools/look-only-window.ts). Looks fold on what they open
  * (lib/mesh/looks/looks.ts), so two that open that window are one,
  * the later in the earlier's place: the note says so, since an ask
  * replaced unsaid is an ask lost. Until 10 December it asked whoever
  * was above it, and one cell carried every room's asks.
  */
 const TOLD_FROM_A_ROOM =
-	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
+	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person (load it with tool_search) and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target, which is taken only with choices; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 /**
  * Whose it is to tell the person what a message holds for them in its
@@ -200,9 +211,9 @@ export function advisory(
 	const steward = person !== undefined && "steward" in person;
 	const self = person !== undefined && "stewards" in person;
 	const otherwise = self
-		? "otherwise in your next reply, since your quest is the person's steward"
+		? "otherwise in your next reply, since your hypha is the person's steward"
 		: !steward && above === undefined
-			? "otherwise in your next reply, since no orchestrator is above your quest"
+			? "otherwise in your next reply, since no orchestrator is above your hypha"
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
@@ -219,7 +230,7 @@ export function advisory(
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**
@@ -279,6 +290,16 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 };
 
 /**
+ * What a question a machine's node signed asks of its reader, in the
+ * place of what a peer's asks. A node asks only to start a turn, as it
+ * wakes a parked session whose sense moved, and nobody reads what is
+ * said back to its name: told to answer its sender, a session woken so
+ * on 16 December 2026 sent its answer to a group of 66 peers.
+ */
+const NODE_WAKE =
+	"A node's word: the question from a machine's node was said to start your turn, and the node reads no answer, so send it none. Act on what it says, then carry on with what you were doing.";
+
+/**
  * What a delivery records, so a reload knows which glances it carried
  * and what the peer's limits had counted (see lib/mesh/damping.ts).
  */
@@ -297,6 +318,12 @@ export interface Delivered {
 	readonly forThisPeer?: boolean;
 	/** Why each message got the attention it did, for the screen. */
 	readonly why?: readonly string[];
+	/**
+	 * The ids of the messages handed over in full though nothing shows
+	 * they bear on what this peer holds (attention.ts), for the measure
+	 * of what the mesh hands over that it need not (lib/mesh/load.ts).
+	 */
+	readonly beside?: readonly string[];
 	/**
 	 * The session this peer said it left its quest's address to, so a
 	 * reload does not say it again (see address.ts).
@@ -351,10 +378,13 @@ const opened = (opening: string) =>
 		.map((word) => [...word].map(literal).join(`${BLANK}*`))
 		.join(`${BLANK}+`);
 
-/** How each intent's own sentence opens, as far as its colon. */
-const ASKED = INTENTS.map((intent) =>
-	opened(ASKS[intent].slice(0, ASKS[intent].indexOf(":") + 1)),
-).join("|");
+/**
+ * How each intent's own sentence opens, as far as its colon, and the
+ * sentence said of a node's question, which stands where theirs do.
+ */
+const ASKED = [...INTENTS.map((intent) => ASKS[intent]), NODE_WAKE]
+	.map((asks) => opened(asks.slice(0, asks.indexOf(":") + 1)))
+	.join("|");
 
 /** How a hold's end closes where its holder said it was over. */
 const CARRY_ON = "Carry on with what it held up";
@@ -459,9 +489,17 @@ export function noted(
 				: "";
 		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${message.to.join(", ")} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}${need}`;
 	});
-	const asks = INTENTS.filter((intent) =>
-		messages.some((message) => message.intent === intent),
-	).map((intent) => ASKS[intent]);
+	const asks = INTENTS.flatMap((intent) => {
+		const said = messages.filter((message) => message.intent === intent);
+		if (intent !== "question") return said.length > 0 ? [ASKS[intent]] : [];
+		// A node's question is said apart from a peer's: it owes no answer.
+		return [
+			...(said.some((message) => !saidByNode(message.from))
+				? [ASKS.question]
+				: []),
+			...(said.some((message) => saidByNode(message.from)) ? [NODE_WAKE] : []),
+		];
+	});
 	return [
 		...each,
 		asks.join(" "),

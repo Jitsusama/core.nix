@@ -76,6 +76,10 @@ no caller reads by.
 - **`machine/`**: this machine: its name as its realm's other
   machines say it, the realm a session lives in, when it booted, and
   whether it has room for heavy work now.
+- **`pain/`**: what a machine's sessions ran into: which finished
+  calls are a pain, the machine's one file of them, a pain met five
+  times in a day and the mark that has one session told of it, and a
+  day's count, for `own-pain-workflow`.
 - **`people/`**: the built-in handle types (Slack, GitHub, email),
   the resolvers and where people are stored.
 - **`pineapple/`**: Joel's safe word at the tool call: the stops
@@ -102,10 +106,13 @@ no caller reads by.
   process started, which only a new process loads afresh; and, on a
   room, where its node's harness link leads and the asks that have
   the node start a seat's hold again, at once or at its next wake,
-  or end it (`laid.ts`), the asking of the room's own program
+  or end it (`laid.ts`), what an ask from outside to begin again
+  is answered (`begin-again.ts`), the asking of the room's own program
   where a carried seat's start begins (`begins-asked.ts`), and
   whether the tree a sprout's seat runs in is still the one that
-  start would take (`sprout-tree.ts`). The package may be its own
+  start would take (`sprout-tree.ts`). What a worker machine's
+  launcher says of such a start is read as it is asked, from the
+  file the machine lays (`launcher-says.ts`). The package may be its own
   checkout or one folder of a larger one (`head.ts` `repositoryOf`),
   and a version of an install may hold the package's files alone:
   its folder's name then says its commit, and the install's mirror
@@ -158,7 +165,12 @@ no caller reads by.
   session leaves and writes where it lands (`kept-wants.ts`); and
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
-  (`approvals.ts`).
+  (`approvals.ts`); and whether a session's host bound it with no
+  screen of pi's (`no-screen.ts`), the variable a session is started
+  with to ask for that (`screen-variable.ts`), and the panel such a
+  session says
+  whole with its want, for a window that reads its node to draw
+  (`said-panel.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
   extensions that know, and its commands started by pi-spawner, so
   pi never forks itself to start one, a host's in a systemd scope of
@@ -183,13 +195,26 @@ no caller reads by.
   pi-verbs' words ask, read before it looks for its socket.
 - **`verification/`**: a process-global check another extension can
   ask whether the code is failing.
+- **`void-line/`**: what becomes of a line the person says at the
+  launcher's talk line, decided by a program with no model's turn:
+  written down, sent to the live cell that claims it or answered as
+  held by none so a cell starts for it, and kept in the void's own
+  record with how long they waited, for `scripts/void-line.ts`.
+- **`web/`**: the token a page is lent as the package's config
+  names its host, for a read and for a browser sent there, and what
+  each says of one that went unsent.
 - **`workplace/`**: where this harness works, as its machine's
   config tells it in the `workplace` section: the person's own
   machine, by its node's short name, the projects whose runs the
-  queue times, the host its changes live on and the launcher's
-  command that prints a host's key. The package holds no place's
-  names, so a machine told nothing does without. The host and the
-  command are read from the home folder's own config alone
+  queue times, the build tools and the large repositories whose work
+  the queue orders (`heavy.ts`), the host its changes live on, the
+  launcher's command that prints a host's key, the programs a
+  fence's nest runs outside its Landlock, and the tools the ledger
+  counts by name: those that run another tool by name and those
+  that retrieve (`ledger-tools.ts`). The package holds no place's
+  names, so a machine told nothing does without. The host, the
+  command and the programs are read from the home folder's own
+  config alone
   (`own-config.ts`), and only where no link on the way to that file
   strays from the home's settings, since a fenced command must move
   neither; the fence's reader of the same file holds to the same
@@ -203,6 +228,15 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`gateway-key-variables.ts`**: the variables the model gateway's
+  key goes under: the harness's own two, and the reading of those a
+  machine's config tells of a launcher. Kept here, not in the host,
+  since the agent fence reads them too and the store's `pi-fence`
+  holds no host folder.
+- **`counts-folder.ts`**: the one folder of pi's state the day's
+  counts are written in for a strictly fenced run to read, named
+  once for the measure that writes it and the strict profile that
+  reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.
@@ -223,6 +257,15 @@ no caller reads by.
   afford, kept by a timer of its own: the mesh's routing and what a
   message concerns wait on a classifier no longer than that, and a
   review's changed paths wait on its host's diff no longer than that.
+- **`socket-name.ts`**: the name a Unix socket is bound and reached
+  by, short enough for an address whatever folder it lies in: its
+  path where that fits, else the same file through a link to its
+  folder, kept in the runtime folder's `pi-s` or in a folder
+  `PI_SOCKET_NAMES` names, never in a temp folder a fenced command
+  or another account writes. Where none gives a name the path comes
+  back for node to refuse, and `noSocketName` says why. Every bind
+  and connect to a path goes through it, as
+  `tests/package/code/sockets-go-by-their-name.test.ts` holds.
 - **`stripped-source.mjs`**, **`stripped-source-start.mjs`**,
   **`stripped-source-sweep.mjs`** and
   **`stripped-source-comments.mjs`**: what
@@ -240,7 +283,8 @@ no caller reads by.
 - **`void-owner.ts`**: who owns a line Joel says into the void, read
   from what he attached (a pi session, a pull request, a page, a
   window) and from the quests that claim it, for
-  `scripts/void-owner.ts`.
+  `scripts/void-owner.ts`, and which of those places a quest itself
+  claims, for `void-line/`.
 - **`work-records.ts`**: where the work broker writes down the trees
   it cut, and which trees each session holds, for the work extension
   and for carrying a session's work.

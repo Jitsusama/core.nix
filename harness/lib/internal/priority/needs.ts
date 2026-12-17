@@ -5,6 +5,7 @@
  */
 
 import type { Job } from "./job.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** What a command does, as the harness reads it. */
 export type Kind =
@@ -12,13 +13,13 @@ export type Kind =
 	| "vm-check"
 	| "benchmark"
 	| "build"
-	| "world-walk"
+	| typeof WALK
 	| "stamp"
 	| "timed-run";
 
 /**
- * What a walk of World's objects does, as world-walk.ts's `walkOf` reads
- * it.
+ * What a walk of a heavy checkout's objects does, as heavy-walks.ts's
+ * `walkOf` reads it.
  */
 export type Walk = "push" | "main-fetch" | "branch" | "other";
 
@@ -37,7 +38,7 @@ export const CLASS_OF: Readonly<Record<Kind, Class>> = {
 	"vm-check": "bulk",
 	benchmark: "timed",
 	build: "bulk",
-	"world-walk": "bulk",
+	[WALK]: "bulk",
 	// A deploy's whole suite, headless Chrome and all, which every
 	// production deploy of two work projects waits on: beside ten
 	// builds at 74% pressure, train 8's took 13 minutes on 7 November
@@ -61,7 +62,7 @@ export const NEEDS_GIB: Readonly<Record<Kind, number>> = {
 	"vm-check": 6,
 	benchmark: 2,
 	build: 4,
-	"world-walk": 6,
+	[WALK]: 6,
 	stamp: 4,
 	"timed-run": 4,
 };
@@ -140,12 +141,12 @@ export const EVALUATION_GIB = 20;
 export const EVAL_TESTS_GIB = 12;
 
 /**
- * A zone's evaluation tests: nix-unit, or `tec run` of an `evalTests`
- * target, which runs it. As programs, not a path or a name holding the
- * words.
+ * Evaluation tests: nix-unit, as a program, not a path or a name
+ * holding the word. A told builder's run of them is its config's to
+ * tell (told.ts's `evaluatesByTold`), and is read beside this
+ * wherever this is.
  */
-export const EVAL_TESTS =
-	/\bnix-unit(?![\w.*/-])|\btec\s+run\s+\S*:evalTests\b/;
+export const EVAL_TESTS = /\bnix-unit(?![\w.*/-])/;
 
 /**
  * core.nix's changed-checks, run as a command rather than named as a
@@ -160,134 +161,6 @@ export const CHANGED_CHECKS =
 /** Whether a command runs core.nix's changed-checks. */
 export function runsChangedChecks(command: string): boolean {
 	return CHANGED_CHECKS.test(command);
-}
-
-/** A shell variable set for one command, as `NAME=value`, and its name. */
-const ASSIGNS = /^([A-Za-z_][A-Za-z0-9_]*)=/;
-
-/**
- * Variables a step may not change for itself and still be sent: with no
- * `PI_QUEST` elsewhere runs the job here, another `PATH` may find
- * another elsewhere than the one asked where it places a kind, and
- * another `HOME` or `XDG_CONFIG_HOME` may have it read another settings
- * file (32EECA18, 3 December).
- */
-const KEEPS = new Set(["PI_QUEST", "PATH", "HOME", "XDG_CONFIG_HOME"]);
-
-/** A word that runs a command here as the shell expands it. */
-const SUBSTITUTES = /\$\(|`|<\(|>\(/;
-
-/**
- * A word as the shell reads it once its quotes and backslashes are gone,
- * so `-""-here`, `\-\-here` and `PI_""QUEST` read as what they are.
- */
-function unquoted(word: string): string {
-	return word.replace(/["'\\]/g, "");
-}
-
-/**
- * Anything in a command that can change which elsewhere runs or where it
- * places a run: `PI_QUEST` or `PATH` named anywhere, whether set, unset
- * or exported by an earlier step; `HOME` or `XDG_CONFIG_HOME` set,
- * unset or exported, though read freely, since `$HOME` names folders in
- * most commands; or `elsewhere` defined as a function or an alias. Read
- * over the whole command, not one step, since an earlier step changes
- * what a later one inherits.
- */
-const REROUTES =
-	/\bPI_QUEST\b|(?<!\w)PATH\b|(?<![\w$])(?:HOME|XDG_CONFIG_HOME)\+?=|\b(?:unset|export|declare|typeset|local|readonly)\s(?:[^;&|\n]*\s)?(?:HOME|XDG_CONFIG_HOME)\b|\belsewhere\s*\(|\bfunction\s+elsewhere\b|\balias\s+elsewhere\b/;
-
-/** Whether anything in a command can change where its elsewhere runs go. */
-export function reroutesElsewhere(command: string): boolean {
-	return REROUTES.test(command);
-}
-
-/** Whether a word sets a variable for one command, and not one it keeps. */
-function setsOwn(word: string): boolean {
-	const name = ASSIGNS.exec(word)?.[1];
-	return name !== undefined && !KEEPS.has(name);
-}
-
-/**
- * Where `env` stops reading and its program starts, or nothing when it
- * clears or changes what a sent run needs, or takes an option read no
- * further than `-u NAME`.
- */
-function envTakes(words: readonly string[], at: number): number | undefined {
-	let next = at;
-	for (;;) {
-		const word = words[next] ?? "";
-		if (unquoted(word) === "-u") {
-			if (KEEPS.has(unquoted(words[next + 1] ?? ""))) return undefined;
-			next += 2;
-		} else if (word.startsWith("-")) return undefined;
-		else if (ASSIGNS.test(word)) {
-			if (!setsOwn(word)) return undefined;
-			next += 1;
-		} else return next;
-	}
-}
-
-/** What `timeout` reads before the program it runs: options, then a duration. */
-function timeoutTakes(words: readonly string[], at: number): number {
-	let next = at;
-	while ((words[next] ?? "").startsWith("-")) {
-		const word = words[next] ?? "";
-		next += word === "-s" || word === "-k" ? 2 : 1;
-	}
-	return next + 1;
-}
-
-/**
- * Whether a word names elsewhere as PATH finds it, the one asked where it
- * places a kind. A path, even an absolute one, may name a script of the
- * agent's own, so it never counts.
- */
-function isElsewhere(word: string): boolean {
-	return word === "elsewhere";
-}
-
-/**
- * The kind of job a step sends with `elsewhere run KIND [OPTIONS] -- ...`, which
- * carries its tracked files to the machine mycelium places it on
- * (core.nix's elsewhere), or nothing when the step runs something else,
- * or asks with `--here` to run on this machine. Read from the step's
- * words, past one-command settings, `env`, `timeout` and `command`, so
- * the words inside a quoted argument or a test's name never count.
- * Nothing, too, for a step that runs something here as the shell expands
- * it (`$(...)`, backticks, `<(...)`), or that changes `PI_QUEST` or
- * `PATH` for itself, since either keeps work on this machine.
- */
-export function elsewhereKindOf(words: readonly string[]): string | undefined {
-	const expands = (word: string) =>
-		SUBSTITUTES.test(word) && !/^'[^']*'$/.test(word);
-	if (words.some(expands)) return undefined;
-	let at: number | undefined = 0;
-	for (;;) {
-		const word: string = words[at] ?? "";
-		if (ASSIGNS.test(word)) {
-			if (!setsOwn(word)) return undefined;
-			at += 1;
-		} else if (word === "env") {
-			at = envTakes(words, at + 1);
-			if (at === undefined) return undefined;
-		} else if (word === "timeout") at = timeoutTakes(words, at + 1);
-		else if (word === "command" || word === "exec") at += 1;
-		else break;
-	}
-	if (!isElsewhere(unquoted(words[at] ?? ""))) return undefined;
-	const kind = unquoted(words[at + 2] ?? "");
-	if (unquoted(words[at + 1] ?? "") !== "run" || !/^\w[\w.-]*$/.test(kind)) {
-		return undefined;
-	}
-	// elsewhere takes the job only after `--`, and refuses a run without
-	// one (exit 64, 22 November), so such a step sends nothing.
-	const end = words.indexOf("--", at + 3);
-	if (end === -1) return undefined;
-	const options = words.slice(at + 3, end);
-	const staysHere = (option: string) =>
-		option.includes("$") || unquoted(option) === "--here";
-	return options.some(staysHere) ? undefined : kind;
 }
 
 /**
@@ -527,10 +400,14 @@ const WHOLE_FLAKE = new RegExp(
 /**
  * The memory one job is held to need, in GiB: what it was judged to need
  * when it asked, from its whole step, or else from what it does, which a
- * job an older harness asked for carries alone.
+ * job an older harness asked for carries alone. `evalTests` is the
+ * pattern of a told builder's run of evaluation tests, where what
+ * judges a step is handed one: a job read back from the queue carries
+ * what it was judged to need, so nothing reads its step again.
  */
 export function needsGibOf(
 	job: Pick<Job, "kind" | "what"> & Pick<Partial<Job>, "needsGib">,
+	evalTests?: RegExp,
 ): number {
 	if (job.needsGib !== undefined) return job.needsGib;
 	const kind = NEEDS_GIB[job.kind];
@@ -538,6 +415,8 @@ export function needsGibOf(
 	if (EVERY_CHECK.test(job.what)) {
 		return appliesNamesOnly(job.what) ? kind : Math.max(kind, EVERY_CHECK_GIB);
 	}
-	if (EVAL_TESTS.test(job.what)) return Math.max(kind, EVAL_TESTS_GIB);
+	if (EVAL_TESTS.test(job.what) || evalTests?.test(job.what)) {
+		return Math.max(kind, EVAL_TESTS_GIB);
+	}
 	return WHOLE_FLAKE.test(job.what) ? Math.max(kind, EVALUATION_GIB) : kind;
 }

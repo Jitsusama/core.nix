@@ -277,15 +277,19 @@ describe("a watch a move carries", () => {
 		expect(stage.jobs.outcomes[0]?.summary).toContain("in two hours");
 	});
 
+	// A session's watcher may stand only some while after its start,
+	// so a minute without one is not yet none.
 	it("says nothing tells of it where the machine it moved to has no watcher", () => {
 		const { stage, taking } = takenUp(CARRIED, false);
 		taking?.start(stage.jobs.adopt("j7"));
 
 		stage.clock.advance(REARM_MS);
+		expect(stage.jobs.outcomes, "a minute on").toEqual([]);
+		stage.clock.advance(SETTLE_MS - REARM_MS);
 
-		expect(stage.jobs.outcomes[0]?.summary).toBe(
-			"Nothing on this machine tells of tideline/skiff#12 any more. The node told nothing of it. Read it yourself when it matters.",
-		);
+		expect(stage.jobs.outcomes.map((outcome) => outcome.summary)).toEqual([
+			"Nothing on this machine has told of tideline/skiff#12 since this session was carried here. The node told nothing of it. Read it yourself when it matters.",
+		]);
 	});
 
 	it("is handed on as it was carried until it runs, and as it stands once it does", async () => {

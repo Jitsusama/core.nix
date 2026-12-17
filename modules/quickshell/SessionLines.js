@@ -349,24 +349,24 @@ function wantBellHeld(address, kind, shown, bell) {
         + `(${wantSaid(kind, shown)}), ${heldSince(bell)}`;
 }
 
-// Why a want the daemon says rings rang for nothing here, by the shell's
-// own word for it.
+// Why a want the daemon says rings rang for nothing here, by the shell's word.
 const UNRUNG = {
     "put off": "since he put its ask off",
     "put off, last": "since he put its ask off, the last line said for that ask",
     shown: "since the window with his keys shows it",
     beneath: "since an ask raised after it was heard first",
+    again: "since its session, started again, said again an ask heard before",
 };
 
 // The want bell not rung for a session whose want the daemon says rings,
 // said as one rung is, with why: he put its ask off (`why` "put off",
 // and "put off, last" for the last of the few lines said for one ask,
-// WantRaisings.js's wantHushed),
-// the window with his keys shows it ("shown"), or it came up from
-// beneath an ask heard before it ("beneath", WantRaisings.js). Without it a
-// want that asked for him and made no sound left no line, and a bell
-// that failed read as one kept quiet on purpose. A want of no kind is
-// "a want".
+// WantRaisings.js's wantHushed), the window with his keys shows it
+// ("shown"), it came up from beneath an ask heard before it ("beneath")
+// or a later start of its session said it again ("again", both
+// WantRaisings.js's). Without it a want that asked for him and made no
+// sound left no line, and a bell that failed read as one kept quiet on
+// purpose. A want of no kind is "a want".
 function wantBellUnrung(address, kind, shown, why) {
     return `sessions: rang no want bell for ${Viewers.idSaid(address, shown)} `
         + `(${wantSaid((kind ?? "") === "" ? null : kind, shown)}), `

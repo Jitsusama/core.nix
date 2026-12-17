@@ -11231,7 +11231,8 @@ Scope {
         // has ended, so a case lays its next step by what stands.
         function holdGone(hold: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdGone refused, as this shell doesn't report");
+                console.info("launcher: holdGone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             const waiting = `${root.pending.length} waiting, ${root.goneDue ? "due" : "not due"}`;
@@ -11264,7 +11265,8 @@ Scope {
             if (Options.reports)
                 root.wakeAlone = alone;
             else
-                console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
+                console.info("launcher: wakeEachAlone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
         }
 
         // Hold the places' drawing ahead on the first place it draws
@@ -11296,7 +11298,8 @@ Scope {
         // knows the hold was taken before it leans on it.
         function holdFind(held: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdFind refused, as this shell doesn't report");
+                console.info("launcher: holdFind refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             root.findHeld = held;
@@ -12491,14 +12494,38 @@ Scope {
         return held.length > 0 ? held[held.length - 1].row.letter?.() ?? null : null;
     }
     readonly property real letterTall: letterHead.item?.tall ?? 0
-    // The room the place's rows leave over them, each as tall as it
-    // stands in the list (tallOf): what a letter may take to say itself
-    // in before a row of its own is hidden, so what ends it is never a
-    // scroll away (E6N55C, 2026-12-16: "the block gives a line back
-    // before a row is hidden").
-    readonly property real letterRoom: letterSays === null ? 0
-        : Math.max(0, tall - composedTall
-            - matches.reduce((sum, row, at) => sum + tallOf(row, at), 0))
+    // How the held letter's card is laid (Letters.js's laid, which the
+    // letter hands over as `lays`): how tall its room stands under the
+    // head's hairline, how many lines of what led to it are drawn and
+    // how many rows are on the glass, from the rows as tall as each
+    // stands in the list (tallOf), what its head takes whole and the
+    // screen's room. Home's height is only read here, never written, so
+    // a screen that shrinks under a letter still fits home's (fitOpen).
+    // It's laid as the letter opens and kept while he types in it, since
+    // rows found are fewer and the card must not move under him on one
+    // letter (Y2YBTS, 2026-12-16: "the height is settled once as a
+    // letter opens or ]b steps to another, and does not move while he is
+    // on that letter").
+    property var letterLaid: null
+    readonly property var letterLaidNow: {
+        const head = letterHead.item?.sized ?? null;
+        if (letterSays === null || head === null || typeof letterSays.lays !== "function")
+            return null;
+        return letterSays.lays(matches.map((row, at) =>
+            ({ tall: tallOf(row, at), below: row.below === true })), head,
+            { home: tall, most: listRoom });
+    }
+    Binding {
+        target: root
+        property: "letterLaid"
+        value: root.letterLaidNow
+        when: root.typed === ""
+        restoreMode: Binding.RestoreNone
+    }
+    // How tall the rows' room stands: as home's, but for a letter whose
+    // card is laid taller, or at the whole rows it holds.
+    readonly property real roomTall: letterSays !== null && letterLaid !== null
+        ? letterLaid.tall : tall
     // How a composed ask's start stands, said under its words: what its act's state
     // says, the mark it wears, and when it began, so the wait is counted out loud.
     readonly property string startSays: composing && typeof asking.state === "function"
@@ -12747,6 +12774,9 @@ Scope {
             // its words, how many lines they take and whether they're cut,
             // how it stands and since when; null with no letter.
             letter: letterHead.item?.drawn ?? null,
+            // How its card is laid: how tall its rows' room stands, the
+            // lines of what led to it and the rows on the glass.
+            letterLaid: root.letterSays === null ? null : root.letterLaid,
             // What the mode word's room says: a count, a search, what's
             // chosen; and the foot's start, the mode in three capitals.
             modeSays: modeWord.visible ? modeWord.said : "",
@@ -17378,6 +17408,9 @@ Scope {
         watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
     property var feltTicks: Pacing.feltBegun(0)
+    // The heap as each tick reads it, kept for the one before the longest
+    // stall (Collector.stoodTicked), which the opening's line says.
+    property var feltStood: Collector.stoodBegun(null)
     property real feltFrom: -1
     property bool feltFromChord: false
     function feltBegin(from, fromChord) {
@@ -17389,6 +17422,7 @@ Scope {
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
+        feltStood = Collector.stoodBegun(openAskedHeap);
         feltCollectedFrom = feltTicks.collected;
         // Each daemon line heard from here is noted too, until it's said.
         Hearing.listen(true);
@@ -17488,10 +17522,13 @@ Scope {
         // A key, a click or the closing since its first frame is Joel's
         // own, which the watch past usable leaves out, and before it's
         // usable keeps apart from the opening's own (Felt.ticked).
+        const longest = feltTicks.stall;
         const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
         feltWatch = Felt.ticked(feltWatch, now, feltPace,
             Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
+        feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,
+            Heap.standing());
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid(false, now);
     }
@@ -17532,6 +17569,7 @@ Scope {
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
+            + Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall")
             + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : "");
         feltSpans = [];
@@ -18850,8 +18888,10 @@ Scope {
 
                 // What an opened letter says of itself, under the head's
                 // hairline and over its rows, which give it its room
-                // (listBox), so the frame keeps its height: made only
-                // while a place that says one is held.
+                // (listBox), so the frame keeps its height wherever that
+                // holds them both, and stands taller only for a letter
+                // it doesn't (roomTall): made only while a place that
+                // says one is held.
                 Loader {
                     id: letterHead
                     width: parent.width
@@ -18861,7 +18901,7 @@ Scope {
 
                     sourceComponent: Letter {
                         says: root.letterSays
-                        roomFor: root.letterRoom
+                        most: root.letterLaid?.lines ?? least
                         inset: card.inset
                         textAt: root.columns.text
                     }
@@ -18893,7 +18933,7 @@ Scope {
                         height: root.over !== null
                             ? Math.min(commandRows.count, 10) * root.rowTall
                             : root.talkAsked ? Math.min(root.tall, talksShown.tall)
-                            : root.tall - root.composedTall - root.letterTall
+                            : root.roomTall - root.composedTall - root.letterTall
                         opacity: root.wordsShown
                         // It cuts the rows at its edges rather than the list
                         // at its own, so a row's ground reaches out over the

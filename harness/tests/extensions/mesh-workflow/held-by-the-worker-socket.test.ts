@@ -127,9 +127,13 @@ describe("a worker's presence refused for an address another session holds", () 
 				"the yield said once",
 			).toHaveLength(1);
 			expect(
-				sent.filter((one) => one.message.customType === WORKER_REFUSED),
-				"the refusal shown once, not at each offer",
-			).toHaveLength(1);
+				sent
+					.filter((one) => one.message.customType === WORKER_REFUSED)
+					.map((one) => one.message.content),
+				"the give-up shown once, not at each offer",
+			).toEqual([
+				"7M6JKG is another session's, here or elsewhere, so this session no longer answers to it; it is found by its other addresses and offers 7M6JKG again in a minute.",
+			]);
 		} finally {
 			vi.useRealTimers();
 		}

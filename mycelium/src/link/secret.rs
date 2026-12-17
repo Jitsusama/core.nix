@@ -85,8 +85,11 @@ impl<S: Store> End<S> {
     ///
     /// It is handed on only from an end that is no worker, since a
     /// value comes from where the person sits; only where something
-    /// proved which machine the other end is ([`Self::proved`]); and
-    /// only where what it names is within its bounds
+    /// proved which machine the other end is ([`Self::proved`]), and
+    /// more than the name this node dialled did
+    /// ([`Self::by_the_word_alone`]): the value runs the one command
+    /// the person approved, which is more than a fenced agent's run;
+    /// and only where what it names is within its bounds
     /// ([`Secret::amiss`]). The node judges again who hands it the
     /// value and whether that machine made this one. What it gives:
     /// no end that only says a name has this machine run a command,
@@ -111,6 +114,15 @@ impl<S: Store> End<S> {
                     "{here} takes a secret's value only over a link something proved the \
                      other end of, which this one isn't"
                 )),
+            ))
+        } else if self.by_the_word_alone() {
+            Err((
+                UNPROVED,
+                format!(
+                    "{here} takes a secret's value only over a link a key or a line of its \
+                     SSH file proved the other end of, and the name it dialled is all that \
+                     proved this one"
+                ),
             ))
         } else if let Some(amiss) = secret.amiss() {
             Err((

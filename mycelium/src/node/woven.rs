@@ -300,9 +300,9 @@ pub fn records(
 /// is the cell; a cell no session here stands as says none. Only the
 /// networks' first cells are looked for, so this reads a record a
 /// network, not a session.
-pub fn titles(
+pub fn titles<'a>(
     weave: &Weave,
-    sessions: &[Session],
+    sessions: impl IntoIterator<Item = &'a Session>,
     read: impl Fn(&Session) -> Value,
 ) -> HashMap<String, String> {
     let heads: std::collections::HashSet<String> = weave

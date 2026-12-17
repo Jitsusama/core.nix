@@ -33,6 +33,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 
+mod claims;
+
+pub use claims::Claims;
+
 /// The kind of a forage's records in the daemon interface.
 pub const KIND: &str = "forage";
 
@@ -97,112 +101,6 @@ pub struct Quest {
     /// no forage serves.
     #[serde(skip)]
     pub claims: Claims,
-}
-
-/// What a quest's README says of the outside changes that are its own:
-/// the changes and calendar events it claims, the sessions that are its,
-/// and its realm. Only the node's feeding reads it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Claims {
-    /// The changes its `github-pr` aliases name, as `owner/name#N`.
-    pub changes: Vec<String>,
-    /// The calendar events its `calendar-event` aliases name, by id.
-    pub events: Vec<String>,
-    /// The sessions it lists as active, by id.
-    pub sessions: Vec<String>,
-    /// Its realm.
-    pub realm: Option<String>,
-}
-
-/// The most entries of a README's list read, a guard against a file
-/// written wrong.
-const MOST_LISTED: usize = 500;
-
-/// The entries of the list under the key `key` in front matter `lines`,
-/// each as its own keys and values, and a value unquoted as front
-/// matter's are. The list's first `- ` sets where its entries start: an
-/// entry is a `- ` there, its keys are the lines two further in, as YAML
-/// lays a block list's entry, and anything deeper, a session's process
-/// or a list of its own, belongs to none of them.
-fn listed(lines: &[String], key: &str) -> Vec<HashMap<String, String>> {
-    let mut entries: Vec<HashMap<String, String>> = Vec::new();
-    let mut within = false;
-    let mut dash: Option<usize> = None;
-    for line in lines {
-        if !line.starts_with([' ', '\t', '-']) {
-            within = line
-                .split_once(':')
-                .is_some_and(|(said, _)| said.trim() == key);
-            dash = None;
-            continue;
-        }
-        if !within {
-            continue;
-        }
-        let trimmed = line.trim_start();
-        let indent = line.len() - trimmed.len();
-        let field = if let Some(field) = trimmed.strip_prefix("- ") {
-            if indent != *dash.get_or_insert(indent) {
-                continue;
-            }
-            if entries.len() == MOST_LISTED {
-                break;
-            }
-            entries.push(HashMap::new());
-            field
-        } else if dash.is_some_and(|dash| indent == dash + 2) {
-            trimmed
-        } else {
-            continue;
-        };
-        let (Some(entry), Some((name, value))) = (entries.last_mut(), field.split_once(':')) else {
-            continue;
-        };
-        let value = value.trim().trim_matches(['"', '\'']);
-        if !value.is_empty() {
-            entry.insert(name.trim().to_owned(), value.to_owned());
-        }
-    }
-    entries
-}
-
-/// What the README at `path` says decides which outside changes feed
-/// its quest.
-fn read_claims(path: &Path) -> Claims {
-    let Some(mut lines) = lines_of(path) else {
-        return Claims::default();
-    };
-    if lines.next().as_deref().map(str::trim_end) != Some("---") {
-        return Claims::default();
-    }
-    let front: Vec<String> = lines.take_while(|line| line.trim_end() != "---").collect();
-    let aliases = listed(&front, "aliases");
-    let of = |kind: &str| -> Vec<String> {
-        aliases
-            .iter()
-            .filter(|alias| alias.get("type").map(String::as_str) == Some(kind))
-            .filter_map(|alias| alias.get("value").cloned())
-            .collect()
-    };
-    let changes = of("github-pr");
-    let events = of("calendar-event");
-    let sessions = listed(&front, "sessions")
-        .into_iter()
-        .filter(|session| session.get("status").map(String::as_str) == Some("active"))
-        .filter_map(|mut session| session.remove("id"))
-        .collect();
-    let realm = front_matter(
-        &mut std::iter::once("---".to_owned())
-            .chain(front.iter().cloned())
-            .chain(std::iter::once("---".to_owned())),
-    )
-    .remove("realm");
-    Claims {
-        changes,
-        events,
-        sessions,
-        realm,
-    }
 }
 
 /// One thing a quest waits on its person for, as the launcher keeps it in
@@ -971,7 +869,7 @@ fn read_quest(
     }
     let folder = store.join(id);
     let (parent, status, purpose) = read_readme(&folder.join("README.md"));
-    let claims = read_claims(&folder.join("README.md"));
+    let claims = claims::read(&folder);
     let mut documents = Vec::new();
     for kind in DOCUMENTS {
         let Ok(entries) = fs::read_dir(folder.join(kind)) else {
@@ -1978,6 +1876,7 @@ mod tests {
                 events: vec!["abcde_20261118T150000Z".to_owned()],
                 sessions: vec!["s-live".to_owned()],
                 realm: Some("work".to_owned()),
+                ..Claims::default()
             }
         );
         let served = serde_json::to_string(quest).expect("json");

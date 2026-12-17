@@ -1,0 +1,7 @@
+{
+	"name": "SESSIONLESS_HYPHA_MS",
+	"where": "lib/core/work/sweep-numbers.ts",
+	"number": 7,
+	"unit": "d",
+	"why": "How long a hypha goes with no living session before its claim keeps no clean snapshot from the work sweep's idle rules: a week, as a parked session's folder keeps its tree, so work picked up after a weekend finds every snapshot it left and a hypha benched a month keeps none it can cut again by asking."
+}

@@ -8,7 +8,15 @@
 //! cell says of itself, and is said with when it was read. One the node
 //! holds no record for is null with why, never zero, so a reader can't
 //! take «not read» for «none». The swarm is well only where nothing that
-//! can be wrong is and all of that was read.
+//! can be wrong is and all of that was read. A cell that went out of
+//! reach in the last three minutes is counted so and isn't wrong yet: a
+//! node that begins again holds every far cell so until its links stand.
+//!
+//! One group is read from no node: how the realm's sessions ended in
+//! the last day in the mycelium's own words, from the lines each
+//! machine's necromass leaves in the humus ([`humus`]), since a node's
+//! record of an end is its own machine's and says only what became of
+//! a process.
 //!
 //! The node is asked once: every kind on one connection, each narrowed
 //! to the fields the count reads, so a realm of thousands of cells
@@ -26,10 +34,11 @@ use serde_json::{Map, Value, json};
 mod day;
 mod drawn;
 mod followed;
+mod humus;
 
 pub use day::{BOUND_MS, DAY_SCHEMA, day, drawn_day};
 pub use drawn::drawn;
-pub use followed::{KIND, NOW_FILE, follow, served, unanswered};
+pub use followed::{DAYS_KEPT, KIND, NOW_FILE, follow, forget, served, unanswered};
 
 /// The count's shape, as its `schema` says it.
 pub const SCHEMA: &str = "mycelium.vita/1";
@@ -38,7 +47,15 @@ pub const SCHEMA: &str = "mycelium.vita/1";
 const READ: [(&str, &[&str]); 10] = [
     (
         "cell",
-        &["type", "name", "id", "standing", "machine", "woven"],
+        &[
+            "type",
+            "name",
+            "id",
+            "standing",
+            "unreachable_since",
+            "machine",
+            "woven",
+        ],
     ),
     ("session", &["stuck"]),
     ("machine", &["name", "here"]),
@@ -61,6 +78,26 @@ const OVERLOADED_UNREAD: &str = "no record says what a cell heard";
 
 /// How far back an end or a landing is counted.
 const DAY: i64 = 24;
+
+/// How long a cell out of reach is only lately so, and nothing wrong
+/// yet: a node that begins again holds every other machine's cells out
+/// of reach until its links stand, and a link that drops is as a rule
+/// back within the minute. Three minutes: the one a mark may be dated
+/// before its drop, since a link says once a minute that its sessions
+/// stand, and the two a link and then a session's presence are given to
+/// come back before the session is told as gone.
+const LATELY: SignedDuration = SignedDuration::from_mins(3);
+
+/// Whether `cell`, which stands out of reach, went so less than
+/// [`LATELY`] before `now`, by the time its record says it went. One
+/// that says no time is taken as long gone: knowing less never reads
+/// better.
+fn lately_gone(cell: &Value, now: Timestamp) -> bool {
+    let since = cell["unreachable_since"].as_str();
+    since
+        .and_then(|since| since.parse::<Timestamp>().ok())
+        .is_some_and(|since| now.duration_since(since) < LATELY)
+}
 
 /// What a node gave of each kind: its records, or why it gave none.
 pub struct Read(BTreeMap<&'static str, Result<Vec<Value>, String>>);
@@ -107,6 +144,19 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Value> {
     Ok(count(realm, Timestamp::now(), &Read(read)))
 }
 
+/// Writes into `count` how the realm's sessions ended in the day before
+/// it was read, as the humus at `humus` says (`necromass`): asked after
+/// the node is, and apart, so what a count took of the node is timed
+/// without it. A count that says no time it was read is left as it is.
+pub fn ends_said(count: &mut Value, humus: &Path) {
+    let Some(at) = count["at"].as_str().map(str::to_owned) else {
+        return;
+    };
+    if let Ok(now) = at.parse() {
+        count["necromass"] = humus::ended(humus, now, &at);
+    }
+}
+
 /// The records `answer` lists, or the node's words for why it lists none.
 fn given(mut answer: Value) -> Result<Vec<Value>, String> {
     if let Some(error) = answer.get("error") {
@@ -123,7 +173,7 @@ fn given(mut answer: Value) -> Result<Vec<Value>, String> {
 #[must_use]
 pub fn count(realm: &str, now: Timestamp, read: &Read) -> Value {
     let at = now.strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
-    let cells = Cells::of(read);
+    let cells = Cells::of(read, now);
     let receptors = Receptors::of(read);
     let ills = [
         ("stuck", cells.stuck()),
@@ -189,7 +239,10 @@ struct Stood {
     dormant: u64,
     paused: u64,
     needs_you: u64,
+    /// Those out of reach for [`LATELY`] or longer, which is wrong.
     out_of_reach: u64,
+    /// Those out of reach for less, which isn't yet.
+    lately_out_of_reach: u64,
     stuck: u64,
     /// Those standing in a way this count has no row for.
     unknown: u64,
@@ -198,8 +251,9 @@ struct Stood {
 impl Stood {
     /// Counts a cell standing as `standing`, `stuck` where the node says
     /// it is: a stuck cell is counted stuck and not as it stood, so the
-    /// rows sum to the cells alive.
-    fn add(&mut self, standing: &str, stuck: bool) {
+    /// rows sum to the cells alive. One out of reach is counted as
+    /// `lately` so where it is.
+    fn add(&mut self, standing: &str, stuck: bool, lately: bool) {
         self.alive += 1;
         let row = match (stuck, standing) {
             (true, _) | (_, "stuck") => &mut self.stuck,
@@ -208,6 +262,7 @@ impl Stood {
             (_, "dormant") => &mut self.dormant,
             (_, "paused") => &mut self.paused,
             (_, "needs-you") => &mut self.needs_you,
+            (_, "unreachable") if lately => &mut self.lately_out_of_reach,
             (_, "unreachable") => &mut self.out_of_reach,
             _ => &mut self.unknown,
         };
@@ -219,7 +274,9 @@ impl Stood {
         json!({
             "alive": self.alive, "moving": self.moving, "quiet": self.quiet,
             "dormant": self.dormant, "paused": self.paused, "needs_you": self.needs_you,
-            "out_of_reach": self.out_of_reach, "stuck": stuck_read.then_some(self.stuck),
+            "out_of_reach": self.out_of_reach,
+            "lately_out_of_reach": self.lately_out_of_reach,
+            "stuck": stuck_read.then_some(self.stuck),
         })
     }
 
@@ -250,8 +307,9 @@ struct Cells {
 
 impl Cells {
     /// The session cells `read` holds, each stuck where its session's
-    /// record says the node judged it so.
-    fn of(read: &Read) -> Self {
+    /// record says the node judged it so, and each out of reach lately
+    /// so where it went less than [`LATELY`] before `now`.
+    fn of(read: &Read, now: Timestamp) -> Self {
         let (stuck, stuck_unread) = match read.of("session") {
             Ok(sessions) => (stuck_sessions(sessions), None),
             Err(why) => (BTreeSet::new(), Some(why)),
@@ -275,9 +333,11 @@ impl Cells {
         for cell in records.iter().filter(|cell| cell["type"] == "session") {
             let standing = cell["standing"].as_str().unwrap_or_default();
             let is_stuck = cell["id"].as_str().is_some_and(|id| stuck.contains(id));
-            whole.add(standing, is_stuck);
+            let lately = standing == "unreachable" && lately_gone(cell, now);
+            whole.add(standing, is_stuck, lately);
             let web = cell["woven"].as_str().map(str::to_owned);
-            cells.webs.entry(web).or_default().add(standing, is_stuck);
+            let woven = cells.webs.entry(web).or_default();
+            woven.add(standing, is_stuck, lately);
             cells.need_you += u64::from(standing == "needs-you");
             if let Some(name) = cell["name"].as_str() {
                 cells.names.insert(name.to_owned());
@@ -316,7 +376,8 @@ impl Cells {
             |_| {
                 json!({
                     "alive": null, "moving": null, "quiet": null, "dormant": null,
-                    "paused": null, "needs_you": null, "out_of_reach": null, "stuck": null,
+                    "paused": null, "needs_you": null, "out_of_reach": null,
+                    "lately_out_of_reach": null, "stuck": null,
                 })
             },
             |whole| whole.numbers(self.stuck_unread.is_none()),

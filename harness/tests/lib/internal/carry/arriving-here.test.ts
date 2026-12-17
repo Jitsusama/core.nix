@@ -3,21 +3,30 @@
  * exercises, driven through a room made here and real git: whether a
  * pi runs the arriving session is read from its record with an
  * unknown counted as running, a folder moved is told of before its
- * tree's line is said, and every line is kept for the end.
+ * tree's line is said, every line is kept for the end, and a tree
+ * that came is listed in its quest's record for this machine.
  */
 
-import { existsSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from "node:fs";
 import { hostname } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	type ArrivalLine,
 	arrive,
 } from "../../../../lib/internal/carry/arrive.ts";
 import { arrivingHere } from "../../../../lib/internal/carry/arriving-here.ts";
+import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { sessionAddress } from "../../../../lib/mesh/address.ts";
 import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
-import { fakeClock, SESSION, scratchOf } from "./support/arriving.ts";
+import { listsAs } from "./support/along.ts";
+import { fakeClock, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { exec, folder, removeAll } from "./support/machines.ts";
 import { printOf, returningTo, TREES } from "./support/room.ts";
 
@@ -46,12 +55,19 @@ function steersOf(root: string): readonly string[] {
 	);
 }
 
+/** The trees the carried quest's README among `quests` lists. */
+function listedIn(quests: string) {
+	const readme = readFileSync(join(quests, QUEST, "README.md"), "utf8");
+	return parseQuestFrontMatter(readme)?.frontMatter.trees ?? [];
+}
+
 /**
  * A session carried back to a room where the tree it left stands, and
  * what the machine hands its arrival, made from folders of this test:
- * a registry holding `record` as the session's, where it is given.
+ * a registry holding `record` as the session's, where it is given,
+ * and `quests` as the machine's quests.
  */
-async function returning(record?: string) {
+async function returning(record?: string, quests = folder(made, "quests")) {
 	const back = await returningTo(made);
 	const registry = folder(made, "registry");
 	if (record !== undefined) {
@@ -65,6 +81,7 @@ async function returning(record?: string) {
 	const { trees, store, making, aside } = back.room;
 	const here = arrivingHere({
 		session: SESSION,
+		quest: join(quests, QUEST),
 		registry,
 		steers,
 		records: back.records,
@@ -173,10 +190,110 @@ describe("what the machine hands an arrival on a room", () => {
 		},
 	);
 
+	it("lists the tree that came in its quest's record for this machine, where the quest lists it on the machine it left", async () => {
+		const quests = folder(made, "quests");
+		const { tree, arrives, warned, here } = await returning(undefined, quests);
+		// World names the folder its checkout's `src` stands in.
+		const named = dirname(tree);
+		listsAs({ quests }, QUEST, [
+			{ path: named, providerId: "room-tree", host: "kestrel" },
+		]);
+
+		const whole = await arrives();
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(listedIn(quests).at(-1)).toEqual({
+			path: named,
+			providerId: "room-tree",
+			branch: "topic",
+			origin: "adopted",
+			host: hostname(),
+		});
+		expect(here.laid(), "what its record keeps").toEqual({ listed: [named] });
+		expect(warned).toEqual([]);
+	});
+
+	it("lists once, as it first says which sessions stand here, the trees that came and the records name the session on", () => {
+		const quests = folder(made, "quests");
+		const [came, refused, unheld, late] = ["a", "b", "c", "d"].map((name) =>
+			folder(made, name),
+		);
+		listsAs(
+			{ quests },
+			QUEST,
+			[came, refused, unheld, late].map((path) => ({
+				path: path ?? "",
+				providerId: "p",
+				host: "kestrel",
+			})),
+		);
+		const here = arrivingHere({
+			session: SESSION,
+			quest: join(quests, QUEST),
+			registry: folder(made, "registry"),
+			steers: folder(made, "steer"),
+			records: join(folder(made, "records"), "cut"),
+			room: undefined,
+			say: () => {},
+			warn: () => {},
+		});
+		const line = (path: string | undefined) =>
+			({ kind: "tree", path: path ?? "", branch: "topic" }) as const;
+		const listedHere = () =>
+			listedIn(quests)
+				.filter(({ host }) => host === hostname())
+				.map(({ path }) => path);
+
+		here.arriving.say({ ...line(came), did: "cloned" });
+		here.arriving.say({ ...line(refused), did: "refused", why: "In the way." });
+		here.arriving.say({
+			...line(unheld),
+			did: "fetched",
+			unheld: "Stood here.",
+		});
+		expect(listedHere(), "before the sessions are said").toEqual([]);
+
+		here.arriving.say({ kind: "sessions", sessions: [] });
+		expect(listedHere(), "as the sessions are said").toEqual([came]);
+		expect(here.laid()).toEqual({ listed: [came] });
+
+		here.arriving.say({ ...line(late), did: "cloned" });
+		here.arriving.say({ kind: "sessions", sessions: [] });
+		expect(listedHere(), "as they are said again").toEqual([came]);
+	});
+
+	it("warns of the trees whose quest's record it couldn't read, and keeps them for its record", () => {
+		const quests = folder(made, "quests");
+		const path = folder(made, "tree");
+		listsAs({ quests }, QUEST, [{ path, providerId: "p", host: "kestrel" }]);
+		// A README that reads as no quest's says nothing of its trees.
+		writeFileSync(join(quests, QUEST, "README.md"), "# No front matter\n");
+		const warned: string[] = [];
+		const here = arrivingHere({
+			session: SESSION,
+			quest: join(quests, QUEST),
+			registry: folder(made, "registry"),
+			steers: folder(made, "steer"),
+			records: join(folder(made, "records"), "cut"),
+			room: undefined,
+			say: () => {},
+			warn: (line) => warned.push(line),
+		});
+
+		here.arriving.say({ kind: "tree", path, branch: "topic", did: "cloned" });
+		here.arriving.say({ kind: "sessions", sessions: [] });
+
+		expect(warned).toEqual([expect.stringContaining(`"${path}"`)]);
+		expect(here.laid()).toEqual({
+			unlisted: { why: expect.any(String), of: [path] },
+		});
+	});
+
 	it("hands on the room it is given, and none on a machine that is no room", () => {
 		const room = { trees: "/t", store: "/s", making: "/m", aside: "/a" };
 		const given = {
 			session: SESSION,
+			quest: folder(made, "quest"),
 			registry: folder(made, "registry"),
 			steers: folder(made, "steer"),
 			records: join(folder(made, "records"), "cut"),
@@ -194,6 +311,7 @@ describe("what the machine hands an arrival on a room", () => {
 		const warned: string[] = [];
 		const here = arrivingHere({
 			session: SESSION,
+			quest: folder(made, "quest"),
 			registry: folder(made, "registry"),
 			steers: folder(made, "steer"),
 			records: join(folder(made, "records"), "cut"),
@@ -214,7 +332,7 @@ describe("what the machine hands an arrival on a room", () => {
 
 		expect(here.laid()).toEqual({ scratch: laid });
 		expect(warned).toEqual([
-			"its quest's scratch was laid but for these, which stay as they stand here: notes.md (newer here)",
+			"its hypha's scratch was laid but for these, which stay as they stand here: notes.md (newer here)",
 		]);
 	});
 
@@ -223,6 +341,7 @@ describe("what the machine hands an arrival on a room", () => {
 		const heard: ArrivalLine[] = [];
 		const here = arrivingHere({
 			session: SESSION,
+			quest: folder(made, "quest"),
 			registry: folder(made, "registry"),
 			steers,
 			records: join(folder(made, "records"), "cut"),

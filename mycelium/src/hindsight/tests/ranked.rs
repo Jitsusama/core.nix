@@ -121,8 +121,8 @@ fn a_machine_meeting_two_later_preferences_regrets_against_one_meeting_the_first
 // never read as these.
 #[test]
 fn the_measures_are_named_anew_since_a_preference_is_judged_by_which_were_met() {
-    assert_ne!(
-        MEASURES, "hindsight/2",
-        "what is counted changed, so the measures changed their name"
+    assert_eq!(
+        MEASURES, "hindsight/3",
+        "what is counted changed, so the measures are named anew, hindsight/3"
     );
 }

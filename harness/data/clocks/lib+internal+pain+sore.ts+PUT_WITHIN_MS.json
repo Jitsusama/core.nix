@@ -1,0 +1,7 @@
+{
+	"name": "PUT_WITHIN_MS",
+	"where": "lib/internal/pain/sore.ts",
+	"number": 30,
+	"unit": "min",
+	"why": "How long a told session has to put the pain before its telling is read as run out and the next session that meets the pain is told: longer than a long call or a turn takes, shorter than a pain should wait on a session that ended unheard."
+}

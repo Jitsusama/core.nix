@@ -1,9 +1,12 @@
 import {
+	chmodSync,
 	existsSync,
+	linkSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,13 +80,41 @@ describe("RecordWatch.after", () => {
 		watch.before("call-1", [QUEST]);
 		put(QUEST, "lab/results.csv");
 		const report = watch.after("call-1") ?? "";
-		expect(report).toMatch(/^Quest workflow: /);
+		expect(report).toMatch(/^Hypha workflow: /);
 		expect(report).toContain(`${QUEST}`);
 		expect(report).toContain("lab");
 		expect(report).toContain(join(workspaceRoot, QUEST, "lab"));
 
 		watch.before("call-2", [QUEST]);
 		expect(watch.after("call-2")).toBeUndefined();
+	});
+
+	it("gives the group its read of a file a call laid owner-only in shared attachments, and says nothing of it", () => {
+		const attachments = join(questsRoot, QUEST, "attachments");
+		mkdirSync(attachments);
+		chmodSync(attachments, 0o2770);
+		watch.before("call-1", [QUEST]);
+		put(QUEST, "attachments/shot.png");
+		chmodSync(join(attachments, "shot.png"), 0o600);
+		expect(watch.after("call-1")).toBeUndefined();
+		expect(statSync(join(attachments, "shot.png")).mode & 0o777).toBe(0o640);
+	});
+
+	it("says once in the quest's harness log a file it left unread by the group", () => {
+		const attachments = join(questsRoot, QUEST, "attachments");
+		mkdirSync(attachments);
+		chmodSync(attachments, 0o2770);
+		put(OTHER, "key");
+		chmodSync(join(questsRoot, OTHER, "key"), 0o600);
+		linkSync(join(questsRoot, OTHER, "key"), join(attachments, "key"));
+		for (const call of ["call-1", "call-2"]) {
+			watch.before(call, [QUEST]);
+			watch.after(call);
+		}
+		const log = readFileSync(join(questsRoot, QUEST, "harness.log"), "utf8");
+		expect(log.match(/attachments\/key/g)).toHaveLength(1);
+		expect(log).toContain("it has another name");
+		expect(statSync(join(attachments, "key")).mode & 0o777).toBe(0o600);
 	});
 
 	it("reports breakage again once it was put right and then came back", () => {
@@ -249,7 +280,7 @@ describe("noteToolWrites", () => {
 			join(questsRoot, QUEST),
 		]);
 		expect([...(questsWrittenSince(since) ?? [])].sort()).toEqual(
-			[OTHER, QUEST].sort(),
+			[join(questsRoot, OTHER), join(questsRoot, QUEST)].sort(),
 		);
 	});
 

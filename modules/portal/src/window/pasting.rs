@@ -15,8 +15,17 @@
 //! as pi's own paste types one. Whatever it can't hand over is said
 //! on the row under the bar, so the key never does nothing unsaid.
 //!
-//! Over a cell on this machine, or in a portal that can read no
-//! clipboard, the key stays the cell's, as every other key is.
+//! Over a cell on this machine the key stays the cell's, as every
+//! other key is: its own paste reads the clipboard he copied to.
+//!
+//! A portal that can read no clipboard still takes the key where
+//! the cell's own paste would read a machine he isn't at, and says
+//! on the row under the bar that nothing was pasted and why: over
+//! a cell on another machine, and through ssh over any cell, the
+//! cell beside it then running on a machine he isn't at too. Left
+//! the cell's there, the key did nothing unsaid. Through ssh the
+//! row says what puts words in all the same: his terminal's own
+//! paste, which comes as words on the terminal's wire.
 //!
 //! A cell is on another machine where its own record, as the
 //! node's watch of its cells says it, names a machine that isn't
@@ -44,7 +53,7 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use terminal_kit::layout::one_line;
 
 use super::{Told, Window};
-use crate::clipboard::{self, Held, Read};
+use crate::clipboard::{self, Held, Read, Unread};
 use crate::crossing;
 use crate::crossing::here::Known;
 use crate::keys;
@@ -60,9 +69,17 @@ const NOTHING: &str = "nothing pasted";
 /// editor names the clipboard by.
 const EMPTY: &str = "E353: Nothing in register +";
 
-/// Why a put puts nothing in a portal that can read no clipboard:
-/// one through ssh, or on no Wayland desktop (clipboard.rs).
+/// Why a put puts nothing in a portal on no Wayland desktop, which
+/// has no program to read a clipboard by (clipboard.rs).
 const UNREAD: &str = "the ostiole reads no clipboard where it runs";
+
+/// Why one puts nothing in a portal run through ssh, where the
+/// clipboard it could read is a machine's he isn't at, and what
+/// puts words in all the same.
+const OVER_SSH: [&str; 2] = [
+    "over ssh the ostiole can't read the clipboard you copied to",
+    "your terminal's own paste puts words in while the cell has the keys",
+];
 
 /// What it says while a picture is on its way to a cell's machine,
 /// before that machine's name: which one takes a picture of his is
@@ -98,9 +115,9 @@ enum Runs {
 
 /// How a window reads the clipboard of the desktop it runs on.
 pub(super) struct Clipboard {
-    /// The program that reads it, or none where this portal runs
-    /// on no desktop whose clipboard it can read (clipboard.rs).
-    pub(super) with: Option<&'static str>,
+    /// The program that reads it, or why this portal reads none
+    /// where it runs (clipboard.rs).
+    pub(super) with: Result<&'static str, Unread>,
     /// Where a read of it is asked, on a thread that waits on the
     /// program in the window's place.
     pub(super) asks: Sender<clipboard::Ask>,
@@ -134,6 +151,17 @@ impl Clipboard {
     }
 }
 
+/// What the row under the bar says of a paste in a portal that
+/// reads no clipboard, by why it reads none.
+fn unread(why: Unread) -> Vec<String> {
+    let why: &[&str] = match why {
+        Unread::Ssh => &OVER_SSH,
+        Unread::Desk => &[UNREAD],
+    };
+    let said = [NOTHING].iter().chain(why);
+    said.map(|part| (*part).to_owned()).collect()
+}
+
 impl<Out: Write> Window<Out> {
     /// Where the session of the cell shown runs: the machine its
     /// cell's record names, held against the node's own. The cell
@@ -155,22 +183,30 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Takes Ctrl+V from a cell on another machine, where this
-    /// portal can read a clipboard: pressed, it asks what the
-    /// clipboard here holds, and held on or let go it does nothing
-    /// more, since the cell never heard it pressed. Anywhere else
-    /// the key is the cell's and is sent on, as is anything `does`
-    /// that is no such key.
+    /// Takes Ctrl+V from a cell on another machine: pressed, it
+    /// asks what the clipboard here holds, or says why this portal
+    /// reads none, and held on or let go it does nothing more,
+    /// since the cell never heard it pressed. A portal run through
+    /// ssh takes it from any cell and says why. Anywhere else the
+    /// key is the cell's and is sent on, as is anything `does` that
+    /// is no such key.
     pub(super) fn pasting(&mut self, does: Does) -> Option<Does> {
         let Does::Pastes { sent, pressed } = does else {
             return Some(does);
         };
-        let reads = self.clipboard.with;
-        let Some(with) = reads.filter(|_| matches!(self.runs(), Runs::Afar(_))) else {
-            return Some(Does::Send(sent));
-        };
-        if pressed {
-            self.asks(with, 1);
+        let afar = matches!(self.runs(), Runs::Afar(_));
+        match self.clipboard.with {
+            Ok(with) if afar => {
+                if pressed {
+                    self.asks(with, 1);
+                }
+            }
+            Err(why) if afar || why == Unread::Ssh => {
+                if pressed {
+                    self.modes.note = Some(unread(why));
+                }
+            }
+            _ => return Some(Does::Send(sent)),
         }
         None
     }
@@ -212,8 +248,8 @@ impl<Out: Write> Window<Out> {
             return;
         }
         match self.clipboard.with {
-            Some(with) => self.asks(with, times),
-            None => self.modes.note = Some(vec![NOTHING.to_owned(), UNREAD.to_owned()]),
+            Ok(with) => self.asks(with, times),
+            Err(why) => self.modes.note = Some(unread(why)),
         }
     }
 

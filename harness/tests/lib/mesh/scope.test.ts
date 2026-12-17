@@ -24,6 +24,7 @@ import {
 	repositoryKey,
 	repositoryName,
 	scopesOf,
+	sharedRepositories,
 } from "../../../lib/mesh/scope.ts";
 
 describe("a peer's scopes", () => {
@@ -51,6 +52,22 @@ describe("a peer's scopes", () => {
 				repositories: ["agentic-harness.pi", "core.nix", "agentic-harness.pi"],
 			}),
 		).toEqual(["#repo/agentic-harness-pi", "#repo/core-nix"]);
+	});
+
+	it("say which names a peer owns are repositories every peer working there owns alike", () => {
+		const scopes = scopesOf({
+			questChain: ["QEST-20261021-5GV2AH"],
+			repositories: ["agentic-harness.pi", "core.nix"],
+		});
+
+		expect(
+			sharedRepositories(
+				["QEST-20261021-5GV2AH", "core.nix", "agentic-harness.pi", "harness"],
+				scopes,
+			),
+		).toEqual(["core.nix", "agentic-harness.pi"]);
+		// A name is a repository only while the work is in it.
+		expect(sharedRepositories(["core.nix"], ["#quest/5gv2ah"])).toEqual([]);
 	});
 
 	it("are only ever groups the mesh can read", () => {
@@ -95,25 +112,16 @@ describe("a peer's scopes", () => {
 		);
 	});
 
-	it("give each orchestration it is in its group, named by the orchestrator's address", () => {
+	// Work is a quest's chain and its repositories. A mark on a quest
+	// above is no part of it, so it names no group of its own.
+	it("are the quest's own down its chain, whatever quest above it is marked", () => {
 		const scopes = scopesOf({
 			questChain: ["QEST-20261025-QCXZEB", "QEST-20261007-WCJQSG"],
 			repositories: [],
-			orchestrations: ["QEST-20261007-WCJQSG"],
 		});
 
-		expect(scopes).toEqual(["#orchestration/wcjqsg", "#quest/wcjqsg/qcxzeb"]);
+		expect(scopes).toEqual(["#quest/wcjqsg/qcxzeb"]);
 		for (const scope of scopes) expect(groupNamed(scope)).toBe(scope);
-	});
-
-	it("put a nested orchestrator in its own orchestration and the one above", () => {
-		expect(
-			scopesOf({
-				questChain: [],
-				repositories: [],
-				orchestrations: ["QEST-20261007-WCJQSG", "QEST-20261026-SWARM1"],
-			}),
-		).toEqual(["#orchestration/swarm1", "#orchestration/wcjqsg"]);
 	});
 
 	it("are none for a peer on no quest outside any repository", () => {

@@ -11,7 +11,7 @@ reader finds the file before reading any.
 - `node/`: the node, one per machine and realm, and all it serves.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
-- `state.rs`: what a node holds in memory for its clients.
+- `state.rs`, `state/`: what a node holds in memory for its clients.
 - `idle_bounds.rs`: seven numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
@@ -53,13 +53,19 @@ reader finds the file before reading any.
   of placements, and how well they chose.
 - `balance/`: how evenly the machines carry the work.
 - `kept.rs`: what a follower keeps of each reading, a line of its
-  day and the latest whole, as `balance` and `vita` both do.
+  day and the latest whole, as `balance` and `vita` both do, and the
+  days' files past a count of days taken away, as `vita` asks.
+- `unlisted.rs`, `unlisted/`: what a provider rents against what the
+  node's book names, read once an hour: the machines that run on no
+  list, and those held as running that don't.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
   on it.
 - `acts.rs`, `acts/`: the commands a machine declares by name, run by
   that name, and how far apart the runs of one are held.
+- `repositories.rs`: the repositories a machine declares by name,
+  each with the words that lay one of its commits in a folder.
 - `timings.rs`: how long each act on a session took.
 
 ## Sessions
@@ -80,6 +86,8 @@ reader finds the file before reading any.
 
 - `link/`: two machines' stores kept as one, over any byte stream.
 - `ssh.rs`, `ssh/`: what another machine's link key may run here.
+- `bulk/`: a byte stream of its own between two machines, by which
+  the parts of a carried session's scratch cross at any size.
 - `gate/`: the one program a worker may have this machine run.
 - `lend/`: a model call one machine lends another.
 - `hidden.rs`: a secret handed on and never said.
@@ -132,8 +140,9 @@ reader finds the file before reading any.
 ## For Tests Alone
 
 - `stand_in.rs`: programs the tests stand in for, put in place whole,
-  a folder short enough for the sockets a test binds beneath it, and
-  a shared quest's ledger as another process finds and keeps it.
+  a folder short enough for the sockets a test binds beneath it, a
+  shared quest's ledger as another process finds and keeps it, and a
+  folder that says nothing in it was written for an hour.
 
 ## Where a New File Goes
 

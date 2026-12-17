@@ -32,6 +32,7 @@ mod held;
 mod hops;
 mod house;
 mod icmp;
+mod kernel;
 mod lanes;
 mod links;
 mod live;
@@ -272,11 +273,12 @@ fn sh(words: &[String]) -> Result<String, String> {
     }
 }
 
-/// A device's queues, as `tc -j qdisc show` gives them, or nothing when
+/// A device's queues, as `tc -j qdisc show` gives them, read from the
+/// kernel (src/kernel/), or nothing when
 /// the read says nothing of them, which is said, since a read failing
 /// every time would otherwise leave a queue unrepaired without a word.
 fn queues_of(device: &str) -> Option<String> {
-    let read = sh(&words(&format!("tc -j qdisc show dev {device}")));
+    let read = kernel::qdiscs(device);
     let seen = seen_queues(read.clone());
     if let (None, Err(e)) = (&seen, &read) {
         eprintln!("{e}: {device}'s queues are left as they are");
@@ -441,11 +443,7 @@ impl Shaped {
     /// puts the split on the link's classes when one moved. Answers the
     /// VPN's class's rate, in kbit/s.
     fn share_lanes(&mut self, inside: (f64, lanes::Agents), relay: (f64, f64), t: f64) -> f64 {
-        let json = sh(&words(&format!(
-            "tc -s -j qdisc show dev {}",
-            self.uplink.name
-        )))
-        .unwrap_or_default();
+        let json = kernel::qdiscs(&self.uplink.name).unwrap_or_default();
         let tins = qdisc::tins(&json);
         self.straight_tins
             .take(tins.iter().map(|tin| tin.bytes).collect(), t);
@@ -522,7 +520,7 @@ impl Shaped {
     /// dropped. It is read five times a second, so a moment's burst through
     /// it isn't taken for a queue.
     fn read_upload(&mut self) {
-        let read = |dev: &str| sh(&words(&format!("tc -s -j qdisc show dev {dev}"))).ok();
+        let read = |dev: &str| kernel::qdiscs(dev).ok();
         let up = read(&self.uplink.name);
         if let Some(now) = up.as_deref().and_then(held::holding) {
             let read = (now, Instant::now());
@@ -1101,15 +1099,17 @@ impl Pinner {
         while let Ok((end, read)) = self.read.try_recv() {
             let timeout = fs::read_to_string("/proc/sys/net/netfilter/nf_conntrack_udp_timeout");
             let from = now + pin::settle(&timeout.unwrap_or_default());
+            let let_go = self.pinning.found(end, &read, from);
+            let again = self.pinning.again_in(now);
             if read.len() < pin::HEARD {
-                eprintln!(
-                    "a round toward the VPN's server heard {} of {} ports, too few to choose a pair",
-                    read.len(),
-                    pin::PORTS
-                );
+                eprintln!("{}", pin::too_few(read.len(), again));
             }
-            if let Some(first) = self.pinning.found(end, &read, from) {
+            if let Some(first) = let_go {
                 eprintln!("{}", pin::let_go(first, pin::UNJUDGED));
+            }
+            let unchosen = pin::unchosen(&read, again);
+            if let Some(line) = unchosen.filter(|_| self.pinning.pinned.is_none()) {
+                eprintln!("{line}");
             }
             self.last = read;
         }
@@ -1121,9 +1121,7 @@ impl Pinner {
             && self.looked.is_none_or(|at| now - at >= pin::LOOK)
         {
             self.looked = Some(now);
-            let counted = sh(&words(&format!(
-                "nft -j list counter inet {TABLE} pinretried"
-            )));
+            let counted = kernel::counter(TABLE, "pinretried");
             match counted.ok().as_deref().and_then(pin::retried) {
                 Some(retried) => {
                     self.unread = false;
@@ -1148,6 +1146,7 @@ impl Pinner {
             if let Some(ends) = listed.ok().as_deref().and_then(pin::ends) {
                 self.pinning.flows(&ends, now);
                 if let Some(end) = self.pinning.ask(&ends, calling, now) {
+                    eprintln!("{}", pin::asking(end));
                     let (link, held) = (link.to_string(), self.pinning.held());
                     let (send, to) = (self.send.clone(), SocketAddrV4::new(end.to, end.port));
                     thread::spawn(move || send.send((end, hops::round(&link, to, &held))));
@@ -1221,8 +1220,7 @@ fn run_all(commands: Vec<Vec<String>>) -> bool {
 /// The uplinks the default routes name, or what failed when a read of
 /// them did.
 fn uplinks() -> Result<Vec<links::Uplink>, String> {
-    let routes = |family: &str| sh(&words(&format!("ip {family} -j route show default")));
-    routes_seen(routes("-4"), routes("-6"))
+    routes_seen(kernel::defaults(kernel::V4), kernel::defaults(kernel::V6))
 }
 
 /// The uplinks two reads of the default routes name, IPv4's and IPv6's. A
@@ -1283,7 +1281,7 @@ fn local(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> cla
     local.marks.dedup();
     for name in shaped.keys() {
         local.links.push(name.clone());
-        let json = sh(&words(&format!("ip -j addr show dev {name}"))).unwrap_or_default();
+        let json = kernel::addresses(name).unwrap_or_default();
         let (v4, v6) = links::local_networks(&json);
         local.v4.extend(v4);
         local.v6.extend(v6);
@@ -1322,11 +1320,18 @@ const CALL_UNSURE: Duration = Duration::from_secs(60);
 
 /// How long agents' download cap is held past a call said to end: a
 /// calls-heard started afresh mid-call, as it is whenever PipeWire goes,
-/// says no call is on until a recording has lasted `calls::STARTS_AFTER`,
-/// after PipeWire's first graph and its own two seconds to restart, so a
-/// said end shorter than this may be that flap, and the line stays the
-/// call's through it. Only the cap waits: apps' UDP and typed turns go as
-/// the answer says (agents' cap round 1's F22 and F29).
+/// says no call is on from its first write after PipeWire's first graph
+/// until the call's app has brought its recording back to the new graph
+/// and that recording has lasted `calls::STARTS_AFTER`, then one read
+/// (`CALL_EVERY`), so a said end shorter than this may be that flap. Ten
+/// seconds leave the app about six to come back, which nothing here has
+/// measured. Only agents' cap waits, the share of the line a flap gave
+/// away most: the call's download room, the pin's rounds, apps' UDP and
+/// typed turns go as the answer says, so a flap still lets a download of
+/// the person's own and a round of probes in for its seconds (agents'
+/// cap round 1's F22 and F29, round 3's F13). The hold lives in this
+/// process alone, so a shaper restarted inside a flap lets the cap go at
+/// its first `off`.
 const CALL_ENDING: Duration = Duration::from_secs(10);
 
 /// Whether a call is on in any account, as calls-heard last said, since
@@ -1390,6 +1395,12 @@ impl Call {
         let was_unsure = self.unsure.take().is_some();
         let was_unheard = std::mem::take(&mut self.unheard);
         if on == self.on {
+            // A call taken to have ended for its silence, then said off,
+            // is said to end now: a calls-heard back after PipeWire was
+            // away says off until it hears the call again.
+            if was_unheard {
+                self.ended = Some(now);
+            }
             return if was_unheard {
                 Some("calls-heard answers again with no call on, so the pin's rounds go again")
             } else if was_unsure && !on {
@@ -1428,17 +1439,21 @@ impl Call {
         self.may_be_on() || self.unsure.is_some()
     }
 
-    /// Why agents' download cap is asked for the call, or none: as for a
-    /// typed turn, so a call heard, one gone silent and calls-heard not
-    /// answering at all each hold agents' downloads as before calls were
-    /// heard, each told apart so status can say which (agents' cap round
-    /// 2's F25), and a call said to end at `now` holds it `CALL_ENDING` more.
+    /// Why agents' download cap is asked for the call, or none: a call
+    /// heard, one gone silent and calls-heard not answering at all each
+    /// hold agents' downloads as before calls were heard, as they hold a
+    /// typed turn out of video, and a call said to end under
+    /// `CALL_ENDING` before `now` holds them too, where a typed turn goes
+    /// as the answer says; each told apart so status can say which
+    /// (agents' cap round 2's F25, round 3's F5).
     fn holds_for(&self, now: Instant) -> Option<HeldFor> {
         let ending = self
             .ended
             .is_some_and(|at| now.saturating_duration_since(at) < CALL_ENDING);
-        if self.on || ending {
+        if self.on {
             Some(HeldFor::Call)
+        } else if ending {
+            Some(HeldFor::Ending)
         } else if self.unheard {
             Some(HeldFor::Silent)
         } else {
@@ -1998,7 +2013,7 @@ fn read_vpns(
     let mut dropped = 0;
     let mut sent: Vec<u64> = Vec::new();
     for name in vpns.keys() {
-        let json = sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default();
+        let json = kernel::qdiscs(name).unwrap_or_default();
         let these: Vec<u64> = qdisc::tins(&json).iter().map(|tin| tin.bytes).collect();
         if sent.is_empty() {
             sent = these;
@@ -2021,9 +2036,8 @@ fn read_vpns(
     // With no VPN all it sends is direct, and none of it is the VPN's to
     // carry, so neither is read.
     let counted = |name: &str| {
-        let counter = format!("nft -j list counter inet {TABLE} {name}");
         (!vpns.is_empty())
-            .then(|| sh(&words(&counter)).ok())
+            .then(|| kernel::counter(TABLE, name).ok())
             .flatten()
             .as_deref()
             .and_then(cost::counter_bytes)
@@ -2040,14 +2054,14 @@ fn read_vpns(
 /// What every counter in the shaper's table has counted, as nft prints
 /// it, read in one call, or none where nft couldn't say.
 fn counters() -> Option<String> {
-    sh(&words(&format!("nft -j list counters table inet {TABLE}"))).ok()
+    kernel::counters(TABLE).ok()
 }
 
 /// The mark a VPN's own packets carry, read from the routing rules.
 fn vpn_mark(name: &str) -> Option<String> {
-    let rules = sh(&words("ip -j rule show")).unwrap_or_default();
+    let rules = kernel::rules().unwrap_or_default();
     cost::mark_of(&rules, name, |table| {
-        sh(&words(&format!("ip -j route show table {table}"))).unwrap_or_default()
+        kernel::in_table(table).unwrap_or_default()
     })
 }
 
@@ -2104,14 +2118,11 @@ fn follow_vpns(
     let mut every_read = true;
     let read: Vec<String> = applied
         .keys()
-        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
+        .map(|name| kernel::qdiscs(name).unwrap_or_default())
         .collect();
     let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
     let agents = bulk_of(&read);
-    let carried = sh(&words(&format!(
-        "nft -j list counter inet {TABLE} {}",
-        cost::COUNTER
-    )));
+    let carried = kernel::counter(TABLE, cost::COUNTER);
     let extra = match (
         carried.ok().as_deref().and_then(cost::counter_bytes),
         counted,
@@ -2358,10 +2369,7 @@ fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64, typed_lifted: 
     for (name, s) in shaped {
         let packets = [&s.uplink.name, &s.ifb]
             .iter()
-            .map(|dev| {
-                sh(&words(&format!("tc -s -j qdisc show dev {dev}")))
-                    .map_or(0, |json| qdisc::video_packets(&json))
-            })
+            .map(|dev| kernel::qdiscs(dev).map_or(0, |json| qdisc::video_packets(&json)))
             .sum();
         let was = s.real_time.flowing();
         let flowing = s.real_time.count(packets, t, typed_lifted);
@@ -2565,8 +2573,16 @@ fn step_links(
         .map(|(link, rates)| (Some(link.to_string()), rates));
     // Until a start has read the recorder's backlog, each link keeps the
     // hold `start` gave it, rather than going at its whole rate while no
-    // link is named (a start hears its stop round 1's F7).
+    // link is named (a start hears its stop round 1's F7). Agents' cap
+    // follows the call from the first step all the same, on the links as
+    // `held_anew` moves it on the VPNs, so a call begun while a start
+    // reads that backlog, about 13 s on a machine kept a while, isn't
+    // left uncapped here, status saying the cap failed (the cap's reason
+    // round 1's A).
     if !live.caught_up() {
+        for s in shaped.values_mut() {
+            go_straight(s, s.download.straight());
+        }
         return;
     }
     let (link, rates) = polled.unwrap_or((None, replay::Rates::default()));
@@ -3241,13 +3257,16 @@ enum HeldFor {
     Silent = 2,
     /// calls-heard can't answer, or hasn't yet, so a call may be on.
     Unanswered = 3,
+    /// calls-heard said a call ended under `CALL_ENDING` ago, which may
+    /// be its own restart mid-call.
+    Ending = 4,
 }
 
 impl HeldFor {
     /// The reason kept as `number` in `CAP_HELD_FOR`, or none for
     /// `NO_CALL`.
     fn of(number: u8) -> Option<Self> {
-        [Self::Call, Self::Silent, Self::Unanswered]
+        [Self::Call, Self::Silent, Self::Unanswered, Self::Ending]
             .into_iter()
             .find(|why| *why as u8 == number)
     }
@@ -3281,12 +3300,13 @@ struct LinkStatus {
     #[serde(default)]
     capped: Option<bool>,
     /// Why agents' downloads go uncapped, or none while they're held or
-    /// from a shaper before the cap.
-    #[serde(default)]
+    /// from a shaper before the cap; beside `capped`, why a cap that still
+    /// stands was asked off.
+    #[serde(default, deserialize_with = "known")]
     uncapped: Option<Uncapped>,
     /// Why agents' downloads are held to their cap, or none while they
     /// aren't or from a shaper before it said.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known")]
     held_for: Option<HeldFor>,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
@@ -3311,6 +3331,18 @@ struct LinkStatus {
     sent: Option<classes::sent::Sent>,
 }
 
+/// Reads a reason this shaper doesn't know, as a later one may write it,
+/// as none, so status still says the link, rather than failing the whole
+/// file and saying no link at all (the cap's reason round 1's D).
+fn known<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
 /// The links shaped, and the one VPNs ride, if any, with the VPNs.
 type Links<'a> = (
     &'a BTreeMap<String, Shaped>,
@@ -3320,14 +3352,17 @@ type Links<'a> = (
 /// Whether status says agents' downloads on a link are held to their
 /// cap, and why not: its `way` must hold the cap, as must the VPNs when
 /// it's the link they ride (`ridden`, `vpns_hold`), and a cap that doesn't
-/// was asked off for the reason `off`, or failed where none.
+/// was asked off for the reason `off`, or failed where none. A cap asked
+/// off that still holds keeps its reason, so status says it couldn't be
+/// taken off rather than giving a call's reason (the cap's reason round
+/// 1's B).
 fn cap_of(
     way: qdisc::Way,
     (ridden, vpns_hold): (bool, bool),
     off: Option<Uncapped>,
 ) -> (bool, Option<Uncapped>) {
     if way.holds_cap() && (vpns_hold || !ridden) {
-        (true, None)
+        (true, off)
     } else {
         (false, Some(off.unwrap_or(Uncapped::Failed)))
     }
@@ -3340,12 +3375,15 @@ fn write_status(
     agents: &classes::agents::Said,
 ) {
     let vpns_hold = vpns.values().all(|v| v.way.holds_cap());
-    let off = cap_off();
+    // Each link is judged by the reason its last move took, not a fresh
+    // look at the switch, so a switch taken away between the two doesn't
+    // read as a cap that failed for that second (the cap's reason round
+    // 1's B).
     let all: Vec<LinkStatus> = shaped
         .values()
         .map(|s| {
             let ridden = primary == Some(s.uplink.name.as_str());
-            (s, cap_of(s.way, (ridden, vpns_hold), off))
+            (s, cap_of(s.way, (ridden, vpns_hold), s.uncapped_for))
         })
         .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
@@ -3361,7 +3399,7 @@ fn write_status(
             straight: s.way.straight(),
             capped: Some(capped),
             uncapped,
-            held_for: held_for().filter(|_| capped),
+            held_for: held_for().filter(|_| capped && uncapped.is_none()),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
@@ -5420,8 +5458,8 @@ mod tests {
         );
         assert_eq!(
             cap_of(held, (false, true), Some(Uncapped::NoCall)),
-            (true, None),
-            "a cap still held as a call ends was said to be off already"
+            (true, Some(Uncapped::NoCall)),
+            "a cap asked off that still holds was said to be off, or held for a call"
         );
     }
 
@@ -5441,6 +5479,11 @@ mod tests {
             (Some(true), start + CALL_EVERY * 2, Some(HeldFor::Call)),
             (None, silent, Some(HeldFor::Call)),
             (None, silent + CALL_UNSURE, Some(HeldFor::Silent)),
+            (
+                Some(false),
+                silent + CALL_UNSURE + CALL_EVERY,
+                Some(HeldFor::Ending),
+            ),
         ] {
             placed(&mut call, heard, at);
             assert_eq!(
@@ -5449,10 +5492,12 @@ mod tests {
                 "calls-heard said {heard:?} {:?} after the first read",
                 at - start
             );
+            // A said end's while is the one place they part: the cap waits
+            // it out, and a typed turn goes as the answer says.
             assert_eq!(
-                why.is_some(),
+                why.is_some_and(|why| why != HeldFor::Ending),
                 call.may_be_on_for_typed(),
-                "the cap and a typed turn took {heard:?} apart"
+                "the cap and a typed turn took {heard:?} apart outside a said end"
             );
             let kept = why.map_or(NO_CALL, |why| why as u8);
             assert_eq!(HeldFor::of(kept), why, "{why:?} didn't read back");
@@ -5483,10 +5528,43 @@ mod tests {
         );
     }
 
+    // A step that hears the cap's reason change brings the look forward,
+    // so the VPNs and the links move in the step the call is heard, and
+    // one that hears the same reason leaves it; what the step kept is what
+    // status and `cap_off` read (the cap's reason round 1's C). No other
+    // test touches `CAP_HELD_FOR`, so the first step seeds it.
+    #[test]
+    fn a_step_brings_the_look_forward_only_as_the_cap_s_reason_changes() {
+        let start = Instant::now();
+        let mut call = Call::default();
+        placed(&mut call, Some(false), start);
+        held_anew(&call, false, start);
+        let mut at = start;
+        for (heard, elsewhere, anew, why) in [
+            (None, false, false, None),
+            (None, true, true, Some(HeldFor::Call)),
+            (None, true, false, Some(HeldFor::Call)),
+            (Some(true), false, false, Some(HeldFor::Call)),
+            (Some(false), false, true, Some(HeldFor::Ending)),
+        ] {
+            at += CALL_EVERY;
+            if let Some(on) = heard {
+                placed(&mut call, Some(on), at);
+            }
+            assert_eq!(
+                (held_anew(&call, elsewhere, at), held_for()),
+                (anew, why),
+                "a step hearing {heard:?}, a call elsewhere {elsewhere}"
+            );
+        }
+    }
+
     // A said end holds the cap `CALL_ENDING` more, as a calls-heard started
-    // afresh mid-call says no call until a recording has lasted, while a
-    // typed turn goes as it says at once; a call back within the while
-    // keeps the cap with no gap (agents' cap round 1's F22 and F29).
+    // afresh mid-call says no call until a recording has lasted, though
+    // each read after says off again, while a typed turn and apps' marks go
+    // as it says at once; a call back within the while keeps the cap with
+    // no gap, and its own end holds a while from that end (agents' cap
+    // round 1's F22 and F29, round 3's F2, F3 and F10).
     #[test]
     fn a_said_end_holds_the_cap_a_while_and_nothing_else() {
         let start = Instant::now();
@@ -5494,15 +5572,21 @@ mod tests {
         let mut call = Call::default();
         placed(&mut call, Some(true), start);
         let sets = placed(&mut call, Some(false), ended);
+        placed(&mut call, Some(false), ended + CALL_EVERY);
         let late = ended + CALL_ENDING;
-        let just = late
-            .checked_sub(Duration::from_millis(1))
-            .expect("a while past a second");
-        let held = [ended, just, late].map(|at| call.holds_for(at));
+        let before = |at: Instant| {
+            at.checked_sub(Duration::from_millis(1))
+                .expect("a while past a second")
+        };
+        let held = [ended + CALL_EVERY, before(late), late].map(|at| call.holds_for(at));
         assert_eq!(
             held,
-            [Some(HeldFor::Call), Some(HeldFor::Call), None],
+            [Some(HeldFor::Ending), Some(HeldFor::Ending), None],
             "a said end let the cap go at once, or held it past its while"
+        );
+        assert!(
+            sets.calling.is_empty(),
+            "a said end kept a call's marks on apps' UDP"
         );
         assert!(
             !call.may_be_on_for_typed(),
@@ -5513,11 +5597,20 @@ mod tests {
             [WINDOW],
             "a said end held a typed turn out of the video tin"
         );
-        placed(&mut call, Some(true), ended + CALL_EVERY);
+        let back = ended + CALL_EVERY * 2;
+        placed(&mut call, Some(true), back);
         assert_eq!(
-            call.holds_for(late + CALL_ENDING),
+            call.holds_for(back),
             Some(HeldFor::Call),
             "a call back within the while lost the cap"
+        );
+        let again = back + CALL_EVERY;
+        placed(&mut call, Some(false), again);
+        let after = again + CALL_ENDING;
+        assert_eq!(
+            [before(after), after].map(|at| call.holds_for(at)),
+            [Some(HeldFor::Ending), None],
+            "a second said end held from the first, or past its own while"
         );
     }
 

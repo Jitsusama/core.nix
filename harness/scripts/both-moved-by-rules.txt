@@ -1,0 +1,43 @@
+# The paths of the package that the rules alone speak for where
+# origin's main and a head both moved one and git joins the two: one
+# path a line, under the package (`scripts/README.md`, never
+# `harness/scripts/README.md`), as git reads a glob pathspec (`*`
+# within a folder, `**` across folders). A line opening with `#` is a
+# comment and a blank line is passed over. A line opening with `/`,
+# `:`, `!` or `^`, or holding `..` as a part, could name a path
+# outside the package: it leaves the whole list unread, and every
+# path both moved ends the run as if main kept no list. The
+# repository's own gate reads this file the same way.
+#
+# A kept run told MERGED=1 (hgate-run.sh) weighs what git makes of
+# main and a head whose own gate passed on an older main. It ends 96
+# where the two both moved a path, since which gate judged the file
+# that lands is then no longer said by its path, and the head is gated
+# again at a join. On 16 December seventeen heads were gated a second
+# time that way, eight of them for a README or a list alone, and main
+# outran some of those gates again. A path named here is passed over
+# by that stop: the run weighs the join all the same, by main's rules
+# over it (merged-rules.sh), and its result names each such path on a
+# line opening `by-rules `.
+#
+# The list is main's copy, never a head's, and it is one of the judges
+# (judged-by-main.txt names it), so a landing that changes it voids
+# the passes made before it.
+#
+# What may stand here is a file that nothing but the package's rules
+# reads, which the merged run runs whole. A file a program loads does
+# not: its tests are not in the merged run. A data file is named
+# singly, once its writer shows nothing but tests/package reads it.
+
+# Prose: no program reads a README, and the rules that do run whole.
+**/README.md
+
+# The rules' own lists.
+tests/package/**/*.txt
+
+# Two rules that hold their rows in the test file itself, where
+# many heads each add one. A test under tests/package is a rule the
+# merged run runs whole over the tree git made, so it judges the
+# joined rows and the joined rule alike. Each is named singly.
+tests/package/shipping/scripts-load-without-pi.test.ts
+tests/package/code/domains-own-their-seams.test.ts

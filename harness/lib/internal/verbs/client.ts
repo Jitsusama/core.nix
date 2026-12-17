@@ -5,6 +5,7 @@
  */
 
 import { connect } from "node:net";
+import { socketName } from "../socket-name.ts";
 
 /** How long an answer may take before the server is taken as wedged. */
 const ANSWER_MS = 5000;
@@ -18,7 +19,7 @@ export function askVerbs(
 	line: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
 	return new Promise((resolve, reject) => {
-		const connection = connect(socket);
+		const connection = connect(socketName(socket));
 		let held = "";
 		const timer = setTimeout(() => {
 			connection.destroy();

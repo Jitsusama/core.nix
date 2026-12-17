@@ -19,7 +19,7 @@ use crate::store::memory::Memory;
 
 /// What the node of `shared` told of a hold's program in which
 /// nothing presents: the group each finding went to, and its words.
-fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
+pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let words = ["not presenting", "hung up at", "named by no session"];
     let mut told = Vec::new();
     for id in &shared.store.message_ids(0) {
@@ -38,7 +38,7 @@ fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
 
 /// What the store of `shared` holds said of session 05f6 being
 /// stuck, as each machine linked hears it.
-fn stuck(shared: &Shared<Memory>) -> Value {
+pub(super) fn stuck(shared: &Shared<Memory>) -> Value {
     let reading = shared.store.reading();
     (reading.stuck.iter())
         .find(|(session, _)| session.as_str() == "05f6")
@@ -88,19 +88,19 @@ fn started(shared: &Shared<Memory>, by: &str, held: &str) {
 
 /// Lets `seconds` pass on the node's clock, each timer that comes
 /// due within them run in its turn.
-async fn passes(seconds: u64) {
+pub(super) async fn passes(seconds: u64) {
     // The clock is paused, so this sleep ends at once by the wall
     // and runs the judge's own timer where it comes due.
     tokio::time::sleep(Duration::from_secs(seconds)).await;
 }
 
-// On 16 December 2026 the lead session of a quest was begun again by
-// a bare command and stood at a question on a terminal nobody had.
-// Its node looked each minute and waited five, so nobody heard for
-// five minutes and a look, and by then its end was written. The
-// bound is 45 seconds, counted from the close in a hold that runs,
-// and the look comes for it: no look is asked here, and the node
-// judges all the same, inside a minute of the close.
+// A lead session begun again by a bare command stands at a question
+// on a terminal nobody has. A node that looks each minute and waits
+// five tells nobody for five minutes and a look, by when the
+// session's end is written. The bound is 45 seconds, counted from
+// the close in a hold that runs, and the look comes for it: no look
+// is asked here, and the node judges all the same, inside a minute
+// of the close.
 #[tokio::test(start_paused = true)]
 async fn a_session_not_presenting_is_judged_inside_a_minute_with_no_look_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -303,7 +303,7 @@ async fn a_hold_started_in_a_fence_that_nothing_presents_in_is_told_to_its_asker
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001"], "its asker by the book is told");
-    let text = &said[0].1;
+    let (_, text) = said.first().expect("its asker is told");
     for part in [
         "The cell you asked for on skiff, held there as 5e551011, is named by no session 45 s",
         "its hold still runs.",
@@ -316,4 +316,65 @@ async fn a_hold_started_in_a_fence_that_nothing_presents_in_is_told_to_its_asker
     passes(600).await;
     holdings.let_go_ended(&shared);
     assert_eq!(told(&shared).len(), 1, "and it is told once");
+}
+
+/// Has the book of `shared` say what is held here as 5e551011 is a
+/// carried session's arrival, which OAR001 asked the carry of: a
+/// line saying each word of `shape`, the words a line of any age
+/// says an arrival by.
+fn arrived(shared: &Shared<Memory>, shape: &Value) {
+    let at = jiff::Timestamp::now().as_millisecond();
+    let mut line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
+                          "owner": "OWN001"});
+    for (key, value) in shape.as_object().expect("an arrival's words") {
+        line[key.as_str()] = value.clone();
+    }
+    let asked: crate::node::starts::Kept = serde_json::from_value(line).expect("an arrival");
+    let admitted = shared.starts.admit(asked).expect("it may start");
+    let landed = ("skiff".to_owned(), "5e551011".to_owned());
+    shared.starts.keep(admitted, Ok(landed), 0);
+}
+
+// A carried session's arrival lays its work down before its program
+// presents, and a quest's work is laid for longer than 45 seconds.
+// Nobody asked for a cell by it: the cell that asked the carry moved
+// one, and the cell that started the session where it left asked
+// nothing here at all. Neither is told that the cell it asked for
+// is named by no session, and the log says whose it is to say. So
+// it is of a line of any age: one that says it arrives, with the
+// starter its session left with or without, and an older line that
+// says only the session it carried or only that starter.
+#[tokio::test(start_paused = true)]
+async fn an_arrival_that_nothing_presents_in_yet_is_told_to_nobody_as_a_cell_asked_for() {
+    for shape in [
+        json!({"arrives": true}),
+        json!({"arrives": true, "left_started_by": "HERON1"}),
+        json!({"carried": "05f6"}),
+        json!({"left_started_by": "HERON1"}),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), Some("\"fence\""));
+        let holdings = Holdings::default();
+        let hold = shared.held.join("5e551011.json");
+        records(&hold, "since", json!(jiff::Timestamp::now().to_string()));
+        arrived(&shared, &shape);
+        let logged = says("it is a carried session's arrival, which its carry reads back");
+        holdings.let_go_ended(&shared);
+
+        passes(46).await;
+        let said = told(&shared);
+        assert!(
+            said.is_empty(),
+            "nobody asked for a cell by {shape}: {said:?}"
+        );
+        let logged = says("it is a carried session's arrival, which its carry reads back") - logged;
+        assert_eq!(logged, 1, "and the log says whose {shape} is to say, once");
+
+        passes(600).await;
+        holdings.let_go_ended(&shared);
+        assert!(
+            told(&shared).is_empty(),
+            "nor is anybody told later: {shape}"
+        );
+    }
 }

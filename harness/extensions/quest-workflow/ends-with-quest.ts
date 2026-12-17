@@ -28,6 +28,13 @@
  * nobody's word, as a message to a parked peer doesn't: a woken session
  * that finds its quest open just carries on as before.
  *
+ * The holder is asked through the wake file a marker names. A session
+ * parked on a worker machine names none, and one parked on another
+ * machine has no marker here: each is woken by its node for a message
+ * alone, so the call that seals asks the mesh to send it the ask
+ * below (lib/internal/session/sealed-parks.ts), whose words say to
+ * disregard it where the quest reads open again, and it ends the same.
+ *
  * Before it ends, a session is asked once to write its necromass line,
  * what it learnt and left undone, for the next cell on its quest
  * (lib/internal/quest/sessions/necromass.ts), unless its log already
@@ -42,6 +49,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { endConversation } from "../../lib/core/session/owner.ts";
 import { sessionSlot } from "../../lib/core/session/slot.ts";
+import { sessionThatSet } from "../../lib/internal/quest/fields/structural-journal.ts";
 import {
 	entriesEndOnOwnWords,
 	ownWordsAsk,
@@ -51,6 +59,8 @@ import {
 	isParkAsk,
 	parkedWithQuest,
 } from "../../lib/internal/session/park.ts";
+import { wakesByFile } from "../../lib/internal/session/sealed-parks.ts";
+import { sessionAddress } from "../../lib/mesh/address.ts";
 import { refreshLoadedSlice } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
 
@@ -138,6 +148,7 @@ export function watchForQuestEnd(
 	asking?: AskingOwnWords,
 ): void {
 	stopWatchingForQuestEnd();
+	const self = sessionOf(ctx);
 	let asked = false;
 	const look = (): SessionLook | undefined => {
 		try {
@@ -152,7 +163,7 @@ export function watchForQuestEnd(
 	const end = (): void => {
 		if (asking && !asked && !ownWordsWritten(ctx)) {
 			asked = true;
-			askOwnWords(state, asking);
+			askOwnWords(state, asking, self);
 			tick = endingCount(look, end);
 			return;
 		}
@@ -165,7 +176,12 @@ export function watchForQuestEnd(
 			tick = endingCount(look, end);
 		};
 		try {
-			endConversation(ctx, endedBy(state), again, stopWatchingForQuestEnd);
+			endConversation(
+				ctx,
+				endedBy(state, self),
+				again,
+				stopWatchingForQuestEnd,
+			);
 		} catch {
 			// A context gone stale can't be read for its session; looks at it
 			// count as busy, so the count that starts again ends nothing.
@@ -176,6 +192,16 @@ export function watchForQuestEnd(
 	const timer = setInterval(() => tick(), everyMs);
 	timer.unref?.();
 	watchSlot().timer = timer;
+}
+
+/** The session a context belongs to; a stale context names none. */
+function sessionOf(ctx: ExtensionContext): string | undefined {
+	try {
+		return ctx.sessionManager.getSessionId();
+	} catch {
+		// Unnamed, it is only never read as the one that sealed its hypha.
+		return undefined;
+	}
 }
 
 /** Whether the session's log ends on its own line; a stale context says no. */
@@ -189,27 +215,49 @@ function ownWordsWritten(ctx: ExtensionContext): boolean {
 }
 
 /** Ask once for the session's line; an ask that can't be sent is let be. */
-function askOwnWords(state: QuestState, asking: AskingOwnWords): void {
+function askOwnWords(
+	state: QuestState,
+	asking: AskingOwnWords,
+	self: string | undefined,
+): void {
 	try {
-		asking.ask(ownWordsAsk(endedBy(state)));
+		asking.ask(ownWordsAsk(endedBy(state, self)));
 	} catch {
 		// An ask that couldn't be sent leaves no line; the end still comes.
 	}
 }
 
 /**
- * Who ends the session, for a host's journal and its necromass line:
- * itself, where it sealed its own quest, and otherwise this rule, its
- * quest as another session ended it. The first word is what a count of
+ * Who ends the session `self`, for a host's journal and its necromass
+ * line: itself, where it sealed its own hypha, and otherwise this rule,
+ * its hypha as another sealed it. The first word is what a count of
  * ends reads, so a session that ended itself never reads as tended.
+ *
+ * The rule's line names the session that sealed it, by the address
+ * only that session has, where this machine's journal of such changes
+ * says which did (KP0L6A, 14 December [d5a55b6d]: the line named no
+ * session, so whoever read an end could not ask the one that made
+ * it). The journal is this machine's alone: a hypha sealed on another
+ * machine, or by a hand, has no entry here, and the line says so
+ * rather than guess. The same journal says a session sealed its own
+ * where a restart since took what it kept in memory of the seal.
  */
-export function endedBy(state: QuestState): string {
-	const quest = state.questId ?? "unknown";
+export function endedBy(state: QuestState, self?: string): string {
+	const hypha = state.questId ?? "unknown";
 	const status = state.questStatus ?? "ended";
-	if (state.questId && state.sealedHere === state.questId) {
-		return `itself, having ${status} its quest ${quest}`;
+	const sealer = state.questId
+		? sessionThatSet(state.questsRoot, state.questId, status)
+		: undefined;
+	const itself =
+		state.sealedHere === state.questId ||
+		(self !== undefined && sealer === self);
+	if (state.questId && itself) {
+		return `itself, having ${status} its hypha ${hypha}`;
 	}
-	return `quest-workflow, its quest ${quest} being ${status}`;
+	const by = sealer
+		? ` by the session ${sessionAddress(sealer)}`
+		: ", by whom this machine's record does not say";
+	return `quest-workflow, its hypha ${hypha} being ${status}${by}`;
 }
 
 /** Stop the watch, as a session ends. */
@@ -226,7 +274,7 @@ export function wakeWhy(questId: string): string {
 
 /** What the session says while its quest has ended, refusing to park. */
 export const ENDS_RATHER_THAN_PARKS =
-	"its quest has ended, so it ends rather than parks";
+	"its hypha has ended, so it ends rather than parks";
 
 /**
  * Whether the session's loaded quest has ended, read afresh, since
@@ -268,6 +316,10 @@ export interface WakingSealed {
 /**
  * Wake every session parked with this quest loaded, so each ends
  * itself; answers what to say of it, or nothing when none was parked.
+ * One whose marker names no wake file, parked on a worker machine, is
+ * woken by its node for a message alone: it is left to the ask the
+ * mesh sends it, which the call says of after this, naming it where
+ * nothing was sent (lib/internal/session/sealed-parks.ts).
  */
 export function wakeSealedQuestParks(
 	questId: string,
@@ -279,6 +331,7 @@ export function wakeSealedQuestParks(
 	const woken: string[] = [];
 	const unwoken: string[] = [];
 	for (const parked of parkedWithQuest(questId, waking.folder)) {
+		if (!wakesByFile(parked)) continue;
 		const name = parked.addresses[0] ?? parked.session;
 		let asked = false;
 		try {

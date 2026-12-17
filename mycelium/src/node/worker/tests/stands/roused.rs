@@ -45,6 +45,11 @@ fn sent_at(line: &str) -> i64 {
 /// memory. It has neither judged its sessions nor read the lines its
 /// store holds.
 pub(super) fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> {
+    node_again(dir, before).0
+}
+
+/// As [`made_again`], with the connections that node holds.
+pub(super) fn node_again(dir: &Path, before: &Shared<Memory>) -> (Shared<Memory>, Holdings) {
     before.store.start_node_again();
     let mut given = worker_within(dir, Some(P4242));
     given.held.clone_from(&before.held);
@@ -56,8 +61,9 @@ pub(super) fn made_again(dir: &Path, before: &Shared<Memory>) -> Shared<Memory> 
     let hello = (membership.hello(), dir.join("node.sock"));
     let (mut again, _) = Shared::of(before.store.clone(), hello, given, to_dial);
     again.starts_apart = true;
-    Holdings::default().let_go_ended(&again);
-    again
+    let holdings = Holdings::default();
+    holdings.let_go_ended(&again);
+    (again, holdings)
 }
 
 /// A node started on the room of `before` after it ended
@@ -372,11 +378,13 @@ async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     let second = started_again(apart.path(), &before).await;
     assert!(!wake.exists(), "a seat yet to present is woken");
     let later = tempfile::tempdir().expect("a temporary folder");
-    let third = started_again(later.path(), &second).await;
+    let (third, holdings) = node_again(later.path(), &second);
+    third.read_sessions();
+    third.read_messages();
+    looked(&third).await;
 
     // The seat presents to the third node, and parks before it can
     // have taken the line.
-    let holdings = Holdings::default();
     let session = connects(&third, &holdings, Some(500));
     said_as(&session, "listening").expect("it is present again, idle");
     third.read_sessions();

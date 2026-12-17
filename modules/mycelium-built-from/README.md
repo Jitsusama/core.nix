@@ -1,19 +1,22 @@
 # The Commit a System Was Built From
 
-What a NixOS machine says of the core its system was built from, for the
-node on it to read and tell its peers: the commit, and when this machine
-first ran a system of that commit.
+What a machine says of the core its system was built from, for the node
+on it to read and tell its peers: the commit, and when this machine
+first ran a system of that commit. A NixOS machine and a Mac say it in
+the same two files.
 
 | File            | What it holds                                               |
 | --------------- | ----------------------------------------------------------- |
 | `nixos.nix`     | the module: the commit's file; a step and a unit keep when  |
+| `darwin.nix`    | a Mac's: the same file; a step and a daemon keep the moment |
 | `since.nix`     | the step's command, one build for the module and its check  |
 | `since.sh`      | that command: one line, written once for each commit        |
 | `since-test.sh` | the cases the command and the step are held to              |
 | `checks.nix`    | what a machine handed a commit lays, and the command's run  |
 
-A machine takes it by importing `nixosModules.mycelium-built-from` from
-the core its system is built on. No role or example imports it: a machine
+A machine takes it by importing `nixosModules.mycelium-built-from`, or a
+Mac `darwinModules.mycelium-built-from`, from the core its system is
+built on. No role or example imports it: a machine
 built in core's own checks would carry the commit under test, differ at
 every commit from itself at the commit before, and read as changed by
 every change. The check that every module meets the others in an example
@@ -76,10 +79,41 @@ what it couldn't keep is in its journal
 line the node would refuse, or one from before the commit was made, is
 written again.
 
+## What a Mac Lays
+
+The same two files, by the same command with the same refusals. What
+differs is what runs the command. nix-darwin runs a system's activation
+at a switch alone, and the command runs in the step that follows `/etc`
+being laid, among whatever else a Mac's modules put there. An activation
+ends at its first step that fails, so one that fails before the command
+leaves the commit said with no moment. A launchd daemon,
+`org.jitsusama.mycelium-system-since`, runs the command once more as it
+is loaded, which is as the Mac starts and at each switch that brings
+another commit, and keeps the moment then; what it says is kept in
+`/var/log/mycelium-system-since.log`. A node that reads a commit with no
+moment says the commit and no moment, never a wrong one.
+
+The command's cases (`since-test.sh`) passed on a Mac on 16 December
+2026, against the command as that Mac built it from core 2dcf2643, on
+its own file system. Nothing runs them on a Mac again, so that pass is
+of that commit's command and no later one's. They are run there by
+hand, as `PATH=COREUTILS/bin:$PATH BASH since-test.sh COMMAND`: COMMAND
+is the built `mycelium-system-since`, COREUTILS the coreutils its
+wrapper names, and BASH a bash of version 4 or later by its whole path,
+as `/run/current-system/sw/bin/bash` on a Mac whose system installs
+one: macOS's own, which a bare `bash` may find first, isn't. The cases
+count lines and read modes as GNU's `wc` and `stat` answer, which
+macOS's own don't. Unread on a Mac until the first one takes it: the
+activation step's cases; that `/var/lib`, which a Mac may lack, is made
+as the command expects; and that syncing the line and its folder ends well in
+an activation. macOS's sync
+hands the line to the drive and doesn't wait for the drive to write it,
+so a power cut may lose a line just written; the daemon writes it at the
+next start, with that start's moment.
+
 ## What It Doesn't Do
 
-A Mac says nothing: nix-darwin has its own activation, and what a Mac's
-system can keep, and where, is not settled here. No check boots a machine
+No check boots a machine
 with it; the first machine that takes it is where the step and the unit
 are read, and where `systemctl list-dependencies --after
 time-sync.target` says whether anything there waits for a set clock.

@@ -76,6 +76,9 @@ WAKES_HELD = 3
 # How far a wait worked out again from a record's times may stand from the one it says, as each
 # time is rounded apart from the others it's worked from.
 WAKE_ROUNDED_MS = 2
+# What the shell says as it takes the windows daemon's whole answer in place of niri's own
+# stream, which stood in while the daemon didn't answer (Niri.qml's retake).
+DAEMON_ANSWERS_AGAIN = b"niri: the windows daemon answers again"
 # What the shell says once a kept opening is filled in, before its sources wake.
 FILLED_SAID = b"launcher: filled the opening in "
 # What the launcher says as sources still waiting to wake follow its open for something that
@@ -421,17 +424,28 @@ def casts_said(*, said: bool) -> Json:
 def casts_stood_in(shell: Shell, *, said: bool) -> Iterator[CastsStandIn]:
     """Stand in for the windows daemon, its casts `said` or not, until the shell reads it so.
 
+    The shell is first waited to say it hears the stand-in in the daemon's place
+    (daemon_heard_again), since until then what it reads of the screen may be niri's own word.
+
     The real daemon is started again however it ends, once it was stopped, so a case after this
     one never runs without it.
     """
     stood: CastsStandIn | None = None
     shell.daemon_stopped("windows")
+    # How far the shell's log has reached with no daemon listening: the shell says it hears
+    # one again only as it takes a windows watch's whole answer (Niri.qml's retake), so past
+    # this mark that line is said of the stand-in, and one said of the daemon just stopped
+    # lies before it. Taken here, not as a windows watch comes: other parts of the shell
+    # watch windows on connections of their own, and a mark taken at one of theirs can lie
+    # past the line.
+    marked = shell.mark()
     try:
         stood = CastsStandIn(windows_socket(), said=said)
         waited = stood.casts_watched.wait(launcher_on_niri.WAITING.total_seconds())
         assert waited, f"the shell never watched the stand-in's casts:\n{shell.tail()}"
         waited = stood.windows_watched.wait(launcher_on_niri.WAITING.total_seconds())
         assert waited, f"the shell never watched the stand-in's windows:\n{shell.tail()}"
+        daemon_heard_again(shell, marked)
         read_shared(shell, shared=not said)
         yield stood
     finally:
@@ -447,6 +461,30 @@ def casts_stood_in(shell: Shell, *, said: bool) -> Iterator[CastsStandIn]:
 def windows_socket() -> Path:
     """Give the path the windows daemon listens on."""
     return Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / "windows.sock"
+
+
+def daemon_heard_again(shell: Shell, since: int) -> None:
+    """Wait until the shell says, past the mark, that it hears the windows daemon again.
+
+    The stand-in knows what it sent and never what the shell has heard. Its hello and its
+    watch's answer are written before the shell reads either, and until the shell reads them
+    niri's own stream still stands in for the daemon and says its casts whenever niri gets to
+    them: the screen then read shared while the stream had yet to say them, unshared once it
+    had, and shared again as the stand-in was heard, so a chord said after the first reading
+    could meet the second and draw its place as kept (red once more on 16 December 2026,
+    with the windows watch waited for since a0ff84c99a). The shell's own line is said as it
+    leaves the stream, and from there only the stand-in's word of its casts is read.
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while True:
+        with shell.log.open("rb") as log:
+            log.seek(since)
+            if DAEMON_ANSWERS_AGAIN in log.read():
+                return
+        assert time.monotonic() < deadline, (
+            f"the shell never said it hears the stand-in in the daemon's place:\n{shell.tail()}"
+        )
+        time.sleep(launcher_on_niri.POLL)
 
 
 def read_shared(shell: Shell, *, shared: bool) -> None:
@@ -1794,7 +1832,16 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
     opens afresh there too; a second of either would draw what the first kept. Each says its
     first frame's drawing apart as a kept opening does, since its frame is told it as it's
     swapped, and says which reason refused its card: kept with nothing sharing.
+
+    The case before it leaves a shell just started (shells_ended), so this one first waits
+    until that shell has heard niri's casts and kept home, its places with it. Its chord was
+    said into whatever the shell had come to by then: looped with nothing between the two
+    cases it found On not yet kept sixteen times of sixteen, and the check passed only while
+    the shell took two seconds to reach the stand-in again; twice it found On kept and the
+    screen read unshared (16 December 2026, at e18e1efb71e3 and c9788f5b1cf2).
     """
+    shell.unshared()
+    shell.launcher_until(lambda shown: shown.get("kept"))
     with casts_stood_in(shell, said=False):
         since = shell.mark()
         into_on = opened_by(shell, "collection", "on")

@@ -10,13 +10,15 @@
 
 use super::*;
 
-// Kept apart for this file's length: an act refused, and one whose
-// machine declares how far apart its runs are held.
+// Kept apart for this file's length: an act a worker this machine
+// dialled asks, an act refused, and one whose machine declares how
+// far apart its runs are held.
+mod dialled;
 mod held_apart;
 mod refused;
 
 /// Where `name` is found on the path, as the store holds it.
-fn stored(name: &str) -> String {
+pub(super) fn stored(name: &str) -> String {
     std::env::split_paths(&std::env::var_os("PATH").expect("a path"))
         .map(|folder| folder.join(name))
         .find(|program| program.exists())

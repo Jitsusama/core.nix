@@ -289,16 +289,15 @@ impl<S: Store> End<S> {
     }
 
     /// Hands a run the other end asks of this machine to its node, only
-    /// where the link proved the other end ([`Self::proved`]): by the
-    /// key it came in by, or by this node's own dial of a line of its
-    /// SSH file. Of two machines only one dials, so the key alone had
-    /// the one that dialled run nothing for the other, which ran for
-    /// it: a hub by which end dialled (KP0L6A 7d8a55e4, 16 December
-    /// 2026). The node judges the run by who asks, as it does one a
-    /// key proved. It is said `made` where that machine is the one
-    /// kept as having made this one ([`Self::vouches_for_its_maker`]):
-    /// the word by which a node that runs nothing asked from another
-    /// machine may tell its maker's run from any other's.
+    /// where the link proved the other end ([`Self::proved`]): the key
+    /// alone had the machine that dialled run nothing for the other,
+    /// which ran for it, a hub by which end dialled. The node judges
+    /// the run by who asks, as it does one a key proved. It is said
+    /// `made` where that machine is the one kept as having made this
+    /// one ([`Self::vouches_for_its_maker`]): the word by which a node
+    /// that runs nothing asked from another machine may tell its
+    /// maker's run from any other's. One over the name dialled alone
+    /// is taken as [`Self::taken_by_its_dial`] says.
     pub(in crate::link) fn run_here(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let node = if self.proved() {
@@ -318,7 +317,8 @@ impl<S: Store> End<S> {
             }
         };
         let made = self.vouches_for_its_maker();
-        self.runs_on(node, ask, Run { made, ..run });
+        let run = self.taken_by_its_dial(ask, Run { made, ..run });
+        self.runs_on(node, ask, run);
     }
 
     /// Answers a run a worker this machine dialled asks
@@ -330,9 +330,10 @@ impl<S: Store> End<S> {
     /// none is pinned here, as any run asked over a link is. Either
     /// needs a machine that says it runs Linux
     /// ([`crate::run::A_WORKERS_SYSTEM`]), whatever the node keeps
-    /// of this worker. One fed
-    /// its asker's input, or naming a folder, is refused in words
-    /// that say what works, and the log says either way.
+    /// of this worker, but an act ([`Run::act`]), which runs none
+    /// of its asker's words and is held to no system. One fed its
+    /// asker's input, or naming a folder, is refused in words that
+    /// say what works, and the log says either way.
     pub(in crate::link) fn run_for_its_worker(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
@@ -364,16 +365,19 @@ impl<S: Store> End<S> {
                     let told = format!("{here} runs nothing over this link");
                     ("its link reaches no node here", told)
                 });
-                said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
+                self.refused_its_worker(&machine, why, &run);
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, Ran::Failed(told)));
                 return;
             }
         };
+        let (does, what) = match run.act.as_deref() {
+            Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
+            None => ("run", begins(&run.command)),
+        };
         said!(
-            "run: let {machine}, a worker this machine dialled, run as a strictly fenced \
-             agent's: {}",
-            begins(&run.command)
+            "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \
+             agent's: {what}"
         );
         let mut run = Run {
             by: Some(crate::wire::By::Agent(crate::declared::Kind::Strict)),
@@ -385,7 +389,7 @@ impl<S: Store> End<S> {
             ..run
         };
         let linux = Need::System(crate::run::A_WORKERS_SYSTEM.to_owned());
-        if !run.work.needs.contains(&linux) {
+        if run.act.is_none() && !run.work.needs.contains(&linux) {
             run.work.needs.push(linux);
         }
         let named = |need: &Need| matches!(need, Need::Machine(_));

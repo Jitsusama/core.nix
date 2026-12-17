@@ -21,6 +21,17 @@
 # More than two past that, by the whole numbers the line says, is more
 # than the work needed.
 #
+# Busy cores alone say nothing of runs that wait to be placed, and a
+# realm's machines stood half idle beside 44 such runs while this said
+# eleven of them weren't needed (16 Dec 2026). So where the readings say
+# `needed`, the most the work took and held waiting together at one
+# reading, the machines are worked out from its cores in the busiest
+# minute's place, and the line says how many of them were runs waiting
+# for want of a machine. It is read only as a number no less than the
+# busiest minute's busy cores: said by an older build not at all, or in
+# any other way, the count is worked out as it was, so a word this
+# doesn't know never lowers it.
+#
 # Half, since the cores a machine rented today says are its processors,
 # two threads to a core, so past half of them no run has a core to
 # itself: what a session ran beside 58 busy of 96 took 2.3 times what it
@@ -68,8 +79,9 @@ mycelium-says-needed  say how many machines work needed
 
   Reads the last two hours of a realm's machines that cost
   money and works out how many the work needed: what its
-  busiest minute would fill, a machine full at half its
-  cores, and two beside. Prints that,
+  busiest minute, or the most it took and held waiting,
+  would fill, a machine full at half its cores, and two
+  beside. Prints that,
   how many were up and what is rented in one record of
   JSON. The hour's line and the telling of too many read
   it.
@@ -165,14 +177,25 @@ judged=$(jq -c --arg realm "$realm" --argjson rented "${rented:-null}" \
 		| (.mean.ready | round) as $ready
 		# Those up that said no cores, on average: each is counted as needed.
 		| ([.mean.ready - .mean.measured, 0] | max | round) as $unsaid
-		| ([(.busiest.cores_busy / ($full * $each) | ceil),
+		# The most the work took and held waiting together, where that is
+		# said as cores past those busy in the busiest minute, and how many
+		# of them waited: none where that is no number within them.
+		| .busiest.cores_busy as $busy
+		| (.needed | if type == "object" and (.cores | type) == "number" and .cores > $busy
+			then . else null end) as $most
+		| (if $most then $most.cores else $busy end) as $took
+		| ($most | if . and (.unplaced | type) == "number" and .unplaced > 0
+				and .unplaced <= .cores
+			then .unplaced | round else 0 end) as $waited
+		| ([($took / ($full * $each) | ceil),
 			(.mean.sessions / $sessions | ceil)] | max + $beside + $unsaid) as $needed
 		| ($ready - $needed > $margin) as $more
 		# The minute alone, and nothing where what was kept is no time, so
 		# no text a kept line holds is sent on or shown.
-		| (.busiest.at | if type == "string" then
+		| def minute: if type == "string" then
 				(capture("T(?<h>[0-9]{2}:[0-9]{2})") // null | if . then " (\(.h)Z)" else "" end)
-			else "" end) as $at
+			else "" end;
+		(.busiest.at | minute) as $at
 		# The count first, as what he reads it for, then the money, then
 		# what the count was worked out from.
 		| ("\($ready) paid machines were up and the work needed "
@@ -185,8 +208,15 @@ judged=$(jq -c --arg realm "$realm" --argjson rented "${rented:-null}" \
 				+ (if $rented.least then "at least " else "" end)
 				+ "\($rented.rate | dollars) an hour, "
 				+ "\($rented.rate * 24 | dollars) a day" end) as $costs
-		| ("\($over), the busiest minute\($at) had "
-			+ "\(.busiest.cores_busy | round) of \(.busiest.cores) cores busy and "
+		| (if $most then "at its most\($most.at | minute) the work took "
+				+ "\($most.cores | round) cores, "
+				+ (if $waited > 0
+					then "\($waited) of them runs waiting for want of a machine, " else "" end)
+				+ "and "
+			else "the busiest minute\($at) had "
+				+ "\(.busiest.cores_busy | round) of \(.busiest.cores) cores busy and "
+			end) as $worked
+		| ("\($over), \($worked)"
 			+ "there were \(.mean.sessions | round) sessions on average; "
 			+ "\($beside) of the \($needed) are kept spare"
 			+ (if $unsaid > 0

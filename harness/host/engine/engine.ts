@@ -223,7 +223,7 @@ export async function createEngine(
 					// A child's long pause holds only its own quiet conversation.
 					forgetsPaces: kept !== undefined,
 				});
-	const { build, view, failedAfterStart } = conversationBuilds({
+	const builds = conversationBuilds({
 		parts: {
 			pi,
 			sessions,
@@ -247,6 +247,7 @@ export async function createEngine(
 		register,
 		heard,
 	});
+	const { build, view, failedAfterStart, screensOf } = builds;
 
 	/**
 	 * A build, counted as running until it settles, before what follows
@@ -465,10 +466,11 @@ export async function createEngine(
 		record.closing = true;
 		// A screen asked about the folder holds a terminal for it, and settles any question still open, whether or not a session came of it.
 		if (record.runtime || record.questioned) {
-			const screens = options.screens;
+			const screens = screensOf(record);
 			if (record.parking && screens?.parked)
 				await screens.parked(sessionId, () => parked.wake(sessionId, false));
-			else await screens?.closed(sessionId, why);
+			// Its viewers are told it closed only where it ended for good.
+			else await screens?.closed(sessionId, why, !leavesItsRun(record.ending));
 		}
 		const agent = record.conversation?.agent;
 		if (leavesItsRun(record.ending)) agent?.park();
@@ -544,7 +546,7 @@ export async function createEngine(
 		const moving =
 			request?.yieldsToMove === true ? moveHoldsReload(sessionId) : undefined;
 		if (moving !== undefined) throw new Error(moving);
-		const screens = options.screens;
+		const screens = screensOf(record);
 		if (!screens?.reload) return session.reload();
 		const before = session.extensionRunner;
 		await screens.reload(sessionId);
@@ -605,6 +607,7 @@ export async function createEngine(
 		},
 
 		carries: () => shells.keeps,
+		faulted: builds.faulted,
 
 		async keepCarried() {
 			try {
@@ -790,9 +793,11 @@ export async function createEngine(
 			warming.stop(sessionId);
 			logs.release(sessionId);
 			requests.forget(sessionId);
-			parked.closed(sessionId, !released.delete(sessionId));
+			// Handed on, to plain pi or a hold of its own, it hasn't ended.
+			const forGood = !released.delete(sessionId);
+			parked.closed(sessionId, forGood);
 			await stopping.dropped(sessionId);
-			await options.screens?.closed(sessionId, why);
+			await options.screens?.closed(sessionId, why, forGood);
 		},
 
 		async abort(sessionId) {

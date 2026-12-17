@@ -13,7 +13,9 @@
 //! removed, which would take that hold off without a word. Such a hold
 //! keeps out only what comes after it began; this is what clears the
 //! rest. Where no fence holds the folder, a command writing there between
-//! this and git's run is still obeyed. A fence holds no folder a link
+//! this and git's run is still obeyed, in all but the three settings
+//! seen to run a program and shut at each run ([`closed`]). A fence
+//! holds no folder a link
 //! leads to, so a clone whose folder lies in a link is refused whole:
 //! one standing where cadence's state goes lets a fenced command take it
 //! away and lay a folder and a clone of its own (NILMP2 5e03c924).
@@ -128,16 +130,45 @@ pub fn kept(dir: &Path, origin: &str) -> io::Result<()> {
 /// turns what it does; and reading each commit as itself: a replace ref
 /// or a commit graph left in the clone, which the sweep keeps as refs and
 /// objects, would else have a full commit name read as other content
-/// (F19). It never asks for a password, as [`unasked::git`] runs it.
+/// (F19). What a config written into the clone since its sweep would
+/// have it run is shut as [`closed`] shuts it.
 pub fn git(dir: &Path) -> Command {
-    let mut git = unasked::git();
+    let mut git = closed();
     git.arg("--git-dir")
         .arg(dir)
         .args(["-c", "core.commitGraph=false"])
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_NO_REPLACE_OBJECTS", "1");
     git
+}
+
+/// Git for the clone, its making and its reads alike: with no account
+/// or system config, never asking for a password ([`unasked::git`]), and
+/// shut to the three settings a config in the clone was seen to run a
+/// program by, each of which a command writing there after the sweep
+/// could lay. A fetch moves a ref, and git runs a hook at each from the
+/// folder the config names, so it's told a folder that holds none. A
+/// log shows signatures where the config says so, by the program the
+/// config names, and core's commits are signed, so it's told to show
+/// none. And an address is rewritten by the config before git picks a
+/// way to reach it, one of which is a program to run, so git is told
+/// the ways it may take ([`transports`]). What else a config can turn
+/// stays turned: only a fence holding the folder ends that.
+fn closed() -> Command {
+    let mut git = unasked::git();
+    git.args(["-c", "core.hooksPath=/dev/null"])
+        .args(["-c", "log.showSignature=false"])
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_ALLOW_PROTOCOL", transports(cfg!(test)));
+    git
+}
+
+/// The ways git may reach an address, by whether it runs for the `cases`:
+/// core is reached by one, and the cases clone folders of their own.
+/// Named to git, no other way is taken whatever a config allows, so an
+/// address a config turns into a program to run is refused as one.
+fn transports(cases: bool) -> &'static str {
+    if cases { "https:file" } else { "https" }
 }
 
 /// [`kept`], waiting `wait` for the folder's lock, and saying in `out`
@@ -438,14 +469,12 @@ fn swept(dir: &Path, origin: &str) -> io::Result<()> {
 /// config, is left behind and removed.
 fn made(dir: &Path, origin: &str) -> io::Result<()> {
     let making = dir.join(MAKING);
-    let out = unasked::git()
+    let out = closed()
         .current_dir(dir)
         .args(["-c", "http.lowSpeedLimit=1000"])
         .args(["-c", "http.lowSpeedTime=30"])
         .args(["clone", "--bare", "--quiet", "--no-tags"])
         .args(["--ref-format=files", origin, MAKING])
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         // No repository a folder above holds is this one's to read.
         .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap_or(dir))
         .output()

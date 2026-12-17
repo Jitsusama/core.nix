@@ -2,10 +2,9 @@
 
 `../rejoin.rs` holds the command `mycelium rejoin`: the loop that
 joins a session, tries again where its link drops and waits where
-its session went, the `Joining` it is tested through, the window
-that stays on a join that ended, and the tests that stand in no
-part's own file. Its parts that stand by themselves are here, a file
-each, so that file grows no further:
+its session went, the `Joining` it is tested through and the window
+that stays on a join that ended. Its parts that stand by themselves
+are here, a file each, so that file grows no further:
 
 - `carries.rs`: what this machine's node says of a carry that takes
   a join's session away from the machine it is joined on: which
@@ -38,6 +37,8 @@ each, so that file grows no further:
   program hears keys and where a window waits on a carry, and put
   back as each try begins and as the command ends. A join that is
   killed puts nothing back.
+- `tests.rs`, `tests/`: the cases that stand in no part's own file,
+  with the joins, nodes and windows they are run against.
 - `told.rs`: this machine's node told which window a join is in,
   for as long as the word is kept.
 - `waited.rs`: a wait at a window that waits on a carry: what ends
@@ -47,6 +48,6 @@ each, so that file grows no further:
   program of, and what such a join keeps while none is joined.
 
 `keys.rs` and `carries.rs` hold their own cases, each at its foot.
-The rest are in `../rejoin.rs`: the loop's and those of every other
+The rest are under `tests/`: the loop's and those of every other
 part. They reach a part by the names `../rejoin.rs` hands on and,
 where it hands none on, by the part's own path.

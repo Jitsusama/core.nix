@@ -522,7 +522,7 @@ fn filed_by_kind(
                 let (things, closes) = match (m.class, m.key.as_str()) {
                     (Class::Cells, REPORTS) => ("reports", "none of them is left"),
                     (Class::Cells, key) if key.starts_with(QUESTS) => {
-                        ("quests", "none of them is left")
+                        ("hyphae", "none of them is left")
                     }
                     (Class::Cells, heavy::KEY) if steers => ("lines", RUNS_CLOSE),
                     (Class::Cells, heavy::KEY) => ("runs", RUNS_CLOSE),
@@ -1697,8 +1697,20 @@ fn unheld(key: &str, measures: &[Measure]) -> bool {
 /// that row again, so one filed before was held to a fix nobody is asked
 /// for: it closed only a week after the row came back in, and a day
 /// with one said again inside that week opened it anew, red and owed,
-/// to go late beside its owner for good (round 000591, F1, F20).
+/// to go late beside its owner for good (round 000591, F1, F20). It is
+/// closed ahead of any fix its owner named, which is so counted by
+/// nothing: no one was asked for one.
 const UNASKED: [&str; 1] = [SAID_AGAIN];
+
+/// Whether `key`, as the ledger files it, asks of a measure the hour
+/// asks no one of now, so its owner's word on it after the hour closed
+/// it is told so (see `owe::done`), as one on a measure [`withdrawn`]
+/// is, and not that no such key is filed.
+#[must_use]
+pub fn unasked_now(key: &str) -> bool {
+    key.strip_prefix("hour:")
+        .is_some_and(|key| UNASKED.contains(&key))
+}
 
 /// Whether `key`, filed without its `hour:`, asks of the routed measure
 /// keyed `measure`, whose lines' owner follows it.
@@ -3297,7 +3309,7 @@ mod tests {
         assert_eq!(
             name_of(REPORTS, "QUESTA's RPRT-1, drafted 3 h ago, asked nothing"),
             "QUESTA's RPRT-1",
-            "a report wasn't named by its quest and id alone"
+            "a report wasn't named by its hypha and id alone"
         );
         assert_eq!(
             (
@@ -3990,29 +4002,41 @@ mod tests {
     /// a ledger may hold an ask of them open. The hour files none of that
     /// row now and still judges it, so nothing else closed the ask but a
     /// week back in, and a day with one said again opened it anew. The
-    /// hour closes it whatever the row reads, and keeps the open pains'
-    /// ask beside it (round 000591, F1, F20).
+    /// hour closes it whatever the row reads, past its target, in or
+    /// unjudged, and keeps the open pains' ask beside it (round 000591,
+    /// F1, F20; round 20261216T041313, F16).
     #[test]
     fn an_ask_of_the_pains_said_again_filed_while_they_led_is_closed() {
-        let open_pains = measure("pains-open", Class::Pains, 3.0, Some(0.0));
-        let again = measure(SAID_AGAIN, Class::Pains, 2.0, Some(0.0));
-        let hour = [open_pains, again];
-        let mut ledger = Vec::new();
-        file(&mut ledger, &hour, "2026-12-15", 1000);
-        let mut before = ledger[0].clone();
-        before.key = format!("hour:{SAID_AGAIN}");
-        ledger.push(before);
-        file(&mut ledger, &hour, "2026-12-15", 4600);
-        let open: Vec<&str> = ledger
-            .iter()
-            .filter(|e| e.open)
-            .map(|e| e.key.as_str())
-            .collect();
-        assert_eq!(
-            open,
-            ["hour:pains-open"],
-            "an ask of the pains said again, which the hour asks no one of now, stayed \
-             open while the row was past its target, or the open pains' ask closed"
+        for (reads, now, target) in [
+            ("past its target", 2.0, Some(0.0)),
+            ("in", 0.0, Some(0.0)),
+            ("unjudged", 0.0, None),
+        ] {
+            let open_pains = measure("pains-open", Class::Pains, 3.0, Some(0.0));
+            let again = measure(SAID_AGAIN, Class::Pains, now, target);
+            let hour = [open_pains, again];
+            let mut ledger = Vec::new();
+            file(&mut ledger, &hour, "2026-12-15", 1000);
+            let mut before = ledger[0].clone();
+            before.key = format!("hour:{SAID_AGAIN}");
+            ledger.push(before);
+            file(&mut ledger, &hour, "2026-12-15", 4600);
+            let open: Vec<&str> = ledger
+                .iter()
+                .filter(|e| e.open)
+                .map(|e| e.key.as_str())
+                .collect();
+            assert_eq!(
+                open,
+                ["hour:pains-open"],
+                "an ask of the pains said again, which the hour asks no one of now, stayed \
+                 open while the row was {reads}, or the open pains' ask closed"
+            );
+        }
+        assert!(
+            unasked_now(&format!("hour:{SAID_AGAIN}")) && !unasked_now(SAID_AGAIN),
+            "the key of the pains said again, as the ledger files it, isn't known as one \
+             the hour asks no one of, or it is known without its `hour:`"
         );
     }
 
@@ -4750,14 +4774,14 @@ mod tests {
     /// named by its parent alone kept a new child from it for a day.
     #[test]
     fn a_parents_children_are_asked_of_it_as_new_ones_join_and_not_as_they_leave() {
-        let two = "2 children of PARENT active with no cell: AAAAAA driving, BBBBBB";
+        let two = "2 children of PARENT growing with no cell: AAAAAA apical, BBBBBB";
         assert_eq!(
             names_of(UNTAKEN, two),
             ["AAAAAA of PARENT", "BBBBBB of PARENT"],
             "a parent's children weren't each named under their parent"
         );
-        let alone = "AAAAAA driving, no cell the node knows";
-        let odd = "1 child of some parent active with no cell: AAAAAA";
+        let alone = "AAAAAA apical, no cell the node knows";
+        let odd = "1 child of some parent growing with no cell: AAAAAA";
         for (key, line) in [
             (UNTAKEN, alone),
             ("quests-cells-ended", two),
@@ -4766,7 +4790,7 @@ mod tests {
             assert_eq!(
                 names_of(key, line),
                 [line],
-                "a quest under no parent, another measure's line, or a line whose \
+                "a hypha under no parent, another measure's line, or a line whose \
                  parent reads as no id wasn't named by its whole line"
             );
         }
@@ -4780,16 +4804,16 @@ mod tests {
         let asked = |ledger: &mut Vec<Entry>, lines: &[&str], at: i64| {
             file(ledger, &[untaken(lines)], "2026-12-05", at)
         };
-        let other = "1 child of OTHERP active with no cell: XXXXXX";
+        let other = "1 child of OTHERP growing with no cell: XXXXXX";
         let mut ledger = Vec::new();
         let told = asked(&mut ledger, &[two, other], 1000);
         assert_eq!(told.len(), 1, "the owner wasn't asked once of both lines");
         assert!(
-            told[0].0 == "OWNER" && told[0].1.contains("these of its quests are yours"),
-            "the owner wasn't asked, or its quests were called cells: {told:?}"
+            told[0].0 == "OWNER" && told[0].1.contains("these of its hyphae are yours"),
+            "the owner wasn't asked, or its hyphae were called cells: {told:?}"
         );
-        let fewer = "1 child of PARENT active with no cell: BBBBBB";
-        let joined = "2 children of OTHERP active with no cell: XXXXXX, YYYYYY";
+        let fewer = "1 child of PARENT growing with no cell: BBBBBB";
+        let joined = "2 children of OTHERP growing with no cell: XXXXXX, YYYYYY";
         assert!(
             asked(&mut ledger, &[fewer, joined], 4600).is_empty(),
             "the owner was asked again while its ask stood open"
@@ -4806,7 +4830,7 @@ mod tests {
             asked(&mut ledger, &[fewer, other], 11_800).is_empty(),
             "the owner was asked again within the day of children it had heard of"
         );
-        let more = "2 children of PARENT active with no cell: BBBBBB, CCCCCC";
+        let more = "2 children of PARENT growing with no cell: BBBBBB, CCCCCC";
         assert_eq!(
             asked(&mut ledger, &[more, other], 15_400).len(),
             1,
@@ -4855,11 +4879,11 @@ mod tests {
         );
         let ended = of(
             "quests-cells-ended",
-            &["IIIIII driving, every cell ended · IIIII2"],
+            &["IIIIII apical, every cell ended · IIIII2"],
         );
         let parked = of(
             "quests-parked-past-start",
-            &["HHHHHH driving, parked past its start · HHHHHH"],
+            &["HHHHHH apical, parked past its start · HHHHHH"],
         );
         let all = [idle, ended, parked];
         let mut ledger = Vec::new();
@@ -4872,7 +4896,7 @@ mod tests {
             asked(1000),
             ["AAAAAA", "BBBBBB", "HHHHHH", "IIIII2", "ORCH", "orch"],
             "the first hour didn't wake four owners, each measure's first before a \
-             second of any, a quest's parked cell under another address among them, \
+             second of any, a hypha's parked cell under another address among them, \
              or held back the hour's own orchestrator, in either case"
         );
         assert!(

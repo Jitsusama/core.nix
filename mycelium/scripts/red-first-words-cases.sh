@@ -1,10 +1,11 @@
 # shellcheck shell=bash
 # The red-first check's cases of a test's words: a test that arrives in
 # another file is the same test where Rust reads the same words there,
-# and another where it does not; and of a byte the shell can't hold as
-# it reads a patch, under which a test would be read as none. Sourced by
-# red-first-names-test.sh once its repository stands, and laid through
-# its `commit`.
+# and another where it does not; of a byte the shell can't hold as it
+# reads a patch, under which a test would be read as none; and of a
+# test whose attribute alone is written anew, which is one that stood,
+# changed. Sourced by red-first-names-test.sh once its repository
+# stands, and laid through its `commit`.
 
 : "${check:?Source red-first-words-cases.sh from red-first-names-test.sh}" "${failed:?}"
 
@@ -521,3 +522,59 @@ git merge -q --no-ff --no-commit nul-side
 nul_laid '\0'
 commit 'Merge nul-side with a NUL byte of its own'
 expect 2 main nul-merged "${nul_said}" "a NUL byte only a merge lays is not judged"
+
+# A test whose attribute alone is written anew, its function's line
+# standing under it as it stood, is a test that stood, changed: BASE
+# holds a test attribute straight over that line and so does the head.
+# The plainest mend of a case that waits on a real clock is this one.
+git checkout -q -b paused main
+relaid src/tests.rs '#[test]' '#[tokio::test(start_paused = true)]'
+commit 'test(src): pause the clock one that stood runs on'
+expect 0 main paused "stood, changed, not run here: calm" \
+  "a test whose attribute alone is written anew is one that stood, changed"
+expect 0 main paused "Tests that stood, changed: 1." "and counted as one"
+unsaid main paused "over no function" "and no attribute of it is said to name nothing"
+# Beside a commit of another kind it runs on main's code, as any test
+# that stood and a `test` commit changed.
+git checkout -q -b paused-mended paused
+echo 'plain weak calm still spare more' > src/lib.rs
+commit 'fix(src): name one more'
+expect 0 main paused-mended "stood, changed, passes on main's code: calm" \
+  "a test whose attribute alone is written anew runs on main's code"
+expect 0 main paused-mended \
+  "Tests that stood, changed: 1. On main's code 0 fail, 1 pass, 0 not run." \
+  "and is counted as one that passes there"
+# Laid with a bar under it, the attribute is not read past: a test that
+# may never run is no test that stood as it was.
+git checkout -q -b paused-barred main
+relaid src/tests.rs '#[test]' $'#[tokio::test(start_paused = true)]\n#[ignore]'
+commit 'test(src): pause the clock of one that stood and bar it'
+expect 2 main paused-barred "over no function" \
+  "a test attribute written anew with a bar laid under it can't be judged"
+# Nor past a `#[should_panic]` added with it, which turns what a pass
+# means as a bar does.
+git checkout -q -b paused-turned main
+relaid src/tests.rs '#[test]' $'#[tokio::test(start_paused = true)]\n#[should_panic]'
+commit 'test(src): pause the clock of one that stood and want its panic'
+expect 2 main paused-turned "over no function" \
+  "a test attribute written anew with a should_panic added under it can't be judged"
+# An attribute that is no test's, laid where the test attribute stood,
+# makes the function no test: it is said as a test that left its file,
+# as it was, and never as one that stood, changed.
+git checkout -q -b unmade main
+relaid src/tests.rs '#[test]' '#[inline]'
+commit 'test(src): make one that stood no test'
+expect 0 main unmade "left its file, and no file of the change takes it: calm" \
+  "a test whose attribute gives way to one that is no test's is said as a test that left"
+expect 0 main unmade "Tests that stood, changed: 0." "and never as one that stood, changed"
+# Where the attribute cut was another function's, cut with it, the line
+# under the new one was no test's: it is a test added that the patch
+# adds no line of, and is not judged.
+git checkout -q -b from-swapped main
+printf '%s\n' '#[test]' 'fn gone() {}' 'async fn helper() {}' > tests/swapped.rs
+commit 'test(tests): one stands over a function that is no test'
+git checkout -q -b to-swapped from-swapped
+printf '%s\n' '#[tokio::test]' 'async fn helper() {}' > tests/swapped.rs
+commit 'test(tests): cut the one and make the other a test'
+expect 2 from-swapped to-swapped "over no function" \
+  "a test attribute laid over a function that was no test can't be judged"

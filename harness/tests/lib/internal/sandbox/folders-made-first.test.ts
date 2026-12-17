@@ -67,10 +67,11 @@ describe("the folders made before a fence is laid", () => {
 		expect((made?.mode ?? 0) & 0o777, "the person's alone").toBe(0o700);
 	});
 
-	// Made where none of the four has run yet: a link a command laid
+	// Made where none of the five has run yet: a link a command laid
 	// at the folder's name would be followed by every write its
 	// program makes from outside the fence, and a clone laid whole
-	// would be the one the watch's git, or the to-do daemon's, reads.
+	// would be the one the watch's git, the to-do daemon's or the
+	// quest backup's reads.
 	it.each([
 		["the pains' listener's state folder", ".local/state/pain-points"],
 		["the folder of the readers' marks", ".local/state/sense-reader"],
@@ -79,6 +80,10 @@ describe("the folders made before a fence is laid", () => {
 			".local/state/cadence/core.git",
 		],
 		["the folder of the to-do daemon's own clone", ".local/state/to-do"],
+		[
+			"the folder of the quest backup's repository",
+			".local/share/quest-backup",
+		],
 	])("makes %s too, the person's alone", (_what, folder) => {
 		const at = home();
 		mkdirSync(join(at, ".local"));
@@ -168,7 +173,7 @@ describe("the folders made before a fence is laid", () => {
 // A machine's own folder row lies where a command may write, unless a
 // read-only entry holds it: made first, the fence empties it, so no
 // command lays a file or a link at its name before its program does.
-describe("a machine's own folder rows, made before a fence is laid", () => {
+describe("the folder rows a command could write at, made before a fence is laid", () => {
 	const TOOL = ".local/state/tideline/";
 
 	it("makes one where the folder above it stands, the person's alone", () => {
@@ -239,11 +244,16 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 	});
 
 	// Nothing was read of what each of those programs takes an empty
-	// folder found there to mean, so the package's own are left.
-	it("makes none of the package's own hidden folders", () => {
+	// folder found there to mean, so the package's own are left, but
+	// the one whose program's owner said it: the sites' server's, which
+	// a command could otherwise make, or lay a link at, before it.
+	it("makes none of the package's own hidden folders but the one the sites' server keeps its word in", () => {
 		const at = home();
 		mkdirSync(join(at, ".local/share"), { recursive: true });
 		mkdirSync(join(at, ".local/state"), { recursive: true });
+		// Each folder above a row standing, so only the choosing leaves it.
+		mkdirSync(join(at, ".config"));
+		mkdirSync(join(at, ".mozilla"));
 
 		makeFoldersFirst(at);
 
@@ -251,12 +261,32 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 			".zsh_sessions",
 			".local/share/keyrings",
 			".local/state/zsh",
+			".config/google-chrome",
+			".mozilla/firefox",
 		]) {
 			expect(
 				statSync(join(at, left), { throwIfNoEntry: false }),
 				`${left} was made`,
 			).toBe(undefined);
 		}
+		const word = fs.lstatSync(join(at, ".local/state/local-sites-word"));
+		expect(word.isDirectory(), "the word's folder, made").toBe(true);
+		expect(word.mode & 0o777, "the person's alone").toBe(0o700);
+	});
+
+	it("makes the word's folder through no link above it", () => {
+		const at = home();
+		const aimed = join(at, "aimed");
+		mkdirSync(aimed);
+		mkdirSync(join(at, ".local"));
+		fs.symlinkSync(aimed, join(at, ".local/state"));
+
+		makeFoldersFirst(at);
+
+		expect(
+			statSync(join(aimed, "local-sites-word"), { throwIfNoEntry: false }),
+			"a folder was made where the link leads",
+		).toBe(undefined);
 	});
 
 	it("makes no file row's place, nor a folder for it", () => {

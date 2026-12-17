@@ -107,8 +107,11 @@ waiting is said by nobody until one takes its quest up;
 shape. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
 them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
-version, a commit or the name of the folder it was loaded
-from; `follow`, one of `following`, `waiting` and `cannot`,
+version: a commit, as its checkout, the file its build says
+it in (`share/agentic-harness/commit`) or its version
+folder's name says it, a rebuild's seconds cut away; else
+the name of the folder it was loaded from, as a build says
+whose file is absent or refused; `follow`, one of `following`, `waiting` and `cannot`,
 missing from a session that follows nothing and from a room's
 seat, whose room follows for it; `why` it waits
 or cannot; `since` when it has stood so; and `loaded`, when
@@ -190,7 +193,41 @@ session on the machine. A session ending for good (put
 down or switched away from, never reloaded or parked)
 stamps `ended` with the time as its last word, so the
 presence it leaves for a day reads apart from a crashed
-one's. A pi host that refused its last
+one's. Every presence says `began`
+([`lib/mesh/presence-run.ts`](../../../lib/mesh/presence-run.ts)):
+the instant its run began, as an ISO time in UTC to the
+millisecond, read once as the run's first peer is made. It
+is the same at every write and through a reload in its own
+process, hosted or plain, and another once the session
+begins again: another process takes it up, or a park or an
+end is behind it. A reader compares it as a word, to tell a
+session met in this run from one begun again; where the
+machine names no process, each start says another. A presence
+says `realmChosenBy`
+([`lib/mesh/presence-realm.ts`](../../../lib/mesh/presence-realm.ts))
+where a starter chose its session's realm: the
+starter's kind as one lowercase word (`inoculate`, `reopen`,
+`sprout`, `carry`, `regrow`, `launcher`), which the starter
+leaves in `PI_REALM_CHOSEN_BY` on the pi it starts. The
+session takes the word out of its environment as it reads
+it, so nothing it starts inherits it. A start that takes
+no word says what the session's own presence on this
+machine last said, so the word stands through a reload, a
+park and a wake, a restart in place, a reopen and a newer
+harness taken in a new process; a start that takes one
+says its own. Presences are kept by session id, for each
+realm on each machine, so another session's start finds
+none to take a word from: a spawn, a sprout, a fork and a
+launcher's window say only what their own start left, and
+so does a carry's arrival, since a presence the node wrote
+of the session on another machine hands on nothing. Once
+its presence is gone, as an ended session's is after a day,
+a start with no word says none. It is missing where
+the session only took the realm its shell held, as every
+login shell names the machine's first realm, and where the
+word was out of shape, which its log notes once. A spawn
+hands the choice on under its own word only where its own
+session's realm was chosen. A pi host that refused its last
 wake keeps why beside that file until it next starts, and
 mesh_send, mesh_groups and the unanswered list say so
 ([`refusals.ts`](../refusals.ts)), reading it again only once
@@ -378,7 +415,11 @@ local `day`; it carries across a reload, a restart and a
 rollover, and a session with none for today counts its own
 log from midnight. Usage is said with the next write, never
 one of its own, so it is at most 30 seconds old while a run
-goes on and current once it ends. `waits` is the jobs it has
+goes on and current once it ends. `load` is what the mesh took
+of its UTC hour under way, of the day's hours before it and of
+the day before, as [Damping](damping.md) counts a load; it is said with
+the next write too, and at once when the hour passes a bar.
+`waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running
 note names them; it is said as soon as the note changes, and
@@ -386,4 +427,13 @@ left out while none runs, so a node judging whether a lane is
 idle sees what it waits on, across a link too. At most 12 are
 said, each label with its credentials scrubbed, on one line
 and cut to 80 characters, since a command's label is the
-command as typed; an ended session says none.
+command as typed; an ended session says none. `outgrown` is
+the last time the session was told that its work has outgrown
+one cell: `toldAt`, a UTC time, and the `signs` that held
+then. The standing strip's extension says each telling on
+pi's bus and the peer keeps the last through a reload and a
+rollover, and says it once ended too, since a cell the
+session started may read it after. It is the harness's word
+about its own session, which grants nothing: the first quest
+a started session makes reads it from the presence of the
+cell it split from, and says it as `split-told`.

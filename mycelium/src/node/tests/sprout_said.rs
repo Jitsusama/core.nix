@@ -119,6 +119,72 @@ async fn a_sprout_whose_start_is_refused_says_it_began_nowhere_and_why() {
     );
 }
 
+// A sprout that needs the cloud, where no machine of the realm is one
+// and none is made for it, was refused in words alone, so a program
+// that asked couldn't tell it from any other refusal and begin the
+// work where it stands instead. Each way nothing is made bears one
+// code: no provider is asked, one asked offers nothing that would do,
+// and one asked couldn't say what it offers. The words stay the
+// refusal's own, and the log's line says them as before.
+#[tokio::test]
+async fn a_sprout_no_machine_takes_and_none_is_made_for_bears_one_code() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let offers_none = dir.path().join("offers-none");
+    crate::stand_in::program(&offers_none, "#!/bin/sh\nexit 0\n");
+    let short = dir.path().join("short");
+    let shape = "{\"shape\": \"scratch\", \"facts\": {\"system\": \"linux\"}, \
+                 \"costs\": {\"hourly\": \"0.12\", \"currency\": \"USD\"}}";
+    crate::stand_in::program(&short, &format!("#!/bin/sh\necho '{shape}'\n"));
+    let absent = dir.path().join("absent");
+    let cloud = || vec![Need::Cloud];
+    // The one offer is of another system than the third row needs.
+    let a_mac = || vec![Need::Cloud, Need::System("macos".to_owned())];
+    for (providers, needs, clause) in [
+        (Vec::new(), cloud(), "; and no provider offers a machine"),
+        (
+            vec![&offers_none],
+            cloud(),
+            "; and no provider offers a machine",
+        ),
+        (vec![&short], a_mac(), "; and no offer would do: "),
+        (vec![&absent], cloud(), " couldn't say what it offers: "),
+    ] {
+        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+        let logged = logged_by(&mut skiff);
+        skiff.providers = providers
+            .iter()
+            .map(|program| program.display().to_string())
+            .collect();
+        let sprout = Sprout {
+            on: None,
+            needs,
+            ..sprout_on_skiff(dir.path())
+        };
+        let refused = serde_json::to_value(answered(&skiff, sprout).await).expect("its answer");
+        // Read from either shape of a refusal, so a node that says the
+        // words with no code fails on the code and not on the words.
+        let why = refused["Refused"]["why"]
+            .as_str()
+            .or_else(|| refused["Err"].as_str())
+            .unwrap_or_default();
+        assert!(
+            why.starts_with("nowhere: skiff ") && why.contains(clause),
+            "the refusal keeps its own words, opening on why no machine takes it and saying \
+             `{clause}`: {refused}"
+        );
+        assert_eq!(
+            refused["Refused"]["code"],
+            json!("no_machine"),
+            "and bears the code a program tells it by: {refused}"
+        );
+        let said = logged();
+        assert!(
+            said.lines().count() == 1 && said.ends_with(&format!(" began nowhere: {why}\n")),
+            "the log's one line says it began nowhere in the same words: {said}"
+        );
+    }
+}
+
 // A sprout no session of which is present in time says so in the log
 // under its id, its machine and its hold, with the words its asker is
 // answered, which the case holds in their own words too.
@@ -361,6 +427,10 @@ fn each_code_a_refusal_bears_has_its_clause_word_for_word() {
         (flow::Code::NotText, crossing),
         (flow::Code::Unheard, crossing),
         (flow::Code::Unreached, crossing),
+        (
+            flow::Code::NoMachine,
+            "no machine takes it and none is made for it",
+        ),
     ];
     for (code, clause) in clauses {
         assert_eq!(
@@ -401,6 +471,52 @@ async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word(
         "a sprout is refused at the node's socket: the quest it names isn't a quest's id\n",
         "the log says one line, the socket and a clause, and no letter of the word"
     );
+}
+
+// The id a sprout names for its quest to be made under is held as
+// the quest it names is: refused before who asks is read, in words
+// that open on the node's machine, where it is none and where it is
+// said beside a quest that stands. The log says one line of either,
+// a clause in the refusal's place.
+#[tokio::test]
+async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_no_letter_of_it() {
+    let line = "a sprout is refused at the node's socket: the id it names for its quest to be \
+                made under isn't one it may name\n";
+    for (more, opens) in [
+        (
+            json!({"quest_as": "Typed;By its asker"}),
+            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: ",
+        ),
+        (
+            json!({"quest_as": "QEST-20261207-K3STR1", "quest": "QEST-20261116-42P0R4"}),
+            "skiff takes `quest` or `quest_as` on a sprout, never both, so nothing was started: ",
+        ),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+        let logged = logged_by(&mut skiff);
+        let mut asked = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout said");
+        let said = asked.as_object_mut().expect("an object");
+        said.extend(more.as_object().expect("an object").clone());
+        let asked: Sprout = serde_json::from_value(asked).expect("a sprout may name the id");
+
+        let refusal = answered(&skiff, asked).await;
+
+        let Answer::Refused(refused) = refusal else {
+            panic!("it is refused by a code, saying {more}: {refusal:?}");
+        };
+        assert_eq!(refused.code, flow::Code::NotACell, "saying {more}");
+        assert!(
+            refused.why.starts_with(opens),
+            "its asker is told why, saying {more}: {}",
+            refused.why
+        );
+        assert_eq!(
+            logged(),
+            line,
+            "the log says one line, the socket and a clause, saying {more}"
+        );
+    }
 }
 
 /// What skiff's node, asked by `by`, answers the sprout `asked` makes
@@ -516,9 +632,9 @@ async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
     .await;
 }
 
-// An agent's sprout is judged on the disk as its asker sees it, and
-// refused where that can't be read, in words that say nothing typed:
-// the line says them whole.
+// An agent's sprout into a folder is judged on the disk as its asker
+// sees it, and refused where that can't be read, in words that say
+// nothing typed: the line says them whole.
 #[tokio::test]
 async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
     let agent = By::Agent(crate::declared::Kind::Strict);
@@ -528,9 +644,10 @@ async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusa
     };
     assert_eq!(
         why,
-        "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
-         can't be read here; the person can start it",
-        "its asker is told why, and who can start it"
+        "skiff judges an agent's sprout into a folder as its asker sees the disk, and the \
+         asker's folders can't be read here; nothing was started: `--in none` begins it \
+         with no repository",
+        "its asker is told why, and what begins it"
     );
     assert_eq!(
         said,

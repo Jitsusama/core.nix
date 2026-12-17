@@ -82,7 +82,7 @@ QtObject {
             [Math.min(...hopping.map(frame => frame.cat.y)),
                 hopping.every(frame => frame.cat.x === 100),
                 shows("crouches"), shows("hops"), shows("lands")],
-            [15, true, ["CrouchingB", "Standing", "Settling"], ["LookingUp"], ["Settling"]]);
+            [15, true, ["CrouchingB", "Turning", "Settling"], ["LookingUp"], ["Settling"]]);
         expect("and flicks an ear after, the puppy wagging where it sits",
             [catAt(beat("looks").begins).pose, shows("looks")],
             ["earFlick", ["SettlingWag", "Settling", "SettlingWag", "Settling"]]);
@@ -102,17 +102,42 @@ QtObject {
                 || frame.puppy.pose.startsWith("puppyWaiting"))).length, 0);
         const going = visited.filter(frame => frame.cat.beat === "watches");
         expect("then it gets up, turns about and trots back behind the edge as the cat watches",
-            [shows("watches").slice(0, 4), going[going.length - 1].puppy.x,
+            [shows("watches").slice(0, 5), going[going.length - 1].puppy.x,
                 going[going.length - 1].puppy.x >= going[going.length - 1].puppy.within.right],
-            [["Standing", "Turning", "away:Turning", "away:TrottingA"], 1000, true]);
+            [["Turning", "Veering", "away:Veering", "away:Turning", "away:TrottingA"], 1000,
+                true]);
+        // Up from its bow and up from its sit it stood side on first, so it swung side on,
+        // three quarters round, side on by turns (Joel, 2026-12-16 06:19Z: "the puppy
+        // needs more attention on the quality of its animations and natural flow").
+        const sideOn = name => shows(name).filter(pose => pose.endsWith("Standing")).length;
+        expect("between its bow, its sit and its way off it turns once, never side on between",
+            [sideOn("crouches"), sideOn("looks"), sideOn("watches")], [0, 0, 0]);
         const turned = going.filter(frame => !frame.puppy.pose.startsWith("puppyTrotting"));
         expect("turning where it stood, moved not a cell until it trots",
-            [turned.length, turned.every(frame => frame.puppy.x === 110)], [240, true]);
+            [turned.length, turned.every(frame => frame.puppy.x === 110)], [310, true]);
         expect("and is gone once the visit's done, the cat where it sat",
             [puppyAt(played.ends), played.to, catAt(played.ends).done],
             [null, { x: 100, y: 20 }, true]);
         expect("the cat never leaves its seat",
             visited.every(frame => frame.cat.x === 100), true);
+        // Joel, 2026-12-16 06:19Z: "the puppy needs more attention on the quality of its
+        // animations and natural flow of what it does". All its way in and all its way off
+        // she sat staring out past it. Which way her eyes are as she's drawn at `t` of
+        // `visit`: her drawing's own way, turned where she's mirrored.
+        const gazes = (visit, t) => {
+            const one = Games.frame(visit, t);
+            const drawn = { lookingOver: 1, lookingAbout: -1 }[one.pose] ?? 0;
+            return one.facing > 0 ? -drawn : drawn;
+        };
+        const goes = visit => visit.beats.find(each => each.name === "watches").begins;
+        const here = visit => visit.beats.find(each => each.name === "waits").ends;
+        expect("her eyes go to it as it nears and follow it as it sets off, on either side of her",
+            [gazes(played, here(played) - 1), gazes(played, goes(played)),
+                gazes(left, here(left) - 1), gazes(left, goes(left))], [1, 1, -1, -1]);
+        expect("while it's far off she looks out front: they're on it a second and a half each way",
+            [gazes(played, here(played) - 1510), gazes(played, here(played) - 1490),
+                gazes(played, goes(played) + 1800), gazes(played, goes(played) + 1820)],
+            [0, 1, 1, 0]);
         expect("the theme's slowdown stretches all of it",
             Puppy.visit(Seated.sat({ slowdown: 2 })).ends, played.ends * 2);
         // Its gap and itself, ten cells, take a column 23 across from 95,

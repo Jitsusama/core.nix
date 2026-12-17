@@ -655,7 +655,7 @@ fn a_put_or_a_paste_over_a_session_that_ended_goes_nowhere_and_is_said() {
     rooms["machine"] = json!("kestrel");
     node_says(&mut opened, &[rooms]);
     opened.window.clipboard.here = crossing::here::Here::named("wren");
-    opened.window.clipboard.with = Some("reads-it");
+    opened.window.clipboard.with = Ok("reads-it");
     opened.type_in("p");
     notes(&opened, &UNSENT);
     opened.window.modes.note = None;

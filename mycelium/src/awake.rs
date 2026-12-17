@@ -36,15 +36,20 @@ pub const LOW_CHARGE: u8 = 20;
 /// as the hosted liveness audit found (its gap 24). A session elsewhere in
 /// the realm keeps its own machine.
 #[must_use]
-pub fn at_work(here: &str, held: &[Held], sessions: &[Session], queued: &BTreeSet<String>) -> bool {
+pub fn at_work<'a>(
+    here: &str,
+    held: &[Held],
+    sessions: impl IntoIterator<Item = &'a Session>,
+    queued: &BTreeSet<String>,
+) -> bool {
     let working = |session: &Session| session.state == State::Busy || queued.contains(&session.id);
-    let hosted = sessions
-        .iter()
-        .any(|session| session.host.is_some() && session.machine == here && working(session));
+    let sessions: Vec<&Session> = sessions.into_iter().collect();
+    let each = || sessions.iter().copied();
+    let hosted =
+        each().any(|session| session.host.is_some() && session.machine == here && working(session));
     hosted
         || held.iter().filter(|one| !one.parked).any(|one| {
-            sessions
-                .iter()
+            each()
                 .find(|session| session.held.as_deref() == Some(one.id.as_str()))
                 .is_none_or(working)
         })

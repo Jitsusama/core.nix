@@ -44,7 +44,7 @@ import { join } from "node:path";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { saidAtHeavySteps } from "./cores-said.ts";
-import type { Where } from "./world-walk.ts";
+import type { Where } from "./heavy-walks.ts";
 
 /**
  * The variable a command sets to 1 for its heavy step, or exports

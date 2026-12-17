@@ -531,12 +531,15 @@ def test_the_list_of_keys_stands_clear_of_the_foot(
         assert clear >= 0, f"the list of keys lies {-clear} px over the foot"
 
 
-# The most of half a window's height the map's card may take, its groups in two columns.
-SHARE_IN_COLUMNS = 0.4
+# The most of half a window's height the map's card may take, its groups in two columns:
+# under one another they take three fifths of it, and in two columns, with the acts on an
+# open cell and its answers among them, a little over two.
+SHARE_IN_COLUMNS = 0.45
 
 
 # In half a window the map's three groups stood under one another, the card 57 per cent of
-# the window's height, though the longest fits beside the other two.
+# the window's height, though the longest fits beside the other two. The longest is the
+# last, what he does on what is open, since a cell that asks is answered there too.
 def test_half_a_windows_list_of_keys_stands_in_two_columns(
     browser: Browser, served: Served
 ) -> None:
@@ -548,12 +551,12 @@ def test_half_a_windows_list_of_keys_stands_in_two_columns(
         share = said["card"]["height"] / said["window"][1]
         assert share <= SHARE_IN_COLUMNS, f"the card takes {share:.0%} of the window's height"
         around, view, opened = said["groups"]
-        assert near(view["top"], around["top"]), "the second group doesn't start a column"
-        assert near(view["left"] - around["right"], said["frames"]), (
-            f"the columns stand {view['left'] - around['right']} px apart, not {said['frames']}"
+        assert near(view["left"], around["left"]), "the second group isn't under the first"
+        assert view["top"] > around["bottom"], "the second group isn't under the first"
+        assert near(opened["top"], around["top"]), "the third group doesn't start a column"
+        assert near(opened["left"] - around["right"], said["frames"]), (
+            f"the columns stand {opened['left'] - around['right']} px apart, not {said['frames']}"
         )
-        assert near(opened["left"], view["left"]), "the third group isn't under the second"
-        assert opened["top"] > view["bottom"], "the third group isn't under the second"
         assert said["card"]["right"] <= said["window"][0], "the card runs out of the window"
 
 

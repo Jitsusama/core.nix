@@ -1828,6 +1828,75 @@ QtObject {
                 [raisings, "LIVE01", 9], [undefined, "LIVE01", 9]].map(([heard, address, at]) =>
                 WantRaisings.wantWent(heard, address, piled("approval@pile", at))),
             [true, true, false, false, false, false, false, false]);
+        // A harness keeps what its session asks through a start and
+        // says it again under the stamp it had, counted from that
+        // start's clock: the same ask under a new name and a higher
+        // count, which read as raised over what was heard, and an
+        // approval asked at 10:30Z reached the sound again at 12:53Z
+        // as its cloud machine took a new harness (K205V7's read at
+        // home, 2026-12-16). Its sum tells it, the daemon's of all an
+        // ask says but its count, and a count that only another start
+        // puts so far past the one it went by at.
+        const sameSum = "717057cbada7d7c5";
+        const other = "0123456789abcdef";
+        const started = 1797417048910;
+        const restarted = 1797425627088;
+        const summed = (raised, sum, want = "approval@kept") =>
+            Object.assign(piled(want, raised), sum === null ? {} : { sum: sum });
+        const sumsBelled = [summed(started, sameSum), summed(started + 1, other),
+            summed(started - 1, sameSum), summed(started + 1, ""), summed(started + 1, null)]
+            .reduce((heard, one) => WantRaisings.wantBelled(heard, "nw0krt", one), undefined);
+        expect("what went by the bell is kept by its sum too, at the highest count that sum "
+            + "went by at, and an ask that says no sum keeps none",
+            sumsBelled, { "NW0KRT approval@kept": { first: started, newest: started + 1,
+                belled: started + 1, rang: { [sameSum]: started, [other]: started + 1 } } });
+        const apart = 1000;
+        expect("an ask of a sum that went by the bell, counted again as only a later start of "
+            + "its session counts, is that ask said again: never one a few counts on, as "
+            + "the same start raises it, one of another sum or want or session, one that "
+            + "says no sum or no count, or one where nothing went by",
+            [[sumsBelled, "NW0KRT", summed(restarted, sameSum)],
+                [sumsBelled, "nw0krt", summed(started + apart, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started + apart - 1, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started + 2, sameSum)],
+                [sumsBelled, "NW0KRT", summed(started, sameSum)],
+                [sumsBelled, "NW0KRT", summed(restarted, "fedcba9876543210")],
+                [sumsBelled, "NW0KRT", summed(restarted, "constructor")],
+                [sumsBelled, "NW0KRT", summed(restarted, "")],
+                [sumsBelled, "NW0KRT", summed(restarted, null)],
+                [sumsBelled, "NW0KRT", summed(null, sameSum)],
+                [sumsBelled, "NW0KRT", summed(restarted, sameSum, "approval@other")],
+                [sumsBelled, "OTHER1", summed(restarted, sameSum)],
+                [raisings, "NW0KRT", summed(restarted, sameSum)],
+                [undefined, "NW0KRT", summed(restarted, sameSum)]]
+                .map(([heard, address, one]) =>
+                WantRaisings.wantAgain(heard, address, one)),
+            [true, true, false, false, false, false, false, false, false, false, false, false,
+                false, false]);
+        // A want that stands for days, as a look's does, sees ask after
+        // ask raised over it: the sums kept of it are bounded, the
+        // newest staying, and one that goes by again is the newest.
+        const tenSums = 10;
+        const sums = [...Array(tenSums).keys()].map(at => `${at}`.padStart(16, "a"));
+        const bounded = sums.concat([sums[2]])
+            .reduce((heard, sum, at) =>
+                WantRaisings.wantBelled(heard, "nw0krt", summed(at + 1, sum)), undefined);
+        expect("the sums kept of one want's asks are the newest eight that went by the bell, "
+            + "one that went by again the last of them",
+            Object.keys(bounded["NW0KRT approval@kept"].rang),
+            sums.slice(3).concat([sums[2]]));
+        // The notice of an ask that rang is kept by its raising, which a
+        // start counts anew: it goes with the ask to its new count, and
+        // stays as it was for any other ask.
+        const rangBy = `NW0KRT approval@kept raised:${started}`;
+        expect("what the ask the bell last rang for is kept by follows that ask to the count "
+            + "a later start gives it, and no other ask",
+            [[summed(restarted, sameSum), rangBy], [summed(restarted, other), rangBy],
+                [summed(started + 2, sameSum), rangBy], [summed(restarted, sameSum), ""],
+                [summed(restarted, sameSum), `NW0KRT approval@kept raised:${started + 1}`]]
+                .map(([one, rung]) => WantRaisings.wantCarried(sumsBelled, "nw0krt", one, rung)),
+            [`NW0KRT approval@kept raised:${restarted}`, rangBy, rangBy, "",
+                `NW0KRT approval@kept raised:${started + 1}`]);
         // What is kept of asks no record asks now is bounded, the
         // newest staying, and what one asks now is kept whatever its
         // age and put last: an ask whose record leaves for a moment,

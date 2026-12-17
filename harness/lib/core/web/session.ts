@@ -95,6 +95,7 @@ import {
 	type SocketRecord,
 	toHar,
 } from "./telemetry/index.ts";
+import type { TokenFor } from "./token.ts";
 import type { Settled, WaitCondition, WaitOutcome } from "./wait/index.ts";
 
 export type {
@@ -268,9 +269,15 @@ export class BrowserSession {
 		return this.parts.telemetry.logs(since);
 	}
 
-	/** Navigate the tab to a url (session/navigation.ts). */
-	navigate(url: string): Promise<{ status?: number; failure?: string }> {
-		return this.parts.navigation.navigate(url);
+	/**
+	 * Navigate the tab to a url, lent what `token` gives for it
+	 * (session/navigation.ts).
+	 */
+	navigate(
+		url: string,
+		token?: TokenFor,
+	): Promise<{ status?: number; failure?: string }> {
+		return this.parts.navigation.navigate(url, token);
 	}
 
 	/** Where the session currently is. */

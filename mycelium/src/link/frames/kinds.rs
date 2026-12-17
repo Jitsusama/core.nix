@@ -5,6 +5,7 @@
 use crate::facts::Machine;
 use crate::hold;
 use crate::lend::{Hands, Lend, Lent};
+use crate::link::asks::chemosense::Sought;
 use crate::link::asks::senses::Senses;
 use crate::link::hyphae::reader::Reader;
 use crate::link::membership::Hello;
@@ -71,9 +72,18 @@ pub enum Frame {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         held: Option<String>,
         /// What this end's node says it is stuck on, whole as that
-        /// node said it, where it says so; never a word of the
-        /// session's own, which is why it is no part of `body`. An
-        /// end older than this names none and passes over one said.
+        /// node said it, where it says so, and beside a stub what the
+        /// machine its session lives on said; never a word of the
+        /// session's own, which is why it is no part of `body`. The
+        /// end that hears it keeps it beside the presence, whole and
+        /// unread, and lets it go at a presence that says none
+        /// ([`stuck`]). A word of more than 1024 bytes as it is
+        /// written here is kept by no store, which drops it whole
+        /// and keeps the presence ([`crate::store::stuck::MOST`]),
+        /// so a writer of this frame says none longer. An end older
+        /// than this names none and passes over one said.
+        ///
+        /// [`stuck`]: crate::link::presence::told::stuck
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stuck: Option<Value>,
         /// The cell this end's node's book says started it, if the book
@@ -151,7 +161,7 @@ pub enum Frame {
     /// presence that node's own process kept, which this end can
     /// say neither living nor ended until the node answers. It is
     /// owed only an end whose hello says `away` ([`Hello::away`]),
-    /// and no end says it yet.
+    /// and said by an end as `presence/told/going.rs` tells.
     Away {
         /// When this end first found its node gone, by its own
         /// clock, in milliseconds since 1970.
@@ -174,6 +184,16 @@ pub enum Frame {
         /// The bidding, which the node that takes it reads and
         /// refuses for itself.
         bidding: Value,
+    },
+    /// An arrangement this end's node keeps, as that node's file lays
+    /// one out, for the other end's node to keep beside its own. It
+    /// is owed only an end whose hello says `arrangements`
+    /// ([`Hello::arrangements`]); an end its node keeps says it.
+    Arrangement {
+        /// The arrangement, which the node that takes it reads and
+        /// refuses for itself.
+        #[serde(deserialize_with = "crate::heard::word")]
+        arrangement: Value,
     },
     /// Something said about shared quests.
     Share(Say),
@@ -573,6 +593,25 @@ pub enum Frame {
     ///
     /// [`End::senses_here`]: crate::link::End::senses_here
     Senses(Senses),
+    /// Say which of this end's machine's quests say a need's words,
+    /// as a `"Chemosense"` request says it of its node's own
+    /// records ([`crate::wire::Chemosense`]). Sent only to an end
+    /// that said it `chemosense`. Answered by [`Frame::Started`]
+    /// with that node's own answer, and only where the asking end is
+    /// a worker of this machine or a machine its node made, for a
+    /// session this machine's book of starts reads as one of its own
+    /// ([`End::chemosense_here`]): any other is refused before the
+    /// node hears of it.
+    ///
+    /// [`End::chemosense_here`]: crate::link::End::chemosense_here
+    Chemosense {
+        /// Which ask, so what it answers finds it.
+        ask: u64,
+        /// The words asked, who asked them and where its session
+        /// runs.
+        #[serde(flatten)]
+        sought: Sought,
+    },
     /// The other end's machine's answer to an ask, a start's or a steer's.
     Started {
         /// Which ask.
@@ -636,10 +675,12 @@ fn unleased(leases: Option<&[Value]>) -> bool {
 /// Whether `frame`, a presence, says its body alone: no lease, no
 /// hold, no starter, no hold stood in before and no return beside
 /// it. A word that is no presence says none of them, and is none.
-/// What its node says it is stuck on is not weighed: an end keeps
-/// nothing of one, so a word that bears it says no more that is
-/// taken than one that doesn't, and a worker's word of a session
-/// elsewhere stands with it as it does at an end older than the key.
+/// What its node says it is stuck on is not weighed: this weighs a
+/// worker's word of a session elsewhere, which is kept for the
+/// node's list alone and in no store, so nothing is kept of such a
+/// word there, one that bears it says no more that is taken than
+/// one that doesn't, and it stands with it as it does at an end
+/// older than the key.
 /// Every word of a presence is named, so one added later is weighed
 /// here or let by here by a line that says so.
 pub(in crate::link) fn says_its_body_alone(frame: &Frame) -> bool {

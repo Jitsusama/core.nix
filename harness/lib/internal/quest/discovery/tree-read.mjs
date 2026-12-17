@@ -52,7 +52,9 @@ const moved = [];
 
 /** @param {string} name */
 function quest(name) {
-	return isId.test(name) && name.startsWith("QEST-");
+	return (
+		isId.test(name) && (name.startsWith("QEST-") || name.startsWith("HYPH-"))
+	);
 }
 
 /**

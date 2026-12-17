@@ -45,6 +45,33 @@
       }
     },
     {
+      "id": "home:printer",
+      "in": "home",
+      "name": "Printer",
+      "glyph": "printer",
+      "said": {
+        "ready": "ready",
+        "printing": "printing",
+        "saving": "saving power",
+        "noPaper": "out of paper",
+        "inkLow": "{colour} ink low",
+        "ink": "{colour}, {n}% left",
+        "pages": "{n} printed",
+        "silent": "not answering",
+        "read": "read {time} ago"
+      }
+    },
+    {
+      "id": "home:printer:ink",
+      "in": "home:printer",
+      "name": "Ink"
+    },
+    {
+      "id": "home:printer:pages",
+      "in": "home:printer",
+      "name": "Pages"
+    },
+    {
       "id": "home:mode",
       "in": "home:thermostat",
       "name": "Mode",

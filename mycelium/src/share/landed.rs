@@ -26,6 +26,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use super::disk::{HOME, find, is_name_byte, portable};
+use super::ledger::part::Part;
 use super::tree::{Place, Quest, Shared, content};
 
 /// How many places a file may land naming for what it landed as to
@@ -221,7 +222,7 @@ impl Quest {
     /// The same quest, reading each file of its record that `landed`
     /// names as it crossed, while it stands as it landed.
     #[must_use]
-    pub fn landing(self, landed: BTreeMap<String, Landed>) -> Self {
+    pub fn landing(self, landed: Part<BTreeMap<String, Landed>>) -> Self {
         Self { landed, ..self }
     }
 

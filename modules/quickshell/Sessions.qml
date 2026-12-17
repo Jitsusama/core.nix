@@ -119,7 +119,9 @@ Singleton {
         const presence = record.presence;
         const address = (presence.addresses ?? [])[0];
         const name = named(presence);
-        return {
+        // What its node says it is stuck on, only where its record says so
+        // (PiSource.js's stuckSaid), as For You reads one standing not presenting.
+        return Object.assign({
             window: windowOf(record, kitties, opened),
             address: address,
             title: name.title || address,
@@ -132,7 +134,7 @@ Singleton {
             attach: record.attach ?? null,
             reachable: record.reachable ?? true,
             changed: record.changed ?? 0
-        };
+        }, record.stuck ? { stuck: record.stuck } : {});
     }
 
     // A session parked, by any address it goes by, or null.
@@ -277,9 +279,7 @@ Singleton {
     // so the session has the account's whole environment, with the quest
     // loaded as it starts. Quests, a closed orchestrator and Agents' Start
     // a Session all start one this way, so a session started anywhere is the
-    // same. One that `orchestrates` marks its quest as orchestrating once
-    // the quest loads, as the quest tool's orchestrate does, which the
-    // harness does for it, since the shell never writes a quest.
+    // same.
     // pi run without a login shell can't reach its model, and exits at
     // once, so a window started that way blinked and went (Joel,
     // 2026-10-28).
@@ -294,10 +294,9 @@ Singleton {
     // asked that the launcher "bring things up in ostiole instead of a
     // new pi window" (Joel, 2026-12-14). With no folder named it begins
     // in his home, where kitty opened one given none.
-    function start(quest, folder, orchestrates, title) {
+    function start(quest, folder, title) {
         if (startsHosted) {
-            startAsked.createObject(root, { quest, folder, orchestrates,
-                title: String(title ?? "") });
+            startAsked.createObject(root, { quest, folder, title: String(title ?? "") });
             return;
         }
         if (root.showsHeld()) {
@@ -305,15 +304,13 @@ Singleton {
             // its folder's, since one on no quest has no other.
             const said = { address: quest, machine: "", name: String(title ?? "")
                 || (quest ? "" : String(folder || home).split("/").pop()) };
-            // One to orchestrate a quest is another start than one on it.
-            const what = quest ? `on ${quest}${orchestrates === true ? ", to orchestrate it" : ""}`
-                : `in ${folder || home}`;
-            root.begunHeld({ quest, cwd: folder || home, orchestrates: orchestrates === true },
+            const what = quest ? `on ${quest}` : `in ${folder || home}`;
+            root.begunHeld({ quest, cwd: folder || home },
                 root.pressSaid("his start of a session", what, said),
-                "", () => root.startWindow(quest, folder, orchestrates));
+                "", () => root.startWindow(quest, folder));
             return;
         }
-        startWindow(quest, folder, orchestrates);
+        startWindow(quest, folder);
     }
     // Whether what the launcher begins is begun with no window of its own
     // and shown in an ostiole: where sessions are held, so one begun so
@@ -533,12 +530,10 @@ Singleton {
                 console.warn(SessionStarts.said(root.machinesPi, false));
         }
     }
-    function startWindow(quest, folder, orchestrates) {
-        const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
+    function startWindow(quest, folder) {
         root.inSessions("pi-session", ["--directory", folder,
-            "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(told,
-            ["zsh", "-lic", held(piWord)]));
-        Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`);
+            "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`, "zsh", "-lic", held(piWord)]);
+        Report.say(`started a session on ${quest}`);
     }
 
     // Starts a session told `words` as it opens, as Google's sign-in is
@@ -1495,12 +1490,9 @@ Singleton {
         const fresh = one.fresh === true;
         const quest = fresh && typeof one.quest === "string" && one.quest !== ""
             ? [`QUEST_WORKFLOW_AUTOLOAD_ID=${one.quest}`] : [];
-        // One begun afresh to orchestrate its quest is told so as a
-        // start in a window tells it (startWindow).
-        const leads = fresh && one.orchestrates === true ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
-        const assigned = quest.concat(leads, root.startedWith(one), stayed);
+        const assigned = quest.concat(root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
             pi: SessionStarts.resuming(piWord, one.id, fresh, named),
@@ -4170,8 +4162,7 @@ Singleton {
     // where the harness keeps each extension's settings
     // (lib/internal/config/loader.ts; 85PKB2, 2026-11-19 [ff8188f0]). Said
     // nothing of, a start opens its window at once, never asking, since
-    // asking costs every start about 550 ms (5KBYD7: 544, 615 and 552 ms,
-    // and 856 to orchestrate).
+    // asking costs every start about 550 ms (5KBYD7: 544, 615 and 552 ms).
     readonly property bool startsHosted: {
         try {
             const said = JSON.parse(harnessConfig.text() || "{}");
@@ -4210,7 +4201,6 @@ Singleton {
             property string title: ""
             readonly property var footed: ({ address: quest, machine: "", name: title })
             required property string folder
-            required property bool orchestrates
             property bool opening: false
             property bool settled: false
             property string last: ""
@@ -4230,8 +4220,7 @@ Singleton {
                     // second pi on its quest; with no viewer it can name
                     // and attach, it's said started, not viewed.
                     console.info(Viewers.unviewedSaid(quest, host, id, root.folderShown));
-                    Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`
-                        + " in pi's host");
+                    Report.say(`started a session on ${quest} in pi's host`);
                     // Said by which held, its host's name or its id.
                     root.unhosted(footed, hostly ? "unviewable" : "unviewableHost");
                     return;
@@ -4242,20 +4231,18 @@ Singleton {
                     console.info(`sessions: started ${Viewers.idSaid(quest, wordsShown)} in pi's `
                         + `host ${host}, as ${id}`
                         + (listed ? ", its viewer already open" : ""));
-                    Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`
-                        + " in pi's host");
+                    Report.say(`started a session on ${quest} in pi's host`);
                     return;
                 }
                 if (last.startsWith("quest-workflow.startHost ")) {
                     console.info(Viewers.windowStartSaid(quest, last, root.folderShown));
                     Report.say(last);
                 }
-                root.startWindow(quest, folder, orchestrates);
+                root.startWindow(quest, folder);
             }
 
             workingDirectory: folder
-            command: ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(root.decider,
-                ["--start"], orchestrates ? ["--orchestrate"] : [])
+            command: ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(root.decider, ["--start"])
             running: true
             stdout: SplitParser {
                 onRead: line => {
@@ -8151,7 +8138,17 @@ Singleton {
         let standing = [];
         for (const record of Object.values(wants)) {
             for (const thing of WantsLeft.everyAsked(record)) {
-                heard = WantRaisings.wantHeard(heard, record.address, thing);
+                // One the daemon keeps while its session is unheard goes
+                // by the bell for nothing: its session rang for it before
+                // it left, or it stood before the shell. Only heard, the
+                // ask that session said again as it woke, under a new
+                // count, read as raised over one heard, and rang for a
+                // shell begun while the session was parked (a read for
+                // DM2UB0, 2026-12-16); gone by, it is one a start says
+                // again (WantRaisings.js's wantAgain).
+                heard = record.unheard === true
+                    ? WantRaisings.wantBelled(heard, record.address, thing)
+                    : WantRaisings.wantHeard(heard, record.address, thing);
                 standing = standing.concat(WantRaisings.wantNames(record.address, thing));
             }
         }
@@ -8214,6 +8211,11 @@ Singleton {
                 // names were let go while another ask of its want stood
                 // over it (WantRaisings.js's wantWent).
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
+                // Or as an ask its session's harness, started again, says
+                // under a new count (WantRaisings.js's wantAgain), which
+                // the one it last rang for is then kept by.
+                const again = WantRaisings.wantAgain(raisings, session.address, thing);
+                rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that.
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
@@ -8228,9 +8230,9 @@ Singleton {
                 // want's stamp and came since (WantRaisings.js's wantOver).
                 if (Date.parse(thing.since ?? "") < began && !over)
                     continue;
-                if (beneath) {
+                if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, "beneath"));
+                        wordsShown, again ? "again" : "beneath"));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that

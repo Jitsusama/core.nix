@@ -1,27 +1,27 @@
-//! Six of the numbers the page of ending an idle cell says a node
+//! Seven of the numbers the page of ending an idle cell says a node
 //! holds, read against what the crate holds.
 //!
-//! The page says in words, laid by hand, how long a session sits idle
-//! before its cells are told, how long from a store's opening another
-//! account's lease the node keeps no copy of reads as work, how long
-//! the mesh keeps a message and how often it is tidied, how many a
-//! node holds in memory and how long a tie of talk lives. One of them
-//! moved alone, every other test passing, has the page say a node
-//! holds what it doesn't, and the page is what a rule for ending an
-//! idle cell is to be written against. So the crate is asked each
-//! number, and the page is held to say once each run of words named
-//! here that states it. A number and its words are bound by hand: a
-//! case's number changed without its words passes over a page left
-//! as it was. It calls only what the crate makes public, as
-//! `written.rs` does, and is a program of its own: that file is
-//! full, and `mission_written.rs` is of a mission.
+//! The page says in words, laid by hand, how often a node looks for
+//! idle sessions, how long one sits idle before its cells are told,
+//! how long from a store's opening another account's lease the node
+//! keeps no copy of reads as work, how long the mesh keeps a message
+//! and how often it is tidied, how many a node holds in memory and how
+//! long a tie of talk lives. One of them moved alone, every other test
+//! passing, has the page say a node holds what it doesn't, and the
+//! page is what a rule for ending an idle cell is to be written
+//! against. So the crate is asked each number, and the page is held to
+//! say once each run of words named here that states it. A number and
+//! its words are bound by hand: a case's number changed without its
+//! words passes over a page left as it was. It calls only what the
+//! crate makes public, as `written.rs` does, and is a program of its
+//! own: that file is full, and `mission_written.rs` is of a mission.
 
 use std::path::Path;
 use std::time::Duration;
 
 use mycelium::idle_bounds::{
-    IDLE_AFTER, LEASE_READS_AS_WORK_FOR, MESSAGE_KEPT_FOR, MESSAGES_IN_MEMORY, TIDIED_EVERY,
-    TIE_LIVES_FOR,
+    IDLE_AFTER, LEASE_READS_AS_WORK_FOR, LOOKS_FOR_IDLE_EVERY, MESSAGE_KEPT_FOR,
+    MESSAGES_IN_MEMORY, TIDIED_EVERY, TIE_LIVES_FOR,
 };
 
 /// The page that says what a rule for ending an idle cell would read,
@@ -40,6 +40,16 @@ fn said_once(words: &str) {
         .unwrap_or_else(|error| panic!("{PAGE} can't be read: {error}"));
     let page = page.split_whitespace().collect::<Vec<_>>().join(" ");
     assert_eq!(page.matches(words).count(), 1, "{PAGE} says once: {words}");
+}
+
+#[test]
+fn what_is_written_of_how_often_a_node_looks_for_the_idle_is_what_the_node_holds() {
+    assert_eq!(
+        LOOKS_FOR_IDLE_EVERY,
+        Duration::from_secs(60),
+        "written as each minute"
+    );
+    said_once("A node already looks each minute for sessions idle");
 }
 
 #[test]

@@ -10,10 +10,15 @@
 //! by both, and the count moves only for the first, which finds the
 //! file's stamp new, so the other reads what it read. Nothing moves the
 //! count while no watch stands, so a reading is then never kept.
+//!
+//! What moves the count is kept by name too, for a reader that makes
+//! its reading anew by looking only at the files named ([`Told`]):
+//! each file a watch or a write of the node's names, and whether
+//! anything moved that names none.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, TryLockError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Instant;
 
 use super::Reading;
@@ -35,6 +40,10 @@ pub(super) struct Shared {
     /// names kept grow only with the sessions ended here, a few hundred
     /// a week.
     seen: Mutex<HashMap<String, Option<Stamp>>>,
+    /// What was told moved since a look last took it, from the first
+    /// look that takes it: none before, so a folder nothing reads by
+    /// name keeps no names.
+    told: Mutex<Option<Told>>,
     /// The reading kept, locked only to look at it or put one in its
     /// place, never while one is made: a judgement made off the node's
     /// one thread, as long as a contended disk takes, would otherwise hold
@@ -53,6 +62,22 @@ pub(super) struct Shared {
     /// sees one waiting rather than guess when it does.
     #[cfg(test)]
     waited: AtomicUsize,
+}
+
+/// What a store was told moved of its folder since a look last took it
+/// ([`Shared::took`]).
+#[derive(Debug, Default)]
+struct Told {
+    /// Each file named as moved, by a watch or by a write of the node's.
+    named: BTreeSet<String>,
+    /// Whether something moved that names no file: a watch began, ended,
+    /// failed or overflowed, or told of the folder itself.
+    anything: bool,
+    /// Each file a listing found moved that nothing had named, with the
+    /// stamp it found, none of one gone, until something names it at
+    /// that stamp: a watch may tell a change a moment after a listing
+    /// read it.
+    unnamed: BTreeMap<String, Option<Stamp>>,
 }
 
 /// A reading kept, and what it was made at.
@@ -82,7 +107,7 @@ impl Drop for Watching {
         self.0.watching.fetch_sub(1, Ordering::AcqRel);
         // Changes no other watch sees go unseen from here, so a reading
         // kept now is never served again.
-        self.0.moved();
+        self.0.missed();
     }
 }
 
@@ -103,16 +128,91 @@ impl Shared {
     /// generation moves as it does.
     pub(super) fn watch(self: &Arc<Self>) -> Watching {
         self.watching.fetch_add(1, Ordering::AcqRel);
-        self.moved();
+        self.missed();
         Watching(Arc::clone(self))
+    }
+
+    /// Whether a watch of the folder stands.
+    pub(super) fn watched(&self) -> bool {
+        self.watching.load(Ordering::Acquire) > 0
+    }
+
+    /// What was told moved, where a look has begun its keeping.
+    fn told(&self) -> MutexGuard<'_, Option<Told>> {
+        // Each change to it is whole whether or not its thread went on.
+        self.told.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Says something may have moved that names no file, and moves the
+    /// generation: the next look lists the folder whole, and a file a
+    /// listing found unnamed is no longer waited on, since what named
+    /// it may be what went unheard.
+    pub(super) fn missed(&self) {
+        if let Some(told) = self.told().as_mut() {
+            told.anything = true;
+            told.unnamed.clear();
+        }
+        self.moved();
+    }
+
+    /// Names the file `name` for the next look to look at, where a
+    /// look has begun the keeping.
+    pub(super) fn name(&self, name: &str) {
+        if let Some(told) = self.told().as_mut()
+            && !told.named.contains(name)
+        {
+            told.named.insert(name.to_owned());
+        }
+    }
+
+    /// Takes what was told moved since the last look took it: each file
+    /// named, and whether anything moved that names none. The first to
+    /// ask is told nothing, and the keeping begins with it, so that look
+    /// lists the folder whole.
+    pub(super) fn took(&self) -> Option<(BTreeSet<String>, bool)> {
+        let mut told = self.told();
+        if let Some(told) = told.as_mut() {
+            let named = std::mem::take(&mut told.named);
+            return Some((named, std::mem::take(&mut told.anything)));
+        }
+        *told = Some(Told::default());
+        None
+    }
+
+    /// Keeps each file of `found` that a listing read as moved though
+    /// nothing had named it, with the stamp it found, but for those
+    /// named since the listing began.
+    pub(super) fn found_unnamed(&self, mut found: BTreeMap<String, Option<Stamp>>) {
+        if let Some(told) = self.told().as_mut() {
+            found.retain(|name, _| !told.named.contains(name));
+            told.unnamed = found;
+        }
+    }
+
+    /// Takes the files a listing found moved that nothing has named
+    /// since at the stamp it found.
+    pub(super) fn left_unnamed(&self) -> Vec<String> {
+        let mut told = self.told();
+        let left = told.as_mut().map(|told| std::mem::take(&mut told.unnamed));
+        left.unwrap_or_default().into_keys().collect()
     }
 
     /// Says a watch saw the presence file `name` change, now of `stamp`,
     /// none once it is gone or isn't a plain file, moving the generation
     /// only where no watch had seen it so. The stamp is kept before the
     /// generation moves, so a watch that sees the same change finds it
-    /// seen only once the move it waits on is made.
+    /// seen only once the move it waits on is made. The file is named
+    /// as moved whether or not its stamp is new, and before the
+    /// generation moves, so a reading made for the move looks at it: a
+    /// write of the node's that a watch tells after costs one look
+    /// more, never one fewer.
     pub(super) fn saw(&self, name: &str, stamp: Option<Stamp>) {
+        if let Some(told) = self.told().as_mut()
+            && told.unnamed.get(name) == Some(&stamp)
+        {
+            told.unnamed.remove(name);
+        }
+        self.name(name);
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         if seen.insert(name.to_owned(), stamp) != Some(stamp) {
             self.moved();

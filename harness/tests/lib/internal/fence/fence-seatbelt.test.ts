@@ -4,13 +4,17 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import {
+	JOB_CREATION_DENIED,
 	MAC_HIDDEN,
 	MAC_PROGRAMS,
 	MAC_READ_ONLY,
 	MACH_ALLOWED,
 	seatbeltProfile,
 } from "../../../../lib/internal/fence/fence-seatbelt.ts";
+
+import { deciding } from "./support/mac-profile.ts";
 
 const same = (path: string) => path;
 
@@ -271,6 +275,24 @@ describe("the fence's mounts as a profile", () => {
 		}
 	});
 
+	// A link at a held name leads its rules to where it points, so the
+	// name itself is held too: one planted before the fence held it can't
+	// be taken away and a folder of a command's own put in its place.
+	it("keeps a held name itself from being removed, as named and as it leads", () => {
+		const named = "/var/folders/ab/xy/C/a-node";
+		const { profile } = seatbeltProfile(["--ro-bind", named, named], {
+			sockets: [],
+			real: (path) => path.replace(/^\/var\//, "/private/var/"),
+			heldFromRoot: [named],
+		});
+
+		for (const name of [named, `/private${named}`]) {
+			expect(profile, name).toContain(
+				`(deny file-write-unlink (literal "${name}"))`,
+			);
+		}
+	});
+
 	it("keeps a held cache from writes in a strict run whose folder holds it", () => {
 		const cache = "/var/folders/ab/xy/T/jiti";
 		const { profile } = seatbeltProfile(
@@ -368,6 +390,25 @@ describe("what a fenced command reaches beyond its files", () => {
 		}
 	});
 
+	it("hands launchd no job, by a rule of its own and never one that allows it", () => {
+		// What stands in for a user manager on a Mac: a job submitted to
+		// the account's launchd domain runs outside every profile. macOS
+		// refuses a sandboxed `launchctl submit` or bootstrap unless the
+		// profile allows the operation by name (macOS 26, 16 December), so
+		// the deny is written, and no line may ever allow it. Read on the
+		// profile's fixed opening, which every fenced command's holds; no
+		// case here runs launchctl under it.
+		expect(JOB_CREATION_DENIED).toBe("(deny job-creation)");
+		const lines = profile.split("\n");
+		expect(lines, "the profile lost its own refusal").toContain(
+			JOB_CREATION_DENIED,
+		);
+		expect(
+			lines.filter((line) => /\(allow[^)]*\bjob-creation\b/.test(line)),
+			"a line of the profile lets a fenced command submit a job",
+		).toEqual([]);
+	});
+
 	it("signals and reads only processes of its own sandbox", () => {
 		expect(profile).toContain("(deny signal (target others))");
 		expect(profile).toContain("(allow signal (target same-sandbox))");
@@ -452,5 +493,75 @@ describe("what a fenced command reaches beyond its files", () => {
 				`${hidden} is hidden after the mounts`,
 			).toBeGreaterThan(mounted);
 		}
+	});
+
+	// The Mac's own list closes the browsers' profiles. The key pi caches
+	// to open Chrome's sealed cookies lies outside them, so the row in
+	// the package's list is what closes it here, where the key is there.
+	it("hides the key that opens Chrome's sealed cookies by the package's own row, after every mount", () => {
+		const home = "/Users/j";
+		const key = `${home}/.config/agentic-harness/chrome-cookie-key`;
+		const mounts = fenceArgs(
+			{ home, runtimeDir: undefined },
+			{
+				kind: (path) => {
+					if (path === key) return "file";
+					return key.startsWith(`${path}/`) ? "folder" : undefined;
+				},
+				entries: (folder) => (folder === home ? [".config"] : []),
+			},
+		);
+		const { profile } = seatbeltProfile(mounts, {
+			sockets: [],
+			real: same,
+			home,
+		});
+
+		// Read as sandbox-exec reads it, from where a run's text hands it over.
+		expect(deciding(`\nexec ${profile}`, key, "file-read*")).toBe(
+			`(deny file-read* file-write* (literal "${key}"))`,
+		);
+		expect(
+			deciding(
+				`\nexec ${profile}`,
+				`${home}/.config/pi/settings.json`,
+				"file-read*",
+			),
+			"the settings beside it still read",
+		).toMatch(/^\(allow /);
+
+		// Strict refuses every read in the home but a file's metadata, so
+		// there the row is what keeps the key's name and size.
+		const { profile: strict } = seatbeltProfile(mounts, {
+			sockets: [],
+			real: same,
+			home,
+			homeReads: [],
+		});
+		expect(deciding(`\nexec ${strict}`, key, "file-read-metadata")).toBe(
+			`(deny file-read-metadata (literal "${key}"))`,
+		);
+	});
+
+	// Each a folder beside the one Chrome's own channel keeps, which a
+	// rule on that one doesn't reach: a rule matches whole names.
+	it.each([
+		"Library/Application Support/Google/Chrome Beta",
+		"Library/Application Support/Google/Chrome Dev",
+		"Library/Application Support/Google/Chrome Canary",
+		"Library/Application Support/Chromium",
+	])("hides the profile a Mac's browser keeps at %s", (kept) => {
+		const home = "/Users/j";
+		const { profile } = seatbeltProfile(["--bind", home, home], {
+			sockets: [],
+			real: same,
+			home,
+		});
+
+		const cookies = `${home}/${kept}/Default/Cookies`;
+
+		expect(deciding(`\nexec ${profile}`, cookies, "file-read*")).toBe(
+			`(deny file-read* file-write* (subpath "${home}/${kept}"))`,
+		);
 	});
 });

@@ -3,15 +3,17 @@
 //! session is told in place of the words that have it make a
 //! quest, those words where it names none, the clause that names
 //! the cell its work comes from, and the shape of the seed that
-//! names it.
+//! names it; and the id a sprout names for its session's quest to
+//! be made under, how it is held and where it goes.
 
-use super::{Seed, origin_cell, said_back};
+use super::{RefusedAt, SEED_VARIABLE, Seed, Sprouted, origin_cell, said_back};
 use crate::flow::{Code, Refusal};
 use crate::wire::Sprout;
 
 /// What a session is told where its sprout names the `quest` it
-/// works, in place of the words that have it make one: to load that
-/// quest and make none, and, where the load is refused, to say so to
+/// works, in place of the words that have it make one: to extend that
+/// hypha, as its tool says loading it, and make none, and, where that
+/// is refused, to say so to
 /// `asker`, the cell that asked, or in its own session where no cell
 /// did, and stop. `what` is the work as the sentence before named it.
 /// Both sockets' sprouts say it by this one sentence. No node shares a
@@ -24,8 +26,8 @@ pub fn works_in(what: &str, quest: &str, asker: Option<&str>) -> String {
         None => "say so in this session, in the refusal's own words,".to_owned(),
     };
     format!(
-        "Work {what} in quest {quest}: load it now, with quest load {quest}, and make none. \
-         If that load is refused, {said} and do nothing more."
+        "Work {what} in hypha {quest}: extend it now, with hypha extend {quest}, and make none. \
+         If that is refused, {said} and do nothing more."
     )
 }
 
@@ -67,16 +69,171 @@ pub fn a_quests_id<'a>(
     })
 }
 
-/// What refuses `asked` at the own socket of the node of `realm`,
-/// before it is judged, where the quest it names is no quest's id
-/// ([`a_quests_id`]): by the code a launcher knows, ending on the
-/// call that lists them in that realm. [`super::starting`] holds it
-/// to an id too, so no session is told a word that is none, and
+/// What refuses `asked` at the own socket of the node of `realm`
+/// on the machine `here`,
+/// before it is judged, and the clause a line of the log says in
+/// the refusal's place: where the quest it names is no quest's id
+/// ([`a_quests_id`]), ending on the call that lists them in that
+/// realm, or where the id it names for its quest to be made under
+/// may not be named ([`made_as`]); each by the code a launcher
+/// knows. [`super::starting`] holds it to the same
+/// ([`named`]), so no session is told a word that is none, and
 /// names no realm, since it is asked with none.
 #[must_use]
-pub fn quest_refused(asked: &Sprout, realm: &str) -> Option<Refusal> {
-    let why = a_quests_id(asked.quest.as_deref()?, QUEST_KEY, Some(realm)).err()?;
-    Some(Refusal::new(Code::NotACell, why))
+pub fn quest_refused(asked: &Sprout, realm: &str, here: &str) -> Option<(Refusal, &'static str)> {
+    let quest = asked.quest.as_deref();
+    let no_quest = quest.and_then(|quest| a_quests_id(quest, QUEST_KEY, Some(realm)).err());
+    let (why, said) = if let Some(why) = no_quest {
+        (why, RefusedAt::NO_QUEST)
+    } else {
+        let why = made_as(quest, asked.quest_as.as_deref(), here).err()?;
+        (why, RefusedAt::NOT_MADE_AS)
+    };
+    Some((Refusal::new(Code::NotACell, why), said))
+}
+
+/// The quest `asked` names for its session to work and the id it
+/// names for one to be made under, each held as a socket of the
+/// node on `here` holds it ([`quest_refused`]), naming no realm.
+///
+/// # Errors
+///
+/// When the quest is no quest's id ([`a_quests_id`]) or the id may
+/// not be named ([`made_as`]), by the code a launcher knows.
+pub(super) fn named<'a>(
+    asked: &'a Sprout,
+    here: &str,
+) -> Result<(Option<&'a str>, Option<&'a str>), Refusal> {
+    let refused = |why: String| Refusal::new(Code::NotACell, why);
+    let quest = asked.quest.as_deref();
+    let quest = quest.map(|quest| a_quests_id(quest, QUEST_KEY, None));
+    let quest = quest.transpose().map_err(refused)?;
+    let under = made_as(quest, asked.quest_as.as_deref(), here).map_err(refused)?;
+    Ok((quest, under))
+}
+
+/// The most a refusal says back of a word that is no id to make a
+/// quest under ([`made_as`]), in characters as it is said back,
+/// its quotes among them, so the refusal is under 240 where its
+/// machine's name is 34 letters.
+const AS_SHOWN: usize = 24;
+
+/// The first letters of `word` as a refusal says them back
+/// ([`said_back`]): as many as are said in [`AS_SHOWN`] characters
+/// or fewer, since a backtick or a control among them is said as
+/// its code point, in more characters than one.
+fn shown_in_part(word: &str) -> String {
+    let mut shown = String::new();
+    for letter in word.chars() {
+        shown.push(letter);
+        if said_back(&shown).len() > AS_SHOWN {
+            shown.pop();
+            break;
+        }
+    }
+    said_back(&shown)
+}
+
+/// The id a sprout names for its session's quest to be made
+/// `under`, where it names one: an id its asker minted for a quest
+/// no session has made, written as a quest's id is, letters, digits
+/// and dashes and no dash first, since a harness reads it as one
+/// and its last part is the address the new cell answers to.
+/// `quest` is the quest the same sprout names for its session to
+/// work, and `here` the machine whose node holds it, which each
+/// refusal names first. Whether a quest of that id stands, or a
+/// cell answers to it, no node knows: the session's harness finds
+/// that as it makes the quest, and says so.
+///
+/// # Errors
+///
+/// When the sprout names a quest to work too, since one that stands
+/// is loaded and none is made; and when the id is written otherwise,
+/// saying no more of it than its first letters ([`shown_in_part`]),
+/// then the shape that works, and ending on the two ways on.
+pub fn made_as<'a>(
+    quest: Option<&str>,
+    under: Option<&'a str>,
+    here: &str,
+) -> Result<Option<&'a str>, String> {
+    let Some(under) = under else {
+        return Ok(None);
+    };
+    if quest.is_some() {
+        return Err(format!(
+            "{here} takes `quest` or `quest_as` on a sprout, never both, so nothing was \
+             started: leave one out"
+        ));
+    }
+    if origin_cell(under).is_ok() {
+        return Ok(Some(under));
+    }
+    Err(format!(
+        "{here} makes no quest under {}, so nothing was started: `quest_as` is one to 40 \
+         letters, digits and dashes, no dash first. Name one so written, or leave it out and \
+         the session mints its own",
+        shown_in_part(under)
+    ))
+}
+
+impl Sprouted {
+    /// Names `id` as the one its session's quest is made under
+    /// ([`made_as`]), in the seed of its start's command and of the
+    /// one written beside it for a zone that isn't checked out here,
+    /// and nowhere else: a harness takes that id from a seed alone,
+    /// and a node the start is handed on to needs no word of it.
+    /// Where a command has no seed, what it left out says the id
+    /// went with it.
+    pub(super) fn made_under(&mut self, id: &str) {
+        if !seeded_under(&mut self.start.command, id) {
+            self.left_out.reasons.push(goes_with_its_seed(id));
+        }
+        if let Some(out) = &mut self.out
+            && !seeded_under(&mut out.command, id)
+        {
+            out.reasons.push(goes_with_its_seed(id));
+        }
+    }
+}
+
+/// Has the seed `command` hands its session name `id` as the one its
+/// quest is made under, and says whether it has a seed to name it.
+fn seeded_under(command: &mut [String], id: &str) -> bool {
+    let seed = command.iter_mut().find_map(|word| {
+        let data = word.strip_prefix(SEED_VARIABLE)?.strip_prefix('=')?;
+        let serde_json::Value::Object(data) = serde_json::from_str(data).ok()? else {
+            return None;
+        };
+        Some((word, data))
+    });
+    let Some((word, mut data)) = seed else {
+        return false;
+    };
+    data.insert("quest_as".to_owned(), id.into());
+    *word = format!("{SEED_VARIABLE}={}", serde_json::Value::Object(data));
+    true
+}
+
+/// What a seed left out says of the `id` its sprout named for its
+/// quest to be made under: the session makes that quest as one
+/// naming no id does, so its asker learns the id only once it is up.
+fn goes_with_its_seed(id: &str) -> String {
+    format!(
+        "the id its quest was to be made under, {id}, goes with its seed, so its session \
+         makes that quest under an id of its own"
+    )
+}
+
+/// What the seed `data`, left out for what its session was told
+/// after, leaves to that session's first words
+/// ([`left_to_first_words`]), and that the id it named for its
+/// quest to be made under went with it, where it named one.
+pub(super) fn left_with(data: &serde_json::Map<String, serde_json::Value>) -> String {
+    let first = left_to_first_words(data.contains_key("quest"));
+    match data.get("quest_as").and_then(serde_json::Value::as_str) {
+        Some(id) => format!("{first}, {}", goes_with_its_seed(id)),
+        None => first.to_owned(),
+    }
 }
 
 /// How a socket's asker said the quest its sprout names
@@ -88,11 +245,26 @@ pub const QUEST_KEY: &str = "the key quest";
 /// answered whole and may be kept.
 const QUEST_SHOWN: usize = 80;
 
+/// The words a sprouted session is told first: to make the work its own
+/// quest at the top of the tree, seeded from the link or named by the
+/// words, and to own all of it, the cell it came `from` named beside
+/// who sprouted it ([`came_from`]) and tied by no call: no map reads
+/// a tie a session makes. Where its sprout names the `quest` it works,
+/// it is told to load that one and make none ([`works_in`]), owning
+/// no quest of its own.
+#[must_use]
+pub fn first_words(seed: &Seed, from: Option<&str>, quest: Option<&str>) -> String {
+    quest.map_or_else(
+        || makes_first(seed, from),
+        |quest| told_first(seed, from, quest),
+    )
+}
+
 /// The first words of a session whose sprout names the `quest` it
-/// works ([`super::first_words`]): the work, by its link or its
+/// works ([`first_words`]): the work, by its link or its
 /// words, then to load that quest and make none ([`works_in`]),
 /// owning no quest of its own.
-pub(super) fn told_first(seed: &Seed, from: Option<&str>, quest: &str) -> String {
+fn told_first(seed: &Seed, from: Option<&str>, quest: &str) -> String {
     match seed {
         Seed::Link(link) => format!(
             "The person sprouted this session from {link}. {} What the link's page says \
@@ -119,12 +291,12 @@ pub fn came_from(from: Option<&str>) -> String {
 }
 
 /// The first words of a session whose sprout names no quest
-/// ([`super::first_words`]): the work, by its link or its words, and
+/// ([`first_words`]): the work, by its link or its words, and
 /// the cell it came `from` where it names one ([`came_from`]), to
 /// make it a quest of its own at the top of the tree, and that the
 /// whole of that quest is its own. It is told no call that ties the
 /// quest to that cell: no map reads a tie a session makes.
-pub(super) fn makes_first(seed: &Seed, from: Option<&str>) -> String {
+fn makes_first(seed: &Seed, from: Option<&str>) -> String {
     let named = came_from(from);
     let make = match seed {
         Seed::Link(link) => format!(

@@ -121,6 +121,35 @@ has told of it since the session was carried, and ends: the
 session was told to expect word, and is not left to wait on
 silence.
 
+A move to another machine carries it the same way. What the watch
+writes down is the change's name, when it began and how the change
+last stood, none of it one machine's alone, so a carry
+leaves it in the session's log and the session's start where it
+lands watches on, asking that machine's node for word
+([job-workflow](../job-workflow/)). A presence says such a wait is
+laid again.
+
+- **Either carry leaves it.** An ordered carry and the person's own
+  Carry of a session to another machine both ask for the record
+  before the log is copied. A carry that can leave nothing, as for
+  a session nobody can name, ends the watch: an ordered one says
+  so in a note the session reads where it lands, the person's own
+  only on their screen and in its journal.
+- **Read again where it lands.** A log arrives through a quest's
+  handover, which a fenced command may write, so a record is taken
+  up only by its unit's name, its start and how the change stood,
+  each read to its shape; its start is held no later than now, so
+  the two hours are real; and no more are taken up than the
+  session's own reads could have laid.
+- **A node that never read the change** takes a minute or two, and
+  the session's watcher may stand only after its start, so a watch
+  taken up is given three minutes to hear of its change before the
+  session is told nothing here tells of it.
+- **Watched in both places for a moment.** The carry leaves the
+  watch in the log before the session closes where it was, so until
+  that close lands both machines' nodes are asked; where the close
+  fails, the carry says so and the run here is stopped.
+
 ## What It Leaves
 
 - A `gh` read made against another host, as one with `GH_HOST`

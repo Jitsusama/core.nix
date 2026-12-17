@@ -302,6 +302,141 @@ describe(
 	},
 );
 
+describe(
+	"hgate-run.sh weighing a path both moved that main's list gives to the rules",
+	SLOW,
+	() => {
+		const LIST = "scripts/both-moved-by-rules.txt";
+		/** A machine whose main lists `lines` and holds a dozen lines at each path. */
+		const listing = (lines: string[], ...paths: string[]) =>
+			ruled({
+				[LIST]: `# what the rules alone speak for\n\n${lines.join("\n")}\n`,
+				...Object.fromEntries(paths.map((path) => [path, LONG])),
+			});
+		/** Every one of `paths` with `line` written over by `whose`. */
+		const wrote = (paths: string[], line: string, whose: string) =>
+			Object.fromEntries(
+				paths.map((path) => [path, LONG.replace(line, `${whose} line`)]),
+			);
+		/** A head and a main that each wrote a line of its own to each path. */
+		const bothWrote = (on: Kept, ...paths: string[]) =>
+			parted(
+				on,
+				wrote(paths, "line 2", "the head's"),
+				wrote(paths, "line 9", "main's"),
+			);
+		const stoppedAt = (main: string, left: string, such: string): string =>
+			`stopped: origin's main ${main} and the head both moved 1 path(s) of the package since the head left main at ${left}, such as ${such}, and the rules alone don't speak for a file two changes made: `;
+
+		it.each([
+			["a README.md in any folder", "docs/README.md", "**/README.md"],
+			[
+				"a list under tests/package",
+				"tests/package/code/waiting.txt",
+				"tests/package/**/*.txt",
+			],
+			["a data file the list names", "data/clocks.json", "data/clocks.json"],
+		])(
+			"runs main's rules where both moved %s, and says the path",
+			async (_kind, path, named) => {
+				const on = await listing([named], path);
+				const { head, main, tree } = await bothWrote(on, path);
+
+				const { code, result } = await weighed(on, head);
+
+				expect(code).toBe(0);
+				expect(result).toContain(
+					`merged: origin's main ${main} and the head both moved 1 path(s) that main's ${LIST} gives to the rules alone, each on a line below\nby-rules ${path}\n`,
+				);
+				expect(result).toContain(
+					`merged-rules: main's rules ran in work over ${tree}\n`,
+				);
+				expect(line(on, head)).toContain(
+					`head ${head} main ${main} merged ${tree}\n`,
+				);
+			},
+		);
+
+		it("ends 96 where both moved a data file the list doesn't name, beside a path it does", async () => {
+			const on = await listing(
+				["**/README.md"],
+				"README.md",
+				"data/steers.json",
+			);
+			const { head, main, left } = await bothWrote(
+				on,
+				"README.md",
+				"data/steers.json",
+			);
+
+			const { code, result } = await weighed(on, head);
+
+			expect(code).toBe(96);
+			expect(result).toContain(stoppedAt(main, left, "data/steers.json"));
+			expect(result).not.toContain("by-rules ");
+			expect(line(on, head)).toBe("");
+		});
+
+		it("reads main's copy of the list and never the head's", async () => {
+			const on = await ruled({ "data/steers.json": LONG });
+			const { head, main, left } = await parted(
+				on,
+				{
+					[LIST]: "data/steers.json\n",
+					...wrote(["data/steers.json"], "line 2", "the head's"),
+				},
+				wrote(["data/steers.json"], "line 9", "main's"),
+			);
+
+			const { code, result } = await weighed(on, head);
+
+			expect(code).toBe(96);
+			expect(result).toContain(stoppedAt(main, left, "data/steers.json"));
+			expect(line(on, head)).toBe("");
+		});
+
+		it.each([
+			"/README.md",
+			":(glob)**",
+			"!README.md",
+			"^README.md",
+			"data/../README.md",
+		])(
+			"leaves the whole list unread where a line of it is %s, naming the line",
+			async (line) => {
+				const on = await listing(["**/README.md", line], "README.md");
+				const { head, main, left } = await bothWrote(on, "README.md");
+
+				const { code, result } = await weighed(on, head);
+
+				expect(code).toBe(96);
+				expect(result).toContain(
+					`unlisted: main's ${LIST} holds the line ${line}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the rules nothing\n`,
+				);
+				expect(result).toContain(stoppedAt(main, left, "README.md"));
+				expect(result).not.toContain("by-rules ");
+			},
+		);
+
+		it("ends 96 where git can't join a path the list names", async () => {
+			const on = await listing(["**/README.md"], "README.md");
+			const { head, main } = await parted(
+				on,
+				wrote(["README.md"], "line 3", "the head's"),
+				wrote(["README.md"], "line 3", "main's"),
+			);
+
+			const { code, result } = await weighed(on, head);
+
+			expect(code).toBe(96);
+			expect(result).toContain(
+				`stopped: git makes no one tree of origin's main ${main} and the head (merge-tree ended 1, `,
+			);
+			expect(line(on, head)).toBe("");
+		});
+	},
+);
+
 describe("hgate-run.sh refusing to weigh a merged tree", SLOW, () => {
 	/** That `on`'s rules never ran and no line was left for `head`. */
 	const unweighed = (on: Kept, head: string): void => {

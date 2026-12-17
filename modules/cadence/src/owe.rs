@@ -385,6 +385,15 @@ pub(crate) fn done(
              nothing is held"
         ));
     }
+    // So with an ask of a measure the hour still makes and asks no one
+    // of now: the hour closed it saying so to its journal alone, and its
+    // owner was asked before to say what fixed it.
+    if hour::unasked_now(key) && ledger.iter().any(|e| !e.open && e.key == key) {
+        return Ok(format!(
+            "cadence: {key} was closed already, as the hour asks no one of its measure now, \
+             so nothing is held"
+        ));
+    }
     let Some(fix) = fix else {
         if ledger.iter().any(|e| e.open && e.key == key) {
             return Err(wrongly(
@@ -1278,6 +1287,47 @@ mod tests {
             Err(Exit::NotFound),
             "a withdrawn measure's key that was never filed was said closed"
         );
+    }
+
+    /// The hour closes an ask of the pains said again, which it asks no
+    /// one of now, saying so to the journal alone. Its owner, asked
+    /// before to say what fixed it, is told the same when it does, with
+    /// a fix or none, and its fix holds nothing; a key never filed is
+    /// still no key (round 20261216T041313, F3, F11, F15).
+    #[test]
+    fn a_word_on_an_ask_the_hour_asks_no_one_of_now_is_told_it_was_closed() {
+        let key = "hour:pains-said-again";
+        let told = format!(
+            "cadence: {key} was closed already, as the hour asks no one of its measure now, \
+             so nothing is held"
+        );
+        for fix in [None, Some("core #6000")] {
+            let mut ledger = Vec::new();
+            assert_eq!(
+                done(&mut ledger, key, fix, 2 * DAY).map_err(|f| f.exit),
+                Err(Exit::NotFound),
+                "a key the hour asks no one of, never filed, was said closed"
+            );
+            owe(
+                &mut ledger,
+                Owed {
+                    kind: "drag".to_owned(),
+                    ..owed(key, DUE)
+                },
+                "d1",
+                DAY,
+            );
+            assert!(settle(&mut ledger, key), "the hour couldn't close its drag");
+            assert_eq!(
+                (
+                    done(&mut ledger, key, fix, 2 * DAY).map_err(|f| f.exit),
+                    ledger[0].fixed.as_deref()
+                ),
+                (Ok(told.clone()), None),
+                "a word on an ask the hour asks no one of now, its fix {fix:?}, read as a \
+                 key unknown, or its fix was held"
+            );
+        }
     }
 
     /// A class of cause closed with no fix named is asked again the next

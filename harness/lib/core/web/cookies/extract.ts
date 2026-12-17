@@ -11,6 +11,8 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { tidyTree } from "../../../internal/files/remove-tree.ts";
+import { sealedFolder } from "../sealed.ts";
 import {
 	type CookieKeys,
 	getDecryptionKeys,
@@ -135,24 +137,89 @@ interface CookieRow {
 	samesite: number;
 }
 
+/** How long a copy another pi left may stand before it is taken as left behind. */
+const COPY_LEFT_MS = 60 * 60_000;
+
+/** A copy as it was named in the temporary folder until 16 December 2026. */
+const FORMER_COPY = /^pi-chrome-cookies-\d+\.db(-wal|-shm)?$/;
+
+/**
+ * Removes the copies an earlier pi left in the temporary folder, each
+ * every site's cookies where a fenced command reads: one killed
+ * mid-query, or whose query's module wouldn't load, left its own. By
+ * name and never through one, so a link a command laid there is the
+ * most that goes.
+ */
+function removeFormerCopies(): void {
+	const temp = os.tmpdir();
+	const named = fs.existsSync(temp) ? fs.readdirSync(temp) : [];
+	for (const name of named.filter((name) => FORMER_COPY.test(name))) {
+		try {
+			fs.unlinkSync(path.join(temp, name));
+		} catch {
+			// Taken meanwhile, or no file: nothing of the person's is there.
+		}
+	}
+}
+
+/**
+ * Removes the folder one copy was made in. Its few files are pi's own,
+ * in a folder no command writes, so they go one by one with nothing
+ * walked; only where that fails does the system's `rm` take the tree.
+ */
+function removeCopy(folder: string): void {
+	try {
+		for (const name of fs.readdirSync(folder)) {
+			fs.unlinkSync(path.join(folder, name));
+		}
+		fs.rmdirSync(folder);
+	} catch {
+		tidyTree(folder);
+	}
+}
+
+/**
+ * A copy of Chrome's cookie file to query, since Chrome holds its own
+ * locked, and what removes it. It is the whole file, every site's
+ * cookies, so it is made in a folder of its own within the one the
+ * fence hides (`../sealed.ts`), never the temporary folder, where a
+ * fenced command would read it or lay a link at its name first.
+ * Nothing where that folder can't be made: no cookie is read then. A
+ * copy a pi killed mid-query left there goes with the next one made.
+ */
+export function copiedAside(
+	dbPath: string,
+): { db: string; remove: () => void } | undefined {
+	removeFormerCopies();
+	const copies = sealedFolder("cookies");
+	if (copies === undefined) return undefined;
+	for (const left of fs.readdirSync(copies)) {
+		const at = path.join(copies, left);
+		const made = fs.lstatSync(at, { throwIfNoEntry: false })?.mtimeMs;
+		if (made !== undefined && Date.now() - made > COPY_LEFT_MS) removeCopy(at);
+	}
+	const folder = fs.mkdtempSync(path.join(copies, "query-"));
+	const db = path.join(folder, "Cookies");
+	const remove = () => removeCopy(folder);
+	try {
+		fs.copyFileSync(dbPath, db);
+		for (const suffix of ["-wal", "-shm"]) {
+			const src = dbPath + suffix;
+			if (fs.existsSync(src)) fs.copyFileSync(src, db + suffix);
+		}
+	} catch (error) {
+		remove();
+		throw error;
+	}
+	return { db, remove };
+}
+
 async function queryCookies(
 	dbPath: string,
 	hostKeys: string[],
 ): Promise<CookieRow[]> {
-	const tmpDb = path.join(os.tmpdir(), `pi-chrome-cookies-${Date.now()}.db`);
-	fs.copyFileSync(dbPath, tmpDb);
-	for (const suffix of ["-wal", "-shm"]) {
-		const src = dbPath + suffix;
-		if (fs.existsSync(src)) {
-			fs.copyFileSync(src, tmpDb + suffix);
-		}
-	}
-
-	// We lazy-import sqlite3 because it's a native module and
-	// we only want to load it when cookies are actually needed,
-	// not on every extension load.
-	const sqlite3 = await import("sqlite3");
-	const db = new sqlite3.default.Database(tmpDb, sqlite3.default.OPEN_READONLY);
+	const copy = copiedAside(dbPath);
+	if (copy === undefined) return [];
 
 	const placeholders = hostKeys.map(() => "?").join(", ");
 	const sql = `
@@ -162,20 +229,27 @@ async function queryCookies(
 		WHERE host_key IN (${placeholders})
 	`;
 
-	return new Promise((resolve, reject) => {
-		db.all(sql, hostKeys, (err: Error | null, rows: CookieRow[]) => {
-			db.close();
-			for (const f of [tmpDb, `${tmpDb}-wal`, `${tmpDb}-shm`]) {
-				try {
-					fs.unlinkSync(f);
-				} catch {
-					/* temp file cleanup: safe to ignore */
-				}
-			}
-			if (err) reject(err);
-			else resolve(rows || []);
+	// The copy goes however the query ends, a module that won't load
+	// included, so none outlasts its one query.
+	try {
+		// We lazy-import sqlite3 because it's a native module and
+		// we only want to load it when cookies are actually needed,
+		// not on every extension load.
+		const sqlite3 = await import("sqlite3");
+		const db = new sqlite3.default.Database(
+			copy.db,
+			sqlite3.default.OPEN_READONLY,
+		);
+		return await new Promise((resolve, reject) => {
+			db.all(sql, hostKeys, (err: Error | null, rows: CookieRow[]) => {
+				db.close();
+				if (err) reject(err);
+				else resolve(rows || []);
+			});
 		});
-	});
+	} finally {
+		copy.remove();
+	}
 }
 
 const SAMESITE_MAP: Record<number, "Strict" | "Lax" | "None" | undefined> = {

@@ -150,6 +150,17 @@ export function fakePi(overrides: Partial<ExtensionAPI> = {}): FakePi {
 	return { ...fake, ...overrides, recorded } as unknown as FakePi;
 }
 
+/** A tool as a test calls the one an extension registered: no signal, no update, and the words it answers. */
+export interface CalledTool {
+	execute(
+		id: string,
+		params: unknown,
+		signal: undefined,
+		onUpdate: undefined,
+		ctx: unknown,
+	): Promise<{ content: { type: string; text: string }[] }>;
+}
+
 /** A log whose start handed it nothing, then a line the person typed. */
 export const TYPED_IN: readonly unknown[] = [
 	{

@@ -84,6 +84,15 @@ async function pushedWork(): Promise<string> {
 	return (await git(checkout, "rev-parse", BRANCH)).trim();
 }
 
+/** Commit on the branch on the remote, as a push after the close would. */
+async function movedSince(): Promise<string> {
+	await git(origin, "checkout", "-q", BRANCH);
+	writeFileSync(join(origin, "later.md"), "more\n");
+	await git(origin, "add", ".");
+	await git(origin, "commit", "-qm", "pushed after the close");
+	return (await git(origin, "rev-parse", "HEAD")).trim();
+}
+
 /**
  * The change as the act that closed it knows it, nothing holding it,
  * its host keeping its head under a ref of the change's own unless
@@ -203,11 +212,7 @@ describe("the branch of a change that was just closed unmerged", () => {
 
 	it("stays on a remote that has moved it since the close", async () => {
 		const change = await closed();
-		await git(origin, "checkout", "-q", BRANCH);
-		writeFileSync(join(origin, "later.md"), "more\n");
-		await git(origin, "add", ".");
-		await git(origin, "commit", "-qm", "pushed after the close");
-		const moved = (await git(origin, "rev-parse", "HEAD")).trim();
+		const moved = await movedSince();
 
 		const ended = await endClosedBranch(exec, checkout, change);
 
@@ -496,5 +501,127 @@ describe("the branch of a closed change that is opened again", () => {
 			`Its branch ${BRANCH} was not looked for, since the checkout's origin is not acme/heron.`,
 		);
 		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBeUndefined();
+	});
+});
+
+/** A host that keeps a closed change's head itself, under no ref. */
+const HOST_KEEPS = { keptUnder: undefined, keptByHost: true } as const;
+
+describe("the branch of a closed change whose host keeps its head itself, under no ref", () => {
+	it("goes from the remote while it is at the head that closed, and stays in the checkout", async () => {
+		const change = await closed(HOST_KEEPS, false);
+
+		const ended = await endClosedBranch(exec, checkout, change);
+
+		expect(ended).toEqual({
+			remote: true,
+			local: false,
+			said: `Its branch ${BRANCH} (${short(change.head)}) went from origin, whose host keeps the head it closed at; a reopen through this tool puts it back. This checkout's own stays, since nothing merged it.`,
+		});
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBeUndefined();
+		expect(await at(checkout, `refs/heads/${BRANCH}`), "local").toBe(
+			change.head,
+		);
+	});
+
+	it("stays on a remote that has moved it since the close, which its host never recorded", async () => {
+		const change = await closed(HOST_KEEPS, false);
+		const moved = await movedSince();
+
+		const ended = await endClosedBranch(exec, checkout, change);
+
+		expect(ended).toEqual({
+			remote: false,
+			local: false,
+			said: `Its branch ${BRANCH} stays on origin, which has it at ${short(moved)} now and not the head that closed.`,
+		});
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBe(moved);
+	});
+
+	it("is held to the ref its host names where it names one too", async () => {
+		const change = await closed({ keptByHost: true }, false);
+
+		const ended = await endClosedBranch(exec, checkout, change);
+
+		expect(ended.said).toBe(
+			`Its branch ${BRANCH} stays, since origin has no ${KEPT} keeping its commits, and nothing merged them.`,
+		);
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBe(
+			change.head,
+		);
+	});
+
+	it("is put back from that head as the change is opened again, by a checkout that never held it", async () => {
+		const change = await closed(HOST_KEEPS, false);
+		const head = change.head ?? "";
+		await endClosedBranch(exec, checkout, change);
+		// Over the wire, as a host is reached: a clone by path would be
+		// handed every commit the remote holds, on a branch or not.
+		const other = join(root, "other");
+		await git(root, "clone", "-q", `file://${origin}`, other);
+		await git(other, "remote", "set-url", "origin", origin);
+		const held = await exec("git", ["-C", other, "cat-file", "-e", head]);
+		expect(held.code, "held before").not.toBe(0);
+
+		const back = await restoreClosedBranch(exec, other, change);
+
+		expect(back).toBe(
+			`Its branch ${BRANCH} was put back on origin at ${short(head)}, from the head its host keeps.`,
+		);
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBe(head);
+	});
+
+	it("is left as it is while it is on the remote", async () => {
+		const change = await closed(HOST_KEEPS, false);
+
+		const back = await restoreClosedBranch(exec, checkout, change);
+
+		expect(back).toBeUndefined();
+	});
+
+	it("is not looked for where no tool here put the change up", async () => {
+		const change = await closed(HOST_KEEPS, false);
+		await git(origin, "update-ref", "-d", `refs/heads/${BRANCH}`);
+
+		const back = await restoreClosedBranch(exec, checkout, {
+			...change,
+			proposedHere: false,
+		});
+
+		expect(back).toBeUndefined();
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBeUndefined();
+	});
+
+	it("says what mends it where the remote won't hand over the head", async () => {
+		const change = await closed(HOST_KEEPS, false);
+		await git(origin, "update-ref", "-d", `refs/heads/${BRANCH}`);
+		const lost = "0123456789abcdef0123456789abcdef01234567";
+
+		const back = await restoreClosedBranch(exec, checkout, {
+			...change,
+			head: lost,
+		});
+
+		expect(back).toMatch(
+			new RegExp(
+				`^Its branch ${BRANCH} is not on origin, and its head ${short(lost)} couldn't be fetched from origin to put it back \\(.+\\)\\. Push ${BRANCH} from a checkout that holds ${short(lost)}\\.$`,
+				"s",
+			),
+		);
+		expect(await at(origin, `refs/heads/${BRANCH}`), "remote").toBeUndefined();
+	});
+
+	it("says a head that was never read, and puts nothing back", async () => {
+		const change = await closed(HOST_KEEPS, false);
+		await git(origin, "update-ref", "-d", `refs/heads/${BRANCH}`);
+
+		const back = await restoreClosedBranch(exec, checkout, {
+			...change,
+			head: undefined,
+		});
+
+		expect(back).toBe(
+			`Its branch ${BRANCH} is not on origin, and the change's head wasn't read to put it back at.`,
+		);
 	});
 });

@@ -8,6 +8,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	hosted,
 	sessionCwd,
+	sessionEnv,
 	type sessionOwner,
 } from "../../../lib/core/session/index.ts";
 import { arrivedFrom } from "../../../lib/internal/carry/arrival-from.ts";
@@ -36,6 +37,7 @@ import {
 	type Presences,
 	windowTitle,
 } from "../../../lib/mesh/presence.ts";
+import { takeRealmChosen } from "../../../lib/mesh/presence-realm.ts";
 import type { Sense } from "../../../lib/mesh/sense.ts";
 import {
 	carriedSaid,
@@ -63,6 +65,39 @@ export const SENSES_CARRIED = "mesh-senses-carried";
 
 /** What a session is told of the groups and stops its log kept, and which it took up. */
 export const HEARD_CARRIED = "mesh-heard-carried";
+
+/** What a session's log notes of a starter's word that was out of shape. */
+export const REALM_CHOSEN_MISSHAPEN = "mesh-realm-chosen-misshapen";
+
+/**
+ * The word the starter of this run left that it chose the session's
+ * realm, taken out of the environment the session's own children get:
+ * a host's conversation environment, and the one this extension reads.
+ * One out of shape is noted in its log, once, and reads as none.
+ */
+function realmChosenAtStart(
+	m: MeshState,
+	started: ExtensionContext,
+): { realmChosenBy?: string } {
+	const held = hosted() ? sessionEnv(started) : undefined;
+	const word = takeRealmChosen(
+		{
+			get: (name) => (held ? held.get(name) : m.env[name]),
+			delete: (name) => {
+				held?.delete(name);
+				delete m.env[name];
+			},
+		},
+		(said) => {
+			try {
+				m.pi.appendEntry(REALM_CHOSEN_MISSHAPEN, { said });
+			} catch {
+				// With no log to write to, only the note is lost.
+			}
+		},
+	);
+	return word === undefined ? {} : { realmChosenBy: word };
+}
 
 /** What a session is told when its work sets joined groups aside. */
 export const SET_ASIDE = "mesh-set-aside";
@@ -144,9 +179,11 @@ export function presenceAtStart(
 	// stood in a presence that stayed behind or is gone (senses-kept.ts).
 	const carried = sensesCarriedIn(branch, here, startedOn);
 	// Its log keeps what it senses, which a carry takes with it.
-	const keeper = sensesKeeper(branch, here, session, (senses) =>
-		m.pi.appendEntry(SENSES_KEPT, senses),
-	);
+	const sensesOver = (entries: readonly unknown[]) =>
+		sensesKeeper(entries, here, session, (senses) =>
+			m.pi.appendEntry(SENSES_KEPT, senses),
+		);
+	let keeper = sensesOver(branch);
 	// Kept unless what its log holds couldn't be told, as said below.
 	let keepingSenses = true;
 	const keepSenses = (senses: readonly Sense[]) => {
@@ -161,9 +198,11 @@ export function presenceAtStart(
 		arrivedFrom: () =>
 			arrivedFrom(session, m.env.PI_QUEST_WORKSPACES || questWorkspacesRoot()),
 	});
-	const keepHeard = heardKeeper(branch, here, session, (heard) =>
-		m.pi.appendEntry(HEARD_KEPT, heard),
-	);
+	const heardOver = (entries: readonly unknown[]) =>
+		heardKeeper(entries, here, session, (heard) =>
+			m.pi.appendEntry(HEARD_KEPT, heard),
+		);
+	let keepHeard = heardOver(branch);
 	// Kept only once what its log kept is taken up, so the log never
 	// says of this machine what a presence here held before that.
 	let keepingHeard = false;
@@ -207,6 +246,8 @@ export function presenceAtStart(
 		}),
 		// Which mycelium matches against the machine it carries to.
 		fence: fenceKindOf(m.env),
+		// Which starter chose its realm, where one did (presence-realm.ts).
+		...realmChosenAtStart(m, started),
 		// Which steps a node may write in a word that a carry of this
 		// session failed, since this harness believes no other.
 		carryFailedSteps: CARRY_FAILED_STEPS,
@@ -238,6 +279,32 @@ export function presenceAtStart(
 			),
 	});
 	m.peer = peer;
+	// A leaf moved in its tree leaves behind every entry written after
+	// the one it moved to, and a start reads only the branch it is
+	// handed. So each keeper is made again over that branch and handed
+	// what the peer holds, which it writes unless the branch's newest
+	// entry says the same already. What this start didn't keep, as
+	// untold, a move doesn't keep either. It is written at the move and
+	// not at the session's next word, since the harness writes entries
+	// of its own at any time, as a glance or what a shutdown keeps, and
+	// each makes the branch moved to the one the next start reads. So a
+	// point come back to is written at each coming: what an earlier one
+	// wrote hangs below that point, on no branch that ends at it.
+	m.keepAfterMove = (moved) => {
+		keeper = sensesOver(moved);
+		keepHeard = heardOver(moved);
+		try {
+			keepSenses(peer.senses);
+		} catch {
+			// With no log to write to, a carry finds none, as before.
+		}
+		if (!keepingHeard) return;
+		try {
+			keepHeard(peer.joined, peer.stops);
+		} catch {
+			// With no log to write to, a carry finds none, as before.
+		}
+	};
 	const sensesSaid = carried ? carriedSaid(carried, peer.senses) : undefined;
 	// Told before they are kept as said here, as its groups are below:
 	// the senses of an entry naming no session stand nowhere but in

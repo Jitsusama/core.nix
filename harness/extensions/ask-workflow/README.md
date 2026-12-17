@@ -11,6 +11,10 @@ each with predefined options. You pick from the options or
 type a free-form response. When there are multiple questions,
 they're navigated via a tab bar.
 
+The tool loads on demand: a session reads one line of it in the
+index of tools that load on demand, and `tool_search` declares it
+when the agent has a question to put.
+
 A question can name a `recommended` option. You see it marked
 as recommended. While you are away (see
 [away-workflow](../away-workflow/)) nothing is asked: the
@@ -24,6 +28,13 @@ and answer it where you are: what you pick or type there is taken
 as if picked or typed here (the mesh workflow's `answer` steer).
 Several questions at once say only their words, so they are
 answered in the window.
+
+A session its host bound with no screen of pi's has no window of
+pi's to answer in. There a single question is said at once, its
+words whole beside its choices, for the window that reads the
+session from its machine's node to draw, and what you pick or
+type there is taken the same way. Several questions at once are
+not said yet, and the agent is told to ask them one at a time.
 
 A question never holds its session for long. Left unanswered
 five minutes, or asked while your screen is locked or you are

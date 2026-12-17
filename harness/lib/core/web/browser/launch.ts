@@ -9,6 +9,7 @@
  */
 
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { setTimeout } from "node:timers";
 import type { Browser } from "puppeteer-core";
 import { removeTree } from "../../../internal/files/remove-tree.ts";
@@ -69,8 +70,10 @@ async function launchOnce(executablePath: string): Promise<Browser> {
 		],
 		dumpio: false,
 		// Off the session bus, so Chrome can't move itself into the
-		// person's app.slice and stays in this session's.
-		env: headlessEnvironment(),
+		// person's app.slice and stays in this session's; and its crash
+		// reports in its own profile, never the person's, which a fence
+		// keeps from a pi inside it.
+		env: headlessEnvironment(process.env, path.join(profileDir, "crashes")),
 		// Puppeteer's own handlers kill Chrome and then call process.exit,
 		// taking the exit from the host; the ones above kill it without.
 		handleSIGINT: false,

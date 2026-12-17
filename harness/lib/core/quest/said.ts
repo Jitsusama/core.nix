@@ -125,11 +125,11 @@ const PRIORITY_SAID: Readonly<Record<QuestPriority, string>> = {
 	someday: "latent",
 };
 
-/** The priority a record keeps for `word`, old or new, or undefined for none. */
 /** The growths a refusal offers, from a hypha's front to its rest. */
 export const PRIORITY_WORDS =
 	"apical, vegetative, primordial, sclerotial or latent";
 
+/** The priority a record keeps for `word`, old or new, or undefined for none. */
 export function keptPriority(
 	word: string | undefined,
 ): QuestPriority | undefined {
@@ -167,6 +167,37 @@ export function saidStatus(status: string): string {
 	return STATUS_SAID[status] ?? status;
 }
 
+/**
+ * The status a record keeps for `word`, as kept or as said: a filter
+ * takes the word a row showed. A status said as it is kept is itself.
+ */
+export function keptStatus(word: string): string {
+	return keptFor(STATUS_SAID, word) ?? word;
+}
+
+/** What a hypha's record keeps of where it stands, as a row says it. */
+export interface Standing {
+	kind: QuestKind;
+	status: string;
+	priority: string;
+	parent: string | null;
+}
+
+/** The growth an answer gives for a `priority` read from a record. */
+export function saidGrowth(priority: string): string {
+	return (
+		(PRIORITY_SAID as Readonly<Record<string, string>>)[priority] ?? priority
+	);
+}
+
+/**
+ * Where a hypha stands, in the words the tool takes back: a session
+ * that reads `priority: apical` here can feed or find by that word.
+ */
+export function saidStanding(at: Standing): string {
+	return `kind: ${saidKind(at.kind)}  status: ${saidStatus(at.status)}  priority: ${saidGrowth(at.priority)}  leading: ${at.parent ?? "none"}`;
+}
+
 /** The key of `said` that `word` names, as kept or as said, or undefined. */
 function keptFor<Kept extends string>(
 	said: Readonly<Record<Kept, string>>,
@@ -182,7 +213,7 @@ function keptFor<Kept extends string>(
 const TAG = /^[0-9A-Z]{6}$/u;
 
 /** A hypha's long id, as every record made before the tag stood alone has it. */
-const LONG = /^QEST-\d{8}-([0-9A-Z]{6})$/u;
+const LONG = /^(?:QEST|HYPH)-\d{8}-([0-9A-Z]{6})$/u;
 
 /** Whether `text` is shaped as a hypha's tag standing alone. */
 export function isTag(text: string): boolean {

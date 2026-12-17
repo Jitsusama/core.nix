@@ -268,7 +268,7 @@ fn the_guarded_words_maker_that_says_nothing_where_it_read_none_is_written_where
 // its session works at the node's own socket as at a worker's, and
 // both tell that session to load it in one sentence, written once.
 // Two copies would drift, and a harness reads the words. Counted by
-// the letters `with quest load` in what runs: a sentence reworded
+// the letters `with hypha extend` in what runs: a sentence reworded
 // past them in a second place moves nothing here.
 #[test]
 fn the_sentence_that_has_a_session_load_a_quest_is_written_once_in_the_sprouts_own_source() {
@@ -278,7 +278,7 @@ fn the_sentence_that_has_a_session_load_a_quest_is_written_once_in_the_sprouts_o
         .filter_map(|path| {
             let text = std::fs::read_to_string(&path).expect("a source");
             let runs = uncommented(&outside_its_tests(&text));
-            let times = runs.matches("with quest load").count();
+            let times = runs.matches("with hypha extend").count();
             let named = path.strip_prefix(&src).expect("a source under src");
             (times > 0).then(|| (named.display().to_string(), times))
         })

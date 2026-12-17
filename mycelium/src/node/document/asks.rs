@@ -10,7 +10,8 @@ use crate::forage;
 use crate::node::{Processes, Shared, link_end};
 use crate::record::Session;
 use crate::store::Store;
-use crate::wire::{AskedBy, Document, Hypha, HyphaPiece, Reply, Response, View};
+use crate::wire::{AskedBy, Chemosense, Chemosensed, Document, Hypha, HyphaPiece, OneMachine};
+use crate::wire::{Reply, Response, View};
 
 impl<S: Store> Shared<S> {
     /// The answer to a client of this node's own socket asking for the
@@ -51,6 +52,25 @@ impl<S: Store> Shared<S> {
         let at = At { begins, hash };
         self.hypha_at(quest, Some(document), asked_by, Some(at))
             .await
+    }
+
+    /// The answer to a client of this node's own socket asking which
+    /// of this machine's quests say `asked`'s words
+    /// ([`crate::wire::Request::Chemosense`]): this node's own records
+    /// and no other machine's, under its own name, once the ask is
+    /// seen to keep its bounds. The log names the asker as the kernel
+    /// does, as it does of a quest asked for.
+    pub(in crate::node) async fn chemosense(&self, asked: Chemosense) -> Reply {
+        asked.bounded()?;
+        let procs = match self.processes.kernel() {
+            Processes::Folder(procs) => Some(procs.as_path()),
+            _ => None,
+        };
+        let client = (self.client, self.client_user);
+        let by = crate::take::told::Asker::of(client, procs, None).to_string();
+        let said = Arc::clone(&self.documents).chemosensed(by, asked).await?;
+        let machines = vec![OneMachine::said(self.machine.clone(), said)];
+        Ok(Response::Chemosense(Chemosensed { machines }))
     }
 
     /// [`Self::hypha`], and with `at` the piece of the document that

@@ -28,6 +28,7 @@ import type { Exec } from "../../../lib/core/exec/index.ts";
 import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { oddCheckoutIn } from "../../../lib/core/work/odd-checkout.ts";
 import { oddLockWords } from "../../../lib/core/work/odd-entries.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	LATE_MS,
 	type LateWriter,
@@ -108,7 +109,7 @@ describe("a main checkout's own git folder", () => {
 	it("passes a socket, as git's own fsmonitor daemon keeps one, whose open fails at once", async () => {
 		const server = createServer();
 		await new Promise<void>((done) =>
-			server.listen(join(git, "fsmonitor--daemon.ipc"), done),
+			server.listen(socketName(join(git, "fsmonitor--daemon.ipc")), done),
 		);
 		try {
 			expect(oddCheckoutIn(git)).toBeUndefined();

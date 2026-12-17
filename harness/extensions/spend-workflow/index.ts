@@ -76,8 +76,10 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
+import { toldLedgerTools } from "../../lib/ledger/index.ts";
 import { builtFromAt } from "../../lib/mesh/built-from.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
+import { boundFolder, RESOURCES_FOLDER } from "./bound.ts";
 import { budgetAsks, registerBudgetItem } from "./budget-item.ts";
 import { formatHoldings, measureQuests } from "./disk.ts";
 import { elsewhereCut, whyUnheard } from "./elsewhere.ts";
@@ -89,6 +91,7 @@ import {
 	registerKeeper,
 	stampedPass,
 } from "./keeper.ts";
+import { answerQuestSpent } from "./quest-spent.ts";
 import {
 	formatBill,
 	formatElsewhere,
@@ -105,7 +108,7 @@ import { recordWhoServed } from "./served.ts";
 import { settlingAfter } from "./unread.ts";
 
 /** Where each session's per-turn resource figures are kept. */
-const resourcesDir = () => join(stateDir("observability"), "resources");
+const resourcesDir = () => join(stateDir("observability"), RESOURCES_FOLDER);
 
 /** The period the bill is asked for when the caller names none. */
 const BILL_PERIOD: BillPeriod = "30 days";
@@ -309,6 +312,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			watermarks,
 			undefined,
 			AbortSignal.any([ending.signal, lost]),
+			toldLedgerTools().relays,
 		)
 			.then(async (outcome) => {
 				// Other machines' sessions write no log here, so each pass
@@ -357,14 +361,16 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		}
 	};
 
-	// The keeper's pass alone takes away the table nothing reads: it is
-	// the one pass every machine runs unasked, and it is told when its
-	// own lease is lost.
+	// The keeper's pass alone takes away the table nothing reads, and
+	// then keeps the folder within its bound: it is the one pass every
+	// machine runs unasked, and it is told when its own lease is lost.
 	const keeping = settlingAfter(
 		() => stateDir("observability"),
 		open,
 		indexOnce,
 		ending.signal,
+		Date.now,
+		(opened, stop) => boundFolder(stateDir("observability"), opened, stop),
 	);
 	registerKeeper(pi, keeping.pass);
 
@@ -372,9 +378,35 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 	// whatever it says. Opened after the store, which makes the views.
 	const openReader = async (): Promise<LedgerReader> => {
 		await open();
-		reader ??= await openLedgerReader(ledgerPath);
-		return reader;
+		return readOnly();
 	};
+
+	// The one opening of that connection, shared, so two asks at once
+	// open one and none is left unclosed. It opens no store: the ledger
+	// is read as its last pass left it, or not at all where no pass of
+	// this shape has made it.
+	let readerOpening: Promise<LedgerReader> | null = null;
+	const readOnly = (): Promise<LedgerReader> => {
+		if (ending.signal.aborted) return Promise.reject(new Error(LEDGER_CLOSED));
+		readerOpening ??= openLedgerReader(
+			join(stateDir("observability"), "ledger.db"),
+		).then(
+			(opened) => {
+				reader = opened;
+				return opened;
+			},
+			(error: unknown) => {
+				readerOpening = null;
+				throw error;
+			},
+		);
+		return readerOpening;
+	};
+
+	// What a session's own reading asks at a landing (quest-spent.ts):
+	// answered from the read-only connection alone, so a landing opens
+	// no store and indexes nothing.
+	answerQuestSpent(pi.events, readOnly);
 
 	pi.on("message_end", async (event) => {
 		observeTurn(assistantCost(event.message));
@@ -454,6 +486,8 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		await settled(opening);
 		await settled(indexing);
 		await settled(keeping.underWay());
+		await settled(readerOpening);
+		readerOpening = null;
 		const closingReader = reader;
 		reader = null;
 		if (closingReader) {

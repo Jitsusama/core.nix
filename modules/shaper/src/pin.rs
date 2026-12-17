@@ -32,6 +32,15 @@ use std::time::{Duration, Instant};
 /// unprobed in between rather than probed at every flap.
 pub const APART: Duration = Duration::from_secs(600);
 
+/// How long after a round that pinned nothing, with no pin in force, the
+/// next may go toward the same socket, doubling for each such round in a
+/// row up to `APART`. A hop answers about one probe a second, as Linux
+/// holds its errors to, so a round reads each port in the few tries that
+/// catch an answer, and one that misses a port of the quick pair finds
+/// none. Waiting `APART` for a new socket left the VPN unpinned until it
+/// reconnected, often hours (the quick way's red of 14 December).
+pub const AGAIN: Duration = Duration::from_secs(30);
+
 /// The first of the ports tried, below the kernel's own range for
 /// sockets that name none (32768 on), so a pin never takes a port some
 /// program was handed.
@@ -234,6 +243,53 @@ pub fn chain(table: &str, pinned: Option<&Pin>) -> String {
     out
 }
 
+/// What the journal says as a round goes toward `end`, so a pin that
+/// never comes can be told from a round never asked.
+pub fn asking(end: End) -> String {
+    format!(
+        "a round toward the VPN's server at {}:{} measures each port's way there, to pin the \
+         quick one",
+        end.to, end.port
+    )
+}
+
+/// What the journal says of a round that heard enough ports to choose
+/// from, `read`, and found no pair, or nothing where it found one or heard
+/// too few, which are said of their own. A pin that stood says it let go
+/// as it goes, so this is for a round where none stood, which would
+/// otherwise end in silence until the next, `APART` on.
+pub fn unchosen(read: &BTreeMap<u16, f64>, again: Duration) -> Option<String> {
+    (read.len() >= HEARD && choose(read).is_none()).then(|| {
+        format!(
+            "a round toward the VPN's server heard {} of {PORTS} ports, and no two adjacent \
+             read the quick way, or every port read alike, so nothing is pinned until the \
+             next round, in {}",
+            read.len(),
+            spoken(again)
+        )
+    })
+}
+
+/// What the journal says of a round that heard too few of its `heard`
+/// ports to choose a pair, with the next round `again` on.
+pub fn too_few(heard: usize, again: Duration) -> String {
+    format!(
+        "a round toward the VPN's server heard {heard} of {PORTS} ports, too few to choose a \
+         pair, so the next round goes in {}",
+        spoken(again)
+    )
+}
+
+/// A wait as the journal says it: in seconds under two minutes, and in
+/// whole minutes from there.
+fn spoken(wait: Duration) -> String {
+    match wait.as_secs() {
+        1 => "1 second".to_owned(),
+        seconds @ 0..120 => format!("{seconds} seconds"),
+        seconds => format!("{} minutes", seconds.div_ceil(60)),
+    }
+}
+
 /// What the journal says when the pin moves from `was` to `now`, from
 /// what the round read of each port.
 pub fn said(was: Option<u16>, now: Option<u16>, read: &BTreeMap<u16, f64>) -> String {
@@ -324,6 +380,10 @@ pub struct Pinning {
     missing: Vec<(End, Instant)>,
     replaced: Option<(u16, Instant)>,
     straddled: Vec<(End, u16)>,
+    /// The rounds in a row that pinned nothing with no pin in force, and
+    /// when the next may go, sooner than `APART` (`AGAIN`).
+    empty: u32,
+    again: Option<Instant>,
 }
 
 /// How many of the VPN's flows came back to the pin's rule, in packets,
@@ -519,11 +579,11 @@ impl Pinning {
     /// ride (pin round 10's F5). Once none goes there, as when the VPN
     /// moves to another server, a flow to any is probed toward.
     pub fn ask(&mut self, ends: &[End], calling: bool, now: Instant) -> Option<End> {
-        if calling
-            || self.probing
-            || self.coming.is_some()
-            || self.asked.is_some_and(|at| now - at < APART)
-        {
+        let spaced = match self.again {
+            Some(at) => now >= at,
+            None => self.asked.is_none_or(|at| now - at >= APART),
+        };
+        if calling || self.probing || self.coming.is_some() || !spaced {
             return None;
         }
         let server = |e: &End| (e.to, e.port);
@@ -537,6 +597,7 @@ impl Pinning {
         self.seen = ends.to_vec();
         self.probing = true;
         self.asked = Some(now);
+        self.again = None;
         self.asked_unnamed = self.unnamed_link().map(str::to_owned);
         Some(to)
     }
@@ -884,6 +945,7 @@ impl Pinning {
             self.kept = false;
         }
         if delays.len() < HEARD {
+            self.try_again(from);
             return None;
         }
         let pin = choose(delays).map(|first| {
@@ -895,8 +957,35 @@ impl Pinning {
                 ms: ms(first).max(ms(first.saturating_add(1))),
             }
         });
+        if pin.is_some() {
+            self.empty = 0;
+        } else {
+            self.try_again(from);
+        }
         self.coming = Some((pin, from));
         None
+    }
+
+    /// After a round that pinned nothing, lets the next go toward the same
+    /// socket `AGAIN` after `from`, when its probes let their ports go,
+    /// doubling for each such round in a row, where no pin is in force:
+    /// one in force stands as it is, and its flows stay seen.
+    fn try_again(&mut self, from: Instant) {
+        if self.pinned.is_some() {
+            return;
+        }
+        let doubled = AGAIN.saturating_mul(1 << self.empty.min(5));
+        self.empty = self.empty.saturating_add(1);
+        self.seen.clear();
+        self.again = Some(from + doubled.min(APART));
+    }
+
+    /// How long from `now` until the next round may go, for the journal
+    /// to say of a round that pinned nothing.
+    pub fn again_in(&self, now: Instant) -> Duration {
+        self.again
+            .or_else(|| self.asked.map(|at| at + APART))
+            .map_or(Duration::ZERO, |at| at.saturating_duration_since(now))
     }
 
     /// Puts the pin a round found in force once its time comes, and says
@@ -1162,6 +1251,127 @@ mod tests {
             said(Some(30_001), None, &read).contains("no longer 30001 or 30002"),
             "a pin let go doesn't say which it was"
         );
+    }
+
+    #[test]
+    fn a_round_is_said_as_it_goes_and_when_it_pins_nothing() {
+        let end = End {
+            to: Ipv4Addr::new(192, 0, 2, 9),
+            port: 51_820,
+            from_port: 41_000,
+        };
+        assert!(
+            asking(end).contains("192.0.2.9:51820"),
+            "a round going doesn't say toward which server"
+        );
+        let alike: Vec<(u16, f64)> = (0..HEARD).map(|i| (30_000 + port(i), 24.0)).collect();
+        let split: Vec<(u16, f64)> = (0..HEARD)
+            .map(|i| (30_000 + port(i), if i % 2 == 0 { 24.0 } else { 66.0 }))
+            .collect();
+        let paired: Vec<(u16, f64)> = (0..HEARD)
+            .map(|i| (30_000 + port(i), if i < 2 { 24.0 } else { 66.0 }))
+            .collect();
+        for (why, read, said) in [
+            ("every port alike", alike.clone(), true),
+            ("no two adjacent quick", split, true),
+            ("a pair quick", paired, false),
+            ("too few heard", alike[1..].to_vec(), false),
+        ] {
+            assert_eq!(
+                unchosen(&delays(&read), AGAIN).is_some(),
+                said,
+                "a round with {why} isn't said as pinning nothing only when it pins nothing"
+            );
+        }
+        for (wait, said) in [
+            (1, "in 1 second"),
+            (30, "in 30 seconds"),
+            (600, "in 10 minutes"),
+        ] {
+            assert!(
+                too_few(3, Duration::from_secs(wait)).ends_with(said),
+                "a round that heard too few doesn't say the next round goes {said}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_round_that_pins_nothing_with_none_in_force_goes_again_soon_and_then_less_often() {
+        // As in the quick way's red of 14 December: the VPN keeps its one
+        // socket, so a round that missed a port of the quick pair must
+        // read the same socket again rather than wait for a new one.
+        let start = Instant::now();
+        let settled = start + Duration::from_secs(35);
+        for (why, round) in [
+            ("no two adjacent quick", read(&[30_000, 30_002], 66.0, &[])),
+            (
+                "too few heard",
+                read(&[], 66.0, &(30_000..30_020).collect::<Vec<_>>()),
+            ),
+        ] {
+            let mut pinning = Pinning::default();
+            let mut asked = start;
+            for doubled in [1, 2, 4, 8, 16, 20] {
+                assert_eq!(
+                    pinning.ask(&[end(36_284)], false, asked),
+                    Some(end(36_284)),
+                    "no round went toward the same socket after one with {why}"
+                );
+                let from = asked + Duration::from_secs(35);
+                pinning.found(end(36_284), &round, from);
+                pinning.take_hold(from);
+                let next = from + AGAIN * doubled;
+                let early = (AGAIN * doubled).saturating_sub(Duration::from_secs(1));
+                assert_eq!(
+                    pinning.again_in(from),
+                    AGAIN * doubled,
+                    "the next round after {doubled} with {why} isn't said when it goes"
+                );
+                assert_eq!(
+                    pinning.ask(&[end(36_284)], false, from + early),
+                    None,
+                    "a round with {why} went again before its wait"
+                );
+                asked = next;
+            }
+        }
+        let mut pinned = Pinning {
+            pinned: Some(pin_at(30_006)),
+            ..Pinning::default()
+        };
+        assert_eq!(
+            pinned.ask(&[end(36_284)], false, start),
+            Some(end(36_284)),
+            "no round was asked beside the pin"
+        );
+        pinned.found(end(36_284), &read(&[30_006, 30_007], 66.0, &[]), settled);
+        pinned.take_hold(settled);
+        assert_eq!(
+            pinned.ask(&[end(36_284)], false, settled + AGAIN),
+            None,
+            "a round beside a pin in force went toward a socket already read"
+        );
+        let mut second = Pinning::default();
+        second.ask(&[end(36_284)], false, start);
+        second.found(end(36_284), &read(&[30_000, 30_002], 66.0, &[]), settled);
+        second.take_hold(settled);
+        second.ask(&[end(36_284)], false, settled + AGAIN);
+        second.found(
+            end(36_284),
+            &read(&[30_000, 30_001], 66.0, &[]),
+            settled + AGAIN * 2,
+        );
+        second.take_hold(settled + AGAIN * 2);
+        assert_eq!(
+            second.ask(&[end(36_284)], false, settled + AGAIN * 4),
+            None,
+            "a round went again toward a socket whose pin took hold"
+        );
+    }
+
+    /// The `i`th port of a round, as a port.
+    fn port(i: usize) -> u16 {
+        u16::try_from(i).expect("a round's ports fit a port")
     }
 
     #[test]

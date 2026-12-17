@@ -15,6 +15,11 @@
  * quest into the record; once it shows closed it is said closed, so a look
  * at it stops waiting. One still queued after a week is let go.
  *
+ * Its branch is ended as it lands too (queued-ending.ts), by the rule
+ * a merge made when asked ends one: the call that queued it answered
+ * before anything merged, and a branch nothing came back for stood
+ * on its remote for good.
+ *
  * Where the machine's node senses a queued change
  * (`lib/mesh/sense-watch.ts`) it is looked at when the node has word
  * that it is no longer open, and otherwise only every half hour, as a
@@ -115,10 +120,10 @@ function keep(list: readonly Queued[]): void {
 /** Note a change sent to a queue, so it is said landed once it merges. */
 export function noteQueued(
 	change: ChangeRef,
-	carried: Pick<Queued, "person" | "noticeKind" | "undo"> = {},
+	carried: Pick<Queued, "person" | "noticeKind" | "undo" | "checkout"> = {},
 	now: number = Date.now(),
 ): void {
-	const { person, noticeKind, undo } = carried;
+	const { person, noticeKind, undo, checkout } = carried;
 	const others = queuedHere().filter(
 		(one) => one.change.label !== change.label,
 	);
@@ -130,21 +135,35 @@ export function noteQueued(
 			...(person ? { person } : {}),
 			...(noticeKind ? { noticeKind } : {}),
 			...(undo ? { undo } : {}),
+			...(checkout ? { checkout } : {}),
 		},
 	]);
+}
+
+/**
+ * Forget the note of a change this session merged itself after
+ * handing its line to another, so its landing isn't said again from
+ * the note.
+ */
+export function forgetQueued(change: ChangeRef): void {
+	const noted = queuedHere();
+	const others = noted.filter((one) => one.change.label !== change.label);
+	if (others.length < noted.length) keep(others);
 }
 
 /**
  * Look at each queued change that is `due` once: say landed what merged
  * and closed what closed, let go what has waited past
  * {@link QUEUED_FOR_MS}, and keep the rest. A change that can't be read
- * now is kept for the next look.
+ * now is kept for the next look. One that merged is handed to `landed`
+ * once, after it is said: a landing is never lost to what that does.
  */
 export async function settleQueued(
 	read: (change: ChangeRef) => Promise<Seen>,
 	bus: Pick<EventBus, "emit">,
 	now: number = Date.now(),
 	due: (one: Queued) => boolean = () => true,
+	landed?: (one: Queued) => Promise<void>,
 ): Promise<void> {
 	const done = new Set<string>();
 	for (const one of queuedHere()) {
@@ -179,6 +198,12 @@ export async function settleQueued(
 				areas: areasOf(seen.files ?? []),
 			});
 			done.add(label);
+			try {
+				await landed?.(one);
+			} catch {
+				// It landed and was said so: what follows a landing is tried
+				// once, and its failing keeps no note to be said again.
+			}
 		} else if (seen?.state === "closed") {
 			if (seen.url) sayClosed(bus, seen.url);
 			done.add(label);
@@ -213,6 +238,8 @@ export interface QueuedLooks {
 	/** The session's bus: landings are said on it, its sense watcher found. */
 	readonly bus: Pick<EventBus, "emit">;
 	readonly now?: () => number;
+	/** What is done with a change once, as it is seen to have merged. */
+	readonly landed?: (one: Queued) => Promise<void>;
 }
 
 /** A queued change the node tells of. */
@@ -327,7 +354,7 @@ export function queuedLooks(looks: QueuedLooks): {
 					throw error;
 				}
 			};
-			await settleQueued(read, looks.bus, at, (one) => {
+			const due = (one: Queued): boolean => {
 				const told = sensed.get(one.change.label);
 				if (told === undefined) return !byWord;
 				const waits = !told.due && !told.failed;
@@ -335,7 +362,8 @@ export function queuedLooks(looks: QueuedLooks): {
 				told.looked = at;
 				told.failed = false;
 				return true;
-			});
+			};
+			await settleQueued(read, looks.bus, at, due, looks.landed);
 		} finally {
 			looking = false;
 			if (again) {
@@ -357,8 +385,12 @@ export function queuedLooks(looks: QueuedLooks): {
 /**
  * Look at this session's queued changes every {@link QUEUED_LOOK_MS}
  * until it shuts down, so a reload's new copy is the only one looking.
+ * Each one seen to have merged is handed to `landed` once.
  */
-export function watchQueued(pi: ExtensionAPI): void {
+export function watchQueued(
+	pi: ExtensionAPI,
+	landed?: (one: Queued) => Promise<void>,
+): void {
 	const bound = async (change: ChangeRef): Promise<BoundTarget> => {
 		const { engine } = await reviewEngine(pi);
 		return engine.bound(change);
@@ -368,6 +400,7 @@ export function watchQueued(pi: ExtensionAPI): void {
 		unitOf: async (change) =>
 			(await bound(change)).provider.changes?.unit?.(change),
 		bus: pi.events,
+		...(landed === undefined ? {} : { landed }),
 	});
 	const timer = setInterval(() => void looks.look(), QUEUED_LOOK_MS);
 	timer.unref();

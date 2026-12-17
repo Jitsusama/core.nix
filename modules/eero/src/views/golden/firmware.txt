@@ -7,7 +7,7 @@ can update now  no
 updates at      02:00, the network's time
 last started    2026-11-07 02:19, 15 h 36 m ago
 
-node   firmware   update  support ends
+NODE   FIRMWARE   UPDATE  SUPPORT ENDS
 Hall   v7.17.4-5  none    –
 Study  v7.17.4-5  none    –
 Den    v7.17.4-5  none    –

@@ -15,8 +15,15 @@ use super::runs_beside::{GOES_ON, heard, refused, says_beside, taken};
 use super::runs_made_alike::begun;
 use super::*;
 
+// And the lanes such a worker sprouts there.
+mod lanes;
+// And where a run handed on for one says it was asked.
+mod asked_on;
+// And a run at a commit, which any machine asks.
+mod at_commit;
+
 /// A worker skiff dialled.
-const WORKER: &str = "osprey";
+pub(super) const WORKER: &str = "osprey";
 
 /// A quest the worker's session works, which skiff doesn't share.
 const THEIRS: &str = "QEST-20261216-THEIRS";
@@ -28,7 +35,7 @@ const SAYS_WHERE: &str = "echo ${FENCED:-unfenced}; pwd -P; echo \"$TMPDIR\"";
 /// Skiff, a machine a person works on that keeps no maker, its
 /// asker a link's end, keeping a scratch under `dir` and [`WORKER`]
 /// as a worker it dialled.
-fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
+pub(super) fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
     let (mut link, _) = a_machine(dir, Keeps::None, true);
     link.scratch = Some(dir.join("scratch"));
     link.store.mark_worker(WORKER, true);
@@ -37,7 +44,7 @@ fn a_machine_that_dialled(dir: &Path) -> Shared<Memory> {
 
 /// A run of `script` on skiff as its link's end hands on one that
 /// `machine` asked for [`THEIRS`], naming no folder.
-fn asked_from(machine: &str, script: &str) -> Run {
+pub(super) fn asked_from(machine: &str, script: &str) -> Run {
     Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
@@ -45,6 +52,14 @@ fn asked_from(machine: &str, script: &str) -> Run {
         quest: Some(THEIRS.to_owned()),
         ..run_of("skiff", script)
     }
+}
+
+/// `run` as it is read of a machine that says it was asked on
+/// `machine`.
+pub(super) fn saying_asked_on(run: &Run, machine: &str) -> Run {
+    let mut said = serde_json::to_value(run).expect("a run writes");
+    said["asked_on"] = json!(machine);
+    serde_json::from_value(said).expect("it reads back")
 }
 
 /// The scratch skiff keeps under `dir` for `machine` alone, made.

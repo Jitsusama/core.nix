@@ -1,10 +1,10 @@
 home · 15 speed tests · read 1 m 7 s ago
 
-speed                 lowest       mean    highest
+SPEED                 LOWEST       MEAN    HIGHEST
 down   ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿   370 Mb/s   370 Mb/s   370 Mb/s
 up     ⠀⠀⢸⣿⣿⣿⣿⣿⣿⣿  11.5 Mb/s  12.0 Mb/s  12.6 Mb/s
 
-tested                               down         up
+TESTED                               DOWN         UP
 2026-11-05 05:52  2 d 12 h ago   370 Mb/s  11.9 Mb/s
 2026-11-03 10:51  4 d 7 h ago    370 Mb/s  11.7 Mb/s
 2026-11-01 05:52  6 d 12 h ago   370 Mb/s  12.2 Mb/s

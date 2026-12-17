@@ -2,6 +2,7 @@ import { initTheme } from "@earendil-works/pi-coding-agent";
 import { beforeAll, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { registerQuestTool } from "../../../../extensions/quest-workflow/wiring/tool.ts";
+import { HIDDEN_ENTRY } from "../../../../lib/internal/cache/head-hidden.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 
 /**
@@ -121,6 +122,27 @@ describe("the hypha tool", () => {
 			hypha?.prepareLoadout?.({} as never),
 			"the tool leaves the old name's declaration out of every request",
 		).toEqual({ hiddenDeclarations: ["quest"] });
+	});
+
+	it("leaves out what a session's head left out, whatever it would now", async () => {
+		const pi = fakePi();
+		registerQuestTool(pi, createQuestState({ questsRoot: "/nowhere" }));
+		const kept = {
+			type: "custom",
+			customType: HIDDEN_ENTRY,
+			data: { owner: "hypha", names: [] },
+		};
+
+		for (const handler of pi.recorded.handlers.get("session_start") ?? [])
+			await handler(
+				{ type: "session_start", reason: "startup" },
+				{ sessionManager: { getEntries: () => [kept] } },
+			);
+
+		expect(
+			pi.recorded.tools[0]?.prepareLoadout?.({} as never),
+			"a session whose head declared the old name keeps it declared",
+		).toEqual({ hiddenDeclarations: [] });
 	});
 
 	it("draws its call as the action and the title it was given", () => {

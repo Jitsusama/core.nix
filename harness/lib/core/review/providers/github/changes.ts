@@ -12,9 +12,19 @@
 import type { Exec } from "../../../exec/index.ts";
 import { run } from "../../../exec/index.ts";
 import type { Change, ChangeState, RepoLocator } from "../../change.ts";
-import type { Check, CheckState, ChecksRollup } from "../../checks.ts";
+import type {
+	Check,
+	CheckState,
+	ChecksRollup,
+	CommitStatus,
+} from "../../checks.ts";
 import type { ChangeFilter, ChangesFacet } from "../../provider.ts";
-import { GHOST, githubChange, ownerRepoFromKey } from "./claims.ts";
+import {
+	GHOST,
+	githubChange,
+	githubRepoKey,
+	ownerRepoFromKey,
+} from "./claims.ts";
 import { labelsAndAssignees } from "./fields.ts";
 import { landabilityFrom, QUEUE_QUERY, queueStateFrom } from "./queue.ts";
 
@@ -23,6 +33,9 @@ const LOCAL_REF_PREFIX = "refs/pi-review/github";
 
 /** A commit's full id, as GitHub lists it. */
 const COMMIT_ID = /^[0-9a-f]{40}$/;
+
+/** How many of a commit's statuses GitHub is asked for: the most it gives at once. */
+const STATUSES_AT_ONCE = 100;
 
 /** The `owner/repo` a ref belongs to, or a clear failure. */
 function slugOf(repo: RepoLocator): string {
@@ -180,6 +193,13 @@ function rollUp(checks: Check[]): CheckState {
 	return "passing";
 }
 
+/**
+ * A pull request as a node's receptors name one: an owner's name as
+ * GitHub lets one be, a repository's, and a number.
+ */
+const UNIT =
+	/^changes\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/([1-9]\d{0,17})$/;
+
 /** Build the proposals facet. */
 export function githubChanges(exec: Exec): ChangesFacet {
 	async function json<T>(args: string[], what: string): Promise<T> {
@@ -264,6 +284,15 @@ export function githubChanges(exec: Exec): ChangesFacet {
 				: undefined;
 		},
 
+		ofUnit(unit) {
+			const [, owner, repo, number] = UNIT.exec(unit) ?? [];
+			if (owner === undefined || repo === undefined || number === undefined)
+				return undefined;
+			// A name of dots alone is a folder's, never a repository's.
+			if (/^\.+$/.test(repo)) return undefined;
+			return githubChange({ key: githubRepoKey(owner, repo) }, number);
+		},
+
 		async diff(ref) {
 			return run(
 				exec,
@@ -299,6 +328,40 @@ export function githubChanges(exec: Exec): ChangesFacet {
 				};
 			});
 			return { state: rollUp(checks), checks };
+		},
+
+		async statuses(ref, commit): Promise<CommitStatus[]> {
+			// By its whole name only: GitHub reads a shorter word as a ref,
+			// and would answer with the statuses of whatever branch has it.
+			if (!COMMIT_ID.test(commit)) {
+				throw new Error(
+					`${commit} is not a commit's whole name, so its statuses can't be asked for`,
+				);
+			}
+			const raw = await json<unknown>(
+				[
+					"api",
+					`repos/${slugOf(ref.repo)}/commits/${commit}/statuses?per_page=${STATUSES_AT_ONCE}`,
+				],
+				`reading the statuses of ${commit.slice(0, 12)}`,
+			);
+			if (!Array.isArray(raw)) {
+				throw new Error(
+					`GitHub returned no list of the statuses of ${commit.slice(0, 12)}`,
+				);
+			}
+			// GitHub lists them newest first, and that order is kept.
+			return raw.map((entry) => {
+				const record = asRecord(entry, "status");
+				const description = str(record.description);
+				const at = str(record.created_at);
+				return {
+					context: str(record.context) ?? "",
+					state: str(record.state) ?? "",
+					...(description ? { description } : {}),
+					...(at ? { at } : {}),
+				};
+			});
 		},
 
 		async list(repo: RepoLocator, filter: ChangeFilter) {

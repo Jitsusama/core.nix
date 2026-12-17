@@ -8,8 +8,10 @@
 //! again of every hold, over and over. So the newest start the book
 //! holds of each hold is a record here: it says the hold and the
 //! machine it landed on, when the start was asked, the session it
-//! reopens where it said one, and how its hold ended once the book
-//! keeps that. It says nothing else a start names: no folder,
+//! reopens where it said one, the first session that named its hold
+//! once the book keeps one ([`super::first_session`]), and how its
+//! hold ended once the book keeps that. It says nothing else a
+//! start names: no folder,
 //! program or title, and not the name it was asked under, which is
 //! its asker's own word, as long as the asker made it.
 //!
@@ -20,8 +22,8 @@
 //! key splits one way, at its first.
 //!
 //! The kind's watchers are told as a start that began a hold is
-//! kept, as the book keeps how a hold ended, and as it lets the
-//! newest start of a hold go.
+//! kept, as the book keeps the first session that named a hold or
+//! how a hold ended, and as it lets the newest start of a hold go.
 
 use std::collections::BTreeMap;
 
@@ -35,9 +37,9 @@ use crate::node::starts::{Kept, Starts};
 /// The kind the starts that began a hold are listed as.
 pub const KIND: &str = "start";
 
-/// The one field of a record that moves: how its hold ended, said
-/// once the book keeps it.
-pub const LIVE: [&str; 1] = ["ended"];
+/// The fields of a record that move: how its hold ended and the
+/// first session that named it, each said once the book keeps it.
+pub const LIVE: [&str; 2] = ["ended", "first_session"];
 
 /// What tells the kind's watchers that what it lists may have moved.
 #[derive(Debug)]
@@ -66,6 +68,10 @@ fn record((machine, held): (&str, &str), start: &Kept) -> (String, Value) {
     let said = [
         ("reopens", start.reopens.as_ref().map(|opens| json!(opens))),
         ("ended", start.ended.as_ref().map(|ended| json!(ended))),
+        (
+            "first_session",
+            start.first_session.as_ref().map(|first| json!(first)),
+        ),
     ];
     for (name, value) in said {
         if let Some(value) = value {

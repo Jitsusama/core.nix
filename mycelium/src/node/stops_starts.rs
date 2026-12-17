@@ -62,6 +62,8 @@ use crate::store::Store;
 
 mod acts;
 mod armed;
+mod empties;
+mod starts;
 
 /// How often a node that looks does: as often as a follower reads
 /// the realm, so the verdict it holds counts the minutes a
@@ -529,9 +531,13 @@ impl<S: Store> Shared<S> {
     /// and once of lines it can't keep until one is kept again.
     /// Where root armed it ([`armed::ARMED_AT`]), a look that says to
     /// stop a machine the file names begins an asking of it
-    /// ([`Self::asks_stop`]), and its log is told as the arming changes.
+    /// ([`Self::asks_stop`]), one that says to empty such a machine
+    /// begins its emptying ([`Self::asks_empty`]), one that says to
+    /// start a machine begins the start of one that is stopped
+    /// ([`Self::starts_by`]), and its log is told as the arming
+    /// changes ([`Self::acts_by`]).
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
-        let (mut arming, acting) = (armed::Arming::default(), acts::Acting::default());
+        let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut looped = Looped::laying(self.stops_starts.clone());
         let mut every = super::ticking(LOOKS_EVERY);
         loop {
@@ -547,6 +553,7 @@ impl<S: Store> Shared<S> {
             }
             let Some(looking) = looking else {
                 arming = armed::Arming::default();
+                self.acts_no_more(&hands);
                 continue;
             };
             let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
@@ -560,23 +567,18 @@ impl<S: Store> Shared<S> {
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
             let reading = balance::read(&machines, &sessions, now);
+            let lands = empties::landings(&reading);
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             if let Some(stood) = stood {
                 said!("{stood}");
             }
             if let Some(may) = may {
                 line.word = armed::ARMED;
-                let due = acts::due(&line, &may);
-                if let Some(machine) = due.filter(|one| acting.begin(one, Instant::now())) {
-                    said!(
-                        "asks to stop {machine}, which its look would stop and root armed it for"
-                    );
-                    let asked = (machine.to_owned(), may.get(machine).cloned().flatten());
-                    tokio::spawn(
-                        self.clone()
-                            .asks_stop(asked, acting.clone(), folder.clone()),
-                    );
-                }
+                self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
+                let held = (&hands.stopping, &mut hands.starting);
+                self.starts_by(&line, &may, held, &folder).await;
+            } else {
+                self.acts_no_more(&hands);
             }
             let into = folder.clone();
             let kept = tokio::task::spawn_blocking(move || keep(&into, &line))

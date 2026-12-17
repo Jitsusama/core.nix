@@ -101,6 +101,7 @@ export async function peer(
 			getSessionId: () => id,
 			getSessionFile: () => join(hosted.root, `${id}.jsonl`),
 			getBranch: () => branch,
+			getEntries: () => branch,
 			// The branch it is given, its leaf unset as pi's walk reads a fresh one.
 			getLeafId: () => null,
 			getEntry: () => undefined,

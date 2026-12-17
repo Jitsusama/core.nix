@@ -1339,8 +1339,21 @@ It gives:
 A command that isn't Rust keeps the convention by hand, and the check
 holds a script to the points it can keep without the kit, below.
 
-A repository built on core takes the kit from core's git, pinned to a
-commit of main, since the kit isn't published to crates.io:
+A repository built on core that takes core as a flake input lays the kit
+beside its crate, as core's commands do: its Cargo.toml says
+`terminal-kit = { path = "../terminal-kit" }`, and its Nix package puts
+`core.lib.terminalKit`, the kit's manifest and source at the commit its
+lock names, at that path in the crate's source. The kit and the check that
+holds its commands to this page are then one version, and a new flake lock
+moves both with no hash to keep in Nix. The crate's own Cargo.lock still
+names what the kit depends on, so it's made again when a new kit asks for
+something else. The kit is at that path only inside the build: cargo run by
+hand wants a link there to a checkout of core's `modules/terminal-kit`,
+and `core.lib.everyLockAgreesWithItsManifests`, which follows each path a
+manifest names, wants a tree with the kit laid there too.
+
+One that doesn't takes the kit from core's git, pinned to a commit of
+main, since the kit isn't published to crates.io:
 
 ```toml
 [dependencies]
@@ -1502,6 +1515,26 @@ of the points by hand:
 
 A script by a crate program's own name, telling it its settings, is that
 program as it's typed, so its exits and inks count as the program's.
+
+The check reads names and never evaluates, so a wrapper says its own:
+
+- **A name worked out in part**, as `name = "act-${name}"` over a list,
+  makes a family, whatever file the wrapper reads first. Each program
+  the check is given to run, or that waits, whose name fits it is one of
+  its commands, and its text is read from that program as built too,
+  since what each reads is worked out as its name is. Told of none, the
+  family is one command, `act-NAME`, which breaks `helps` until its
+  programs are given or it waits. One the check isn't told of is held by
+  nothing, so a family is given whole, from the list that builds it.
+- **A name not spelled at all**, as `inherit name` or a wrapper called
+  with a name passed to it, is the name of the file its text reads by a
+  path. Where it reads none, nothing it builds can be told to the check:
+  such wrappers in a file are one command, by the file's path, which
+  breaks `helps` until a name is spelled, at least the part every
+  program shares, or it waits.
+
+`commands-agree-refuses-an-unlisted-unit-option` shows both go red on
+planted wrappers, and a family's programs held by name once given.
 
 Commands written before this page wait in
 [`tests/rules/commands-agree-waiting/`][waiting], each with the points

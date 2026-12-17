@@ -37,7 +37,6 @@ import {
 import { count } from "../../../lib/ui/count.ts";
 import { refusedMark } from "../refusals.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
-import { peersNamed } from "./reach.ts";
 import { capitalized, since } from "./said.ts";
 
 /** The most messages one mesh_read hands back. */
@@ -141,14 +140,7 @@ export async function read(
 	const hasRead = readMarks(at);
 	const receipt = receipts(at, present, hasRead);
 	const withdrawn = withdrawals(latest);
-	const state = await questionStates(
-		at,
-		latest,
-		ids,
-		present,
-		withdrawn,
-		hasRead,
-	);
+	const state = await questionStates(at, latest, ids, present, withdrawn);
 	const shown = withinBudget(
 		latest.map((message) =>
 			[
@@ -336,9 +328,7 @@ const OPEN_CHARS = 100;
  * Where each of this peer's own questions among these stands: answered,
  * and by whom; being answered, by a peer that took it up; or unanswered,
  * and for how long. A question nobody answers otherwise reads the same
- * as one answered in a group the asker never looked at. A pivot names
- * who it reached has it and who has not yet, by read markers, since a
- * session asks about one only when it can't take it up.
+ * as one answered in a group the asker never looked at.
  */
 async function questionStates(
 	at: Local,
@@ -346,12 +336,11 @@ async function questionStates(
 	ids: readonly string[],
 	present: readonly Presence[],
 	withdrawn: ReadonlyMap<string, string>,
-	hasRead: (one: Presence, id: string) => boolean,
 ): Promise<Map<string, string>> {
 	const self = { addresses: at.peer.addresses, ...senderIdentity() };
 	const asked = shown.filter(
 		(message) =>
-			(message.intent === "question" || message.intent === "pivot") &&
+			message.intent === "question" &&
 			sentBy(message, self) &&
 			!withdrawn.has(message.id),
 	);
@@ -366,28 +355,21 @@ async function questionStates(
 	);
 	// A proposal answers nothing, and a reply to one answers what it was
 	// proposed for when its sender was asked; every proposal that counts
-	// came after the question. A pivot is taken up, not answered, so what
-	// replies to one is read as it is, as its state below says.
+	// came after the question.
 	const byId = new Map(
 		[...asked, ...later].flatMap((one) =>
 			one ? [[one.id, one] as const] : [],
 		),
 	);
-	const pivots = new Set(
-		asked.filter((one) => one.intent === "pivot").map((one) => one.id),
-	);
 	const addressesOf = (from: string): readonly string[] =>
 		present.find((one) => one.addresses.includes(from))?.addresses ?? [from];
 	for (const one of later) {
 		if (one === undefined || sentBy(one, self)) continue;
-		const credited =
-			one.re !== undefined && pivots.has(one.re)
-				? [one.re]
-				: answeredBy(
-						one,
-						(id) => byId.get(id),
-						() => addressesOf(one.from),
-					).filter((re) => !pivots.has(re));
+		const credited = answeredBy(
+			one,
+			(id) => byId.get(id),
+			() => addressesOf(one.from),
+		);
 		for (const re of credited) {
 			answers.set(re, [...(answers.get(re) ?? []), one]);
 		}
@@ -396,13 +378,6 @@ async function questionStates(
 	const board = at.board.all();
 	for (const question of asked) {
 		const given = answers.get(question.id) ?? [];
-		if (question.intent === "pivot") {
-			states.set(
-				question.id,
-				pivotState(question, given, present, self, hasRead),
-			);
-			continue;
-		}
 		if (given.length > 0) {
 			const by = [...new Set(given.map((one) => one.from))].join(", ");
 			const last = given.at(-1) as Message;
@@ -429,79 +404,6 @@ async function questionStates(
 		);
 	}
 	return states;
-}
-
-/**
- * Who of the sessions a pivot reached has it, by their read markers,
- * who can't take it up, which a session says by a question or a hold re
- * it, and who has not had it yet. A session is reached as any message
- * reaches it, so one hearing the pivot's group through a part of it
- * counts. Anything else re the pivot shows its sender has it, wherever
- * it runs: sessions still on the old ask ack every pivot with an fyi
- * until they reload, and a landing may answer one, so neither reads as a
- * refusal. Each sender's latest word re the pivot decides, so one that
- * asked and then took it up has it (#2408's round, F1 and F16).
- */
-function pivotState(
-	pivot: Message,
-	given: readonly Message[],
-	present: readonly Presence[],
-	self: { addresses: readonly string[]; pid: number },
-	hasRead: (one: Presence, id: string) => boolean,
-): string {
-	// A hold re the pivot puts it off as a question does, and is as
-	// urgent to its orchestrator (#2408's round, F12 and F17).
-	const asking = (one: Message) =>
-		one.intent === "question" || one.intent === "hold";
-	const latest = [
-		...new Map(given.map((one) => [one.from, one] as const)).values(),
-	];
-	const by = new Set(latest.filter(asking).map((one) => one.from));
-	const said = new Set(
-		latest.filter((one) => !asking(one)).map((one) => one.from),
-	);
-	const asks = given.filter((one) => asking(one) && by.has(one.from));
-	const reached = present.filter(
-		(one) =>
-			!one.addresses.some((address) => self.addresses.includes(address)) &&
-			reaches(pivot, one, -1),
-	);
-	const named = (one: Presence, senders: ReadonlySet<string>) =>
-		one.addresses.some((address) => senders.has(address));
-	const unasked = reached.filter((one) => !named(one, by));
-	const sent = unasked.filter((one) => named(one, said));
-	// A session on another machine keeps its read marker there, so here it
-	// would read as not yet for good, though it took the pivot up unanswered.
-	const unsaid = unasked.filter((one) => !named(one, said));
-	const elsewhere = unsaid
-		.filter((one) => one.machine !== undefined)
-		.map((one) => one.addresses[0]);
-	const here = unsaid.filter((one) => one.machine === undefined);
-	const has = [...sent, ...here.filter((one) => hasRead(one, pivot.id))].map(
-		(one) => one.addresses[0],
-	);
-	const waiting = here
-		.filter((one) => !hasRead(one, pivot.id))
-		// A paused presence may name no address, and is counted unnamed
-		// rather than dropped, so a pivot that reached only such never
-		// reads as having reached nobody.
-		.map((one) => one.addresses[0]);
-	const last = asks.at(-1);
-	const answered =
-		last !== undefined
-			? `can't take it up: ${[...by].join(", ")}, last in [${shortId(last)}]`
-			: "";
-	const had = has.length > 0 ? `has it: ${peersNamed(has, false)}` : "";
-	const yet =
-		waiting.length > 0 ? `not yet: ${peersNamed(waiting, false)}` : "";
-	const away =
-		elsewhere.length > 0
-			? `unknown, on another machine: ${peersNamed(elsewhere, false)}`
-			: "";
-	return (
-		[answered, had, yet, away].filter(Boolean).join("; ") ||
-		"reached nobody present"
-	);
 }
 
 /**
@@ -575,8 +477,7 @@ function receipts(
 			addresses: at.peer.addresses,
 			...senderIdentity(),
 		});
-		// A pivot's state says who has it, beside who answered it.
-		if (!own || message.intent === "pivot") return "";
+		if (!own) return "";
 		const meant = present.filter(
 			(one) =>
 				one.session !== at.peer.session &&

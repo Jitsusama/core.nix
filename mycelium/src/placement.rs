@@ -52,13 +52,13 @@ use serde::{Deserialize, Serialize};
 use crate::awake;
 use crate::declared::Declared;
 use crate::declared::{Effect, Lively, Taint};
-use crate::disk::Band;
 use crate::facts::{AcceleratorKind, HeldFor, Machine, Readiness};
 use crate::guarded::Guarded;
 use crate::offer::Offer;
 use crate::room::{Limit, Room};
 
 mod asked;
+mod disks;
 mod fill;
 mod lends;
 mod newest;
@@ -67,6 +67,8 @@ mod saturation;
 mod taken;
 mod unkept;
 pub use asked::{asked_on, emptied_for};
+pub use disks::a_return_tolerates;
+use disks::costs;
 use fill::{fills, tightest};
 use lends::cores_of;
 use newest::kits_weighed;
@@ -167,13 +169,11 @@ pub enum FenceFrom {
 ///
 /// # Errors
 ///
-/// Only where what is said can't be read at all.
+/// Only where what is said is no JSON at all, as text cut short.
 pub fn declared_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<DeclaredFence>, D::Error> {
-    let Some(declared) = Option::<serde_json::Value>::deserialize(said)? else {
-        return Ok(None);
-    };
+    let declared = crate::heard::word(said)?;
     let Some(kind) = read_field::<FenceKind>(&declared, "kind") else {
         return Ok(None);
     };
@@ -428,7 +428,7 @@ pub const LOW_BATTERY: &str = "low-battery";
 pub const MEMORY_PRESSURE: &str = "memory-pressure";
 
 /// The key of the taint a machine whose home's disk is past healthy
-/// carries: filling, nearly full or critically full.
+/// carries, or whose work disk is past either of its lines.
 pub const DISK_FILLING: &str = "disk-filling";
 
 /// The key [`DISK_FILLING`] had before, by which work still tolerates it:
@@ -471,7 +471,7 @@ fn saturated(room: &Room) -> bool {
 }
 
 /// The key of the taint a machine whose home's disk is critically full
-/// carries, which takes no work: what it starts would fail to write.
+/// or whose work disk is past its last line carries: it takes no work.
 pub const DISK_FULL: &str = "disk-full";
 
 /// What the key of a taint begins with that a machine carries for each
@@ -747,15 +747,6 @@ impl Default for Weights {
     }
 }
 
-/// What `taint`, which would rather not have the work, costs `machine`.
-fn costs(machine: &Machine, taint: &Taint, weights: &Weights) -> f64 {
-    if taint.key == DISK_FILLING && machine.disk_band == Some(Band::Filling) {
-        weights.filling
-    } else {
-        weights.rather_not
-    }
-}
-
 /// How much room `machine` has for more work, carrying `load` and taints
 /// that would rather not have the work costing `rather_not` between them,
 /// where its room was `heard` lately: one sum of what is free of its
@@ -869,7 +860,7 @@ pub type Loads = BTreeMap<String, Load>;
 /// holding memory, kept in memory only: each is load on its machine
 /// until that machine says its room [`A_START_SHOWS_AFTER`] it or
 /// later, as its room then shows it (a run's cores later still where
-/// its machine shows only what they use, [`taken::placed_at`]), or
+/// its machine shows only what they use, [`taken::shows_after`]), or
 /// for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run ended
 /// is forgotten at once ([`Starts::ended`]): it counts while it holds.
 #[derive(Debug, Default)]
@@ -944,20 +935,19 @@ impl Starts {
             .iter()
             .map(|one| (one.name.as_str(), said_at(one)))
             .collect();
-        let counts = |machine: &str, at: jiff::Timestamp| {
-            let shown = said
-                .get(machine)
-                .copied()
-                .flatten()
-                // By this node's clock at the latest, so a machine whose
-                // clock leads shows no start the moment it is placed.
-                .is_some_and(|said| said.min(now).duration_since(at) >= A_START_SHOWS_AFTER);
+        let counts = |machine: &str, at: jiff::Timestamp, after: jiff::SignedDuration| {
+            let said = said.get(machine).copied().flatten();
+            // By this node's clock at the latest, so a machine whose
+            // clock leads shows no start the moment it is placed.
+            let shown = said.is_some_and(|said| said.min(now).duration_since(at) >= after);
             !shown && now.duration_since(at) < STARTS_COUNT_FOR
         };
-        self.placed.retain(|(machine, at)| counts(machine, *at));
+        let soon = A_START_SHOWS_AFTER;
+        let after = |machine: &str| taken::shows_after(machines, machine, now);
+        self.placed.retain(|(name, at)| counts(name, *at, soon));
         self.ran
-            .retain(|(machine, _, at)| counts(machine, taken::placed_at(machines, machine, *at)));
-        self.held.retain(|(machine, _, at)| counts(machine, *at));
+            .retain(|(name, _, at)| counts(name, *at, after(name)));
+        self.held.retain(|(name, _, at)| counts(name, *at, soon));
         let mut loads: Loads = machines
             .iter()
             .map(|one| (one.name.clone(), Load::default()))
@@ -2043,28 +2033,7 @@ fn apart_from_its_lacks(machine: &Machine) -> Vec<Taint> {
             },
         });
     }
-    let full = match machine.disk_band {
-        Some(Band::Filling) => Some("filling"),
-        Some(Band::NearlyFull) => Some("nearly full"),
-        Some(Band::CriticallyFull) => Some("critically full"),
-        Some(Band::Healthy) | None => None,
-    };
-    if let Some(full) = full {
-        taints.push(condition(
-            DISK_FILLING,
-            &format!("its disk guard says its disk is {full}"),
-        ));
-    }
-    if machine.disk_band == Some(Band::CriticallyFull) {
-        taints.push(Taint {
-            key: DISK_FULL.to_owned(),
-            effect: Effect::Never,
-            why: format!(
-                "its disk guard says its disk is critically full, so what it starts would \
-                 fail to write (work that frees it may tolerate {DISK_FULL})"
-            ),
-        });
-    }
+    taints.extend(disks::laid(machine));
     taints.extend(room_unsaid(machine));
     taints
 }
@@ -2564,15 +2533,19 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disks;
+    mod disks_as_before;
     mod emptied;
+    mod heard;
     mod judged;
     mod kits_with_space;
     mod lends;
-    mod taken;
+    pub(crate) mod taken;
     use super::*;
     use std::collections::BTreeMap;
 
     use crate::declared::{Declared, Probe};
+    use crate::disk::Band;
     use crate::facts::{self, Accelerator, Power, Sources};
     use crate::room::{Pressure, Room, Takes};
 

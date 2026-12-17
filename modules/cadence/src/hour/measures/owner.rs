@@ -478,7 +478,7 @@ mod tests {
         assert_eq!(
             first_owner("cadence-day"),
             "cadence-day",
-            "only a quest's id is cut"
+            "only a hypha's id is cut"
         );
     }
 }

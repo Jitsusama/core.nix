@@ -383,11 +383,11 @@ const STAYS =
 	"A look not kept here is not on his list here, and his pick of it on the machine it left reaches no session that holds it, until the session points at it again.";
 
 /** `count` with `one` or `many` after it. */
-const counted = (count: number, one: string, many: string): string =>
+export const counted = (count: number, one: string, many: string): string =>
 	`${count} ${count === 1 ? one : many}`;
 
 /** `count why`, or nothing where there is none of it. */
-const reason = (count: number, why: string): string[] =>
+export const reason = (count: number, why: string): string[] =>
 	count > 0 ? [`${count} ${why}`] : [];
 
 /** How one look a done file names fared here: kept, or why it wasn't. */

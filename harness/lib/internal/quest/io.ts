@@ -70,7 +70,7 @@ import {
 } from "node:fs";
 import { join, sep } from "node:path";
 import { WRITING, writeWhole } from "../write-whole.ts";
-import { isId, prefixOf } from "./creation/id.ts";
+import { isHyphaId } from "./creation/id.ts";
 import { questLockFolder } from "./lock-folder.ts";
 import { journalIn, noteQuestWrite } from "./write-journal.ts";
 
@@ -118,7 +118,7 @@ function runtimeLocks(): string | undefined {
 	const { folder, stands } = questLockFolder(run);
 	if (stands === "refused") {
 		throw new Error(
-			`Wrote no quest: the quest lock folder ${folder} is missing, a link, a file or another user's, and a lock anywhere else is one other writers never see. Outside the fence, remove what stands there and the next write makes the folder again; inside, the fence put an empty file there because the folder outside was like that.`,
+			`Wrote no hypha: the hypha lock folder ${folder} is missing, a link, a file or another user's, and a lock anywhere else is one other writers never see. Outside the fence, remove what stands there and the next write makes the folder again; inside, the fence put an empty file there because the folder outside was like that.`,
 		);
 	}
 	return stands === "ours" ? folder : undefined;
@@ -248,10 +248,19 @@ type WriteCount = Record<symbol, number | undefined>;
  */
 const WRITTEN = Symbol.for("agentic-harness.quest-writes-placed");
 
-/** A counted write: the count it made, and the quest it landed in. */
+/**
+ * A counted write: the count it made, and the quest it landed in. A
+ * reload leaves a host with copies of this file from before `dir`
+ * beside this one, all on the one log: such a copy logs `quest` alone
+ * and reads nothing else, so both are kept and each copy places the
+ * other's writes.
+ */
 interface PlacedWrite {
 	readonly count: number;
+	/** The outermost folder on the path named as a quest, by its id. */
 	readonly quest: string | undefined;
+	/** The quest folder nearest the file, as `questDirOf` names it. */
+	readonly dir?: string | undefined;
 }
 
 type WriteLog = Record<symbol, PlacedWrite[] | undefined>;
@@ -271,9 +280,9 @@ function wrote(path: string): void {
 	const logs = globalThis as WriteLog;
 	const log = logs[WRITTEN] ?? [];
 	logs[WRITTEN] = log;
-	log.push({ count, quest: questOf(path) });
-	if (log.length > WRITES_LOGGED) log.splice(0, log.length - WRITES_LOGGED);
 	const dir = questDirOf(path);
+	log.push({ count, quest: questOf(path), dir });
+	if (log.length > WRITES_LOGGED) log.splice(0, log.length - WRITES_LOGGED);
 	const journal = dir === undefined ? undefined : questJournal();
 	if (dir !== undefined && journal !== undefined) noteQuestWrite(journal, dir);
 }
@@ -305,32 +314,40 @@ export function questJournal(): string | undefined {
 }
 
 /**
- * The quest folder `questOf` names for `path`, as the whole path to
- * it: undefined for a path in no quest.
+ * The quest folder that holds `path`, as the whole path to it: the
+ * folder nearest the file that is named as a quest. A path in none,
+ * as a session's record, is in no quest.
+ *
+ * The nearest, since nothing here knows where a quests root lies and
+ * a root can itself lie in a folder named as a quest, as every root a
+ * test makes in a quest session's temporary folder does. Whoever reads
+ * the folder places it under its own root (`entryUnder`), which gives
+ * the root's entry discovery reads again, even for a quest misplaced
+ * inside another, and nothing for a folder of another root.
  */
 function questDirOf(path: string): string | undefined {
 	const parts = path.split(sep);
-	const at = parts.findIndex((part) => isId(part) && prefixOf(part) === "QEST");
+	const quests = parts.map((part) => isHyphaId(part));
+	const at = quests.lastIndexOf(true);
 	return at < 0 ? undefined : parts.slice(0, at + 1).join(sep);
 }
 
 /**
- * The quest folder that holds `path`: the outermost folder on it named
- * as a quest, which is the quests root's entry discovery reads again,
- * even for a quest misplaced inside another. A path in none, as a
- * session's record, is in no quest.
+ * The outermost folder on `path` named as a quest, by its id: all a
+ * copy of this file from before `questDirOf` named the nearest reads
+ * of a write, and right wherever no quests root lies in such a folder.
  */
 function questOf(path: string): string | undefined {
-	return path
-		.split(sep)
-		.find((part) => isId(part) && prefixOf(part) === "QEST");
+	return path.split(sep).find((part) => isHyphaId(part));
 }
 
 /**
- * The quests this process wrote to since its count stood at `since`,
- * by id; none for writes outside any quest. Undefined when a write
- * since can't be placed: one counted by code that logs nothing, or
- * older than the log keeps.
+ * Where this process wrote since its count stood at `since`, for the
+ * caller to place under its quests root (`entriesUnder`): each quest
+ * folder as `questDirOf` names it, and for a write an older copy of
+ * this file logged, the quest's id alone. None for writes outside any
+ * quest. Undefined when a write since can't be placed: one counted by
+ * code that logs nothing, or older than the log keeps.
  */
 export function questsWrittenSince(
 	since: number,
@@ -340,9 +357,12 @@ export function questsWrittenSince(
 	const log = (globalThis as WriteLog)[WRITTEN] ?? [];
 	const placed = log.filter((write) => write.count > since);
 	if (placed.length !== now - since) return undefined;
-	const quests = new Set<string>();
-	for (const write of placed) if (write.quest) quests.add(write.quest);
-	return quests;
+	const places = new Set<string>();
+	for (const write of placed) {
+		const place = "dir" in write ? write.dir : write.quest;
+		if (place) places.add(place);
+	}
+	return places;
 }
 
 /**
@@ -525,7 +545,7 @@ function clearAside(aside: string, moved: Stats): void {
 /** Why a writer gave up on a quest's lock, naming the quest, not just the lock. */
 function timedOut(questDir: string, lockPath: string): Error {
 	return new Error(
-		`Timed out acquiring the lock of quest ${questDir} at ${lockPath} after ${LOCK_TIMEOUT_MS}ms.`,
+		`Timed out acquiring the lock of hypha ${questDir} at ${lockPath} after ${LOCK_TIMEOUT_MS}ms.`,
 	);
 }
 
@@ -699,14 +719,14 @@ function releaseLock(
 export function withQuestLock<T>(
 	questDir: string,
 	fn: () => T,
-	folderIs: "a quest's" | "not a quest's" = "a quest's",
+	folderIs: "a hypha's" | "not a hypha's" = "a hypha's",
 ): T {
 	let folder: ReturnType<typeof statSync>;
 	try {
 		folder = statSync(questDir);
 	} catch {
 		// Gone, or never made: said as the caller's error below.
-		throw new Error(`Quest directory ${questDir} does not exist.`);
+		throw new Error(`Hypha directory ${questDir} does not exist.`);
 	}
 	const inWriting = join(questDir, WRITING, LOCK_NAME);
 	const runtime = runtimeLocks();
@@ -734,7 +754,7 @@ export function withQuestLock<T>(
 		if (runtime) awaitLegacyRelease(questDir, inWriting);
 		// Taking it waits out whoever holds it, as waiting alone did, and
 		// then keeps the other account's writer out until this one is done.
-		if (folderIs === "a quest's" && writtenByAnotherAccount(folder))
+		if (folderIs === "a hypha's" && writtenByAnotherAccount(folder))
 			seen = seenAcross(questDir, inFolder);
 		if (seen === undefined) awaitLegacyRelease(questDir, inFolder);
 		return fn();

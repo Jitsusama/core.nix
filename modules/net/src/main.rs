@@ -30,6 +30,7 @@
 mod awake;
 mod collect;
 mod commands;
+mod companion;
 mod daemon;
 mod figures;
 mod history;
@@ -92,7 +93,9 @@ fn run(context: &Context) -> Result<(), Failure> {
             switch_reader::run(address).map_err(|why| Failure::new(Exit::Failed, why))
         }
         ["uplink"] => uplink_shown(context),
-        [] => {
+        // Bare `net` answers as `net status` does until what reads it bare
+        // asks for status by name (docs/commands.md, Only a Leaf Acts).
+        [] | ["status"] => {
             let network = record()?;
             show(context, &views::home_json(&network), || {
                 views::home(&network, now(), &context.out, context.room)
@@ -178,11 +181,21 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
-            television::press(context, &network, named(&network, name)?, key)
+            let device = named(&network, name)?;
+            if companion::is_apple_tv(device) {
+                companion::remote::press(context, &network, device, key)
+            } else {
+                television::press(context, &network, device, key)
+            }
         }
         ["devices" | "device", name, "apps"] => {
             let network = record()?;
-            television::apps::apps(context, &network, named(&network, name)?)
+            let device = named(&network, name)?;
+            if companion::is_apple_tv(device) {
+                companion::remote::apps(context, &network, device)
+            } else {
+                television::apps::apps(context, &network, device)
+            }
         }
         // An option the kit didn't take is refused, never read as an act
         // or an app's name: no app's name opens with a hyphen.
@@ -196,8 +209,13 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
             let network = record()?;
             let app = app.join(" ");
             let device = named(&network, name)?;
-            let patience = television::apps::open::Patience::Shown;
-            television::apps::open::act(context, &network, device, (act, &app), patience).map(drop)
+            if companion::is_apple_tv(device) {
+                companion::remote::act(context, &network, device, act, &app)
+            } else {
+                let patience = television::apps::open::Patience::Shown;
+                television::apps::open::act(context, &network, device, (act, &app), patience)
+                    .map(drop)
+            }
         }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
@@ -205,12 +223,21 @@ fn run_home_untold(context: &Context, words: &[&str]) -> Result<(), Failure> {
         }
         ["devices" | "device", name, "power", to] => {
             let network = record()?;
-            television::power::power(context, &network, named(&network, name)?, to)
+            let device = named(&network, name)?;
+            if companion::is_apple_tv(device) {
+                companion::remote::power(context, &network, device, to)
+            } else {
+                television::power::power(context, &network, device, to)
+            }
         }
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;
             let device = named(&network, name)?;
-            homekit::pair(context, device, code.first().copied())
+            if companion::is_apple_tv(device) {
+                companion::pair(context, device, code.first().copied())
+            } else {
+                homekit::pair(context, device, code.first().copied())
+            }
         }
         ["devices" | "device", name, "forget", rest @ ..] => {
             let here = homekit::here(rest).ok_or_else(unknown_home)?;

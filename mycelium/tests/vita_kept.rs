@@ -7,36 +7,17 @@
 use std::io::{BufRead as _, BufReader};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 
 use serde_json::{Value, json};
 
 mod socket_home;
+mod vita_asked;
 mod vita_node;
 
 use socket_home::home;
+use vita_asked::asked as vita;
 use vita_node::{Held, stand_in};
-
-/// `mycelium vita` with `words`, asked of the node at `socket`, its
-/// state kept under `home`.
-fn vita(home: &Path, socket: &Path, words: &[&str]) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    command
-        .args(["--realm", "work", "--socket"])
-        .arg(socket)
-        .arg("vita")
-        .args(words)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home)
-        .env("COLUMNS", "100")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        // No worker socket of the session running the tests, as one on
-        // a worker is told.
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null());
-    command
-}
 
 /// What `mycelium vita` and `words` did, and what it printed.
 fn ran(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
@@ -122,6 +103,127 @@ fn a_follower_keeps_each_count_a_line_of_its_day_and_the_latest_whole() {
         now["followed"]["took_ms"].is_u64(),
         "which says how long it took to count: {now}"
     );
+}
+
+/// A realm whose cell HARBOR the node judges stuck and whose cell
+/// JETTYS has stood out of reach ten minutes.
+fn ill() -> Held {
+    let mut held = realm(None);
+    held["session"][0]["stuck"] = json!({"why": "gone", "since": 1, "by": "node"});
+    let since = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
+    held["cell"][1]["standing"] = "unreachable".into();
+    held["cell"][1]["unreachable_since"] = since.to_string().into();
+    held
+}
+
+/// Lays `count` under `home` as the latest a follower kept there.
+fn kept_before(home: &Path, count: &Value) {
+    std::fs::create_dir_all(kept_in(home)).expect("the folder a follower keeps in");
+    std::fs::write(kept_in(home).join("now.json"), count.to_string()).expect("the latest");
+}
+
+// A surface that reads the count kept holds no memory of its own, and
+// a wrong that is gone at the next count is no cause for alarm: a
+// reader that failed one round, a link that dropped and came back. So
+// the keeper says how many kept minutes running each wrong has stood.
+#[test]
+fn each_wrong_kept_says_how_many_kept_minutes_running_it_has_stood() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket, ill());
+    kept_before(
+        home.path(),
+        &json!({
+            "schema": "mycelium.vita/1", "realm": "work", "at": "2026-12-16T19:00:06Z",
+            "well": false, "wrong": [{"what": "stuck", "n": 2, "minutes": 3}],
+        }),
+    );
+    let (now, lines) = followed(home.path(), &socket);
+    assert_eq!(
+        now["wrong"],
+        json!([
+            {"what": "stuck", "n": 1, "minutes": 4},
+            {"what": "out_of_reach", "n": 1, "minutes": 1},
+        ]),
+        "what stood at the count before has stood a minute more, however many of \
+         them there are now, and what is new has stood one: {now}"
+    );
+    assert_eq!(lines.last(), Some(&now), "and the day's line says the same");
+}
+
+// A minute the node gave no count says nothing of what is wrong, so it
+// neither adds to how long a wrong has stood nor ends it: the count
+// after it goes on from the last that had numbers.
+#[test]
+fn a_minute_with_no_count_neither_adds_to_what_stood_nor_ends_it() {
+    let (home, socket) = home();
+    kept_before(
+        home.path(),
+        &json!({
+            "schema": "mycelium.vita/1", "realm": "work", "at": "2026-12-16T19:00:06Z",
+            "well": false, "wrong": [{"what": "stuck", "n": 1, "minutes": 3}],
+        }),
+    );
+    let (unanswered, _) = followed(home.path(), &socket);
+    assert_eq!(unanswered["wrong"], json!([]), "{unanswered}");
+    assert_eq!(
+        unanswered["stood"],
+        json!([{"what": "stuck", "n": 1, "minutes": 3}]),
+        "a minute with no count carries what stood before it: {unanswered}"
+    );
+
+    let _asked = stand_in(&socket, ill());
+    let (now, _) = followed(home.path(), &socket);
+    assert_eq!(
+        now["wrong"][0],
+        json!({"what": "stuck", "n": 1, "minutes": 4}),
+        "the minute with no count was not counted, and didn't begin it again: {now}"
+    );
+    assert_eq!(
+        now["stood"],
+        Value::Null,
+        "a count with numbers carries none"
+    );
+}
+
+// A line a minute is megabytes a day, and nothing else takes a day's
+// file away, so the follower keeps a fortnight of them and no more.
+// The fortnight is counted back from the day the follower's own count
+// says, so midnight passing as the case runs moves nothing it reads.
+#[test]
+fn a_follower_keeps_a_fortnight_of_days_and_takes_the_older_away() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket, realm(None));
+    let folder = kept_in(home.path());
+    std::fs::create_dir_all(&folder).expect("the folder the counts are kept in");
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date();
+    let laid: Vec<jiff::civil::Date> = (1..=20)
+        .map(|ago| today.saturating_sub(jiff::Span::new().days(ago)))
+        .collect();
+    let file = |day: &jiff::civil::Date| folder.join(format!("{day}.jsonl"));
+    let others = ["notes.jsonl", "2026-01-01.json", "20260101.jsonl"].map(|name| folder.join(name));
+    for file in laid.iter().map(file).chain(others.iter().cloned()) {
+        std::fs::write(file, "{}\n").expect("a file laid before the follower runs");
+    }
+
+    let (now, _) = followed(home.path(), &socket);
+
+    let counted: jiff::civil::Date = now["at"].as_str().expect("when it was read")[..10]
+        .parse()
+        .expect("a day");
+    let oldest = counted.saturating_sub(jiff::Span::new().days(13));
+    for day in &laid {
+        assert_eq!(
+            file(day).exists(),
+            *day >= oldest,
+            "counting on {counted}, {day} stays only if it is one of the fourteen days \
+             that end on that one"
+        );
+    }
+    for other in &others {
+        assert!(other.exists(), "a file that is no day's stays: {other:?}");
+    }
 }
 
 #[test]
@@ -291,6 +393,7 @@ fn kept(realm: &str, at: &str, well: &Value, unread: &[&str], took: u64, served:
     for group in [
         "cells",
         "ended",
+        "necromass",
         "questions",
         "needs",
         "overloaded",
@@ -383,7 +486,7 @@ fn a_day_is_counted_from_the_lines_kept_of_it() {
             "counted": {"slowest_ms": 4000, "past_bound": 2, "bound_ms": 2000},
             "served": {"slowest_ms": 2100, "past_bound": 1, "bound_ms": 2000, "unread": 2,
                        "stale": 1},
-            "numbers": {"of": 9, "read": 6, "unread": ["needs", "overloaded", "receptors"]},
+            "numbers": {"of": 10, "read": 7, "unread": ["needs", "overloaded", "receptors"]},
         }),
         "its own realm's lines of that day alone"
     );
@@ -423,6 +526,6 @@ fn a_person_reads_a_day_on_a_row_for_each_thing_counted() {
          counted    slowest 4 s · 2 past 2 s\n\
          served     slowest 2 s 100 ms · 1 past 2 s · 1 not the count last kept · \
          2 not served\n\
-         numbers    6 of 9 read · not read: needs, overload, receptors\n"
+         numbers    7 of 10 read · not read: needs, overload, receptors\n"
     );
 }

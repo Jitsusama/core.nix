@@ -138,13 +138,15 @@ function concludeElsewhere(
  * Quest-or-document scoped conclude/retire. With a focused
  * document and no explicit scope, delegates to
  * stageTransition. Otherwise concludes or retires the
- * whole quest and auto-prunes its trees.
+ * whole quest and auto-prunes its trees. A seal of the loaded
+ * quest says how many items of its plan were `reworded`.
  */
 export async function concludeOrRetire(
 	state: QuestState,
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 	signal?: AbortSignal,
+	reworded = 0,
 ): Promise<QuestResult> {
 	// An explicit id targets that id rather than the loaded quest, so
 	// naming an id never silently falls through to the loaded quest.
@@ -165,8 +167,11 @@ export async function concludeOrRetire(
 		declaredScope !== "document"
 	) {
 		return (
-			refuseSealingDryRun(params, action, `the loaded quest ${targetId}`) ??
-			sealLoadedQuest(state, action, params, signal)
+			refuseSealingDryRun(
+				params,
+				action,
+				`the hypha this session extends ${targetId}`,
+			) ?? sealLoadedQuest(state, action, params, signal, reworded)
 		);
 	}
 	if (targetId.length > 0) {

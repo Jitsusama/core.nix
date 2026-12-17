@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { toldOwnMachine } from "../../../../lib/internal/priority/told-own-machine.ts";
+import { toldWorkplace } from "../../../../lib/internal/priority/told-workplace.ts";
 import type { SettledWorkplace } from "../../../../lib/internal/workplace/workplace.ts";
 import type { AsideContext } from "../../../../lib/ui/aside.ts";
 
@@ -19,6 +19,12 @@ function session(hasUI = true): AsideContext & { warned: string[] } {
 		},
 	} as AsideContext["ui"];
 	return { warned, hasUI, ui };
+}
+
+/** The person's own machine alone, of what a reader of `place` tells a guard. */
+function toldOwnMachine(place: () => Promise<SettledWorkplace>) {
+	const told = toldWorkplace(place);
+	return async (ctx: AsideContext) => (await told(ctx)).ownMachine;
 }
 
 /** A config that settles to each of `places` in turn, the last from then on. */
@@ -36,7 +42,7 @@ function config(...places: (SettledWorkplace | Error)[]) {
 // What else a fault undoes is said beside it; the reader's own cases
 // hold each line whole (told-workplace.test.ts).
 const WARNING =
-	/^No World build and no elsewhere run is refused on this machine(?:, and none of its runs is timed)?: .*, so nothing says whether it is the person's own(?: or which projects are timed)?\. `quest config` names the file\.$/u;
+	/^No heavy build is refused on this machine(?:, and none of its runs is timed)?: .*, so nothing says whether it is the person's own(?: or which projects are timed)?\. `hypha config` names the file\.$/u;
 
 afterEach(() => vi.restoreAllMocks());
 

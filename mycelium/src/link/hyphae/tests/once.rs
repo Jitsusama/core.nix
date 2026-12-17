@@ -27,6 +27,20 @@ fn round_look(places: &Places, by: &str, asked: &[(&str, &str)]) -> Vec<bool> {
     reaches_by_marks(places, &asked.iter().collect::<Vec<_>>(), by, false)
 }
 
+/// Says on the standard error itself, which a test's run holds
+/// nothing back of, that the case given, named as its build names
+/// it, judged nothing of a folder that can't be listed, where this
+/// account lists `folder` past its mode, as root does.
+fn says_where_it_lists<C: Fn() + Copy>(_case: C, folder: &Path) {
+    use std::io::Write as _;
+    if std::fs::read_dir(folder).is_ok() {
+        let case = std::any::type_name::<C>();
+        let why = "this account lists a folder whose mode lets none list it";
+        let mut aloud = std::io::stderr().lock();
+        writeln!(aloud, "{case} judged nothing: {why}").expect("said aloud");
+    }
+}
+
 /// Has the round the links of `places`' node share be past its end.
 fn round_spent(places: &Places) {
     spend_round(places);
@@ -229,6 +243,8 @@ fn a_look_judges_by_marks_it_cant_list_as_each_stands() {
     );
     let moded = |bits: u32| std::fs::set_permissions(&marks, std::fs::Permissions::from_mode(bits));
     moded(0o300).expect("searched and not read");
+    let case = a_look_judges_by_marks_it_cant_list_as_each_stands;
+    says_where_it_lists(case, &marks);
     let judged = look(
         &places,
         &[("tern", GIVEN), ("tern", DEEPER), ("tern", SIBLING)],
@@ -350,6 +366,8 @@ fn a_round_reads_a_quest_as_begun_or_not_as_an_ends_own_ask_does() {
     let folder = begun.join("osprey");
     let bits = std::fs::Permissions::from_mode;
     std::fs::set_permissions(&folder, bits(0o300)).expect("searched and not read");
+    let case = a_round_reads_a_quest_as_begun_or_not_as_an_ends_own_ask_does;
+    says_where_it_lists(case, &folder);
     judged("a folder that can't be listed holds none of these", stands);
     std::fs::write(&mark, "").expect("a mark in the folder that can't be listed");
     judged("and a mark in it is a mark", unread);

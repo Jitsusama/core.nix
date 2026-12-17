@@ -39,11 +39,11 @@ import {
 } from "../../lib/core/web/reader.ts";
 import { webSearch as doSearch } from "../../lib/core/web/search.ts";
 import { processGlobal } from "../../lib/internal/process/process-global.ts";
+import { lending, tokenRules } from "../../lib/internal/web/tokens.ts";
 import { runOrHandOff, runsNested } from "../../lib/jobs/hand-off.ts";
 import { count } from "../../lib/ui/count.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { formatManifest } from "./manifest.ts";
-import { lending, tokenRules } from "./tokens.ts";
 
 /** Details returned by web_read on success. */
 interface ReaderDetails {
@@ -141,7 +141,9 @@ async function readAnswer(
 	try {
 		const bundle = await readPage(url, signal, session, lent.tokenFor);
 		return {
-			content: [{ type: "text", text: lent.said(formatManifest(bundle)) }],
+			content: [
+				{ type: "text", text: await lent.said(formatManifest(bundle)) },
+			],
 			details: {
 				title: bundle.title,
 				url: bundle.url,
@@ -159,7 +161,7 @@ async function readAnswer(
 			err instanceof KeyringSetupNeeded
 		) {
 			return {
-				content: [{ type: "text", text: lent.said(err.message) }],
+				content: [{ type: "text", text: await lent.said(err.message) }],
 				details: { error: true, authSetupNeeded: true },
 				isError: true,
 			};
@@ -167,7 +169,7 @@ async function readAnswer(
 		const msg = err instanceof Error ? err.message : String(err);
 		return {
 			content: [
-				{ type: "text", text: lent.said(`Failed to read page: ${msg}`) },
+				{ type: "text", text: await lent.said(`Failed to read page: ${msg}`) },
 			],
 			details: { error: true },
 			isError: true,

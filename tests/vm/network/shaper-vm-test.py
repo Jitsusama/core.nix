@@ -80,6 +80,10 @@ LOCAL_LEAST = 500
 # How long the shaper may take to set a link's queues and sets up, or to
 # notice a slice, a route or a link come and go.
 SHAPING = dt.timedelta(seconds=15)
+# How long agents' cap may take to go once the call's flag does: the stand-in's
+# next write (a second), the shaper's next read (CALL_EVERY, two), the while a
+# said end holds the cap (src/main.rs's CALL_ENDING, ten), then a step's tc.
+CALL_ENDED = dt.timedelta(seconds=25)
 # How long a set may take to hold a slice held open for it.
 HOLDING = dt.timedelta(seconds=10)
 # How long real-time traffic still counts as flowing after its last second, as
@@ -148,7 +152,7 @@ class Connection:
             check()
         finally:
             self.client.succeed(f"rm -f {CALL_FLAG}")
-            self.client.wait_until_fails(capped, timeout=SHAPING)
+            self.client.wait_until_fails(capped, timeout=CALL_ENDED)
 
     def qdiscs(self, dev: str) -> list[Json]:
         """Give the client's queues on a device, with their counts."""

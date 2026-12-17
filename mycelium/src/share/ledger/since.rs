@@ -65,6 +65,7 @@ use super::super::clones::Clone as Cloned;
 use super::super::landed::Landed;
 use super::super::settle::State;
 use super::super::version::Version;
+use super::part::{Columns, Part};
 use super::stamp::Stamp;
 use super::{Entry, Ledger};
 
@@ -157,10 +158,7 @@ fn moved<V: Clone + PartialEq>(was: &BTreeMap<String, V>, is: &BTreeMap<String, 
 /// What moved from `was` to `is`, each kept by machine and then by
 /// key. A machine that `was` never held is named even holding
 /// nothing, since a ledger tells one so kept from one it never heard.
-fn moved_deep<V: Clone + PartialEq>(
-    was: &BTreeMap<String, BTreeMap<String, V>>,
-    is: &BTreeMap<String, BTreeMap<String, V>>,
-) -> Deep<V> {
+fn moved_deep<V: Clone + PartialEq>(was: &Columns<V>, is: &Columns<V>) -> Deep<V> {
     let mut deep = Deep::new();
     let none = BTreeMap::new();
     for (machine, held) in is {
@@ -189,9 +187,17 @@ fn lay<V>(map: &mut BTreeMap<String, V>, moved: Keys<V>) {
     }
 }
 
+/// Makes in `part` what `moved` says moved in it: one that nothing
+/// moved in is left the part of every ledger that holds it.
+fn lay_part<V: Clone>(part: &mut Part<BTreeMap<String, V>>, moved: Keys<V>) {
+    if !moved.is_empty() {
+        lay(part, moved);
+    }
+}
+
 /// Makes in `map`, kept by machine and then by key, what `moved`
 /// says moved in it.
-fn lay_deep<V>(map: &mut BTreeMap<String, BTreeMap<String, V>>, moved: Deep<V>) {
+fn lay_deep<V: Clone>(map: &mut Columns<V>, moved: Deep<V>) {
     for (machine, keys) in moved {
         if let Some(keys) = keys {
             lay(map.entry(machine).or_default(), keys);
@@ -224,13 +230,14 @@ fn rest_stands(was: &Ledger, is: &Ledger) -> bool {
         aside,
         waits_for,
         ended_by,
+        ends_for,
         landed: _,
         weighed: _,
     } = is;
     let folders = (&was.scratch, &was.readme_alone) == (scratch, readme_alone);
     let marks = (was.above, was.aside, &was.apart) == (*above, *aside, apart);
     let named = (&was.journey, &was.waits_for, &was.ended_by) == (journey, waits_for, ended_by);
-    folders && marks && named
+    folders && marks && named && was.ends_for == *ends_for
 }
 
 /// Whether `moved` names a machine that the ledger `was` names
@@ -277,18 +284,18 @@ impl Moved {
 
     /// Makes in `ledger` what this line says moved.
     fn laid_on(self, ledger: &mut Ledger) {
-        lay(&mut ledger.files, self.files);
-        lay(&mut ledger.clones, self.clones);
+        lay_part(&mut ledger.files, self.files);
+        lay_part(&mut ledger.clones, self.clones);
         lay_deep(&mut ledger.theirs, self.theirs);
-        lay(&mut ledger.forgotten, self.forgotten);
-        lay(&mut ledger.away, self.away);
+        lay_part(&mut ledger.forgotten, self.forgotten);
+        lay_part(&mut ledger.away, self.away);
         lay_deep(&mut ledger.read, self.read);
         lay_deep(&mut ledger.held_by, self.held_by);
         lay_deep(&mut ledger.cut_by, self.cut_by);
         lay_deep(&mut ledger.sent, self.sent);
         lay_deep(&mut ledger.written, self.written);
-        lay(&mut ledger.landed, self.landed);
-        lay(&mut ledger.weighed, self.weighed);
+        lay_part(&mut ledger.landed, self.landed);
+        lay_part(&mut ledger.weighed, self.weighed);
     }
 }
 

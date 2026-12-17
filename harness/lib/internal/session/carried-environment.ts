@@ -3,7 +3,8 @@
  * runs its commands: in the agent fence, through the spawner, and as
  * the fence's first stage listed it (`PI_FENCE_STAGE`), which is how a
  * host's fresh conversation is listed before its id is known, and the
- * mark that a spawn declared its fence (`PI_FENCE_DECLARED`). Each
+ * mark that a spawn declared its fence (`PI_FENCE_DECLARED`); and
+ * that it has no screen of pi's (`PI_SCREEN`, screen-variable.ts). Each
  * way back into a session hands them on: a holder's restart, and the
  * launcher reopening it from its record after the machine restarted.
  * Without them, on 11 November, a session started fenced came back
@@ -14,6 +15,7 @@ import { DECLARED_VARIABLE } from "../fence/fence-lifted.ts";
 import { STAGE_VARIABLE } from "../fence/fence-stage.ts";
 import { SANDBOX_VARIABLE } from "../sandbox/sandbox.ts";
 import { SPAWNER_VARIABLE } from "../shell/spawner-variable.ts";
+import { SCREEN_VARIABLE } from "./screen-variable.ts";
 
 /** The variables carried, by name. */
 export const CARRIED_VARIABLES: readonly string[] = [
@@ -21,6 +23,7 @@ export const CARRIED_VARIABLES: readonly string[] = [
 	SPAWNER_VARIABLE,
 	STAGE_VARIABLE,
 	DECLARED_VARIABLE,
+	SCREEN_VARIABLE,
 ];
 
 /**

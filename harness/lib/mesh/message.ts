@@ -22,12 +22,22 @@ import { type Omni, omniFrom } from "./omni.ts";
  * - question: wants an answer.
  * - finding: something learned about what another peer owns.
  * - fyi: context only.
- * - pivot: change what you are doing. Only an orchestrator sends one, to
- *   the sessions it orchestrates. Each takes it up without answering,
- *   since its read marker shows it has it, and asks its orchestrator a
- *   question re the pivot only when it can't take it up.
+ * - pivot: change what you are doing, as a quest marked an orchestrator
+ *   said it to the sessions below it. No session sends one (see
+ *   `SENT_INTENTS`), and nothing in the harness writes one; it is
+ *   read still, from a session on an install that sends one, until
+ *   none is left.
  */
 export const INTENTS = ["hold", "question", "finding", "fyi", "pivot"] as const;
+
+/**
+ * What a session may ask of the peers it sends to: every intent but a
+ * pivot, which was one session changing what others do on the word of a
+ * mark on its quest. From 15 to 16 December two were sent on one
+ * machine, both carrying the person's own words; a question by address
+ * starts the same turn, and a finding quoting him says the same.
+ */
+export const SENT_INTENTS = ["hold", "question", "finding", "fyi"] as const;
 
 export type Intent = (typeof INTENTS)[number];
 
@@ -88,6 +98,32 @@ export interface Message {
 	 * each later state of it. Older readers ignore it and read the text.
 	 */
 	readonly omni?: Omni;
+	/**
+	 * What of the person's it bears, said by its sender to narrow where
+	 * it may go: a node that reads it asks its judge of what leaves a
+	 * machine before it carries the message over a link, and one from
+	 * before it carries the message as any other. Only the harness's own
+	 * road for a carried line sets it (lib/mesh/need-road.ts), never a
+	 * model's send. Not `typed`, which is a steer's and the node's alone
+	 * to lay.
+	 */
+	readonly bears?: Bears;
+}
+
+/** That a message bears a line the person typed, whole. */
+export const BEARS_TYPED_LINE = "typed-line";
+
+/** What a message may say it bears: one word a node knows, or it refuses. */
+export type Bears = typeof BEARS_TYPED_LINE;
+
+/**
+ * What `message` says it bears, for one that sends its words on: a
+ * need sent on past a cell carries the same line, so it says the same.
+ */
+export function stillBears(
+	message: Pick<Message, "bears">,
+): Pick<Message, "bears"> {
+	return message.bears === undefined ? {} : { bears: message.bears };
 }
 
 /** What a sender says; the mesh adds the rest. */
@@ -105,6 +141,7 @@ export type Draft = Pick<
 	| "endsHold"
 	| "proposes"
 	| "omni"
+	| "bears"
 >;
 
 /**
@@ -201,6 +238,7 @@ export function messageFrom(value: unknown): Message | undefined {
 			? { fromRealm: one.fromRealm }
 			: {}),
 		...(omni !== undefined ? { omni } : {}),
+		...(one.bears === BEARS_TYPED_LINE ? { bears: BEARS_TYPED_LINE } : {}),
 	};
 }
 

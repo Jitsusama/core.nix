@@ -132,9 +132,9 @@ import {
 import { registerPersonSaid } from "./person-said.ts";
 import {
 	carryReadingHome,
+	type LandingPlaces,
 	lastReadingIn,
 	OWN_READING_ENTRY,
-	type ReadingPlaces,
 	type ReadingSaid,
 	readingAtLanding,
 	readingPlaces,
@@ -165,6 +165,7 @@ import {
 	waitKept,
 } from "./told.ts";
 import { STANDING_TOOL } from "./tool-words.ts";
+import { willWatch } from "./will.ts";
 
 /** The id of the entry a `branch` ends at, where it has one. */
 function leafOf(branch: readonly unknown[]): string | undefined {
@@ -186,7 +187,7 @@ export default function standingWidget(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv = process.env,
 	places: CountPlaces = countPlaces(),
-	reading: ReadingPlaces = readingPlaces(),
+	reading: LandingPlaces = readingPlaces(pi),
 ) {
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.
@@ -259,6 +260,7 @@ export default function standingWidget(
 	 */
 	let readBefore: ReadingLine | undefined;
 	flowWatch(pi, reading, () => standing.waitingOn !== undefined);
+	willWatch(pi, reading, () => standing.waitingOn !== undefined);
 
 	/**
 	 * The session's own reading at a landing said at `now`, kept in its

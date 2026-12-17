@@ -1,10 +1,15 @@
 //! How the guard reads macOS: a process through libproc, the one it knows
 //! best being itself, and memory's room through the kernel's sysctls.
 
+use disk_guard::config::Class;
 use disk_guard::macos::processes;
+use std::collections::BTreeMap;
+use std::ffi::CString;
 use std::fs;
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::ptr;
@@ -139,5 +144,87 @@ fn a_process_holds_the_store_paths_its_command_line_names() {
         roots,
         [named("fff-payload"), named("ggg-image.raw")],
         "the writer's arguments weren't read as holding them"
+    );
+}
+
+// Only a Mac's own filesystem says what a clone's copies share, so the
+// walk's reading of it is held here, on clones and a second name made
+// for the case. Each file is written through to the disk first: until
+// then the filesystem says it takes nothing. The folder is named as the
+// disk spells it, since TMPDIR lies under a link and a walk goes through
+// none.
+#[test]
+fn this_mac_s_walk_counts_a_clone_and_a_second_name_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let dir = fs::canonicalize(dir.path()).unwrap();
+    let (first, second) = (dir.join("a"), dir.join("b"));
+    // More names than one answer of the kernel's holds.
+    fs::create_dir_all(first.join("inner")).unwrap();
+    for number in 0..2_000 {
+        fs::File::create(first.join(format!("inner/{number}"))).unwrap();
+    }
+    fs::create_dir(&second).unwrap();
+    let mut file = fs::File::create(first.join("file")).unwrap();
+    file.write_all(&vec![7; 1 << 20]).unwrap();
+    file.sync_all().unwrap();
+    let named = |path: &Path| CString::new(path.as_os_str().as_bytes()).unwrap();
+    for copy in ["copy", "written"] {
+        let (from, to) = (named(&first.join("file")), named(&second.join(copy)));
+        // SAFETY: both paths are nul-ended strings that outlive the call.
+        let cloned = unsafe { libc::clonefile(from.as_ptr(), to.as_ptr(), 0) };
+        let refused = io::Error::last_os_error();
+        assert_eq!(cloned, 0, "this Mac's filesystem made no clone: {refused}");
+    }
+    // A copy written to is a clone of its own from then on.
+    let mut written = fs::OpenOptions::new();
+    let mut written = written.write(true).open(second.join("written")).unwrap();
+    written.write_all(&vec![9; 1 << 16]).unwrap();
+    written.sync_all().unwrap();
+    fs::hard_link(first.join("file"), second.join("name")).unwrap();
+    let class = |root: &Path| Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    let classes = BTreeMap::from([
+        ("a".to_owned(), class(&first)),
+        ("b".to_owned(), class(&second)),
+    ]);
+    let asked = fs::File::open(&dir).unwrap().into();
+    let state = tempfile::tempdir().unwrap();
+    let counted = disk_guard::walked::disk(
+        &asked,
+        &dir,
+        &classes,
+        &[],
+        state.path(),
+        "this case",
+        &|| false,
+    );
+    let counted = counted.unwrap().unwrap();
+    let whole = fs::metadata(first.join("file")).unwrap().blocks() * 512;
+    let held: Vec<_> = counted
+        .classes
+        .iter()
+        .map(|class| (class.name.as_str(), class.own))
+        .collect();
+    let unlaid = counted
+        .notes
+        .iter()
+        .filter(|note| note.contains("960.0 KiB"));
+    assert!(whole >= 1 << 20, "the file takes {whole} bytes of the disk");
+    assert_eq!(
+        (
+            held,
+            unlaid.count(),
+            counted.runs,
+            counted.subvolumes,
+            counted.read
+        ),
+        (vec![("a", whole), ("b", 1 << 16)], 1, 2_003, 2, 2),
+        "a clone's bytes weren't laid once, to the class its first copy lies in; or \
+         a copy written to wasn't laid what it holds alone, the rest said as laid \
+         nowhere; or a file's second name was counted again; or a folder of more \
+         names than one answer holds wasn't read whole: {:?}",
+        counted.notes
     );
 }

@@ -210,9 +210,10 @@ fn a_quest_the_book_by_quest_leaves_out_is_read_by_its_sessions_id() {
 }
 
 // The watch said when it last read every log in its collection, which
-// it then wrote again at every pass; it says so in its status.
+// it then wrote again at every pass; it says so in its status, and a
+// collection that still says it is read for it no longer.
 #[test]
-fn the_watchs_last_whole_read_is_its_statuss_where_that_says_one() {
+fn the_watchs_last_whole_read_is_its_statuss_alone() {
     let today = |status: Value, collection: Value| {
         let mut inputs = contract::inputs_but(|realm| {
             let began = contract::now_ms() - 60 * 60 * 1000;
@@ -235,15 +236,15 @@ fn the_watchs_last_whole_read_is_its_statuss_where_that_says_one() {
         ],
         [
             none.clone(),
-            none.clone(),
-            unread.clone(),
-            none.clone(),
             none,
+            unread.clone(),
+            unread.clone(),
+            unread.clone(),
             unread
         ],
         "a cell no book names is none by the status's read, whatever the collection \
-         says beside it; by the collection's where the status says none in text, as a \
-         watch of before does; and unread where neither says one"
+         says beside it, and unread where the status says none in text, though the \
+         collection says a fresh one"
     );
 }
 

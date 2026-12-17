@@ -1,10 +1,10 @@
 # Mycelium
 
 A nimble core for agent networks. One small node runs on each machine,
-whether it is the one Joel sits at, one on his network or one in a cloud,
-and the nodes of a realm make one network of agents that talk and share in
-groups. A node with no links is the whole network, so nothing here needs a
-cloud.
+whether it is the one a person sits at, one on their network or one in
+a cloud, and the nodes of a realm make one network of agents that talk
+and share in groups. A node with no links is the whole network, so
+nothing here needs a cloud.
 
 ## What It Does Today
 
@@ -251,25 +251,28 @@ The harness mesh's messages and presence, carried between machines:
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
   one that says its cores busy, by those and not by what its runs
-  asked, from 17 December 2026) and
+  asked) and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
   them, which is the cores of the two largest of them (`overhead_by`
-  `two_largest`; it was `largest`, the cores of one, before 16
-  December 2026) until a realm declares the number; and the `emptiest`,
+  `two_largest`; a node from before this says `largest`, the cores of
+  one) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
   over each that declares itself `kept`, which is never the one to
   go. Those are named in `kept`, in order, whatever else is said
   and whether weighed or refusing,
   and where every one is kept the `emptiest` is null and the verdict
-  `as_is`, unless they want one more. A machine's word reaches the
+  `as_is`, unless they want one more. The emptiest's `in_hand` is
+  how many heavy runs its room says it has in hand, running and
+  waiting summed; only a line kept by a build from before it says
+  none of it. A machine's word reaches the
   reading only through builds that say it, so `kept` is where to
   check that it arrived, and a machine that runs within another
   keeps nothing by it: its host says it. Work
   may fill half of the cores left once the overhead is set aside:
   the share a machine may spend of its own processors and still
-  take more, `ROOM_PROCESSOR`, 0.5 (0.75 before 16 December 2026).
+  take more, `ROOM_PROCESSOR`, 0.5 (0.75 in a node from before this).
   Its `verdict` is `one_more` where more cores than that are taken,
   or where no machine that takes sessions has space for more (none
   at all, where none takes sessions), so fewer than three machines
@@ -290,6 +293,35 @@ The harness mesh's messages and presence, carried between machines:
   deciding, and a pick that passes one over is a set this reading
   didn't weigh, which the next reading weighs as it stands. Each
   is left out of a line where it says nothing.
+  `unplaced` is what machines SAY they hold for placing on others,
+  summed as `runs`, `cores` and `longest_seconds` over each machine
+  counted that says it, weighed or not: a machine silent, or on a
+  build that says no such thing, counts as none, so the figure is a
+  floor, and a line leaves it out where none says it. `said_by`
+  names the machines whose words made the sum, in the order read,
+  so a look tells whose word moved a verdict. Its cores
+  count whole beside the cores taken wherever `one_fewer` is
+  weighed, and toward `one_more` only once the longest has waited
+  900 seconds: a burst the next pass places asks for no machine.
+  Nor do they where the lists said are short of no machine, however
+  long a run has waited: it waits on what a machine more won't give.
+  `cores_taken` stays what the machines weighed carry. No
+  `one_fewer` is said while the longest has waited 900 seconds or
+  more, or while a machine said it more than 600 seconds from now,
+  which `stale` says, there only when true; a watch spares
+  `one_fewer` through the ten readings after either, and for ten
+  minutes after the last reading in which a machine said it.
+  `more`, beside `one_more` and no other verdict, says how many
+  machines' worth the cores are short: the shortfall over half the
+  largest weighed machine's cores, rounded up, one at the least,
+  and never more than `unplaced.machines_short`, the sum of what
+  machines say their placers' lists are short of, where any says
+  it: so it may be none. Where none says it the cores held
+  unplaced still ask for `one_more` and raise `more` by none: it
+  counts what the weighed machines' own cores are short, since a
+  word that names no list is a file any command of its machine's
+  account may write. A node that acts on it starts one at a look
+  and reads again.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -320,7 +352,13 @@ The harness mesh's messages and presence, carried between machines:
   reads is kept again, or no run in hand is left whose cores nothing
   says or covers. Its `weighed`
   names the machines weighed, in order, those in `unsaid` among
-  them. A reading acts on
+  them. A machine out of reach is counted by the last it said
+  while that is no older than may be placed by, two and a half
+  minutes, and its node hasn't said it left: it is weighed, named
+  as refusing or summed in `unplaced` as if it were ready, its row
+  saying `ready` false the while, so a node that starts again on a
+  new build moves no verdict. One stopped is never counted.
+  A reading acts on
   nothing, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
   `held` says what the follower's watch holds of it, as `{"verdict":
@@ -375,15 +413,28 @@ The harness mesh's messages and presence, carried between machines:
   in every line since one read twenty minutes before or earlier:
   `stop` where the pack's emptiest, that machine, holds no session
   and has under one core taken in each of those lines, and `empty`
-  where it holds some in each, which would move first. Its
+  where it holds some in each, which would move first, and says no
+  heavy run `in_hand` in any of them: a session with a run out is
+  carried nowhere, and a machine emptied about a run is refused its
+  stop and filled again. Its
   `since` is the `at` of the first of those lines. A line that holds
   nothing, holds `as_is`, names another machine, says no time, is
   dated before the one it follows or more than two and a half
   minutes after it begins the twenty minutes again, and so does one
   in which the machine holds sessions where it held none, or none
-  where it held some, or holds none and has a core or more taken, as
-  by a run lent to it: a machine just emptied, or just done with its
-  work, is quiet for twenty minutes before it would stop. Until
+  where it held some, or holds none and has a core or more taken or
+  says a run in hand, as by a run lent to it, or holds some and says
+  a run in hand or no count of its runs: a machine just emptied, or
+  just done with its work, is quiet for twenty minutes before it
+  would stop or be emptied. One line
+  that holds nothing doesn't begin them again: a line whose `held`
+  says no verdict, fewer than eight `readings` and no `taken`, while
+  its own `verdict` is `one_fewer` and its emptiest that machine,
+  holding sessions or none as before with no work in hand, the pack
+  neither `short` nor keeping it. Its watch is short of readings of
+  the machines weighed and nothing else, as when one of them read
+  stale for a look, so the count is carried past it, seven such
+  lines together at the most, and it says no `would`. Until
   they pass, as in a line with no `held`, there is no `would`, so a
   line without one says the watch holds nothing, hasn't held it long
   enough or wasn't looking, and doesn't say which. Its `machine` is
@@ -472,9 +523,92 @@ The harness mesh's messages and presence, carried between machines:
   `tells`, `starting`, `handed`, `carries`, `lasting` for a machine
   that is no worker of the node's, and `old` for a record said too
   long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
-  its provider's words. Any doubt leaves the machine up. A machine
-  its watch would empty, and one more it would start, are still
-  only said. Known of it: the machine is judged by the record it
+  its provider's words. Any doubt leaves the machine up.
+  A machine its watch would empty is emptied where root says how,
+  by a second file at `/etc/mycelium/empties`, held as the arming
+  file is, that reads `empties` and then, on its second line, the
+  whole path of the program that empties a machine. No file
+  empties nothing, and so does one not taken and a node that
+  shares no quests, each of which the log says once. Where the node is the one to act
+  and its watch would empty a machine the arming file names, which
+  is its to stop, it keeps new work off that machine by a cordon
+  of its own and runs the program over every session there, as
+  `PROGRAM --from MACHINE --to LANDING --all --realm REALM --why
+  WORDS --arrivals FOLDER --state FOLDER`, its arrivals read
+  back from the folder the node keeps each quest's scratch in
+  and its state kept in `empties/` of the folder its looks are
+  kept in: one emptying at
+  a time, beside its askings, none of a machine again inside
+  twenty minutes, and the program given two hours. The sessions
+  land on a machine of the look's reading that is weighed in the
+  pack, takes work, has space, is over no limit and spends half
+  its processors or less, the least loaded first and one the
+  watch would itself let go last; with none, nothing is moved. A
+  program that ends well leaves the machine cordoned and waiting:
+  from two minutes on, so the machine has said itself since, the
+  node asks it stopped at a look before any other, by the same
+  judging, so it is stopped only once nothing is there. A
+  session the program passed over, as one in a turn, keeps the
+  machine up: its cordon is lifted and it takes work
+  again, as it does where the program ends any other way, the
+  arming file names it no more, the node is armed no more, or an
+  hour and a half pass with it up. No machine is stopped,
+  emptied or not, while the program's file of what stayed
+  (`stayed-needed.tsv` in its state folder) holds a path of that
+  machine that may be needed and no later row ends, nor while
+  that file doesn't read: such a machine is kept by `stayed`. An
+  emptying is a line of the day's file as its program is begun,
+  with `"began": true` where its end has `ended`, since the
+  program may run for hours; and its end is a line too, as `{"at":
+  "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
+  "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
+  is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
+  `{"unemptied": {"code": N, "said": WORDS}}` with the code the
+  program ended at and its last words.
+  Where its watch would start one more machine, the node starts
+  one the arming file names that is stopped, first one it
+  stopped itself by a look: each machine an asking of its
+  stopped is kept, a name a line, in the file `stopped` of the
+  folder its looks are kept in, and the last stopped that the
+  arming file names still and that doesn't say itself now is
+  asked started, by the make its book holds standing, for whom
+  it was made, or, for one made beside the book, at the place
+  and for the asker the arming file says. Where none of those
+  may be asked it starts one another stopped: a machine the
+  arming file names whose record reads stopped on its
+  provider's word, as the node's own way in to it said since
+  the node began, for twenty minutes or more, the last stopped
+  first; one made beside the book only where the record the
+  node keeps of it says this node made it, as for a stop. One
+  that reads stopped and runs still, its link at rest or
+  holding the node off, is none to start. A start is one of its
+  askings: one at a time, and none of a machine inside twenty
+  minutes of its last, so a machine just stopped isn't started
+  nor one just started stopped; and after a start that ended
+  well none begins for ten minutes, in which the machine links
+  and is weighed. Its end is a line of the day's file, as
+  `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
+  "armed", "start": "osprey", "ended": "started"}`: `ended` is
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  machine it stopped that says itself now was started by another
+  and is kept as stopped no longer. It makes no machine: where
+  none the arming file names is stopped, a watch that would
+  start one is only said, and a new machine is made by whoever
+  asks one. Known of the start: its
+  watch names no machine to start, so the last stopped is
+  started whatever its size; a machine a person stopped by hand
+  and means to keep stopped is started all the same while the
+  arming file names it, twenty minutes on at the soonest, so
+  its line is taken out of that file first; a machine whose way
+  in says nothing of its provider reads out of reach, not
+  stopped, and is started only if the node stopped it itself;
+  a machine a person started and
+  stopped again since stays the node's to start until it is seen
+  up; a machine made beside the book is asked started and not
+  waited for, and what its maker lays on a machine once it
+  answers is the maker's to lay; and the file is the node's own
+  state, so who writes there chooses among the machines root
+  armed it for, and no others. Known of it: the machine is judged by the record it
   last said and by no ask it answers in the act, so work another
   machine lands on it in the minutes between is cut by a stop that
   keeps its disk, as is a session the node carries on off its own
@@ -492,7 +626,29 @@ The harness mesh's messages and presence, carried between machines:
   the book is stopped as the asker its book says, the person
   where they asked it; and on a machine whose sessions hold root
   the file is any session's to lay, so no such machine's node is
-  to be armed by it.
+  to be armed by it. Known of an emptying: the cordon and the
+  machines emptied are in the node's memory alone, so a node
+  started again ends the program where it stood, forgets both,
+  and the machine takes work until its watch names it anew; all
+  of a machine's sessions are sent to one landing, chosen by one
+  reading, so a landing that fills or goes leaves the rest where
+  they are until the watch says to empty again; a machine
+  emptied whose sessions were handed on waits cordoned until
+  what the node keeps of each handing passes, an hour and a half
+  at the most, and is then left up; a carry on its way is known
+  by what this node keeps of it and by no ask of the carry
+  itself; what stayed is read from the node's own state folder
+  alone, so a path an emptying by hand kept elsewhere holds no
+  machine up; the program runs as the node's user from the path
+  root's file names, so that file is to name one no session can
+  write; a machine that says nothing of itself reads out of
+  reach while work is kept off it, so it is emptied, left up,
+  and stopped only once its watch names it as one nothing is
+  on; a machine its watch would empty that nothing is on is
+  cordoned and the program run all the same, which then moves
+  nothing; and the program is told no file of the sessions the
+  person typed to, so those are asked in no later turn than the
+  rest.
   A
   `pack` this build can't read, as one a later build wrote, reads as
   none, and the rest of its line stands.
@@ -505,9 +661,11 @@ The harness mesh's messages and presence, carried between machines:
   those kept lines back rather than a node, and says what the machines
   that cost money carried over the last N hours: the mean of what each
   reading said, the share of their cores busy over the whole stretch,
-  and the reading with the most cores busy, in a line or with `-o json`
-  as one JSON line. Its sessions are a least where a machine that took
-  work didn't say how many it held. Only readings that say it count,
+  the reading with the most cores busy and, as `needed`, the reading
+  that needed the most cores, those taken and those held unplaced
+  together, in a line or with `-o json` as one JSON line. Its
+  sessions are a least where a machine that took work didn't say how
+  many it held. Only readings that say it count,
   and where none of the stretch does it fails, naming `--follow`, so a
   unit sending the figure each hour fails aloud rather than say an idle
   hour. The lines are those of the machine asked: one that runs no
@@ -561,18 +719,37 @@ The harness mesh's messages and presence, carried between machines:
   silent, off and failing; what is for you; what landed in the last
   day; and the same rows for each web of cells the node says is woven.
   It is not well while a cell is stuck or out of reach or a receptor
-  is failing, and well only once all three were read. A number no
+  is failing, and well only once all three were read. A cell that
+  went out of reach in the last three minutes, by the time its
+  record says it went, is counted as lately out of reach and isn't
+  wrong yet, since a node that begins again holds every other
+  machine's cells so until its links stand; one whose record says no
+  time is wrong at once. A number no
   record says is `not read` with why, and null in the one line `-o
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the
   ends and landings of its own machine's sessions alone, so those
-  rows name the machine and how many others hold cells. Counting
+  rows name the machine and how many others hold cells. How the
+  realm's sessions ended is read from no node: the `necromass` row
+  counts, from the humus beside this machine's state (or the folder
+  `--humus` names), each session that ended in the last day once, by
+  the last line its machine's necromass left of it: a septum,
+  landed, autolysis, ended by tending, lost, dieback or not said,
+  on however many machines' lines this one holds. A machine that
+  keeps no humus says so. Counting
   afresh costs the node a list of every cell, so a surface never does
   it: `mycelium vita --follow`, which each machine runs as a service,
   counts each minute and keeps the latest whole where the home
   realm's node serves it as the kind `vita`, one small record at any
   number of cells, and each count a line of its day (UTC) beside it,
   with how long it took to count and what the node served before it.
+  Each thing wrong in a count kept says how many kept minutes running
+  it has stood (`minutes`), going on from the count kept before, so a
+  surface tells a wrong that lasts from one gone at the next count; a
+  minute with no count neither adds to that nor ends it, and carries
+  what stood before it as `stood`. A count read afresh says none.
+  Fourteen days' lines stay: an older day's file goes as the first
+  count of a new day is kept.
   A minute the node gave it no count, as one too busy to answer in
   four seconds, is kept as a count of no numbers that says why, so
   the latest never says an older minute as now.
@@ -775,9 +952,9 @@ mycelium --realm work holds
 mycelium --realm work holds 5b992038 attach
 ```
 
-Bare `mycelium` says what it is, an example and where its help is;
-`mycelium --help` lists every command, and each command's `--help` says
-what it does in a line and gives an example to type.
+Bare `mycelium` prints its help, every command under a heading, and so
+does a command typed with none of those under it; each command's
+`--help` says what it does in a line and gives an example to type.
 
 ## Lineage
 

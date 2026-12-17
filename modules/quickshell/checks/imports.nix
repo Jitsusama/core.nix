@@ -49,6 +49,7 @@
     "launcher/LookWants.js"
     "pieces/Holding.js"
   ];
+  "CallHeard.qml" = [ "NoticeLine.js" ];
   "HeldListing.js" = [ "SessionStarts.js" ];
   "KeyActs.js" = [ "QueryKeys.js" ];
   "KeyboardLayout.qml" = [ "launcher/Keyboards.js" ];
@@ -154,6 +155,7 @@
     "TalkHeld.js"
     "TalkLine.js"
   ];
+  "TalkVoid.js" = [ "TalkLine.js" ];
   "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
@@ -168,6 +170,7 @@
     "PiSource.js"
     "QuestId.js"
   ];
+  "WantsLeft.js" = [ "WantSums.js" ];
   "launcher/Accessories.qml" = [
     "Devices.js"
     "Fuzzy.js"
@@ -361,6 +364,7 @@
     "launcher/Order.js"
     "launcher/Subnets.js"
   ];
+  "launcher/NotPresenting.js" = [ "launcher/Order.js" ];
   "launcher/NoticeAsks.qml" = [
     "launcher/ActsSaid.js"
     "launcher/Awaited.js"
@@ -383,6 +387,7 @@
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"
+    "launcher/Letters.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
     "launcher/LookStands.js"
@@ -390,6 +395,7 @@
     "launcher/Looks.js"
     "launcher/Moment.js"
     "launcher/NeedsYou.js"
+    "launcher/NotPresenting.js"
     "launcher/NowGroups.js"
     "launcher/Order.js"
     "launcher/PlaceRow.js"
@@ -508,6 +514,10 @@
   "launcher/Spend.qml" = [
     "Fuzzy.js"
     "launcher/SpendNow.js"
+  ];
+  "launcher/StartsLeft.qml" = [
+    "Kept.js"
+    "launcher/StartsLeft.js"
   ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];

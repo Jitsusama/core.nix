@@ -17,7 +17,7 @@
   "harness/extensions/mesh-workflow/notes/steward.md tools/said.ts"
   "harness/skills/markdown-standard/SKILL.md docs/intent/site.md"
   "harness/skills/markdown-standard/SKILL.md url"
-  "harness/skills/quest-format/SKILL.md url"
+  "harness/skills/hypha-format/SKILL.md url"
   "harness/skills/session-log-guide/SKILL.md docs/session.md"
   "harness/skills/slack-guide/SKILL.md image-url"
   "harness/skills/slack-guide/SKILL.md url"

@@ -1,5 +1,8 @@
 /**
- * An orchestrator's standing rules, flowing down to the quests below it.
+ * The standing rules a quest's sessions read: the Context of the quest
+ * its own README names as the one it works to, an orchestrator's
+ * flowing down to the quests below it until that road is taken out,
+ * and its own where its README says it stands.
  */
 
 import {
@@ -24,6 +27,14 @@ const LONER = "QEST-20260101-LONERQ";
 const ROUTER = "QEST-20260101-ROUTER";
 const HERMIT = "QEST-20260101-HERMIT";
 const KEEPER = "QEST-20260101-KEEPER";
+const CHOOSER = "QEST-20260101-CHOOSR";
+const FOLLOWER = "QEST-20260101-FOLLWR";
+const ELSEWHERE = "QEST-20260101-ELSEWR";
+const ADRIFT = "QEST-20260101-ADRIFT";
+const NOWHERE = "QEST-20260101-NOWHER";
+const NARCISSUS = "QEST-20260101-NARCIS";
+const STRAY = "QEST-20260101-STRAYQ";
+const PICKY = "QEST-20260101-PICKYQ";
 
 const ROUTER_BODY = "\n## 🏰 Context\n\nRoute each line to its owner.\n";
 
@@ -65,6 +76,24 @@ const store: Record<string, string> = {
 	),
 	[HERMIT]: readme(HERMIT, { "context-stands": true }, ROUTER_BODY),
 	[KEEPER]: readme(KEEPER, { parent: MISSION }, ROUTER_BODY),
+	// Under no mark, and working to an unmarked quest's Context.
+	[CHOOSER]: readme(CHOOSER, { "works-to": LONER }),
+	// Under the mission, and naming it as the one it works to.
+	[FOLLOWER]: readme(FOLLOWER, { parent: MISSION, "works-to": MISSION }),
+	// Under the mission, and working to another quest's Context.
+	[ELSEWHERE]: readme(ELSEWHERE, { parent: MISSION, "works-to": LONER }),
+	[ADRIFT]: readme(ADRIFT, { "works-to": NOWHERE }),
+	[NARCISSUS]: readme(
+		NARCISSUS,
+		{ "works-to": NARCISSUS },
+		"\n## 🏰 Context\n\nOnly me.\n",
+	),
+	[STRAY]: readme(STRAY, { parent: MISSION, "works-to": "../etc" }),
+	[PICKY]: readme(
+		PICKY,
+		{ "works-to": LONER, "context-stands": true },
+		ROUTER_BODY,
+	),
 };
 const read = (id: string) => store[id];
 
@@ -102,6 +131,86 @@ describe("the standing rules a quest's session starts with", () => {
 
 	it("leave its own Context out when its README doesn't say it stands", () => {
 		expect(standingRulesFor(KEEPER, read)).not.toContain("Route each line");
+	});
+});
+
+describe("the Context a quest's own README names as the one it works to", () => {
+	it("stands for its sessions, whether or not that quest is marked or above it", () => {
+		const rules = standingRulesFor(CHOOSER, read);
+
+		expect(rules).toContain("Mine alone.");
+		expect(rules).toContain(LONER);
+	});
+
+	it("is said as the quest's own choice, never as a quest above setting it", () => {
+		const rules = standingRulesFor(CHOOSER, read) ?? "";
+
+		expect(rules).toContain("`works-to`");
+		expect(rules).not.toMatch(/orchestrat|below it|above/);
+	});
+
+	it("stands in place of the orchestrator's, which a mark above no longer adds", () => {
+		const rules = standingRulesFor(ELSEWHERE, read) ?? "";
+
+		expect(rules).toContain("Mine alone.");
+		expect(rules).not.toContain("Canadian spelling.");
+	});
+
+	it("is said once, as its own choice, where it names the orchestrator above it", () => {
+		const rules = standingRulesFor(FOLLOWER, read) ?? "";
+
+		expect(rules.split("Canadian spelling.")).toHaveLength(2);
+		expect(rules).toContain("`works-to`");
+		expect(rules).not.toMatch(/orchestrat|below it/);
+	});
+
+	it("carries the quest's own Context after it when that stands too", () => {
+		const rules = standingRulesFor(PICKY, read) ?? "";
+
+		expect([
+			rules.includes("Mine alone."),
+			rules.includes("Route each line to its owner."),
+			rules.indexOf("Mine alone.") < rules.indexOf("Route each"),
+		]).toEqual([true, true, true]);
+	});
+
+	it("says so where no README of the quest it names is on this machine", () => {
+		const rules = standingRulesFor(ADRIFT, read) ?? "";
+
+		expect(rules).toContain(NOWHERE);
+		expect(rules).toContain("holds no README of it");
+	});
+
+	it("is none where a quest names itself, whose own Context stands another way", () => {
+		expect(standingRulesFor(NARCISSUS, read)).toBeNull();
+	});
+
+	it("is none where it names what is no quest's id, which leaves the mark's road", () => {
+		const rules = standingRulesFor(STRAY, read) ?? "";
+
+		expect(rules).toContain("Canadian spelling.");
+		expect(rules).not.toContain("../etc");
+	});
+});
+
+describe("a quest that reads an orchestrator's Context by the mark above it", () => {
+	it("is told how to keep it by naming that quest in its own README", () => {
+		const rules = standingRulesFor(GRANDCHILD, read) ?? "";
+
+		expect(rules).toContain(`works-to=${MISSION}`);
+		expect(rules).toContain("hypha config");
+	});
+
+	it("is told that only once it hasn't: one that names it reads no such line", () => {
+		expect(standingRulesFor(FOLLOWER, read)).not.toContain("works-to=");
+	});
+
+	it("is told it after the rules, so the rules still open what it reads", () => {
+		const rules = standingRulesFor(CHILD, read) ?? "";
+
+		expect(rules.indexOf("Canadian spelling.")).toBeLessThan(
+			rules.indexOf("works-to="),
+		);
 	});
 });
 
@@ -160,6 +269,42 @@ describe("the standing rules for the loaded quest", () => {
 
 		expect(rulesFor(ROUTER)).toContain("Route each line to its owner.");
 		expect(rulesFor(LONER), "a quest under no orchestrator").toBeNull();
+	});
+
+	it("follow the quest naming another quest as the one it works to", () => {
+		const rulesFor = standingRules(() => root);
+		expect(rulesFor(CHILD)).toContain("Canadian spelling.");
+
+		const path = join(root, CHILD, "README.md");
+		writeFileSync(path, readme(CHILD, { parent: MISSION, "works-to": LONER }));
+		const later = new Date(Date.now() + 5_000);
+		utimesSync(path, later, later);
+
+		expect(rulesFor(CHILD)).toContain("Mine alone.");
+		expect(rulesFor(CHILD)).not.toContain("Canadian spelling.");
+	});
+
+	it("follow an edit to the Context of the quest it names", () => {
+		const rulesFor = standingRules(() => root);
+		expect(rulesFor(CHOOSER)).toContain("Mine alone.");
+
+		const path = join(root, LONER, "README.md");
+		writeFileSync(path, readme(LONER, {}, "\n## 🏰 Context\n\nOurs now.\n"));
+		const later = new Date(Date.now() + 5_000);
+		utimesSync(path, later, later);
+
+		expect(rulesFor(CHOOSER)).toContain("Ours now.");
+	});
+
+	it("take up the README of the quest it names that comes after the session first asked", () => {
+		rmSync(join(root, LONER), { recursive: true });
+		const rulesFor = standingRules(() => root);
+		expect(rulesFor(CHOOSER)).toContain("holds no README of it");
+
+		mkdirSync(join(root, LONER));
+		writeFileSync(join(root, LONER, "README.md"), store[LONER] ?? "");
+
+		expect(rulesFor(CHOOSER)).toContain("Mine alone.");
 	});
 
 	it("follow the quest moving out from under its orchestrator", () => {
@@ -241,6 +386,21 @@ describe("the standing rules for the loaded quest", () => {
 			)(CHILD);
 
 			expect(rules).toContain("Canadian spelling. Never send Slack messages.");
+			expect(rules).toContain("as old as that carry");
+		});
+
+		it("are read from the copy brought of the quest it names as the one it works to", () => {
+			const copy = join(scratches, ".above", FOLLOWER, MISSION);
+			mkdirSync(copy, { recursive: true });
+			writeFileSync(join(copy, "README.md"), store[MISSION] ?? "");
+
+			const rules = standingRules(
+				() => root,
+				() => scratches,
+			)(FOLLOWER);
+
+			expect(rules).toContain("Canadian spelling. Never send Slack messages.");
+			expect(rules).toContain("`works-to`");
 			expect(rules).toContain("as old as that carry");
 		});
 
@@ -331,7 +491,7 @@ describe("the standing rules for the loaded quest", () => {
 				carried.indexOf("Canadian spelling."),
 			);
 			expect(carried.indexOf("as old as that carry")).toBeLessThan(
-				carried.indexOf(`This quest, ${ROUTER}, sets these`),
+				carried.indexOf(`This hypha, ${ROUTER}, sets these`),
 			);
 		});
 

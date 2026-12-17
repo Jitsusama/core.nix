@@ -18,7 +18,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANGED_PATHS_MS } from "../../../../extensions/review-integration/changed-paths.ts";
 import { queuedHere } from "../../../../extensions/review-integration/queued.ts";
-import { MERGE_NEEDS_PERSON } from "../../../../extensions/review-integration/tools/offer-merge.ts";
+import {
+	LINE_THAT_PASSES,
+	lineOpensOnStatus,
+	MERGE_NEEDS_PERSON,
+} from "../../../../extensions/review-integration/tools/offer-merge.ts";
 import {
 	type AuthoringCapabilities,
 	type Change,
@@ -77,6 +81,12 @@ const proposal: Change = {
 /** The changes a backend was asked to fetch into a checkout, to diff them there. */
 const fetchedAsRef: string[] = [];
 
+/** Whether a backend's diff that never answers has been asked. */
+let diffHangs = false;
+
+/** The descriptions a backend was asked to give the change, in order. */
+const describedAs: (string | undefined)[] = [];
+
 /**
  * A backend whose merge lands, or is taken into a queue. Its merge
  * names the commit it landed as unless `commit` says otherwise, and
@@ -117,7 +127,10 @@ function backend(outcome: {
 								throw new Error("this backend can't read a diff");
 							}
 						: outcome.diff === "hangs"
-							? () => new Promise<string>(() => {})
+							? () => {
+									diffHangs = true;
+									return new Promise<string>(() => {});
+								}
 							: async () => outcome.diff ?? "",
 				fetchAsRef: async (ref) => {
 					fetchedAsRef.push(ref.id);
@@ -126,7 +139,10 @@ function backend(outcome: {
 			},
 			authoring: {
 				propose: unused("propose a change"),
-				edit: unused("edit a change"),
+				edit: async (_ref, { body }) => {
+					describedAs.push(body?.action === "set" ? body.value : undefined);
+					return proposal;
+				},
 				close: unused("close a change"),
 				merge: async () =>
 					outcome.kind === "merged"
@@ -144,7 +160,7 @@ function backend(outcome: {
 }
 
 /** The line for the person a merge is asked with, where a case says none of its own. */
-const NOTHING_TO_SEE = { person: "Nothing to see or try." };
+const A_LINE = { person: "Panels cover what they're drawn over." };
 
 /**
  * Attach 438, then merge it, and report what is left attached. The
@@ -157,7 +173,8 @@ async function attachThenMerge(
 		person?: string;
 		noticeKind?: string;
 		undo?: string;
-	} = NOTHING_TO_SEE,
+		handed?: boolean;
+	} = A_LINE,
 ) {
 	registerReviewProvider(backend(outcome));
 	const stub = activate();
@@ -197,6 +214,7 @@ async function attachThenMerge(
 afterEach(() => {
 	clearReviewProviders();
 	clearTargetBindings();
+	describedAs.length = 0;
 });
 
 describe("what merging does to the attachment", () => {
@@ -331,6 +349,7 @@ describe("what merging says it landed", () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 		try {
 			let done = false;
+			diffHangs = false;
 			const merging = attachThenMerge({
 				kind: "merged",
 				diff: "hangs",
@@ -339,10 +358,13 @@ describe("what merging says it landed", () => {
 			});
 			// The bound's timer is set only once the merge's real file work
 			// is done, so each step lets a real turn pass before moving the
-			// clock; the test's own timeout ends a merge that never answers.
+			// clock, and the clock moves only once the diff is asked: what
+			// the merge reads before then, as its checkout for the
+			// repository's gate, is bounded by timers of its own. The test's
+			// own timeout ends a merge that never answers.
 			while (!done) {
 				await new Promise((next) => setImmediate(next));
-				await vi.advanceTimersByTimeAsync(CHANGED_PATHS_MS);
+				if (diffHangs) await vi.advanceTimersByTimeAsync(CHANGED_PATHS_MS);
 			}
 			const { landed } = await merging;
 
@@ -430,17 +452,66 @@ describe("what merging says it landed", () => {
 		},
 	);
 
-	it("lets through a merge that says there is nothing for them to see", async () => {
-		const { landed } = await attachThenMerge(
+	// WCJQSG, the person's steward, 16 December: "he came back to
+	// dozens of landing lines that open «Nothing to see or try» or
+	// «Merged only»". Of 110 lines in the three days before, 88
+	// opened so. The line is read in a list of what landed, so it
+	// opens with what they see or do, and the refusal names the line
+	// that passes.
+	it.each([
+		[
+			"Merged",
+			"Merged only, not on your laptop yet: once an update carries it, panels cover what they're drawn over.",
+		],
+		["Nothing", "Nothing to see or try: a test's name changed."],
+		["landed", "landed: panels cover what they're drawn over."],
+	])(
+		"refuses a line that opens with %s, naming the line that passes, and merges nothing",
+		async (word, person) => {
+			const { merged, landed, listed } = await attachThenMerge(
+				{ kind: "merged" },
+				{ person },
+			);
+
+			expect(merged).toContain(lineOpensOnStatus(word));
+			expect(lineOpensOnStatus(word)).toContain(LINE_THAT_PASSES);
+			expect(landed).toEqual([]);
+			expect(listed).toContain("quay/world#438");
+		},
+	);
+
+	it("names the line that passes where a merge gives none", () => {
+		expect(MERGE_NEEDS_PERSON).toContain(LINE_THAT_PASSES);
+	});
+
+	// A line that only says there is nothing to read is one more to
+	// read, so a change that alters nothing they meet says one word,
+	// and its landing is kept with no line for them.
+	it("keeps no line for a merge that says the one word nothing, and says so", async () => {
+		const { merged, landed, listed } = await attachThenMerge(
 			{ kind: "merged" },
-			{ person: "Nothing to see or try: a test's name changed." },
+			{ person: "nothing" },
 		);
 
-		expect(landed).toEqual([
-			expect.objectContaining({
-				person: "Nothing to see or try: a test's name changed.",
-			}),
-		]);
+		expect(landed).toHaveLength(1);
+		expect(landed[0]).not.toHaveProperty("person");
+		expect(listed).not.toContain("quay/world#438");
+		expect(merged).toContain(
+			"No line is kept for the person, since the change alters nothing they meet.",
+		);
+		expect(merged).not.toContain("Whether their machine runs it yet");
+	});
+
+	// A session can't know what the person's machines are built from,
+	// so 20 lines in those three days guessed "not on your laptop
+	// yet". The merge works it out and says it, and says what it can't
+	// know as not known.
+	it("says beside a line it kept whether their machine runs it yet", async () => {
+		const { merged } = await attachThenMerge({ kind: "merged" });
+
+		expect(merged).toContain(
+			"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it.",
+		);
 	});
 
 	// The commit to revert doesn't exist until the merge is made, so
@@ -478,7 +549,7 @@ describe("what merging says it landed", () => {
 		const { landed } = await attachThenMerge(
 			{ kind: "merged", how: "merge" },
 			{
-				person: "Nothing to see or try.",
+				person: "Panels cover what they're drawn over.",
 				undo: "run the migration back,\nthen git revert -m 1 the merge",
 			},
 		);
@@ -526,14 +597,14 @@ describe("what merging says it landed", () => {
 		try {
 			const { merged, landed } = await attachThenMerge(
 				{ kind: "enqueued" },
-				{ person: "Nothing to try.", undo: "put the setting back" },
+				{ person: "nothing", undo: "put the setting back" },
 			);
 
 			expect(landed).toEqual([]);
 			expect(queuedHere()).toEqual([
 				expect.objectContaining({
 					change: expect.objectContaining({ label: "quay/world#438" }),
-					person: "Nothing to try.",
+					person: "nothing",
 					undo: "put the setting back",
 				}),
 			]);
@@ -545,5 +616,109 @@ describe("what merging says it landed", () => {
 			vi.unstubAllEnvs();
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+});
+
+// A keeper's loop merges a head the second its gate passes, so its
+// writer's own merge never runs: without this its line was never
+// given, and the person read the landing as one that told them nothing.
+describe("a merge handed to whoever merges the change", () => {
+	const LINE = "Panels now cover what they're drawn over.";
+
+	/**
+	 * Hand 438 over with `asked`, the session's state kept under a
+	 * folder of its own; then merge it too where `thenMerged` says so.
+	 */
+	async function handedOver(
+		asked: Parameters<typeof attachThenMerge>[1],
+		{ readBack = {} as Partial<Change>, thenMerged = false } = {},
+	) {
+		const root = mkdtempSync(join(tmpdir(), "handed-"));
+		vi.stubEnv("XDG_STATE_HOME", root);
+		try {
+			const said = await attachThenMerge(
+				{ kind: "merged", readBack },
+				{ ...asked, handed: true },
+			);
+			const noted = queuedHere();
+			if (thenMerged) await attachThenMerge({ kind: "merged" }, asked);
+			return { ...said, noted, queued: queuedHere() };
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(root, { recursive: true, force: true });
+		}
+	}
+
+	it("merges nothing and lets nothing go, and says the person is told when it lands", async () => {
+		const { merged, landed, listed } = await handedOver({ person: LINE });
+
+		expect(landed, "no landing is said").toEqual([]);
+		expect(listed, "still the change in play").toContain("quay/world#438");
+		expect(merged).toContain(
+			"quay/world#438 handed to whoever merges it, with your line under its description. Nothing was merged. The person is told when it lands, with your line and what undoes it.",
+		);
+		expect(merged).toContain(
+			'"details":{"ok":true,"merged":false,"handed":true}',
+		);
+	});
+
+	it("writes the line, its kind and the undoing under the description", async () => {
+		await handedOver({
+			person: LINE,
+			noticeKind: "interest",
+			undo: "put the setting back",
+		});
+
+		expect(describedAs).toEqual([
+			`### 🌐 Situation\n\nIt did not.\n\n> Landing line: ${LINE}\n>\n> Landing kind: interest\n>\n> Landing undo: put the setting back\n`,
+		]);
+	});
+
+	it("keeps the line with the session, as a queued change's is kept", async () => {
+		const { queued } = await handedOver({ person: LINE, undo: "put it back" });
+
+		expect(queued).toEqual([
+			expect.objectContaining({
+				change: expect.objectContaining({ label: "quay/world#438" }),
+				person: LINE,
+				undo: "put it back",
+			}),
+		]);
+	});
+
+	it("is refused without a line for the person, as a merge is", async () => {
+		const { merged, queued } = await handedOver({});
+
+		expect(merged).toContain(MERGE_NEEDS_PERSON);
+		expect(describedAs, "the description is as it was").toEqual([]);
+		expect(queued, "nothing is kept").toEqual([]);
+	});
+
+	// A note of a change already merged would say its landing a second
+	// time, after the net under a merge nobody said had said it.
+	it.each(["merged", "closed"] as const)(
+		"is refused of a change already %s, keeping nothing",
+		async (state) => {
+			const { merged, queued } = await handedOver(
+				{ person: LINE },
+				{ readBack: { state } },
+			);
+
+			expect(merged).toContain(
+				`quay/world#438 is ${state} already, so there is nobody left to hand its line to. Nothing was kept.`,
+			);
+			expect(describedAs, "the description is as it was").toEqual([]);
+			expect(queued).toEqual([]);
+		},
+	);
+
+	it("is forgotten once its writer merges the change itself, which says the landing", async () => {
+		const { noted, queued } = await handedOver(
+			{ person: LINE },
+			{ thenMerged: true },
+		);
+
+		expect(noted, "noted while another was to merge it").toHaveLength(1);
+		expect(queued, "no note left to say it again").toEqual([]);
 	});
 });

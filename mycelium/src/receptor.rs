@@ -24,10 +24,10 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{self, Read as _, Write as _};
+use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use jiff::Timestamp;
 use notify::Watcher as _;
@@ -38,6 +38,9 @@ use serde_json::Value;
 use tokio::sync::{Notify, mpsc};
 
 pub mod fed;
+mod placed;
+
+pub(crate) use placed::placed;
 
 /// The kind of a receptor's records in the daemon interface.
 pub const KIND: &str = "receptor";
@@ -46,7 +49,7 @@ pub const KIND: &str = "receptor";
 pub const OUTSIDE: &str = "outside";
 
 /// How many of its rounds a receptor may miss before it reads `failing`.
-const LATE_AFTER_ROUNDS: u32 = 3;
+pub(crate) const LATE_AFTER_ROUNDS: u32 = 3;
 
 /// The longest round a receptor may say it reads on: a day.
 const LONGEST_ROUND_SECS: u32 = 86_400;
@@ -396,137 +399,6 @@ pub fn write(
     let body = serde_json::to_vec(&record).map_err(io::Error::other)?;
     placed(&opened, &format!(".{}", record.source.name()), &name, &body)?;
     Ok(file(folder, record.source))
-}
-
-/// How long a staged name stands before a write takes it for one a
-/// writer that is gone left: a write is over in moments, and what runs
-/// one stops it within seconds where it isn't.
-const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
-
-/// `body` written whole as the file `name` of the folder `opened`:
-/// staged under the dot-name `stem` and this process's number, and
-/// renamed into place. A write that fails takes its staged name with
-/// it. One stopped part way can't, so each write first removes the
-/// names staged in the folder longer ago than [`STAGED_FOR`], which no
-/// writer still at work holds; one whose name went so fails at its
-/// rename, saying so, and what stood before it stands.
-///
-/// # Errors
-///
-/// When the file can't be staged, written or renamed into place.
-pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
-    sweep(opened);
-    let staged = format!("{stem}.{}", std::process::id());
-    // Whatever stands at the staged name, a link among them, is removed
-    // rather than written through, and the file is made new or not at
-    // all, so nothing a link points at is ever truncated.
-    match rustix::fs::unlinkat(opened, &staged, AtFlags::empty()) {
-        Err(rustix::io::Errno::NOENT) | Ok(()) => {}
-        Err(error) => return Err(error.into()),
-    }
-    let out = fs::File::from(rustix::fs::openat(
-        opened,
-        &staged,
-        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::from_raw_mode(FILE_MODE),
-    )?);
-    // Only from here is the staged name this call's own to remove: one
-    // it couldn't make, as where another thread of this process made it
-    // first, is that writer's.
-    let written = kept(out, body).and_then(|()| into_place(opened, &staged, name));
-    if written.is_err() {
-        // A name that won't go is left to a later write's sweep; the
-        // write's own failure is the one worth saying.
-        let _ = rustix::fs::unlinkat(opened, &staged, AtFlags::empty());
-    }
-    written
-}
-
-/// `body` written to the new file `out`, and kept.
-fn kept(mut out: fs::File, body: &[u8]) -> io::Result<()> {
-    out.write_all(body)?;
-    out.sync_all()
-}
-
-/// The file `staged` of the folder `opened` renamed to `name`. One
-/// gone by then was taken by another write to the folder, its sweep
-/// or its own staging under the same process's number, which is said
-/// in place of a bare "no such file"; which of the two it was isn't
-/// known here.
-fn into_place(opened: &OwnedFd, staged: &str, name: &str) -> io::Result<()> {
-    rustix::fs::renameat(opened, staged, opened, name).map_err(|error| match error {
-        rustix::io::Errno::NOENT => io::Error::new(
-            io::ErrorKind::NotFound,
-            format!(
-                "{staged} was gone before it could be renamed to {name}: another write \
-                 to the folder took it, as one does a name staged over {} minutes ago \
-                 or under its own process's number",
-                STAGED_FOR.as_secs() / 60
-            ),
-        ),
-        error => error.into(),
-    })
-}
-
-/// Whether `name` is one a writer of the receptors folder stages: a
-/// dot, a source's name of lowercase letters, [`crate::feed::ITEMS`]
-/// where it is staged for its items or [`crate::feed::DESKED`] where
-/// a node staged it for what it fed its desks, a dot and a process's
-/// number.
-/// Whether any build reads the source isn't asked, so what a source no
-/// longer read left is a staged name too.
-fn is_staged(name: &str) -> bool {
-    let Some((stem, pid)) = name
-        .strip_prefix('.')
-        .and_then(|rest| rest.rsplit_once('.'))
-    else {
-        return false;
-    };
-    let source = stem
-        .strip_suffix(crate::feed::ITEMS)
-        .or_else(|| stem.strip_suffix(crate::feed::DESKED))
-        .unwrap_or(stem);
-    !source.is_empty()
-        && source.bytes().all(|byte| byte.is_ascii_lowercase())
-        && !pid.is_empty()
-        && pid.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-/// The names staged in the folder `opened` longer ago than
-/// [`STAGED_FOR`], removed, whichever file each was staged for
-/// ([`is_staged`]), since a source no longer read is never written
-/// again to take its own. A file or a link is removed, the link
-/// itself and never what it points at. A folder there is left, as is
-/// a name that can't be read or removed, and one written ahead of
-/// this clock, which stands until the clock is ten minutes past it:
-/// the write this runs before rests on none of them. Between a name's
-/// age being read and its removal, a writer given the same process
-/// number could stage anew under it; that writer then fails at its
-/// rename, as any whose name is taken.
-fn sweep(opened: &OwnedFd) {
-    let Ok(files) = rustix::fs::Dir::read_from(opened) else {
-        return;
-    };
-    let now = SystemTime::now();
-    for entry in files.flatten() {
-        let Ok(name) = entry.file_name().to_str() else {
-            continue;
-        };
-        if !is_staged(name) {
-            continue;
-        }
-        let Ok(stat) = rustix::fs::statat(opened, name, AtFlags::SYMLINK_NOFOLLOW) else {
-            continue;
-        };
-        let written = UNIX_EPOCH + Duration::from_secs(u64::try_from(stat.st_mtime).unwrap_or(0));
-        if now
-            .duration_since(written)
-            .is_ok_and(|stood| stood > STAGED_FOR)
-        {
-            // Left where it can't be removed, as said above.
-            let _ = rustix::fs::unlinkat(opened, name, AtFlags::empty());
-        }
-    }
 }
 
 /// The record the file `name` in the folder `opened` holds, or none where
@@ -952,6 +824,7 @@ fn judged_state(record: &Record, now: Timestamp, living: &impl Living) -> State 
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt as _;
+    use std::time::SystemTime;
 
     use super::*;
 
@@ -2079,9 +1952,13 @@ mod tests {
                 }
             })
         };
-        let lost = (0..1_000_000).find_map(|_| {
+        let lost = (0..1_000_000_u32).find_map(|round| {
             let stood = fs::read(&kept).expect("read");
-            write(&folder, "work", slack())
+            // Each write says another round than the one before, so
+            // none is what the file already holds.
+            let mut record = slack();
+            record.every += round % 2;
+            write(&folder, "work", record)
                 .err()
                 .map(|error| (error, stood))
         });

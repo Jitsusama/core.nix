@@ -35,7 +35,18 @@ Programs run beside the repository rather than built into the command:
   judged is main as it would be. It runs main's `nix/counts.sh` over
   that commit, and refuses one whose lists of what waits hold a line
   or a count main's don't, each said by main's
-  `nix/counts.sh --name-raised`. It refuses as well one
+  `nix/counts.sh --name-raised`. That call counts as well, in the
+  head's tree and in main's, the comment lines of the Rust under
+  `src`, `tests` and `benches` that name a day, with no list between
+  them: the gate refuses a head that holds more than main, saying
+  both sums and each such line main's tree doesn't hold, by its file
+  and line, so a line moved or reworded is none added and a head
+  says a new one in the present, or puts the day in its commit. A
+  day that is a value the code reads, as a case's clock, is written
+  between backticks, which the rule reads as code. Either refusal
+  ends on the way out that call says under it, so the gate holds
+  neither's words and a head that raises a list is told of the list
+  first. It refuses as well one
   that lengthens a code file past 800 lines, or brings one, whether
   or not the file says why it is long or waits in a list: it writes
   main's tree out beside the head's, asks main's
@@ -545,6 +556,14 @@ Programs run beside the repository rather than built into the command:
   as `lib.threads`. A process a test started in a group of its own
   is not ended and stays on the machine. It is a fail-safe, and the
   cure is the test's own.
+  A step of tests runs with the folder for temporary files a link
+  to a folder, both made under the one the run was handed and gone
+  at the step's end, so a case that awaits a temporary folder's
+  path as it is named, where the code says it as it leads, is red
+  here and not first on a machine that hands its sessions a linked
+  one. The log says each step's link and where it leads, or that
+  none could be made, so a step that ran under none is seen. A
+  build, red-first and the format check keep the folder handed.
   A half whose build ended well and said no line of the crate
   compiled built nothing of this tree, so its tests are an earlier
   build's, of this tree or of another that built in the same target
@@ -738,9 +757,10 @@ Programs run beside the repository rather than built into the command:
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
 - `red-first-words-cases.sh`: those of them that ask how a test's
-  words are read, a test laid again as it moves to another file, and
-  what is made of a NUL byte in a change's Rust, sourced by that suite
-  once its repository stands
+  words are read, a test laid again as it moves to another file,
+  what is made of a NUL byte in a change's Rust, and a test whose
+  attribute alone is written anew, sourced by that suite once its
+  repository stands
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
@@ -751,7 +771,8 @@ Programs run beside the repository rather than built into the command:
   is judged by, its own gate's where that gate can say them, run
   beside them
 - `merge-gate-grows-test.sh`: the gate's cases for the files it lets
-  no head lengthen, a code file past 800 lines, run beside them
+  no head lengthen, a code file past 800 lines, and for the comments
+  naming a day it lets no head add, run beside them
 - `gate-test-kit.sh`: what the suites share, sourced by each: their folder,
   git's settings, the checks kept as passed and `expect`; it sets
   aside what a shell holds of a repository, as `red-first-test.sh`
@@ -836,7 +857,7 @@ tests/written.rs, those that read PROTOCOL.md against what the crate
 makes public, tests/mission_written.rs,
 which reads the socket's page against what a node keeps of a mission,
 and tests/idle_written.rs, which reads the page of ending an idle cell
-against six numbers the crate names,
+against seven numbers the crate names,
 run in a check of their own that a merge waits for,
 `mycelium-says-its-pages`: its source alone holds the pages, so a head
 of pages alone builds it and no other check that runs a test.
@@ -863,6 +884,16 @@ did:
 ```sh
 was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
   bash nix/counts.sh --name-grown "${was}"
+```
+
+What the gate would say of a row a head raises in a list that only
+shrinks is said the same way, before a push, by the rule's plain run
+held to main's tree: it refuses the row in the gate's words, and says
+a count's rise it leaves to the gate, where the head brings a reader
+of its own:
+
+```sh
+bash nix/counts.sh --against "${was}"
 ```
 
 Each question the merge gate answers is asked of main's own copy,

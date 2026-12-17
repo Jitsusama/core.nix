@@ -43,7 +43,7 @@ import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
-import { isAddress } from "./address.ts";
+import { isAddress, saidByNode } from "./address.ts";
 import { questChainOf } from "./hub-from-use.ts";
 import type { Message } from "./message.ts";
 import type { Presence } from "./presence.ts";
@@ -66,6 +66,12 @@ const MOST_LINE_BYTES = 1024;
 
 const HOUR_MS = 60 * 60_000;
 
+/**
+ * The shortest quiet that reads as a sign, and the stretch a session
+ * is held to once its web gives a sign of its end ({@link FlowSigns}).
+ */
+export const SHORTEST_STRETCH_MS = HOUR_MS;
+
 /** Why the block was sent, as its header says it. */
 export const FLOW_REASON =
 	"a reading of what flows to this session. Nobody wrote it and it orders nothing";
@@ -84,6 +90,27 @@ export interface FlowHolds {
 	readonly waitingOn: boolean;
 }
 
+/**
+ * What a session's web says of its end beside quiet, each read from a
+ * record: the hypha it works on or one above it sealed, the cell that
+ * asked for its work ended, and other cells live on its own hypha. The
+ * first two cut its stretch to {@link SHORTEST_STRETCH_MS}, since the
+ * need it came to be for is gone; a twin is said and cuts nothing,
+ * since two sessions on one hypha are as often the person's two
+ * windows.
+ */
+export interface FlowSigns {
+	/** The sealed hypha, by its tag, and whether it is the session's own. */
+	readonly movedOn?: { readonly hypha: string; readonly own: boolean };
+	/** The address of its asker, where that cell's presence names an end. */
+	readonly askerEnded?: string;
+	/** The cells live on its own hypha, by address. */
+	readonly twins: readonly string[];
+}
+
+/** A telling's signs as its line keeps them, by kind. */
+export type SignKind = "moved-on" | "asker-ended" | "twin";
+
 /** What flows to a session, as counted at one moment. */
 export interface OwnFlow {
 	/** How long nothing has been written to it, in milliseconds. */
@@ -100,6 +127,8 @@ export interface OwnFlow {
 	readonly web: readonly string[];
 	/** How many things its quest's record holds open. */
 	readonly open: number;
+	/** What its web says of its end; left out, it says nothing. */
+	readonly signs?: FlowSigns;
 }
 
 /** A count as it is said and kept: a whole number, nought or more. */
@@ -149,10 +178,39 @@ const MOST_DOUBLINGS = 16;
  * outside. Nothing where its mission sets no stretch.
  */
 export function stretchNow(
-	flow: Pick<OwnFlow, "stretchMs" | "told">,
+	flow: Pick<OwnFlow, "stretchMs" | "told" | "signs">,
 ): number | undefined {
 	if (flow.stretchMs === undefined || !(flow.stretchMs > 0)) return undefined;
-	return flow.stretchMs * 2 ** Math.min(whole(flow.told), MOST_DOUBLINGS);
+	const stretch = cutBy(flow.signs)
+		? Math.min(flow.stretchMs, SHORTEST_STRETCH_MS)
+		: flow.stretchMs;
+	return stretch * 2 ** Math.min(whole(flow.told), MOST_DOUBLINGS);
+}
+
+/** The sealed hypha `signs` names, where its tag has an address's shape. */
+const sealedIn = (signs: FlowSigns | undefined) =>
+	signs?.movedOn !== undefined && isAddress(signs.movedOn.hypha)
+		? signs.movedOn
+		: undefined;
+
+/** The ended asker `signs` names, where it has an address's shape. */
+const endedIn = (signs: FlowSigns | undefined) =>
+	signs?.askerEnded !== undefined && isAddress(signs.askerEnded)
+		? signs.askerEnded
+		: undefined;
+
+/** Whether `signs` cut a stretch: a hypha sealed or an asker ended. */
+function cutBy(signs: FlowSigns | undefined): boolean {
+	return sealedIn(signs) !== undefined || endedIn(signs) !== undefined;
+}
+
+/** The kinds of sign `signs` holds, in the order they are said. */
+function signKinds(signs: FlowSigns | undefined): SignKind[] {
+	return [
+		...(sealedIn(signs) === undefined ? [] : ["moved-on" as const]),
+		...(endedIn(signs) === undefined ? [] : ["asker-ended" as const]),
+		...((signs?.twins ?? []).some(isAddress) ? ["twin" as const] : []),
+	];
 }
 
 /**
@@ -241,6 +299,44 @@ export function thereToRead<
 	);
 }
 
+/**
+ * The cells among `others` on the very hypha of the session whose
+ * quest group is `own`, by address: its twins, never one above or
+ * under it. `others` is as {@link webOf} takes it.
+ */
+export function twinsOf(
+	own: string | undefined,
+	others: readonly Pick<
+		Presence,
+		"addresses" | "groups" | "joined" | "quest"
+	>[],
+): string[] {
+	const twins = others.flatMap((other) => {
+		const address = other.addresses[0];
+		const chain = questChainOf(other);
+		const same =
+			chain.length > 0 &&
+			kinship(own, [`${QUEST_GROUP}${chain.join("/")}`]) === "same";
+		return same && address !== undefined && isAddress(address) ? [address] : [];
+	});
+	return [...new Set(twins)];
+}
+
+/**
+ * Whether the cell going by `asker` has ended, as `everyone`'s
+ * presences say it: one of them goes by that address and names an
+ * end, and none that goes by it stands without one. A cell no
+ * presence names is not known to have ended, and nothing is said.
+ */
+export function askerEnded(
+	everyone: readonly Pick<Presence, "addresses" | "ended">[],
+	asker: string | undefined,
+): boolean {
+	if (asker === undefined) return false;
+	const its = everyone.filter((one) => one.addresses.includes(asker));
+	return its.length > 0 && its.every((one) => one.ended !== undefined);
+}
+
 /** The quest group among `groups`, as a peer's work puts it in one. */
 export function questGroupIn(groups: readonly string[]): string | undefined {
 	return groups.find((group) => group.startsWith(QUEST_GROUP));
@@ -327,6 +423,40 @@ function webSaid(web: readonly string[]): string {
 	return `Cells live on its mission: ${together([...shown, ...(more > 0 ? [`${more} more`] : [])])}.`;
 }
 
+/** What its web says of its end, a sentence a sign, none where none stands. */
+function signsSaid(signs: FlowSigns | undefined): string[] {
+	const sealed = sealedIn(signs);
+	const ended = endedIn(signs);
+	const twins = (signs?.twins ?? []).filter(isAddress).slice(0, MOST_WEB_NAMED);
+	return [
+		...(sealed === undefined
+			? []
+			: [
+					sealed.own
+						? `Its own hypha, ${sealed.hypha}, is sealed.`
+						: `The hypha above its own, ${sealed.hypha}, is sealed: the work it branched from has ended.`,
+				]),
+		...(ended === undefined
+			? []
+			: [`The cell its record names as asker, ${ended}, has ended.`]),
+		...(twins.length === 0
+			? []
+			: [
+					`${twins.length === 1 ? "Another cell is" : "Other cells are"} live on its own hypha: ${together(twins)}.`,
+				]),
+	];
+}
+
+/** The stretch as the first line says it: its mission's, or cut by a sign. */
+function stretchSaid(flow: OwnFlow): string {
+	const stretch = stretchNow(flow);
+	if (stretch === undefined) return "";
+	const cut = stretch < (stretchNow({ ...flow, signs: undefined }) ?? 0);
+	return cut
+		? ` The stretch its mission sets is cut to ${hoursSaid(hoursOf(stretch))} by the signs below.`
+		: ` The stretch its mission sets stands at ${hoursSaid(hoursOf(stretch))}.`;
+}
+
 /**
  * A flow reading as it is said to a starving session: the header,
  * then each sentence on a line of its own. It names the one road by
@@ -334,13 +464,13 @@ function webSaid(web: readonly string[]): string {
  * the cell's, and orders nothing.
  */
 export function ownFlowSaid(flow: OwnFlow): string {
-	const stretch = stretchNow(flow);
 	return [
 		automatedHeader(FLOW_REASON),
-		`Nothing has been written to this session for ${hoursSaid(hoursOf(flow.quietMs))}: no line of the person's, no message put to it and no turn of its own.${stretch === undefined ? "" : ` The stretch its mission sets stands at ${hoursSaid(hoursOf(stretch))}.`}`,
+		`Nothing has been written to this session for ${hoursSaid(hoursOf(flow.quietMs))}: no line of the person's, no message put to it and no turn of its own.${stretchSaid(flow)}`,
 		holdsSaid(flow.holds),
 		webSaid(flow.web),
-		`Things its quest's record holds open: ${whole(flow.open)}.`,
+		...signsSaid(flow.signs),
+		`Things its hypha's record holds open: ${whole(flow.open)}.`,
 		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address (tool_search declares it where it is not yet), which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
 	].join("\n");
 }
@@ -368,6 +498,8 @@ export interface FlowLine {
 	/** How many cells were live on its mission. */
 	readonly web: number;
 	readonly open: number;
+	/** The signs its web gave of its end, by kind; left out where none. */
+	readonly signs?: readonly SignKind[];
 }
 
 /** The latest and earliest time a date holds, in milliseconds. */
@@ -402,6 +534,9 @@ export function flowLine(
 		told: whole(flow.told),
 		web: flow.web.length,
 		open: whole(flow.open),
+		...(signKinds(flow.signs).length === 0
+			? {}
+			: { signs: signKinds(flow.signs) }),
 	};
 }
 
@@ -474,6 +609,43 @@ function textOf(content: unknown): string {
 const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
 
 /**
+ * Whether the custom message `entry` brought work to the session
+ * going by `own` addresses. A delivery of the mesh's does only where
+ * one of its messages was put to the session: to an address of its
+ * own or to a hypha's group, and by a cell, not by a machine's node
+ * speaking for itself. A word put to a group at large is written to
+ * the log of every member, at rest or not, and on 16 December 2026 a
+ * repository's group heard a landing every minute or two (242 of
+ * the 470 words the logs of one machine's 40 sessions held), so a
+ * session in one never read as quiet for an hour, let alone a day.
+ * A delivery that can't be read as messages counts, as does every
+ * one where `own` is not given: quiet is never taken for more than
+ * the log shows.
+ */
+export function broughtWork(
+	entry: Record<string, unknown>,
+	own: readonly string[] | undefined,
+): boolean {
+	if (!BRINGS_WORK.has(String(entry.customType))) return false;
+	if (own === undefined || entry.customType !== "mesh") return true;
+	const details = entry.details;
+	const messages =
+		isRecord(details) && Array.isArray(details.messages)
+			? details.messages
+			: [];
+	if (messages.length === 0) return true;
+	const homes = new Set(own.map((address) => `@${address}`));
+	return messages.some((one) => {
+		if (!isRecord(one) || !Array.isArray(one.to)) return true;
+		if (typeof one.from === "string" && saidByNode(one.from)) return false;
+		return one.to.some(
+			(to) =>
+				typeof to === "string" && (homes.has(to) || to.startsWith(QUEST_GROUP)),
+		);
+	});
+}
+
+/**
  * What the `entries` of a session's branch say of its flow: when the
  * newest message or word that brings work was written (never a note
  * the harness keeps for itself, as a reload's, which would start a
@@ -482,9 +654,12 @@ const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
  * thing written to it from outside, which is any user's message that
  * is no flow reading (a line of the person's, or a turn the harness
  * started) and any custom message that brings work, as a peer's word
- * does.
+ * put to one of its `own` addresses does (`broughtWork`).
  */
-export function flowInLog(entries: readonly unknown[]): LogFlow {
+export function flowInLog(
+	entries: readonly unknown[],
+	own?: readonly string[],
+): LogFlow {
 	let lastAt: number | undefined;
 	let told = 0;
 	let counting = true;
@@ -493,8 +668,7 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 		if (!isRecord(entry)) continue;
 		const flows =
 			entry.type === "message" ||
-			(entry.type === "custom_message" &&
-				BRINGS_WORK.has(String(entry.customType)));
+			(entry.type === "custom_message" && broughtWork(entry, own));
 		if (flows && lastAt === undefined && typeof entry.timestamp === "string") {
 			const stamped = Date.parse(entry.timestamp);
 			if (Number.isFinite(stamped)) lastAt = stamped;
@@ -504,7 +678,7 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 			continue;
 		}
 		if (entry.type === "custom_message") {
-			if (BRINGS_WORK.has(String(entry.customType))) counting = false;
+			if (broughtWork(entry, own)) counting = false;
 			continue;
 		}
 		const message = entry.type === "message" ? entry.message : undefined;

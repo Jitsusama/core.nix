@@ -13,8 +13,8 @@
 # is wrong, as one can be at a boot before anything has set it, and a
 # moment taken from it would be kept for as long as the commit runs.
 # Such a run writes nothing and fails; the next run tries again, a
-# boot's unit after its activation and a switch's activation after
-# that.
+# boot's unit or daemon after its activation and a switch's
+# activation after that.
 #
 # The commit is one as git writes it, forty of 0-9 and a-f: the node's
 # reader takes no other, so any other first word would keep a line
@@ -51,7 +51,7 @@ mycelium-system-since  keep when a system met its commit
   own: one that is a link, another account's or one
   other accounts may write in is refused as it stands,
   as is a FILE that is a link. A system's activation
-  runs it, and a unit once more in each boot.
+  runs it, and a unit or a daemon once more in each boot.
 
 USAGE
   mycelium-system-since COMMIT FILE [FLOOR]
@@ -145,6 +145,11 @@ if [ "$kept" = no ] && [ "$now" -lt "$floor" ]; then
   exit 1
 fi
 
+# A folder above the line's that isn't there yet, as /var/lib on a
+# Mac, is made by this run too, and by the mask it was started under:
+# one that let other accounts write there would let them put another
+# folder in the line's place.
+umask 022
 mkdir -p "$folder"
 chmod 0755 "$folder"
 if [ "$kept" = yes ]; then

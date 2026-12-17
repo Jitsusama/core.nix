@@ -600,6 +600,37 @@ describe("taking up", () => {
 		]);
 	});
 
+	it("keeps a sleep until a clock time one any machine runs again", async () => {
+		const { jobs } = registry();
+		const command =
+			'sleep $(( $(date -u -d "08:08" +%s) - $(date +%s) )); date -u';
+		const work = {
+			...(await shellWork()),
+			timer: { kind: "shell-timer", command, startedAt: 1000 },
+		};
+		const taken: [string, boolean][] = [];
+		takeUp(
+			{
+				at: 5000,
+				jobs: [{ id: "j3", kind: "shell", label: "sleep until 08:08", work }],
+				results: [],
+			},
+			{
+				jobs,
+				outbox: { post: () => {} },
+				session: "s1",
+				append: () => {},
+				watch: handWatch().watch,
+				taken: (job, waits) => void taken.push([job.id, waits]),
+			},
+		);
+
+		expect(taken).toEqual([["j3", true]]);
+		expect(jobs.running()).toEqual([
+			{ id: "j3", kind: "shell", label: "sleep until 08:08", again: true },
+		]);
+	});
+
 	// A move carries its calls out and closes the session in the same turn;
 	// the close takes back the records this host wrote, but not one of a
 	// call it handed on, which its next taker reads.

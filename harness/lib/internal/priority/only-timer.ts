@@ -23,7 +23,8 @@
  * one that sets the clock or reads a file. It must also read whole as
  * a wait (only-waits.ts), with every corner of bash that reader was
  * hardened against. Anything else that waits is still stopped and
- * said, as before.
+ * said, as before, but the other shapes of a time that timed-wait.ts
+ * reads beside this one.
  */
 
 import { onlyWaits } from "./only-waits.ts";

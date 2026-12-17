@@ -1323,7 +1323,7 @@ pub(crate) mod tests {
         assert_eq!(
             ledger[0].owner.as_deref(),
             Some("Q"),
-            "a must was given to the prefix's owner rather than the quest that owes it"
+            "a must was given to the prefix's owner rather than the hypha that owes it"
         );
     }
 

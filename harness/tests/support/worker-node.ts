@@ -8,6 +8,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import { ENVELOPE, type Message } from "../../lib/mesh/message.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
 import {
@@ -76,7 +77,19 @@ export const sends = (held: Node): Message[] =>
 		on.said.filter(isSend).map((one) => one.Send.message),
 	);
 
-/** Serves `path`, answering each line as `answer` says. */
+/**
+ * What a connection's socket errors with once its far end has closed:
+ * a write to it fails as a broken pipe, and a read after it closed with
+ * an answer unread fails as a reset.
+ */
+const FAR_END_CLOSED: readonly (string | undefined)[] = ["EPIPE", "ECONNRESET"];
+
+/**
+ * Serves `path`, answering each line as `answer` says. A link may close
+ * with a line of its own unanswered or an answer unread, as one does that
+ * closes its watch the moment it opened it: the node hears that as the
+ * close it is and says no more on that connection.
+ */
 export async function node(answer: Answer): Promise<Node> {
 	const heard: Node = { connections: [] };
 	server = createServer((socket) => {
@@ -84,16 +97,22 @@ export async function node(answer: Answer): Promise<Node> {
 		const on: Connection = { socket, said: [] };
 		heard.connections.push(on);
 		socket.setEncoding("utf8");
+		// Any other error is a fault, thrown as one with no listener is.
+		socket.on("error", (error: NodeJS.ErrnoException) => {
+			if (!FAR_END_CLOSED.includes(error.code)) throw error;
+		});
 		socket.on("data", (chunk: string) => {
 			for (const line of chunk.split("\n").filter(Boolean)) {
 				const asked: Record<string, unknown> = JSON.parse(line);
 				on.said.push(asked);
-				for (const reply of answer(asked, on)) socket.write(`${reply}\n`);
+				for (const reply of answer(asked, on)) {
+					if (socket.writable) socket.write(`${reply}\n`);
+				}
 			}
 		});
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(path, done));
+	await new Promise<void>((done) => listening.listen(socketName(path), done));
 	return heard;
 }
 
@@ -137,8 +156,22 @@ export function heardAs(one: Message): Message {
 	return { ...one, hosted: true };
 }
 
+/** How long a link opened here first waits to open a dropped connection again. */
+export const RETRY_MS = 10;
+
 /** How far apart a link opened here says its leases. */
 export const LEASES_SPACED_MS = 40;
+
+/**
+ * How long a link opened here lets its node stay out of reach before it
+ * tells its session: no time at all, unless a test says one.
+ */
+let unreachedGraceMs = 0;
+
+/** Has the next link opened here tell a node out of reach only after `ms`. */
+export function tellsUnreachedAfter(ms: number): void {
+	unreachedGraceMs = ms;
+}
 
 /** How long after a list's first refusal a link opened here tries again. */
 export const LEASES_AGAIN_MS = 30;
@@ -189,7 +222,8 @@ export function linked(
 		reachedAgain: () => {
 			session.reachedAgain += 1;
 		},
-		retryMs: 10,
+		retryMs: RETRY_MS,
+		unreachedGraceMs,
 		...(mostLine === undefined ? {} : { mostLine }),
 		...(leases
 			? {
@@ -228,6 +262,7 @@ export function useStandInNode(): void {
 			join(process.env[SOCKET_ROOT] ?? tmpdir(), "worker-link-"),
 		);
 		path = join(dir, "worker.sock");
+		unreachedGraceMs = 0;
 	});
 	afterEach(async () => {
 		link?.close();

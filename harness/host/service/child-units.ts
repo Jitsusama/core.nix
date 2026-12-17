@@ -12,7 +12,9 @@
  * the roster entry of the conversation it resumes (none for a new
  * open), and is written again with what the host last held for it,
  * so a host taking the child up knows which id to replace. SLOT.sock is
- * where the child listens, and SLOT.d/ is the child's own, for its life,
+ * where the child listens, bound and reached by its `socketName`
+ * (lib/internal/socket-name.ts), since a runtime folder as long as a
+ * Mac's puts it past what a Unix address holds. SLOT.d/ is the child's own, for its life,
  * which nothing here reads. The slot is the conversation's id for a
  * resume and a fresh one for an open; the child names its conversation
  * when it is watched, so routes go by that, never by the slot. A warm
@@ -40,7 +42,6 @@ import {
 } from "../../lib/core/session/roster.ts";
 import { removeTreeOff } from "../../lib/internal/files/remove-tree.ts";
 import { isRecord } from "../../lib/internal/record.ts";
-import { MAX_SOCKET_PATH_BYTES } from "./address.ts";
 import { spareMarks } from "./spare.ts";
 
 /** Where one child's files are, and the unit it runs as. */
@@ -112,12 +113,9 @@ export function slotOf(folder: string, key: string, name: string): Slot {
 	// A conversation's id, so it names no path or unit but its own.
 	if (!isSessionId(name)) throw new Error(`Not a slot's name: ${name}`);
 	if (!isHostKey(key)) throw new Error(`Not a host's key: ${key}`);
-	const socket = join(folder, `${name}.sock`);
-	if (Buffer.byteLength(socket) > MAX_SOCKET_PATH_BYTES)
-		throw new Error(`A child's socket would be too long a path: ${socket}`);
 	return {
 		name,
-		socket,
+		socket: join(folder, `${name}.sock`),
 		file: join(folder, `${name}.json`),
 		folder: join(folder, `${name}.d`),
 		unit: `pi-conversation-${key}@${name}.service`,

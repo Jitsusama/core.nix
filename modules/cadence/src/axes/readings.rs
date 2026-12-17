@@ -366,7 +366,7 @@ fn organization(s: &Sources) -> Axis {
     axis(
         "organization",
         vec![
-            Reading::new("{} quests at driving", driving(&s.quests), "", "WCJQSG")
+            Reading::new("{} apical hyphae", driving(&s.quests), "", "WCJQSG")
                 .bar(Bar::AtMost(5.0))
                 .from("the jobs sorter's quests.json"),
             Reading::new(

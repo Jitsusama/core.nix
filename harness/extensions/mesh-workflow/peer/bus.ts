@@ -20,6 +20,7 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
+import { onOutgrownTold } from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
@@ -39,9 +40,15 @@ import {
 	PARK_UNDONE,
 	PARKING,
 	RESTART_ASK,
+	readParked,
 	SESSION_WOKEN,
 } from "../../../lib/internal/session/park.ts";
 import { onPersonWord } from "../../../lib/internal/session/person-word.ts";
+import {
+	isSealedParksAsk,
+	SEALED_PARKS_ASK,
+	wakesByFile,
+} from "../../../lib/internal/session/sealed-parks.ts";
 import {
 	isSigningAsk,
 	SIGNING_ASK,
@@ -68,19 +75,25 @@ import {
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import {
 	askedUnanswered,
+	askerEnded,
 	questGroupIn,
 	thereToRead,
+	twinsOf,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
+import { takenBy } from "../../../lib/mesh/remains.ts";
+import { soughtOf } from "../../../lib/mesh/strain.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
 import {
 	aliasesIn,
 	UNANSWERED_WITHIN_MS,
 } from "../../../lib/mesh/unanswered.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
+import { wakeSealed } from "../../../lib/mesh/wake-sealed.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
 import { tellRepository } from "../landing-notes.ts";
 import { ended } from "../talks.ts";
@@ -91,7 +104,11 @@ import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
 import { ledBy, type MeshState } from "./mesh.ts";
-import { askAboutThisQuests, keepFaultRoad } from "./own-landed.ts";
+import {
+	askAboutThisQuests,
+	keepFaultRoad,
+	shareThisQuests,
+} from "./own-landed.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -106,7 +123,9 @@ const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
  * rollover slips past it. Each record is tried on its own, so a quest's
  * that fails still leaves the session's, the one a rollover carries.
  * The peer is refreshed first, so a quest loaded since it last looked
- * is the one the change is filed under.
+ * is the one the change is filed under. A quest's record kept, it is
+ * written beside the quest's own record at once for its other machines
+ * (own-landed.ts), since the session may end before the clock's pass.
  */
 export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	if (!m.paths.looks) return;
@@ -118,7 +137,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	m.peer.refresh();
 	const quest = m.presences.of(m.peer.session)?.quest;
 	const owners = [
-		...(quest ? [{ owner: quest, what: `quest ${quest}'s record` }] : []),
+		...(quest ? [{ owner: quest, what: `hypha ${quest}'s record` }] : []),
 		{ owner: m.peer.session, what: "this session's own record" },
 	];
 	for (const { owner, what } of owners) {
@@ -132,6 +151,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 			});
 		}
 	}
+	if (quest) shareThisQuests(m, quest, true);
 }
 
 /**
@@ -281,6 +301,18 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
+	// Its last telling that its work has outgrown one cell, held in its
+	// presence for the harness of a cell it starts to read. A session is
+	// told in the answer to a tool call, so its peer is made by then, and
+	// a peer made again carries what its presence held.
+	if (m.pi.events) {
+		onOutgrownTold(m.pi.events, (told) => {
+			if (told.session === m.peer?.session) {
+				m.peer.setOutgrown(told.toldAt, told.signs);
+			}
+		});
+	}
+
 	// What the person said in it of themselves, held in its presence so
 	// their own machine reads it from there; kept as the strip is.
 	if (m.pi.events) {
@@ -351,6 +383,25 @@ export function onBus(m: MeshState, f: Handing) {
 			endLooksOfQuests(m.paths.looks, (quest) => event.ids.includes(quest));
 		});
 	}
+
+	// A sealer asks that what is parked on what it sealed, out of a wake
+	// file's reach, be woken to end: each is sent its ending's ask, which
+	// its node wakes it for. A marker here that names a wake file is one
+	// the sealer woke by it already, and one gone is a park that ended
+	// with its boot.
+	m.pi.events?.on(SEALED_PARKS_ASK, (data: unknown) => {
+		if (!isSealedParksAsk(data)) return;
+		const send: Transport["send"] = (draft) => {
+			const message = m.transport.send(draft);
+			m.seen.add(message.id);
+			return message;
+		};
+		wakeSealed(m.peer, { send }, data, m.presences.all(), (session) => {
+			const parked = readParked(session);
+			if (parked === undefined) return undefined;
+			return wakesByFile(parked) ? "by-file" : "by-message";
+		});
+	});
 
 	// A restart in place is asked on the bus before its quit, and its
 	// ask says by the shutdown whether it restarts (park-workflow).
@@ -482,7 +533,8 @@ export function onBus(m: MeshState, f: Handing) {
 
 	// A session's own reading asks what the mesh holds of the session
 	// itself: the address it signs with, who asked each question put to
-	// it and unanswered, and how many waits it names.
+	// it and unanswered, how many waits it names, and what asked
+	// something of it in the last hour.
 	m.pi.events?.on(OWN_ON_MESH_ASK, (data: unknown) => {
 		if (!isOwnOnMeshAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -496,11 +548,13 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+		data.sought = soughtOf(own.messages, own.addresses, now);
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live
-	// on its mission, there to read what is put to them, and what holds
-	// it on the mesh.
+	// on its mission, there to read what is put to them, what its web
+	// says of its end, who answered remains it put, and what holds it on
+	// the mesh.
 	m.pi.events?.on(OWN_FLOW_ASK, (data: unknown) => {
 		if (!isOwnFlowAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -521,6 +575,12 @@ export function onBus(m: MeshState, f: Handing) {
 			},
 			others,
 		);
+		data.twins = twinsOf(questGroupIn(one.scopes), others);
+		data.askerEnded = askerEnded(m.presences.all(), data.asker);
+		if (data.remains !== undefined) {
+			const taker = takenBy(own.messages, data.remains, own.aliases);
+			if (taker !== undefined) data.taken = taker;
+		}
 		data.questions = putHereUnanswered(
 			own.messages,
 			own.aliases,

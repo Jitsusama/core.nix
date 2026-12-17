@@ -11,3 +11,8 @@ quest that cut a tree by a provider that notes what it is asked.
 `their-session.ts` is what the tests of a quest that closes on the
 person's word share: a session whose log holds lines of their own, the
 rows it raises heard as their launcher hears them.
+
+`kestrel-node.ts` is what the tests of a conclude that asks where a
+merged change has reached share: a fresh quests root and a folder of
+sockets around each test, and a node a case starts that says what the
+machine kestrel is built from.

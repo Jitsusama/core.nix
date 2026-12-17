@@ -479,3 +479,34 @@ fn another_realm_this_machine_and_another_version_are_refused() {
         assert!(skiff.admit(&other).is_err(), "{other:?} should be refused");
     }
 }
+
+// An end is told an arrangement the other end's node keeps only where
+// its hello says it takes one for its own node, in a word of its own:
+// an end that takes a bidding may be older than the arrangement's
+// frame. This build's says so, and one from before the word reads as
+// saying it takes none.
+#[test]
+fn a_hello_says_whether_its_end_takes_an_arrangement_told() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["arrangements"], true,
+        "what this build's hello says: {said}"
+    );
+
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["arrangements"], true,
+        "a hello that says it, written back: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("arrangements");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(
+        back["arrangements"], false,
+        "an older hello, written back: {back}"
+    );
+    assert_eq!(back["biddings"], true, "which takes a bidding yet: {back}");
+}

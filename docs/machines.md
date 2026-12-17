@@ -3,7 +3,8 @@
 Machines live in the machine repositories that build on core.nix, never in
 core.nix itself. This is how one is defined, changed and applied.
 [`examples/`][1] has a whole machine of each kind, evaluated by
-`nix flake check`, and `in-a-realm.nix`, what a machine adds so agents work
+`nix flake check`, `cloud-node.nix`, the least machine a cloud provider
+makes for a realm, and `in-a-realm.nix`, what a machine adds so agents work
 on it: its realm, the pi its sessions start as and the agents daemon. A VM
 test boots that one from core's outputs alone.
 
@@ -125,6 +126,27 @@ for an output, and one holding fewer fails until its count is lowered. The
 rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
+
+Three things such lines have read are outputs already:
+
+```nix
+# The command that exits 0 while a call is on, 1 while none is and 69 when
+# it can't tell; given --here it asks about this machine alone. Work held
+# only on 0, as core's daily read of its code is, runs when it can't tell;
+# work that must never run beside a call runs on 1 alone.
+aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
+# The terminal kit's crate alone, which a Rust package lays beside its own
+# crate (commands.md says how its Cargo.toml names it).
+kit = core.lib.terminalKit;
+# A VM test whose tests are a file of pytest tests, run by the host with the
+# package set given. Core hands its own a set whose virtiofsd and tester
+# are wrapped (checks.nix says why); a plain set runs with nixpkgs' own.
+boots = core.lib.pytestVmTest pkgs {
+  name = "boots";
+  tests = ./boots-vm-test.py;
+  nodes.machine = { };
+};
+```
 
 Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it

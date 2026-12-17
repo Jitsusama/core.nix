@@ -34,8 +34,8 @@ a rule covers.
 - `scripts/`: programs run by hand, by `pnpm`, by a user
   service or by the machine: the load check, the sensors, the
   launcher's restore file, `pi-carry`, which mycelium runs to
-  carry a quest to another machine, `pi-room-ask`, which it
-  runs to file a secret ask a session on another machine sent,
+  carry a quest to another machine, `pi-machine-ask`, which it
+  runs to file a secret ask another machine's session sent,
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote,
   `pi-record`, which says a session's record as data, a line
@@ -193,23 +193,7 @@ On a machine a person works at, the Linux desktop and the Macs, nothing
 here is checked, built or tested (Joel, 4 December): commit, push the
 branch and run `bash scripts/lent-check.sh`, which has a cloud room
 run the merge gate on that commit and says what it found. The
-commands above are for a session on a cloud room. On the desktop an
-`elsewhere run` that would run there, told `--here`, on no quest or
-placed there, is refused before it starts, where the desktop's package
-config names it as the person's own machine (`ownMachine` in its
-`workplace` section).
-
-On the Linux desktop, from the checkout's top, a typecheck or tests on
-paths as you go may still go far through `elsewhere run harness-check --
-pnpm typecheck` (or `pnpm exec vitest run <paths>`), with no push. It
-goes far only from a quest session, to a machine with an agent fence
-as tight as the desktop's. One placed far that can't be sent is refused,
-not run here: try again on exit 69 or 75. Only tracked, unhidden
-files travel, so check `git status` first. Whatever reads git or
-`.pi`, and the tests that skip on the Mac for being Linux-only or
-wanting a tool it lacks, run on a cloud room.
-[`docs/testing.md`](./docs/testing.md#sending-a-check-elsewhere) says
-what travels.
+commands above are for a session on a cloud room.
 
 Always run `lint:fix` first: Biome's fixes are safe here. Fix the
 code to satisfy the linter rather than suppressing a rule, and fix
@@ -238,6 +222,13 @@ core's `tests/repository/stands-alone-dated-waiting/`.
 core's `tests/repository/stands-alone-waiting/`, and fails on a file
 that says more or fewer, so a change that takes such a line out
 lowers the file's row there.
+
+## Who Has the Say Before the Gate
+
+No head here asks this folder's owner for a yes. One on the fence,
+a guard, a token's reach, an ask of the person's, a disk sweep or
+a post in the person's name tells or asks its holder first:
+[`docs/before-the-gate.md`](./docs/before-the-gate.md).
 
 ## Bindings
 
@@ -293,7 +284,8 @@ rules, and where it doesn't yet.
   `/dev/full` (a record that opens and takes no line), a temp
   folder whose disk says when a folder was made
   (`keepsTimeOfMaking`), an account a
-  file's mode holds back (not root), a pid namespace the process
+  file's mode holds back (not root), an account in two groups (a
+  file in a group not its folder's), a pid namespace the process
   can read as its own (`HIDES_ITS_PID_SPACE`), or a platform. The browser lane fails without
   a Chrome rather than skipping.
 - **Sleeps:** a fixed sleep in a test says why in a comment. The
@@ -327,8 +319,7 @@ rules, and where it doesn't yet.
 - **After pi upgrades, restart rather than reload.** Subagents are
   pinned to the install the session started from.
 - **A test that spawns node from node goes in the `process`
-  lane** listed in `vitest.config.ts`, which runs one file at a
-  time; keep its budget small enough that a starved run says so
+  lane**; keep its budget small enough that a starved run says so
   in seconds.
 
 ## What Not to Do
@@ -348,8 +339,7 @@ rules, and where it doesn't yet.
   `package.json`'s `dependencies`, not in extension-local
   package.json files. Library code lives in `lib/` and
   resolves dependencies from the root `node_modules`.
-- Do not create `.md` files directly in the `skills/` root
-  (other than inside subdirectories).
+- Do not create `.md` files directly in the `skills/` root.
 - Do not introduce class hierarchies for guardians or
   workflows. Use interfaces and composition.
 - Do not merge PR and issue guardians into a shared factory.
@@ -358,8 +348,3 @@ rules, and where it doesn't yet.
   contracts differ (quest-workflow intercepts writes,
   job-workflow hosts work that outlives its tool). File naming
   convention is the right level of shared structure.
-- Do not mutate `event.input.command` outside of the
-  guardian registration helper or interceptor extensions.
-  Those are the two sanctioned mutation sites.
-- Do not leave empty `catch {}` blocks without a comment
-  explaining why the error is safe to ignore.

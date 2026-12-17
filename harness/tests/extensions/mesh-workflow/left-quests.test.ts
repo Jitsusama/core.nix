@@ -29,6 +29,7 @@ import {
 	kept,
 	LANDING_HISTORY_FILE,
 } from "../../../lib/mesh/landing-history.ts";
+import { keepCarried } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepLeftAsked,
 	LEFT_TURN_MS,
@@ -297,6 +298,34 @@ describe("a change of a quest with no session left, found on trunk", () => {
 
 		expect(landings()).toEqual([]);
 		expect(judged(1)).toEqual({ v: 1, how: "old", at: NOON, left: true });
+	});
+
+	/** Mark quest `n`'s change as brought by a carry that arrived `ago` before noon. */
+	function cameBefore(n: number, ago: number): void {
+		const [change] = ownChanges(dir, quest(n));
+		if (change === undefined) throw new Error("the change is not kept");
+		keepCarried(change.file, NOON - ago);
+	}
+
+	it("is said by nobody here where a carry brought it already merged, and is kept as carried, not old", async () => {
+		onTrunk(1, 25 * HOUR);
+		cameBefore(1, 15 * MINUTE);
+
+		await takeLeftQuests(turning().turn);
+
+		expect(landings()).toEqual([]);
+		expect(judged(1)).toEqual({ v: 1, how: "carried", at: NOON, left: true });
+	});
+
+	it("is kept as landed by its name alone where it merged after a carry brought it", async () => {
+		onTrunk(1);
+		cameBefore(1, 30 * MINUTE);
+
+		await takeLeftQuests(turning().turn);
+
+		expect(landings()).toMatchObject([
+			{ ref: "sprockets#1", what: "sprockets#1 merged", url: pull(1) },
+		]);
 	});
 });
 

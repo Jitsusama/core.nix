@@ -1,6 +1,8 @@
 //! Why a line reached nobody at an address, as the presences and the
 //! far ends that have it say, or that this node can't know.
 
+mod ahead;
+
 use std::collections::{BTreeSet, HashSet};
 
 use serde_json::Value;

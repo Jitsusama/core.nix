@@ -117,7 +117,7 @@ function leftOn(id: string): void {
 }
 
 describe("mesh_recall", () => {
-	it("names the record that holds it, its passage and the cell on its quest now", async () => {
+	it("names the record that holds it, its passage and the cell on its hypha now", async () => {
 		repackQuest();
 		cellOn(REPACK, "5HJZ8Z");
 		const { tools } = await startSession();
@@ -204,16 +204,44 @@ describe("mesh_recall", () => {
 		expect(JSON.parse(keptRecall()).found).toHaveLength(1);
 	});
 
-	it("says the other cells on the asker's own quest too", async () => {
-		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
+	it("names the asker's own hypha last, in no place among the records and in no line kept", async () => {
+		quest(
+			OWN,
+			"A Web, Not a Funnel",
+			"The night repack was stopped here, and the night repack stays stopped.",
+		);
 		cellOn(OWN, "5HJZ8Z");
+		repackQuest();
+		const { tools } = await startSession();
+
+		const said = await recalling(tools, "night repack stopped", 1);
+
+		expect(said).toContain("One record is named that holds");
+		expect(said).toContain(`\n1. ${REPACK} `);
+		expect(said).not.toContain("stays stopped");
+		expect(said).toContain(
+			`\n\nThis cell's own hypha's record (${OWN}) says it too and is not among those named. Also saying they are on that hypha now: 5HJZ8Z. Ask by address for what its record lacks.`,
+		);
+		expect(JSON.parse(keptRecall()).found).toEqual([
+			{ hypha: REPACK, cells: [] },
+		]);
+	});
+
+	it("says so where the asker's own hypha alone holds it, and keeps that no record was found", async () => {
+		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
 		const { tools } = await startSession();
 
 		const said = await recalling(tools, "night repack stopped");
 
 		expect(said).toContain(
-			"This cell's own quest. Also saying they are on it now: 5HJZ8Z.",
+			"No other hypha's record holds night repack stopped in one passage",
 		);
+		expect(said).toContain(
+			`This cell's own hypha's record (${OWN}) says it, which this cell has already.`,
+		);
+		expect(said).toContain("mesh_send to need, with about");
+		expect(said).not.toContain("1. QEST-");
+		expect(JSON.parse(keptRecall()).found).toEqual([]);
 	});
 
 	it("lets no record's words close their own quote or pass for a status", async () => {
@@ -260,7 +288,7 @@ describe("mesh_recall", () => {
 		const said = await recalling(tools, "zeppelin mooring");
 
 		expect(said).toContain("No record holds zeppelin mooring in one passage");
-		expect(said).toContain("1 quest's record was read on this machine");
+		expect(said).toContain("1 hypha's record was read on this machine");
 		expect(said).toContain("No record read says zeppelin, mooring.");
 		expect(said).toContain("mesh_send to need");
 	});
@@ -373,6 +401,46 @@ describe("mesh_recall", () => {
 		expect(said.slice(records)).toContain(`1. ${REPACK} «Git Maintenance`);
 	});
 
+	it("says what the records hold where one word alone found the cell a need went to, and not where more did", async () => {
+		repackQuest();
+		const sentBy = async (by: readonly string[]): Promise<string> => {
+			const at = {
+				peer: { session: "session-s", addresses: ["8XK2PQ"] },
+				presences: { all: () => [] },
+				quests: fixture.paths.quests,
+				need: vi.fn().mockResolvedValue({
+					need: "8XK2PQ/1",
+					asker: "8XK2PQ",
+					words: by,
+					by,
+					path: ["5HJZ8Z"],
+					fit: "5HJZ8Z",
+					at: Date.now(),
+					cells: 3,
+				}),
+			} as unknown as Local;
+			const read = await needRead(at, {
+				to: "need",
+				intent: "question",
+				text: "Why was the night repack stopped?",
+				about: "night repack stopped",
+			});
+			return "note" in read ? (read.note ?? "") : "";
+		};
+
+		const byOne = await sentBy(["night"]);
+		const byTwo = await sentBy(["night", "repack"]);
+
+		expect(byOne).toContain("went to 5HJZ8Z");
+		const records = byOne.indexOf("The records hold it, though");
+		expect(byOne.indexOf("One word alone found that cell"), byOne).toBeLessThan(
+			records,
+		);
+		expect(byOne.slice(records)).toContain(`1. ${REPACK} «Git Maintenance`);
+		expect(byTwo).toContain("went to 5HJZ8Z");
+		expect(byTwo).not.toContain("The records hold it");
+	});
+
 	it("looks in no record for a need said by its text alone, whose words it would keep", async () => {
 		repackQuest();
 		const { tools } = await startSession(await node([asker], []));
@@ -399,5 +467,21 @@ describe("mesh_recall", () => {
 
 		expect(said).toContain("counted as lost and passed to nobody");
 		expect(said).not.toContain("The records hold it");
+	});
+
+	it("adds nothing to a lost need's refusal where its asker's own hypha alone holds it", async () => {
+		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
+		const env = await node([asker], []);
+		const { tools } = await startSession(env);
+
+		const said = await askingNeed(
+			tools,
+			"Why was the night repack stopped?",
+			"night repack stopped",
+		);
+
+		expect(said).toContain("counted as lost and passed to nobody");
+		expect(said).not.toContain("The records hold it");
+		expect(said).not.toContain(OWN);
 	});
 });

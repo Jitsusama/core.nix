@@ -38,9 +38,11 @@ use crate::wire::{HyphaPiece, NO_SUCH_ASK, Request};
 
 mod attached;
 mod drawn;
+mod said;
 mod whole;
 
-pub use drawn::{for_a_terminal, listed, read_from, shown};
+pub use drawn::{READ_ELSEWHERE, for_a_terminal, listed, more, read_from, rows, shown};
+pub use said::said;
 
 /// The kind of a quest's record in the daemon interface.
 pub const KIND: &str = "hypha";

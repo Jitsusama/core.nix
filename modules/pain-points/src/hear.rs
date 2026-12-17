@@ -19,7 +19,9 @@
 //! that keep his misses read them, and go only over the machine's own
 //! mycelium socket to the cell that owns what hurt, or, where no live
 //! cell of its own takes it, to one holder of its subject, which the
-//! subject's hub names, else the fallback. For the
+//! subject's hub names, else the fallback; and, where he says again a
+//! pain told mended, once to the cell whose closing didn't hold
+//! (closer.rs). For the
 //! moment a send runs they are in mycelium's command line too, which any
 //! account here can read, since `mycelium send` takes its text no other
 //! way.
@@ -658,7 +660,7 @@ pub fn hear_putting(
     );
     let late = note_for_keeper(ears, &routes, &cells, &mut kept, &mut guarded, &heard_at);
     let (placed, heard_of) = ((&routes, &cells, &renamed), &|h: &Heard| !withheld(h));
-    closer::tell(ears, placed, &mut kept, heard_of, &mut guarded, &heard_at);
+    let untold = closer::tell(ears, placed, &mut kept, heard_of, &mut guarded, &heard_at);
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
     // Routes that send nothing keep a mark only from the ledgers; no send
@@ -692,7 +694,7 @@ pub fn hear_putting(
         unnamed(ears, &routes)
             .into_iter()
             .chain(ledgered)
-            .chain(let_out.into_iter().chain(asides_unread)),
+            .chain(let_out.into_iter().chain(asides_unread).chain(untold)),
     );
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles

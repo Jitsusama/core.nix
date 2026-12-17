@@ -8,3 +8,8 @@ in `../taken.rs`, each a module of it that shares its helpers:
   host's cores, or measuring nothing. Each held before the machine
   was counted by its use, so it is kept apart from the cases that
   the count by use made true.
+- `placed.rs`: a run just placed there, which the node that placed
+  it counts at what it asked: for 180 s where the machine is counted
+  by its use and thirty where by what its runs said, five minutes at
+  the most either way, and what that count keeps off the machine in
+  a burst.

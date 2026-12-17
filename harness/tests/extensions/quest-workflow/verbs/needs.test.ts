@@ -26,11 +26,13 @@ import {
 	joinSpawns,
 	STAGE_VARIABLE,
 } from "../../../../lib/internal/fence/fence-stage.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	parseQuestFrontMatter,
 	serializeQuestFrontMatter,
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import {
 	clearTerminalDrivers,
 	registerTerminalDriver,
@@ -171,6 +173,28 @@ function liftingMycelium(at: string, first = ""): void {
 		{ mode: 0o755 },
 	);
 	vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+}
+
+/**
+ * Leave the spawning session's presence on the mesh, saying `chosenBy`
+ * chose its realm, or that nothing did where none is given.
+ */
+function spawnerPresent(chosenBy?: string): void {
+	const folder = join(stateDir("mesh-workflow"), "presence");
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(
+		join(folder, "spawner.json"),
+		JSON.stringify({
+			session: "spawner",
+			addresses: ["TERN02"],
+			groups: [],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			at: new Date().toISOString(),
+			...(chosenBy === undefined ? {} : { realmChosenBy: chosenBy }),
+		}),
+	);
 }
 
 function needsIn(dir: string): unknown {
@@ -321,6 +345,61 @@ describe("a quest's needs of a machine", () => {
 	});
 });
 
+describe("the choice of its realm a spawn hands on", () => {
+	it("is handed on under the spawn's own word, where the spawner's realm was chosen", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("launcher");
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawnedEnv?.PI_REALM_CHOSEN_BY).toBe("inoculate");
+	});
+
+	it("is handed on as a reopen's where the spawn takes a session up again", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("inoculate");
+
+		succeeded(
+			await run({
+				action: "spawn-tab",
+				id,
+				command: "pi --session 019a0000-0000-7000-8000-000000000001",
+			}),
+		);
+
+		expect(spawnedEnv?.PI_REALM_CHOSEN_BY).toBe("reopen");
+	});
+
+	it("is nothing where the spawner only took the realm its shell held", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent();
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
+	});
+
+	it("is nothing where the spawner has no presence to say", async () => {
+		const { id, run } = await quest("Alpha");
+
+		succeeded(await run({ action: "spawn-tab", id }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
+	});
+
+	it("is nothing for a command that isn't pi, whose children would read it", async () => {
+		const { id, run } = await quest("Alpha");
+		spawnerPresent("launcher");
+
+		succeeded(await run({ action: "spawn-tab", id, command: "htop" }));
+
+		expect(spawned, "it spawned").toBeDefined();
+		expect(spawnedEnv).not.toHaveProperty("PI_REALM_CHOSEN_BY");
+	});
+});
+
 describe("the fence a quest's spawns declare", () => {
 	it("is kept beside its needs, and journalled", async () => {
 		const { dir, run } = await quest("Alpha");
@@ -383,7 +462,7 @@ describe("the fence a quest's spawns declare", () => {
 				"the mark that keeps it from the lift goes with it",
 			).toBe("1");
 			expect(result.message, "it says who declared it").toContain(
-				"It runs fence, as its quest declares.",
+				"It runs fence, as its hypha declares.",
 			);
 			expect(result.details, "the details carry it").toMatchObject({
 				fence: { kind: "fence", from: "quest" },
@@ -729,7 +808,10 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		});
 		const listening = server;
 		await new Promise<void>((done) =>
-			listening.listen(join(tmpRoot, "mycelium", "work.sock"), done),
+			listening.listen(
+				socketName(join(tmpRoot, "mycelium", "work.sock")),
+				done,
+			),
 		);
 		return asked;
 	}
@@ -929,7 +1011,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`a spawn onto elsewhere gives that machine quest ${id}, outside the sandbox. From inside a sandbox a spawn gives another machine only the quest this session was started on, and this one was started on none`,
+			`a spawn onto elsewhere gives that machine hypha ${id}, outside the sandbox. From inside a sandbox a spawn gives another machine only the hypha this session was started on, and this one was started on none`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 		expect(spawned, "a terminal was asked to start something").toBeUndefined();
@@ -950,10 +1032,10 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`Nothing was started: this session's commands run in the fence sandbox, and a spawn onto elsewhere gives that machine quest ${other.id}, outside the sandbox.`,
+			`Nothing was started: this session's commands run in the fence sandbox, and a spawn onto elsewhere gives that machine hypha ${other.id}, outside the sandbox.`,
 		);
 		expect(result.guidance).toContain(
-			`only the quest this session was started on, which is ${mine.id}.`,
+			`only the hypha this session was started on, which is ${mine.id}.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 		expect(spawned, "a terminal was asked to start something").toBeUndefined();
@@ -975,7 +1057,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`only the quest this session was started on, which is ${mine.id}.`,
+			`only the hypha this session was started on, which is ${mine.id}.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 	});
@@ -992,7 +1074,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		);
 
 		expect(result.guidance).toContain(
-			`a spawn onto elsewhere gives that machine quest ${other.id}, outside the sandbox.`,
+			`a spawn onto elsewhere gives that machine hypha ${other.id}, outside the sandbox.`,
 		);
 		expect(shared(), "mycelium was asked to share").toBeUndefined();
 	});
@@ -1028,7 +1110,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 			"the journal took it, so the answer doesn't say otherwise",
 		).not.toContain("could not be written in the quest's journal");
 		expect(journeyOf(dir)).toContain(
-			"A spawn onto elsewhere asked mycelium to share this quest there, which lifted the taking back of it from elsewhere made at 2026-12-07T06:00:00Z: elsewhere is served it again.",
+			"A spawn onto elsewhere asked mycelium to share this hypha there, which lifted the taking back of it from elsewhere made at 2026-12-07T06:00:00Z: elsewhere is served it again.",
 		);
 	});
 
@@ -1044,7 +1126,7 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		const answer = await run({ action: "spawn-tab", id, machine: "elsewhere" });
 
 		expect(JSON.stringify(answer)).toContain(
-			"That could not be written in the quest's journal, so it is said here alone.",
+			"That could not be written in the hypha's journal, so it is said here alone.",
 		);
 	});
 

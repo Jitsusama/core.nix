@@ -29,6 +29,37 @@ pub fn line(
         .write_all(&line)
 }
 
+/// Takes away the days' files in `folder` older than the `days` that end
+/// on `day`, answering how many went: asked with 14, `day` and the 13
+/// before it stay. Only a file named as [`line`] names a day's is one,
+/// so the latest and whatever else lies there stay.
+///
+/// # Errors
+///
+/// When the folder can't be read or a file can't be taken away; those
+/// read before it are gone.
+pub fn forget(folder: &Path, day: jiff::civil::Date, days: i32) -> io::Result<usize> {
+    let oldest = day.saturating_sub(jiff::Span::new().days(days.saturating_sub(1)));
+    let mut gone = 0;
+    for entry in fs::read_dir(folder)? {
+        let path = entry?.path();
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        let of = name.strip_suffix(".jsonl").and_then(|day| day.parse().ok());
+        // A name that reads as a day and isn't written as `line` writes
+        // one is another's file.
+        let Some(of) = of.filter(|of: &jiff::civil::Date| format!("{of}.jsonl") == name) else {
+            continue;
+        };
+        if of < oldest {
+            fs::remove_file(&path)?;
+            gone += 1;
+        }
+    }
+    Ok(gone)
+}
+
 /// Keeps `reading` whole in `folder`'s file `name`, for a node to serve:
 /// written to a file of this process's own, made new so no link there is
 /// followed, synced, then renamed into place, so a reader never sees half

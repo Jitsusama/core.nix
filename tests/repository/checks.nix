@@ -187,7 +187,7 @@
         "mycelium/scripts/README.md tests/NAME.rs"
         # What pi reads in any project's own .pi folder, which became a
         # folder of this tree's top when it named its merge gate there.
-        "harness/skills/quest-convention/SKILL.md .pi/plans/PLAN-20260603-yo8-..."
+        "harness/skills/hypha-convention/SKILL.md .pi/plans/PLAN-20260603-yo8-..."
         "harness/skills/review-guide/SKILL.md .pi/SYSTEM.md"
         "mycelium/protocol/the-socket/a-hosted-sessions-spawner.md .pi/extensions"
       ]
@@ -302,6 +302,7 @@
       # The modules handed what differs at every commit, which a machine
       # built here would carry: each is held to the opposite of the rest.
       apart.nixosModules = [ "mycelium-built-from" ];
+      apart.darwinModules = [ "mycelium-built-from" ];
       kept = system: name: lib.elem name (apart.${system} or [ ]);
       line = system: name: "${system} ${name}" + lib.optionalString (kept system name) " apart";
       offered = system: map (line system) (lib.attrNames self.${system});
@@ -333,6 +334,8 @@
         ${lib.getExe pkgs.python3} ${./glossary.py} ${../../docs/glossary.md}
         touch $out
       '';
+
+  the-said-words-are-equal-in-every-copy = import ./said-words.nix { inherit lib pkgs; };
 
   # No VM test grows past twenty subtests, where docs/testing.md says one
   # splits by area (tests/repository/every-vm-test-keeps-to-the-pyramid.py).

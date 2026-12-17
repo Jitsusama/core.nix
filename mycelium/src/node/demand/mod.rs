@@ -23,6 +23,7 @@ use crate::link::dial::Program;
 use crate::made::{Book, Doubt, Made, Marks, Via};
 use crate::offer::Costs;
 
+mod cordons;
 mod marked;
 mod name;
 mod taints;
@@ -74,6 +75,8 @@ pub struct Demand {
     pub makes: Arc<Makes>,
     /// The file `--vias-taints` names, if any, and what is held of it.
     taints: Taints,
+    /// The machines this node keeps work off of its own accord.
+    cordons: cordons::Cordons,
 }
 
 /// The marks of each machine made, by name, with the place it was made
@@ -161,14 +164,32 @@ impl Demand {
             kept: Mutex::default(),
             makes: Arc::new(Makes::at(given.makes_within, realm).counting(costing)),
             taints: Taints::at(given.taints),
+            cordons: cordons::Cordons::default(),
         }
     }
 
     /// What the taints file says now, read at each ask, as the agent
-    /// rooms are, and held between its reads as `taints.rs` says.
+    /// rooms are, and held between its reads as `taints.rs` says, and
+    /// beside it each machine this node keeps work off itself
+    /// ([`Demand::cordon`]).
     #[must_use]
     pub fn tainted(&self) -> Tainted {
-        self.taints.read()
+        let mut tainted = self.taints.read();
+        self.cordons.join(&mut tainted);
+        tainted
+    }
+
+    /// Keeps new work off `machine` from now, for `why`, as a taint by
+    /// the cordon's key that refuses outright, in memory alone: a node
+    /// that starts again has forgotten it.
+    pub fn cordon(&self, machine: &str, why: &str) {
+        self.cordons.keep(machine, why);
+    }
+
+    /// Keeps work off `machine` no longer of this node's own accord,
+    /// answering whether it did.
+    pub fn uncordon(&self, machine: &str) -> bool {
+        self.cordons.lift(machine)
     }
 
     /// Why no machine may be made now, where the taints file has never

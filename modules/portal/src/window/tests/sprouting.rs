@@ -25,9 +25,9 @@ fn hears_taken(opened: &mut Opened, started: Result<Started, Vec<String>>) {
     let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
     let asked = Sprout {
         words: "mend it".to_owned(),
-        place: Some(" //shore/system/reef".to_owned()),
+        place: Some(" //shore/strait/reef".to_owned()),
     };
-    let took = Some("//system/reef".to_owned());
+    let took = Some("//strait/reef".to_owned());
     let heard = Told::Reach(Answered::Sprouted(Box::new(gate), asked, took, started));
     opened.window.hear(heard).expect("it hears");
 }
@@ -152,7 +152,7 @@ fn tab_on_the_ask_finishes_the_place_from_those_the_node_lists() {
     let begun = "start [mend the gate's hinge] in [~/src/core.nix] from GATE01";
     assert_eq!(sprouts_asked(&opened), [begun]);
     // Places that come once the ask is over are nobody's.
-    let late = Answered::Places(String::new(), false, Ok(vec!["//system".to_owned()]));
+    let late = Answered::Places(String::new(), false, Ok(vec!["//strait".to_owned()]));
     opened.window.hear(Told::Reach(late)).expect("it hears");
     assert_eq!(opened.window.modes.mode, Mode::Normal);
     notes(&opened, &["sprouting", "its cell opens once it's here"]);
@@ -208,7 +208,7 @@ fn work_asked_in_another_zone_than_the_one_he_misnamed_says_both_first() {
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     // Started: which zone he named and which it was asked in
     // come before where it started.
-    let took = "no zone is named //shore/system/reef: asked in //system/reef";
+    let took = "no zone is named //shore/strait/reef: asked in //strait/reef";
     hears_taken(&mut opened, Ok(started(Some("nearby"))));
     let says = [took, "sprouted on kestrel", "its cell opens once it's here"];
     notes(&opened, &says);

@@ -165,6 +165,19 @@ describe("a command handed to the background", () => {
 		expect(events).toEqual([]);
 	});
 
+	it("claims nothing for a sleep until a clock time, whose sum on names the wider reader refuses", () => {
+		const { events, calls, waiting } = tracked();
+		calls.called(
+			"1",
+			'now=$(date -u +%s); target=$(date -u -d "08:08" +%s); sleep $((target-now)); date -u',
+		);
+
+		calls.answered("1", text(BACKGROUND));
+
+		expect(events).toEqual([]);
+		expect([...waiting]).toEqual([["1", "j7"]]);
+	});
+
 	it("keeps a long wait by its job until it ends, so a carry names it though its label is cut", () => {
 		const { events, calls, waiting } = tracked();
 		calls.called(
@@ -319,6 +332,29 @@ describe("a command handed to the background", () => {
 		expect(taken.take.subject).toBe(
 			`background j7: ./say.sh ${"x".repeat(52)}😀...`,
 		);
+	});
+
+	// Taken up, a command is claimed with no time to ask the config, so
+	// it is read by the heavy builders and checkouts last told.
+	it("claims a told builder's build taken up through a restart by its kind", () => {
+		const events: LeaseEvent[] = [];
+		const forge = [{ program: "forge", builds: ["make"] }];
+		let told = {};
+		const calls = createHeavyCalls(
+			(event) => events.push(event),
+			(command) => `why: ${command}`,
+			[],
+			new Map(),
+			() => told,
+		);
+
+		calls.takenUp("1", "j3", "forge make //a:b");
+		told = { heavyBuilders: forge };
+		calls.takenUp("2", "j4", "forge make //a:b");
+
+		expect(
+			events.map((event) => "take" in event && event.take.subject),
+		).toEqual(["background j3: forge make //a:b", "build"]);
 	});
 
 	it("claims a background command taken up through a restart until it ends", () => {

@@ -152,6 +152,15 @@ export interface Leaving {
 	readonly room?: RoomTrees | undefined;
 	readonly to: string;
 	readonly here: string;
+	/**
+	 * The checkout its session was started in, where its carry takes
+	 * it: one read only by runs inside the session's fence (`fenced`)
+	 * has no git started in it here, since a fenced command can write
+	 * its settings, and is said as one git listed nothing of.
+	 */
+	readonly start?:
+		| { readonly folder: string; readonly fenced?: unknown }
+		| undefined;
 	/** The folder its session works in. */
 	readonly folder: string;
 	/** How many facts are remembered in a folder under no quest. */
@@ -161,6 +170,10 @@ export interface Leaving {
 		| { readonly quest: string; readonly folder: string }
 		| undefined;
 }
+
+/** Why nothing git ignores is listed of a checkout only a run inside its session's fence reads. */
+const FENCED_UNLISTED =
+	"a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted";
 
 /** How a carry writes a note into its session's conversation. */
 type Note = (text: string) => void | Promise<void>;
@@ -199,8 +212,9 @@ export async function tellWhatStays(
 /**
  * Runs `carry` once its session is told what the carry `leaving`
  * leaves here unsaid, answering what it answers. Where `carry` throws
- * after that note was written, a second says the carry didn't go, and
- * what `carry` threw is thrown on, whether or not the second was
+ * after that note was written, or after another its caller wrote of
+ * the move and says so with `told`, a second says the carry didn't go,
+ * and what `carry` threw is thrown on, whether or not the second was
  * written.
  *
  * `carry` is handed how to say the same later, for a carry found
@@ -212,12 +226,14 @@ export async function toldWhatStays<T>(
 	leaving: LeavingHere,
 	note: Note | undefined,
 	carry: (didntGo: () => Promise<void>) => Promise<T>,
+	told = false,
 ): Promise<T> {
-	let owed = await tellWhatStays(leaving, note);
+	const stays = await tellWhatStays(leaving, note);
+	let owed = stays || told;
 	const didntGo = async (): Promise<void> => {
 		if (!owed) return;
 		owed = false;
-		await takeBack(leaving, note);
+		await takeBack(leaving, note, stays);
 	};
 	try {
 		return await carry(didntGo);
@@ -231,17 +247,22 @@ export async function toldWhatStays<T>(
  * Tells the session its carry didn't go, so its note of what stays
  * asks nothing. That note is named by its mark and not as the one
  * above, since the carry may have written others since, and those
- * are said to speak of a move that didn't happen.
+ * are said to speak of a move that didn't happen; where no note of
+ * what `stays` was written, only those are spoken of.
  */
 async function takeBack(
 	{ to, here }: Pick<LeavingHere, "to" | "here">,
 	note: Note | undefined,
+	stays: boolean,
 ): Promise<void> {
+	const named = stays
+		? `, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note`
+		: ". Any note";
 	try {
 		await note?.(
 			automatedText(
 				"a carry didn't go",
-				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note of that carry above speaks of a move that didn't happen.`,
+				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}${named} of that carry above speaks of a move that didn't happen.`,
 			),
 		);
 	} catch {
@@ -272,7 +293,13 @@ export async function whatStaysUnsaid(
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
 	const offBranch: OffBranch[] = [];
+	const fenced =
+		leaving.start?.fenced === undefined ? undefined : leaving.start.folder;
 	for (const tree of leaving.trees) {
+		if (tree === fenced) {
+			ignored.push({ tree, unread: FENCED_UNLISTED });
+			continue;
+		}
 		const head = await headOf(exec, tree);
 		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
 		if (head.kind !== "branch") continue;
@@ -389,7 +416,7 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	if (lines.length === 0) return undefined;
 	const here = oneLine(stays.here);
 	return [
-		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
+		`A carry to ${to} takes what git tracks or would add in each tree, the hypha's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
@@ -482,12 +509,12 @@ function looseLine(loose: StaysUnsaid["loose"]): string[] {
 	const folder = codesShown(loose.folder);
 	if ("unread" in loose) {
 		return [
-			`- the facts remembered in ${folder} while no quest was loaded couldn't be counted: ${reasonSaid(loose.unread)}`,
+			`- the facts remembered in ${folder} while the session extended no hypha couldn't be counted: ${reasonSaid(loose.unread)}`,
 		];
 	}
 	return loose.facts > 0
 		? [
-				`- ${counted(loose.facts, "fact")} remembered in ${folder} while no quest was loaded`,
+				`- ${counted(loose.facts, "fact")} remembered in ${folder} while the session extended no hypha`,
 			]
 		: [];
 }

@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use crate::mesh::{self, Presence};
+
 /// The mark before an orchestration's name among a cell's networks.
 const ORCHESTRATION: &str = "orchestration.";
 
@@ -82,6 +84,41 @@ fn session(cell: &Value) -> Option<Session> {
         networks: words(&cell["networks"]),
         leads: words(&cell["leads"]),
     })
+}
+
+/// Adds to each of `cells` the orchestrations the presence of its name
+/// among `presences` is in, and the one it heads, where the node names
+/// neither. The node names a cell's orchestrations from the groups its
+/// session lists, and the harness stops listing an orchestration's, so
+/// a cell's lead is read from the roles its presence states, as the mesh
+/// reads them into its groups (`Mesh::all`). A cell with no presence
+/// here stands as the node said it.
+pub fn with_roles(cells: &mut [Session], presences: &[Presence]) {
+    for cell in cells {
+        let named = |p: &&Presence| {
+            p.addresses
+                .first()
+                .is_some_and(|first| first.eq_ignore_ascii_case(&cell.name))
+        };
+        for presence in presences.iter().filter(named) {
+            let heard = presence.groups.iter().filter_map(|group| {
+                let (kind, name) = group.split_at_checked(mesh::ORCHESTRATION.len())?;
+                kind.eq_ignore_ascii_case(mesh::ORCHESTRATION)
+                    .then(|| format!("{ORCHESTRATION}{}", name.to_lowercase()))
+            });
+            for network in heard {
+                if !cell.networks.contains(&network) {
+                    cell.networks.push(network);
+                }
+            }
+            let own = presence
+                .heads()
+                .map(|own| format!("{ORCHESTRATION}{}", own.to_lowercase()));
+            if let Some(own) = own.filter(|own| !cell.leads.contains(own)) {
+                cell.leads.push(own);
+            }
+        }
+    }
 }
 
 /// Each session under `lead`, by its name, with the session that leads

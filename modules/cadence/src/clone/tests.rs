@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use super::*;
 use crate::axes::landings::mirror::tests::git;
 
+mod planted;
+
 /// A repository in `root` with one commit on main, giving its place, its
 /// address and that commit.
 fn origin(root: &Path) -> (PathBuf, String, String) {

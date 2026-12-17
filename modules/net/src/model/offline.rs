@@ -26,13 +26,13 @@ pub struct Offline {
 }
 
 impl Offline {
-    /// Whether the one known by `id` and `macs` is this device: by its id,
-    /// or by the hardware address its id names, each in any case, as the
-    /// home page and net's finder take them; never by another address
-    /// this was given, as a dock's, which a console on a wire leaves
-    /// behind for another to take.
+    /// Whether the one known by `id` and `macs` holds this device, so is
+    /// it: by its id, or by the hardware address its id names, each in
+    /// any case, as the home page (`heldBy`) and net's finder take them;
+    /// never by another address this was given, as a dock's, which a
+    /// console on a wire leaves behind for another to take.
     #[must_use]
-    pub fn is(&self, id: &str, macs: &[String]) -> bool {
+    pub fn held_by(&self, id: &str, macs: &[String]) -> bool {
         let named = self
             .id
             .get(..4)

@@ -54,7 +54,7 @@ copy or with the room's pi-carry. The carry the order then
 starts judges its own two looks by the same word, so a tree
 taken up after the order looked is refused too. A steer with
 no `takes` is judged by the room's name alone. A run under
-way is let end its turn first, up to ten
+way is let end its turn first, up to eight
 minutes, and its own leases then count too. A background
 command that only waits and reads, such as a loop polling a
 log, refuses nothing: the close stops it, and a note written
@@ -65,7 +65,9 @@ leaves it in the log as its command and first start, and the
 session's start where it lands runs it again with the sleep it
 had left
 ([shell-workflow](../../shell-workflow/#a-timer-goes-to-another-machine)),
-as a wait for word of a sense is laid again. Another names the git
+as a wait for word of a sense is laid again, a watch for
+word of a change or a Slack thread, and a watch of a change's
+checks. Another names the git
 repositories under the session's folders that the carry names
 nowhere, and the peer that ordered the carry is sent the same
 lines as news in the session's name, as the carry begins and
@@ -73,7 +75,7 @@ so also where it is refused after
 ([`lib/internal/carry/stays-unnamed.ts`](../../../lib/internal/carry/stays-unnamed.ts));
 a carry a node chose or the session asked of itself tells no
 peer. A refusal says why
-on screen, takes up a run it ended, and writes
+on screen, takes up a run it ended, is kept by the session, and writes
 `<session>.refused.json` beside where its done file would go,
 in this machine's handover whoever chose the carry, holding only
 `session`, `why` and `at`, for the node to fail fast on

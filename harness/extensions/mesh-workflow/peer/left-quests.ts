@@ -8,6 +8,10 @@
  * in code alone: it reads the hosts and writes the record and the
  * machine's landings, and says nothing on that session's bus or in
  * its conversation, since the merge is no work of its quest's.
+ *
+ * The same turn then concludes each hypha nobody is on whose merges
+ * have reached the person's machines (delivery-closes.ts), so a
+ * session need not stay to conclude by hand once an update lands.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -17,8 +21,11 @@ import {
 	noteOf,
 } from "../../../lib/internal/session/queued-notes.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
+import { builtFromAt } from "../../../lib/mesh/built-from.ts";
+import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { keepLanding, landingKept } from "../../../lib/mesh/landing-history.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
+import { cameBy } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepLeftAsked,
 	keptOfLeft,
@@ -31,7 +38,8 @@ import {
 	takeLeftTurn,
 } from "../../../lib/mesh/looks/left-quests.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
+import { changesKeptHere } from "../../../lib/mesh/looks/own-landed.ts";
+import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
 import {
 	judge,
 	keepJudged,
@@ -40,13 +48,19 @@ import {
 	toJudge,
 	wentByFault,
 } from "../../../lib/mesh/looks/untold.ts";
+import { senderIdentity } from "../../../lib/mesh/message.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
+import { waitingFolder } from "../../../lib/mesh/waiting.ts";
+import { closeDelivered, type DeliveryPass } from "./delivery-closes.ts";
 import type { MeshState } from "./mesh.ts";
 import {
 	askAboutOwnChanges,
 	hostedLabelOf,
 	type OwnAsk,
 } from "./own-landed.ts";
+
+/** How long one ask of a change's host may take in the delivery pass. */
+const HOST_PATIENCE_MS = 15_000;
 
 /** What a turn reads of a session that is there. */
 export type Heard = Pick<Presence, "session" | "ended" | "state"> &
@@ -72,6 +86,11 @@ export interface LeftTurn {
 	readonly asking?: (ask: OwnAsk) => Promise<void>;
 	/** What a change's host calls it; the review providers, unless a test says. */
 	readonly labelOf?: (url: string) => string | undefined;
+	/**
+	 * What concluding the hyphae whose merges are delivered reads and
+	 * asks; left out, none is concluded.
+	 */
+	readonly delivery?: DeliveryPass;
 }
 
 /** What a turn that was taken did. */
@@ -80,16 +99,26 @@ export interface LeftTook {
 	readonly asked: readonly string[];
 	/** Whether any host said how a change stands. */
 	readonly answered: boolean;
+	/** The hyphae it concluded as delivered; left out where it held none. */
+	readonly concluded?: readonly string[];
 }
 
 /** Who is there, as a turn needs it: the quests with a session, and the sessions. */
 interface There {
 	readonly quests: ReadonlySet<string>;
 	readonly sessions: ReadonlySet<string>;
+	/**
+	 * The hyphae a session is on, a parked one among them: a session
+	 * that rests still holds its hypha, so none of these is concluded
+	 * for it.
+	 */
+	readonly on: ReadonlySet<string>;
+	/** Every session heard, a parked one among them. */
+	readonly alive: ReadonlySet<string>;
 }
 
 /** A quest's id, as a presence's list of what it owns holds one. */
-const QUEST = /^QEST-\d{8}-[A-Z0-9]+$/;
+const QUEST = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
 
 /**
  * The quests a session is on: the one its presence names, any it
@@ -114,13 +143,14 @@ function questsOf(one: Heard, turn: LeftTurn): string[] {
  * and for a note it kept of queueing a change.
  */
 async function there(turn: LeftTurn): Promise<There | undefined> {
-	const all = (await turn.heard()).filter(
-		(one) => one.ended === undefined && one.state !== "parked",
-	);
+	const alive = (await turn.heard()).filter((one) => one.ended === undefined);
+	const all = alive.filter((one) => one.state !== "parked");
 	if (!all.some((one) => one.session === turn.session)) return undefined;
 	return {
 		quests: new Set(all.flatMap((one) => questsOf(one, turn))),
 		sessions: new Set(all.map((one) => one.session)),
+		on: new Set(alive.flatMap((one) => questsOf(one, turn))),
+		alive: new Set(alive.map((one) => one.session)),
 	};
 }
 
@@ -145,6 +175,7 @@ async function judgeLeft(
 		{
 			said: await landingKept(turn.history, change.url, refOf(change, label)),
 			byFault: wentByFault(change.file),
+			...cameBy(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
@@ -230,7 +261,7 @@ export async function takeLeftQuests(
 			if (still.quests.has(one.quest)) continue;
 			try {
 				const changes = asked.includes(one.quest)
-					? ownChanges(turn.dir, one.quest)
+					? changesKeptHere(turn.dir, one.quest)
 					: one.changes;
 				answered ||= changes.some((change) => change.stands?.readAt === now);
 				for (const change of toJudge(changes, now)) {
@@ -240,12 +271,49 @@ export async function takeLeftQuests(
 				// Its record or the history unreadable now: judged next turn.
 			}
 		}
-		return { asked, answered };
+		if (turn.delivery === undefined) return { asked, answered };
+		const concluded = await closeDelivered(
+			turn.delivery,
+			turn.dir,
+			async () => {
+				const heard = await there(turn);
+				return heard && { hyphae: heard.on, sessions: heard.alive };
+			},
+			now,
+		).catch(() => []);
+		return { asked, answered, concluded };
 	} catch {
 		// The record or the listing unreadable now: the next turn reads
 		// them again.
 		return undefined;
 	}
+}
+
+/**
+ * What a turn's delivery pass reads and asks on this machine: its
+ * hyphae, the node's word of each machine's build, the changes' host
+ * through `gh`, and a line from the machine to a cell's address.
+ */
+function deliveryFrom(
+	m: Pick<MeshState, "pi" | "paths" | "transport">,
+): DeliveryPass {
+	return {
+		questsRoot: m.paths.quests,
+		waiting: m.paths.waiting ?? waitingFolder(),
+		trunkHeld: trunkHeldDir(),
+		built: () => builtFromAt(),
+		gh: async (args) =>
+			(await m.pi.exec("gh", [...args], { timeout: HOST_PATIENCE_MS })).stdout,
+		tell: (to, text) => {
+			m.transport.send({
+				from: MACHINE_SENDER,
+				to: [to],
+				intent: "fyi",
+				text,
+				...senderIdentity(),
+			});
+		},
+	};
 }
 
 /**
@@ -276,7 +344,7 @@ export function forgetLeftTurns(): void {
  * the machine's mark, so that look takes none.
  */
 export function takeLeftQuestsFrom(
-	m: Pick<MeshState, "pi" | "paths" | "presences">,
+	m: Pick<MeshState, "pi" | "paths" | "presences" | "transport">,
 	session: string,
 	taking: (turn: LeftTurn) => Promise<LeftTook | undefined> = takeLeftQuests,
 	now: number = Date.now(),
@@ -292,6 +360,7 @@ export function takeLeftQuestsFrom(
 		heard: async () => (await census(await m.presences.listed())).present,
 		questHere: (one) => loadedQuest(one, m.paths.sessions),
 		now,
+		...(m.paths.quests ? { delivery: deliveryFrom(m) } : {}),
 	})
 		.then((took) => {
 			if (took && took.asked.length > 0 && !took.answered) {

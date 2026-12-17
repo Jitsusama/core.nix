@@ -170,4 +170,50 @@ describe("formatReceptors", () => {
 			"No node here says a receptor.",
 		);
 	});
+
+	it("names a realm whose node says no receptor beside one that does", () => {
+		const section = receptorsSection(
+			NOW,
+			["harbour", "reef"],
+			(realm) => (realm === "reef" ? SESSION : receptor("calls")),
+			() => undefined,
+			() => undefined,
+		);
+
+		expect(section).toContain("The node of reef says no receptor.");
+		expect(section).not.toContain("The node of harbour");
+	});
+
+	it("says a node started within the day, whose feedings may be short", () => {
+		const started = NOW - 31 * 60_000;
+		const section = receptorsSection(
+			NOW,
+			["harbour"],
+			() => receptor("calendar", { sensed_by: 2, fed: { hour: 0, today: 0 } }),
+			() => undefined,
+			(realm) => (realm === "harbour" ? started : undefined),
+		);
+
+		expect(section).toContain(
+			"fed cells 0 times in the last day, or since a node named beneath started.",
+		);
+		expect(section).toContain(
+			"The node of harbour started at 2026-12-16T11:36Z, within the day.",
+		);
+	});
+
+	it("says nothing of a start a day old, one to come or one unsaid", () => {
+		for (const started of [NOW - 86_400_000, NOW + 1000, undefined]) {
+			const section = receptorsSection(
+				NOW,
+				["harbour"],
+				() => receptor("calendar", { fed: { hour: 0, today: 3 } }),
+				() => undefined,
+				() => started,
+			);
+
+			expect(section).toContain("fed cells 3 times in the last day.");
+			expect(section).not.toContain("started at");
+		}
+	});
 });

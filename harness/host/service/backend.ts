@@ -14,7 +14,7 @@ import { settledWithin } from "../../lib/internal/settled.ts";
 import { sessionAddress } from "../../lib/mesh/address.ts";
 import { processHeap, pssBytesOf } from "../engine/quiet-collection.ts";
 import type { HostChanges } from "../engine/session-host.ts";
-import { attachWaits } from "./attach-waits.ts";
+import { attachWaits, shownByPi } from "./attach-waits.ts";
 import { CHILD_SAID_UNSETTLED, leftRunning } from "./child-requests.ts";
 import { oneReadAtOnce, PSS_WAIT_MS } from "./children.ts";
 import { endedLine } from "./conversation-events.ts";
@@ -755,8 +755,12 @@ export function hostBackend(options: {
 
 	// A window's attach: answered once its conversation can be shown, the
 	// journal saying each wait that holds it past the bound, and then when
-	// it is answered. A wait that passes at once says nothing.
+	// it is answered. A wait that passes at once says nothing. One held
+	// with no screen of pi's is refused before any wait, so no wake starts
+	// it for a window that can't show it, and again once its open has
+	// finished, for one the roster didn't hold yet when the window asked.
 	async function attachment(sessionId: string): Promise<SessionIdentity> {
+		shownByPi(roster.entries(), sessionId);
 		const waits = attachWaits(
 			`${sessionAddress(sessionId)} (${sessionId})`,
 			options.say,
@@ -767,6 +771,7 @@ export function hostBackend(options: {
 			await startOwes(sessionId);
 			waits.next("its open to finish");
 			await starts.get(sessionId);
+			shownByPi(roster.entries(), sessionId);
 			waits.next("its park to settle");
 			await engine.parkSettled?.(sessionId);
 			const inHost = host.holds(sessionId) !== undefined;

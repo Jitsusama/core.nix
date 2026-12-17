@@ -849,7 +849,7 @@ mod listed;
 pub mod open;
 
 pub use apps_said::{answer, view};
-use listed::{WARMS, unlisted};
+use listed::{WARMS, refused, unlisted};
 pub use listed::{apps, listed};
 
 #[cfg(test)]

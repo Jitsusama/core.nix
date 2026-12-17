@@ -421,6 +421,10 @@ Provider {
         function onRunningChanged() {
             provider.answersCome();
         }
+        // He's been to it, by whichever road, so For You holds it no more.
+        function onVisited(address) {
+            startsLeft.visited(address);
+        }
 
         function onParkedChanged() {
             provider.answersCome();
@@ -2274,8 +2278,7 @@ Provider {
     // session from the launcher ... it is also a bit non-intuitive"): one
     // row listing the unfinished quests with no session, each the quest's
     // own row, whose Return starts one on it and whose step in holds Start
-    // Here, then Orchestrate (Quests.qml), so whether it orchestrates is
-    // an act, never a question asked first (VKCF3Z, 2026-11-07
+    // Here (Quests.qml), never a question asked first (VKCF3Z, 2026-11-07
     // [9a4b1dd0]).
     function source(name) {
         return (provider.launcher?.sources ?? []).find(one => one.settings.name === name) ?? null;
@@ -2306,7 +2309,7 @@ Provider {
     }
 
     // Start New Work (Joel, 16 November: starting new work was too hard to
-    // do at all): From a Link, With No Repository, On a Quest, then one row
+    // do at all): From a Link, With No Repository, On a Hypha, then one row
     // for each repository the open quests work in, each asking for a link or
     // a few words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him
@@ -2551,8 +2554,13 @@ Provider {
             : [Object.assign({ key: sprouting }, sproutGiven)]).concat(openings);
     }
     // `on` is "" for work started here, or where it starts elsewhere:
-    // "cloud", or a machine by its name (Cloud.ask).
-    function sprout(key, said, folder, on) {
+    // "cloud", or a machine by its name (Cloud.ask). `door` is "line" where the talk
+    // line asked it, which the daemon says to the node as the start's surface where
+    // the shell asks (modules/agents/src/sprout.rs's door), so the cell begun is told
+    // it came of a line said there; left out, it is the launcher's own. `under` is
+    // the id the void's program minted for the hypha of a cell that line starts
+    // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
         // Asked from outside, or with no launcher to say whose Return it
@@ -2684,7 +2692,10 @@ Provider {
         };
         // With no daemon to send it to, nothing is kept, so none is to come.
         if (rowsKind && rowsKind.wire !== null)
-            rowsKind.ask(Object.assign({ start: token }, ask), heard);
+            rowsKind.ask(Object.assign({ start: token }, ask,
+                door === "line" ? { surface: door } : {},
+                typeof under === "string" && under !== "" ? { quest_as: under } : {}),
+                heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
     }
@@ -3190,6 +3201,8 @@ Provider {
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);
             upNoticed(one.session.address, said(one, Openings.upWord(one)));
+            startsLeft.left({ address: one.session.address, title: footName(one.session),
+                machine: one.machine, at: Date.now() }, sessionsHere());
             ended(Openings.SAID);
             return;
         }
@@ -3220,6 +3233,54 @@ Provider {
         const went = provider.launcher?.goToCell(address) ?? { done: false, said: "no launcher" };
         if (!went.done)
             sproutJournal(`new work ${address} wasn't gone to: ${went.said}`);
+    }
+    // The cells he started and left before they stood (openOne), each a thing For
+    // You holds until he's been to it, among what's To Look At: where no card is
+    // drawn its notice is only counted, then kept in History with no Go To, so it
+    // opened from Agents alone (StartsLeft.js). It asks nothing of him, so it rings
+    // nothing and Needs You never counts it (Y2YBTS and A1OT7J, 2026-12-16).
+    StartsLeft {
+        id: startsLeft
+    }
+    // The addresses of the sessions here, as a start left is judged still to stand.
+    function sessionsHere() {
+        return Sessions.running.concat(Sessions.parked).map(session => session.address);
+    }
+    // One of them as For You lists it: by its address and what it's for, as its
+    // notice said it, where it runs at its side, and Return goes to its cell as its
+    // own row's Go To does (goToFor), which is his visit, so it leaves as he goes.
+    // What it was named as it came up is kept: read live, every session's move
+    // would make For You's rows again while one stood.
+    function leftRow(one) {
+        const goes = thing({
+            key: "verb:agent:switch",
+            verb: Words.verb("verb:agent:switch"),
+            name: Words.name("verb:agent:switch"),
+            glyph: Words.glyph("verb:agent:switch"),
+            hue: "action",
+            later: true,
+            run: () => provider.goToLeft(one.address)
+        });
+        return member({
+            thing: true,
+            key: `on:waiting:started:${one.address}`,
+            name: Openings.cellSaid(one.address, one.title),
+            glyph: Theme.glyph.agent,
+            hue: "action",
+            side: one.machine,
+            forYou: { kind: "look", source: "sessions" },
+            returns: goes,
+            verbs: () => [goes]
+        });
+    }
+    // Goes to the cell at `address`. One that has ended since is said gone, as a Go
+    // To that finds nobody is (Launcher.qml's toldGone), and held no more: a press
+    // must never do nothing, nor the same nothing twice.
+    function goToLeft(address) {
+        if (provider.goToFor(address) !== null)
+            return;
+        provider.launcher?.toldGone?.();
+        startsLeft.visited(address);
     }
     Component {
         id: upNotice
@@ -3430,6 +3491,11 @@ Provider {
                 provider.startPlacesAsked = false;
                 provider.askOffers();
                 provider.reopenTimed();
+                // A cell he left that has ended since is For You's no more, judged
+                // as he opens the launcher, where he'd meet it, and only once the
+                // sessions are heard: before, none is here, and each would go.
+                if (Sessions.heard)
+                    startsLeft.standingAmong(provider.sessionsHere());
             }
             // Shut, no drawer shows, so none is watched.
             if (!provider.launcher.open) {
@@ -4170,7 +4236,8 @@ Provider {
     // when he read it. Return on either, as its drawer shown, steps into the
     // landing in Agents \u203a Landed, never a copy, and reads it, so one
     // landing is counted once, in For You, and goes from it once read
-    // (VKCF3Z and Y2YBTS, 2026-11-10).
+    // (VKCF3Z and Y2YBTS, 2026-11-10). After them, each cell he started and
+    // left before it stood, To Look At until he's been to it (leftRow).
     // Each row kept while its landing, how it's read and the day read the
     // same, so a landing coming makes its own row alone (Provider.qml's
     // keptOr). The day is Calendars' hourly clock's, which turns at
@@ -4238,8 +4305,13 @@ Provider {
             row: kept(tried.one, { key: `on:waiting:tried:${tried.one.key}`, hue: "muted" }),
             done: { how: String(said.read ?? ""), at: tried.read }
         })));
+        const left = startsLeft.held.map(one => ({
+            row: provider.keptOr(forYouKeeping, `on:waiting:started:${one.address}`,
+                JSON.stringify(one), () => provider.leftRow(one)),
+            thing: { kind: "look", since: one.at }
+        }));
         provider.keptOnly(forYouKeeping);
-        return given;
+        return given.concat(left);
     }
 
     // What each budget the sessions draw on stands at, the last of its

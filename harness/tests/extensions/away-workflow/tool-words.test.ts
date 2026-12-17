@@ -94,6 +94,30 @@ describe("what the away tool teaches of a message saved as a draft", () => {
 	});
 });
 
+// Joel, 28 November: "fuck asking me meaningless qusitions you should
+// be able to answer. we have a mycelium, use it to figure that out".
+// The harness sends an ask's first line back once (settle-first.ts),
+// and the line a session reads as it starts says why, so the run it
+// costs is seldom spent.
+describe("what the away tool teaches of settling what is the session's own first", () => {
+	const taught = AWAY_TOOL.promptGuidelines.filter((line) =>
+		line.startsWith("Before a `Needs you:` line"),
+	);
+
+	it("says in one line where to look before asking, the network among them", () => {
+		expect(taught).toHaveLength(1);
+		expect(taught[0]).toContain(
+			"look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need)",
+		);
+	});
+
+	it("says a first ask is sent back once, and reaches them said again", () => {
+		expect(taught[0]).toMatch(
+			/An ask's first `Needs you:` line is sent back to you once to be weighed so; said again, it reaches them as you write it\.$/,
+		);
+	});
+});
+
 // Joel, 15 December, of the page that says only what waits on him
 // rings: "let's build it and iterate as we go along". A reply that
 // closed on a question listed its session and rang, so the line that
@@ -257,9 +281,13 @@ describe("what the away tool teaches of a step it can undo", () => {
 	// The line on a push said a merge was as it had been, which read
 	// beside this one would have a merge both go ahead and wait.
 	it("is the one line that says what a merge waits on", () => {
+		// The line on how a run ends names a merge as a thing a run may
+		// rest on, which says nothing of whose go a merge needs.
 		const others = AWAY_TOOL.promptGuidelines.filter(
 			(line) =>
-				/\bmerges?\b/.test(line) && !line.includes("A step you can undo"),
+				/\bmerges?\b/.test(line) &&
+				!line.includes("A step you can undo") &&
+				!line.startsWith("While away, end a run only"),
 		);
 
 		expect(others).toHaveLength(1);
@@ -294,6 +322,17 @@ describe("what the away tool teaches of an ask that no longer needs them", () =>
 		expect(line).toContain("A reply with no ask standing needs no such line");
 		expect(line).toContain(
 			"never write it while an ask of yours still waits on them",
+		);
+	});
+
+	// A reply to their line that ends unmarked ends the ask (here.ts),
+	// so the line must not teach that every unmarked reply keeps it.
+	it("says a reply to their line keeps the ask only by ending on it again", () => {
+		expect(line).toContain(
+			"through every reply to a peer or to background work that ends unmarked",
+		);
+		expect(line).toContain(
+			"A reply to a line of theirs that left the ask unanswered ends on its `Needs you:` line again, word for word, with the lines under it: ended unmarked, that reply is read as the ask answered.",
 		);
 	});
 

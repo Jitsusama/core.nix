@@ -31,6 +31,7 @@ import { markCarriedStill } from "../carrying.ts";
 import { type Entry, leftToIn } from "../glances.ts";
 import { keptOffIn, quietIn } from "../quiet.ts";
 import { uncountedToldIn } from "../uncounted-told.ts";
+import { tellBegunAgain } from "./again.ts";
 import { carryLooks, carryOwnChanges } from "./bus.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
@@ -207,10 +208,12 @@ export function onSessionStart(
 		// In the handler's order, which the pieces lean on: what is picked
 		// up again is said before the hearing forgets what was seen and
 		// keeps a hub anew.
-		pickUpKept(m, f, started, branch, peer);
+		pickUpKept(m, f, started, branch, peer, event.reason === "reload");
 		hearAfresh(m, f, started, branch);
 		keepLooksClock(m, peer, handing);
 		catchUpAtStart(m, f, started, peer);
+		// Whoever asked it from outside to begin again hears it is back.
+		tellBegunAgain(m, started, branch);
 		f.identity();
 		void m.tidy();
 		if (started.hasUI) {

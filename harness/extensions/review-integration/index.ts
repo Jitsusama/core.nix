@@ -29,7 +29,11 @@ import {
 	type ReviewSubstrateApi,
 	registerReviewProvider,
 } from "../../lib/core/review/index.ts";
-import { rowsHoldPark, tellHeldThrough } from "../../lib/guardian/wanted.ts";
+import {
+	raiseKeptRows,
+	rowsHoldPark,
+	tellHeldThrough,
+} from "../../lib/guardian/wanted.ts";
 import { PASS_MOST, TAKEN_UP_AFTER_MS } from "../../lib/internal/files/pass.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
 import { PARK_ASK } from "../../lib/internal/session/park.ts";
@@ -37,6 +41,7 @@ import {
 	START_HANDED,
 	startHandedFor,
 } from "../../lib/internal/session/person-behind.ts";
+import { sessionRolledFrom } from "../../lib/internal/session/rolled-fork.ts";
 import { firstInWindow } from "../../lib/subagent/first-in-window.ts";
 import {
 	ReviewerArtifactsStore,
@@ -61,6 +66,8 @@ import {
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
+import { endsLandedBranch } from "./queued-ending.ts";
+import { refuseShellPosts } from "./shell-posts.ts";
 import { settleModule } from "./tools/ask-tool.ts";
 import { watchWithdrawals } from "./tools/draft-approved.ts";
 import {
@@ -412,6 +419,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	registerDraftTool(stoppable);
 	registerOfferTool(stoppable);
 	hearTypedWords(pi);
+	// A comment or a review typed in the shell is held to the same rule
+	// as one a tool would post (shell-posts.ts).
+	refuseShellPosts(pi);
 
 	const api: ReviewSubstrateApi = {
 		registerProvider(provider: ReviewProvider) {
@@ -454,8 +464,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	answerWhoWrote(pi);
 
 	// A change sent to a merge queue is said landed once it merges, which
-	// is after the call that sent it has answered (queued.ts).
-	watchQueued(pi);
+	// is after the call that sent it has answered (queued.ts), and its
+	// branch is ended then (queued-ending.ts).
+	watchQueued(pi, endsLandedBranch(pi));
 
 	// An approval said as a landing is taken back on the person's word,
 	// which the mesh hands on over the bus (tools/draft-approved.ts).
@@ -480,6 +491,19 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 			),
 		);
 		holdPark = rowsHoldPark(ctx);
+		// A row held before this start stands again, as it stood: a
+		// session started again is another process, which holds none, and
+		// the person's list would lose a row no key of theirs answered.
+		// One whose log rolled onto this fresh one carries on under
+		// another id, and takes the rows of the session it was.
+		raiseKeptRows(
+			ctx,
+			{},
+			sessionRolledFrom(
+				ctx.sessionManager.getBranch?.() ?? [],
+				ctx.sessionManager.getHeader?.(),
+			),
+		);
 		// What its command line handed it, kept in the log so a pi started
 		// again by that log reads the same words as nobody's line
 		// (lib/internal/session/person-behind.ts).

@@ -34,9 +34,10 @@ const RELISTED: Duration = Duration::from_millis(500);
 /// TV silent of its apps is listed again only while its own page says
 /// it's on, as one just woken does; one in standby, off or not the TV is
 /// listed once, so its failure comes in seconds. A box whose answer isn't
-/// a TV's page isn't asked at all, as an act refuses it; one whose page
-/// is a TV's but gives another hardware address, as a TV on a cable does,
-/// is believed when it lists its apps.
+/// a TV's page isn't asked at all, as an act refuses it, and nor is any
+/// where this machine couldn't ask the page; one whose page is a TV's but
+/// gives another hardware address, as a TV on a cable does, is believed
+/// when it lists its apps.
 pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
     let mac = television(device, allowed_before)?;
     let address = reached(device)?;
@@ -44,12 +45,10 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
         return Err(away(format!("{} can't be asked", device.name)));
     }
     let stands = open::stands(mac, address);
-    if let Stands::Stranger(Some(what)) = &stands {
-        return Err(stranger(device, Some(what.clone())));
-    }
-    let sweep = listed(context, device, &agent(), address, warms_for(&stands));
+    let warms = listing(device, &stands)?;
+    let sweep = listed(context, device, &agent(), address, warms);
     if let Some(why) = sweep.silence(LISTED) {
-        return Err(unlisted(device, stands, &why));
+        return Err(unlisted(device, stands, &why, refused(&sweep)));
     }
     let unsaid = sweep.unsaid().count();
     let mut apps = sweep.apps;
@@ -62,34 +61,101 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
 }
 
 /// How long a TV silent of its apps is listed again, by what its own page
-/// said: only one saying it's on may be one just woken.
-fn warms_for(stands: &Stands) -> Duration {
-    if *stands == Stands::On {
-        WARMS
-    } else {
-        Duration::ZERO
+/// said, or why it isn't listed at all: only one saying it's on may be
+/// one just woken; a box whose answer isn't a TV's page is asked nothing,
+/// as an act refuses it; and where this machine couldn't ask the page it
+/// can't ask the apps either.
+fn listing(device: &Device, stands: &Stands) -> Result<Duration, Failure> {
+    match stands {
+        Stands::On => Ok(WARMS),
+        Stands::Stranger(Some(what)) => Err(stranger(device, Some(what.clone()))),
+        Stands::Unsent(why) => Err(unsent(device, why)),
+        Stands::Standby | Stands::Silent(_) | Stands::Stranger(None) | Stands::Unpowered => {
+            Ok(Duration::ZERO)
+        }
     }
 }
 
+/// Why a TV's apps weren't asked where this machine couldn't ask its
+/// page: `why`, which is this machine's own network, not the TV's.
+fn unsent(device: &Device, why: &str) -> Failure {
+    let name = &device.name;
+    Failure::new(
+        Exit::Unavailable,
+        format!("this machine couldn't ask {name} for its apps"),
+    )
+    .because(format!(
+        "{why}, which is this machine's own network, not the TV staying quiet"
+    ))
+    .try_this(format!("home devices {} apps", word_for(device)))
+}
+
 /// Why the TV's apps weren't listed, `why` its last list said none, in
-/// words that agree with what its own page said: one saying it's on is
-/// tried again, as a wake would change nothing; one that isn't the TV is
-/// said so; one in standby or silent is offered its wake. An act whose
-/// TV's page said on says its silence so too.
-pub(super) fn unlisted(device: &Device, stands: Stands, why: &str) -> Failure {
+/// words that agree with what its own page said when net began: one on
+/// is tried again, as a wake would change nothing, unless it `refused`
+/// every app it was asked for good, when asking again is answered the
+/// same; one that isn't the TV is said so; one whose page is a TV's but
+/// gives another hardware address, as one on a cable does, or one in
+/// standby or silent, is offered its wake; one whose page gives no power
+/// is offered its look. An act whose TV's page said on says its silence
+/// so too.
+pub(super) fn unlisted(device: &Device, stands: Stands, why: &str, refused: bool) -> Failure {
+    let (name, here) = (&device.name, word_for(device));
     match stands {
-        Stands::On => Failure::new(
-            Exit::TryAgain,
-            format!("{} said none of its apps", device.name),
-        )
-        .because(format!(
-            "{why}; its page says it's on, and one just woken can take a minute to say them"
-        ))
-        .try_this(format!("home devices {} apps", word_for(device))),
+        Stands::On if refused => Failure::new(Exit::Refused, format!("{name} won't say its apps"))
+            .because(format!(
+                "{why}, at each app asked; its page said it was on, and asked again it \
+                 answers the same"
+            )),
+        Stands::On => Failure::new(Exit::TryAgain, format!("{name} said none of its apps"))
+            .because(format!(
+                "{why}; its page said it was on, and one just woken can take a minute to say them"
+            ))
+            .try_this(format!("home devices {here} apps")),
+        Stands::Stranger(None) => Failure::new(Exit::Unavailable, format!("{name} didn't answer"))
+            .because(format!(
+                "{why}; its page doesn't give the hardware address eero lists it by, as a TV \
+                 on a cable doesn't, and a TV in standby answers nothing"
+            ))
+            .try_this(format!("home devices {here} wake")),
         Stands::Stranger(what) => stranger(device, what),
-        Stands::Standby | Stands::Silent(_) | Stands::Unsent(_) | Stands::Unpowered => {
-            unanswered(device, why)
-        }
+        Stands::Unsent(unsent_why) => unsent(device, &unsent_why),
+        Stands::Unpowered => Failure::new(Exit::Unavailable, format!("{name} doesn't say it's on"))
+            .because(format!("{why}; its page gives no power of on or standby"))
+            .try_this(format!("home devices {here}")),
+        Stands::Standby | Stands::Silent(_) => unanswered(device, why),
+    }
+}
+
+/// Whether the TV refused, or answered otherwise than a TV does, every
+/// app `sweep` asked it of, each in a way it gives at every ask
+/// (`open::said_for_good`): `found` stops asking once each share has
+/// failed so, and those it left unasked would be answered the same.
+pub(super) fn refused(sweep: &Sweep) -> bool {
+    !sweep.unsure.is_empty() && sweep.unsure.iter().all(|(_, why)| open::said_for_good(why))
+}
+
+/// The seconds `took`, said as a person would: one second, or so many.
+fn seconds(took: Duration) -> String {
+    match took.as_secs() {
+        1 => "1 second".to_owned(),
+        many => format!("{many} seconds"),
+    }
+}
+
+/// How the wait shown while a TV is listed again ends, by its `sweep`
+/// and the time it `took`: done where it said its apps; failed where it
+/// refused each it was asked, which no time would change; and otherwise
+/// failed in the time it took, which can run past the wait's own by the
+/// last ask's, since one begun just before runs on.
+fn ended(name: &str, sweep: &Sweep, took: Duration) -> Result<String, String> {
+    match sweep.silence(LISTED) {
+        None => Ok(format!("{name} said its apps")),
+        Some(_) if refused(sweep) => Err(format!("{name} said it's on but won't say its apps")),
+        Some(_) => Err(format!(
+            "{name} said it's on but said none of its apps in {}",
+            seconds(took)
+        )),
     }
 }
 
@@ -126,9 +192,9 @@ pub fn listed(
         || {
             if waiting.is_none() {
                 let words = format!(
-                    "asking {} for its apps, for up to {} seconds",
+                    "asking {} for its apps, for about {}",
                     device.name,
-                    warms.as_secs()
+                    seconds(warms)
                 );
                 waiting = context.wait(&words).ok();
             }
@@ -136,16 +202,11 @@ pub fn listed(
         },
     );
     // The wait is shown only where the TV was listed again, which only a
-    // TV whose page said it's on is, so its failure says so, and the
-    // seconds it took, as a list answered for good ends it early.
+    // TV whose page said it's on is, so its failure says so.
     if let Some(waiting) = waiting {
-        let _ = match sweep.silence(LISTED) {
-            None => waiting.done(&format!("{} said its apps", device.name)),
-            Some(_) => waiting.failed(&format!(
-                "{} said it's on but said none of its apps in {} seconds",
-                device.name,
-                began.elapsed().as_secs()
-            )),
+        let _ = match ended(&device.name, &sweep, began.elapsed()) {
+            Ok(words) => waiting.done(&words),
+            Err(words) => waiting.failed(&words),
         };
     }
     sweep
@@ -179,10 +240,9 @@ fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut
 /// asking once each share has failed so, and those it left unasked would
 /// be answered the same.
 fn may_pass(sweep: &Sweep) -> bool {
-    let later = |(_, why): &(String, String)| !open::said_for_good(why);
     sweep.silence(LISTED).is_some()
-        && (sweep.unsure.iter().any(later)
-            || (sweep.unsure.is_empty() && !sweep.unasked.is_empty()))
+        && !refused(sweep)
+        && (!sweep.unsure.is_empty() || !sweep.unasked.is_empty())
 }
 
 #[cfg(test)]

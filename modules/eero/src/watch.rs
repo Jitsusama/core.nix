@@ -151,7 +151,8 @@ pub fn follow(
                 } else {
                     views::text(how.view, model, &now, how.ink, room)
                 };
-                draw(room, out, &page?)?;
+                // A watch says a miss on one line, as it says every end.
+                draw(room, out, &page.map_err(|missed| missed.to_string())?)?;
                 (drawn, fresh) = (Some(room), false);
                 due = (!how.json)
                     .then(|| Instant::now() + Duration::from_secs(next_change(model, &now)));

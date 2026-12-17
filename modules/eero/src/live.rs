@@ -44,8 +44,9 @@ pub fn read(file: &Path) -> Result<HomeNetwork, Failure> {
 
 /// A view of the record, as text or as JSON. A view of one thing fails as
 /// not found when the record holds no such thing, which is the only way a
-/// view of a record that reads can fail, and says what it does hold. The
-/// text is laid out in `room`: whole into a pipe, fitted to a terminal.
+/// view of a record that reads can fail, and says what it does hold and
+/// the line to type next, each as a part of the failure. The text is
+/// laid out in `room`: whole into a pipe, fitted to a terminal.
 pub fn show(view: &View, json: bool, ink: &Ink, room: Room) -> Result<String, Failure> {
     let model = read(&file()?)?;
     let page = if json {
@@ -53,5 +54,15 @@ pub fn show(view: &View, json: bool, ink: &Ink, room: Room) -> Result<String, Fa
     } else {
         views::text(view, &model, &Clock::system(), ink, room)
     };
-    page.map_err(|why| Failure::new(Exit::NotFound, why))
+    page.map_err(|missed| {
+        let failure = Failure::new(Exit::NotFound, missed.what);
+        let failure = match missed.why {
+            Some(why) => failure.because(why),
+            None => failure,
+        };
+        match missed.try_this {
+            Some(line) => failure.try_this(line),
+            None => failure,
+        }
+    })
 }

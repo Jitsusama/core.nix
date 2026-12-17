@@ -1,12 +1,15 @@
 //! `mycelium act NAME --on MACHINE`: what it asks its node, once, and
 //! what it says and ends with as the node runs the act, refuses it or
-//! is from before named acts.
+//! is from before named acts; and what a session on a worker machine,
+//! which has no node's socket, asks of its worker socket in its place.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
+
+mod worker;
 
 /// A node at `socket` answering each ask with `lines`, one connection
 /// an ask as the command makes them, keeping each ask it was given.
@@ -160,4 +163,95 @@ fn an_act_asked_of_a_node_from_before_acts_says_nothing_ran_and_why() {
         1,
         "an older node is asked once"
     );
+}
+
+/// `mycelium act wake-watcher --on tern` as a session a worker's
+/// node holds asks it, told the worker socket at `socket` and no
+/// node's own.
+fn act_asked_on_a_worker(home: &Path, socket: &Path) -> Output {
+    let act = ["act", "wake-watcher", "--on", "tern"];
+    worker::on_worker(home, socket, "work", &act, "")
+}
+
+// The person, 11 December 2026, again: the cell that was blocked
+// stood on a worker machine, whose sessions have no node's socket,
+// and `mycelium act` asked that socket alone, so no session there
+// could ask an act of any machine. It asks the worker socket its
+// node named to it, with the machine and the act's name alone, and
+// ends as the act ended.
+#[test]
+fn a_session_with_no_node_socket_asks_its_act_of_the_worker_socket() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("worker.sock");
+    let asked = node_saying(
+        &socket,
+        &[
+            r#"{"Ok":{"Running":{"machine":"tern"}}}"#,
+            r#"{"Out":"d29rZQo="}"#,
+            r#"{"Exited":3}"#,
+        ],
+    );
+    let ran = act_asked_on_a_worker(home.path(), &socket);
+    assert_eq!(
+        (
+            ran.status.code(),
+            String::from_utf8_lossy(&ran.stdout).as_ref()
+        ),
+        (Some(3), "woke\n"),
+        "it writes what the act wrote and ends as the act ended; it said: {}",
+        said(&ran)
+    );
+    let asked = asked.lock().expect("the asks kept");
+    let [ask] = asked.as_slice() else {
+        panic!("the worker socket is asked once: {asked:?}");
+    };
+    let ask: serde_json::Value = serde_json::from_str(ask).expect("a line of JSON");
+    assert_eq!(
+        ask,
+        serde_json::json!({"Run": {"on": "tern", "act": "wake-watcher"}}),
+        "a run of that socket's that names the machine and the act, and no command"
+    );
+}
+
+// A worker's node from before it took an act there reads no such
+// ask, and says so in its parser's words. The session is told what
+// that means and who to tell, since it starts no node, and a
+// refusal of the node's own is said as it came. Either is asked
+// once and ends as a run that couldn't run.
+#[test]
+fn an_act_a_worker_socket_refuses_is_said_once_and_an_older_nodes_as_what_it_means() {
+    const OLDER: &[&str] = &[
+        r#"{"Err":"not an ask of the worker socket: unknown field `act`, expected `on` or `command`"}"#,
+    ];
+    const UNHELD: &[&str] = &[r#"{"Err":"this process runs in no hold here"}"#];
+    for (answer, told) in [
+        (
+            OLDER,
+            "mycelium act: the node here was started before it took an act through its \
+             worker socket, and a session starts no node: tell your orchestrator, as a \
+             finding, that this machine's node runs a build from before it",
+        ),
+        (UNHELD, "mycelium act: this process runs in no hold here"),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let socket = home.path().join("worker.sock");
+        let asked = node_saying(&socket, answer);
+        let ran = act_asked_on_a_worker(home.path(), &socket);
+        assert_eq!(
+            ran.status.code(),
+            Some(255),
+            "an act no node took ends as a run that couldn't run; it said: {}",
+            said(&ran)
+        );
+        assert!(
+            said(&ran).contains(told),
+            "it says {told:?}: {}",
+            said(&ran)
+        );
+        assert_eq!(
+            asked.lock().expect("the asks kept").len(),
+            1,
+            "and it is asked once"
+        );
+    }
 }

@@ -13,8 +13,8 @@ use crate::room::Room;
 /// work in hand from this very count, so the two can't part.
 pub(crate) const HELD: f64 = 1.0;
 
-/// How much longer than a start a run placed on a machine that fills by
-/// its load stays counted there ([`placed_at`]): with
+/// How much longer than a start a run placed on a machine counted by
+/// its load stays counted there ([`shows_after`]): with
 /// [`super::A_START_SHOWS_AFTER`], the 180 s for which such a machine's
 /// door counts a run at what it asked.
 const USE_SHOWS_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_secs(150);
@@ -31,8 +31,13 @@ const USE_SHOWS_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_secs(15
 /// asks, as its door has none. It has none either for a run of more
 /// than one core while a run waits there: a run waiting is the door's
 /// own word that it lets none in now, for whatever it reads that this
-/// doesn't, and the next sent would only wait behind it. A run of one
-/// core is let in past the others' line, so it is held to its own.
+/// doesn't, and the next sent would only wait behind it. What its room
+/// says it would start (`takes`) is no such word: a door that lets in
+/// by load writes there the cores its runs haven't asked, which says
+/// nothing of its load. A run of one core is let in past the others'
+/// line and past a run waiting, as that door lets it, so it is held to
+/// its own line; that it asks one core is its asker's word, here as at
+/// the door.
 ///
 /// Taken besides are `placed`, the cores of the runs placed there that
 /// its room doesn't yet show ([`super::Starts::ran`]): none where a
@@ -88,20 +93,31 @@ fn by_load(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
     busy_cores(machine, now).filter(|_| fills_by_load(machine) && !lent)
 }
 
-/// The moment a run placed on `name`, of `machines`, at `at` is counted
-/// as placed, for forgetting it once its machine's room shows it
-/// ([`super::Starts::loads`]): `at` itself, and [`USE_SHOWS_AFTER`]
-/// later on a machine that fills by its load. A room shows what a run
+/// How long after a run is placed on `name`, of `machines`, its
+/// machine's room must be said to show it as of `now`, for forgetting
+/// it once it does ([`super::Starts::loads`]):
+/// [`super::A_START_SHOWS_AFTER`], and [`USE_SHOWS_AFTER`] longer on a
+/// machine counted by its load ([`by_load`]). A room shows what a run
 /// asked as soon as it is said, and such a machine is counted by what
 /// its runs use, which is nothing while a run evaluates and fetches: a
 /// burst would rank it empty, and every run of it go to the one door.
-pub(super) fn placed_at(machines: &[Machine], name: &str, at: jiff::Timestamp) -> jiff::Timestamp {
-    let fills = |one: &&Machine| one.name == name && fills_by_load(one);
-    let later = machines
-        .iter()
-        .find(fills)
-        .and(at.checked_add(USE_SHOWS_AFTER).ok());
-    later.unwrap_or(at)
+///
+/// Only where it is counted so now, and not every machine that costs
+/// money: one lent whole, given a share of its host or measuring
+/// nothing is counted by what its runs said, which its room shows as
+/// soon as any other's, and a run kept longer would be counted twice
+/// there for as long (council 000009 of #12755, F30). And a length,
+/// where it was a later moment of placing: the five minutes a start
+/// counts for at most are from its placing, however late it shows
+/// (F32).
+pub(super) fn shows_after(
+    machines: &[Machine],
+    name: &str,
+    now: jiff::Timestamp,
+) -> jiff::SignedDuration {
+    let counted = |one: &&Machine| one.name == name && by_load(one, now).is_some();
+    let longer = machines.iter().find(counted).map(|_| USE_SHOWS_AFTER);
+    super::A_START_SHOWS_AFTER + longer.unwrap_or(jiff::SignedDuration::ZERO)
 }
 
 /// How many busy cores of `cores` turn away a run that asks `asked`:
@@ -137,9 +153,12 @@ fn line(cores: u32, asked: u32) -> f64 {
 /// said counts for nothing, since the cores busy are what they use,
 /// and its sessions' work is in the same measure. A run in hand still
 /// takes [`HELD`] at the least. A run just started is busy on nothing
-/// yet and so is counted as nothing here until it is: the node that
-/// placed it counts what it asked meanwhile ([`placed_at`]), and
-/// the machine's door counts the same and has the last word.
+/// yet and so is counted as nothing more here until it is: the node
+/// that placed it counts what it asked meanwhile ([`shows_after`]). A
+/// node that didn't place it, or that was started again since, has no
+/// such count and reads those cores free until they are busy; what it
+/// then sends meets the machine's door, which counts each run it let
+/// in at what it asked for as long, and has the last word.
 ///
 /// On any other, taken are the greater of the cores its runs in hand
 /// said, running and waiting, and the cores busy now, never their sum:
@@ -179,7 +198,10 @@ pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u3
 /// a queue counts its load, so part of a busy core takes none: the share
 /// busy of those it shows, one below none read as none busy, since a
 /// share is a peer's word and less than none would give back cores its
-/// runs said. None where it says no share, or one that is
+/// runs said. The share is of the stretch since the machine measured
+/// last, five seconds at the least ([`crate::busy::WINDOW`]), so it is
+/// what its cores do now and no mean of minutes, as its door's load
+/// is. None where it says no share, or one that is
 /// no number, where it shows no cores, or where the share was measured
 /// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
 /// either way, or at no time it says. None too of a machine that

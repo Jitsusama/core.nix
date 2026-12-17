@@ -27,70 +27,16 @@ includes root files such as `vitest.config.ts`, which sat
 outside it and held a real error while the project called
 itself clean.
 
-## Sending a Check Elsewhere
+## Checking From a Person's Machine
 
-On the Linux desktop, `elsewhere` runs a check as you go on whichever
-machine mycelium places it, without a push:
-
-```sh
-elsewhere where harness-check                   # where mycelium would place it, and why
-elsewhere run harness-check -- pnpm typecheck   # or: pnpm exec vitest run <paths>
-```
-
-It travels only from a session on a quest, through that quest's
-handover; with no quest elsewhere would run it here. On the desktop,
-where its package config names it as the person's own machine
-(`ownMachine` in the `workplace` section), the
-`elsewhere-here` guard refuses, before it starts, a run that would
-stay there: one told `--here`, one from a session on no quest, one
-mycelium places there now or elsewhere says nothing of, and one whose
-command names or changes what elsewhere reads, so where it goes can't
-be told. A machine a person
-works at checks, builds and tests nothing (Joel, 4 December), and on
-5 December a harness check sent this way ran on the desktop for want of
-a machine to take it. The refusal names `bash scripts/lent-check.sh`,
-which has a cloud room judge a pushed commit, and `--there`, which
-elsewhere never makes here. Since core.nix#7934, a run
-placed on another machine that can't be sent there is refused rather
-than run here, saying "KIND couldn't be sent to MACHINE", why, and
-"try --here": exit 69 when mycelium didn't carry it, 75 when the far
-machine couldn't take its files, both worth one more try, and 77 or
-78, when its files can't be carried or no quest is named, which meet
-the same again. Run it from the checkout's top,
-since what travels is the folder it runs in: the files git tracks
-there, as they lie, so edits not yet committed go too. A new file goes
-only once `git add` tracks it. Otherwise it stays behind: code that
-needs it fails far as though the code were at fault, code that copes
-without it passes having checked less, and a file nothing reaches goes
-unchecked, a test file not run and a module not typechecked, so the
-far run passes without it unless every file named stayed behind. So
-look at `git status` before sending, and add the files you mean to
-send by name, not with `git add -A`, which would send scratch files
-too. Hidden files never travel, tracked or not: `.git`, `.pi/skills`
-and `.npmrc` stay here. The far side installs the packages from the
-lockfile with its own work toolchain's pnpm.
-
-So keep to a cloud room anything that reads what stays behind:
-`tests/package` asks git for its files and reads `.pi/skills`, and
-`--changed` asks git what changed, so `pnpm test`, `pnpm test:unit`,
-`pnpm test:changed` and `pnpm check` all run there, or through
-`bash scripts/lent-check.sh` on a pushed commit. Keep to a room for
-Linux too: on the work Mac, every test that runs only on Linux, such
-as the fence's, the shell sandbox's and the host's, skips, so a pass
-there says nothing of them. The same goes for a test that skips where
+A machine a person works at, the Linux desktop and the Macs, checks,
+builds and tests nothing (Joel, 4 December). A typecheck or tests on
+paths as you go are a cloud room's, run by a session there, and
+nothing sends one from a person's machine without a push. A pass on
+a Mac would say less in any case: every test that runs only on Linux,
+such as the fence's, the shell sandbox's and the host's, skips there,
+so it says nothing of them. The same goes for a test that skips where
 a tool it needs is missing, such as verify's npm runs.
-
-A run that fails far, its setup included, ends with that failure
-rather than running again here. Run it again on a cloud room: a
-failure there too is the code's. One only far is a file left behind,
-the far machine, or code that fails only there, as on macOS or in a
-flaky test, so read the far failure before deciding which.
-
-An agent's run goes only to a machine that declares a fence for
-agents at least as tight as the Linux desktop's, and mycelium places
-it only among those: with none to take it, elsewhere would run it on
-the desktop, which the guard refuses.
-The work Mac is the machine it is meant for, once it declares one.
 
 The whole gate, for a pushed commit, goes by `bash scripts/lent-check.sh`:
 on a cloud machine it runs the merge gate (`scripts/merge-gate.sh`,
@@ -429,8 +375,13 @@ only that origin's branches say its commit has moved: one that names
 another origin, or none, lies out its seven days unless main holds its
 commit. So `here/` holds the last three hours' runs and the heads
 still standing unmerged. The gate's store beside it holds origin's
-history once, as any clone does, and grows only as the repository
-does.
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
 
 The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
@@ -546,6 +497,55 @@ main it would merge into, since the run reads main once, and reads
 it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
+
+A path both moved is passed over where main's own
+`scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
+package, and one that could name a path outside it leaves the whole
+list unread. Git must still join the two, and the result
+names each path passed so on a line opening `by-rules `. Any other
+path both moved ends the run 96, and the head is gated again at a
+join.
+
+A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
+at what git makes of that main and the head, the join, so a head
+main has moved past goes back to its writer only where git can't
+join the two. The main is one of origin's main's first parents that
+doesn't hold the head; the run ends 96 at any other. It ends 96 too
+where the head holds a main past the one named, and where origin's
+main has moved a path its gate judges by since the main named, by
+main's own `scripts/judged-by-main.txt`, so whoever lays the run
+picks no older judge than main's. For a join alone, a head no branch
+holds any more is asked of origin by its id, and the result says it
+came so. Git joins the two in the run's clone, made from no
+template, with no `GIT_` variable of whoever started the run, no
+config of the account's, no attributes and no replaced object, by
+the words the script's opening gives, so a git that merges as this
+one does makes the same tree of them; the result names the git, and
+one under 2.42 ends the run 96. Where the two
+conflict the run ends 94, which no other end is, with no gate run
+and nothing installed, and `out/conflict.txt` names the first 200
+paths that conflict, a line each, then `more N` for the rest.
+Otherwise the run makes a commit of that tree on the main and the
+head, in its clone alone, pushed nowhere and on no branch of the
+writer's, and the main's own gate judges that commit against the
+main, as it judges any head: Biome, the counts, the check, and
+`test:host` where it is owed. Who made the commit and when are
+fixed and nothing signs it, so it has the same id wherever it is
+made of the same three. The pass the gate leaves in `out/` is that
+commit's, `head COMMIT base MAIN tip none`, and where the run ends 0
+beside a pass that ends `rc=0` it leaves `out/join.txt`, three
+lines: `main MAIN`, `head HEAD`, `tree TREE`, each id whole. From
+those a repository's gate makes the tree and the commit again and
+reads the pass as that commit's; whether it lets the head merge on
+it is that gate's to say. No other end leaves a `join.txt`,
+whatever the head's own code wrote under that name, a refusal to
+start among them. A join that doesn't install ends 95 as any run
+does, and says that what was installed is git's join, since a
+lockfile joined of two sides is its writer's to mend. A join is asked
+only of a package in a folder, since only there is a pass left for
+its word to lie beside.
 
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it

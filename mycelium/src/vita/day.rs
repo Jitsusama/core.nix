@@ -23,9 +23,10 @@ pub const BOUND_MS: u64 = 2_000;
 
 /// The count's groups of numbers, each by its name in the count and
 /// the name of its row.
-const NUMBERS: [(&str, &str); 9] = [
+const NUMBERS: [(&str, &str); 10] = [
     ("cells", "cells"),
     ("ended", "ended"),
+    ("necromass", "necromass"),
     ("questions", "questions"),
     ("needs", "needs"),
     ("overloaded", "overload"),

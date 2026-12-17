@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
 	dateOf,
 	findIds,
+	isHyphaId,
 	isId,
 	mintId,
+	opensAsHyphaId,
 	prefixOf,
 } from "../../../lib/internal/quest/creation/id.ts";
 
@@ -29,9 +31,38 @@ describe("mintId", () => {
 	});
 
 	it("supports every recognised prefix", () => {
-		for (const prefix of ["QEST", "PLAN", "RSCH", "BRIF", "RPRT"] as const) {
+		for (const prefix of [
+			"QEST",
+			"HYPH",
+			"PLAN",
+			"RSCH",
+			"BRIF",
+			"RPRT",
+		] as const) {
 			expect(prefixOf(mintId(prefix))).toBe(prefix);
 		}
+	});
+});
+
+describe("a hypha's long id", () => {
+	it("opens with the prefix a quest's had, or with a hypha's own", () => {
+		expect(
+			[
+				"QEST-20260603-AB12CD",
+				"HYPH-20260603-AB12CD",
+				"PLAN-20260603-AB12CD",
+				"HYPH-20260603-ab12cd",
+				"AB12CD",
+			].filter(isHyphaId),
+		).toEqual(["QEST-20260603-AB12CD", "HYPH-20260603-AB12CD"]);
+	});
+
+	it("is told by its opening alone where a reader asks no more", () => {
+		expect(
+			["QEST-anything", "HYPH-anything", "PLAN-20260603-AB12CD", "QEST"].filter(
+				opensAsHyphaId,
+			),
+		).toEqual(["QEST-anything", "HYPH-anything"]);
 	});
 });
 

@@ -1,8 +1,8 @@
 //! What a node says of its book of starts to whoever asks at its
 //! socket.
 
-use super::starts::Ended;
-use super::{First, Shared, claims};
+use super::starts::{Ended, Stood};
+use super::{First, Shared, claims, stood};
 use crate::declared::Kind;
 use crate::hold::{self, start::Ends};
 use crate::store::{Presence, Store};
@@ -16,8 +16,9 @@ impl<S: Store> Shared<S> {
     /// shared starts left to whoever claims them; a hold it says no
     /// starter of is left out.
     pub(super) fn started_by(&self, held: Vec<String>) -> Response {
-        let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let sessions = self.lock().state.shared_sessions();
+        let claimed = claims(sessions.iter().map(AsRef::as_ref));
+        let starters = self.starts.starters().but_shared(claimed);
         let by = |held: String| {
             let by = starters.of(&self.machine, &held)?.to_owned();
             Some((held, by))
@@ -36,9 +37,11 @@ impl<S: Store> Shared<S> {
     /// whatever holds that number since is another's. The log is
     /// told of a session a start keeps the most without, once a
     /// hold, and of starts let go for being too many past the bound.
-    /// The first judgement then has the book say each hold here that
-    /// ended untold, by the outcome its holder kept
-    /// ([`super::starts::Starts::looks_once`]).
+    /// Each judgement then has the book look at the holds here
+    /// whose ends nobody told, those that ended while no node ran
+    /// and those that still ran as this node started, and say each
+    /// whose holder is gone by the outcome that holder kept
+    /// ([`super::starts::Starts::looks`]).
     pub(super) fn tell_book(
         &self,
         first: &[First<'_>],
@@ -64,6 +67,15 @@ impl<S: Store> Shared<S> {
                  of each hold while this node runs."
             );
         }
+        let of = |id: &str| {
+            let mut sessions = first.iter().filter_map(First::session);
+            sessions.find(|one| one.id == id)
+        };
+        let goes_by = |id: &str| of(id).map(|one| one.address.as_str());
+        for one in self.starts.keeps_first(goes_by, now) {
+            let quest = of(&one.first.session).and_then(|session| session.quest.as_deref());
+            self.tells_it_stands(&one, quest);
+        }
         let own = holds.iter().map(|one| (here.as_str(), one.id.as_str()));
         let claims = first.iter().filter_map(First::claim);
         let let_go = self.starts.lives(claims.chain(own), now);
@@ -74,10 +86,32 @@ impl<S: Store> Shared<S> {
                  whose start was among them is told as started and asked for by nobody"
             );
         }
-        self.starts.looks_once(here, |held| {
+        let runs = |held: &str| holds.iter().any(|one| one.id == held);
+        self.starts.looks(here, runs, |held| {
             let kept = hold::outcome::read(&self.held, held).ok().flatten()?;
             Ended::kept(&kept)
         });
+    }
+
+    /// Tells the cell that asked for the start `one` is of that a
+    /// session names its hold ([`stands_said`]), once, as the book
+    /// keeps that session as the hold's first; `quest` is the quest
+    /// the session says it works in. A start no cell asked for, the
+    /// person's among them, is told to nobody: its record says the
+    /// same to whoever watches the `start` kind. A telling that
+    /// can't be sent is said in the log and not sent again, and the
+    /// record stands all the same.
+    fn tells_it_stands(&self, one: &Stood, quest: Option<&str>) {
+        let Some(asker) = one.asked_by.as_deref() else {
+            return;
+        };
+        if let Err(error) = self.tell_found(asker, stands_said(one, quest)) {
+            let (address, machine) = (&one.first.address, &one.machine);
+            said!(
+                "{asker} isn't told that {address} stands on {machine} as the cell it asked \
+                 for: {error}. The start's record says it, and nothing sends this again"
+            );
+        }
     }
 
     /// What tells the book how a hold this node begins ended, handed
@@ -127,4 +161,34 @@ impl<S: Store> Shared<S> {
         };
         Response::ReadsAsHere(read)
     }
+}
+
+/// What a cell that asked for a cell is told once a session names
+/// the hold its start began: the address that session goes by, the
+/// machine and the hold, what the start named the cell where it
+/// named it, the quest the session says it works in where that
+/// could be a quest's id, and how long after the start was asked
+/// the book was told, with the time it was asked where that is a
+/// time. The address, the quest and the hold are a presence's own
+/// words and prove nothing; a hold that could be no id is said as
+/// none ([`stood::repeated`]).
+pub(super) fn stands_said(one: &Stood, quest: Option<&str>) -> String {
+    let (address, machine) = (&one.first.address, &one.machine);
+    let held = stood::repeated(&one.held)
+        .map_or_else(|| stood::NO_ID.to_owned(), |held| format!("as {held}"));
+    let title = (one.title.as_deref())
+        .map(|title| format!(", \"{}\"", stood::plain(title)))
+        .unwrap_or_default();
+    let quest = quest
+        .filter(|quest| crate::forage::is_quest_id(quest))
+        .map(|quest| format!(", in {quest}"))
+        .unwrap_or_default();
+    let after = one.after_s();
+    let asked = jiff::Timestamp::from_millisecond(one.asked_at)
+        .map(|at| at.strftime(" at %H:%M:%SZ").to_string())
+        .unwrap_or_default();
+    format!(
+        "{address} stands on {machine} as the cell you asked for{title}: held there \
+         {held}{quest}, {after} s after you asked{asked}."
+    )
 }

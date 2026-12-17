@@ -24,19 +24,33 @@ import { drift, readGlossary } from "../../../lib/glossary/index.ts";
 import { registered } from "./registered-tools.ts";
 
 /** The core.nix commit core-glossary.txt was copied from. */
-const PINNED = "cc08e9950df813c2da87e188690e2ae2b9b456eb";
+const PINNED = "0621dfec79591aa611a5088a128aad14f643b690";
 
 /** Names whose word means something the glossary doesn't replace, each with why. */
 const OTHER_SENSE: Record<string, string> = {
 	"browser_go storage": "a page's storage, not a disk",
 	"hypha drive":
 		"once the act that made a quest's priority driving, taken and never offered; not a disk",
+	"hypha lines": "the lines the person typed, not connections between machines",
+	"hypha quest":
+		"the old tool's name and a record's kept kind, in the table that says them as hypha; no act",
+};
+
+/**
+ * Tools named for reading, each with why its word is another sense.
+ *
+ * The glossary's show is the launcher's act on a row, which once said see. A tool that
+ * reads a page or a change for a session is named for what the session does, and every
+ * act it takes says its name, so the tool and its acts are kept together, read from the
+ * surface rather than listed by hand.
+ */
+const READING_TOOLS: Record<string, string> = {
+	browser_see: "a session reading a page, not the launcher's act on a row",
+	review_see: "a session reading a change, not the launcher's act on a row",
 };
 
 /** Names waiting on a rename by the harness's owner, each with the rename. */
 const WAITING: Record<string, string> = {};
-
-const KEPT = [...Object.keys(OTHER_SENSE), ...Object.keys(WAITING)];
 
 /** Every tool's name, and each of its actions after its name. */
 function surface(): string[] {
@@ -45,6 +59,19 @@ function surface(): string[] {
 		...[...actions].map((action) => `${tool} ${action}`),
 	]);
 }
+
+/** Each reading tool's name and its acts, as the surface says them. */
+function readings(): string[] {
+	return surface().filter(
+		(name) => (name.split(" ").at(0) ?? "") in READING_TOOLS,
+	);
+}
+
+const KEPT = [
+	...Object.keys(OTHER_SENSE),
+	...Object.keys(WAITING),
+	...readings(),
+];
 
 describe("a tool says the glossary's words", () => {
 	const things = readGlossary(

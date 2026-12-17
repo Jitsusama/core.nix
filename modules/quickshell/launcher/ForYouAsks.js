@@ -143,6 +143,76 @@ function wantNamed(address, kind, since) {
     return [`${WANT}${String(address).toUpperCase()}`, kind ?? "", since ?? ""].join(":");
 }
 
+// The most letters a change is named in, as the node holds one (the agents
+// daemon's wants/bid.rs).
+const BID_CHANGE_MOST = 300;
+
+// The mark of a showing, as the node keeps one: sixty-four lower-case hex
+// letters (the daemon's wants/bid.rs).
+const BID_SHOWING = /^[0-9a-f]{64}$/;
+
+// Where Unicode's control characters lie (its Cc): none past the first's
+// end, and all between the second's two ends.
+const CONTROLS_END = 0x1f;
+const CONTROLS_AGAIN = 0x7f;
+const CONTROLS_AGAIN_END = 0x9f;
+
+// Whether a letter is a control character, as the daemon's `is_control`.
+function controls(letter) {
+    const at = letter.codePointAt(0);
+    return at <= CONTROLS_END || (at >= CONTROLS_AGAIN && at <= CONTROLS_AGAIN_END);
+}
+
+// What picking a choice bids of a post in his name on a change, as the
+// agents daemon reads one (wants/bid.rs's served), which asks the node to
+// keep it before his answer goes: its change and whether the post goes or
+// doesn't, with the mark of the showing its row shows where it names one,
+// which his answer says back so his pick is held to the showing he read.
+// Null where the choice bids nothing, and false where it says a bid that
+// can't be read, a showing said in any shape but a mark's among them,
+// whose pick the daemon refuses. `choice` is the daemon's or a want's own,
+// a session's writing either way.
+function bidOf(choice) {
+    const bid = choice?.bid;
+    if (bid === undefined || bid === null) {
+        return null;
+    }
+    const change = typeof bid.change === "string" ? bid.change : "";
+    const letters = [...change];
+    const whole = change === change.trim() && letters.length >= 1
+        && letters.length <= BID_CHANGE_MOST && !letters.some(controls);
+    const shown = bid.showing === undefined
+        || (typeof bid.showing === "string" && BID_SHOWING.test(bid.showing));
+    return whole && shown && (bid.mode === "post" || bid.mode === "decline")
+        ? Object.assign({ change, mode: bid.mode },
+            bid.showing === undefined ? {} : { showing: bid.showing })
+        : false;
+}
+
+// A choice as its row says it. One that bids is said wholly in the
+// launcher's words (`said`, on:waiting's): whether it posts or declines as
+// its label, the change at its `side`, and what picking it does as what
+// follows it (`follows`, and `description`, as the daemon names that). A
+// session writes a choice's label and what follows it, and could word a
+// post as a no, so none of its words stand on a row whose pick is his say
+// on a post in his name (the security desk, 2026-12-16). Any other choice,
+// one whose bid can't be read among them, is itself.
+function bidWorded(choice, said) {
+    const bid = bidOf(choice);
+    if (bid === null || bid === false) {
+        return choice;
+    }
+    const posts = bid.mode === "post";
+    const follows = String((posts ? said?.bidPosts : said?.bidDeclines) ?? "")
+        .replace("{change}", () => bid.change);
+    return Object.assign({}, choice, {
+        label: String((posts ? said?.bidPost : said?.bidDecline) ?? ""),
+        side: bid.change,
+        follows,
+        description: follows
+    });
+}
+
 // Since when an ask has waited on him: when it was first asked where its
 // session says it asks the same thing again (the harness's `firstSince`,
 // on a question alone and a time earlier than this asking's start, as the

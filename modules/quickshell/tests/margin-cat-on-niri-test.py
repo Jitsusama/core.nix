@@ -1504,6 +1504,51 @@ def test_the_cat_walks_between_workspaces_as_if_on_one_screen(shell: Shell) -> N
     (kept / "moves.json").write_text(json.dumps({"up": up, "down": down}))
 
 
+def place_of(shell: Shell, window: Json) -> int:
+    """Give the place of a window's workspace among its screen's, as niri counts them."""
+    listed = next(one for one in shell.windows() if one["id"] == window["id"])
+    spaces = json.loads(shell.as_account("niri msg --json workspaces"))
+    return int(next(space["idx"] for space in spaces if space["id"] == listed["workspace_id"]))
+
+
+def test_a_jump_of_two_workspaces_by_number_moves_it_as_far_as_niri_slides(shell: Shell) -> None:
+    """Taken two workspaces off in one slide, it moves that many, off with the one it leaves.
+
+    Joel goes to a workspace by its number and by the launcher's sessions, which take niri
+    past the workspaces between in one slide (2026-12-16 06:19Z, "the cat still stays fixed
+    on the screen when moving workspaces instead of staying fixed on the window it is perched
+    on"). How far it's lifted is MarginCatStacked.js's, frame by frame in Qt's engine; here,
+    only that niri's word of such a jump reaches it as the count it is, up and down, and that
+    it goes off the screen's edge with its workspace both times and sits where it went.
+    """
+    since = shell.mark()
+    top = shell.opened("a workspace two up")
+    sits_over(shell, top, since)
+    shell.as_account("niri msg action focus-workspace-down")
+    since = shell.mark()
+    between = shell.opened("a workspace passed over")
+    sits_over(shell, between, since)
+    shell.as_account("niri msg action focus-workspace-down")
+    since = shell.mark()
+    foot = shell.opened("a workspace two down")
+    sits_over(shell, foot, since)
+    upper, lower = place_of(shell, top), place_of(shell, foot)
+    off = lower - upper
+    assert off > 1, f"niri has them at {upper} and {lower}, with no workspace between"
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-workspace {upper}")
+    heard(shell, moving, since)
+    sits_over(shell, top, since)
+    crossed(shell, since, -off)
+    wake(shell)
+    since = shell.mark()
+    shell.as_account(f"niri msg action focus-workspace {lower}")
+    heard(shell, moving, since)
+    sits_over(shell, foot, since)
+    crossed(shell, since, off)
+
+
 def on_the_floor(said: str) -> bool:
     """Say whether a report has the cat sitting on the screen's floor, still."""
     at = placed(said)

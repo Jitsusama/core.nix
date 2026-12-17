@@ -213,6 +213,9 @@
         fontconfig = ./modules/fontconfig/home.nix;
         fzf = ./modules/fzf/home.nix;
         gcloud-broker = ./modules/gcloud-broker/home.nix;
+        gcp-provider = moduleFrom ./modules/gcp-provider/home.nix {
+          inherit (self.homeModules) mycelium;
+        };
         gh = ./modules/gh/home.nix;
         ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
         gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
@@ -273,7 +276,7 @@
         notices = ./modules/notices/home.nix;
         omni = ./modules/omni/home.nix;
         onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
-        open-quests = ./modules/open-quests/home.nix;
+        open-quests = moduleFrom ./modules/open-quests/home.nix { inherit mycelium; };
         open-with = ./modules/open-with/home.nix;
         opencode = ./modules/opencode/home.nix;
         openssl = ./modules/openssl/home.nix;
@@ -291,6 +294,7 @@
         programs = ./modules/programs/home.nix;
         prompt = ./modules/prompt/home.nix;
         qt = ./modules/qt/home.nix;
+        quest-backup = ./modules/quest-backup/home.nix;
         quests = ./modules/quests/home.nix;
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
@@ -327,6 +331,7 @@
         tpm-signing = ./modules/tpm-signing/home.nix;
         tree = ./modules/tree/home.nix;
         tree-sitter = ./modules/tree-sitter/home.nix;
+        trial = ./modules/trial/home.nix;
         tuple = moduleFrom ./modules/tuple/home.nix {
           inherit (self.homeModules) niri people quickshell;
         };
@@ -356,6 +361,12 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        # Handed the commit this core is, as the NixOS module of its
+        # name is below, for a Mac that imports it to say the same.
+        mycelium-built-from = moduleFrom ./modules/mycelium-built-from/darwin.nix {
+          commit = self.rev or null;
+          floor = self.lastModified or 0;
+        };
         mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;
@@ -411,6 +422,7 @@
         firmware-settings = ./modules/firmware-settings/nixos.nix;
         fonts = ./modules/fonts/nixos.nix;
         fwupd = ./modules/fwupd/nixos.nix;
+        gcp-node = ./modules/gcp-node/nixos.nix;
         gnome-keyring = ./modules/gnome-keyring/nixos.nix;
         gpu = ./modules/gpu/nixos.nix;
         greetd = ./modules/greetd/nixos.nix;
@@ -656,6 +668,65 @@
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
+      # How a repository built on core puts the image its provider's
+      # machines boot in its cloud project: `core.lib.gcpImage pkgs {
+      # prefix, landedAs }` is gcp-image, told what every image's name
+      # starts with and the field its log names a landed commit by
+      # (modules/gcp-image/src/lib.rs says how it sends one).
+      lib.gcpImage = pkgs: settings: pkgs.callPackage ./modules/gcp-image/program.nix settings;
+
+      # How it names and publishes that image, given the NixOS `machine`
+      # the image is of and the same `prefix`: the image, its `hashes`,
+      # its `name` and `publish`, the three as gcp-image's run lines read
+      # them (modules/gcp-image/image.nix).
+      lib.gcpImagePublished = import ./modules/gcp-image/image.nix;
+
+      # How it starts the node on such a machine: `core.lib.nodeStarts pkgs
+      # { mycelium, guards, feeds }` is mycelium-node, which the machine's
+      # mycelium account runs, told the mycelium it becomes, the network
+      # its node guards by name, or none, and where each feed its lender
+      # sends is written (modules/gcp-node/node-starts.nix); and
+      # `nodeStartsWrittenIn` is the script it is built from, for a test
+      # outside core that runs its text against a mycelium of its own.
+      lib.nodeStarts =
+        pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
+      lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
+
+      # How a repository built on core reads what the provider of cloud
+      # machines is written to make, to hold it to a table of its own, as
+      # a price for each machine type and kind of disk: the files
+      # homeModules.gcp-provider's program is built from.
+      lib.gcpProviderWrittenIn = [
+        ./modules/gcp-provider/provider.sh
+        ./modules/gcp-provider/keep.sh
+        ./modules/gcp-provider/list.sh
+        ./modules/gcp-provider/package.nix
+      ];
+
+      # How a repository built on core holds work of its own back while a
+      # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`
+      # is a-call-is-on, built with the pkgs the machine is, which exits 0
+      # while one is on, 1 while none is and 69 when it can't tell
+      # (modules/calls/src/main.rs says what a call is, and what `--here`
+      # leaves out).
+      lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
+
+      # The terminal kit's crate, for a repository built on core whose
+      # commands take their shape from it: its Rust package lays this folder
+      # beside its own crate, whose Cargo.toml names the kit by a path beside
+      # it as core's commands do (docs/commands.md). It's the crate's
+      # manifest and source alone, a folder of its own in the store, so a
+      # package built on it is built again only when the kit changes, not
+      # with every commit of core's, and nothing else of core's source is
+      # read through it.
+      lib.terminalKit = "${nixpkgs.lib.fileset.toSource {
+        root = ./modules/terminal-kit;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./modules/terminal-kit/Cargo.toml
+          ./modules/terminal-kit/src
+        ];
+      }}";
+
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
       # exempt = [ ... ]; }` is a check that fails on a link or a backticked
@@ -827,6 +898,14 @@
       # its own: `extraPythonPackages = core.lib.vmHelpers pkgs;` lets a
       # script import vm_helpers, and core's linters read its types.
       lib.vmHelpers = pkgs: python: [ (pkgs.callPackage ./tests/lib/vm-helpers.nix { } python) ];
+
+      # How a repository built on core writes a VM test as a file of pytest
+      # tests, as core's are: `core.lib.pytestVmTest pkgs { name = ...; tests =
+      # ./tests.py; nodes = { ... }; }` is that test, and
+      # tests/lib/pytest-vm-test.nix says what else it takes. The driver's
+      # own check of the test's types is left off, as for core's, whose
+      # linters hold the tests to them (`treefmtModules`).
+      lib.pytestVmTest = pkgs: import ./tests/lib/pytest-vm-test.nix { inherit pkgs; };
 
       # The least machine of each class, as one module, which core's checks
       # add a module to, for a repository built on core to check its own

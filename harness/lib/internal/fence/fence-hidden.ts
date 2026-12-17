@@ -46,6 +46,58 @@
  * a shell's history, and nothing an agent does reads it; an honest
  * fenced command loses those two folders' reading and nothing else.
  *
+ * And the browsers' profiles under a Linux home, each hidden whole:
+ * Chrome's three channels, Chromium's, Brave's, and Firefox's in
+ * both folders it keeps them in. Every site the person is signed in
+ * to keeps its cookies there, beside each saved password. A Mac's
+ * profile closes the same browsers' (`MAC_SECRETS` in
+ * `fence-seatbelt.ts`); until 16 December 2026 this list named none,
+ * and a fenced command read them whole. With them, on both systems,
+ * the key pi caches to open Chrome's sealed cookies
+ * (`../../core/web/cookies/setup.ts`, whose path a test holds this
+ * row to). The other kind of sealed cookie opens with a password
+ * built into Chrome, so only the profile's hide keeps those. pi reads
+ * both in its own process, outside the fence (`extract.ts` beside
+ * it), and the browser a tool drives has a profile of its own, in a
+ * folder of pi's state hidden whole beside the copy of Chrome's
+ * cookie file pi queries (`../../core/web/sealed.ts`, which says why
+ * each lies there and what stays open): both lay in the temporary
+ * folder, a loaded hypha's scratch, where every fenced command reads
+ * and writes. What
+ * an honest fenced command loses: a program run there to read a
+ * profile finds the folder empty and sealed, with no word why; and a
+ * Chrome started there, with whatever profile, dies as it starts
+ * ("--database is required"), since it keeps its crash reports in
+ * the person's profile folder, unless `BREAKPAD_DUMP_LOCATION` names
+ * it another, as pi's own launch does (`../../core/web/chrome.ts`),
+ * so a pi that itself runs fenced still drives its browser.
+ *
+ * Not closed by these rows. A profile not there as a command starts
+ * isn't emptied for it, and no command can make one, each lying in
+ * an entry kept read-only, so a browser first run while a command
+ * runs is read by that command until it ends. The key is a file's
+ * row, so one first cached while a command runs is read by it too,
+ * though the profile it opens is emptied for it; once there it is
+ * written in place, never renamed over, and its hide holds. A pi
+ * begun before these rows reads the list as it was, so its commands
+ * read the profiles until it ends. No row follows `XDG_CONFIG_HOME`:
+ * where that names a folder elsewhere a browser keeps its profile
+ * there, unhidden, and in ground a command may write. No row names a
+ * browser installed with a home of its own (a snap's, a flatpak's),
+ * another browser's, a profile named to one by a flag or by its
+ * environment, a copy of a profile kept beside it under another name
+ * (as a machine moving the folder to a volume of its own keeps one
+ * for some days), or a browser's cache, which holds pages fetched
+ * while signed in. A session whose own commands run
+ * strict lays no hide, so one reads no profile but learns each
+ * file's name and size. What Firefox keeps beside its profiles
+ * stays to read.
+ *
+ * And the folder the person's sites' server keeps its word in,
+ * hidden whole, and made before a fence as a machine's own row is
+ * (`PACKAGE_ROWS_MADE_FIRST` in `fence-home.ts`, which says why and
+ * what it rests on), since it lies where a command may write.
+ *
  * A machine hides more of its own, which a list published for every
  * machine can't name: what one place of work keeps under the home
  * folder, a tool's logins or work it saved aside. Its config names
@@ -156,6 +208,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import { keyVariablesTold } from "./fence-gateway-key.ts";
 import { broadRow, fencesOwn, type OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
@@ -231,9 +284,17 @@ export const FENCE_HIDDEN = readFenceHidden(
  * the one caller that judges by them all the same
  * (`../sandbox/session-file-fence.ts`); a link's refusal carries
  * none, since rows read through such a link may be a command's own.
+ * The same reading tells `keyVariables`, the variables its `host`
+ * section says the model gateway's key goes under, the config home
+ * named elsewhere telling its own beside them, so a fence that hands
+ * on none of them (`fence-gateway-key.ts`) reads no config again.
  */
 export type MachineHidden =
-	| { readonly places: readonly HiddenPlace[]; readonly from: string }
+	| {
+			readonly places: readonly HiddenPlace[];
+			readonly from: string;
+			readonly keyVariables?: readonly string[];
+	  }
 	| { readonly refused: string; readonly read?: readonly HiddenPlace[] };
 
 /** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
@@ -372,8 +433,9 @@ export function machineHidden(
 		};
 	}
 	const elsewhere = otherConfig(home, ask.env ?? process.env);
-	if (elsewhere !== undefined) {
-		const other = settledHidden(load(elsewhere));
+	const beside = elsewhere === undefined ? undefined : load(elsewhere);
+	if (elsewhere !== undefined && beside !== undefined) {
+		const other = settledHidden(beside);
 		const names =
 			other.unread === undefined
 				? other.places.length > 0
@@ -427,7 +489,16 @@ export function machineHidden(
 			read: settled.places,
 		};
 	}
-	return { places: settled.places, from: loaded.path };
+	const keyVariables = [
+		...keyVariablesTold(loaded),
+		...(beside === undefined ? [] : keyVariablesTold(beside)),
+	];
+	return {
+		places: settled.places,
+		from: loaded.path,
+		// Said only where a config tells one, as most tell none.
+		...(keyVariables.length > 0 ? { keyVariables } : {}),
+	};
 }
 
 /**

@@ -849,9 +849,12 @@ QtObject {
                 + " Felt.heard(feltWatch, KeyTimes.lastInputHeard(), otherwise); }"
                 + " Connections { target: KeyTimes enabled: feltTicking.running"
                 + " function onInputArriving() { root.feltHeard(-1); } }",
-            "const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
+            "const longest = feltTicks.stall;"
+                + " const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;"
                 + " feltWatch = Felt.ticked(feltWatch, now, feltPace,"
                 + " Object.assign(feltClocks(), { acted })); feltTicks = Felt.told(feltWatch);"
+                + " feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,"
+                + " Heap.standing());"
                 + " if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)"
                 + " feltSaid(false, now); }",
             "if (feltTicking.running) feltSaid(true, KeyTimes.now());"
@@ -868,7 +871,8 @@ QtObject {
                 + " : Pacing.stallSpent(spans, held.stallAt, held.stallAt + held.stall);"
                 + " const heldBy = heldRan === \"\" ? \"\""
                 + " : heldRan + turned(held.stallAt, held.stallAt + held.stall);",
-            "+ Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
+            "+ Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)"
+                + " + Thread.said(feltTicks.stall, feltTicks.stallThread, \"the stall\")"
                 + " + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : \"\");",
             "console.info(\"launcher: \" + Felt.said(feltWatch, { from: feltFrom,"
                 + " chord: feltFromChord, now, up: cardUp,"
@@ -969,6 +973,40 @@ QtObject {
             + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
+        stallBegan(failures, stoodAtAsk);
+    }
+
+    // Where the heap stood as the longest stall began, read at the tick before it: an
+    // opening of Joel's stalled 196 ms a quarter second in, the collector 106 ms of it
+    // in one turn, with 32 MB of room in the chunks and outside them at its ask, and
+    // nothing said which limit that turn met, or whether a collection was already
+    // under way between its slices (2026-12-16). Each tick is whether it made the
+    // longest stall longer and the heap as read at it.
+    function stallBegan(failures, stoodAtAsk) {
+        const kept = ticks => typeof Collector.stoodTicked === "function"
+            ? ticks.reduce((was, [longer, stood]) => Collector.stoodTicked(was, longer, stood),
+                Collector.stoodBegun(stoodAtAsk))
+            : { stall: undefined };
+        const said = (inStall, stood) => typeof Collector.beganSaid === "function"
+            ? Collector.beganSaid(inStall, stood, stoodAtAsk) : "nothing says it";
+        const near = Object.assign({}, stoodAtAsk, { chunks: 306.3, outside: 55.8 });
+        const after = Object.assign({}, stoodAtAsk, { chunks: 309, outside: 30.1 });
+        const later = Object.assign({}, after, { outside: 41.6, collecting: true });
+        const one = kept([[false, near], [true, after], [false, later]]);
+        check(failures, "a stall the collector ran in says where the heap stood at the tick"
+            + " before it", said(30, one.stall),
+            "; as the stall began, chunks 306 of 322 MB and outside 56 of 59 MB");
+        const two = kept([[true, near], [false, after], [false, later], [true, near]]);
+        check(failures, "a longer stall later takes the reading before it, and says a"
+            + " collection was under way then", said(30, two.stall),
+            "; as the stall began, chunks 309 of 322 MB and outside 42 of 59 MB,"
+            + " a collection under way");
+        check(failures, "a stall begun at the ask says nothing over what the ask's reading says",
+            said(30, kept([[true, near], [false, after]]).stall), "");
+        check(failures, "nor does a stall the collector didn't run in",
+            said(0.4, one.stall), "");
+        check(failures, "nor an opening that never stalled, or one with no reading",
+            said(30, kept([[false, near]]).stall) + said(30, undefined) + said(30, {}), "");
     }
 
     // An open launcher collects once nobody's pressed, clicked or scrolled

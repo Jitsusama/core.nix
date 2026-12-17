@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { whyGitKeeps } from "../../../lib/core/work/sweep-take.ts";
 import { disposeRepo, git } from "../../support/git-fixture.ts";
 import { emptiedSnapshot as emptiedIn } from "./support/emptied-snapshot.ts";
+import { monitorWatch } from "./support/monitor-off.ts";
 import { exec } from "./support/sweep-live.ts";
 
 const made: string[] = [];
@@ -26,6 +27,19 @@ describe("why git would keep a snapshot holding only files deleted and not stage
 		const { tree, commit } = await emptiedSnapshot();
 
 		expect(await whyGitKeeps(exec, tree, commit)).toBeUndefined();
+	});
+
+	it("reads its index with git's file monitor off, the listing and the status alike", async () => {
+		const { tree, commit } = await emptiedSnapshot();
+		const { read, leftOn, watched } = monitorWatch(exec);
+
+		await whyGitKeeps(watched, tree, commit);
+
+		expect(read, "the reads of its index").toEqual([
+			{ command: "ls-files", tree },
+			{ command: "status", tree },
+		]);
+		expect(leftOn, "the reads that left the monitor on").toEqual([]);
 	});
 
 	it("keeps it where no pin was given, as git's own remove would", async () => {

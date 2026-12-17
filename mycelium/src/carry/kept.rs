@@ -26,7 +26,7 @@
 //! left untold ([`untold`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::fs::{self, File};
+use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
@@ -36,6 +36,11 @@ use serde_json::{Map, Value};
 use super::{Arose, WHERE};
 use crate::record::Session;
 
+mod lines;
+use lines::lines_kept;
+mod trimmed;
+pub use lines::{cut_short, lines_of};
+pub use trimmed::{Trimmed, read_counting, trim};
 mod untold;
 pub use untold::{Untold, untold};
 
@@ -86,6 +91,9 @@ pub struct Seen {
     pub left: bool,
     /// The machine it runs on now, when it runs anywhere.
     pub runs_on: Option<String>,
+    /// Whether the node of the machine it went to said, when last
+    /// asked, that the hold its arrival started in still runs there.
+    pub arriving: bool,
     /// Each machine it is seen ended on: the record this node keeps of
     /// it ending here and one another machine's node told of it ending
     /// there may both say so, and neither masks the other.
@@ -178,32 +186,6 @@ impl Kept {
     }
 }
 
-/// The lines of `bytes` that are whole text, in order: one torn part way
-/// into a letter, or holding a byte no letter has, is passed over, so it
-/// is never read as some other line.
-pub fn lines_of(bytes: &[u8]) -> impl Iterator<Item = &str> {
-    bytes
-        .split(|byte| *byte == b'\n')
-        .filter_map(|line| std::str::from_utf8(line).ok())
-}
-
-/// Whether `file`, open to read, ends part way into a line, as a write
-/// cut short leaves it; the next line kept then starts a line of its own.
-///
-/// # Errors
-///
-/// When the file can't be read.
-pub fn cut_short(file: &mut File) -> io::Result<bool> {
-    use std::io::{Read, Seek, SeekFrom};
-    if file.metadata()?.len() == 0 {
-        return Ok(false);
-    }
-    file.seek(SeekFrom::End(-1))?;
-    let mut last = [0];
-    file.read_exact(&mut last)?;
-    Ok(last != *b"\n")
-}
-
 /// The carries `file` keeps that were ordered since `since`, newest
 /// first.
 ///
@@ -274,21 +256,6 @@ pub fn arisen(mut failure: Value, arose: Option<Arose>) -> Value {
         failure[WHERE] = Value::from(arose.name());
     }
     failure
-}
-
-/// Each whole line `file` keeps that reads, in order; none where the
-/// file isn't there.
-fn lines_kept(file: &Path) -> io::Result<Vec<Value>> {
-    let bytes = match fs::read(file) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
-    // A line torn by a write cut short is passed over, though it end part
-    // way into a letter.
-    Ok(lines_of(&bytes)
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect())
 }
 
 /// The carries among `lines` that were ordered since `since`, newest
@@ -371,13 +338,11 @@ const FAILED: &str = "failed";
 /// it, its first and last [`WHY_KEPT`] characters where it is longer
 /// than both, which is all a telling of it says once it is escaped
 /// and cut: a node started again has it to say of a failure a stop
-/// left untold ([`untold`]), and a failure kept with none, as one a
-/// node kept before 9 December 2026, is told of by none. Where the
-/// node hands `asked`, who asked the carry as it judged them while
-/// the carry ran, the line keeps that too, as it is handed: a node
-/// started again has it to start the session as
-/// ([`Untold::asked`]), and until 9 December 2026 none was kept, so
-/// such a node brought back the session of its own carry alone.
+/// left untold ([`untold`]), and a failure kept with none is told of
+/// by none. Where the node hands `asked`, who asked the carry as it
+/// judged them while the carry ran, the line keeps that too, as it
+/// is handed: a node started again has it to start the session as
+/// ([`Untold::asked`]).
 #[must_use]
 pub fn failure(
     id: &str,
@@ -557,7 +522,8 @@ pub fn shown(kept: &Kept, since: jiff::Timestamp) -> bool {
 /// kept as failed ([`failed_at`]) stands so wherever else it would
 /// stand ordered, carrying or back by its quest alone: where its
 /// session runs still says it first, since a step may fail after its
-/// session started where it went, and one started again here is back.
+/// session started where it went, and one started again here is back;
+/// and while its arrival's hold still runs it stands carrying.
 #[must_use]
 pub fn standing(kept: &Kept, seen: &Seen) -> State {
     if let Some(why) = &seen.refused {
@@ -571,6 +537,7 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
         // its node kept of the carry that took it: failed, it would be
         // held as away no longer and could be opened here beside it.
         Some(machine) if machine != from => State::Carrying,
+        _ if failed_at(kept).is_some() && seen.arriving => State::Carrying,
         _ if failed_at(kept).is_some() => {
             State::Failed(failed_at(kept).unwrap_or_default().to_owned())
         }
@@ -839,7 +806,7 @@ fn keep_asked_within(
     let lock = file.with_extension("jsonl.lock");
     let keeping = super::settle::locked(&lock, waited);
     for line in lines {
-        super::ordered::keep_as_it_stands(file, line)?;
+        super::ordered::keeps::keep_as_it_stands(file, line)?;
     }
     let shown = file.display();
     match keeping {
@@ -1848,9 +1815,8 @@ mod tests {
         (record["state"].clone(), record["failed"].clone())
     }
 
-    // The first real carry off a person's machine, 8 December 2026: the
-    // node carried it on, its push failed, and it stood carrying, then
-    // stuck, its session read as on its way for an hour.
+    // A node carried a session on, its push failed, and it stood
+    // carrying, then stuck, its session read as on its way for an hour.
     #[test]
     fn a_carry_its_node_kept_as_failed_stands_failed_unless_its_session_is_seen() {
         let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
@@ -1968,8 +1934,7 @@ mod tests {
 
     // A carry kept as failed stood `failed`, so away no longer, though
     // its session was seen running on a third machine, where a carry
-    // the person made since had started it (council 000005 of 8
-    // December 2026).
+    // the person made since had started it.
     #[test]
     fn a_carry_kept_as_failed_whose_session_runs_on_a_third_machine_is_away_yet() {
         let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
@@ -2029,10 +1994,9 @@ mod tests {
         }
     }
 
-    // A term of the mover's turn-on (10 December 2026): a failed
-    // carry told of, whose session the person's stop then held
-    // closed, was left with nothing owed, so nothing brought the
-    // session back once the stop was let go.
+    // A failed carry told of, whose session the person's stop then
+    // held closed, was left with nothing owed, so nothing brought
+    // the session back once the stop was let go.
     #[test]
     fn a_failed_carry_held_back_once_told_of_is_left_untold_until_told_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");

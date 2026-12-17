@@ -109,7 +109,7 @@ const NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/;
  * themselves, since a reader taking a near spelling for the id is a
  * model. No machine or tool is named with it otherwise.
  */
-const QUEST_IN = /QEST/i;
+const QUEST_IN = /QEST|HYPH/i;
 
 /**
  * Whether text is a name a listing may print inside a peer's own line,

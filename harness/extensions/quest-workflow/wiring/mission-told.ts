@@ -31,6 +31,13 @@
  * December a new cell's statement was refused 11 times for its
  * length and 14 times for giving a purpose alone.
  *
+ * A mission that holds a name its cell coined (a document's id, a
+ * cell's address, an id, a path or code) is one the person can't read,
+ * and on his laptop on 16 December 61 of the 192 stated were so. The
+ * cell is asked to say it again in plain words, since stating one cold
+ * waits on no word (../verbs/mission.ts) and nothing else told a cell
+ * that its own was not.
+ *
  * A session on no quest hears nothing, and so does one whose quest is
  * over or whose README can't be read. One already told keeps what it
  * was told while the README can't be read (a hand's edit half saved),
@@ -47,18 +54,23 @@ import {
 	MISSION_MOST_BYTES,
 	missionFrom,
 	missionSaid,
+	type Stated,
 } from "../../../lib/internal/quest/fields/mission.ts";
+import {
+	coinedByHalf,
+	coinedSaid,
+} from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 
-const LABEL = "[Quest mission]";
+const LABEL = "[Hypha mission]";
 
 /** How the mission reads in the prompt and when it changes. */
 export const MISSION_TOLD: StandingContextWording = {
 	customType: "quest-mission",
 	inPrompt: (text) => `\n\n${LABEL} ${text}`,
 	changed: (text) =>
-		`${LABEL} Now: ${text ?? "None to work to: no quest is loaded, or the one loaded is over."} This supersedes the quest mission given earlier.`,
+		`${LABEL} Now: ${text ?? "None to work to: this session extends no hypha, or the one loaded is over."} This supersedes the hypha mission given earlier.`,
 };
 
 /** The quest a session has loaded, as far as its mission's telling reads it. */
@@ -113,7 +125,7 @@ function stampAt(path: string): string {
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
+const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
 
 const ANEW = "state it anew with `hypha mission`";
 
@@ -138,8 +150,38 @@ const TAKEN = {
 	cell: (asker: string) =>
 		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
 	starter: () =>
-		`Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
+		`Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 } as const;
+
+const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
+
+/**
+ * What a session is told of a mission that doesn't read cold, or
+ * nothing of one that does. It names the kinds held and the half that
+ * holds them, with what to give to say that half again: a cell told
+ * only that its words are unreadable reworded its purpose, left a
+ * name in what ends it, and was refused for want of a word.
+ */
+function coldAsked(stated: Stated): string {
+	const held = coinedByHalf(stated);
+	const purpose =
+		held.purpose.length === 0
+			? undefined
+			: `its purpose holds ${coinedSaid(held.purpose)}`;
+	const end =
+		held.end.length === 0
+			? undefined
+			: `what ends it holds ${coinedSaid(held.end)}`;
+	if (purpose === undefined && end === undefined) return "";
+	const where = [purpose, end].filter((half) => half !== undefined);
+	const giving =
+		purpose !== undefined && end !== undefined
+			? `\`note\` the purpose and \`until\` what ends it, each in ${ONE_SENTENCE}`
+			: purpose !== undefined
+				? `\`note\` the purpose in ${ONE_SENTENCE}`
+				: `\`until\` what ends it in ${ONE_SENTENCE}`;
+	return ` As stated ${where.join(" and ")}, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving ${giving}, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`;
+}
 
 /**
  * What the README at `readme` has a session on `quest` told, or
@@ -158,5 +200,5 @@ function toldOf(quest: string, readme: string): string | undefined {
 	if (stated === undefined) {
 		return `${quest} states no mission: what this cell is for and what ends it. ${HOW}`;
 	}
-	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}`;
+	return `${quest}'s mission, as its README states it: ${missionSaid(stated)}. ${TAKEN[stated.by](askerSaidIn(extra))}${coldAsked(stated)}`;
 }

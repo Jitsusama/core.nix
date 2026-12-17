@@ -20,6 +20,7 @@
  * keeps it, in the same kinds and on the same one line.
  */
 
+import { panelFrom, type SaidPanel } from "../internal/session/said-panel.ts";
 import { partsOf, type WantParts } from "../internal/session/want-parts.ts";
 import {
 	ASKED_CHARS,
@@ -71,6 +72,14 @@ export interface Want {
 	 */
 	readonly ask?: WantAsk;
 	/**
+	 * The panel it waits on, whole, where its session's pi draws
+	 * nothing: its title and every line of its content, for a window
+	 * that reads the session from its node to draw over the choices
+	 * (lib/internal/session/said-panel.ts). Absent from a session with
+	 * a screen of pi's, and from older harnesses.
+	 */
+	readonly panel?: SaidPanel;
+	/**
 	 * Set where it is a call held while the person is away, which waits
 	 * for them to be back, rather than an approval open at a screen.
 	 * Absent from older harnesses, whose held calls read as any approval.
@@ -100,6 +109,20 @@ export interface Want {
 	 * is there and guesses nothing from `asked`.
 	 */
 	readonly parts?: WantParts;
+	/**
+	 * When a line of the person's came for its ask, as an ISO time,
+	 * where the reply to that line has not settled the ask yet: the
+	 * want is otherwise as it was before the line, so a reader shows
+	 * it as written to and rings nothing for the mark coming or going.
+	 * Absent on a want nobody wrote to, and from older harnesses.
+	 */
+	readonly writtenTo?: string;
+}
+
+/** `value` as an ISO time, or nothing where it reads as none. */
+function timeOf(value: unknown): string | undefined {
+	const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+	return Number.isFinite(at) ? new Date(at).toISOString() : undefined;
 }
 
 /**
@@ -135,18 +158,27 @@ export function wantFrom(value: unknown): Want | undefined {
 			? wholeAsk(one.asked, said)
 			: undefined;
 	const firstSince = firstSinceOf(one.firstSince, began);
+	const panel = panelFrom(one.panel);
+	// A panel said and not read leaves its choices nothing to answer: no
+	// screen shows it, so they would be offered beside what nobody drew.
+	// A record that names none says null, as it says every word it lacks.
+	const unread = (one.panel ?? undefined) !== undefined && panel === undefined;
 	const parts = partsOf(one.parts);
+	// Only a question stands through a line written to it.
+	const writtenTo = one.kind === "question" ? timeOf(one.writtenTo) : undefined;
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
 		since: began,
 		said,
 		...(asked === undefined ? {} : { asked }),
-		...(ask ? { ask } : {}),
+		...(ask && !unread ? { ask } : {}),
+		...(panel ? { panel } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
+		...(writtenTo === undefined ? {} : { writtenTo }),
 	};
 }
 

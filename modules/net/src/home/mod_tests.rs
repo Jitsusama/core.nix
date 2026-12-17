@@ -1,6 +1,9 @@
 //! The tests of Home: which devices are in the house, the controls each is
 //! declared with and where they stand, the answers, and the views at every
 //! width, all over the golden record.
+//!
+//! Long because every device's place, its controls and its views share the
+//! golden house, and a split would only copy it into each part.
 
 use terminal_kit::Pen;
 use terminal_kit::failure::shell_word;
@@ -42,11 +45,18 @@ fn set(view: impl Fn(Room) -> String) -> Vec<(String, String)> {
 }
 
 /// Where the golden record's TV stands among the house's places, after
-/// its thermostat and its game console on the network.
-const TV_AT: usize = 2;
+/// its thermostat, its game console on the network, its printer and its
+/// Apple TV.
+const TV_AT: usize = 4;
+
+/// Where the golden record's Apple TV stands among the house's places.
+const APPLE_TV_AT: usize = 3;
+
+/// Where the golden record's printer stands among the house's places.
+const PRINTER_AT: usize = 2;
 
 #[test]
-fn the_house_holds_its_thermostats_tvs_and_consoles_and_nothing_only_on_the_network() {
+fn the_house_holds_its_thermostats_tvs_consoles_and_printers_and_nothing_only_on_the_network() {
     let network = network();
     let house = places(&network);
     let kinds: Vec<(&str, Kind)> = house
@@ -58,9 +68,12 @@ fn the_house_holds_its_thermostats_tvs_and_consoles_and_nothing_only_on_the_netw
         vec![
             ("thermostat 1", Kind::Thermostat),
             ("game console 1", Kind::GameConsole),
+            ("Printer", Kind::Printer),
+            ("Apple TV", Kind::Television),
             ("Living Room", Kind::Television)
         ],
-        "the house isn't its thermostat, its console and its TV, in the record's order"
+        "the house isn't its thermostat, its console, its printer, its Apple TV and its TV, in \
+         the record's order"
     );
     let gone: Vec<(&str, Kind)> = away(&network)
         .iter()
@@ -103,6 +116,83 @@ fn a_thermostat_is_declared_with_its_mode_and_set_points_and_their_bounds() {
             number("cool", Some(25.0)),
         ],
         "heating to 22°C, its heat point isn't its one target, or a bound is off"
+    );
+}
+
+#[test]
+fn an_apple_tv_is_a_tv_of_the_house_with_its_power_and_the_keys_its_remote_presses() {
+    let mut network = network();
+    let house = places(&network);
+    let (place, apple_tv) = &house[APPLE_TV_AT];
+    let keys = |name, keys: &[&'static str]| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    };
+    assert_eq!(
+        (place.answering, &place.controls),
+        (
+            true,
+            &vec![
+                Control::Choice {
+                    name: "power",
+                    choices: vec!["on", "standby"],
+                    now: None,
+                },
+                keys("volume", &["volume-down", "volume-up"]),
+                keys(
+                    "remote",
+                    &[
+                        "up", "down", "left", "right", "ok", "back", "home", "play", "pause"
+                    ]
+                ),
+            ]
+        ),
+        "the Apple TV, answering AirPlay, isn't declared with its power unsaid and its keys"
+    );
+    let pressed: Vec<&str> = crate::companion::remote::KEYS
+        .iter()
+        .map(|(word, _)| *word)
+        .chain(["pause"])
+        .collect();
+    for (_, keys) in APPLE_TV_KEYS {
+        for key in keys {
+            assert!(
+                pressed.contains(key),
+                "{key} is declared, but an Apple TV's press has no key by that word"
+            );
+        }
+    }
+    let one = device_json(&network, place, apple_tv);
+    assert_eq!(
+        one["device"]["figures"],
+        json!({"vendor": "Apple, Inc.", "model": "Apple TV 4K (1st generation)"}),
+        "an Apple TV's figures aren't who made it and its model"
+    );
+    let view = device(
+        &network,
+        place,
+        apple_tv,
+        now(&network),
+        &Pen::plain(),
+        Room::Unbounded,
+    );
+    assert!(
+        view.contains("volume-down, volume-up") && view.contains("Apple TV 4K"),
+        "an Apple TV's view doesn't give its keys and its model: {view}"
+    );
+    // Heard by eero but not answering AirPlay, it's only on the network.
+    let id = apple_tv.id.clone();
+    let listed = network
+        .devices
+        .iter_mut()
+        .find(|listed| listed.id == id)
+        .expect("the record has the Apple TV");
+    listed.detail.remove("airplay");
+    assert!(
+        places(&network)
+            .iter()
+            .all(|(place, _)| place.name != "Apple TV"),
+        "an Apple TV silent to AirPlay is still in the house"
     );
 }
 
@@ -283,6 +373,14 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         (plain.as_str(), plain.as_str()),
         ("Café", "Café"),
         ("Łódź", "Łódź"),
+        ("Ångström", "Ångström"),
+        ("Øre ÿ", "Øre ÿ"),
+        ("Āra đ", "Āra đ"),
+        ("Ĵo", "Ĵo"),
+        ("Ŀ Ő Ŕ Ŧ ž", "Ŀ Ő Ŕ Ŧ ž"),
+        ("いま", "いま"),
+        ("コーヒー", "コーヒー"),
+        ("\u{3400}", "\u{3400}"),
         ("テレビ", "テレビ"),
         ("거실", "거실"),
         (wide.as_str(), wide.as_str()),
@@ -310,6 +408,28 @@ fn each_line_finds_its_own_device_again_whatever_the_device_calls_itself() {
         ("\u{212a}itchen", TELEVISION),
         ("Joel\u{2019}s TV", TELEVISION),
         ("\u{132}ssel", TELEVISION),
+        ("Liv\u{131}ng", TELEVISION),
+        ("\u{138}itchen", TELEVISION),
+        ("\u{149}", TELEVISION),
+        ("\u{17f}oo", TELEVISION),
+        ("2\u{d7}4", TELEVISION),
+        ("\u{f7}", TELEVISION),
+        ("\u{ff34}\u{ff36}", TELEVISION),
+        ("Joe\u{13e}s TV", TELEVISION),
+        ("\u{13d}", TELEVISION),
+        ("\u{10f}", TELEVISION),
+        ("\u{110}en", TELEVISION),
+        ("S\u{153}ur", TELEVISION),
+        ("\u{152}", TELEVISION),
+        ("T\u{165}", TELEVISION),
+        ("か\u{3099}", TELEVISION),
+        ("EERO:2003", TELEVISION),
+        ("MODEM", TELEVISION),
+        ("10.0.0.90", TELEVISION),
+        ("10.0.0.250", TELEVISION),
+        ("FE80::99", TELEVISION),
+        ("mac:02:00:00:00:00:ee", TELEVISION),
+        ("02:00:00:00:00:EE", TELEVISION),
         (" Living Room", TELEVISION),
         ("Living Room ", TELEVISION),
         ("Cafe\u{301}", TELEVISION),
@@ -366,6 +486,7 @@ fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
         device.thermostat = None;
         device.television = None;
         device.roles.clear();
+        device.detail.remove("airplay");
     }
     network.offline.clear();
     for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {
@@ -509,6 +630,76 @@ fn a_tvs_page_names_it_in_every_line_by_the_word_that_finds_it_again() {
 }
 
 #[test]
+fn a_printer_says_what_its_doing_its_ink_and_pages_and_holds_no_control() {
+    let network = network();
+    let house = places(&network);
+    let (place, device) = &house[PRINTER_AT];
+    assert_eq!(
+        (place.kind, place.answering, place.controls.len()),
+        (Kind::Printer, true, 0),
+        "the printer isn't a printer that answers with no control"
+    );
+    for (text, words) in
+        set(|room| super::device(&network, place, device, now(&network), &Pen::plain(), room))
+    {
+        for shown in [
+            "doing out of paper, saving power",
+            "colour ink 60% left, ok",
+            "black ink 50% left, ok",
+            "pages printed 1900",
+            "model OfficeJet 3830",
+            "its entry net devices Printer",
+        ] {
+            assert!(words.contains(shown), "{shown} isn't shown: {text}");
+        }
+        assert!(
+            !words.contains("CONTROLS"),
+            "a printer showed controls: {text}"
+        );
+    }
+    let one = device_json(&network, place, device);
+    assert_eq!(
+        (&one["device"]["kind"], &one["device"]["figures"]),
+        (&json!("printer"), &json!(device.printer)),
+        "a printer's answer isn't a printer with its block in the record's shape"
+    );
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("Printer printer out of paper, saving power"),
+        "the printer's line doesn't say what it's doing: {wide}"
+    );
+}
+
+#[test]
+fn a_printer_says_a_low_cartridge_and_one_that_didnt_answer_says_so() {
+    let mut network = network();
+    let printer = network
+        .devices
+        .iter_mut()
+        .find_map(|device| device.printer.as_mut())
+        .expect("the record's printer");
+    printer.state = vec!["ready".to_owned()];
+    printer.ink[1].state = Some("very low".to_owned());
+    let wide = devices(&network, now(&network), &Pen::plain(), Room::Unbounded);
+    let words = wide.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(
+        words.contains("Printer printer ready, black ink low"),
+        "a low cartridge isn't said on the printer's line: {wide}"
+    );
+    for device in &mut network.devices {
+        device.printer = None;
+    }
+    let house = places(&network);
+    let (place, _) = &house[PRINTER_AT];
+    assert_eq!(
+        (place.kind, place.answering),
+        (Kind::Printer, false),
+        "a printer whose pages didn't answer this minute was said to answer"
+    );
+}
+
+#[test]
 fn a_console_on_the_network_is_on_with_no_control_and_says_what_it_is() {
     let network = network();
     let house = places(&network);
@@ -617,13 +808,6 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
                 Role::GameConsole,
             )
         },
-        // The console away, listed again, last on earlier, in another case.
-        Offline {
-            id: "MAC:02:00:00:00:00:18".to_owned(),
-            name: "game console 2, before".to_owned(),
-            since: Some(1),
-            ..gone.clone()
-        },
         // A device off with no console's role.
         off(
             "mac:02:00:00:00:00:2f",
@@ -641,8 +825,8 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
             ("mac:02:00:00:00:00:18", "game console 2", gone.since),
             ("mac:02:00:00:00:00:1f", "game console 3", gone.since),
         ],
-        "a console on, the later of one listed twice, one away given a dock's address, \
-         or a device that's no console was listed wrong, or out of the record's order"
+        "a console on, one away given a dock's address, or a device that's no console \
+         was listed wrong, or out of the record's order"
     );
     let answer = devices_json(&network);
     let ids: Vec<String> = answer["devices"]

@@ -31,10 +31,13 @@
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
 //! it arrives by is `arrival`'s to make. What a carry says of the
 //! sessions that hadn't carried when its patience ended is `late`'s,
-//! and how it waits for each start to run there is `answer`'s.
+//! and how it waits for each start to run there is `answer`'s. Who
+//! asks a carry, and the steer a session is told for each, is
+//! `asked`'s.
 
 mod answer;
 mod arrival;
+mod asked;
 pub mod cell;
 pub mod chain;
 pub mod ease;
@@ -61,6 +64,7 @@ pub use self::answer::Arriving;
 pub(crate) use self::answer::HOLD_RUNS;
 use self::answer::answered;
 pub(crate) use self::arrival::arriving;
+pub use self::asked::Asked;
 pub use self::ground::Lent;
 use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
@@ -227,33 +231,6 @@ pub struct Carried {
     pub ms: u64,
     /// How long each step took, in the order they finished.
     pub steps: Vec<Took>,
-}
-
-/// Who asks for a carry, which each session told hears it is from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Asked<'a> {
-    /// The person, at their own login.
-    Person,
-    /// The quest's orchestrator, for the reason it gives.
-    Ordered(&'a str),
-    /// The session going by the id `session`, for the reason `why`: only
-    /// that session goes, the quest's others staying where they run.
-    Itself {
-        /// The session's id, as its own pi names it.
-        session: &'a str,
-        /// Why it carries itself.
-        why: &'a str,
-    },
-}
-
-impl Asked<'_> {
-    /// The reason it was asked for, where one is given.
-    fn why(&self) -> Option<&str> {
-        match self {
-            Self::Person => None,
-            Self::Ordered(why) | Self::Itself { why, .. } => Some(why),
-        }
-    }
 }
 
 /// A carry that went no further than `step`, which said why as it failed.
@@ -692,7 +669,7 @@ pub fn carry(
                 others.join(", ")
             );
         }
-        (Asked::Person | Asked::Ordered(_), _) => {
+        (Asked::Person(_) | Asked::Ordered(_), _) => {
             found = format!("{found}; {}", passed_over((quest, here), &skipped));
         }
     }
@@ -721,7 +698,7 @@ pub fn carry(
     // The person's carry too, where a worker machine's node carries its
     // session's on: the start is then the node's to ask, and where none
     // starts there the node runs the session again where it was.
-    if matches!(asked, Asked::Ordered(_) | Asked::Person) && !carried_on.is_empty() {
+    if matches!(asked, Asked::Ordered(_) | Asked::Person(_)) && !carried_on.is_empty() {
         return handed_on(
             hands,
             (quest, here, to),
@@ -1990,7 +1967,7 @@ fn find(
                 runs(session) || ordered::held_only_by(easing::id(session), quest, &quests)
             })
         }
-        Asked::Person | Asked::Ordered(_) => (sessions, Vec::new()),
+        Asked::Person(_) | Asked::Ordered(_) => (sessions, Vec::new()),
     };
     let skipped: Vec<String> = skipped.into_iter().map(|one| one.address).collect();
     if ordered && sessions.is_empty() {
@@ -2044,11 +2021,7 @@ fn tell(
     asked: Asked,
     sessions: &[Session],
 ) -> Result<Telling, String> {
-    let steer = match asked {
-        Asked::Person => json!({"act": "carry", "to": to, "from": "person"}),
-        Asked::Ordered(why) => json!({"act": ordered::ACT, "to": to, "why": why}),
-        Asked::Itself { why, .. } => json!({"act": ordered::ITSELF, "to": to, "why": why}),
-    };
+    let steer = asked.steer(to);
     let why = asked.why();
     let together = matches!(asked, Asked::Ordered(_)) && sessions.len() > 1;
     let mut by: Option<String> = None;
@@ -3767,7 +3740,7 @@ mod tests {
             QUEST,
             "skiff",
             to,
-            Asked::Person,
+            Asked::Person(false),
             &mut |line: &Value| {
                 lines.push(line.clone());
             },

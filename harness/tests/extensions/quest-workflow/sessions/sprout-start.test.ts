@@ -214,6 +214,8 @@ async function start(
 		prose?: string;
 		/** What sharing the quest it made came to, where the case says. */
 		shared?: (quest: string) => Promise<string>;
+		/** Each address a cell answers to; none unless the case says. */
+		live?: readonly string[];
 	} = {},
 ) {
 	if (seed) process.env[SEED] = JSON.stringify({ v: 1, ...seed });
@@ -224,7 +226,7 @@ async function start(
 	const source = resolveStartup(state, pi, ctx).source;
 	// A link's page is fetched over the network, so a test makes the
 	// quest from its title alone and keeps what it was asked.
-	const make: Create = (params) => {
+	const make: Create = (params, under) => {
 		options.asked?.push(params);
 		if (options.createFails === "throws") throw new Error("no disk");
 		if (options.createFails === "refused") {
@@ -233,17 +235,18 @@ async function start(
 		if (options.linkHeldBy && params.url) {
 			return Promise.resolve({
 				ok: false,
-				guidance: `Quest ${options.linkHeldBy} already has alias. Load it instead`,
+				guidance: `Hypha ${options.linkHeldBy} already has alias. Load it instead`,
 			});
 		}
 		if (options.linkFails && params.url && !params.title) {
 			return Promise.resolve({ ok: false, guidance: "no page there" });
 		}
-		return create(state, pi, ctx, {
+		const titled = {
 			...params,
 			url: undefined,
 			title: params.title ?? "From the link's page",
-		});
+		};
+		return create(state, pi, ctx, titled, undefined, under);
 	};
 	let threw: unknown;
 	try {
@@ -252,6 +255,7 @@ async function start(
 			load: (id) => load(state, pi, ctx, { action: "load", id }),
 			...(options.personAsked ? { asked: options.personAsked } : {}),
 			...(options.shared ? { shared: options.shared } : {}),
+			answering: () => Promise.resolve(options.live ?? []),
 		});
 	} catch (error) {
 		// Only a case that makes the start throw reads what it left.
@@ -523,7 +527,7 @@ describe("a sprouted session's start, where its node says who asked it", () => {
 		);
 
 		expect(threw).toBeUndefined();
-		expect(words).toMatch(/is made and loaded for it/u);
+		expect(words).toMatch(/is germinated and extended for it/u);
 		expect(taken(words)).toBeUndefined();
 		expect(startUnasked(ref), "noted").toBe("node");
 	});
@@ -749,7 +753,7 @@ describe("a sprouted session's start", () => {
 		expect(state.questId).toMatch(/^QEST-/);
 		expect(sproutedQuest("S1")).toBe(state.questId);
 		expect(words).toMatch(
-			/is made and loaded for it from the words it was asked with/u,
+			/is germinated and extended for it from the words it was asked with/u,
 		);
 		expect(words).not.toMatch(/quest create/u);
 	});
@@ -785,7 +789,7 @@ describe("a sprouted session's start", () => {
 		const asked = 'Joel said: "no, not that"';
 		const { words } = await start({ words: asked, id: "S1m" });
 		const body = startsWords(words);
-		expect(body).toMatch(/is made and loaded for it/u);
+		expect(body).toMatch(/is germinated and extended for it/u);
 		expect(body).toContain(JSON.stringify(asked));
 		// Written out, since logs on disk are read back by these very words.
 		expect(words).toBe(
@@ -825,7 +829,7 @@ describe("a sprouted session's start", () => {
 			expect(threw).toBeInstanceOf(Error);
 			expect(state.questId).toMatch(/^QEST-/);
 			expect(startsWords(words)).toMatch(
-				/is made and loaded for it.* no log holds what it missed: the need it serves isn't recorded on the quest/u,
+				/is germinated and extended for it.* no log holds what it missed: the need it serves isn't recorded on the hypha/u,
 			);
 		} finally {
 			failing.serves = false;
@@ -906,7 +910,7 @@ describe("a sprouted session's start", () => {
 			).toBeUndefined();
 			expect(words).toMatch(/ Cell TERN02 asked for it\./u);
 			expect(words, "the words say what no log could").toContain(
-				"This start couldn't write all it meant to on the quest, and no log holds what it missed: a replay of it may not find this quest and make another; the need it serves isn't recorded on the quest, so the node can't say whose need its cell serves; the cell it split from isn't recorded on the quest, so the map can't draw the split. Tell the person",
+				"This start couldn't write all it meant to on the hypha, and no log holds what it missed: a replay of it may not find this hypha and make another; the need it serves isn't recorded on the hypha, so the node can't say whose need its cell serves; the cell it split from isn't recorded on the hypha, so the map can't draw the split. Tell the person",
 			);
 		} finally {
 			failing.aliases = false;
@@ -936,7 +940,7 @@ describe("a sprouted session's start", () => {
 				"its link's mark met the lock",
 			).toBe(true);
 			expect(again.words, "the link's mark is said missed").toContain(
-				"no log holds what it missed: the next sprout of its link may not find this quest and make another. Tell the person",
+				"no log holds what it missed: the next sprout of its link may not find this hypha and make another. Tell the person",
 			);
 			expect(again.words, "and never its own, which landed").not.toContain(
 				"a replay of it may not find this quest",
@@ -1000,7 +1004,7 @@ describe("a sprouted session's start", () => {
 			readFileSync(harnessLogPath(dir), "utf8"),
 			"its log says a replay may not find it",
 		).toContain(
-			"sprout S50: its mark sprout:S50 wasn't written, so a replay of it may not find this quest and make another",
+			"sprout S50: its mark sprout:S50 wasn't written, so a replay of it may not find this hypha and make another",
 		);
 		expect(again.words, "a mark its log holds needs no words").not.toContain(
 			"couldn't write",
@@ -1057,7 +1061,7 @@ describe("a sprouted session's start", () => {
 				again.words,
 				"its words name each write no log holds, its own mark, its link's, its need and its split",
 			).toContain(
-				"no log holds what it missed: a replay of it may not find this quest and make another; the next sprout of its link may not find this quest and make another; the need it serves isn't recorded on the quest, so the node can't say whose need its cell serves; the cell it split from isn't recorded on the quest, so the map can't draw the split.",
+				"no log holds what it missed: a replay of it may not find this hypha and make another; the next sprout of its link may not find this hypha and make another; the need it serves isn't recorded on the hypha, so the node can't say whose need its cell serves; the cell it split from isn't recorded on the hypha, so the map can't draw the split.",
 			);
 		} finally {
 			failing.unwrittenLog = false;
@@ -1112,7 +1116,7 @@ describe("a sprouted session's start", () => {
 			discoverQuests(join(tmpRoot, "quests")).index.quests.get(made)?.dir ?? "";
 		const log = readFileSync(harnessLogPath(dir), "utf8");
 		expect(log, "its log names what the link's next sprout may do").toContain(
-			`sprout S61: its mark sprout-link:${ref.type}:${ref.value} wasn't written, so the next sprout of its link may not find this quest and make another`,
+			`sprout S61: its mark sprout-link:${ref.type}:${ref.value} wasn't written, so the next sprout of its link may not find this hypha and make another`,
 		);
 		expect(log, "never what its own replay may do").not.toContain(
 			"so a replay of it may not find",
@@ -1171,9 +1175,9 @@ describe("a sprouted session's start", () => {
 				"";
 			expect(
 				readFileSync(harnessLogPath(dir), "utf8"),
-				"the link's mark, still on the ended quest, is logged refused",
+				"the link's mark, still on the ended hypha, is logged refused",
 			).toContain(
-				`sprout S73: its mark ${linkMark} wasn't written, so the next sprout of its link may not find this quest and make another`,
+				`sprout S73: its mark ${linkMark} wasn't written, so the next sprout of its link may not find this hypha and make another`,
 			);
 		} finally {
 			failing.removals = false;
@@ -1222,7 +1226,7 @@ describe("a sprouted session's start", () => {
 			readFileSync(harnessLogPath(joined?.dir ?? ""), "utf8"),
 			"its log says a replay may start the work again",
 		).toContain(
-			"sprout S81: its mark sprout-joined:S81 wasn't written, so a replay of it after this quest ends may start its work again",
+			"sprout S81: its mark sprout-joined:S81 wasn't written, so a replay of it after this hypha ends may start its work again",
 		);
 		expect(
 			joined?.doc.frontMatter._extra?.serves,
@@ -1281,7 +1285,7 @@ describe("a sprouted session's start", () => {
 				again.words,
 				"its words say its join mark and need missed",
 			).toContain(
-				"no log holds what it missed: a replay of it after this quest ends may start its work again; the need it serves isn't recorded on the quest",
+				"no log holds what it missed: a replay of it after this hypha ends may start its work again; the need it serves isn't recorded on the hypha",
 			);
 		} finally {
 			failing.unwrittenLog = false;
@@ -1305,7 +1309,9 @@ describe("a sprouted session's start", () => {
 				},
 			);
 			expect(again.state.questId, "the quest it joined").toBe(id);
-			expect(again.words).toMatch(/already holds this work, is loaded for it/u);
+			expect(again.words).toMatch(
+				/already holds this work, is extended for it/u,
+			);
 			expect(
 				again.words?.endsWith("places the work and grants nothing beyond it."),
 				"a joined quest's words end with where the seed places it",
@@ -1330,7 +1336,7 @@ describe("a sprouted session's start", () => {
 				"nor is its need",
 			).toBeUndefined();
 			expect(again.words, "the words say what no log could").toContain(
-				"no log holds what it missed: a replay of it after this quest ends may start its work again; the need it serves isn't recorded on the quest, so the node can't say whose need its cell serves.",
+				"no log holds what it missed: a replay of it after this hypha ends may start its work again; the need it serves isn't recorded on the hypha, so the node can't say whose need its cell serves.",
 			);
 		} finally {
 			failing.aliases = false;
@@ -1478,13 +1484,13 @@ describe("a sprouted session's start", () => {
 			expect(state.questId, "the quest still stands").toMatch(/^QEST-/u);
 			expect(words).toContain(" Cell TERN02 asked for it.");
 			expect(words, "and its words say the need went unrecorded").toContain(
-				"no log holds what it missed: the need it serves isn't recorded on the quest",
+				"no log holds what it missed: the need it serves isn't recorded on the hypha",
 			);
 			expect(
 				stderrSaid(),
-				"and the host's log keeps what no quest log could",
+				"and the host's log keeps what no hypha log could",
 			).toContain(
-				`[quest-workflow] the sprout of ${state.questId} could log none of what it missed: the need it serves isn't recorded on the quest`,
+				`[quest-workflow] the sprout of ${state.questId} could log none of what it missed: the need it serves isn't recorded on the hypha`,
 			);
 		} finally {
 			failing.serves = false;
@@ -1504,7 +1510,7 @@ describe("a sprouted session's start", () => {
 				0,
 			);
 			expect(words, "and its words say the split went unrecorded").toContain(
-				"the cell it split from isn't recorded on the quest",
+				"the cell it split from isn't recorded on the hypha",
 			);
 		} finally {
 			failing.serves = false;
@@ -1526,7 +1532,7 @@ describe("a sprouted session's start", () => {
 				"the need wasn't written",
 			).toBeUndefined();
 			expect(words, "so its words say so").toContain(
-				"no log holds what it missed: the need it serves isn't recorded on the quest",
+				"no log holds what it missed: the need it serves isn't recorded on the hypha",
 			);
 		} finally {
 			failing.servesRefused = false;
@@ -1580,7 +1586,7 @@ describe("a sprouted session's start", () => {
 				again.words,
 				"but its need, which the lock stopped, is said missed",
 			).toContain(
-				"no log holds what it missed: the need it serves isn't recorded on the quest",
+				"no log holds what it missed: the need it serves isn't recorded on the hypha",
 			);
 		} finally {
 			failing.linkedLog = false;
@@ -1636,6 +1642,10 @@ describe("a sprouted session's start", () => {
 			entry?.doc.frontMatter._extra?.["split-from"],
 			"the sprouting cell, by address",
 		).toBe("TERN02");
+		expect(
+			entry?.doc.frontMatter._extra?.asker,
+			"and as who asked for it, where no node can be asked",
+		).toBe("TERN02");
 	});
 
 	it("records no split for a sprout no cell asked for, as the person's from the launcher", async () => {
@@ -1683,7 +1693,7 @@ describe("a sprouted session's start", () => {
 			failing.splits = false;
 		}
 		expect(first.words).toContain(
-			"no log holds what it missed: the cell it split from isn't recorded on the quest, so the map can't draw the split",
+			"no log holds what it missed: the cell it split from isn't recorded on the hypha, so the map can't draw the split",
 		);
 		const again = await start(
 			{ words: "tea", id: "S44", from: "TERN02" },
@@ -1714,7 +1724,7 @@ describe("a sprouted session's start", () => {
 				"the split wasn't written",
 			).toBeUndefined();
 			expect(words, "so its words say so").toContain(
-				"the cell it split from isn't recorded on the quest",
+				"the cell it split from isn't recorded on the hypha",
 			);
 		} finally {
 			failing.splitsRefused = false;
@@ -1751,7 +1761,7 @@ describe("a sprouted session's start", () => {
 			["https://github.com/o/r/pull/1", "Tidy the rows"],
 		]);
 		expect(state.questId).toMatch(/^QEST-/);
-		expect(words).toMatch(/is made and loaded for it from https/u);
+		expect(words).toMatch(/is germinated and extended for it from https/u);
 	});
 
 	it("loads the quest it made when its environment is replayed onto another session", async () => {
@@ -1765,7 +1775,7 @@ describe("a sprouted session's start", () => {
 		);
 		expect(again.state.questId).toBe(first.state.questId);
 		expect(questIds()).toEqual(before);
-		expect(again.words).toMatch(/already holds this work, is loaded for it/u);
+		expect(again.words).toMatch(/already holds this work, is extended for it/u);
 		expect(again.words).not.toMatch(/quest create/u);
 	});
 
@@ -1830,7 +1840,9 @@ describe("a sprouted session's start", () => {
 		const replay = await start(seed, { sessionId: "sess-no-id-replay" });
 
 		expect(replay.state.questId, "found by its link").toBe(first.state.questId);
-		expect(replay.words).toMatch(/already holds this work, is loaded for it/u);
+		expect(replay.words).toMatch(
+			/already holds this work, is extended for it/u,
+		);
 		expect(replay.words).toContain(" Cell TERN02 asked for it. ");
 		expect(replay.words).not.toMatch(/tie|predates/u);
 	});
@@ -1945,7 +1957,7 @@ describe("a sprouted session's start", () => {
 			{ sessionId: "sess-place-pr" },
 		);
 		expect(pr.words, "a pull request is the work").toMatch(
-			/fill the quest's Summary/u,
+			/fill the hypha's Summary/u,
 		);
 		// Deeper links no ref reads, such as a file, a line or a commit, are
 		// often the work itself, so their page is read for it.
@@ -1963,7 +1975,7 @@ describe("a sprouted session's start", () => {
 				{ sessionId: `sess-deep-${n}` },
 			);
 			expect(deep.words, link).not.toMatch(/is where the work happens/u);
-			expect(deep.words, link).toMatch(/fill the quest's Summary/u);
+			expect(deep.words, link).toMatch(/fill the hypha's Summary/u);
 		}
 	});
 
@@ -1998,7 +2010,7 @@ describe("a sprouted session's start", () => {
 				{ sessionId: `sess-work-tab-${n}` },
 			);
 			expect(deep.words, link).not.toMatch(/is where the work happens/u);
-			expect(deep.words, link).toMatch(/fill the quest's Summary/u);
+			expect(deep.words, link).toMatch(/fill the hypha's Summary/u);
 		}
 	});
 
@@ -2096,7 +2108,7 @@ describe("a sprouted session's start", () => {
 		);
 		expect(again.state.questId).toMatch(/^QEST-/u);
 		expect(again.state.questId).not.toBe(ended);
-		expect(again.words).toMatch(/is made and loaded for it/u);
+		expect(again.words).toMatch(/is germinated and extended for it/u);
 		expect(asked).toEqual([
 			expect.objectContaining({
 				note: "another pass\n\nhttps://github.com/o/r/pull/2",
@@ -2179,17 +2191,17 @@ describe("a sprouted session's start", () => {
 		const held = [one.state.questId, two.state.questId];
 		expect(held).toContain(sprouted.state.questId);
 		const other = held.find((id) => id !== sprouted.state.questId);
-		expect(sprouted.words).toContain(`Quest ${other} holds this work as well`);
+		expect(sprouted.words).toContain(`Hypha ${other} holds this work as well`);
 		const replayed = await start(
 			{ link: parent, id: "S17" },
 			{ sessionId: "sess-collide-replay" },
 		);
 		expect(replayed.state.questId).toBe(sprouted.state.questId);
 		expect(replayed.words, "a replay's new session is told too").toContain(
-			`Quest ${other} holds this work as well`,
+			`Hypha ${other} holds this work as well`,
 		);
 		expect(replayed.words).not.toContain(
-			`Quest ${sprouted.state.questId} holds`,
+			`Hypha ${sprouted.state.questId} holds`,
 		);
 	});
 
@@ -2207,7 +2219,7 @@ describe("a sprouted session's start", () => {
 		expect(again.state.questId, "a sealed quest was loaded").toBeFalsy();
 		expect(questIds()).toEqual(before);
 		expect(startsWords(again.words)).toMatch(
-			new RegExp(`sprouted for quest ${joined}, which has since ended`, "u"),
+			new RegExp(`sprouted for hypha ${joined}, which has since ended`, "u"),
 		);
 	});
 
@@ -2293,7 +2305,7 @@ describe("a sprouted session's start", () => {
 		expect(questIds()).toEqual(before);
 		expect(startsWords(again.words)).toMatch(
 			new RegExp(
-				`sprouted for quest ${ended}, which has since ended, so its work is done`,
+				`sprouted for hypha ${ended}, which has since ended, so its work is done`,
 				"u",
 			),
 		);
@@ -2309,7 +2321,7 @@ describe("a sprouted session's start", () => {
 	it("makes one from a seed with no id, marking none, even with no session id", async () => {
 		const { state, words } = await start({ words: "tea" }, { sessionId: "" });
 		expect(state.questId).toMatch(/^QEST-/);
-		expect(words).toMatch(/is made and loaded for it/u);
+		expect(words).toMatch(/is germinated and extended for it/u);
 	});
 
 	it("leaves the prose path when from isn't an address", async () => {
@@ -2328,5 +2340,92 @@ describe("a sprouted session's start", () => {
 		const { state, words } = await start(undefined);
 		expect(state.questId, "a start with no seed made a quest").toBeFalsy();
 		expect(startsWords(words)).toBe("the node's prose");
+	});
+});
+
+// A seed that names the id for its hypha has it made under that id, so
+// whoever started it can say the cell's address before the session is
+// up. An id no start would mint is minted over, and the first words say
+// so; one that stands, or that a cell answers to, makes nothing; and
+// nothing but a seed can name one.
+describe("a sprouted session's start, where its seed names its hypha's id", () => {
+	/** An id a start of now would mint, ending in `tag`. */
+	const minted = (tag: string): string =>
+		`QEST-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${tag}`;
+
+	it("makes its hypha under that id, and says nothing of it", async () => {
+		const id = minted("KESTR1");
+		const { state, words } = await start({
+			words: "tea",
+			id: "S1",
+			quest_as: id,
+		});
+		expect(state.questId).toBe(id);
+		expect(questIds()).toEqual([id]);
+		expect(startsWords(words)).toContain(
+			`hypha ${id} is germinated and extended`,
+		);
+		expect(words).not.toMatch(/was not used/u);
+	});
+
+	it("makes nothing, and says so, where a cell answers to that tag", async () => {
+		const id = minted("KESTR1");
+		const { state, words } = await start(
+			{ words: "tea", id: "S1", quest_as: id, from: "TERN02" },
+			{ live: ["OSPRE2", "KESTR1"] },
+		);
+		expect(state.questId).toBeNull();
+		expect(questIds()).toEqual([]);
+		const said = startsWords(words);
+		expect(said).toContain("a cell already answers to its tag");
+		expect(said).toContain("Say so to cell TERN02 with mesh_send");
+	});
+
+	it("works under no hypha that stands with that tag, whatever its date", async () => {
+		const first = await start({
+			words: "tea",
+			id: "S1",
+			quest_as: minted("KESTR1"),
+		});
+		const again = await start(
+			{ words: "more tea", id: "S2", quest_as: minted("KESTR1") },
+			{ sessionId: "sess-2" },
+		);
+		expect(again.state.questId).toBeNull();
+		expect(questIds()).toEqual([first.state.questId]);
+		const said = startsWords(again.words);
+		expect(said).toContain("a hypha of that id or tag stands already");
+		expect(said).toContain("Say so in your first answer");
+	});
+
+	it("mints its own for an id no start would mint, quoting it", async () => {
+		const { state, words } = await start({ words: "tea", quest_as: "KESTR1" });
+		expect(state.questId).toMatch(/^QEST-\d{8}-[0-9A-Z]{6}$/u);
+		expect(words).toContain('"KESTR1"');
+		expect(words).toContain("it isn't an id as a start mints one");
+	});
+
+	it("joins the hypha it made before on a start of the same seed", async () => {
+		const id = minted("KESTR1");
+		const seed = { words: "tea", id: "S1", quest_as: id };
+		await start(seed);
+		const again = await start(seed, { sessionId: "sess-2" });
+		expect(again.state.questId).toBe(id);
+		expect(questIds()).toEqual([id]);
+		expect(again.words).not.toMatch(/was not used/u);
+	});
+
+	it("takes no id from the tool's own words, only from a seed", async () => {
+		const id = minted("KESTR1");
+		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+		const params = { action: "create", title: "Tea", id, quest_as: id };
+		const made = await create(
+			state,
+			fakePi(),
+			{ cwd: tmpRoot } as unknown as Parameters<typeof create>[2],
+			params as unknown as Parameters<typeof create>[3],
+		);
+		expect(made.ok ? made.details?.id : made.guidance).not.toBe(id);
+		expect(questIds()).not.toContain(id);
 	});
 });

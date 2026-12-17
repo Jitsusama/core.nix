@@ -10,29 +10,29 @@
 //! look that finds it there, and whenever everything is walked, and each
 //! look asks the disk which it is, so nothing in it waits on a watch.
 //!
-//! Every quest new to a look is watched in one batch as the look
-//! begins ([`Watch::begin`]), its record and those of its folders there
-//! to watch, so macOS's watcher, which starts its stream again for each
-//! change while the look waits on it, starts it once for them all
-//! rather than once a quest (see [`crate::watching`]). What a quest
-//! looked at before has yet to have watched, a folder newly named of
-//! it among it, is watched as that quest is looked at, so a look at
-//! which no quest is new and nothing is unwatched asks nothing. Records
-//! are asked for before folders: a watcher that runs out of watches
-//! partway, as Linux's can, then holds the records, which are small and
-//! are what a look reads a quest's README by.
+//! Every quest new to a look is watched in one batch as the look begins
+//! ([`Watch::begin`]), its record and those of its folders there to watch, so
+//! macOS's watcher, which starts its stream again for each change while the
+//! look waits on it, starts it once for them all rather than once a quest
+//! (see [`crate::watching`]). What a quest looked at before has yet to have
+//! watched, a folder newly named of it among it, is watched as that quest is
+//! looked at, so a look at which no quest is new and nothing is unwatched
+//! asks nothing. Records are asked for before folders: a watcher that runs
+//! out of watches partway, as Linux's can, then holds the records, which are
+//! small and are what a look reads a quest's README by.
 //!
-//! A watcher whose stream doesn't start hears nothing of any path it
-//! holds, as macOS's doesn't past a twelfth of the process's limit on open
-//! files in paths. Asked again for every quest at every look it kept a
-//! Mac's end of a link on a whole core, while what it watched before the
-//! stream stopped went unwalked (7 December). So a watch whose stream
-//! stopped is deaf: it takes nothing as watched, has each quest walked
-//! once in fifteen looks, and has one quest ask the watcher again as
-//! often, until the stream starts.
+//! A watcher whose stream doesn't start hears nothing of any path it holds,
+//! as macOS's doesn't past a twelfth of the process's limit on open files in
+//! paths. Asked again for every quest at every look it kept a Mac's end of a
+//! link on a whole core, while what it watched before the stream stopped went
+//! unwalked (7 December). So a watch whose stream stopped is deaf: it takes
+//! nothing as watched, has each quest walked once in fifteen looks, and has
+//! one quest ask the watcher again as often, until the stream starts.
 //!
 //! Long because its tests sit beside it: each case drives a watch through
 //! looks and forgets with a counting watcher, and they share its helpers.
+
+mod rest;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -777,7 +777,7 @@ fn record_of(names: &[&str]) -> Option<(String, bool)> {
 /// Whether a watch's event may have changed what a file holds: made,
 /// written, renamed or removed, rather than opened, read or given new
 /// times.
-const fn alters(kind: EventKind) -> bool {
+pub(super) const fn alters(kind: EventKind) -> bool {
     !matches!(
         kind,
         EventKind::Access(_) | EventKind::Modify(ModifyKind::Metadata(_))

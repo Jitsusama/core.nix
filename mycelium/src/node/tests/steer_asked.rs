@@ -8,8 +8,15 @@
 //! holds in its own words lays that key. The kernel's folder of
 //! processes, the program and what the machine declares are the
 //! stand-ins the sprout's cases use.
+//!
+//! And what a steer bears of the person having typed it. Words said
+//! as typed read in their session as a line of the person's own, so
+//! the node lays that word itself, and only where it saw the
+//! person's own login say them: said by any other asker, or of
+//! anything but the person's bare words, the steer is refused whole
+//! and nothing of it is written.
 
-use super::sprout_said::surface::{UNIT, skiff_proving};
+use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
 use super::*;
 
 /// The address the one session on skiff goes by.
@@ -220,6 +227,42 @@ async fn a_surface_an_agents_steer_says_is_dropped_and_the_steer_told_without_it
     );
 }
 
+// The word `command` is a sprout's alone: it says the person's own
+// command asked a start. A steer that says it is proved as any
+// surface's word is, so said from a terminal's unit it is dropped
+// and the steer told without it.
+#[tokio::test]
+async fn a_steer_that_says_the_command_asks_is_proved_as_any_surface_and_so_dropped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let found = "app.slice/app-kitty-2830.scope";
+    grouped(
+        &dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{found}"),
+    );
+    let answer = answered_telling(&skiff, ADDRESS, Some("command"), persons_words()).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted the steer told and answered as one that named no surface"
+    );
+    assert_eq!(
+        line_told(&dir).get("asked"),
+        None,
+        "wanted no word of who asked on the line of a steer whose surface was dropped"
+    );
+    assert_eq!(
+        crate::lines::said_holding("surface"),
+        [format!(
+            "a steer says the surface command asks it, and the word is dropped: its asker \
+             runs in the unit {found}, not in {UNIT}, which this machine declares as proving \
+             its surfaces; {GOES_ON}"
+        )],
+        "wanted the one line of a word dropped for the unit found"
+    );
+}
+
 // A surface is named in one word of lowercase letters. Anything
 // else is dropped and never said back, since the log would hold
 // whatever an asker wrote, and the steer is told without it.
@@ -309,4 +352,110 @@ async fn a_steer_that_is_refused_has_the_line_of_its_surface_said_all_the_same()
         [said_proved()],
         "wanted the one line of a surface proved, though the steer was refused"
     );
+}
+
+/// The person's words to [`ADDRESS`], said as a line they typed.
+fn typed_words() -> Value {
+    json!({"text": SAID, "from": "joel", "typed": true})
+}
+
+/// Holds `answer` to a refusal in `why`, whole, short enough to be
+/// read on one row, and the inbox [`ADDRESS`] has under `dir` to no
+/// line.
+fn refused_whole(dir: &Path, answer: &Value, why: &str) {
+    assert_eq!(
+        answer,
+        &json!({"Err": why}),
+        "wanted the steer refused in these words"
+    );
+    assert!(why.len() < 240, "wanted a refusal under 240: {}", why.len());
+    assert_eq!(
+        held_in(&dir.join("steer").join(ADDRESS)),
+        Vec::<Value>::new(),
+        "wanted nothing of a refused steer written"
+    );
+}
+
+// A line the person types to a session from outside its window is
+// theirs as one typed in it is. The node saw their own login say
+// it, so the line it lays bears the word, as `true`, and the
+// answer is that of any steer told here.
+#[tokio::test]
+async fn a_line_the_persons_own_login_says_typed_bears_the_word_as_the_node_lays_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir, By::Person);
+    let answer = answered_telling(&skiff, ADDRESS, None, typed_words()).await;
+    assert_eq!(answer, told_bare(), "wanted a typed line told here");
+    let line = line_told(&dir);
+    assert_eq!(
+        line.get("typed"),
+        Some(&json!(true)),
+        "wanted the word laid on the line of a steer the person's login said typed: {line}"
+    );
+    assert_eq!(
+        line.get("from"),
+        Some(&json!("joel")),
+        "wanted the steer's own words left as they were said beside it"
+    );
+}
+
+// The word carries the person's say into a session, so one the
+// node didn't see their own login say is never told with the word
+// dropped, as a surface's is: it is refused whole, in words that
+// end on a way. The same words without it are told, so what was
+// refused is the word and not the asker.
+#[tokio::test]
+async fn a_line_said_typed_by_an_asker_not_seen_as_the_persons_login_is_refused_whole() {
+    /// A process the kernel's stand-in holds no folder of.
+    const UNREAD: i32 = 7_654;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let mut skiff = skiff_listening(&dir, By::Person);
+    skiff.client = Some(UNREAD);
+    let answer = answered_telling(&skiff, ADDRESS, None, typed_words()).await;
+    let unseen = "this line says the person typed it, and this node didn't see the person's own \
+                  login say it, so it isn't told as theirs: say it without `typed`, and it is \
+                  told as words from outside";
+    refused_whole(&dir, &answer, unseen);
+    let answer = answered_telling(&skiff, ADDRESS, None, persons_words()).await;
+    assert_eq!(
+        answer,
+        told_bare(),
+        "wanted the same words told once they say nothing of being typed"
+    );
+    assert_eq!(
+        line_told(&dir).get("typed"),
+        None,
+        "wanted no such word on the line of a steer that said none"
+    );
+}
+
+// Only the person's bare words are typed: an act is pressed, and
+// words that name another writer are that writer's. And the word is
+// said one way, as `true`. Anything else that says it is refused
+// whole, whoever asks.
+#[tokio::test]
+async fn typed_said_of_anything_but_the_persons_bare_words_is_refused_whole() {
+    let only = "only words of the person's own are said as typed, and this steer does an act or \
+                names another writer: say it without `typed`";
+    let one_way = "a line the person typed says `\"typed\": true`, and nothing else is said of \
+                   it: say that, or leave `typed` out";
+    let anothers = json!({"text": SAID, "from": "OSPREY", "typed": true});
+    let an_act = json!({"act": "pause", "from": "person", "typed": true});
+    let a_word = json!({"text": SAID, "from": "person", "typed": "yes"});
+    let untyped = json!({"text": SAID, "from": "person", "typed": false});
+    let said = [
+        (anothers, only),
+        (an_act, only),
+        (a_word, one_way),
+        (untyped, one_way),
+    ];
+    for (said, why) in said {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its whole path");
+        let skiff = skiff_listening(&dir, By::Person);
+        let answer = answered_telling(&skiff, ADDRESS, None, said).await;
+        refused_whole(&dir, &answer, why);
+    }
 }

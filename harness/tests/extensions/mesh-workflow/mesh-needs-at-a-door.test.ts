@@ -8,7 +8,9 @@
  * session given only the door, since the routing reaching a session
  * is one line of wiring that nothing else would miss. So is the cell a
  * need lost there starts: asked of the session's own node, by the
- * program its own environment finds, and nowhere a session has no door.
+ * program its own environment finds. Where the node's own socket is
+ * the session's, the start names the cell that asks, since a node
+ * asked there would otherwise tell the new session the person began it.
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -29,12 +31,23 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
-/** That a need was lost in the words it always was, the node's program asked nothing. */
-function expectLostUnasked(said: string, asked: string): void {
+/** That a cell was started for a need, its asker named to the node's program. */
+function expectStartedForItsAsker(said: string, asked: string): void {
 	expect(said).toMatch(
-		/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
+		/^Not sent to a live cell: no word of its about is one any cell works on\. So a cell was started for it, with nobody's word: a lane of its own on skiff, held there as 221afaaf\./,
 	);
-	expect(existsSync(asked), "the node's program was asked nothing").toBe(false);
+	const [, ...args] = readFileSync(asked, "utf8").split("\n");
+	expect(args.slice(0, 5)).toEqual([
+		"sprout",
+		"-o",
+		"json",
+		"--asker=7M6JKG",
+		"--",
+	]);
+	expect(args[5]).toMatch(
+		/^A need no live cell holds started this session \(need 7M6JKG\//,
+	);
+	expectSentToNobody();
 }
 
 describe("sending to a need on a worker machine", () => {
@@ -119,20 +132,22 @@ describe("sending to a need on a worker machine", () => {
 
 describe("sending to a need where the node's own socket is the session's", () => {
 	// A node asked at its own socket tells a session the person sprouted
-	// it, which no need may be said as.
-	it("starts no cell for a need no cell works on, whatever program is there", async () => {
+	// it unless its sprout names the cell that asks, which no need may
+	// be said without.
+	it("starts a cell for a need no cell works on, naming the cell that asks", async () => {
 		const standIn = standInNode();
 		const env = await node([asker], []);
 		const { tools } = await startSession({ ...env, PATH: standIn.path });
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expectLostUnasked(said, standIn.asked);
+		expectStartedForItsAsker(said, standIn.asked);
 	});
 
 	// The node's program asks the node's own socket wherever one stands,
-	// whatever worker socket the session was told beside it.
-	it("starts no cell where a worker socket is named beside it", async () => {
+	// whatever worker socket the session was told beside it, so the
+	// asker is named there too.
+	it("names the cell that asks where a worker socket is named beside it", async () => {
 		const standIn = standInNode();
 		const env = await node([asker], []);
 		const door = join(env.XDG_RUNTIME_DIR ?? "", "mycelium", "work.sock");
@@ -144,6 +159,6 @@ describe("sending to a need where the node's own socket is the session's", () =>
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expectLostUnasked(said, standIn.asked);
+		expectStartedForItsAsker(said, standIn.asked);
 	});
 });

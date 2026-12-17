@@ -249,11 +249,20 @@ fn fake_system_saying(
 /// nothing, but answers an ask about processes with something else, as
 /// one too busy to scan them might fail it.
 pub(crate) fn fake_system_vouching_nothing(socket: &Path) -> std::thread::JoinHandle<()> {
+    fake_system_collecting_on(socket, Vec::new())
+}
+
+/// A system daemon at `socket` that answers whatever it is asked as
+/// collecting on `paths`, whichever paths a heartbeat watches.
+pub(crate) fn fake_system_collecting_on(
+    socket: &Path,
+    paths: Vec<PathBuf>,
+) -> std::thread::JoinHandle<()> {
     let mut server = disk_guard::socket::Server::bind(socket, std::time::Duration::ZERO).unwrap();
     std::thread::spawn(move || {
         loop {
             server
-                .serve(&mut |_, _, responder| responder.send(&Reply::Collects(Vec::new())))
+                .serve(&mut |_, _, responder| responder.send(&Reply::Collects(paths.clone())))
                 .unwrap();
         }
     })

@@ -8,6 +8,10 @@ What `../ledger.rs` keeps in files of their own:
   files taken away once the ledger is gone.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
+- `part.rs`: the parts of a ledger its copies share, each copied
+  only as a holder changes it: a map, and each machine's column
+  of a map by machine; and the count of ledgers copied from the
+  one kept as read.
 - `read.rs`: how a ledger's whole is read for a look, a read or
   a hold: asked of by its path, answered from the copy this
   process keeps as read where the file is the one it read, and
@@ -23,5 +27,6 @@ What `../ledger.rs` keeps in files of their own:
   machine's copies: which copy its next write is built on, and
   which file it holds cut to nothing.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
-  its README's state and every other file's of its record, and what
-  a quest shared again starts each from.
+  its README's state and every other file's of its record, what a
+  quest shared again starts each from, and which machine an ended
+  quest shared again is shared for.

@@ -1,7 +1,9 @@
 # The checks of what a switch does with the home's rows, which local-sites'
 # checks.nix gathers beside its own: what it refuses of the rows a machine
 # declares for its live sites, and that the home's own step ends it only
-# for a fault of the machine's own, never for what sessions write.
+# for a fault of the machine's own, never for what sessions write; and, read
+# from the config the same switch writes, that a machine with a desktop
+# keeps a word to prove a browser by.
 # The first is apart since it evaluates a machine of its own, one whose rows
 # are wrong, where the rest share the machines checks.nix evaluates.
 {
@@ -202,5 +204,37 @@ in
         && !(taken "over").success
         && written != { }
         && unnamed == written
+      );
+
+  # On Linux the server's config names the folder it keeps its word in,
+  # under the account's home by name, and the program that opens an address
+  # in his browser, and the desktop hands the link sites-prove: to the
+  # server's prover over that same config. Without any of the three a
+  # page's acts are as open as the server's port again, and nothing else
+  # would say so.
+  local-sites-proves-a-browser-where-a-desktop-hands-links =
+    let
+      served = inRealm.xdg.configFile."local-sites/local-sites.json".source.text;
+      written = builtins.fromJSON (builtins.unsafeDiscardStringContext served);
+      entry = inRealm.xdg.desktopEntries.local-sites-prove or { };
+      runs = builtins.unsafeDiscardStringContext (entry.exec or "");
+      found = builtins.toJSON {
+        proof = written.proof or null;
+        opener = written.opener or null;
+        inherit runs;
+        opens = entry.mimeType or [ ];
+      };
+    in
+    holds "local-sites-proves-a-browser-where-a-desktop-hands-links"
+      (lib.concatStrings [
+        "The server's config doesn't name the word's folder under the home and an opener, "
+        "or the desktop doesn't hand sites-prove: to the server's prover: ${found}."
+      ])
+      (
+        (written.proof or null) == "${inRealm.home.homeDirectory}/.local/state/local-sites-word"
+        && lib.hasSuffix "/bin/xdg-open" (written.opener or "")
+        && lib.hasInfix "/bin/local-sites --config " runs
+        && lib.hasSuffix " prove %u" runs
+        && (entry.mimeType or [ ]) == [ "x-scheme-handler/sites-prove" ]
       );
 }

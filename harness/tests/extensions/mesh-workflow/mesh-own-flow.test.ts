@@ -4,13 +4,16 @@
  * its waits, and whether it is paused.
  */
 
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
 	askOwnFlow,
 	OWN_FLOW_ASK,
 } from "../../../lib/internal/session/own-flow-ask.ts";
+import { createPresences } from "../../../lib/mesh/presence.ts";
 import {
 	cellIn,
+	fixture,
 	fromElsewhere,
 	onQuest,
 	peer,
@@ -25,6 +28,8 @@ describe("what the mesh holds of a session's flow", () => {
 		expect(askOwnFlow({ emit }, session)).toEqual({
 			cell: "7M6JKG",
 			web: [],
+			twins: [],
+			askerEnded: false,
 			questions: 0,
 			asked: 0,
 			waits: 0,
@@ -94,6 +99,60 @@ describe("what the mesh holds of a session's flow", () => {
 
 		const flow = askOwnFlow({ emit }, session);
 		expect([flow?.questions, flow?.asked]).toEqual([1, 2]);
+	});
+
+	it("names as twins the cells live on its own quest, and none above or under it", async () => {
+		onQuest();
+		cellIn("session-t", "TWIN01", ["#quest/5gv2ah/7m6jkg"]);
+		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+		cellIn("session-u", "UNDER1", ["#quest/5gv2ah/7m6jkg/under1"]);
+		const { emit } = await startSession();
+
+		expect(askOwnFlow({ emit }, session)?.twins).toEqual(["TWIN01"]);
+	});
+
+	it("says the asker its record gives has ended where its presence names an end", async () => {
+		createPresences(join(fixture.paths.mesh, "presence")).publish({
+			session: "session-k",
+			addresses: ["KESTRL"],
+			groups: ["#quest/kestrl"],
+			joined: [],
+			worksOn: "",
+			owns: [],
+			busy: false,
+			ended: new Date().toISOString(),
+			at: new Date().toISOString(),
+		});
+		peer("session-o", ["OSPREY"], ["#quest/osprey"]);
+		const { emit } = await startSession();
+
+		expect(
+			askOwnFlow({ emit }, session, "KESTRL")?.askerEnded,
+			"its presence names an end",
+		).toBe(true);
+		expect(
+			askOwnFlow({ emit }, session, "OSPREY")?.askerEnded,
+			"a live asker has not ended",
+		).toBe(false);
+	});
+
+	it("names the cell among those its remains were put to that answered them", async () => {
+		peer("session-k", ["KESTRL"], ["#quest/kestrl"]);
+		const { emit } = await startSession();
+		fromElsewhere({
+			from: "KESTRL",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			re: "1797400000000-abcd1234",
+			text: "taken: I hold what it left.",
+		});
+		const put = { id: "1797400000000-abcd1234", to: ["KESTRL", "HARBOR"] };
+
+		expect(askOwnFlow({ emit }, session, undefined, put)?.taken).toBe("KESTRL");
+		expect(
+			askOwnFlow({ emit }, session, undefined, { ...put, id: "another" })
+				?.taken,
+		).toBeUndefined();
 	});
 
 	it("answers nothing of another session", async () => {

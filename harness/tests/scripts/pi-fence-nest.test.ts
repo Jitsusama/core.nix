@@ -31,6 +31,7 @@ import { ROOM_NIX_DOOR } from "../../lib/internal/fence/fence-nix-door.ts";
 import { fenceRunText } from "../../lib/internal/fence/fence-run.ts";
 import { sandboxFor } from "../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../lib/internal/sandbox/sandbox-shell.ts";
+import { SOCKET_ROOT } from "../setup/temp-root.ts";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "scripts", "pi-fence.ts");
 
@@ -80,7 +81,7 @@ describe.skipIf(process.platform !== "linux")(
 		let base: string;
 		let store: string;
 		let journal: string;
-		let tec: string;
+		let skiff: string;
 		let steered: string;
 		let unrunnable: string;
 		let leaving: string;
@@ -95,32 +96,32 @@ describe.skipIf(process.platform !== "linux")(
 			base = mkdtempSync(join(tmpdir(), "pn-"));
 			store = join(base, "store");
 			journal = join(base, "runs.jsonl");
-			tec = join(store, `${HASH}-tec-1.2/bin/tec`);
-			program(tec, 'cat; echo " args:$*"; echo said >&2; exit 3');
-			program(join(base, "tec"), "echo ran-outside");
-			steered = join(store, `${HASH}-tec-2.0/bin/tec`);
+			skiff = join(store, `${HASH}-skiff-1.2/bin/skiff`);
+			program(skiff, 'cat; echo " args:$*"; echo said >&2; exit 3');
+			program(join(base, "skiff"), "echo ran-outside");
+			steered = join(store, `${HASH}-skiff-2.0/bin/skiff`);
 			program(
 				steered,
 				'for name in LD_LIBRARY_PATH BASH_ENV PYTHONSTARTUP SHELLOPTS PS4 PERL5OPT GIT_CONFIG_COUNT KEPT; do printf "%s=%s " "$name" "$(printenv "$name" || echo unset)"; done; echo',
 			);
-			unrunnable = join(store, `${HASH}-tec-3.0/bin/tec`);
+			unrunnable = join(store, `${HASH}-skiff-3.0/bin/skiff`);
 			program(unrunnable, "echo ran");
 			chmodSync(unrunnable, 0o644);
-			leaving = join(store, `${HASH}-world-testPartition4/bin/run`);
+			leaving = join(store, `${HASH}-shoal-ternPart4/bin/run`);
 			program(leaving, 'sleep 30 </dev/null >/dev/null 2>&1 & echo $! > "$1"');
-			holding = join(store, `${HASH}-world-testPartition5/bin/run`);
+			holding = join(store, `${HASH}-shoal-ternPart5/bin/run`);
 			// Its sleep keeps the program's output open after it exits.
 			program(holding, 'sleep 120 & echo $! > "$1"; echo ended');
-			escaping = join(store, `${HASH}-world-testPartition7/bin/run`);
+			escaping = join(store, `${HASH}-shoal-ternPart7/bin/run`);
 			// Its sleep leaves the program's group, so stopping that misses it.
 			program(escaping, escapingBody(""));
-			unmarked = join(store, `${HASH}-world-testPartition8/bin/run`);
+			unmarked = join(store, `${HASH}-shoal-ternPart8/bin/run`);
 			// Its sleep clears its environment too, so no mark finds it.
 			program(unmarked, escapingBody("env -i"));
-			abandoned = join(store, `${HASH}-world-testPartition10/bin/run`);
+			abandoned = join(store, `${HASH}-shoal-ternPart10/bin/run`);
 			// It runs on after its sleep escapes, until its asker is gone.
 			program(abandoned, `${escapingBody("")}\nexec "$s" 120`);
-			traced = join(store, `${HASH}-world-testPartition9/bin/run`);
+			traced = join(store, `${HASH}-shoal-ternPart9/bin/run`);
 			program(
 				traced,
 				"echo plain",
@@ -163,6 +164,10 @@ describe.skipIf(process.platform !== "linux")(
 					"4",
 					"--store",
 					store,
+					"--runs",
+					"skiff",
+					"--runs",
+					"run@ternPart",
 					"--",
 					"bash",
 					"-c",
@@ -196,7 +201,7 @@ describe.skipIf(process.platform !== "linux")(
 
 		it("runs a store program for a command asking, passing its input, output and status", async () => {
 			const ran = await served(
-				`printf hello | $PIFENCE nest -- ${quoted(tec)} a b; echo "rc=$?"; exit 5`,
+				`printf hello | $PIFENCE nest -- ${quoted(skiff)} a b; echo "rc=$?"; exit 5`,
 			);
 			expect(ran.stdout, ran.stderr).toBe("hello args:a b\nrc=3\n");
 			expect(ran.stderr).toContain("said");
@@ -205,11 +210,11 @@ describe.skipIf(process.platform !== "linux")(
 
 		it("journals each run it makes: the program, the folder and the session", async () => {
 			rmSync(journal, { force: true });
-			await served(`cd /; $PIFENCE nest -- ${quoted(tec)} </dev/null`);
+			await served(`cd /; $PIFENCE nest -- ${quoted(skiff)} </dev/null`);
 			const lines = readFileSync(journal, "utf8").trim().split("\n");
 			expect(lines).toHaveLength(1);
 			expect(JSON.parse(lines[0] ?? "")).toMatchObject({
-				program: tec,
+				program: skiff,
 				folder: "/",
 				session: "s-1",
 			});
@@ -222,7 +227,7 @@ describe.skipIf(process.platform !== "linux")(
 
 		it("refuses a program outside the store, running nothing", async () => {
 			const ran = await served(
-				`$PIFENCE nest -- ${quoted(join(base, "tec"))}; echo "rc=$?"`,
+				`$PIFENCE nest -- ${quoted(join(base, "skiff"))}; echo "rc=$?"`,
 			);
 			expect(ran.stdout).toBe(`rc=${REFUSED}\n`);
 			expect(ran.stderr).toContain("as Nix built them");
@@ -334,7 +339,7 @@ describe.skipIf(process.platform !== "linux")(
 
 		it("refuses where the fence lays no nest", async () => {
 			const ran = await served(
-				`unset ${NEST_SOCKET_VARIABLE}; $PIFENCE nest -- ${quoted(tec)}; echo "rc=$?"`,
+				`unset ${NEST_SOCKET_VARIABLE}; $PIFENCE nest -- ${quoted(skiff)}; echo "rc=$?"`,
 			);
 			expect(ran.stdout).toBe(`rc=${REFUSED}\n`);
 			expect(ran.stderr).toContain("lays no nest");
@@ -411,13 +416,20 @@ function fenceLaid(): boolean {
 /**
  * A client of the nest small enough to lie in the fenced folder, which
  * strict reads where it can't read the harness: it asks for `argv` and
- * writes what the runner says back, raw.
+ * writes what the runner says back, raw. It connects by the socket's
+ * name from inside its folder, as the harness's own client does by a
+ * short name it can't make here, since a session's temp folder puts the
+ * path past what a Unix address holds.
  */
 const CLIENT = `
 const net = require("node:net");
-const socket = net.connect(process.env.${NEST_SOCKET_VARIABLE});
+const { basename, dirname } = require("node:path");
+const cwd = process.cwd();
+const nest = process.env.${NEST_SOCKET_VARIABLE};
+process.chdir(dirname(nest));
+const socket = net.connect("./" + basename(nest));
 socket.on("connect", () => {
-	socket.write(JSON.stringify({ t: "ask", argv: process.argv.slice(2), cwd: process.cwd(), env: process.env }) + "\\n");
+	socket.write(JSON.stringify({ t: "ask", argv: process.argv.slice(2), cwd, env: process.env }) + "\\n");
 	socket.write(JSON.stringify({ t: "eof" }) + "\\n");
 });
 socket.on("data", (data) => process.stdout.write(data));
@@ -430,13 +442,18 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 	let store: string;
 	let journal: string;
 	let runtimeDir: string;
+	let shortBase: string;
 	let home: string;
 
 	beforeAll(() => {
 		base = mkdtempSync(join(tmpdir(), "pf-"));
 		home = join(base, "h");
 		folder = join(base, "w");
-		runtimeDir = join(base, "r");
+		// In the run's short folder, as a login's runtime folder is short:
+		// the nest listens in it from inside the fence, which is shown
+		// nowhere to keep a longer path's short name.
+		shortBase = mkdtempSync(join(process.env[SOCKET_ROOT] ?? base, "pf-"));
+		runtimeDir = join(shortBase, "r");
 		journal = join(base, "runs.jsonl");
 		// In the folder, the one place strict reads that a test can write.
 		store = join(folder, "store");
@@ -444,22 +461,23 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 			mkdirSync(made, { recursive: true, mode: 0o700 });
 		}
 		program(
-			join(store, `${HASH}-world-testPartition1/bin/run`),
+			join(store, `${HASH}-shoal-ternPart1/bin/run`),
 			"unshare -Urm true && echo nested-mounts",
 		);
 		program(join(folder, "run"), "unshare -Urm true && echo outside-mounts");
 		program(
-			join(store, `${HASH}-world-testPartition2/bin/run`),
+			join(store, `${HASH}-shoal-ternPart2/bin/run`),
 			`for door in ${HIDDEN_HERE.map(quoted).join(" ")}; do test -S "$door" && echo "seen $door"; done; echo looked`,
 		);
 		program(
-			join(store, `${HASH}-world-testPartition6/bin/run`),
+			join(store, `${HASH}-shoal-ternPart6/bin/run`),
 			`for p in /proc/[0-9]*; do e=$(tr '\\0' '\\n' < "$p/environ" 2>/dev/null); printf '%s\\n' "$e" | grep -q '^${PROBE_TOKEN}=' && echo "held by $p"; [ "$p" = /proc/1 ] && printf '%s\\n' "$e" | grep -qx 'PI_SESSION_ID=${SESSION}' && echo "marked $p"; done; echo looked`,
 		);
 		writeFileSync(join(folder, "client.cjs"), CLIENT);
 	});
 
 	afterAll(() => {
+		rmSync(shortBase, { recursive: true, force: true });
 		rmSync(base, { recursive: true, force: true });
 	});
 
@@ -477,7 +495,11 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 					...laid,
 					grants: () => ({ read: [], write: [], nest: true }),
 				},
-				nest: { journal, store },
+				nest: {
+					journal,
+					store,
+					programs: [{ bin: "run", numbered: "ternPart" }],
+				},
 			},
 		);
 		if ("refused" in made) throw new Error(made.refused);
@@ -537,7 +559,7 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 	it.skipIf(HIDDEN_HERE.length === 0)(
 		"shows a nested program none of the sockets only Landlock kept shut",
 		async () => {
-			expect(await nestedOut(`${HASH}-world-testPartition2/bin/run`)).toBe(
+			expect(await nestedOut(`${HASH}-shoal-ternPart2/bin/run`)).toBe(
 				"looked\n",
 			);
 		},
@@ -546,13 +568,13 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 	it("leaves no process a nested program can read holding a token the command was kept from", async () => {
 		// Bubblewrap, as pid 1, is read with the rest, and says whose it is,
 		// which is how ending a session finds it.
-		expect(await nestedOut(`${HASH}-world-testPartition6/bin/run`)).toBe(
+		expect(await nestedOut(`${HASH}-shoal-ternPart6/bin/run`)).toBe(
 			"marked /proc/1\nlooked\n",
 		);
 	});
 
 	it("makes one in a store partition the nest runs, journalling the run", async () => {
-		const partition = join(store, `${HASH}-world-testPartition1/bin/run`);
+		const partition = join(store, `${HASH}-shoal-ternPart1/bin/run`);
 		const ran = await fenced(
 			`${quoted(process.execPath)} client.cjs ${quoted(partition)}`,
 		);

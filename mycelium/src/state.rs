@@ -15,31 +15,31 @@ use crate::wire::Event;
 /// with room to spare.
 pub const KEPT_MESSAGES: usize = 50_000;
 
+mod sessions;
+mod taken;
+#[cfg(test)]
+pub(crate) use sessions::COPIED;
+pub use sessions::Handed;
+pub use taken::Taken;
+
 /// The sessions and messages one node holds.
 #[derive(Debug, Default)]
 pub struct State {
-    sessions: BTreeMap<String, Session>,
+    /// Each shared, as each message is: one that moves is held anew.
+    sessions: BTreeMap<String, Arc<Session>>,
     /// How many times the sessions have been set.
     sessions_set: u64,
     /// Each shared, so a reader takes them all while the node is locked
     /// by counting each once more, and reads them once it is let go.
     messages: VecDeque<Arc<Message>>,
     message_ids: HashSet<String>,
+    /// How many messages were kept in all, those let go of among them.
+    came: u64,
     /// What waits among the messages, kept as each comes.
     unanswered: Unanswered,
 }
 
 impl State {
-    /// Every session, by id.
-    pub fn sessions(&self) -> Vec<Session> {
-        self.sessions.values().cloned().collect()
-    }
-
-    /// Every session, by id, as held.
-    pub fn each_session(&self) -> impl Iterator<Item = &Session> {
-        self.sessions.values()
-    }
-
     /// Every message held, in the order they were sent.
     pub fn messages(&self) -> impl Iterator<Item = &Message> {
         self.messages.iter().map(AsRef::as_ref)
@@ -59,8 +59,7 @@ impl State {
     pub fn purposes(&self, machine: &str) -> HashMap<String, String> {
         let mut purposes = HashMap::new();
         let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = self
-            .sessions
-            .values()
+            .each_session()
             .partition(|session| session.machine == machine);
         for session in elsewhere.into_iter().chain(here) {
             if let Some(working_on) = &session.working_on {
@@ -128,8 +127,8 @@ impl State {
             events.push(Event::SessionForgotten { id });
         }
         for session in sessions {
-            if self.sessions.get(&session.id) != Some(&session) {
-                self.sessions.insert(session.id.clone(), session.clone());
+            if self.sessions.get(&session.id).map(AsRef::as_ref) != Some(&session) {
+                (self.sessions).insert(session.id.clone(), Arc::new(session.clone()));
                 events.push(Event::SessionChanged {
                     session: Box::new(session),
                 });
@@ -151,6 +150,7 @@ impl State {
             .messages
             .partition_point(|held| sent_first(held, &message));
         self.messages.insert(at, Arc::new(message.clone()));
+        self.came += 1;
         self.unanswered
             .add(&message, jiff::Timestamp::now().as_millisecond());
         while self.messages.len() > KEPT_MESSAGES {
@@ -365,6 +365,7 @@ mod tests {
             held_before: Vec::new(),
             joined: None,
             unjoined_since: None,
+            uses: None,
             attach: None,
             host: None,
             conversation: None,

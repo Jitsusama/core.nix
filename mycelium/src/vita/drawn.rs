@@ -24,6 +24,7 @@ pub fn drawn(count: &Value, look: &Look) -> String {
     let rows = [
         ("cells", cells(&count["cells"])),
         ("ended", ended(&count["ended"])),
+        ("necromass", necromass(&count["necromass"])),
         ("questions", questions(&count["questions"], &count["at"])),
         ("needs", unread_whole(&count["needs"])),
         ("overload", unread_whole(&count["overloaded"])),
@@ -164,6 +165,7 @@ const STANDINGS: &[(&str, &str)] = &[
     ("paused", "paused"),
     ("needs_you", "needs you"),
     ("out_of_reach", "out of reach"),
+    ("lately_out_of_reach", "lately out of reach"),
     ("stuck", "stuck"),
 ];
 
@@ -197,6 +199,31 @@ fn ended(group: &Value) -> Said {
     ];
     said.extend(items(group, &hows));
     said.extend(machines_unread(group));
+    row(group, said)
+}
+
+/// The sessions that ended across the realm, by how each ended in the
+/// mycelium's words, as the humus says.
+fn necromass(group: &Value) -> Said {
+    let Some(n) = group["n"].as_u64() else {
+        return unread_whole(group);
+    };
+    let machines = group["machines"].as_u64().unwrap_or_default();
+    let on = counted(machines, "machine", "machines");
+    let mut said = vec![format!("{} ended in the last day on {on}", figure(n))];
+    let hows = [
+        ("septum", "septum"),
+        ("landed", "landed"),
+        ("autolysis", "autolysis"),
+        ("tended", "ended by tending"),
+        ("lost", "lost"),
+        ("dieback", "dieback"),
+        ("other", "otherwise"),
+        ("unsaid", "not said"),
+    ];
+    said.extend(items(group, &hows));
+    let unread = group["lines_unread"].as_u64().filter(|n| *n > 0);
+    said.extend(unread.map(|n| counted(n, "line not read", "lines not read")));
     row(group, said)
 }
 

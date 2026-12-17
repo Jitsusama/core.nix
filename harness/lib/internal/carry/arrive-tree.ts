@@ -24,7 +24,7 @@ import { within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
-import { flagIn, type HandedTree, underHome } from "./handover.ts";
+import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import {
 	BOUNDED,
@@ -181,6 +181,14 @@ export async function arriveTree(
 			why: `Its done file names ${flag}, which git could read as an option, so it isn't given to git.`,
 		};
 	}
+	const helper = helperIn(tree);
+	if (helper !== undefined) {
+		return {
+			...line,
+			did: "refused",
+			why: `Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
+		};
+	}
 	const judge = () =>
 		placeJudged(path, here.home, here.trees, undefined, here.room?.trees);
 	const placed = judge();
@@ -309,13 +317,18 @@ async function readyTree(
 				tree.origin,
 				here.home,
 			);
-			if (checkout !== undefined) {
-				const holder = await holderOf(exec, checkout, tree.branch);
-				if (holder !== undefined) {
-					return no(
-						`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
-					);
-				}
+			const holder =
+				checkout === undefined
+					? undefined
+					: await holderOf(exec, checkout, tree.branch);
+			if (holder !== undefined && tree.own !== true) {
+				return no(
+					`Its branch ${tree.branch} is checked out at ${holder}, which shares its branches, so it isn't moved from under it.`,
+				);
+			}
+			// A checkout of the session's own whose branch is held there
+			// is cloned below, apart, with branches of its own.
+			if (checkout !== undefined && holder === undefined) {
 				const cut = await cutFrom(exec, checkout, path, tree.branch);
 				return "why" in cut ? no(cut.why) : { kind: "cut", ...cut };
 			}

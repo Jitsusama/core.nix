@@ -26,14 +26,18 @@ const EVALUATED: &str = "CHANGED_CHECKS_EVALUATED";
 /// Says this run has evaluated, where it was told a pipe to say so on,
 /// so whoever holds a turn for it gives the turn back while it builds.
 pub fn evaluated() {
-    if let Some(pipe) = std::env::var_os(EVALUATED)
+    // A name of nothing is a starter's way of naming none.
+    if let Some(pipe) = std::env::var_os(EVALUATED).filter(|pipe| !pipe.is_empty())
         && let Err(error) = told(Path::new(&pipe))
     {
-        // The two a starter brings about, in plain words: the system's
-        // own for them name neither a reader nor a link.
+        // The two a starter brings about, in plain words, since the
+        // system's own for them name neither a reader nor a link; its
+        // own follow, since each number has a rarer cause the plain
+        // words would get wrong (a socket by that name; a folder on
+        // the way that links round).
         let why = match error.raw_os_error() {
-            Some(libc::ENXIO) => "nobody reads it".to_owned(),
-            Some(libc::ELOOP) => "it is a link".to_owned(),
+            Some(libc::ENXIO) => format!("nobody reads it: {error}"),
+            Some(libc::ELOOP) => format!("it is a link: {error}"),
             _ => error.to_string(),
         };
         eprintln!(
@@ -96,7 +100,7 @@ pub fn taken(path: &Path, waiting: impl FnOnce()) -> Result<File, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scratch::Scratch;
+    use crate::scratch::{Scratch, a_while, soon};
     use std::os::unix::fs::OpenOptionsExt;
     use std::sync::mpsc;
     use std::time::Duration;
@@ -170,17 +174,30 @@ mod tests {
         // an opening that waited and was let go by some reader is told
         // from one that never waited (council 000007 of #12763, F3).
         drop(reader);
-        let mut gone = refused(&pipe);
-        for _ in 0..400 {
-            if gone == Some(Some(libc::ENXIO)) {
-                break;
-            }
-            // Polls: a child another case started holds this reader's
-            // end until it becomes its program, and no event says so.
-            std::thread::sleep(Duration::from_millis(5));
-            gone = refused(&pipe);
+        // Asked on a thread of its own and waited for a while, as the
+        // held turn above is: an opening that lost its `O_NONBLOCK`
+        // waits for a reader for good, and the case would stand with
+        // it, where this says so by name (council 000008, F26, F33).
+        let (answered, answer) = mpsc::channel();
+        let asked = pipe.clone();
+        std::thread::spawn(move || answered.send(told(&asked).is_err()));
+        if answer.recv_timeout(a_while()).is_err() {
+            // Lets the opening go, so no thread is left in it, itself
+            // waiting on nobody.
+            let _reader = OpenOptions::new()
+                .read(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open(&pipe);
+            panic!("the opening of a pipe nobody reads waited for a reader");
         }
-        assert_eq!(gone, Some(Some(libc::ENXIO)), "a pipe nobody reads");
+        // A child another case started holds this reader's end until it
+        // becomes its program, and no event says so: `soon` asks again
+        // for as long as a busy host is allowed (F32, F41).
+        assert!(
+            soon(|| refused(&pipe) == Some(Some(libc::ENXIO))),
+            "a pipe nobody reads: {:?}",
+            refused(&pipe)
+        );
         // A link by that name isn't followed, though it leads to a
         // pipe a reader holds: followed, the letter would be written
         // there, where a link to a plain file is refused either way

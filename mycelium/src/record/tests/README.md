@@ -16,6 +16,12 @@ part that stands by itself are here, a file each:
   same one standing whichever is heard first, the narrowed one over
   the whole repository's; and posting only where it stands and bids
   a post.
+- `as_written.rs`: a record's words read as they were written. A
+  presence, a return or a word of one, a want's id, ask and marks,
+  and a message's field this build doesn't know, each under the one
+  name the JSON library keeps to itself, are never the text under
+  that name read again; and one past reading costs its record that
+  word alone.
 - `bidding.rs`: what a node keeps of a person's bidding on a change,
   read from its text. Written again as it was said; each mode by its
   word; none where its mode is another word, no surface was proved,

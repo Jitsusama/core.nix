@@ -25,6 +25,17 @@
 //! again, half a day at most. Only what a record serves is kept, so
 //! no line the daemon holds back and no secret's ask is in the file.
 //!
+//! A session may ask several things at once, its first and those
+//! beside it (`also`), and each takes an answer of its own. One to a
+//! thing beside the first is kept as that thing alone, under its
+//! session and marked `beside`, which is never served itself. What he
+//! answered is shown no more, the next thing moved up in its place
+//! (`moved_up`), and each answer goes to its own want as its session
+//! says that thing again, one in the node's hands at a time, ending
+//! as an answer to a first does. Before, an address held one answer,
+//! so what moved up was his to read and not to answer until its
+//! session was back (2026-12-16).
+//!
 //! The line a reply ends on offers no answers, and is the commonest
 //! ask there is: unheard, it is served taking his own words, so more
 //! can be said to it than Put It Off. His words to one are never
@@ -35,15 +46,23 @@
 //! them from when he wrote them. Where it says the line no more they
 //! go under the header, as an answer to a question does.
 //!
-//! His answer is held in this daemon's memory alone, never in the
-//! file: a program he runs may write there, and an answer read from
-//! it would be handed to a session as his with no press of his. So a
-//! daemon started again holds each ask and no answer, and one he had
-//! answered whose session is still unheard is his to answer again.
-//! That is no silent loss: the file says that he answered and when,
-//! never what, so the ask comes back saying when he answered it, and
-//! the journal says the loss once. A mark laid there by another hand
-//! makes a row say he answered before, and grants nothing.
+//! His answer is never in the file: a program he runs may write
+//! there, and an answer read from it would be handed to a session as
+//! his with no press of his. It is held in this daemon's memory, and
+//! handed at each change to the service manager, sealed, which hands
+//! it back to the daemon it starts next (`owed`): so a start of the
+//! daemon inside his login leaves an ask he answered as it was, off
+//! his list and owed its session. The manager's store ends with his
+//! login. Past a log-out or a reboot the daemon holds each ask and no
+//! answer, and one he had answered whose session is still unheard is
+//! his to answer again. That is no silent loss: the file says that
+//! he answered and when, never what, so the ask comes back saying
+//! when he answered it, and the journal says the loss once. A mark
+//! laid there by another hand makes a row say he answered before,
+//! and grants nothing. The page an answer in his words was pressed
+//! on is held with it, in memory and in what the manager is handed,
+//! so the answer is handed as a page's past a start too
+//! (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -57,11 +76,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
+
+mod owed;
 
 /// The file beside the daemon's others that keeps the asks, so a daemon
 /// started again still holds each one standing.
 pub const FILE: &str = "wants-kept.json";
+
+/// The key an entry of the file bears where its ask was held through
+/// a park of its session, and no entry else.
+const PARKED: &str = "heldThroughPark";
 
 /// How long an ask whose session was unheard still stands once that
 /// session is heard again without it: a session started again says its
@@ -69,6 +95,14 @@ pub const FILE: &str = "wants-kept.json";
 /// gives a seat started again these thirty seconds too before it lets
 /// go what he took out of For You (ForYouGone.js's `ENDED_AFTER`).
 pub const BACK_FOR_MS: i64 = 30_000;
+
+/// How long no session record of the node's, its listing whole, has
+/// to name an ask's address before the ask says so (`unlistedSince`):
+/// a session moving or started again is named again well inside it.
+/// The ask stands on all the same, since a machine stopped or out of
+/// reach for a night shows the same, and absence alone ends no ask
+/// (DM2UB0 and VV0WMB, 2026-12-16).
+pub const UNLISTED_AFTER_MS: i64 = 15 * 60_000;
 
 /// How long after an answer was handed to the node it may be handed
 /// again, at a making of the rows, where nothing said how it went:
@@ -99,7 +133,11 @@ const QUOTED_AT_MOST: usize = 600;
 
 /// The most asks kept: each is a record and is read at every making,
 /// and an ended session's ask he never answers stands for good, so
-/// past these the one asked longest ago is let go, and said.
+/// past these the one asked longest ago is let go, and said. A thing
+/// he answered beside a first is an ask of its own to this count
+/// (`beside`), so a session whose three things he answered counts
+/// three, and what goes first at the bound is such an answer, the
+/// oldest, before any record with a thing he has yet to answer.
 const AT_MOST: usize = 64;
 
 /// How long his yes to an approval stays owed: a gate that says the
@@ -123,12 +161,20 @@ pub enum Heard {
     Held,
     /// No session running or parked says a presence under the address.
     Unheard,
+    /// As `Unheard`, and more: the node's listing, whole, holds no
+    /// record at all that names the address.
+    Unlisted,
     /// A presence is said under the address, by none of the sessions
     /// that stood under it as its ask was last made: that session ended
     /// and another began there, which says the ask again seconds on, if
     /// at all. Its ask stands as one whose session came back without
     /// it, from now.
     Anew,
+    /// A presence under the address names the ask as one its session
+    /// holds for its wake (the harness's `heldAsks`), that session
+    /// `parked` or on its way back: the ask stands, silent, however
+    /// long, and his answer to it goes at once, which wakes it.
+    Holding { parked: bool },
 }
 
 /// One ask kept.
@@ -161,6 +207,61 @@ struct Stood {
     out: Out,
     /// How many times it was handed the node as words.
     words: u8,
+    /// How it stands by a park of its session.
+    park: Park,
+    /// Since when its session says it again after holding it so, his
+    /// answer handed at his pick and taken by the node: that copy is
+    /// given `GIVEN_AGAIN_MS` from then to be read, past which the
+    /// answer is handed once more. None once it was.
+    woke_at: Option<i64>,
+    /// Whether the node's listings name its address still.
+    listing: Listing,
+    /// The sessions that said a presence under its address as it was
+    /// last made, each by its key in the node's listing: held in this
+    /// daemon's memory alone, so one read from the file names none.
+    askers: Askers,
+}
+
+/// The sessions known to have asked an ask kept. Held in memory
+/// alone, so it is no part of whether two asks kept are the same:
+/// one read from the file is the one that was written.
+#[derive(Clone, Debug, Default)]
+struct Askers(Vec<String>);
+
+impl PartialEq for Askers {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+/// How an ask's address stands in the node's listings: named by some
+/// session's record, or by none `since` then, in listings that were
+/// whole, and for `long` enough by now that the ask says so.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Listing {
+    #[default]
+    Named,
+    Unnamed {
+        since: i64,
+        long: bool,
+    },
+}
+
+/// How an ask stands by a park of its session: never held through
+/// one; held now, a presence naming it as held for its session's wake
+/// as last weighed, that session `parked` or on its way back; or held
+/// before, so it rang before its park and rings no more for being
+/// said again. The file says of an ask only that it was held
+/// (`PARKED`), so a daemon started anew reads it as held before and
+/// rings no second time for it either.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Park {
+    #[default]
+    Never,
+    Held {
+        parked: bool,
+    },
+    Past,
 }
 
 /// Which way an answer owed is in the node's hands: as an answer to
@@ -189,13 +290,15 @@ pub enum Gave {
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -204,6 +307,9 @@ pub struct Kept {
     asks: Vec<Stood>,
     /// Whether what the file should hold moved since it was written.
     unwritten: bool,
+    /// What the service manager was last handed of his answers, which
+    /// it keeps past a start of the daemon (owed.rs).
+    stored: owed::Store,
 }
 
 /// When what a record asks was first asked: where its session asks
@@ -215,6 +321,128 @@ fn first_asked(record: &Value) -> Option<&str> {
     record["firstSince"]
         .as_str()
         .or_else(|| record["since"].as_str())
+}
+
+/// Takes from a record kept that a line of his reached its session
+/// (`writtenTo`): the mark is the session's to say while it runs his
+/// words, and one parked or unheard runs none, so kept it held the
+/// ask out of his pile for as long as the park.
+fn unwritten(record: &mut Value) {
+    if let Some(said) = record.as_object_mut() {
+        let _ = said.remove("writtenTo");
+    }
+}
+
+/// A `thing` a `record` says beside its first, as a record of its
+/// own: the very ask it was there (its start, words, answers, `known`
+/// and `sum` its own, so one he put off stays put off and nothing
+/// reads it as asked anew), under the same session.
+fn under(record: &Value, thing: &Value) -> Value {
+    let mut first = thing.clone();
+    for part in ["key", "kind", "address", "title", "parked"] {
+        if !record[part].is_null() {
+            first[part] = record[part].clone();
+        }
+    }
+    // As wants.rs's `records` says what a record asks: its line, or
+    // its session's title where it says none.
+    let line = first["said"].as_str().filter(|said| !said.is_empty());
+    first["asked"] = line.map_or_else(|| record["title"].clone(), |said| json!(said));
+    first
+}
+
+/// What stands beside a `record`'s first as a record of its own, the
+/// first thing beside it the record's first (`under`) and the rest
+/// beside that: for when the first is the record's no more. None
+/// where nothing stands beside.
+fn next_first(record: &Value) -> Option<Value> {
+    let mut beside = record["also"].as_array()?.clone();
+    if beside.is_empty() {
+        return None;
+    }
+    let mut first = under(record, &beside.remove(0));
+    first["also"] = Value::Array(beside);
+    Some(first)
+}
+
+/// Marks a `record` kept as one of a thing beside a first (`beside`):
+/// it says nothing beside it and no line of his come (`unwritten`),
+/// and is never served itself.
+fn set_beside(record: &mut Value) {
+    if let Some(said) = record.as_object_mut() {
+        let _ = said.remove("also");
+    }
+    unwritten(record);
+    record["beside"] = json!(true);
+}
+
+/// What is kept of a `thing` beside a `record`'s first once he
+/// answers it: that thing under its session (`under`), marked so
+/// (`set_beside`).
+fn beside_of(record: &Value, thing: &Value) -> Value {
+    let mut one = under(record, thing);
+    set_beside(&mut one);
+    one
+}
+
+/// What a `record` shows once the things his answer is kept for
+/// (`answered`) are taken out of it: the record without those of them
+/// beside its first; or, its first answered, the first thing left
+/// beside it as the record's first (`under`), the rest beside that,
+/// which says it was moved up (`movedUp`). None where he answered all
+/// it asks.
+fn moved_up(record: &Value, answered: impl Fn(&Value) -> bool) -> Option<Value> {
+    let beside = record["also"].as_array().map_or(&[][..], Vec::as_slice);
+    let mut left: Vec<Value> = beside
+        .iter()
+        .filter(|thing| !answered(thing))
+        .cloned()
+        .collect();
+    if !answered(record) {
+        let mut whole = record.clone();
+        if left.len() < beside.len() {
+            whole["also"] = Value::Array(left);
+        }
+        return Some(whole);
+    }
+    if left.is_empty() {
+        return None;
+    }
+    let mut first = under(record, &left.remove(0));
+    first["also"] = Value::Array(left);
+    first["movedUp"] = json!(true);
+    Some(first)
+}
+
+/// The last word of a session that said it ended, an end it says
+/// was chosen: which session, by its key in the node's listing, when
+/// it said so, and each thing it asks him still by then, its kind
+/// and its start.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LastWord {
+    pub session: String,
+    pub ended_ms: i64,
+    pub still: Vec<(String, i64)>,
+}
+
+impl LastWord {
+    /// Whether its session took back the `thing` it asked: one begun
+    /// by its end that the word names no more. One begun since, or
+    /// saying no time, is no ask that end could take back; and no
+    /// look is, which a last word never names and the harness
+    /// resolves itself, for the session that takes its work up
+    /// (DM2UB0, 2026-12-16).
+    fn takes_back(&self, thing: &Value) -> bool {
+        let Some(since) = clock::ms_of(&thing["since"]) else {
+            return false;
+        };
+        let kind = thing["wants"].as_str().unwrap_or("");
+        if kind == "look" {
+            return false;
+        }
+        let named = |(one, began): &(String, i64)| one == kind && *began == since;
+        since <= self.ended_ms && !self.still.iter().any(named)
+    }
 }
 
 /// The id a record's want is known to its session by, its kind and
@@ -245,7 +473,17 @@ fn raised(record: &Value) -> &Value {
 /// Whether two records of one session are one raising of one ask:
 /// the same id, saying the same, raised the same time.
 fn same(kept: &Value, made: &Value) -> bool {
-    id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
+    id(kept) == id(made) && sums_alike(kept, made) && raised(kept) == raised(made)
+}
+
+/// Whether the record `made` now sums as `kept` did: by the sum it
+/// has, or by the one it says it had (`sumWas`, wants/summed.rs),
+/// which is what was kept of an ask before the daemon summed it
+/// otherwise. Held to the sum it has alone, such an ask read as
+/// worded anew at the update that changed the summing, and an answer
+/// of his still owed it was let go.
+fn sums_alike(kept: &Value, made: &Value) -> bool {
+    kept["sum"] == made["sum"] || (made["sumWas"].is_string() && kept["sum"] == made["sumWas"])
 }
 
 /// Whether two records of one ask show him the same: its kind, its
@@ -255,17 +493,183 @@ fn same(kept: &Value, made: &Value) -> bool {
 /// sums meet, one reading making both. An entry laid in the file
 /// states its sum and its words apart, so it can carry a real line's
 /// sum over other words; an answer he gave to those is none to what
-/// the session says (the security desk, 2026-12-16).
+/// the session says (the security desk, 2026-12-16). A line that
+/// lists no choice shows alike whether its session says it takes his
+/// words or not (`chosen`): unheard it is served taking them either
+/// way, so words he gave it then are to the ask its session says.
 fn shows_alike(kept: &Value, made: &Value) -> bool {
     ["wants", "said", "whole", "asked", "withheld"]
         .iter()
         .all(|part| kept[*part] == made[*part])
-        && ["choices", "own"]
-            .iter()
-            .all(|part| kept["answers"][*part] == made["answers"][*part])
+        && chosen(kept) == chosen(made)
+}
+
+/// The choices a record lists and whether his own words are taken
+/// beside them, none where it lists no choice: a line that offers
+/// none, and one whose session says it takes his words alone
+/// (`own_words.rs`), which is the same line to what is kept here.
+fn chosen(record: &Value) -> Option<(&Value, &Value)> {
+    let answers = &record["answers"];
+    let listed = answers["choices"].as_array()?;
+    (!listed.is_empty()).then_some((&answers["choices"], &answers["own"]))
+}
+
+impl Park {
+    /// As it stands once no presence names the ask held: one held
+    /// until now was held before, and any other as it was.
+    fn past(self) -> Self {
+        match self {
+            Self::Held { .. } => Self::Past,
+            other => other,
+        }
+    }
 }
 
 impl Stood {
+    /// An ask kept as its session's `record` says it at `address`,
+    /// heard, with no answer of his.
+    fn new(address: String, record: Value) -> Self {
+        Self {
+            address,
+            record,
+            unheard: false,
+            back_at: None,
+            answer: None,
+            taken: false,
+            tried_at: None,
+            missed: false,
+            lost_at: None,
+            out: Out::No,
+            words: 0,
+            park: Park::Never,
+            woke_at: None,
+            listing: Listing::Named,
+            askers: Askers::default(),
+        }
+    }
+
+    /// Whether it is kept of a thing beside a first (`set_beside`),
+    /// for his answer to that thing, and so is never served itself.
+    fn beside(&self) -> bool {
+        self.record["beside"] == true
+    }
+
+    /// Takes the `record` its session's presence makes of it at
+    /// `now_ms`, in place of the one kept, and gives the journal's
+    /// line where his answer to it is let go.
+    ///
+    /// Where his answer is owed it, the answer is marked to hand the
+    /// node now (`Kept::to_give`), unless it was handed within
+    /// `GIVEN_AGAIN_MS` or the node holds something for its address
+    /// that isn't heard of yet (`busy`, which marking this one sets):
+    /// as an answer, or, to a line that offers none, as his words
+    /// alone. One whose answer was lost with a daemon says so on,
+    /// having no answer to hand. It is let go instead, with a line,
+    /// where the ask under that id says otherwise now, or shows him
+    /// otherwise than what was kept did (`shows_alike`), his words
+    /// being to the other, and where it is a yes past
+    /// `YES_STANDS_MS`. Where the node took his answer and this is
+    /// another raising, or says otherwise, it is another ask and the
+    /// answer is let go unsaid.
+    fn said_again(&mut self, record: &Value, busy: &mut bool, now_ms: i64) -> Option<String> {
+        let id = id(record);
+        let reworded = !sums_alike(&self.record, record) || !shows_alike(&self.record, record);
+        if reworded {
+            self.lost_at = None;
+        }
+        let another = reworded || raised(&self.record) != raised(record);
+        self.record = record.clone();
+        self.unheard = false;
+        self.back_at = None;
+        let held = matches!(self.park, Park::Held { .. });
+        self.park = self.park.past();
+        if another {
+            self.park = Park::Never;
+            self.woke_at = None;
+        } else if held && self.taken {
+            // Its session says it again at its wake: the copy handed at
+            // his pick is its to read first.
+            self.woke_at = Some(now_ms);
+        } else if self
+            .woke_at
+            .is_some_and(|woke| now_ms - woke >= GIVEN_AGAIN_MS)
+        {
+            self.woke_at = None;
+            self.taken = false;
+        }
+        if self.taken && another {
+            self.answer = None;
+            self.taken = false;
+        }
+        if !self.owed() {
+            return None;
+        }
+        let why = if reworded {
+            format!("what it asks under {id} says otherwise now than when he answered")
+        } else if self.yes_is_old(now_ms) {
+            format!(
+                "his yes to what it asks under {id} is twelve hours old or more, so it is \
+                 asked of him again"
+            )
+        } else {
+            // What the node holds for this address is heard of first, so
+            // how one handing went is never read as how another did.
+            let due = self
+                .tried_at
+                .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
+            if due && !*busy {
+                self.tried_at = Some(now_ms);
+                let alone = self.said_alone().is_some();
+                self.out = if alone { Out::Said } else { Out::Answer };
+                *busy = true;
+            }
+            return None;
+        };
+        self.tried_at = None;
+        self.out = Out::No;
+        self.answer = None;
+        Some(format!(
+            "agents: his answer kept for {} wasn't given: {why}",
+            self.address
+        ))
+    }
+
+    /// Takes what its session's `record` says at `now_ms`, for one
+    /// kept beside the ask that record is of, and gives whether it
+    /// stands on, with the journal's line where his answer is let go.
+    ///
+    /// Where the record says its thing beside its first, found under
+    /// its id saying the same, else by what it says (its `sum`, or the
+    /// one it says it had, `sums_alike`), since a session moved or
+    /// started again names what it asks anew, else
+    /// under its id saying otherwise, it is kept as that thing
+    /// (`beside_of`) and ends as an answer to a first does
+    /// (`said_again`): it stands while an answer of his is owed it,
+    /// taken for that raising or lost with a daemon. Where the record
+    /// says no such thing, it stands only while his answer is owed,
+    /// marked beside (`set_beside`), for when its session says the
+    /// thing again or stands quiet without it (`Kept::heard`).
+    fn said_beside(
+        &mut self,
+        record: &Value,
+        busy: &mut bool,
+        now_ms: i64,
+    ) -> (bool, Option<String>) {
+        let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
+        let alike = |thing: &&Value| sums_alike(&self.record, thing);
+        let named = things.iter().find(|thing| id(thing) == id(&self.record));
+        let found = named
+            .filter(alike)
+            .or_else(|| things.iter().find(alike))
+            .or(named);
+        let Some(thing) = found else {
+            set_beside(&mut self.record);
+            return (self.owed(), None);
+        };
+        let line = self.said_again(&beside_of(record, thing), busy, now_ms);
+        (self.answer.is_some() || self.lost_at.is_some(), line)
+    }
+
     /// Whether his answer is still owed its session: given, and not
     /// yet taken for it by the node.
     fn owed(&self) -> bool {
@@ -314,8 +718,19 @@ impl Kept {
     /// What `path` keeps, or none where it isn't there, with the
     /// journal's line where a file that is there can't be read, or
     /// holds entries that are no ask, so each says why none stands.
+    /// Each ask is read with the answer of his the service manager
+    /// hands this daemon back for it (owed.rs), as it stood before
+    /// the start.
     #[must_use = "its lines are the journal's"]
     pub fn read(path: &Path) -> (Self, Vec<String>) {
+        let (answers, mut lines) = owed::handed();
+        let (kept, read) = Self::read_with(path, answers.as_ref());
+        lines.extend(read);
+        (kept, lines)
+    }
+
+    /// As `read`, with the `answers` handed back, or none.
+    fn read_with(path: &Path, answers: Option<&Value>) -> (Self, Vec<String>) {
         let file = path.display();
         let bytes = match fs::read(path) {
             Ok(bytes) => bytes,
@@ -337,8 +752,14 @@ impl Kept {
             }
         };
         let entries = said["asks"].as_array().map_or(&[][..], Vec::as_slice);
-        let read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
+        let mut read: Vec<(Stood, bool)> = entries.iter().filter_map(entry).collect();
         let left = entries.len() - read.len();
+        let unmatched = owed::given_back(&mut read, answers);
+        // One kept beside a first says only that he answered a thing:
+        // with no such mark and no answer handed back, as where the
+        // node had taken his answer before a log-out, it has nothing
+        // to say, and it is served as no ask.
+        read.retain(|(one, _)| !one.beside() || one.lost_at.is_some() || one.answer.is_some());
         let mut lines: Vec<String> = (left > 0)
             .then(|| {
                 format!(
@@ -363,24 +784,37 @@ impl Kept {
                 quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
+        // An answer dropped is still in the manager's hands until the
+        // answers are handed it again, so they are at the next write.
         let kept = Self {
-            unwritten: read.iter().any(|(_, anew)| *anew),
+            unwritten: read.iter().any(|(_, anew)| *anew) || unmatched.is_some(),
             asks: read.into_iter().map(|(one, _)| one).collect(),
+            stored: owed::Store::holding(answers.filter(|_| unmatched.is_none())),
         };
+        lines.extend(unmatched);
         (kept, lines)
     }
 
     /// Writes the asks to `path` whole, renamed into place, where what
-    /// it should hold moved since it was last written.
+    /// it should hold moved since it was last written, his answers
+    /// handed to the service manager first (owed.rs): a daemon stopped
+    /// between the two is handed an answer the file doesn't mark,
+    /// which it takes, and never a mark with no answer behind it.
     ///
     /// # Errors
     ///
-    /// Why the file couldn't be written; it is written again at the
-    /// next move.
+    /// Why the file couldn't be written, or the manager not handed his
+    /// answers; each is done again at the next move.
     pub fn write(&mut self, path: &Path) -> io::Result<()> {
         if !self.unwritten {
             return Ok(());
         }
+        let said = self.answers_said();
+        let stored = self.stored.keep(&said).map_err(|why| {
+            io::Error::other(format!(
+                "his answers aren't kept past a start of this daemon: {why}"
+            ))
+        });
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -392,21 +826,28 @@ impl Kept {
                 // an answer still owed, which a daemon started again
                 // reads as lost, and of one lost before.
                 let owed = one.answer.as_ref().filter(|_| one.owed());
-                json!({
+                let mut entry = json!({
                     "address": one.address,
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
                     "answeredAt": owed.and_then(|answer| answer["at"].as_i64()),
                     "lostAt": one.lost_at,
-                })
+                });
+                if one.park != Park::Never {
+                    entry[PARKED] = json!(true);
+                }
+                if let Listing::Unnamed { since, .. } = one.listing {
+                    entry["unlistedAt"] = json!(since);
+                }
+                entry
             })
             .collect();
         let writing = path.with_extension("json.new");
         fs::write(&writing, json!({"v": 1, "asks": asks}).to_string())?;
         fs::rename(&writing, path)?;
         self.unwritten = false;
-        Ok(())
+        stored
     }
 
     /// Takes what the sessions ask now, `made` (wants.rs's `records`),
@@ -440,12 +881,46 @@ impl Kept {
         }
         let asking: Vec<String> = made.iter().map(address).collect();
         self.asks.retain_mut(|one| {
+            let unnamed = match std::mem::take(&mut one.listing) {
+                Listing::Unnamed { since, .. } => Some(since),
+                Listing::Named => None,
+            };
             if asking.contains(&one.address) {
                 one.back_at = None;
                 return true;
             }
             let stands = heard(&one.address);
-            if stands == Heard::Unheard {
+            if let Heard::Holding { parked } = stands
+                && !one.beside()
+            {
+                one.park = Park::Held { parked };
+                one.unheard = true;
+                one.back_at = None;
+                one.woke_at = None;
+                // His answer goes now, which wakes its session, and
+                // again a minute on where the node missed it.
+                let due = one
+                    .tried_at
+                    .is_none_or(|tried| now_ms - tried >= WORDS_AGAIN_MS);
+                if one.owed() && due {
+                    one.tried_at = Some(now_ms);
+                    one.out = Out::Answer;
+                }
+                return true;
+            }
+            one.park = one.park.past();
+            if stands == Heard::Unlisted {
+                let since = unnamed.unwrap_or(now_ms);
+                let long = now_ms - since >= UNLISTED_AFTER_MS;
+                one.listing = Listing::Unnamed { since, long };
+            }
+            // One kept beside a first stands as unheard while its
+            // session holds asks for its wake: his answer goes to no
+            // want a parked session may not hold.
+            if matches!(
+                stands,
+                Heard::Unheard | Heard::Unlisted | Heard::Holding { .. }
+            ) {
                 one.unheard = true;
                 one.back_at = None;
                 one.taken = false;
@@ -532,35 +1007,28 @@ impl Kept {
     }
 
     /// Keeps the `record` a session's presence makes at `now_ms`, and
-    /// lets go what else was kept of that session with no answer owed,
-    /// since it asks something else now. It is the ask kept under its
-    /// id, or, before that, one kept with an answer owed that says the
-    /// same, whatever id or raising it had: a session moved or started
-    /// again raises what it asked anew.
-    ///
-    /// Where his answer is owed it, the answer is marked to hand the
-    /// node now (`to_give`), unless it was handed within
-    /// `GIVEN_AGAIN_MS` or the node holds something for its address
-    /// that isn't heard of yet: as an answer, or, to a line that
-    /// offers none, as his words alone. One whose answer was lost with a
-    /// daemon is found by what it says as well, and says so on, having
-    /// no answer to hand. It is let go instead, with a line, where the
-    /// ask under that id says otherwise now, or shows him otherwise
-    /// than what was kept did (`shows_alike`), his words being to the
-    /// other, and where it is a yes past `YES_STANDS_MS`. Where the
-    /// node took his answer and this is another raising, or says
-    /// otherwise, it is another ask and the answer is let go unsaid.
-    fn asked(&mut self, record: &Value, now_ms: i64) -> Option<String> {
+    /// lets go what else was kept of that session with no answer of
+    /// his, since it asks something else now. It is the ask kept under
+    /// its id, or, before that, one kept with an answer owed, or lost
+    /// with a daemon, that says the same, whatever id or raising it
+    /// had: a session moved or started again raises what it asked
+    /// anew. That one is weighed as `Stood::said_again` has it, and
+    /// each other kept under the address against what the record says
+    /// beside its first (`Stood::said_beside`), so only the ask last
+    /// made is a record of its own under an address. One answer for an
+    /// address is in the node's hands at a time, the first's before
+    /// any beside it: the next goes at the next making of the rows,
+    /// which wakes for none. Gives the journal's lines of each answer
+    /// let go.
+    fn asked(&mut self, record: &Value, now_ms: i64) -> Vec<String> {
         let (address, id) = (address(record), id(record));
         let owed = self.asks.iter().find(|one| {
             one.address == address
                 && (one.owed() || one.lost_at.is_some())
-                && one.record["sum"] == record["sum"]
+                && sums_alike(&one.record, record)
         });
         let kept = owed.map_or_else(|| id.clone(), |one| self::id(&one.record));
-        self.asks
-            .retain(|one| one.address != address || self::id(&one.record) == kept || one.owed());
-        let busy = self
+        let mut busy = self
             .asks
             .iter()
             .any(|one| one.address == address && one.flying(now_ms));
@@ -568,100 +1036,103 @@ impl Kept {
             .asks
             .iter()
             .position(|one| one.address == address && self::id(&one.record) == kept);
-        let Some(one) = at.map(|at| &mut self.asks[at]) else {
-            self.asks.push(Stood {
-                address,
-                record: record.clone(),
-                unheard: false,
-                back_at: None,
-                answer: None,
-                taken: false,
-                tried_at: None,
-                missed: false,
-                lost_at: None,
-                out: Out::No,
-                words: 0,
-            });
-            return None;
-        };
-        let reworded = one.record["sum"] != record["sum"] || !shows_alike(&one.record, record);
-        if reworded {
-            one.lost_at = None;
-        }
-        let another = reworded || raised(&one.record) != raised(record);
-        one.record = record.clone();
-        one.unheard = false;
-        one.back_at = None;
-        if one.taken && another {
-            one.answer = None;
-            one.taken = false;
-        }
-        if !one.owed() {
-            return None;
-        }
-        let why = if reworded {
-            format!("what it asks under {id} says otherwise now than when he answered")
-        } else if one.yes_is_old(now_ms) {
-            format!(
-                "his yes to what it asks under {id} is twelve hours old or more, so it is \
-                 asked of him again"
-            )
+        let mut lines = Vec::new();
+        let first = if let Some(at) = at {
+            lines.extend(self.asks[at].said_again(record, &mut busy, now_ms));
+            at
         } else {
-            // What the node holds for this address is heard of first, so
-            // how one handing went is never read as how another did.
-            let due = one
-                .tried_at
-                .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
-            if due && !busy {
-                one.tried_at = Some(now_ms);
-                let alone = one.said_alone().is_some();
-                one.out = if alone { Out::Said } else { Out::Answer };
-            }
-            return None;
+            self.asks.push(Stood::new(address.clone(), record.clone()));
+            self.asks.len() - 1
         };
-        one.tried_at = None;
-        one.out = Out::No;
-        one.answer = None;
-        Some(format!(
-            "agents: his answer kept for {address} wasn't given: {why}"
-        ))
+        let mut at = 0;
+        self.asks.retain_mut(|one| {
+            at += 1;
+            if one.address != address || at == first + 1 {
+                return true;
+            }
+            let (stands, line) = one.said_beside(record, &mut busy, now_ms);
+            lines.extend(line);
+            stands
+        });
+        lines
+    }
+
+    /// Whether his answer is kept, owed or taken, for the raising of
+    /// a `thing` the session at `address` asks, its first or one
+    /// beside that.
+    fn answer_held(&self, address: &str, thing: &Value) -> bool {
+        self.asks
+            .iter()
+            .any(|one| one.answer.is_some() && one.address == address && same(&one.record, thing))
+    }
+
+    /// When he gave an answer to that very raising of a `thing` the
+    /// session at `address` asks which went with the daemon holding
+    /// it, so its row says he answered before.
+    fn lost(&self, address: &str, thing: &Value) -> Option<i64> {
+        let stood = |one: &&Stood| {
+            one.answer.is_none() && one.address == address && same(&one.record, thing)
+        };
+        self.asks.iter().filter(stood).find_map(|one| one.lost_at)
+    }
+
+    /// The first thing `one` asks that he has not answered, its first
+    /// or one beside that; none where he answered all of it, and for
+    /// one kept beside a first, which shows him no ask of its own.
+    fn unanswered<'a>(&self, one: &'a Stood) -> Option<&'a Value> {
+        if one.beside() {
+            return None;
+        }
+        let beside = one.record["also"].as_array().into_iter().flatten();
+        std::iter::once(&one.record)
+            .chain(beside)
+            .find(|thing| !self.answer_held(&one.address, thing))
     }
 
     /// Lets go the asks past `AT_MOST`: those whose session is unheard
     /// first, which an ended session's stay for good; among them one
-    /// he answered before one he didn't, since an answer let go costs
-    /// him a press when its session is back and an ask let go is off
-    /// his list unmet; and of those the one asked longest ago, each
-    /// with the journal's line. One whose session is heard is made
-    /// again of its presence, so it costs him nothing and goes unsaid.
+    /// he answered before one with a thing he didn't, since an answer
+    /// let go costs him a press when its session is back and an ask
+    /// let go is off his list unmet; and of those the one asked
+    /// longest ago, each with the journal's line: one for his answer
+    /// to it never given, and one for what it asked, from the first
+    /// thing he had not answered on, being off his list. One whose
+    /// session is heard is made again of its presence, so it costs
+    /// him nothing and goes unsaid, as does one kept beside a first
+    /// for saying only that he answered before.
     fn bounded(&mut self) -> Vec<String> {
         let mut lines = Vec::new();
         while self.asks.len() > AT_MOST {
-            let since = |one: &Stood| one.record["since"].as_str().unwrap_or("").to_owned();
+            let since = |thing: &Value| thing["since"].as_str().unwrap_or("").to_owned();
             let first = |at: &usize| {
                 let one = &self.asks[*at];
-                (!one.unheard, one.answer.is_none(), since(one))
+                let unmet = self.unanswered(one).is_some();
+                (!one.unheard, unmet, since(&one.record))
             };
             let Some(oldest) = (0..self.asks.len()).min_by_key(first) else {
                 break;
             };
+            let unmet = self.unanswered(&self.asks[oldest]).map(since);
             let gone = self.asks.remove(oldest);
             // Said by what it costs him, so a reader of the journal
             // counts each ask that left his list unanswered.
             if !gone.unheard {
                 continue;
             }
-            let how = if gone.answer.is_some() {
-                "his answer to it never given"
-            } else {
-                "unanswered, and off his list from now"
-            };
-            lines.push(format!(
-                "agents: let go what {} asked at {}, {how}: the oldest of the asks kept, \
-                 past the {AT_MOST} kept at most",
-                gone.address,
-                since(&gone)
-            ));
+            let answered = gone.answer.is_some().then(|| since(&gone.record));
+            let costs = [
+                (answered, "his answer to it never given"),
+                (unmet, "unanswered, and off his list from now"),
+            ];
+            for (since, how) in costs {
+                lines.extend(since.map(|since| {
+                    format!(
+                        "agents: let go what {} asked at {since}, {how}: the oldest of the \
+                         asks kept, past the {AT_MOST} kept at most",
+                        gone.address
+                    )
+                }));
+            }
         }
         lines
     }
@@ -669,54 +1140,74 @@ impl Kept {
     /// The want records served: those `made` of the sessions' presences
     /// but any that is the raising his answer is kept for, owed or
     /// taken, which is answered from what is kept and shown no more
-    /// (`asked` makes what is kept say the raising made); and each ask
+    /// (`asked` makes what is kept say the raising made), what it
+    /// asks beside that served in its place (`moved_up`); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
     /// for nothing, as what stands beside it does (`also`), the oldest
     /// ask first as the records come, one that offers no answers taking
     /// his own words (`own_words`). One of either whose answer went
     /// with a daemon says when he gave it (`answeredAt`, the name the
     /// file gives that moment), so its row tells him he answered and
-    /// is asked again.
+    /// is asked again. Of either, each thing his answer is kept for is
+    /// shown no more, at its first or beside it: one whose first he
+    /// answered serves the first thing of it he has not, moved up, and
+    /// one he answered whole serves nothing. One kept beside a first
+    /// (`beside`) is never served itself.
     #[must_use]
     pub fn standing(&self, made: Vec<Value>) -> Vec<Value> {
         let asking: Vec<String> = made.iter().map(address).collect();
-        let answered = |record: &Value| {
-            self.asks.iter().any(|one| {
-                one.answer.is_some() && one.address == address(record) && same(&one.record, record)
-            })
-        };
-        // When he gave an answer to that very raising which went with
-        // the daemon holding it, so its row says he answered before.
-        let lost = |record: &Value| {
-            let kept = self.asks.iter().find(|one| {
-                one.answer.is_none() && one.address == address(record) && same(&one.record, record)
-            });
-            kept.and_then(|one| one.lost_at)
+        // One said again that stood held through a park rang before it.
+        let quiet = |record: &Value| {
+            let stood = |one: &&Stood| one.address == address(record) && same(&one.record, record);
+            let rang = |one: &Stood| one.park != Park::Never;
+            self.asks.iter().find(stood).is_some_and(rang)
         };
         let mut all: Vec<Value> = made
             .into_iter()
-            .filter(|record| !answered(record))
+            .filter_map(|record| {
+                let at = address(&record);
+                moved_up(&record, |thing| self.answer_held(&at, thing))
+            })
             .map(|mut record| {
-                if let Some(at) = lost(&record) {
+                if let Some(at) = self.lost(&address(&record), &record) {
                     record["answeredAt"] = json!(at);
+                }
+                if quiet(&record) {
+                    record["rings"] = json!(false);
                 }
                 record
             })
             .collect();
         for one in &self.asks {
-            if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
-                let mut record = one.record.clone();
+            if one.unheard && !one.beside() && !asking.contains(&one.address) {
+                let held = |thing: &Value| self.answer_held(&one.address, thing);
+                let Some(mut record) = moved_up(&one.record, held) else {
+                    continue;
+                };
+                // Read before its answers are said anew, which name
+                // no raising.
+                let lost = self.lost(&one.address, &record);
                 record["unheard"] = json!(true);
+                // Whether its session is parked now, where a presence
+                // names it held: the record says it as it was made.
+                if let Park::Held { parked } = one.park {
+                    record["parked"] = json!(parked);
+                }
                 if let Some(own) = own_words(&record) {
                     record["answers"] = own;
                 }
-                if let Some(at) = one.lost_at {
+                if let Some(at) = lost {
                     record["answeredAt"] = json!(at);
+                }
+                if let Listing::Unnamed { since, long: true } = one.listing {
+                    record["unlistedSince"] = json!(clock::text_of(since));
                 }
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
                     beside["rings"] = json!(false);
+                    unwritten(beside);
                 }
+                unwritten(&mut record);
                 all.push(record);
             }
         }
@@ -724,43 +1215,221 @@ impl Kept {
         all
     }
 
-    /// Keeps his `answer` to what the session at `address` asks, its
-    /// session unheard, at `now_ms`; false where no such ask is kept,
-    /// or it is answered already.
+    /// Keeps his `answer` to a thing the session at `address` asks,
+    /// its session unheard, at `now_ms`: the thing the answer's `want`
+    /// names, by the want it offers its answers under, the one an
+    /// unheard line that offers none is served under (`own_words`) or
+    /// the id its session knows it by (`id`), or, naming none, the
+    /// first thing he has not answered. One to a thing beside the
+    /// first is kept as that thing alone (`beside_of`), in place of
+    /// what said his answer to it was lost with a daemon. False where
+    /// no such thing is kept, or it is answered already.
     pub fn answered(&mut self, address: &str, answer: &Value, now_ms: i64) -> bool {
         let address = capitals(address);
-        let Some(one) = self
-            .asks
-            .iter_mut()
-            .find(|one| one.address == address && one.unheard && one.answer.is_none())
-        else {
+        let served = |one: &Stood| one.address == address && one.unheard && !one.beside();
+        let Some(top) = self.asks.iter().position(served) else {
             return false;
         };
+        let record = &self.asks[top].record;
+        let held = |thing: &&Value| self.answer_held(&address, thing);
+        let want = answer["want"].as_str();
+        let names = |thing: &&Value| {
+            let own = own_words(thing);
+            let served = own.as_ref().and_then(|own| own["want"].as_str());
+            let offered = thing["answers"]["want"].as_str();
+            want.is_some_and(|want| {
+                offered == Some(want) || served == Some(want) || id(thing) == want
+            })
+        };
+        let beside = record["also"].as_array().into_iter().flatten();
+        let mut things = std::iter::once(record).chain(beside);
+        let thing = if want.is_some() {
+            things.find(names)
+        } else {
+            things.find(|thing| !held(thing))
+        };
+        let Some(thing) = thing.filter(|thing| !held(thing)) else {
+            return false;
+        };
+        let made = (!std::ptr::eq(thing, record)).then(|| beside_of(record, thing));
+        let at = made.map_or(top, |made| {
+            let lost =
+                |one: &Stood| one.address == address && one.beside() && same(&one.record, &made);
+            self.asks.iter().position(lost).unwrap_or_else(|| {
+                self.asks.push(Stood::new(address.clone(), made));
+                self.asks.len() - 1
+            })
+        });
         let mut kept = answer.clone();
         kept["at"] = json!(now_ms);
+        let one = &mut self.asks[at];
         one.answer = Some(kept);
         one.taken = false;
         one.lost_at = None;
+        one.unheard = true;
         self.unwritten = true;
         true
+    }
+
+    /// Whether an ask kept under `address` is one of `names`, each the
+    /// `{ want, raised }` a presence names an ask its session holds
+    /// for its wake by (the harness's `heldAsks`): the id its session
+    /// knows the want by and the count of its raising. One raised with
+    /// no count is named by none.
+    #[must_use]
+    pub fn holds(&self, address: &str, names: &[Value]) -> bool {
+        let address = capitals(address);
+        let listed = |one: &Stood| {
+            let (want, count) = (&one.record["answers"]["want"], raised(&one.record));
+            let same = |name: &Value| name["want"] == *want && name["raised"] == *count;
+            want.is_string() && count.is_number() && names.iter().any(same)
+        };
+        // Not one kept beside a first: a session that holds only that
+        // thing for its wake doesn't hold the first, and what is
+        // served of its address would say it did.
+        self.asks
+            .iter()
+            .any(|one| one.address == address && !one.beside() && listed(one))
     }
 
     /// Says put off the ask the daemon knows as `known`, where its
     /// session is unheard: no presence makes its record anew to say
     /// so (wants.rs's `asks`), and the shell leaves out of what needs
     /// him one that says it. It stands kept all the same, and is made
-    /// again of its session, heard, as any put off is (`PutOff`).
+    /// again of its session, heard, as any put off is (`PutOff`). It
+    /// is said of the thing as its record serves it, never of what is
+    /// kept beside for an answer to it, which is served nowhere.
     pub fn put_off(&mut self, known: &str) -> bool {
+        let named = |thing: &Value| thing["known"].as_str() == Some(known);
         let asked = self
             .asks
             .iter_mut()
-            .find(|one| one.unheard && one.record["known"].as_str() == Some(known));
-        let Some(one) = asked else {
+            .filter(|one| one.unheard && !one.beside())
+            .find_map(|one| {
+                if named(&one.record) {
+                    return Some(&mut one.record);
+                }
+                let beside = one.record["also"].as_array_mut()?;
+                beside.iter_mut().find(|thing| named(thing))
+            });
+        let Some(thing) = asked else {
             return false;
         };
-        one.record["putOff"] = json!(true);
+        thing["putOff"] = json!(true);
         self.unwritten = true;
         true
+    }
+
+    /// Notes the sessions that say a presence under `address` as what
+    /// it asks was made just now, by their `keys` in the node's
+    /// listing: only one of them takes an ask of it back by its last
+    /// word (`taken_back`). Said of each ask made now alone, so one
+    /// kept of a session that went before keeps its own.
+    pub fn said_by(&mut self, address: &str, keys: &[String]) {
+        let address = capitals(address);
+        let made = |one: &&mut Stood| one.address == address && !one.unheard;
+        for one in self.asks.iter_mut().filter(made) {
+            one.askers = Askers(keys.to_vec());
+        }
+    }
+
+    /// Takes the last `word` of a session at `address`, which said
+    /// it ended by choice and asks him only what the word names
+    /// still: each thing kept of it that the word names no more is
+    /// its session's to take back, and is let go at once with the
+    /// journal's line, a thing beside the first too. Only the word
+    /// of a session that asked it counts (`said_by`): another that
+    /// presents under the address takes nothing back for the one
+    /// before, and after a daemon's start none is known to have
+    /// asked, so nothing is let go (the security desk, 2026-12-16).
+    /// Where the first goes and something beside it stands, that is
+    /// the record's first from now. One he answered, the answer
+    /// owed its session still, is not let go so, his answer keeping
+    /// the road it has (DM2UB0, 2026-12-16); one the node took was
+    /// the session's to read. One the word still
+    /// names stands, as does one begun since that end, which another
+    /// session asked. It is a word of the session's own: no ask is
+    /// let go for its session only being gone (DM2UB0, 2026-12-16).
+    #[must_use = "its lines are the journal's"]
+    pub fn taken_back(&mut self, address: &str, word: &LastWord) -> Vec<String> {
+        let address = capitals(address);
+        let mut lines = Vec::new();
+        let mut moved = false;
+        self.asks.retain_mut(|one| {
+            if one.address != address || !one.askers.0.contains(&word.session) {
+                return true;
+            }
+            // Each ask let go says its own line, by its address, kind
+            // and start, so a reader counts it as taken back by its
+            // session's word and not as lost.
+            let said = |thing: &Value| {
+                format!(
+                    "agents: let go what {address} asked ({}) at {}: its session ended and \
+                     took it back",
+                    thing["wants"].as_str().unwrap_or(""),
+                    thing["since"].as_str().unwrap_or("")
+                )
+            };
+            if let Some(beside) = one.record["also"].as_array_mut() {
+                let gone = |thing: &Value| word.takes_back(thing);
+                lines.extend(beside.iter().filter(|thing| gone(thing)).map(&said));
+                let stood = beside.len();
+                beside.retain(|thing| !gone(thing));
+                moved |= beside.len() != stood;
+            }
+            // One he answered keeps the road its answer has: owed, it
+            // goes to a session under the address that asks the same,
+            // or ends by its own rule, never by a last word.
+            if one.owed() || !word.takes_back(&one.record) {
+                return true;
+            }
+            moved = true;
+            // One kept beside a first goes unsaid: it stood on no
+            // list of his, and the record that says its thing says
+            // the line of it.
+            if one.beside() {
+                return false;
+            }
+            lines.push(said(&one.record));
+            let Some(next) = next_first(&one.record) else {
+                return false;
+            };
+            *one = Stood {
+                unheard: true,
+                park: one.park.past(),
+                listing: one.listing,
+                askers: one.askers.clone(),
+                ..Stood::new(address.clone(), next)
+            };
+            true
+        });
+        self.unwritten |= moved;
+        lines
+    }
+
+    /// The journal's line as his answer to the first thing `address`
+    /// asks is kept while more stands beside it: that what is served
+    /// first from now is one of those, which neither left nor came.
+    /// It counts the things beside he has not answered, and is none
+    /// where none stands so.
+    #[must_use = "its line is the journal's"]
+    pub fn beside_stands(&self, address: &str) -> Option<String> {
+        let address = capitals(address);
+        let answered = |one: &&Stood| {
+            one.address == address && one.unheard && !one.beside() && one.answer.is_some()
+        };
+        let one = self.asks.iter().find(answered)?;
+        let things = one.record["also"].as_array().into_iter().flatten();
+        let beside = things
+            .filter(|thing| !self.answer_held(&address, thing))
+            .count();
+        (beside > 0).then(|| {
+            format!(
+                "agents: his answer to what {address} asks first is kept; what it asks \
+                 beside that, {beside} in all, stands on his list, the next of it served \
+                 first from now: nothing of it left or came"
+            )
+        })
     }
 
     /// The answers marked at `now_ms` to hand the node (`asked`): each
@@ -801,6 +1470,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()
@@ -911,12 +1581,35 @@ impl Kept {
         self.asks
             .iter()
             .filter_map(|one| {
-                let back = one.back_at? + BACK_FOR_MS;
-                let again = one.tried_at.filter(|_| one.owed());
-                Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
+                // An ask no listing names is due to say so once that
+                // has stood long enough.
+                let unlisted = match one.listing {
+                    Listing::Unnamed { since, long: false } => Some(since + UNLISTED_AFTER_MS),
+                    _ => None,
+                };
+                one.due(now_ms).into_iter().chain(unlisted).min()
             })
             .min()
             .map(|due| Duration::from_millis(u64::try_from(due - now_ms).unwrap_or(0)))
+    }
+}
+
+impl Stood {
+    /// When what is owed of it, or its letting go, is next due, as
+    /// `Kept::wait` says it; none while nothing of it waits.
+    fn due(&self, now_ms: i64) -> Option<i64> {
+        if matches!(self.park, Park::Held { .. }) || self.woke_at.is_some() {
+            // His answer to an ask held through a park: due the
+            // node now, again a minute on where it missed it,
+            // and once more where its wake leaves the ask said.
+            let woke = self.woke_at.map(|woke| woke + GIVEN_AGAIN_MS);
+            let handed = self.tried_at.filter(|_| self.owed());
+            let again = handed.map(|tried| tried + WORDS_AGAIN_MS);
+            return woke.or(again).or_else(|| self.owed().then_some(now_ms));
+        }
+        let back = self.back_at? + BACK_FOR_MS;
+        let again = self.tried_at.filter(|_| self.owed());
+        Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }
 
@@ -925,10 +1618,15 @@ impl Kept {
 /// (wants.rs's `want_id`). For a question or a line that says it is
 /// blocked, the two the harness says a reply's last line as; none for
 /// a gate, for one that offers answers, and for one of no time that
-/// can be read, which no want is named by.
+/// can be read, which no want is named by. A line whose session,
+/// heard, says it takes his words lists no choice either and is
+/// served the same (`chosen`), so his words to it unheard go as the
+/// talk they are and never as an answer beside that (Y2YBTS,
+/// 2026-12-16: "yours is for a heard session only and must not serve
+/// a second answer beside it").
 fn own_words(record: &Value) -> Option<Value> {
     let kind = record["wants"].as_str()?;
-    if !["question", "blocked"].contains(&kind) || !record["answers"].is_null() {
+    if !["question", "blocked"].contains(&kind) || chosen(record).is_some() {
         return None;
     }
     let since = record["since"]
@@ -1012,17 +1710,21 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
     let record = said["record"].as_object()?;
     let held = said["answeredAt"].as_i64();
     let stood = Stood {
-        address: capitals(address),
-        record: Value::Object(record.clone()),
         unheard: said["unheard"] == true,
         back_at: said["backAt"].as_i64(),
-        answer: None,
-        taken: false,
-        tried_at: None,
-        missed: false,
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
-        out: Out::No,
-        words: 0,
+        park: if said[PARKED] == true {
+            Park::Past
+        } else {
+            Park::Never
+        },
+        listing: said["unlistedAt"]
+            .as_i64()
+            .map_or(Listing::Named, |since| Listing::Unnamed {
+                since,
+                long: false,
+            }),
+        ..Stood::new(capitals(address), Value::Object(record.clone()))
     };
     Some((stood, held.is_some()))
 }
@@ -1033,7 +1735,7 @@ mod tests {
 
     /// The record wants.rs makes of a question `address` asks, begun
     /// at `since` and summing as `sum`.
-    fn asks(address: &str, since: &str, sum: &str) -> Value {
+    pub(super) fn asks(address: &str, since: &str, sum: &str) -> Value {
         json!({
             "key": format!("want:agents:{address}"),
             "kind": "want",
@@ -1049,19 +1751,91 @@ mod tests {
         })
     }
 
-    const NOON: i64 = 1_797_336_000_000;
-    const AT: &str = "2026-12-15T12:00:00.000Z";
+    pub(super) const NOON: i64 = 1_797_336_000_000;
+    pub(super) const AT: &str = "2026-12-15T12:00:00.000Z";
 
     /// What is served of `made` once `kept` has heard it at `now_ms`
     /// with every other address standing as `heard` says.
-    fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
+    pub(super) fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
     }
 
+    /// An ask whose address no record of a whole listing names says since
+    /// when once that has stood a quarter of an hour, and stands on,
+    /// unheard and his to answer; it says so no more the moment its
+    /// address is only unheard again, and counts anew from the next
+    /// listing that names nobody under it. The rows are due again as
+    /// the quarter hour ends. Three rows of ended sessions stood on his
+    /// list saying only that their session wasn't heard (2026-12-16).
+    #[test]
+    fn an_ask_no_listing_names_says_since_when_a_quarter_hour_on_and_stands() {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let first = served(&mut kept, &[], Heard::Unlisted, NOON + 1_000);
+        let due = kept.wait(NOON + 1_000);
+        let before = served(&mut kept, &[], Heard::Unlisted, NOON + UNLISTED_AFTER_MS);
+        let long = served(
+            &mut kept,
+            &[],
+            Heard::Unlisted,
+            NOON + 1_000 + UNLISTED_AFTER_MS,
+        );
+        let folder = std::env::temp_dir().join(format!("agents-unlisted-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let path = folder.join(FILE);
+        kept.write(&path).expect("the asks written");
+        let (mut read, _) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        let again = served(
+            &mut read,
+            &[],
+            Heard::Unlisted,
+            NOON + 2_000 + UNLISTED_AFTER_MS,
+        );
+        let named = served(
+            &mut kept,
+            &[],
+            Heard::Unheard,
+            NOON + 3_000 + UNLISTED_AFTER_MS,
+        );
+        let anew = served(
+            &mut kept,
+            &[],
+            Heard::Unlisted,
+            NOON + 4_000 + UNLISTED_AFTER_MS,
+        );
+        let said = |served: &[Value]| served.first().map(|one| one["unlistedSince"].clone());
+        assert_eq!(
+            (
+                said(&first),
+                due,
+                said(&before),
+                said(&long),
+                said(&again),
+                said(&named),
+                said(&anew),
+                long[0]["unheard"].clone(),
+            ),
+            (
+                Some(Value::Null),
+                Some(Duration::from_millis(UNLISTED_AFTER_MS.unsigned_abs())),
+                Some(Value::Null),
+                Some(json!("2026-12-15T12:00:01.000Z")),
+                Some(json!("2026-12-15T12:00:01.000Z")),
+                Some(Value::Null),
+                Some(Value::Null),
+                json!(true),
+            ),
+            "an ask no listing names, as (just unlisted, when it is due, a second short of \
+             the quarter hour, at it, read back by a daemon started again, unheard only, \
+             unlisted anew, whether it stands unheard)"
+        );
+    }
+
     /// SKIFF's ask of `sum` kept, its session gone unheard a millisecond
     /// past noon and his yes to it kept a millisecond after that.
-    fn answered_unheard(sum: &str) -> Kept {
+    pub(super) fn answered_unheard(sum: &str) -> Kept {
         let mut kept = Kept::default();
         let _ = served(&mut kept, &[asks("SKIFF", AT, sum)], Heard::Unheard, NOON);
         let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
@@ -1071,6 +1845,120 @@ mod tests {
             "the answer wasn't kept"
         );
         kept
+    }
+
+    /// What a parked session's presence names SKIFF's ask by.
+    const PARKED: Heard = Heard::Holding { parked: true };
+
+    /// An ask its session holds for its wake stands while a presence
+    /// names it so, however long, said unheard and parked and ringing
+    /// for nothing; said again at the wake it is the ask it was and
+    /// rings no more, having rung before the park. One no presence
+    /// names is let go at once, as a taking back is.
+    #[test]
+    fn an_ask_a_parked_session_holds_for_its_wake_stands_silent_until_it_is_said_again() {
+        let made = [asks("SKIFF", AT, "aa")];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Without, NOON);
+        let _ = served(&mut kept, &[], PARKED, NOON + 1_000);
+        let hours = served(&mut kept, &[], PARKED, NOON + 7_200_000);
+        let said = |stood: &[Value]| {
+            let parts = ["unheard", "parked", "rings"];
+            stood.first().map(|one| parts.map(|part| one[part].clone()))
+        };
+        assert_eq!(
+            said(&hours),
+            Some([json!(true), json!(true), json!(false)]),
+            "an ask its parked session holds for its wake left his list, or isn't said \
+             unheard, parked and silent, two hours into the park"
+        );
+        let waking = Heard::Holding { parked: false };
+        let woken = served(&mut kept, &[], waking, NOON + 7_201_000);
+        assert_eq!(
+            said(&woken),
+            Some([json!(true), json!(false), json!(false)]),
+            "an ask held by a session on its way back isn't said unheard, silent and no \
+             longer parked"
+        );
+        let again = served(&mut kept, &made, Heard::Without, NOON + 7_202_000);
+        assert_eq!(
+            said(&again),
+            Some([Value::Null, Value::Null, json!(false)]),
+            "the ask said again at the wake isn't the one ask, heard, or it rings anew"
+        );
+        let mut taken = Kept::default();
+        let _ = served(&mut taken, &made, Heard::Without, NOON);
+        assert!(
+            served(&mut taken, &[], Heard::Held, NOON + 1_000).is_empty(),
+            "an ask a parked session names no more stood on his list"
+        );
+    }
+
+    /// His pick for an ask held through a park goes to the node at
+    /// once, which wakes its session, and the row leaves. The ask said
+    /// again at the wake is shown him no more, and the copy handed is
+    /// its session's to read for `GIVEN_AGAIN_MS`: lowered within it,
+    /// nothing more is handed; said still past it, the answer is
+    /// handed once more and never a third time.
+    #[test]
+    fn his_pick_for_an_ask_held_through_a_park_is_handed_at_once_and_once_more_at_most() {
+        let made = [asks("SKIFF", AT, "aa")];
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Without, NOON);
+        let _ = served(&mut kept, &[], PARKED, NOON + 1_000);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2_000),
+            "his pick for an ask held through a park wasn't kept"
+        );
+        assert_eq!(
+            kept.wait(NOON + 2_000),
+            Some(Duration::ZERO),
+            "his pick for a parked session's ask isn't due the node at once"
+        );
+        let left = served(&mut kept, &[], PARKED, NOON + 2_001);
+        let handed: Vec<Value> = kept
+            .to_give(NOON + 2_001)
+            .into_iter()
+            .map(|give| give.ask)
+            .collect();
+        let pick = json!({"ask": "answer", "address": "SKIFF",
+            "want": format!("question@{AT}"), "value": "yes"});
+        assert_eq!(
+            (left, handed),
+            (Vec::new(), vec![pick]),
+            "the row he answered stood on, or his pick wasn't handed the node as the \
+             answer it is"
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let woke = NOON + 3_000;
+        let shown = served(&mut kept, &made, Heard::Without, woke);
+        assert_eq!(
+            (shown, kept.to_give(woke), kept.wait(woke)),
+            (Vec::new(), Vec::new(), Some(Duration::from_millis(5_000))),
+            "the ask said again at the wake was shown him again, or his answer was handed \
+             a second time before its session could read the first"
+        );
+        let mut read = kept.clone();
+        let _ = served(&mut read, &[], Heard::Without, woke + 2_000);
+        assert_eq!(
+            (read.to_give(woke + 2_000), read.asks.len()),
+            (Vec::new(), 0),
+            "an ask its session took the answer for was handed it again, or stands kept"
+        );
+        let late = woke + GIVEN_AGAIN_MS;
+        let _ = served(&mut kept, &made, Heard::Without, late);
+        assert_eq!(
+            kept.to_give(late).len(),
+            1,
+            "an ask still said five seconds past its wake wasn't handed his answer once more"
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let _ = served(&mut kept, &made, Heard::Without, late + 60_000);
+        assert!(
+            kept.to_give(late + 60_000).is_empty(),
+            "his answer was handed a third time"
+        );
     }
 
     /// An ask kept of an unheard session keeps when it was first asked
@@ -1098,6 +1986,577 @@ mod tests {
             ],
             "an ask kept of an unheard session, first asked before another was made, \
              isn't served ahead of it saying when it was first asked"
+        );
+    }
+
+    /// An ask kept of an unheard session says no line of his came. The
+    /// mark is its session's to say while it runs his words, and a
+    /// session parked or gone runs none: served from what was kept, the
+    /// ask stood as written to, out of his pile, for as long as the
+    /// park.
+    #[test]
+    fn an_ask_kept_says_no_line_of_his_came() {
+        let mut kept = Kept::default();
+        let came = json!("2026-12-15T12:00:30.000Z");
+        let mut written = asks("SKIFF", AT, "aa");
+        written["writtenTo"] = came.clone();
+        written["also"] = json!([{"wants": "question", "since": AT, "writtenTo": came}]);
+        let marks = |served: &[Value]| -> Vec<(Value, Value, Value)> {
+            served
+                .iter()
+                .map(|one| {
+                    (
+                        one["unheard"].clone(),
+                        one["writtenTo"].clone(),
+                        one["also"][0]["writtenTo"].clone(),
+                    )
+                })
+                .collect()
+        };
+        let heard = served(&mut kept, &[written], Heard::Unheard, NOON);
+        assert_eq!(
+            marks(&heard),
+            [(Value::Null, came.clone(), came)],
+            "an ask its session says he wrote to isn't served saying so while it is heard"
+        );
+        let stood = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+        assert_eq!(
+            marks(&stood),
+            [(json!(true), Value::Null, Value::Null)],
+            "an ask kept of an unheard session still says a line of his came"
+        );
+    }
+
+    /// SKIFF's question of `sum` begun at `since`, as a record says it
+    /// beside its first (`also`): what it asks alone, under no session.
+    fn beside(since: &str, sum: &str) -> Value {
+        let mut thing = asks("SKIFF", since, sum);
+        for part in ["key", "kind", "address", "also"] {
+            let _ = thing.as_object_mut().and_then(|said| said.remove(part));
+        }
+        thing["said"] = json!(format!("asked at {since}"));
+        thing
+    }
+
+    /// SKIFF's record of a first ask and two beside it, kept with its
+    /// session gone unheard, and those two as they were made.
+    fn unheard_with_two_beside() -> (Kept, Value, Value) {
+        let second = beside("2026-12-15T12:00:05.000Z", "bb");
+        let third = beside("2026-12-15T12:00:09.000Z", "cc");
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!([second, third]);
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+        (kept, second, third)
+    }
+
+    /// What a session asks beside its first stands on his list once he
+    /// answers that first while its session is unheard: the first thing
+    /// beside it is served as the record's first, the very ask it was
+    /// beside (its since, words, answers, `known` and `sum`), under
+    /// the same session, ringing for nothing, the rest beside it, and
+    /// says it was moved up (`movedUp`). Before, the record left his
+    /// list whole with his answer to its first, and a question he had
+    /// not answered went with it (2026-12-16).
+    #[test]
+    fn what_stands_beside_a_first_he_answered_unheard_stays_and_moves_up() {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2_000),
+            "the answer wasn't kept"
+        );
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 3_000);
+        let mut wanted = second.clone();
+        for (part, said) in [
+            ("key", json!("want:agents:SKIFF")),
+            ("kind", json!("want")),
+            ("address", json!("SKIFF")),
+            ("title", json!("Skiff")),
+            ("asked", second["said"].clone()),
+            ("unheard", json!(true)),
+            ("movedUp", json!(true)),
+            ("rings", json!(false)),
+        ] {
+            wanted[part] = said;
+        }
+        let mut rest = third;
+        rest["rings"] = json!(false);
+        wanted["also"] = json!([rest]);
+        assert_eq!(
+            after,
+            [wanted],
+            "what is served of an unheard record once he answered its first: the next \
+             thing it asks, as it was beside, with the last beside it"
+        );
+    }
+
+    /// Each thing a session's last word takes back says its own line,
+    /// by its address, kind and start; what the word still names
+    /// stands and says nothing. One he answered, the answer owed its
+    /// session still, is never let go so: his answer keeps the road
+    /// it has, and no line says it wasn't given (DM2UB0, 2026-12-16).
+    #[test]
+    fn a_last_word_takes_back_each_ask_but_one_whose_answer_is_owed() {
+        let (mut kept, _, third) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let began = clock::ms_of(&third["since"]).unwrap_or(0);
+        let word = LastWord {
+            session: "session:a".to_owned(),
+            ended_ms: NOON + 20_000,
+            still: vec![("question".to_owned(), began)],
+        };
+        // As read from the file, no session is known to have asked.
+        let unasked = kept.taken_back("skiff", &word);
+        for one in &mut kept.asks {
+            one.askers = Askers(vec!["session:a".to_owned()]);
+        }
+        let lines = kept.taken_back("skiff", &word);
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 21_000);
+        let first = after.first().cloned().unwrap_or_default();
+        let owed = kept.asks.iter().filter(|one| one.owed()).count();
+        assert_eq!(
+            (
+                unasked,
+                lines,
+                owed,
+                after.len(),
+                &first["known"],
+                &first["movedUp"]
+            ),
+            (
+                Vec::new(),
+                vec![
+                    "agents: let go what SKIFF asked (question) at 2026-12-15T12:00:05.000Z: \
+                     its session ended and took it back"
+                        .to_owned(),
+                ],
+                1,
+                1,
+                &third["known"],
+                &json!(true)
+            ),
+            "a last word that names the third thing alone, his answer to the first owed, \
+             as (the lines while no session is known to have asked, as of asks read from \
+             the file, the journal's lines, how many answers are owed after, how many \
+             records are served, the name of its first, whether it says it was moved up)"
+        );
+        assert!(
+            kept.taken_back("SKIFF", &word).is_empty(),
+            "the same word heard again said lines again"
+        );
+    }
+
+    /// As his answer to an unheard record's first is kept, the journal
+    /// says that what it asks beside that stands on, nothing of it
+    /// left or come, so a reader of it counts no ask gone and risen;
+    /// and says nothing where nothing stands beside, or none is kept.
+    #[test]
+    fn the_journal_says_what_stands_beside_a_first_he_answered() {
+        let (mut kept, _, _) = unheard_with_two_beside();
+        let before = kept.beside_stands("skiff");
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let alone = answered_unheard("aa");
+        assert_eq!(
+            (
+                before,
+                kept.beside_stands("skiff"),
+                alone.beside_stands("SKIFF")
+            ),
+            (
+                None,
+                Some(
+                    "agents: his answer to what SKIFF asks first is kept; what it asks beside \
+                     that, 2 in all, stands on his list, the next of it served first from \
+                     now: nothing of it left or came"
+                        .to_owned()
+                ),
+                None
+            ),
+            "the journal's line of what stands beside, as (before his answer, once it is \
+             kept, for a record with nothing beside)"
+        );
+    }
+
+    /// One he put off while it stood beside the first stays put off
+    /// as it moves up, by its own `known`, and rings for nothing.
+    #[test]
+    fn one_put_off_beside_the_first_stays_put_off_as_it_moves_up() {
+        let (mut kept, second, _) = unheard_with_two_beside();
+        let known = second["known"].as_str().unwrap_or("");
+        let put = kept.put_off(known);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let answered = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 3_000);
+        let first = after.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                put,
+                answered,
+                &first["known"],
+                &first["putOff"],
+                &first["rings"]
+            ),
+            (true, true, &second["known"], &json!(true), &json!(false)),
+            "one put off beside an unheard record's first, as (put off, the first answered, \
+             then the name, the put-off and the bell of what is served first)"
+        );
+    }
+
+    /// While its session, back, still says the raising whose first the
+    /// node took his answer for, what it asks beside that stays served,
+    /// moved up, as its session made it: the record left whole for
+    /// those seconds before, and came back as if asked anew.
+    #[test]
+    fn what_stands_beside_a_first_whose_answer_was_taken_stays_served() {
+        let (mut kept, second, _) = unheard_with_two_beside();
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = kept.answered("SKIFF", &answer, NOON + 2_000);
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!([second]);
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 3_000);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let back = served(&mut kept, &asked, Heard::Unheard, NOON + 4_000);
+        let first = back.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                back.len(),
+                &first["known"],
+                &first["movedUp"],
+                &first["rings"],
+                &first["unheard"],
+                &first["address"]
+            ),
+            (
+                1,
+                &second["known"],
+                &json!(true),
+                &json!(true),
+                &Value::Null,
+                &json!("SKIFF")
+            ),
+            "what is served while a session back says a first whose answer the node took, \
+             as (how many, the name, moved up, its bell, unheard, its address)"
+        );
+    }
+
+    /// SKIFF unheard asking three things, his yes kept for the first
+    /// two, each named by its own want, with the two beside as made.
+    fn two_of_three_answered() -> (Kept, Value, Value) {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": second["answers"]["want"], "value": "yes"});
+        let _ = kept.answered("SKIFF", &first, NOON + 2_000);
+        let _ = kept.answered("SKIFF", &next, NOON + 3_000);
+        (kept, second, third)
+    }
+
+    /// SKIFF's record as its session, back, says its first and `beside`.
+    fn skiff_back(beside: &[&Value]) -> [Value; 1] {
+        let mut asked = [asks("SKIFF", AT, "aa")];
+        asked[0]["title"] = json!("Skiff");
+        asked[0]["also"] = json!(beside);
+        asked
+    }
+
+    /// Each thing an unheard session asks takes an answer of its own:
+    /// his answer to what moved up is kept beside his answer to the
+    /// first, a second to it is not, and the next thing is served
+    /// first, nothing handed the node while its session is unheard.
+    /// What is kept of the thing beside says no line of his came
+    /// (`writtenTo`), as no kept record does. Before, one answer was
+    /// all an address could hold, so what moved up was his to read and
+    /// not to answer (2026-12-16).
+    #[test]
+    fn each_thing_an_unheard_session_asks_takes_an_answer_of_its_own() {
+        let (mut kept, second, third) = unheard_with_two_beside();
+        kept.asks[0].record["also"][0]["writtenTo"] = json!(AT);
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": second["answers"]["want"], "value": "yes"});
+        let took = [
+            kept.answered("SKIFF", &first, NOON + 2_000),
+            kept.answered("SKIFF", &next, NOON + 3_000),
+            kept.answered("SKIFF", &next, NOON + 3_500),
+        ];
+        let after = served(&mut kept, &[], Heard::Unheard, NOON + 4_000);
+        let shown = after.first().cloned().unwrap_or_default();
+        let beside = |one: &&Stood| one.record["beside"] == true;
+        let written: Vec<Value> = kept
+            .asks
+            .iter()
+            .filter(beside)
+            .map(|one| one.record["writtenTo"].clone())
+            .collect();
+        assert_eq!(
+            (
+                took,
+                after.len(),
+                &shown["known"],
+                &shown["movedUp"],
+                shown["also"].as_array().map(Vec::len),
+                kept.to_give(NOON + 4_000).len(),
+                written
+            ),
+            (
+                [true, true, false],
+                1,
+                &third["known"],
+                &json!(true),
+                Some(0),
+                0,
+                vec![Value::Null]
+            ),
+            "an unheard session's three asks, as (his answer to the first, to the second \
+             and to the second again kept, how many records are served, the name of its \
+             first, moved up, how many beside it, how many answers are handed the node, \
+             the line of his each thing kept beside says came)"
+        );
+    }
+
+    /// As its session is back saying them, each answer goes to its own
+    /// want, one in the node's hands at a time, and an ask whose
+    /// answer the node took is shown no more while its session says
+    /// that raising, beside the first as at it.
+    #[test]
+    fn the_answers_owed_one_session_go_each_to_its_own_want_one_at_a_time() {
+        let (mut kept, second, third) = two_of_three_answered();
+        let asked = skiff_back(&[&second, &third]);
+        let mut handed = Vec::new();
+        let mut shown = Vec::new();
+        for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+            let now = served(&mut kept, &asked, Heard::Unheard, at);
+            shown.push((now.len(), now.first().map(|one| one["known"].clone())));
+            let wants = |one: &Give| one.ask["want"].clone();
+            handed.push(kept.to_give(at).iter().map(wants).collect::<Vec<_>>());
+            let _ = kept.given("SKIFF", &Gave::Took);
+        }
+        let last = (1, Some(third["known"].clone()));
+        assert_eq!(
+            (handed, shown),
+            (
+                vec![
+                    vec![json!(format!("question@{AT}"))],
+                    vec![second["answers"]["want"].clone()],
+                    vec![]
+                ],
+                vec![last.clone(), last.clone(), last]
+            ),
+            "a session back saying three things, two of them answered while it was \
+             unheard, over three makings, as (the wants handed an answer at each, how \
+             many records are served at each and the name of its first)"
+        );
+    }
+
+    /// An answer to one beside the first ends as an answer to a first
+    /// does: let go, and said, where its session says that ask
+    /// otherwise now; and where its session is back without the ask,
+    /// owed on, and handed it as words once it has stood quiet.
+    #[test]
+    fn an_answer_to_one_beside_ends_as_an_answer_to_a_first_does() {
+        let (mut kept, second, third) = two_of_three_answered();
+        let mut reworded = second.clone();
+        reworded["sum"] = json!("zz");
+        let mut otherwise = kept.clone();
+        let asked = skiff_back(&[&reworded, &third]);
+        let lines = otherwise.heard(&asked, |_| Heard::Unheard, NOON + 5_000);
+        let _ = served(
+            &mut kept,
+            &skiff_back(&[&third]),
+            Heard::Unheard,
+            NOON + 5_000,
+        );
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 6_000);
+        let early = kept.to_give(NOON + 6_000).len();
+        let _ = served(&mut kept, &[], Heard::Without, NOON + 36_000);
+        let said = words(&kept, NOON + 36_000).unwrap_or_default();
+        assert_eq!(
+            (
+                lines,
+                early,
+                said.contains("asked at 2026-12-15T12:00:05.000Z")
+            ),
+            (
+                vec![
+                    "agents: his answer kept for SKIFF wasn't given: what it asks under \
+                     question@2026-12-15T12:00:05.000Z says otherwise now than when he \
+                     answered"
+                        .to_owned()
+                ],
+                0,
+                true
+            ),
+            "his answer to a thing beside the first, as (the journal's lines where its \
+             session says that thing otherwise, how many answers are handed as its \
+             session is back without it, whether its words go once that session stood \
+             quiet half a minute): {said}"
+        );
+    }
+
+    /// A thing beside the first whose sum moved with the daemon's own
+    /// summing says the sum it had (`sumWas`), as a first does, and
+    /// his answer kept under that sum is its answer still: under the
+    /// name it was kept by, and under a name its session gives it
+    /// anew, where it is found by the sum it had. Each is handed after
+    /// the first's, with no line of a loss.
+    #[test]
+    fn an_answer_kept_under_the_sum_a_thing_beside_had_is_given_to_it() {
+        let (kept, second, third) = two_of_three_answered();
+        let mut moved = second.clone();
+        moved["sum"] = json!("zz");
+        moved["sumWas"] = second["sum"].clone();
+        let mut named_anew = moved.clone();
+        named_anew["since"] = json!("2026-12-15T12:00:06.000Z");
+        for (how, thing) in [("the name it had", &moved), ("a name anew", &named_anew)] {
+            let mut kept = kept.clone();
+            let asked = skiff_back(&[thing, &third]);
+            let mut lines = Vec::new();
+            let mut handed = Vec::new();
+            for at in [NOON + 5_000, NOON + 6_000, NOON + 7_000] {
+                lines.extend(kept.heard(&asked, |_| Heard::Unheard, at));
+                handed.push(kept.to_give(at).len());
+                let _ = kept.given("SKIFF", &Gave::Took);
+            }
+            assert_eq!(
+                (lines.len(), handed),
+                (0, vec![1, 1, 0]),
+                "a thing beside the first that sums anew under {how} and says the sum it \
+                 had, his answer kept under that sum, over three makings, as (the lines \
+                 said of an answer let go, how many answers are handed at each): {lines:?}"
+            );
+        }
+    }
+
+    /// A daemon started again holds no answer: each one he gave an
+    /// unheard session is said lost once, and the record is served
+    /// whole as one, its first saying when he answered it; answered
+    /// again, the next moves up saying when he answered that.
+    #[test]
+    fn answers_to_what_one_session_asks_lost_with_a_daemon_are_each_said_once() {
+        let (mut kept, second, _) = two_of_three_answered();
+        let (mut read, lines, _) = started_again(&mut kept, "agents-beside-lost");
+        let after = served(&mut read, &[], Heard::Unheard, NOON + 9_000);
+        let shown = after.first().cloned().unwrap_or_default();
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let _ = read.answered("SKIFF", &first, NOON + 10_000);
+        let next = served(&mut read, &[], Heard::Unheard, NOON + 11_000);
+        let moved = next.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (
+                lines.len(),
+                after.len(),
+                &shown["sum"],
+                &shown["answeredAt"],
+                shown["also"].as_array().map(Vec::len),
+                &moved["known"],
+                &moved["answeredAt"]
+            ),
+            (
+                2,
+                1,
+                &json!("aa"),
+                &json!(NOON + 2_000),
+                Some(2),
+                &second["known"],
+                &json!(NOON + 3_000)
+            ),
+            "a daemon started again on two answers to one unheard session, as (how many \
+             losses the journal says, how many records are served, the sum of its first, \
+             when he answered that, how many stand beside it; then, the first answered \
+             again, the name of what moves up and when he answered that)"
+        );
+    }
+
+    /// While its session holds asks for its wake, his answer to its
+    /// first goes at once, which wakes it, and his answer to a thing
+    /// beside that waits: a parked session may not hold that want. It
+    /// goes as the session, awake, says the thing again.
+    #[test]
+    fn an_answer_to_one_beside_waits_out_a_park_of_its_session() {
+        let (mut kept, second, third) = two_of_three_answered();
+        let wants = |kept: &Kept, at: i64| {
+            let want = |one: &Give| one.ask["want"].clone();
+            kept.to_give(at).iter().map(want).collect::<Vec<_>>()
+        };
+        let _ = served(&mut kept, &[], PARKED, NOON + 5_000);
+        let at_park = wants(&kept, NOON + 5_000);
+        let _ = kept.given("SKIFF", &Gave::Took);
+        let parked = served(&mut kept, &[], PARKED, NOON + 70_000);
+        let shown = parked.first().cloned().unwrap_or_default();
+        let while_parked = wants(&kept, NOON + 70_000);
+        let asked = skiff_back(&[&second, &third]);
+        let _ = served(&mut kept, &asked, Heard::Unheard, NOON + 71_000);
+        assert_eq!(
+            (
+                at_park,
+                while_parked,
+                wants(&kept, NOON + 71_000),
+                &shown["known"],
+                &shown["parked"]
+            ),
+            (
+                vec![json!(format!("question@{AT}"))],
+                vec![],
+                vec![second["answers"]["want"].clone()],
+                &third["known"],
+                &json!(true)
+            ),
+            "two answers kept for a session that holds asks for its wake, as (the wants \
+             handed an answer as it parks, a minute on, and as it says them again awake; \
+             the name of what is served first while it is parked, and whether that says \
+             it is parked)"
+        );
+    }
+
+    /// A thing he answered beside a first is an ask of its own to the
+    /// most kept, and goes before any ask with a thing he has yet to
+    /// answer: his answer to it is said never given, and the thing is
+    /// his to answer again, where it stood.
+    #[test]
+    fn past_the_most_kept_an_answer_to_one_beside_goes_before_any_ask_unanswered() {
+        let second = beside("2026-12-15T12:00:05.000Z", "bb");
+        let mut skiff = asks("SKIFF", AT, "aa");
+        skiff["also"] = json!([second, beside("2026-12-15T12:00:09.000Z", "cc")]);
+        let mut asked = the_most();
+        asked.truncate(AT_MOST - 1);
+        asked.push(skiff);
+        let mut kept = Kept::default();
+        let _ = kept.heard(&asked, |_| Heard::Unheard, NOON);
+        let _ = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
+        let first = json!({"want": format!("question@{AT}"), "value": "yes"});
+        let next = json!({"want": second["answers"]["want"], "value": "yes"});
+        let took = [
+            kept.answered("SKIFF", &first, NOON + 2),
+            kept.answered("SKIFF", &next, NOON + 3),
+        ];
+        let lines = kept.heard(&[], |_| Heard::Unheard, NOON + 4);
+        let stood = kept.standing(Vec::new());
+        let of = |address: &str| stood.iter().find(|one| one["address"] == address);
+        assert_eq!(
+            (
+                took,
+                lines,
+                of("SKIFF").map(|one| &one["known"]),
+                of("S0").is_some()
+            ),
+            (
+                [true, true],
+                vec![
+                    "agents: let go what SKIFF asked at 2026-12-15T12:00:05.000Z, his answer \
+                     to it never given: the oldest of the asks kept, past the 64 kept at most"
+                        .to_owned()
+                ],
+                Some(&second["known"]),
+                true
+            ),
+            "one answer past the most kept, to a thing beside a first, as (his two \
+             answers kept, the journal's lines, the name of what that session's record \
+             serves first after, whether the oldest ask he never answered stands)"
         );
     }
 
@@ -1421,6 +2880,41 @@ mod tests {
         );
     }
 
+    /// An ask whose sum moved with the daemon's own summing, and not
+    /// with what it says, is served the sum it had beside the one it
+    /// has (`sumWas`, wants/summed.rs). His answer kept under the sum
+    /// it had is its answer still: given as its session says it again,
+    /// with no line of a loss, and the ask stays off his list. One that
+    /// had another sum than the one kept is worded anew, as ever.
+    #[test]
+    fn an_answer_kept_under_the_sum_an_ask_had_is_given_to_it() {
+        let anew = |was: &str| {
+            let mut made = asks("SKIFF", AT, "bb");
+            made["sumWas"] = json!(was);
+            [made]
+        };
+        let mut kept = answered_unheard("aa");
+        let lines = kept.heard(&anew("aa"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), kept.to_give(NOON + 3).len()),
+            (0, 1),
+            "the lines said of an answer let go, and the answers to give, once the ask it \
+             was kept for sums anew and says the sum it had: {lines:?}"
+        );
+        assert!(
+            kept.standing(anew("aa").to_vec()).is_empty(),
+            "an ask he answered stood on his list again once it summed anew"
+        );
+        let mut other = answered_unheard("aa");
+        let lines = other.heard(&anew("cc"), |_| Heard::Unheard, NOON + 3);
+        assert_eq!(
+            (lines.len(), other.to_give(NOON + 3).len()),
+            (1, 0),
+            "the lines said of an answer let go, and the answers to give, once its ask \
+             sums anew and had another sum than the one kept: {lines:?}"
+        );
+    }
+
     /// A session moved or started again raises its gate anew, under
     /// another id and count, so a yes owed goes to the gate that says
     /// the same; but only for half a day, a gate of the same words
@@ -1588,7 +3082,7 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
-    /// His answer lives in the daemon's memory alone. The file is one a
+    /// His answer is never read from the file. The file is one a
     /// program he runs may write, so an answer found in it is no press
     /// of his: none is written there and none is taken from there, and
     /// an ask read with one stands unanswered (HBZALA's read of
@@ -2279,6 +3773,57 @@ mod tests {
             let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
             assert_eq!(gone[0]["answers"], Value::Null, "{why}");
         }
+    }
+
+    /// A line whose session says it takes his words is answered from
+    /// here while that session is heard (`own_words.rs`). Unheard, it is
+    /// this road's as any line that lists no choice: served taking his
+    /// words, which go as the talk they are once its session says it
+    /// again. And words he gave a line kept before its session said so
+    /// are handed on when it does, the ask showing him nothing else.
+    #[test]
+    fn a_line_whose_session_takes_his_words_is_kept_as_any_line_is() {
+        let taking = |kind: &str| {
+            let mut line = line_of(kind);
+            line["answers"] = json!({"want": format!("{kind}@{AT}"), "choices": [], "own": true});
+            line
+        };
+        let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key",
+            "at": crate::clock::text_of(NOON + 2)});
+        for kind in ["question", "blocked"] {
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, &[taking(kind)], Heard::Unheard, NOON);
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(
+                gone[0]["answers"],
+                taking(kind)["answers"],
+                "unheard, a {kind} that takes his words wasn't served taking them"
+            );
+            let words = json!({"want": format!("{kind}@{AT}"), "other": "the blue key"});
+            assert!(kept.answered("SKIFF", &words, NOON + 2), "{kind}: not kept");
+            let back = served(&mut kept, &[taking(kind)], Heard::Without, NOON + 1_000);
+            assert!(back.is_empty(), "a {kind} he answered was shown: {back:?}");
+            assert_eq!(
+                kept.to_give(NOON + 1_000)
+                    .iter()
+                    .map(|give| &give.ask)
+                    .collect::<Vec<_>>(),
+                vec![&alone],
+                "his words to a {kind} that takes them weren't handed as the talk they are"
+            );
+        }
+        let mut before = worded_unheard("question");
+        let back = served(
+            &mut before,
+            &[taking("question")],
+            Heard::Without,
+            NOON + 1_000,
+        );
+        assert_eq!(
+            (back.len(), before.to_give(NOON + 1_000).len()),
+            (0, 1),
+            "words to a line kept before its session took them weren't handed on: {back:?}"
+        );
     }
 
     /// His words to a line its session says again go as the talk they

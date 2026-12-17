@@ -32,14 +32,41 @@
 //! no reading either (council 000151). One another
 //! hand let go is known within the minute, and a line that came
 //! before it was known waits its two minutes as before.
+//!
+//! A session carried from a worker to one beside it, with no machine
+//! between that kept its lines, is the other way about: it lives
+//! here now, and the answers it gave are on the worker it left. That
+//! worker's word of one is signed with a name a session here holds,
+//! which a worker's word may not be, so the session held its
+//! questions here and none of its answers. Such a word is taken
+//! where it answers something, the link proved the worker one
+//! beside, and each session that holds the name lives here in a
+//! hold this machine's own node started as an arrival from that
+//! worker ([`crate::carry::arrives`]), no earlier than the word's id
+//! says it was sent. That record is this node's,
+//! made as it let the arrival in, so the worker signs so only for a
+//! session it carried here itself, whose every line before was its
+//! own to say. Kept as the worker's word, it is passed on to no
+//! machine, and it steers nothing. A hold started again says no
+//! arrival, so a word the worker signs so after that is refused as
+//! any is. And one stamped after the hold started is refused: the
+//! session gave on that worker only what it said before it came,
+//! and any session there could else lay an answer in its name for
+//! as long as the hold ran. The stamp is the worker's to write, so
+//! this holds an honest late word and not a node that lies of one.
 
 use std::collections::BTreeSet;
+use std::collections::HashMap;
 use std::collections::HashSet;
 use std::time::Duration;
 
+use serde_json::Value;
 use tokio::time::Instant;
 
-use crate::store::Store;
+use super::{End, answers_to, cut, holds_name, id_said, now, stub_naming};
+use crate::hold;
+use crate::store::folders::sent_at;
+use crate::store::{self, Store};
 
 /// How long what was read of a worker's sessions gone stands, where
 /// the link let none go since.
@@ -60,6 +87,10 @@ pub(super) struct LastWords {
     read: Option<Instant>,
     /// The names whose first line taken so was said.
     said: BTreeSet<String>,
+    /// Each session a hold here runs as an arrival from the worker,
+    /// with when that hold started, in milliseconds, as the holds
+    /// last read say: the earliest, where more than one runs it.
+    arrived: HashMap<String, i64>,
 }
 
 impl LastWords {
@@ -96,5 +127,72 @@ impl LastWords {
     /// name this link says, of the [`SAID_OF`] it says.
     pub(super) fn first(&mut self, name: &str) -> bool {
         self.said.len() < SAID_OF && self.said.insert(name.to_ascii_lowercase())
+    }
+
+    /// Keeps, of `held`, the holds here as last read, each session
+    /// one runs as an arrival from `worker`, with when the hold
+    /// started. One whose start reads as no time is kept as none.
+    pub(super) fn arrived_from(&mut self, held: &[hold::Held], worker: &str) {
+        self.arrived.clear();
+        let arrivals = (held.iter()).filter_map(|one| {
+            let arrives = crate::carry::arrives(&one.command)?;
+            let since: jiff::Timestamp = one.since.parse().ok()?;
+            (arrives.from == worker).then(|| (arrives.session.to_owned(), since))
+        });
+        for (session, since) in arrivals {
+            let since = since.as_millisecond();
+            let kept = self.arrived.entry(session).or_insert(since);
+            *kept = since.min(*kept);
+        }
+    }
+
+    /// Whether `session` runs here in a hold started as an arrival
+    /// from the worker no earlier than `sent`, when a word was.
+    fn arrived_after(&self, session: &str, sent: Option<i64>) -> bool {
+        let since = self.arrived.get(session);
+        sent.is_some_and(|sent| since.is_some_and(|since| sent <= *since))
+    }
+}
+
+impl<S: Store> End<S> {
+    /// Whether `body`, a worker's message `id` signed `from`, is an
+    /// answer of a session the other end carried here: it answers
+    /// something, the link proved that end a worker beside
+    /// ([`Self::hears_a_proven_sibling`]), and each session among
+    /// `presences` that holds the name against it lives here in a
+    /// hold that runs its arrival from that end and started no
+    /// earlier than `id` says the word was sent. The log says the
+    /// first such line of a name.
+    pub(super) fn came_after_its_sayer(
+        &mut self,
+        id: &str,
+        body: &Value,
+        from: &str,
+        presences: &[store::Presence],
+    ) -> bool {
+        let answers = body.get("re").and_then(Value::as_str);
+        if !(answers.is_some_and(|re| !re.is_empty()) && self.hears_a_proven_sibling()) {
+            return false;
+        }
+        let (now, other) = (now(), self.other.as_str());
+        let mut holds = (presences.iter())
+            .filter(|one| one.elsewhere.as_deref() != Some(other))
+            .filter(|one| answers_to(one, from) && holds_name(one, from, now))
+            .filter(|one| !stub_naming(one, other))
+            .peekable();
+        let (words, sent) = (&self.last_words, sent_at(id));
+        let carried = holds.peek().is_some()
+            && holds.all(|one| one.elsewhere.is_none() && words.arrived_after(&one.session, sent));
+        if carried && self.last_words.first(from) {
+            said!(
+                "{} said {} as {}, which a session it carried here answers to, by the hold \
+                 this machine's node started for its arrival, so it is taken as an answer \
+                 that session gave there, as each more it signs so over this link is, unsaid",
+                self.other,
+                id_said(id),
+                cut(from)
+            );
+        }
+        carried
     }
 }

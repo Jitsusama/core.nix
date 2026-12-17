@@ -559,6 +559,8 @@ ShellRoot {
         answerSoundsSofter(live, bells, marked);
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
+        bellLeavesWhatAStartSaysAgain(live, bells);
+        bellLeavesWhatAParkHeld(live, bells);
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
@@ -1395,6 +1397,105 @@ ShellRoot {
             + "for nothing for one of an old want served as put off, then for one raised "
             + "over that",
             JSON.stringify(heard) === "[1,1,2,2,2,3,3,4,4,4,5,5,5,6]", JSON.stringify(heard));
+    }
+
+    // A harness keeps what its session asks through a start and says it
+    // again under the stamp it had, counted from that start's clock: its
+    // record leaves for some seconds and comes back under a new name
+    // and a higher count. That read as an ask raised over what was
+    // heard, so an approval asked at 10:30Z, before the shell began,
+    // reached the sound at 12:53Z as its cloud machine took a new
+    // harness, and every ask standing on a machine would at each such
+    // start (K205V7's read at home, 2026-12-16). The daemon's sum of
+    // what it asks tells it for the ask it was (WantRaisings.js's
+    // wantAgain): it rings for nothing, and the notice of one that rang
+    // goes on to its new count. An ask worded the same that the same
+    // start raises, a few counts on, rings as ever.
+    function bellLeavesWhatAStartSaysAgain(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const started = 1797417048910;
+        const restarted = 1797425627088;
+        const ask = (pile, raised, sum) => ({
+            known: `LIVE01 approval@${pile} raised:${raised}`, wants: "approval",
+            since: pile === "stood" ? "2000-01-03T00:00:00.000Z" : now,
+            rings: true, putOff: false, said: `Allow ${pile}?`, sum: sum,
+            answers: { want: `approval@${pile}`, own: false, raised: raised, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const before = bells();
+        const noticed = [];
+        const heard = [[ask("stood", started, "717057cbada7d7c5")], null,
+            [ask("stood", restarted, "717057cbada7d7c5")],
+            [ask("anew", started, "0123456789abcdef")], null,
+            [ask("anew", restarted, "0123456789abcdef")],
+            [ask("anew", restarted + 2, "0123456789abcdef")]].map(also => {
+            told(also);
+            noticed.push([Sessions.ringing === live, Sessions.key(live)]);
+            return bells() - before;
+        });
+        told(null);
+        Sessions.rung = rungWas;
+        expect("the bell rings for nothing for an ask that stood before the shell, nor as its "
+            + "session's harness, started again, says it under a new count; once for a new "
+            + "ask and for nothing as a start says that one again; and again for one worded "
+            + "the same that the same start raises after it",
+            JSON.stringify(heard) === "[0,0,0,1,1,1,2]", JSON.stringify(heard));
+        const rangAt = at => JSON.stringify([true, `LIVE01 approval@anew raised:${at}`]);
+        expect("the notice of an ask that rang goes on to the count a start gives that ask",
+            JSON.stringify(noticed[3]) === rangAt(started)
+                && JSON.stringify(noticed[5]) === rangAt(restarted),
+            JSON.stringify([noticed[3], noticed[5]]));
+    }
+
+    // An ask the daemon keeps through its session's park is served
+    // unheard and silent while that session is away, and its session,
+    // woken, says it again under a new count, as any start does
+    // (above). With the shell standing through it the ask went by the
+    // bell before the park, so the wake's is one a start says again
+    // and rings for nothing, through a start of the daemon between
+    // too, when the record leaves and comes back as it was kept. A
+    // shell begun while the session was parked heard the ask only as
+    // kept: it had gone by no bell here, so the wake's read as raised
+    // over one heard and rang, for an ask that stood before the shell
+    // (a read for DM2UB0, 2026-12-16). One heard as kept goes by the
+    // bell for nothing (Sessions.qml's onWantsChanged).
+    function bellLeavesWhatAParkHeld(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const asked = 1797417048910;
+        const woken = 1797425627088;
+        const ask = (pile, raised, rings) => ({
+            known: `LIVE01 approval@${pile} raised:${raised}`, wants: "approval",
+            since: pile === "before" ? "2000-01-04T00:00:00.000Z" : now,
+            rings: rings, putOff: false, said: `Allow ${pile}?`,
+            sum: pile === "before" ? "fedcba9876543210" : "89abcdef01234567",
+            answers: { want: `approval@${pile}`, own: false, raised: raised, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        // What the daemon serves of LIVE01: its record as it stood, with
+        // `also` beside it, and as one kept through a park where `kept`.
+        const told = (also, kept) => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [Object.assign({}, first, also === null ? {} : { also: also },
+                kept ? { unheard: true, parked: true, rings: false } : {})] }));
+        const before = bells();
+        const heard = [[[ask("parked", asked, true)], false],
+            [[ask("parked", asked, false)], true], [null, false],
+            [[ask("parked", asked, false)], true], [[ask("parked", woken, true)], false],
+            [null, false], [[ask("before", asked, false)], true],
+            [[ask("before", woken, true)], false]].map(([also, kept]) => {
+            told(also, kept);
+            return bells() - before;
+        });
+        told(null, false);
+        Sessions.rung = rungWas;
+        expect("the bell rings once for an ask, and for nothing as its session parks, as the "
+            + "daemon starts and serves it kept again and as its session, woken, says it "
+            + "under a new count; and for nothing as a session wakes whose ask a shell "
+            + "begun while it was parked heard only as kept",
+            JSON.stringify(heard) === "[1,1,1,1,1,1,1,1]", JSON.stringify(heard));
     }
 
     // What the bell keeps of asks is bounded: the names and raisings it

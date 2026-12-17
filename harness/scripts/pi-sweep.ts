@@ -72,14 +72,23 @@
  * and a take that fails leaves its mark stopped, for the next sweep or
  * ask to finish before anybody has the tree again; the unit's own two
  * hours end a take that never settles, leaving the mark stopped too. Trees from
- * a provider loaded nowhere here are kept.
+ * a provider loaded nowhere here are kept. Pacing its removals, it
+ * also takes back the trees set aside whole once they are past their
+ * days, which a host's sweep only counts unless it paces its own
+ * (extensions/work-integration/sweep-set-aside.ts). Last in a run that
+ * had its turn, it ends each owner row whose process it sees gone, so
+ * a session in a fence, which can't see that, is no longer refused
+ * the tree; it takes no tree by it that run
+ * (extensions/work-integration/sweep-rows.ts).
  *
  * It writes its sweep's line to the sweep's log, as a host's does, and
  * says each sweep that had its turn in its unit's journal, in one line
  * of counts. A line for any module it passed over, provider that
  * failed, stamp it couldn't write or reason it didn't sweep goes both
  * there and to the journal, and it exits 1 after any of those or a
- * sweep that failed or left trees unjudged, so its unit shows it.
+ * sweep that failed or left trees unjudged, so its unit shows it. Such
+ * a sweep, and a run that wouldn't sweep, is said into the machine's
+ * count of its own pains too (extensions/work-integration/sweep-pain.ts).
  * At every run that swept it also marks the host engine's folders
  * no roster holds and, at a moment that may carry a pass, removes
  * the ones long let go, a bounded pass at a time; and it says, in
@@ -110,6 +119,7 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
 	judgedProviders,
 	logSweep,
@@ -125,6 +135,8 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import { saySweepPain } from "../extensions/work-integration/sweep-pain.ts";
+import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
 	enginePassLine,
 	storeLines,
@@ -360,13 +372,16 @@ export async function sweepOutside({
 	);
 	if (troubles.length > 0) logSweep({ passedOver: troubles });
 	let saidHere = false;
-	const refused = (why: string, hostsToo = ""): SweptOutside => {
+	const refused = async (why: string, hostsToo = "") => {
 		logSweep({ ms: 0, failed: why });
 		const left = saidHere
 			? "no session sweeps in its place while it starts here, so mend that"
 			: "it says nothing of starting here, so sessions sweep as they did";
 		tell(`didn't sweep: ${why}; ${left}${hostsToo}`);
-		return { end: "failed", troubles };
+		// A sweep that failed, as one that threw is, said once the journal
+		// has its line and in fixed words, never `why` (sweep-pain.ts).
+		await saySweepPain("failed");
+		return { end: "failed" as const, troubles };
 	};
 	// A sweeper that can't work in this place silences no session that
 	// can: a host on a Mac sweeps by other means, and this one never will.
@@ -426,7 +441,7 @@ export async function sweepOutside({
 	try {
 		questsRoot = await questsRootNow();
 	} catch (error) {
-		return refused(`the quests can't be found: ${said(error)}`);
+		return refused(`the hyphae can't be found: ${said(error)}`);
 	}
 	// A quests root that isn't there claims nothing, as a wrong one would,
 	// and a store, this realm's or another's, that can't be listed claims
@@ -435,12 +450,16 @@ export async function sweepOutside({
 	if (unseen !== undefined) {
 		return refused(
 			unseen,
-			"; a host that sweeps beside it misses the same quests' claims",
+			"; a host that sweeps beside it misses the same hyphae's claims",
 		);
 	}
 	call.start();
 	const end = await sweepAndLog({
-		claimed: () => ({ held: [], ...liveQuestClaims(questsRoot) }),
+		claimed: async () => ({
+			held: [],
+			...liveQuestClaims(questsRoot),
+			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
+		}),
 		swept: (paths, branchesGone, asides) =>
 			forgetTrees(questsRoot, paths, branchesGone, asides),
 		fencedGit: true,
@@ -465,6 +484,13 @@ export async function sweepOutside({
 		listsMerged: true,
 		told: (why) => tell(`sweep ${why}`),
 	}).finally(() => call.stop());
+	// Last, once every take of a run that had its turn is made, so no
+	// tree goes by a row ended this run (sweep-rows.ts).
+	if (end === "ran" || end === "partly") {
+		const rows = await endRowsAndLog();
+		for (const line of rows.lines) tell(line);
+		if (rows.trouble !== undefined) troubles.push(rows.trouble);
+	}
 	// Any call that failed shows in the unit's state. A tree whose call
 	// threw is kept, and asked about again next run, so its provider is
 	// stamped still where the same kind of call answered for another

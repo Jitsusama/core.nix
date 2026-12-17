@@ -13,7 +13,9 @@ import { KeyringSetupNeeded, StaleKeyError } from "./setup.ts";
  * puppeteer page. Best-effort: if cookies can't be read (no
  * Chrome profile, Keychain denied, etc.) we silently continue
  * without them. A key that is stale or not yet read from the keyring
- * is reported instead, since setup fixes it.
+ * is reported instead, since setup fixes it. A pi with no sealed
+ * folder to copy Chrome's cookie file into reads none, so sets none
+ * (`../sealed.ts`).
  */
 export async function injectCookies(page: Page, url: string): Promise<void> {
 	try {

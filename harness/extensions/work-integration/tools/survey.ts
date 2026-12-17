@@ -43,6 +43,7 @@ import {
 	GUARD_WORDS,
 	type KeptTree,
 	plainWords,
+	SET_ASIDE_GOES,
 	type SetAsideTree,
 	type StrandedSigns,
 	type StrandedTree,
@@ -171,7 +172,7 @@ async function treesLeftBehind(
 	pi: ExtensionAPI,
 	history: WorkHistory,
 	broker: TreeBroker,
-	mainPath: string,
+	askedFrom: string,
 	trunk: string,
 	named: readonly string[],
 	signal: AbortSignal | undefined,
@@ -186,11 +187,11 @@ async function treesLeftBehind(
 	// unattended sweep spends them.
 	const remembered = await heldNow(pi, broker);
 	const unattributed = new Set(broker.unattributed().map((one) => one.path));
-	// The checkout and every held tree are kept whatever they hold, so
-	// git is asked nothing more of them than where they are. A held
-	// folder that is no tree of this repository holds the trees inside
-	// it (held-within.ts), which only git's list can say.
-	const keeping = new Set([resolved(mainPath), ...remembered]);
+	// The tree asked from and every held tree are kept whatever they
+	// hold, so git is asked nothing more of them than where they are; nor
+	// of the main checkout, the first git lists (history.ts). A held
+	// folder that is no tree here holds those inside it (held-within.ts).
+	const keeping = new Set([resolved(askedFrom), ...remembered]);
 	let listedAs: readonly string[] | undefined;
 	let within: (path: string) => boolean = () => false;
 
@@ -201,18 +202,18 @@ async function treesLeftBehind(
 		resolved,
 	);
 	const beginning = sessionCell<Record<string, number>>(ASKING_FROM);
-	const from = beginning.get()?.[resolved(mainPath)] ?? 0;
+	const from = beginning.get()?.[resolved(askedFrom)] ?? 0;
 	let asked = 0;
 	const began = Date.now();
 	const worktrees = (
-		await history.worktrees(mainPath, trunk, {
+		await history.worktrees(askedFrom, trunk, {
 			kept: (path, listed) => {
 				if (listed !== listedAs) {
 					listedAs = listed;
 					within = heldWithin(remembered, listed.map(resolved));
 				}
 				const at = resolved(path);
-				return keeping.has(at) || within(at);
+				return path === listed[0] || keeping.has(at) || within(at);
 			},
 			statusExec: (...call) => {
 				asked += 1;
@@ -234,7 +235,7 @@ async function treesLeftBehind(
 	// all begins the next where git's list does.
 	beginning.set({
 		...beginning.get(),
-		[resolved(mainPath)]: worktrees.some((tree) => tree.unasked)
+		[resolved(askedFrom)]: worktrees.some((tree) => tree.unasked)
 			? from + asked
 			: 0,
 	});
@@ -242,7 +243,7 @@ async function treesLeftBehind(
 	const nobodys = [...unattributed].map(resolved);
 	const plan = status.said(
 		orphanedTrees({
-			mainPath: resolved(mainPath),
+			askedFrom: resolved(askedFrom),
 			worktrees,
 			// `stillHeld`, not `held`. A tree stays in the record after the
 			// session that cut it has gone, deliberately, so that the next
@@ -550,8 +551,8 @@ async function surveyRepo(
 							"",
 							"A tree set aside keeps every file it held, and its name is free",
 							"to cut again. Its .git is kept as .git-was, since the git entry",
-							"it named may by then belong to a tree cut at its name, so copy",
-							"out what is wanted and delete it once nothing in it is wanted.",
+							"it named may by then belong to a tree cut at its name. Copy out what",
+							`is wanted: ${SET_ASIDE_GOES}.`,
 							"Run no git in it, nor in any repository inside it: a command in",
 							"the sandbox may have written the settings and hooks git would run.",
 						]
@@ -645,10 +646,10 @@ async function surveyRepo(
 	}
 	const freed = sizes.size > 0 ? sum([...sizes.values()]) : undefined;
 	for (const tree of orphans.retained) {
-		// The checkout itself is left out. It is retained for a
-		// reason nobody needs telling, and saying it every time
-		// trains people to skip the list that also holds the one
-		// line they must read.
+		// The tree asked from is left out: whoever asks knows they
+		// stand in it, and a line that tells nobody anything trains
+		// people to skip the list. The main checkout is said from a
+		// tree beside it, where which tree that is may not be known.
 		if (tree.path === resolved(target.path)) continue;
 		records.push({
 			what: displayPath(tree.path),
@@ -766,14 +767,13 @@ async function surveyRepo(
 					`For the ${count(orphans.stranded.length, "tree", "trees")} git won't read, work reclaim moves each aside`,
 					`whole, to ${displayPath(strandedDir(treeDir()))}, deleting nothing, so its name can be cut again.`,
 				]),
-		// What reclaim set aside stays until somebody deletes it, so the
-		// folder is named while it holds anything.
+		// Named while it holds a tree: a sweep takes one only past its days.
 		...(earlier === 0
 			? []
 			: [
 					"",
 					`${count(earlier, "tree", "trees")} set aside earlier wait in ${displayPath(strandedDir(treeDir()))}.`,
-					"Delete each once nothing in it is wanted, and run no git in it.",
+					`Run no git in them. Of each: ${SET_ASIDE_GOES}.`,
 				]),
 		...originSaid,
 	].join("\n");

@@ -73,7 +73,7 @@ struct Watched {
     pipe: PathBuf,
     _both: fs::File,
     done: fs::File,
-    watch: JoinHandle<bool>,
+    watch: JoinHandle<()>,
 }
 
 impl Back {
@@ -99,7 +99,14 @@ impl Back {
                 let held = Arc::clone(&turn);
                 thread::Builder::new()
                     .name("turn-back".to_owned())
-                    .spawn(move || watch(reading, &held))
+                    .spawn(move || {
+                        // The watch's one voice: what it returns is all
+                        // it says, so a case that reads the return reads
+                        // the line (council 000008 of #12763, F28, F35).
+                        if let Some(said) = watch(reading, &held) {
+                            eprintln!("{said}");
+                        }
+                    })
                     .map(|watch| Watched {
                         pipe: pipe.clone(),
                         _both: both,
@@ -145,32 +152,31 @@ impl Back {
 
 /// Reads `reading` a letter at a time until the run says it has
 /// evaluated, when `turn` is given back, or its holder says the run is
-/// done. A pipe that can't be read gives nothing back. Whether it gave
-/// the turn back: a word that comes as the run ends may be read once
-/// the run's end took the turn and said it was held, and a second
-/// saying that it was given back to build beside would be false twice
-/// (council 000007 of #12763, F1), so only who empties the turn speaks.
-fn watch(mut reading: fs::File, turn: &Mutex<Vec<fs::File>>) -> bool {
+/// done. A pipe that can't be read gives nothing back. What it has to
+/// say, which is something only where it gave the turn back: a word
+/// that comes as the run ends may be read once the run's end took the
+/// turn and said it was held, and a second saying that it was given
+/// back to build beside would be false twice (council 000007 of
+/// #12763, F1), so only who empties the turn speaks.
+fn watch(mut reading: fs::File, turn: &Mutex<Vec<fs::File>>) -> Option<String> {
     let began = Instant::now();
     let mut letter = [0_u8; 1];
     while reading.read_exact(&mut letter).is_ok() {
         match letter[0] {
             EVALUATED => {
-                if !given(turn) {
-                    return false;
-                }
-                eprintln!(
-                    "nix-offload: this run has evaluated, {} s after it was started, so \
-                     its changed-checks turn here is given back while it builds",
-                    began.elapsed().as_secs()
-                );
-                return true;
+                return given(turn).then(|| {
+                    format!(
+                        "nix-offload: this run has evaluated, {} s after it was started, \
+                         so its changed-checks turn here is given back while it builds",
+                        began.elapsed().as_secs()
+                    )
+                });
             }
-            DONE => return false,
+            DONE => return None,
             _ => {}
         }
     }
-    false
+    None
 }
 
 /// Gives `turn` back, whoever held it last, and whether it was still
@@ -405,12 +411,15 @@ mod tests {
         fs::write(&word, [EVALUATED]).unwrap();
         let (held, _asked) = turn(folder.path());
         let held = Mutex::new(held);
+        let said = watch(fs::File::open(&word).unwrap(), &held);
         assert!(
-            watch(fs::File::open(&word).unwrap(), &held),
-            "a word that came while the turn was held gave nothing back"
+            said.as_deref().is_some_and(|said| said
+                .ends_with("so its changed-checks turn here is given back while it builds")),
+            "a word that came while the turn was held said: {said:?}"
         );
-        assert!(
-            !watch(fs::File::open(&word).unwrap(), &held),
+        assert_eq!(
+            watch(fs::File::open(&word).unwrap(), &held),
+            None,
             "a turn already gone was said to be given back"
         );
     }

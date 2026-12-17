@@ -76,6 +76,20 @@ fn pipe(path: &Path) -> fs::File {
         .unwrap()
 }
 
+/// Writes its letter to its pipe when it goes, however it goes: a case
+/// that panics on its way still tells whoever waits on the pipe, so it
+/// fails by its own words where it would have stood for good with a
+/// shell, or its own wait, never told to end (council 000008 of #12763,
+/// F42).
+struct Says<'pipe>(&'pipe fs::File, u8);
+
+impl Drop for Says<'_> {
+    fn drop(&mut self) {
+        let mut pipe = self.0;
+        let _ = pipe.write_all(&[self.1]);
+    }
+}
+
 /// What a second run that waits `longest` seconds for a turn ended as
 /// and said, and what the first run said, where three of the four turns
 /// are held and the first run's shell goes on until the second has
@@ -91,11 +105,14 @@ fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, Strin
     let began = pipe(&changed.bin.join("began"));
     let go = pipe(&changed.bin.join("go"));
     std::thread::scope(|scope| {
+        // Dropped where this is left, a panic's way too, and before the
+        // scope waits for the first run, whose shell reads it to end.
+        let goes = Says(&go, b'g');
         let first = scope.spawn(|| {
-            let (ran, _) = changed.run(&GATE_KEPT);
-            // Wakes the wait below where the shell never began.
-            let _ = (&began).write_all(b"x");
-            ran
+            // Wakes the wait below where the shell never began, or the
+            // run couldn't be started at all.
+            let _wakes = Says(&began, b'x');
+            changed.run(&GATE_KEPT).0
         });
         let mut letter = [0_u8; 1];
         (&began).read_exact(&mut letter).unwrap();
@@ -115,7 +132,7 @@ fn beside_a_run_that_goes_on(speaks: bool, longest: &str) -> (Option<i32>, Strin
         let went_on = !first.is_finished();
         // Said before anything is judged, so no case is left waiting on
         // a shell that was never told to end.
-        (&go).write_all(b"g").unwrap();
+        drop(goes);
         let first = first.join().unwrap();
         assert!(went_on, "the first run ended before the second: {first:?}");
         assert_eq!(first.status.code(), Some(0), "{first:?}");
@@ -153,8 +170,11 @@ fn a_changed_run_here_that_says_nothing_holds_its_turn_while_its_shell_goes_on()
         "a run was let in beside one still evaluating, which said: {said}"
     );
     // Every run nothing took ends 75, so the second says why it did.
+    // Not the second it names: a look that lands late on a busy host
+    // says 2 s, and would read as another reason (F43).
     assert!(
-        seconds.contains("this run waited 1 s for a changed-checks turn here and none was let go"),
+        seconds.contains("this run waited ")
+            && seconds.contains(" s for a changed-checks turn here and none was let go"),
         "the second run ended 75 for another reason than the turn held: {seconds}"
     );
     assert!(

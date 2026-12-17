@@ -1,0 +1,7 @@
+{
+	"name": "SOON_THIRD_MS",
+	"where": "lib/internal/shell/spawner.ts",
+	"number": 9,
+	"unit": "s",
+	"why": "The third and last of the three sooner sayings, counted as the first is; past it the word is said again at RESAY_MS's pace."
+}

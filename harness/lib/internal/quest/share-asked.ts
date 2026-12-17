@@ -25,7 +25,7 @@ import {
 } from "../../core/exec/index.ts";
 import { shownLines } from "../../mesh/shown-line.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
-import { isId, prefixOf } from "./creation/id.ts";
+import { isHyphaId } from "./creation/id.ts";
 
 /** How long one ask of the node has. */
 export const SHARE_ASK_MS = 10_000;
@@ -60,7 +60,7 @@ type How = (typeof HOWS)[number];
 type HowSaid = How | "other";
 
 /** Why nothing was asked for a word that is no quest's id. */
-const NO_ID = "nothing was asked, since what was to be shared is no quest's id";
+const NO_ID = "nothing was asked, since what was to be shared is no hypha's id";
 
 /** What one ask of the node came to. */
 export type ShareAsked =
@@ -157,8 +157,7 @@ export async function askShare(
 	let code: number;
 	let stdout: string;
 	let stderr: string;
-	if (!isId(quest) || prefixOf(quest) !== "QEST")
-		return { kind: "refused", why: NO_ID };
+	if (!isHyphaId(quest)) return { kind: "refused", why: NO_ID };
 	try {
 		({ code, stdout, stderr } = await asking("mycelium", ["share", quest]));
 	} catch (error) {

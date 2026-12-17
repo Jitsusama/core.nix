@@ -101,6 +101,7 @@ use crate::node::own_hold;
 use crate::record::{Session, State};
 
 mod held;
+mod unanswered;
 
 /// How long after it ended a lane is still told as lost: a day, as
 /// long as what was told is kept, so none is told twice.
@@ -170,19 +171,11 @@ impl Telling {
     }
 
     /// Notes that this node relayed an end of the hold `held` on
-    /// `machine`, which that machine took or which went to the link to
-    /// it unanswered. One that can't be kept is said, and held for
-    /// this node's life.
+    /// `machine`, which that machine took. One that can't be kept is
+    /// said, and held for this node's life.
     pub fn relayed_end(&self, machine: &str, held: &str) {
         let noted = self.relayed.noted(machine, held, jiff::Timestamp::now());
-        if let Err(error) = noted {
-            said!(
-                "the end of {} on {} this node relayed can't be kept, so this node started \
-                 again may tell of it as ended with no end asked: {error}",
-                held.escape_debug(),
-                machine.escape_debug()
-            );
-        }
+        unanswered::said_unkept(noted, machine, held);
     }
 
     /// Notes the end this node asked of the hold `held` on `machine`

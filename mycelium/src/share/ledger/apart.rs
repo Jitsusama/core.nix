@@ -172,7 +172,7 @@ pub(super) fn joined(
     }
     let parts = parts_of(path, &beside, &text?)?;
     ledger.journey = parts.journey;
-    ledger.forgotten = parts.forgotten;
+    ledger.forgotten = parts.forgotten.into();
     Ok(Some(ledger))
 }
 

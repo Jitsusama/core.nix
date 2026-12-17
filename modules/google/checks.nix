@@ -185,8 +185,12 @@ onLinux {
       realmless = home { google = declared; };
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
-        units = map (shape: [ [ "work" ] ] ++ shape) grammar.units;
+        units = map (shape: [ [ "work" ] ] ++ shape) grammar.units ++ [ [ [ "work-near" ] ] ];
         inherit (grammar) fields;
+      };
+      nearAlone = home {
+        mycelium = opening [ "calendar/work-near" ];
+        google = declared;
       };
       round = (services sensing).sense-reader-calendar;
       started = lib.splitString " " (toString round.Service.ExecStart);
@@ -196,6 +200,15 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
+        "the account's word isn't the one word of the calendar and of the mail that stays on the machine, or one saying no source says one stays" =
+          sensing.jitsusama.mycelium.stays == {
+            calendar = [ "work" ];
+            mail = [ "work" ];
+          }
+          && shut.jitsusama.mycelium.stays == sensing.jitsusama.mycelium.stays
+          && wordless.jitsusama.mycelium.stays == { }
+          && accountless.jitsusama.mycelium.stays == { }
+          && realmless.jitsusama.mycelium.stays == { };
         "one without the word, the account or a realm says the calendar, or has a reader" =
           source wordless == null
           && source accountless == null
@@ -212,6 +225,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-calendar-stands)
           && !(round.Unit ? PartOf)
@@ -238,6 +253,8 @@ onLinux {
           map (lib.hasInfix "senseAccount is work, and this machine says no jitsusama.mycelium.realm") (
             warned realmless
           ) == [ true ];
+        "one opening only whether a meeting is near has no reader, or is warned" =
+          reads nearAlone && warned nearAlone == [ ] && source nearAlone == said;
       };
       wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
     in
@@ -249,7 +266,8 @@ onLinux {
   # to the node of the mycelium locked here, started on it, with each
   # line as google-senses hands one (the calendar's counts and when it
   # moved, a meeting's times, how it stands, its people and Joel's
-  # answer, a meeting of a series, and one gone; src/sense.rs) and a line
+  # answer, a meeting of a series, one gone, and whether a meeting is
+  # near; src/sense.rs) and a line
   # of every shape with every field senses.json says, plain and at the
   # longest id and stamp and the largest count written here. The
   # reader's own cases hold it to those bounds, and its stand-in for the
@@ -309,7 +327,20 @@ onLinux {
         (said "events/ABC123DEJ/20261216.0" (meeting "coming" "maybe"))
         (said "events/ABC123DEK/20261216.150000" (meeting "on" "no"))
         (said "events/ABC123DEL" { state = "gone"; })
+        (nearSaid {
+          near = "yes";
+          since = plain.time;
+        })
+        (nearSaid { near = "no"; })
+        (nearSaid { near = "unknown"; })
       ];
+      # Whether a meeting is near, under the word of its own.
+      nearSaid =
+        fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "calendar/work-near";
+        };
       sound = handed ++ whole;
       one = said "events/ABC123DEF";
       # Lines no reader may hand on, each alone.
@@ -319,6 +350,16 @@ onLinux {
         (one { state = "planted"; })
         (one { answer = "planted words"; })
         (one { guests = "many"; })
+        (nearSaid { near = "planted"; })
+        (nearSaid { since = "planted words"; })
+        (builtins.toJSON {
+          unit = "calendar/work-near/ABC123DEF";
+          fields.near = "yes";
+        })
+        (builtins.toJSON {
+          unit = "calendar/work-nearly";
+          fields.near = "yes";
+        })
         (builtins.toJSON {
           unit = "calendar/work/people/ABC123DEF";
           fields.guests = 1;
@@ -434,6 +475,8 @@ onLinux {
           && lib.elem "harbour" started;
         "its reader is told how often its rounds come, so it would say itself the receptor" =
           !(lib.elem "--every" started);
+        "its reader isn't told how far apart its rounds come, so a daemon starting would fail a round" =
+          lib.hasInfix " --apart 60" (toString round.Service.ExecStart);
         "its reader has a unit to say it off, or its rounds are part of one" =
           !(services sensing ? sense-reader-mail-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
         "its reader isn't told the account alone, or runs outside the daemons' slice" =

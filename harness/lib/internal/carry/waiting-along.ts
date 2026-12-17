@@ -64,14 +64,19 @@ import { keepArrivedWants } from "./arrived-wants.ts";
 import {
 	type ArrivingLooks,
 	keepArrivedLooks,
-	type LookingHandover,
 	looksAlong,
 	questArrivedFor,
 } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
+import {
+	keepArrivedProposed,
+	type ProposedCarried,
+	type ProposingHandover,
+	proposedAlong,
+} from "./proposed-along.ts";
 
 /** A done file as it may name what its session has waiting. */
-export interface StandingHandover extends LookingHandover {
+export interface StandingHandover extends ProposingHandover {
 	readonly waiting?: unknown;
 }
 
@@ -229,7 +234,7 @@ function unkeptSaid(session: string, machine: string, of: Keeping): string {
 			: []),
 		...(rest > 0 && failed === undefined
 			? [
-					`${rest} ${rest === 1 ? "reads" : "read"} as no item of the quest it arrived for.`,
+					`${rest} ${rest === 1 ? "reads" : "read"} as no item of the hypha it arrived for.`,
 				]
 			: []),
 		...(rest > 0
@@ -327,6 +332,8 @@ export interface StandingCarried {
 	readonly looks?: readonly Look[] | undefined;
 	/** What it has waiting on its person for its quest. */
 	readonly waiting?: readonly SaidToDo[] | undefined;
+	/** The changes its quest and it put up (proposed-along.ts). */
+	readonly proposed?: ProposedCarried | undefined;
 }
 
 /** What `session` has standing for its person, for its carry to name. */
@@ -339,13 +346,16 @@ export function standsAlong(
 		wants: standingWants(session, from.wantsFrom),
 		looks: looksAlong(session, from.looksFrom),
 		waiting: waitingAlong(session, quest, from.waitingFrom),
+		// Kept beside the looks folder, so read from beside the one named.
+		proposed: proposedAlong(session, quest, from.looksFrom),
 	};
 }
 
 /** What a done file says of `carrying`, each only where it is given. */
 export function standingSaid(carrying: StandingCarried): StandingCarried {
-	const { wants, looks, waiting } = carrying;
+	const { wants, looks, waiting, proposed } = carrying;
 	return {
+		...(proposed === undefined ? {} : { proposed }),
 		...(wants === undefined ? {} : { wants }),
 		...(looks === undefined ? {} : { looks }),
 		...(waiting === undefined ? {} : { waiting }),
@@ -354,8 +364,8 @@ export function standingSaid(carrying: StandingCarried): StandingCarried {
 
 /**
  * Keeps what `handover` says its session has standing for its person
- * on this machine: what it waits on, its looks and its waiting items,
- * each as its own keeping says. Its caller has held the done file to
+ * on this machine: what it waits on, its looks, its waiting items and
+ * the changes its quest put up, each as its own keeping says. Its caller has held the done file to
  * the session asked to arrive.
  */
 export function keepArrivedStanding(
@@ -365,4 +375,5 @@ export function keepArrivedStanding(
 	keepArrivedWants(handover, arriving.wantsInto, arriving.wantsLeft);
 	keepArrivedLooks(handover, arriving);
 	keepArrivedWaiting(handover, arriving);
+	keepArrivedProposed(handover, arriving);
 }

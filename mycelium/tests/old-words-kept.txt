@@ -79,6 +79,8 @@ src/machines.rs room how much more a machine can take, or the width a row has le
 src/main.rs Room the width a row has, as the terminal kit names it
 src/main.rs room how much more a buffer can take
 src/main/helped.rs rooms the word the command is typed by, set under its heading in help
+src/main/sprout_drawn.rs Room the width a line has, as the terminal kit names it
+src/main/sprout_drawn.rs room the width a line has left
 src/main/tabled.rs Room the width a row has, as the terminal kit names it
 src/main/tabled.rs room the width a row has left
 src/networks/kept.rs room how much more a machine can take
@@ -179,10 +181,10 @@ src/swarm/mod.rs room the width a row has left
 src/swarm/tests.rs room the width a row has left
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
+tests/as_a_node/mod.rs room how much more a machine can take
 tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
 tests/asked.rs rooms a form a case refuses in help, and the word the command is typed by
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
-tests/followed.rs room how much more a machine can take
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's
 tests/joined.rs ROOMY of a folder's path: short enough for a socket's

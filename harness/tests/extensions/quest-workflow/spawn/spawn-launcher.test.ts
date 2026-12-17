@@ -33,6 +33,7 @@ import {
 	FIRST_WORDS_VARIABLE,
 	firstWordsDir,
 } from "../../../../lib/internal/quest/sessions/first-words.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import {
 	clearTerminalDrivers,
@@ -158,7 +159,7 @@ async function nodeAnswering(
 		});
 	});
 	await new Promise<void>((done) =>
-		node.listen(join(nodeDir, "home.sock"), done),
+		node.listen(socketName(join(nodeDir, "home.sock")), done),
 	);
 	vi.stubEnv("MYCELIUM_REALM", "home");
 	return async () => {
@@ -373,7 +374,7 @@ describe("spawn through the desktop's launcher", () => {
 			});
 		});
 		await new Promise<void>((done) =>
-			node.listen(join(nodeDir, "home.sock"), done),
+			node.listen(socketName(join(nodeDir, "home.sock")), done),
 		);
 		vi.stubEnv("MYCELIUM_REALM", "home");
 		try {
@@ -1123,7 +1124,7 @@ describe("a spawn where a budget's work is", () => {
 
 		expect(budgetOf(state, id)).toBe("delta");
 		expect(result.guidance).toContain(
-			"The quest was still named for budget delta",
+			"The hypha was still named for budget delta",
 		);
 	});
 

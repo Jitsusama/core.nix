@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import shlex
+import time
 from dataclasses import dataclass
 from statistics import median
 from typing import TYPE_CHECKING, Any
@@ -96,6 +97,12 @@ QUIET_SECONDS = 15
 COMING_UP = dt.timedelta(seconds=30)
 SWITCHING = dt.timedelta(seconds=20)
 FETCHING = dt.timedelta(seconds=120)
+# Bytes of copies of the recorder's last line a start reads before it's caught up, and the
+# seconds that takes at the least: 4 MiB a step and a step each 200 ms, whatever the pace.
+BACKLOG_BYTES = 400_000_000
+BACKLOG_LEAST_S = 19
+# How long a call heard may take to cap the link: a second for calls-heard, and a look.
+CAPPING = dt.timedelta(seconds=6)
 
 
 @dataclass
@@ -464,3 +471,43 @@ def test_the_cap_holds_again_after_a_restart(rig: Rig) -> None:
     said_then = rig.client.succeed(f"{journal} -o cat --no-pager")
     lapsed = "agents' downloads go uncapped while no call is on"
     assert lapsed not in said_then, f"a restart in a call said {lapsed!r}:\n{said_then}"
+
+
+def test_a_call_begun_as_a_start_reads_its_backlog_caps_the_link(rig: Rig) -> None:
+    """A call begun while a start still reads the recorder's backlog caps the link too.
+
+    A start holds each link where it began until it has read the recorder's day to its end,
+    about 13 s on a machine kept a while, but agents' cap follows a call from the first step,
+    on the link as on the VPNs, rather than leaving agents' downloads on the call's line while
+    status says the cap failed. It comes last, since the backlog it reads stays.
+    """
+    rig.calling(on=False)
+    rig.client.succeed("systemctl stop shaper shaper-record")
+    day = "$(ls /var/lib/shaper-record/*.jsonl | sort | tail -n 1)"
+    # The driver's shell keeps pipefail, and yes fails once head has all it wants, so its
+    # end is taken as done.
+    rig.client.succeed(
+        f'f={day}; line=$(tail -n 1 "$f"); '
+        f'{{ yes -- "$line" || true; }} | head -n $(({BACKLOG_BYTES} / ${{#line}})) >> "$f"'
+    )
+    since = journal_cursor(rig.client.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    rig.client.succeed("systemctl start shaper-record shaper")
+    started = time.monotonic()
+    journal = f"journalctl --sync; journalctl -u shaper --after-cursor={shlex.quote(since)}"
+    rig.client.wait_until_succeeds(
+        f"{journal} -o cat --no-pager | grep -q 'shaping eth1 on'", timeout=COMING_UP
+    )
+    rig.client.succeed(f"touch {CALL_FLAG}")
+
+    def taken(last_try: bool) -> bool:
+        now = rig.link().get("capped") is True and "classid 1:30" in rig.filters()
+        if last_try and not now:
+            print(f"a call begun as the start read its backlog left the link:\n{rig.trace()}")
+        return now
+
+    retry(taken, timeout=CAPPING)
+    took = time.monotonic() - started
+    print(f"the link was capped {took:.0f} s after the start")
+    assert took < BACKLOG_LEAST_S, f"the cap took {took:.0f} s, past the start's backlog"
+    held_for = rig.link().get("held_for")
+    assert held_for == "call", f"status said the cap held for {held_for}:\n{rig.trace()}"

@@ -13,9 +13,11 @@ use std::path::Path;
 use std::process::Child;
 use std::time::{Duration, Instant};
 
+use harness_judged::{Asking, aloud, judged, of_a_late_reading};
 use process::{made, mycelium};
 use serde_json::Value;
 
+mod harness_judged;
 mod process;
 
 /// How long the node has to start.
@@ -47,14 +49,6 @@ fn started(home: &Path, flags: &[&str], said: Option<&str>) -> Running {
     started_with(home, flags, said)
 }
 
-/// Says `words` aloud, where whoever reads a run's output sees
-/// them, a line's end after them.
-fn aloud(words: &str) {
-    use std::io::Write;
-    let said = std::io::stderr().write_all(format!("{words}\n").as_bytes());
-    said.expect("said aloud");
-}
-
 /// What a node says of the link it is told where the place gave
 /// its look no answer within its second
 /// (`src/facts/built_from/at_start.rs`).
@@ -65,20 +59,14 @@ const NO_LOOK: &str = "gave its look no answer within";
 /// real clock, and says so where a machine too busy gave the look
 /// none: such a start judges nothing of the link, so the node is
 /// stopped and started anew, its journal begun again and that said
-/// aloud, all its starts within the half minute one has.
+/// aloud, for as long as a start has; each start has that long to
+/// serve, so the last may end that much later.
 fn started_with(home: &Path, flags: &[&str], said: Option<(&str, &str)>) -> Running {
     let runtime = home.join("r");
     let mut words = vec!["node", "--machine", "kestrel"];
     words.extend_from_slice(flags);
     let until = Instant::now() + PATIENCE;
     loop {
-        let left = until.saturating_duration_since(Instant::now());
-        assert!(
-            !left.is_zero(),
-            "a node's look at the link it is told is answered within its second at some start \
-             in {} s",
-            PATIENCE.as_secs()
-        );
         let mut private = fs::DirBuilder::new();
         private.mode(0o700).create(&runtime).expect("made");
         let mut node = mycelium(home, &words);
@@ -88,31 +76,23 @@ fn started_with(home: &Path, flags: &[&str], said: Option<(&str, &str)>) -> Runn
         let journal = fs::File::create(home.join("journal")).expect("its journal is made");
         let node = Running(node.stderr(journal).spawn().expect("the node starts"));
         let socket = runtime.join("mycelium").join("work.sock");
-        made(&runtime, &socket, left);
+        made(&runtime, &socket, PATIENCE);
         if self::said(home, NO_LOOK) == 0 {
             return node;
         }
         drop(node);
+        assert!(
+            Instant::now() < until,
+            "a node's look at the link it is told is answered within its second at some start \
+             begun in {} s",
+            PATIENCE.as_secs()
+        );
         aloud(&format!(
             "a node under {} is started anew: the place {NO_LOOK} its second",
             home.display()
         ));
         fs::remove_dir_all(&runtime).expect("its runtime folder taken away");
     }
-}
-
-/// What a line of a node's journal opens the name of its link
-/// with, where a measure says how a reading of it went (`LINK` in
-/// `src/facts/built_from.rs`).
-const LINK_READ: &str = "the link of this machine's sessions' harness at ";
-
-/// Whether `line` is one a node's measure says of a reading of its
-/// link that wasn't done within its second, or of that reading's
-/// end (`Reads::within` in `src/facts/work_disk/in_time.rs`): what
-/// a machine too busy to read in a second has it say.
-fn of_a_late_reading(line: &str) -> bool {
-    let late = line.contains(" wasn't read within ") || line.contains(" that wasn't done within ");
-    late && line.contains(LINK_READ)
 }
 
 /// How many lines of the journal of the node under `home` hold
@@ -212,12 +192,27 @@ fn link_to(home: &Path, name: &str, commit: &str) -> String {
 
 /// What the node under `home` says its machine's sessions start
 /// under, as `mycelium machine` prints it: null where it says
-/// nothing.
+/// nothing. A node that doesn't answer in as long as a start has
+/// fails the case that asked, and so does one whose answer is no
+/// machine: either says so with the journal that node kept, its
+/// home being gone once the case has failed.
 fn starts_under(home: &Path) -> Value {
-    let said = mycelium(home, &["machine"])
-        .output()
-        .expect("mycelium runs");
-    let said: Value = serde_json::from_slice(&said.stdout).expect("its machine, as JSON");
+    let journal = || fs::read_to_string(home.join("journal")).unwrap_or_default();
+    let Some(said) = Asking::of(home).printed(PATIENCE) else {
+        panic!(
+            "`mycelium machine` under {} hadn't ended in {} s; its node's journal: {}",
+            home.display(),
+            PATIENCE.as_secs(),
+            journal()
+        );
+    };
+    let said: Value = serde_json::from_slice(&said).unwrap_or_else(|error| {
+        panic!(
+            "what `mycelium machine` printed is its machine, as JSON: {error}; its node's \
+             journal: {}",
+            journal()
+        )
+    });
     let machine = said
         .pointer("/Ok/Machine")
         .unwrap_or_else(|| panic!("the node answers with its machine: {said}"));
@@ -230,34 +225,15 @@ fn starts_under(home: &Path) -> Value {
 /// real clock and says nothing where a machine too busy gave it
 /// none, the first such always told its log: what the node says
 /// from then judges nothing of the link, so its case is run anew
-/// ([`judged`]).
+/// ([`judged`]), the line that was found said aloud.
 fn ask(home: &Path) -> Option<Value> {
     let says = starts_under(home);
     let journal = fs::read_to_string(home.join("journal")).expect("its journal");
-    let late = journal.lines().any(of_a_late_reading);
-    (!late).then_some(says)
-}
-
-/// Runs a case, `once`, until it judges: one that ends with none,
-/// its node having said a reading of its link wasn't done in time
-/// ([`ask`]), judged nothing, so it is run anew, its nodes started
-/// again and that said aloud. No case is passed unjudged: where
-/// each run for as long as a start has was of a machine too busy,
-/// the case fails and says so.
-fn judged<Once: Fn() -> Option<()>>(once: Once) {
-    let until = Instant::now() + PATIENCE;
-    while once().is_none() {
-        let case = std::any::type_name::<Once>();
-        assert!(
-            Instant::now() < until,
-            "{case} judged nothing in {} s: at each run a reading of its node's link wasn't \
-             done within its second",
-            PATIENCE.as_secs()
-        );
-        aloud(&format!(
-            "{case} is run anew: a reading of its node's link wasn't done within its second"
-        ));
+    let late = journal.lines().find(|line| of_a_late_reading(line));
+    if let Some(late) = late {
+        aloud(&format!("a node under {} said: {late}", home.display()));
     }
+    late.is_none().then_some(says)
 }
 
 /// What a node says of a link it is told and takes.
@@ -407,7 +383,9 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
         assert_eq!(says["commit"], COMMIT, "the link laid is read: {says}");
         assert_eq!(said(home, link), 1, "and nothing more is said of it");
         drop(node);
-
+        Some(())
+    });
+    judged(|| {
         let other = tempfile::tempdir().expect("a home");
         let other = other.path();
         let folder = other.join(COMMIT);
@@ -422,7 +400,9 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
         assert_eq!(says, Value::Null, "a folder says nothing");
         assert_eq!(said(other, folder), 1, "and no measure says more of it");
         drop(node);
-
+        Some(())
+    });
+    judged(|| {
         let third = tempfile::tempdir().expect("a home");
         let third = third.path();
         fs::write(third.join("plain"), COMMIT).expect("a plain file");
@@ -446,7 +426,9 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
         );
         assert_eq!(said(third, under), 1, "and no measure says more of it");
         drop(node);
-
+        Some(())
+    });
+    judged(|| {
         let fourth = tempfile::tempdir().expect("a home");
         let fourth = fourth.path();
         fs::write(fourth.join("plain"), OTHER).expect("a file that is no folder");

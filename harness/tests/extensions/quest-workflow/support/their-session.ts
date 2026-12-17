@@ -6,12 +6,18 @@
  */
 
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { tellHeldThrough } from "../../../../lib/guardian/wanted.ts";
+import {
+	raiseKeptRows,
+	tellHeldThrough,
+} from "../../../../lib/guardian/wanted.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { rowsHeard } from "../../support/held-rows.ts";
+import { processEnds, rowsHeard } from "../../support/held-rows.ts";
 
 /** What a quest verb is asked. */
 export type Asked = Parameters<typeof handle>[3];
@@ -21,11 +27,17 @@ export type Asked = Parameters<typeof handle>[3];
  * own, its rows `shown` to them as the mesh shows them, or not:
  * the quest state it acts on, the verbs asked of it, the row it
  * raised, the picks made of it and what the session heard of them.
+ * `startsAgain` ends its process and starts another on the same
+ * session, as a new harness laid on its machine does, answering the
+ * row and the picks of the process that follows.
+ * Its verbs reach pi through `pi`, which runs nothing unless a test
+ * gives one that does.
  */
 export function theirSession(
 	root: string,
 	lines: readonly string[],
 	shown: boolean,
+	pi: ExtensionAPI = fakePi(),
 ) {
 	const sessionManager = SessionManager.inMemory(root);
 	for (const content of lines) {
@@ -39,11 +51,19 @@ export function theirSession(
 		cwd: root,
 		hasUI: false,
 		sessionManager,
+		ui: { notify: () => undefined },
 	} as unknown as Parameters<typeof handle>[2];
 	const state = createQuestState({ questsRoot: join(root, "quests") });
 	const { row, picks } = rowsHeard(shown);
 	const heard: string[] = [];
 	tellHeldThrough(ctx, (text) => heard.push(text));
-	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
-	return { state, act, row, picks, heard };
+	const act = (asked: Asked) => handle(state, pi, ctx, asked);
+	const startsAgain = () => {
+		processEnds();
+		const next = rowsHeard(shown);
+		tellHeldThrough(ctx, (text) => heard.push(text));
+		raiseKeptRows(ctx);
+		return next;
+	};
+	return { state, ctx, act, row, picks, heard, startsAgain };
 }

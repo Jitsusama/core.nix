@@ -44,9 +44,10 @@ import { ageCompiledInState } from "../../lib/internal/fence/compile-cache-aging
 import { keepCompileCacheOutOfReach } from "../../lib/internal/fence/compile-cache-place.ts";
 import { jobsBroker } from "../../lib/internal/fence/fence.ts";
 import { routedDirenv } from "../../lib/internal/fence/fence-direnv.ts";
+import { ENVIRONMENT_SAID } from "../../lib/internal/fence/fence-gateway-key.ts";
 import {
-	routedDelta,
 	routedPackedRefs,
+	routedSignIn,
 	routedSigning,
 	routedUnheldTree,
 } from "../../lib/internal/fence/fence-git-route.ts";
@@ -173,7 +174,7 @@ function routeRefused(
 		routedPackedRefs(event.content, counted("packed-refs")) ??
 		routedUnheldTree(event.content, counted("unheld-tree")) ??
 		routedSigning(event.content, counted("signing")) ??
-		routedDelta(event.content, counted("delta")) ??
+		routedSignIn(event.content, counted("delta")) ??
 		routedKeep(event.content, counted("keep", "nix-offload")) ??
 		routedDirenv(event.content, counted("direnv", "direnv")) ??
 		routedReadOnly(event.content, counted("read-only", "bash"));
@@ -198,9 +199,10 @@ function isToolContext(ctx: object): ctx is ExtensionToolContext {
  * Such a command passes no `tool_call` guard, since no call of the
  * model's carries it: the fence and the ssh guard hold, as they are
  * laid by the bash that runs it, and what else refuses a command by
- * its words never sees it. So the timer's shape
- * (lib/internal/priority/only-timer.ts) is the only gate on what is
- * run this way, and widening that shape widens what runs unguarded.
+ * its words never sees it. So the shapes of a timed wait
+ * (lib/internal/priority/timed-wait.ts, only-timer.ts beside it) are
+ * the only gate on what is run this way, and widening one widens
+ * what runs unguarded.
  */
 function forNoCall(ctx: ExtensionContext): ExtensionToolContext {
 	const context = Object.defineProperties(
@@ -398,7 +400,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				: []),
 			...(sandbox.kind === "fence"
 				? [
-						"Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. The work, the network and the environment are as they were. A `nix-offload there ...` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.",
+						`Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. ${ENVIRONMENT_SAID} A \`nix-offload there ...\` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.`,
 						...(sandbox.note ? [sandbox.note] : []),
 						// Asked of the road this bash holds, so a session with none,
 						// or on a machine that lacks one of its programs, is told of none.
@@ -423,7 +425,7 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 			...(process.env.JOBS_CGROUP
 				? [
 						"Do not add nice or ionice to a command. Every command already runs in a cgroup below everything the person uses, where nice only ranks it against other agents' work: a niced VM test loses to every build beside it and times out, and a niced nix build slows only its own evaluation, since the Nix daemon does the building.",
-						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole World checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
+						"Builds, test suites, evaluations of a flake's checks or a whole machine, and searches of a whole heavy checkout wait their turn here while the machine is busy. Build or evaluate a repository's Nix checks through `nix-offload there` instead, which does it elsewhere, and search the zone you mean rather than the whole checkout.",
 					]
 				: []),
 		],

@@ -6,8 +6,9 @@
   agents run in, since a node takes what was found from the person's own login alone; a host's
   credential is loaded by its name and written nowhere; a unit started with the account's says
   the reader off to every realm's node as it stops, so a reader taken away isn't read as
-  failing; the reader's service and timer are part of that unit and ordered after it, so a
-  round in flight is stopped before the off is said, and a switch that only changes the unit
+  failing; the reader's service and timer are part of that unit, the service ordered after it
+  and refused a start once it is gone, so a round in flight is stopped before the off is said
+  and none starts after, the timer ordered after nothing, and a switch that only changes the unit
   keeps the one running, so a reader that stays is never said off; no word of that unit lets
   another unit's stop or restart take it down, its stop is given as long as saying the reader
   off can take by the reader's own source, and the timer names no switch method, so a switch

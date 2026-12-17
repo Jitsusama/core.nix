@@ -46,14 +46,14 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
-mod moves;
+pub(crate) mod moves;
 mod pack;
 mod paid;
 mod part;
 mod shown;
 mod would;
 
-pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
+pub use hours::{Busiest, Mean, Needed, Stretch, over, stretch_said, within};
 pub use moves::WouldMove;
 pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;

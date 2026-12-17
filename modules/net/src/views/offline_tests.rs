@@ -48,9 +48,8 @@ fn net_names_each_console_off_the_network_and_when_it_was_last_on() {
         let counted = said
             .find(&words(&census(&network.devices)))
             .expect("the census is said");
-        let further = said.find("FURTHER").expect("the commands are said");
         assert!(
-            counted < line && line < further,
+            counted < line,
             "the consoles off aren't said under the census: {text}"
         );
     }

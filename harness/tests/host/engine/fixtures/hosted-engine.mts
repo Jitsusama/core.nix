@@ -36,7 +36,9 @@ import type { SessionHost } from "../../../../host/engine/session-host.ts";
 import { NO_PROC_NOTICE } from "../../../../host/engine/tool-children.ts";
 import { piFromHost } from "../../../../host/service/pi-resolution.ts";
 import type { RolledCode } from "../../../../lib/core/session/host.ts";
+import { withSession } from "../../../../lib/core/session/index.ts";
 import type { RosterEntry } from "../../../../lib/core/session/roster.ts";
+import { drawsNothing } from "../../../../lib/internal/session/no-screen.ts";
 import { watchSpawns } from "../../../support/spawns.ts";
 import { quietFor, until } from "../../../support/until.ts";
 
@@ -240,6 +242,12 @@ interface TrustAsked {
 const trustAsked: TrustAsked[] = [];
 const screensOpened = new Set<string>();
 const screensClosed: string[] = [];
+/** Each end a screen was told of, with why and whether it was for good. */
+const screensTold: {
+	sessionId: string;
+	why: string | undefined;
+	forGood: boolean | undefined;
+}[] = [];
 /** Each conversation a screen was told parks, where `closed` would be. */
 const screensParked: string[] = [];
 
@@ -616,6 +624,71 @@ const scenarios: Record<string, Scenario> = {
 				runsOn,
 				screensClosed: [...screensClosed],
 				screensParked: [...screensParked],
+			};
+		},
+	},
+	/**
+	 * Stop one conversation as a host stopping does, close another for
+	 * good, then let go two held but not running, one handed to another
+	 * holder and one closed: what the screens were told of each end.
+	 */
+	"ends-told": {
+		responses: () => [say("hello there"), say("hello there")],
+		screens: () => ({
+			opened: () => {},
+			rebound: () => {},
+			closed: (sessionId, why, forGood) => {
+				screensTold.push({ sessionId, why, forGood });
+			},
+		}),
+		run: async (engine, host) => {
+			const stopped = await open(engine, { first: "hi" });
+			await idle(engine, stopped);
+			const closed = await open(engine, { first: "hi" });
+			await idle(engine, closed);
+			await host.stop(stopped);
+			await host.close(closed, "closed, asked by a test");
+			engine.handsOn?.(stopped);
+			await engine.dropped?.(stopped, "handed to a hold of its own");
+			await engine.dropped?.(closed, "closed, asked by a test");
+			return { stopped, closed, screensTold: [...screensTold] };
+		},
+	},
+	/**
+	 * A host with screens opens a conversation asked for with no screen of
+	 * pi's, then one beside it without the ask: the screens are handed the
+	 * second alone, at its open and at its close, and the first is bound
+	 * with no interface, marked as drawing nothing.
+	 */
+	"no-screen-beside-screens": {
+		responses: () => [say("hello there"), say("hello there")],
+		screens: trustScreens,
+		run: async (engine, host) => {
+			const bare = await open(engine, {
+				first: "hi",
+				env: { PI_SCREEN: "none" },
+			});
+			await idle(engine, bare);
+			const shown = await open(engine, { first: "hi" });
+			await idle(engine, shown);
+			const opened = [...screensOpened];
+			const drawNothing = [bare, shown].filter((id) =>
+				withSession(id, drawsNothing),
+			);
+			await host.close(bare);
+			await host.close(shown);
+			// After its close, as a timer it left behind would throw.
+			const thrown = new Error("a timer of its own");
+			const contained = [bare, shown].filter((id) =>
+				engine.faulted(id, thrown),
+			);
+			return {
+				bare,
+				shown,
+				opened,
+				drawNothing,
+				contained,
+				screensClosed: [...screensClosed],
 			};
 		},
 	},
@@ -1989,7 +2062,7 @@ async function runHost(scenario: Scenario | undefined): Promise<void> {
 		key,
 		conversationEnv: (_traits, request) => {
 			derived.push(request.op);
-			return { [OPENED_AS]: request.op, ...scenario.launch };
+			return { [OPENED_AS]: request.op, ...scenario.launch, ...request.env };
 		},
 		resources: { extensions: [flaggedExtension] },
 		launchSettingsVariable: "LAUNCHER_SETTINGS",
@@ -2067,7 +2140,7 @@ async function runHost(scenario: Scenario | undefined): Promise<void> {
 
 async function open(
 	engine: HostEngine,
-	words: { first?: string },
+	words: { first?: string; env?: Readonly<Record<string, string>> },
 	where: { cwd?: string; attended?: boolean } = {},
 ): Promise<string> {
 	const attended = where.attended ?? false;

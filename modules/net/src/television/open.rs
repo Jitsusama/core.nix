@@ -29,7 +29,7 @@ use super::super::{
 };
 use super::{
     ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, found, known,
-    listed, plain_id, unlisted, url,
+    listed, plain_id, refused, unlisted, url,
 };
 use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
@@ -147,8 +147,9 @@ enum Unacted {
     /// The TV's page, asked twice, went unanswered: why.
     Silent(String),
     /// The TV's page said it's on, and it said nothing of any app it was
-    /// asked of: why, as one just woken does for up to a minute.
-    Quiet(String),
+    /// asked of: why, as one just woken does for up to a minute, and
+    /// whether it refused each for good (`listed::refused`).
+    Quiet(String, bool),
     /// The box at its address isn't the TV: what it answered, where that
     /// wasn't a page, or none, where its page doesn't give the hardware
     /// address eero lists the TV by.
@@ -275,8 +276,13 @@ fn heard_ids(device: &Device, word: &str) -> Vec<String> {
         .filter(|id| plain_id(id) && (chosen.contains(id) || alike(id)))
         .map(str::to_owned)
         .collect();
-    let outside = chosen.iter().filter(|id| listed_as(id).is_none());
-    ids.extend(outside.map(|id| (*id).to_owned()));
+    // Once each, as a record may name one twice, and one asked twice comes
+    // back as two apps of one name, refused as several.
+    for id in chosen.iter().filter(|id| listed_as(id).is_none()) {
+        if !ids.iter().any(|kept| kept == id) {
+            ids.push((*id).to_owned());
+        }
+    }
     ids
 }
 
@@ -414,7 +420,7 @@ fn acted(
     proven(asking.mac, &mut page)?;
     let sweep = sweep();
     if let Some(why) = sweep.silence(LISTED) {
-        return Err(Unacted::Quiet(why));
+        return Err(Unacted::Quiet(why, refused(&sweep)));
     }
     let app = match named(&sweep.apps, asking.app)[..] {
         [] => return Err(Unacted::Unnamed(unsure_of(&sweep, asking.app))),
@@ -796,7 +802,7 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
         Unacted::Away => away(format!("{name} can't be asked")),
         Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
-        Unacted::Quiet(why) => unlisted(device, Stands::On, &why),
+        Unacted::Quiet(why, refused) => unlisted(device, Stands::On, &why, refused),
         Unacted::Stranger(what) => stranger(device, what),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(

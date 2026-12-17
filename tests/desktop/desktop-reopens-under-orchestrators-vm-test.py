@@ -1076,17 +1076,21 @@ def test_a_few_words_alone_start_a_cell_with_no_repository_asked(desktop: Deskto
         desktop.as_account("rm -rf ~/.local/state/mycelium-sprouts")
 
 
-def test_a_start_he_left_is_said_by_its_address_and_moves_nothing(desktop: Desktop) -> None:
-    """A start come up after Joel shut the launcher is told by its address, and opens nothing.
+def test_a_start_he_left_is_held_by_for_you_until_he_goes_to_it(desktop: Desktop) -> None:
+    """A start come up after Joel shut the launcher opens nothing, and For You holds its cell.
 
     Where he no longer waits on its act, a cell come up may take no key of his, so it was
     said in the foot by its name, words that went at his next key and left him to find it
     in Agents. Here the launcher is shut before its session is up: a notice says its address
     first, no window opens under him and the journal says that end once. This machine draws
     no card, as Joel's draws none, and the notice is no letter of For You's, so Super+N opens
-    For You and the notice is kept in its History. Nothing there goes to the cell: its acts
-    are History's own, so the cell is opened from Agents, as the notice says.
+    For You and the notice is kept in its History, whose acts are History's own: nothing
+    there goes to the cell. So For You holds the cell itself, To Look At under Might Interest
+    You, by its address: Return on it goes to it, its window opened holding the keys, and once
+    he's been to it For You holds it no more, as the shell's own file of them says.
     """
+    # The cells started and left, as each shell keeps them through its restarts.
+    left = "cat ~/.local/state/quickshell/by-shell/*/agents-starts-left.json 2>/dev/null"
     machine = desktop.machine
     words = "count the harbour buoys"
     own = "/home/jitsusama/.local/state/mycelium-sprouts/"
@@ -1119,8 +1123,23 @@ def test_a_start_he_left_is_said_by_its_address_and_moves_nothing(desktop: Deskt
         brought = [one for one in desktop.windows() if one["id"] not in before]
         assert not brought, f"a window opened under him: {brought}"
         start_ended_once(desktop, since, "its address is said, nothing moved under him")
-        # No card is drawn and it is no letter of For You's, so Super+N opens For You, whose
-        # History keeps it.
+        # No card is drawn and it is no letter of For You's, so Super+N opens For You, which
+        # holds the cell he left among what's to look at.
+        machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        desktop.step_into("Might Interest You")
+        desktop.step_into("To Look At")
+        held = desktop.launcher_until(
+            lambda shown: any(row.startswith("SPROUT") for row in shown["rows"])
+        )
+        desktop.down_to(next(row for row in held["rows"] if row.startswith("SPROUT")))
+        # Return goes to it, and going is his visit, so it's held no more.
+        machine.send_key("ret")
+        opened_focused(desktop, before)
+        machine.wait_until_succeeds(
+            desktop.in_session(f"test \"$({left})\" = '[]'"), timeout=dt.timedelta(seconds=30)
+        )
+        # Its notice is kept in For You's History all the same.
         machine.send_key("meta_l-n")
         desktop.launcher_ready()
         desktop.down_to("History")

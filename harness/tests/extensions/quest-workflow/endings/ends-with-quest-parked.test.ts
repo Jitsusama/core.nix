@@ -133,6 +133,35 @@ describe("waking a sealed quest's parked sessions", () => {
 		);
 	});
 
+	it("leaves one its node wakes to the mesh's ask, saying nothing of it", () => {
+		park("s-1", "KFYFR8", SEALED);
+		writeParked(
+			{
+				session: "s-5",
+				sessionFile: "/logs/s-5.jsonl",
+				cwd: "/src",
+				addresses: ["TERN"],
+				quest: SEALED,
+				parkedAt: "2026-12-16T13:40:00.000Z",
+				pid: 4243,
+				wake: "",
+			},
+			folder,
+		);
+		const asked: string[] = [];
+		const said = wakeSealedQuestParks(SEALED, {
+			folder,
+			wake: (session) => {
+				asked.push(session);
+				return true;
+			},
+		});
+		expect(asked).toEqual(["s-1"]);
+		expect(said).toBe(
+			"Woke its one parked session (KFYFR8), so it ends itself within about four minutes and the turn its necromass line takes.",
+		);
+	});
+
 	it("says nothing where none was parked with it", () => {
 		park("s-2", "0RF7H9", OPEN);
 		expect(wakeSealedQuestParks(SEALED, { folder })).toBeUndefined();

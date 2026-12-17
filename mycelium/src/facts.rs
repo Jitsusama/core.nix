@@ -24,6 +24,8 @@ mod declares;
 mod hardware;
 mod keeps_unattended;
 mod kept_as_said;
+#[cfg(any(target_os = "linux", test))]
+mod kept_for;
 mod kit;
 mod known_here;
 mod made_by;
@@ -34,10 +36,14 @@ mod runs_beside;
 mod sources;
 mod stopped;
 mod stops_and_starts;
+#[cfg(target_os = "linux")]
+mod sys_class;
+mod takes;
 mod talked;
+mod unplaced;
 mod work_disk;
 pub use attended::Attended;
-pub use booted::Booted;
+pub use booted::{Booted, boot_id};
 pub use built_from::{BuiltFrom, SystemFiles};
 pub use hardware::{Accelerator, Cpu, Power};
 pub use keeps_unattended::KeepsUnattended;
@@ -48,7 +54,9 @@ pub use runs_beside::RunsBeside;
 pub use sources::Sources;
 pub use stopped::Stopped;
 pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
+pub use takes::TakesHyph;
 pub use talked::MOST_TALKED;
+pub use unplaced::Unplaced;
 pub use work_disk::WorkDisk;
 
 /// Whom a machine is held for, as the node deciding where work goes holds
@@ -660,6 +668,22 @@ pub struct Machine {
         deserialize_with = "own_node::heard"
     )]
     pub node: Option<Box<OwnNode>>,
+    /// The runs it holds for placing on others, sent to no door yet,
+    /// as its placer's file says them ([`Unplaced`]); none as said there.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "unplaced::heard"
+    )]
+    pub unplaced: Option<Box<Unplaced>>,
+    /// Whether its node's build reads a hypha's id under `HYPH`
+    /// ([`TakesHyph`]): its node's word alone, none once put back.
+    #[serde(
+        default,
+        skip_serializing_if = "TakesHyph::is_unread",
+        deserialize_with = "TakesHyph::heard"
+    )]
+    pub takes_hyph: TakesHyph,
     /// The keys its node said that this build read as none said or
     /// without a part ([`misread`]), taken out by its link's end.
     #[serde(skip)]
@@ -855,21 +879,6 @@ fn said_unknown(what: &str, shown: &str, reads: &str) {
     if says_unknown(&format!("{what} {shown}")) {
         said!("{what} was said as {shown}, which this build doesn't know and {reads}");
     }
-}
-
-/// This boot's id, where the system mints one at each boot: the id the
-/// harness writes in a session's owner, so the two agree on which parks
-/// this boot made. None where the system names no boot, or hasn't said.
-#[must_use]
-pub fn boot_id() -> Option<String> {
-    said_boot(&here::boot()?)
-}
-
-/// A boot's id as the system said it, its line's end let go; none where
-/// nothing is left.
-fn said_boot(said: &str) -> Option<String> {
-    let id = said.trim();
-    (!id.is_empty()).then(|| id.to_owned())
 }
 
 /// The count processor use is measured from, kept between measures.
@@ -1168,9 +1177,11 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system),
+        starts_under: BuiltFrom::starts_under(sources),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
+        unplaced: Unplaced::read(sources, now),
+        takes_hyph: sources.takes_hyph,
         misread: Vec::new(),
     }
 }
@@ -1183,11 +1194,12 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
 /// one value.
 pub const FENCES_HELD: bool = cfg!(target_os = "macos");
 
-/// What this machine runs on now, read alone and as [`measure`] reads it:
-/// a machine within another has its host's power while its host's word
-/// stands. Not cheap: a laptop's battery is read from its embedded
-/// controller, and each read blocks until it answers, so the node reads it
-/// once a minute, never as each session changes.
+/// What this machine runs on, read alone and as [`measure`] reads it: a
+/// machine within another has its host's power while its host's word
+/// stands. Not cheap where it is read: a laptop's battery is read from its
+/// embedded controller, and each read blocks until it answers, so the node
+/// asks once a minute, never as each session changes, and Linux reads its
+/// supplies once in half a minute where their listing is whole.
 #[must_use]
 pub fn power(sources: &Sources) -> Option<Power> {
     let host = sources
@@ -1222,9 +1234,7 @@ mod here {
     use std::io;
     use std::sync::OnceLock;
 
-    use super::{Accelerator, AcceleratorKind, Cpu, Power, Read, linux};
-
-    const SUPPLIES: &str = "/sys/class/power_supply";
+    use super::{Cpu, Power, Read, linux, sys_class};
 
     /// Each reading of the files that say what a boot fixes, for the
     /// test that holds them to one.
@@ -1248,11 +1258,7 @@ mod here {
             memory: fs::read_to_string("/proc/meminfo")
                 .ok()
                 .and_then(|text| linux::memory(&text)),
-            accelerators: Some(
-                drivers("/sys/class/drm", "card", AcceleratorKind::Gpu)
-                    .chain(drivers("/sys/class/accel", "accel", AcceleratorKind::Npu))
-                    .collect(),
-            ),
+            accelerators: Some(sys_class::accelerators()),
             power: power(),
         }
     }
@@ -1316,9 +1322,10 @@ mod here {
         }
     }
 
-    /// What it runs on now, as its power supplies say.
+    /// What it runs on, as its power supplies said when they were
+    /// last read: half a minute ago at the most where read whole.
     pub(super) fn power() -> Option<Power> {
-        supplies().and_then(|supplies| linux::power(&supplies))
+        sys_class::supplies().and_then(|supplies| linux::power(&supplies))
     }
 
     /// What the kernel has counted of its cores' time.
@@ -1329,57 +1336,6 @@ mod here {
     /// This boot's id, as procfs says it.
     pub(super) fn boot() -> Option<String> {
         fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()
-    }
-
-    /// Each power supply the kernel lists, or none where it can't list
-    /// them.
-    fn supplies() -> Option<Vec<linux::Supply>> {
-        let said = |entry: &fs::DirEntry, file: &str| {
-            fs::read_to_string(entry.path().join(file))
-                .map(|text| text.trim().to_owned())
-                .unwrap_or_default()
-        };
-        Some(
-            fs::read_dir(SUPPLIES)
-                .ok()?
-                .filter_map(Result::ok)
-                .map(|entry| linux::Supply {
-                    kind: said(&entry, "type"),
-                    scope: said(&entry, "scope"),
-                    online: said(&entry, "online") == "1",
-                    capacity: said(&entry, "capacity").parse().ok(),
-                })
-                .collect(),
-        )
-    }
-
-    /// The driver of each device in `class` named `prefix` and a number:
-    /// `card0`, not its outputs, `card0-eDP-1`.
-    fn drivers(
-        class: &str,
-        prefix: &str,
-        kind: AcceleratorKind,
-    ) -> impl Iterator<Item = Accelerator> {
-        let mut found: Vec<_> = fs::read_dir(class)
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .filter(|entry| {
-                entry.file_name().to_str().is_some_and(|name| {
-                    name.strip_prefix(prefix)
-                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-                })
-            })
-            .filter_map(|entry| {
-                let driver = fs::read_link(entry.path().join("device/driver")).ok()?;
-                Some(Accelerator {
-                    kind,
-                    driver: driver.file_name()?.to_str()?.to_owned(),
-                })
-            })
-            .collect();
-        found.sort_by(|a, b| a.driver.cmp(&b.driver));
-        found.into_iter()
     }
 
     #[cfg(test)]
@@ -1793,6 +1749,7 @@ mod linux {
     }
 
     /// A power supply, as the kernel says it in its folder's files.
+    #[derive(Clone)]
     pub(super) struct Supply {
         /// `Mains`, `USB`, `Battery` and the like.
         pub(super) kind: String,
@@ -2010,6 +1967,7 @@ mod tests {
     // The commit the harness a machine's sessions start under was
     // built from, and since when.
     mod says_what_it_starts_under;
+    mod says_whether_it_takes_a_hyphas_id;
 
     // What a machine refused sessions for running on a worker.
     mod says_what_it_refused;
@@ -2031,9 +1989,12 @@ mod tests {
     // That its node stops and starts machines, and which node acts.
     mod judges_which_node_acts;
     mod says_it_stops_and_starts;
+    // The runs its placer holds, sent to no door yet.
+    mod says_what_it_holds_unplaced;
 
     #[test]
     fn a_boot_is_named_by_what_its_system_said_less_its_line_end() {
+        let said_boot = booted::said_boot;
         assert_eq!(
             said_boot("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40\n").as_deref(),
             Some("0B5E4C1A-55F2-4B7E-9C2D-3A1F6E8D7B40"),
@@ -3134,8 +3095,6 @@ mod tests {
             &Sources {
                 home: home.path().to_owned(),
                 queue: Some(home.path().join("queue.json")),
-                told_queue: None,
-                found_queue: None,
                 disk_guard: Some(home.path().join("status.json")),
                 declared: Some(home.path().join("declared.json")),
                 reached: home.path().join("reached.json"),
@@ -3143,9 +3102,8 @@ mod tests {
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
                 busy: true,
-                reads_within: std::time::Duration::from_secs(30),
+                ..Sources::nowhere()
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -4265,19 +4223,13 @@ mod tests {
             "trial",
             &Sources {
                 home: home.path().to_owned(),
-                queue: None,
-                told_queue: None,
-                found_queue: None,
-                disk_guard: None,
                 declared: Some(declared),
                 reached: home.path().join("reached.json"),
                 updated: home.path().join("last.json"),
                 taken: home.path().join("taken.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
-                system: SystemFiles::nowhere(),
-                busy: false,
-                reads_within: std::time::Duration::from_secs(30),
+                ..Sources::nowhere()
             },
         );
         assert_eq!(
@@ -4303,19 +4255,13 @@ mod tests {
         .expect("declared");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -4755,19 +4701,13 @@ mod tests {
         let home = tempfile::tempdir().expect("a temporary folder");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(home.path().join("declared.json")),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -4823,19 +4763,13 @@ mod tests {
         .expect("the configuration is written");
         let sources = Sources {
             home: home.path().to_owned(),
-            queue: None,
-            told_queue: None,
-            found_queue: None,
-            disk_guard: None,
             declared: Some(declared),
             reached: home.path().join("reached.json"),
             updated: home.path().join("last.json"),
             taken: home.path().join("taken.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
-            system: SystemFiles::nowhere(),
-            busy: false,
-            reads_within: std::time::Duration::from_secs(30),
+            ..Sources::nowhere()
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

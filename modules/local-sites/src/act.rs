@@ -8,6 +8,15 @@
 //! login, so each steer says it is from him, and what a page is answered
 //! tells an act never sent from one sent and unanswered, which may have
 //! gone.
+//!
+//! An answer to what a session asks is no steer of the server's own: it
+//! is asked of the launcher's daemon, as the launcher asks it
+//! (modules/agents/src/wants.rs), which finds the want, holds the answer
+//! to the raising it names and has the node keep what a choice bids of a
+//! post in his name before it steers. So a pick from a page goes by the
+//! one road that keeps a bidding, or not at all. A page gives only a
+//! pick of a choice the session offered: his own words from a page are
+//! a line of his, and no steer says yet that one came by a page.
 
 use std::fmt;
 use std::time::Duration;
@@ -15,14 +24,37 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 /// Every act a feed may take for a page: each a steer the node knows by
-/// the same name, but a talk, which is words. Not `answer`, which names
-/// what it answers by a field no record a page reads holds yet, and none
-/// of the steers that move a session or its work (`carry`, `move`,
-/// `fill`).
-pub const ACTS: [&str; 7] = ["pause", "resume", "wake", "park", "stop", "close", TALK];
+/// the same name, but a talk, which is words. An answer names the want
+/// it answers by the id a cell's own record says it by. None of the
+/// steers that move a session or its work (`carry`, `move`, `fill`) is
+/// one.
+pub const ACTS: [&str; 8] = [
+    "pause", "resume", "wake", "park", "stop", "close", TALK, ANSWER,
+];
 
 /// The act that says words to a session.
 pub const TALK: &str = "talk";
+
+/// The act that answers what a session asks.
+pub const ANSWER: &str = "answer";
+
+/// The feed whose daemon an answer is asked of: the launcher's own.
+pub const ANSWERED_BY: &str = "agents";
+
+/// The acts that speak as the person, his words and his answer, which a
+/// session may act on in his name: a server that proves no browser takes
+/// neither (config.rs's `unspoken`).
+pub const SPOKEN: [&str; 2] = [TALK, ANSWER];
+
+/// The most characters of the want an answer names and of the choice's
+/// value it gives: what the node keeps of each in a session's record
+/// (`NAME_MOST` in mycelium/src/record/want.rs), so nothing a cell
+/// offered is refused for its length.
+pub const NAMED_MOST: usize = 200;
+
+/// The most a raising counts to, as the node reads one (`RAISED_MOST`
+/// beside it).
+pub const RAISED_MOST: u64 = (1 << 53) - 1;
 
 /// The act that carries only when it was asked and by whom.
 const PARK: &str = "park";
@@ -44,44 +76,156 @@ pub const TALK_MOST: usize = 64 * 1024;
 /// answer to say what happened, and the node answers one in milliseconds.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Whom an act is asked of: how long it has, from the ask, to take the
+/// connection and answer, and what a page is told where it took none
+/// and where it took the ask and said nothing.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Road {
+    pub patience: Duration,
+    pub untaken: &'static str,
+    pub silent: &'static str,
+}
+
+/// The node, asked every act but an answer.
+pub const NODE: Road = Road {
+    patience: PATIENCE,
+    untaken: "the node's socket didn't take the connection in five seconds",
+    silent: "the node gave none in five seconds",
+};
+
+/// The launcher's daemon, asked an answer. It gives the node five seconds
+/// itself, so it has longer, and still less than a page waits
+/// (kit/act.ts's WAIT).
+pub const DAEMON: Road = Road {
+    patience: Duration::from_secs(9),
+    untaken: "the launcher's daemon didn't take the connection in nine seconds",
+    silent: "the launcher's daemon gave none in nine seconds",
+};
+
 /// The most characters of the node's own words a page is told.
 const WORDS: usize = 200;
 
+/// The most characters of an act's name or of its address a kept line
+/// holds as a page said them.
+const SAID_MOST: usize = 64;
+
+/// What a kept line says where a page named no act or no address.
+const UNSAID: &str = "unsaid";
+
+/// The line the server keeps for an act a page asked, taken or not, so
+/// that what was done to a session from a page can be read afterwards:
+/// the `act` and the `address` as the page said them, the `origin` its
+/// handshake said, and what came of it, read from the `answer` the page
+/// is given. A talk's words are never in it. Whatever a page said stands
+/// on the one line, cut to [`SAID_MOST`] characters a part, so no page
+/// writes a line of its own making.
+pub fn kept(origin: &str, act: &str, address: &str, answer: &Value) -> String {
+    let came = match (answer.get("acted"), answer.get("error")) {
+        (Some(acted), _) if acted.get("kept") == Some(&Value::Bool(true)) => {
+            "kept until its session is heard".to_owned()
+        }
+        (Some(acted), _) => acted.get("machine").and_then(Value::as_str).map_or_else(
+            || "done".to_owned(),
+            |machine| format!("done on {}", lined(machine, SAID_MOST)),
+        ),
+        (None, Some(error)) => {
+            let part = |name| error.get(name).and_then(Value::as_str).unwrap_or(UNSAID);
+            format!(
+                "{}: {}",
+                lined(part("code"), SAID_MOST),
+                lined(part("message"), 2 * WORDS)
+            )
+        }
+        (None, None) => "answered neither that it was done nor why not".to_owned(),
+    };
+    format!(
+        "act: {} for {}, asked by a page at {}: {came}",
+        lined(act, SAID_MOST),
+        lined(address, SAID_MOST),
+        lined(origin, SAID_MOST)
+    )
+}
+
+/// `words` as they stand on one line: `most` characters of them, each
+/// that would end or bend a line a space, and [`UNSAID`] where there are
+/// none.
+fn lined(words: &str, most: usize) -> String {
+    let lined: String = words
+        .chars()
+        .take(most)
+        .map(|each| if each.is_control() { ' ' } else { each })
+        .collect();
+    if lined.trim().is_empty() {
+        UNSAID.to_owned()
+    } else {
+        lined
+    }
+}
+
 /// An act the gate passed: its name, one of [`ACTS`], the address of the
-/// session it is for, in capitals, and a talk's words.
+/// session it is for, in capitals, a talk's words or the value of the
+/// choice an answer picks, and what an answer answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Act {
     pub name: &'static str,
     pub address: String,
     pub text: Option<String>,
+    pub answers: Option<Answers>,
+}
+
+/// What an answer answers: the want, by the id its session knows it by,
+/// and which raising of it, where the page was shown one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Answers {
+    pub want: String,
+    pub raised: Option<u64>,
 }
 
 impl Act {
-    /// What the node is asked for the act at `now`, milliseconds since the
-    /// epoch, and the id of the talk it opens, where it is one. A park
-    /// says when it was asked and nothing more, or the node refuses it;
-    /// a talk goes under an id of its own, by which what became of its
-    /// words is found.
+    /// Whom the act is asked of: the launcher's daemon for an answer,
+    /// the node for every other.
+    pub fn road(&self) -> &'static Road {
+        if self.name == ANSWER { &DAEMON } else { &NODE }
+    }
+
+    /// What is asked for the act at `now`, milliseconds since the epoch,
+    /// and the id of the talk it opens, where it is one. A park says when
+    /// it was asked and nothing more, or the node refuses it; a talk goes
+    /// under an id of its own, by which what became of its words is
+    /// found. An answer is the launcher's daemon's
+    /// own ask: its want, the raising the page was shown, and the one
+    /// thing it gives.
     pub fn steer(&self, now: u128) -> (Value, Option<String>) {
-        let (steer, talk) = match (self.name, &self.text) {
-            (TALK, Some(text)) => {
+        let (steer, talk) = match (self.name, &self.text, &self.answers) {
+            (TALK, Some(text), _) => {
                 let id = format!("talk-{now}");
                 (json!({"text": text, "id": id, "from": PERSON}), Some(id))
             }
-            (PARK, _) => {
+            (ANSWER, Some(picks), Some(answers)) => {
+                let mut asked = json!({"ask": ANSWER, "address": self.address,
+                    "want": answers.want, "value": picks});
+                if let Some(raised) = answers.raised {
+                    asked["raised"] = json!(raised);
+                }
+                return (asked, None);
+            }
+            (PARK, _, _) => {
                 let seconds = i64::try_from(now / 1000).unwrap_or(i64::MAX);
                 let at = terminal_kit::time::rfc3339(seconds);
                 (json!({"act": PARK, "at": at, "from": PERSON}), None)
             }
-            (name, _) => (json!({"act": name, "from": PERSON}), None),
+            (name, _, _) => (json!({"act": name, "from": PERSON}), None),
         };
         let asked = json!({"ask": "steer", "address": self.address, "steer": steer});
         (asked, talk)
     }
 
     /// What the page is answered under its `id` for the act, whose talk
-    /// went under `talk`, from what the node `said`: `acted` with the
-    /// machine the steer was put on, or an error saying why not.
+    /// went under `talk`, from what the node `said`, or for an answer the
+    /// launcher's daemon: `acted` with the machine the steer was put on,
+    /// or an error saying why not. An answer the daemon `kept` for a
+    /// session nothing hears now, to give it when it asks again, is
+    /// `acted` and says so.
     pub fn answer(&self, id: &Value, talk: Option<&str>, said: Result<Value, Missed>) -> Value {
         let error = |code, why: &str| daemon_serve::asks::error(id, code, why);
         let said = match said {
@@ -97,6 +241,10 @@ impl Act {
                 .take(WORDS)
                 .collect();
             return error("node-refused", &why);
+        }
+        if said.get("kept").is_some_and(Value::is_string) {
+            let (act, address) = (self.name, &self.address);
+            return json!({"id": id, "acted": {"act": act, "address": address, "kept": true}});
         }
         let Some(steered) = said.get("steered") else {
             return error(
@@ -173,6 +321,19 @@ mod tests {
             name,
             address: "SKIFF7".to_owned(),
             text: text.map(str::to_owned),
+            answers: None,
+        }
+    }
+
+    /// An answer to SKIFF7's question that picks the choice whose value
+    /// is `picks`, for the raising `raised`.
+    fn answering(picks: &str, raised: Option<u64>) -> Act {
+        let want = "question@2026-12-14T07:02:03.456Z".to_owned();
+        Act {
+            name: ANSWER,
+            address: "SKIFF7".to_owned(),
+            text: Some(picks.to_owned()),
+            answers: Some(Answers { want, raised }),
         }
     }
 
@@ -221,6 +382,46 @@ mod tests {
             "a talk is written otherwise than the node takes it"
         );
         assert_eq!(talk.as_deref(), Some("talk-1797231723456"));
+    }
+
+    #[test]
+    fn an_answer_is_the_launchers_daemons_own_ask_for_a_pick() {
+        let (asked, talk) = answering("yes", Some(3)).steer(NOW);
+        assert_eq!(
+            asked.to_string(),
+            concat!(
+                r#"{"address":"SKIFF7","ask":"answer","raised":3,"value":"yes","#,
+                r#""want":"question@2026-12-14T07:02:03.456Z"}"#
+            ),
+            "a pick is asked otherwise than the launcher's daemon takes it"
+        );
+        assert_eq!(talk, None, "an answer opens no talk");
+        let (asked, _) = answering("not yet", None).steer(NOW);
+        assert_eq!(
+            asked.to_string(),
+            concat!(
+                r#"{"address":"SKIFF7","ask":"answer","value":"not yet","#,
+                r#""want":"question@2026-12-14T07:02:03.456Z"}"#
+            ),
+            "a pick shown no raising names one"
+        );
+        assert_eq!(answering("yes", None).road(), &DAEMON);
+        assert_eq!(act("talk", Some("hello")).road(), &NODE, "only an answer");
+    }
+
+    #[test]
+    fn an_answer_kept_for_a_session_unheard_is_told_as_kept() {
+        let kept = json!({"id": 2, "kept": "SKIFF7"});
+        let told = answering("yes", None).answer(&json!(4), None, Ok(kept));
+        assert_eq!(
+            told,
+            json!({"id": 4, "acted": {"act": "answer", "address": "SKIFF7", "kept": true}})
+        );
+        assert_eq!(
+            super::kept("http://live.localhost:8484", "answer", "SKIFF7", &told),
+            "act: answer for SKIFF7, asked by a page at http://live.localhost:8484: \
+             kept until its session is heard"
+        );
     }
 
     /// Whether `id` can name a talk's file, as the node holds one
@@ -281,6 +482,54 @@ mod tests {
             told["error"]["message"].as_str().map(str::len),
             Some(200),
             "the node's words are told to a most"
+        );
+    }
+
+    #[test]
+    fn the_line_kept_for_an_act_says_who_asked_what_and_what_came_of_it() {
+        let origin = "http://live.localhost:8484";
+        let done = json!({"id": 1, "acted": {"act": "pause", "address": "SKIFF7",
+            "machine": "kestrel"}});
+        assert_eq!(
+            kept(origin, "pause", "SKIFF7", &done),
+            "act: pause for SKIFF7, asked by a page at http://live.localhost:8484: \
+             done on kestrel"
+        );
+        let refused = json!({"id": 2, "error": {"code": "refused",
+            "message": "this feed takes no stop"}});
+        assert_eq!(
+            kept(origin, "stop", "SKIFF7", &refused),
+            "act: stop for SKIFF7, asked by a page at http://live.localhost:8484: \
+             refused: this feed takes no stop"
+        );
+    }
+
+    #[test]
+    fn what_a_page_said_stands_on_the_one_kept_line_and_no_further() {
+        let refused = json!({"error": {"code": "refused", "message": "no\nact: forged"}});
+        let line = kept(
+            "http://localhost:1",
+            "stop\nact: close",
+            &"A".repeat(90),
+            &refused,
+        );
+        assert_eq!(
+            line.lines().count(),
+            1,
+            "a page wrote a line of its own: {line}"
+        );
+        assert_eq!(
+            line,
+            format!(
+                "act: stop act: close for {}, asked by a page at http://localhost:1: \
+                 refused: no act: forged",
+                "A".repeat(64)
+            )
+        );
+        assert_eq!(
+            kept("http://localhost:1", "", " ", &json!({})),
+            "act: unsaid for unsaid, asked by a page at http://localhost:1: \
+             answered neither that it was done nor why not"
         );
     }
 

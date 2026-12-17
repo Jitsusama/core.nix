@@ -1,9 +1,10 @@
 /**
  * What the mesh holds of a session's flow, asked over pi's bus so the
  * asker imports none of the extension that knows: the address the
- * session signs with, the cells live on its mission, how many
- * questions are open either way, how many waits it names and whether
- * it is paused.
+ * session signs with, the cells live on its mission, those on its own
+ * hypha, whether its asker ended, who answered remains it put, how
+ * many questions are open either way, how many waits it names and
+ * whether it is paused.
  *
  * A session's flow reading (lib/mesh/own-flow.ts) is counted by the
  * extension that keeps its strip, and the cells on its mission are
@@ -21,6 +22,14 @@ export interface OwnFlowAsk {
 	readonly session: string;
 	/** The cell its quest's record names as asker, where it names one. */
 	readonly asker?: string;
+	/** Remains it put and to whom, where it asks who answered them. */
+	readonly remains?: OwnRemains;
+	/** The cells live on its own hypha, by address. */
+	twins?: string[];
+	/** Whether the asker named has ended, as its presence says. */
+	askerEnded?: boolean;
+	/** The cell among those the remains were put to that answered them. */
+	taken?: string;
 	/** The address it signs with. */
 	cell?: string;
 	/** The cells live on its mission, by address, nearest first. */
@@ -33,6 +42,12 @@ export interface OwnFlowAsk {
 	waits?: number;
 	/** Whether it is paused, by its person or a cell's steer. */
 	paused?: boolean;
+}
+
+/** Remains a session put: their message's id and the cells put to. */
+export interface OwnRemains {
+	readonly id: string;
+	readonly to: readonly string[];
 }
 
 /** Whether a payload is an {@link OwnFlowAsk}. */
@@ -49,6 +64,10 @@ export function isOwnFlowAsk(data: unknown): data is OwnFlowAsk {
 export interface OwnFlowSaid {
 	readonly cell: string;
 	readonly web: readonly string[];
+	readonly twins: readonly string[];
+	readonly askerEnded: boolean;
+	/** Who answered the remains asked of, where a cell did. */
+	readonly taken?: string;
 	readonly questions: number;
 	readonly asked: number;
 	readonly waits: number;
@@ -68,25 +87,34 @@ const counted = (value: unknown): number =>
 
 /**
  * Ask the bus what the mesh holds of the flow of `session`, whose
- * record names `asker`: nothing where nobody that keeps its peer
- * answered with the address it signs with.
+ * record names `asker` and which put `remains`: nothing where nobody
+ * that keeps its peer answered with the address it signs with.
  */
 export function askOwnFlow(
 	bus: Bus,
 	session: string,
 	asker?: string,
+	remains?: OwnRemains,
 ): OwnFlowSaid | undefined {
 	const ask: OwnFlowAsk = {
 		session,
 		...(asker === undefined ? {} : { asker }),
+		...(remains === undefined ? {} : { remains }),
 	};
+	const addresses = (value: unknown): string[] =>
+		Array.isArray(value)
+			? value.filter((address) => typeof address === "string")
+			: [];
 	bus.emit(OWN_FLOW_ASK, ask);
 	if (typeof ask.cell !== "string" || ask.cell === "") return undefined;
 	return {
 		cell: ask.cell,
-		web: Array.isArray(ask.web)
-			? ask.web.filter((address) => typeof address === "string")
-			: [],
+		web: addresses(ask.web),
+		twins: addresses(ask.twins),
+		askerEnded: ask.askerEnded === true,
+		...(typeof ask.taken === "string" && ask.taken !== ""
+			? { taken: ask.taken }
+			: {}),
 		questions: counted(ask.questions),
 		asked: counted(ask.asked),
 		waits: counted(ask.waits),

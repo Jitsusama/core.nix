@@ -7,7 +7,6 @@
  */
 
 import { noun } from "../../ui/count.ts";
-import { wordsOf } from "../shell/steps.ts";
 import { NOBODY } from "./awaited.ts";
 import {
 	BUILDS_BESIDE_VMS,
@@ -38,7 +37,6 @@ import {
 } from "./job.ts";
 import {
 	CLASS_OF,
-	elsewhereKindOf,
 	type Kind,
 	LIGHT_GIB,
 	NEEDS_GIB,
@@ -47,6 +45,7 @@ import {
 	WALKS_AT_ONCE,
 	walksAtOnce,
 } from "./needs.ts";
+import { WALK } from "./walk-kind.ts";
 import { walksLeadingFirst } from "./walk-order.ts";
 
 /** How far apart two turns are given. */
@@ -102,14 +101,11 @@ const rank = (job: Job) =>
  * 0.4 GB at most yet waited 14,016 s on memory, a third of each one's
  * time to its result (80ECO2). A sent `nix-offload there
  * --here-when-idle` stays held: idle by CPU, it may build here while
- * memory is short. A sent `elsewhere run` goes too: it is sent only
- * while elsewhere places its kind on another machine, and never beside
- * an idle-only build (send.ts).
+ * memory is short.
  */
 function startsPressed(job: Job): boolean {
 	if (job.sent !== true) return lightAndQuick(job);
 	if (runsChangedChecks(job.what)) return true;
-	if (elsewhereKindOf(wordsOf(job.what)) !== undefined) return true;
 	return lightAndQuick(job);
 }
 
@@ -135,7 +131,7 @@ function memoryHolder(jobs: readonly Job[], room: Room): (job: Job) => boolean {
 	// The machine itself stalling holds walks too, as it shuts the lane.
 	const thrashing = (room.memoryFullMinute ?? 0) >= MOST_MEMORY_STALL_FOR_ONE;
 	return (job) => {
-		if (job.kind === "world-walk" && walks !== undefined) {
+		if (job.kind === WALK && walks !== undefined) {
 			return (walks || thrashing) && !startsPressed(job);
 		}
 		return pressed && !startsPressed(job) && !(lane && !isVm(job));
@@ -348,9 +344,9 @@ function memoryWaitedMs(job: Job, now: number): number {
  * {@link LIGHT_GIB} or less, builds aside, starts while memory is short.
  * 13: walks of World's objects one at a time from needs.ts's
  * `ONE_WALK_FROM_PRESSURE`, and git's rebase, cherry-pick, merge and
- * sparse-checkout in a World checkout read as walks. 14: no walk starts
+ * sparse-checkout in a heavy checkout read as walks. 14: no walk starts
  * beside one started within {@link WALK_SETTLES_MS}, and git's revert in
- * a World checkout reads as a walk. 15: a quick push opens no settling
+ * a heavy checkout reads as a walk. 15: a quick push opens no settling
  * window, and a command chaining another walk before a push is no quick
  * push, though its push still leaves out its LFS scan. 16: an
  * `elsewhere run` placed on another machine, from a session on a quest,
@@ -365,7 +361,7 @@ function memoryWaitedMs(job: Job, now: number): number {
  * while the person is on a call here, only the work that starts while
  * memory is short starts, each job held waiting on `call`. 21: a `find`,
  * `rg`, recursive `grep` or `fd` of the whole home folder or the disk
- * reads as a build, as a search of a whole World checkout does. 22:
+ * reads as a build, as a search of a whole heavy checkout does. 22:
  * so does one of pi's installed packages or session logs, or a folder
  * holding them. 23: a Mac is pressed under 35% available or on a
  * swap-out in the last minute, read from one history the machine's
@@ -399,8 +395,12 @@ function memoryWaitedMs(job: Job, now: number): number {
  * rules would take away the same (turned-away.ts). 33: a job's outcome
  * says the machine its sender said its run went to, which a keeper on
  * older rules would give up unread at each of its turns (sent-to.ts).
+ * 34: an `elsewhere run` is marked sent no longer, since core.nix
+ * deleted the program (f9813c8b) and a run of it is made here; one a
+ * session on older code still marks sent skips the CPU hold as every
+ * sent job does, and waits on memory as other work does.
  */
-export const RULES_VERSION = 33;
+export const RULES_VERSION = 34;
 
 /**
  * The job to start now, if any: the first waiting in order that its
@@ -660,7 +660,7 @@ function walkWaits(
 	fetching: boolean,
 	room: Room,
 ): boolean {
-	if (job.kind !== "world-walk") return false;
+	if (job.kind !== WALK) return false;
 	const allowed = walks.settling ? 1 : walksAtOnce(room.memoryFullMinute);
 	return walks.running >= allowed || (job.walk === "main-fetch" && fetching);
 }
@@ -766,8 +766,7 @@ function standing(
 	// World's push gate's own turn; one holding the gate's turn that no
 	// job here runs walks all the same (gate-line.ts).
 	const walking = running.filter(
-		(job) =>
-			job.kind === "world-walk" && !isQuick(job) && job.inGateLine !== true,
+		(job) => job.kind === WALK && !isQuick(job) && job.inGateLine !== true,
 	);
 	const beside = running.filter(
 		(job) => job.kind === "build" && !stillQuick(job),

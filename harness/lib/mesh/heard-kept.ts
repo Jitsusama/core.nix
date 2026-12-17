@@ -253,7 +253,9 @@ function mayBeOf(session: string | undefined, on: StartedOn): boolean {
  * newest entry among `entries` already keeps the same as said there
  * by it, or it holds none in a log that never kept any. So over an
  * entry naming another session or none, it keeps its own at once,
- * also where it holds none.
+ * also where it holds none. `entries` is the branch the session
+ * stands on, which is all a start reads: a session whose leaf moves
+ * makes its keeper again over the branch it moved to.
  */
 export function heardKeeper(
 	entries: readonly unknown[],

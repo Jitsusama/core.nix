@@ -94,7 +94,7 @@ describe("the count of what cells are for", () => {
 		expect(here).toMatchObject({ live: 4, stated: 2, cold: 1 });
 	});
 
-	it("leaves out a session that says it ended, so it shares no quest with who took it up", () => {
+	it("leaves out a session that says it ended, so it shares no hypha with who took it up", () => {
 		const counted = purposeCount(
 			[
 				presence({
@@ -124,6 +124,21 @@ describe("the count of what cells are for", () => {
 
 		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
 		expect(counted.left).toBe(1);
+	});
+
+	it("counts a parked cell apart from the live, sharing no quest with them", () => {
+		const counted = purposeCount(
+			[
+				presence({ state: "parked", quest: "QEST-20261201-AAAAA1" }),
+				presence({ quest: "QEST-20261201-AAAAA1" }),
+			],
+			"kestrel",
+			NONE_ASKED,
+			NOW,
+		);
+
+		expect(counted.machines).toMatchObject([{ live: 1, shared: 0 }]);
+		expect(counted.parked).toBe(1);
 	});
 
 	it("counts apart a cell known only through another machine's link", () => {
@@ -179,7 +194,7 @@ describe("the count of what cells are for", () => {
 		expect(counted.machines.map((one) => one.machine)).toEqual(["elsewhere"]);
 	});
 
-	it("counts the cells that share a quest, state another's purpose or have no quest", () => {
+	it("counts the cells that share a hypha, state another's purpose or have no hypha", () => {
 		const same = mission("Keep the site true to what ships.");
 		const [here] = purposeCount(
 			[
@@ -297,8 +312,8 @@ describe("the measure's section on what cells are for", () => {
 		expect(section).toContain(
 			"Of 2 live cells on 2 machines, 1 states what it is for and what ends it, and 1 of those in words that read cold",
 		);
-		expect(section).toContain("0 share a quest with another live cell");
-		expect(section).toContain("1 has no quest");
+		expect(section).toContain("0 share a hypha with another live cell");
+		expect(section).toContain("1 has no hypha");
 		expect(section).toContain(
 			"In the last day Joel typed 2 lines, to 1 cell, asking a cell what it is for",
 		);
@@ -345,6 +360,22 @@ describe("the measure's section on what cells are for", () => {
 		expect(section).toContain("Of 1 live cell on 1 machine");
 		expect(section).toContain(
 			"1 presence of a session that is gone is left out.",
+		);
+	});
+
+	it("says how many cells are parked and counted apart", () => {
+		const section = formatPurposeCount(
+			purposeCount(
+				[presence({ state: "parked" }), presence()],
+				"kestrel",
+				NONE_ASKED,
+				NOW,
+			),
+		);
+
+		expect(section).toContain("Of 1 live cell on 1 machine");
+		expect(section).toContain(
+			"1 more cell is parked, put down to be woken, and counted apart.",
 		);
 	});
 

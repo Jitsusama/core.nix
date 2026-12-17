@@ -21,12 +21,25 @@ answers between two times, and for a time it can't read.
 tool: said after the answer to a call that says a landing and at no
 other, only where a count moved, kept as a line of the machine's
 record and an entry of the session's log, and written to the record
-again by a session that starts where it holds no line of its last.
+again by a session that starts where it holds no line of its last;
+and with what its quest spent where the ledger's keeper answers in
+time, without it where it doesn't; and each landing as reached, merged
+and not reached or not known, by what the builds of the person's
+machines are kept as holding.
 `reading-whose-line.test.ts` shows that reading is nobody's line on
 the roads a log is read some other way: a pi host's held log, a
 client's words over RPC and compaction of the answer that held it.
 `outgrown-wiring.test.ts` drives the signs that a session's work has
 outgrown it through pi's events: told after a `standing` call's
-answer once a sign holds, again only after a compaction or a new
-sign, kept as a line of the machine's record and an entry of the
-session's log, and each cell the session starts kept beside it.
+answer once a sign holds, again only after three compactions or a
+new sign, kept as a line of the machine's record and an entry of the
+session's log, said once on pi's bus for the mesh to hold in its
+presence, and each cell the session starts kept beside it.
+`outgrown-spawned-wiring.test.ts` drives the cells a session starts
+by inoculating a session onto a hypha, kept as a sprout's are.
+`outgrown-rolled-wiring.test.ts` drives the same through a rollover,
+rolled by the real `rollOver`: the log carries on under a new id and
+the session's own tellings, starts and compactions still count as
+its own, while a fork's log is read as another's. Both stand on
+`outgrown-session.ts`, which lays the machine's records, what the
+mesh answers and a session's log before each test.

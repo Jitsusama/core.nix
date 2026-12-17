@@ -20,7 +20,7 @@
  * presence says, is read in its own file (presence-shares.ts).
  */
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { readFile as readFileOff } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -34,7 +34,11 @@ import {
 	type Mirrored,
 	type MirroredFiles,
 } from "../internal/files/folder-mirror.ts";
-import { readStamped, type Stamped } from "../internal/files/stamped-read.ts";
+import {
+	readStamped,
+	type Stamped,
+	stampAt,
+} from "../internal/files/stamped-read.ts";
 import { everyRealmsDir, stateDir } from "../internal/paths.ts";
 import { keepTicks, type TickedOwner } from "../internal/process-ticks.ts";
 import { parsedFiles } from "../internal/quest/documents/parsed-file.ts";
@@ -58,6 +62,8 @@ import { type Doing, isDoing } from "../internal/quest/sessions/doing.ts";
 import { isSealedStatus } from "../internal/quest/status.ts";
 import { readmeFor } from "../internal/quest/workspace/above.ts";
 import { isRecord } from "../internal/record.ts";
+import { rereadsScrubbed } from "../internal/secrets/scrubbed-reread.ts";
+import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
@@ -83,6 +89,7 @@ import {
 	questAddress,
 } from "./address.ts";
 import { groupNamed, hears, isJoinable, MOST_GROUP_CHARS } from "./group.ts";
+import { isSaidLoad, type SaidLoad } from "./load.ts";
 import {
 	type MoveOff,
 	type Moving,
@@ -97,13 +104,17 @@ import { type Code, codeSaid } from "./presence-code.ts";
 import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
+import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
+import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
+import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { terminalSaid } from "./presence-terminal.ts";
 import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
@@ -144,7 +155,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn {
+export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -203,13 +214,6 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * lift.
 	 */
 	readonly pausedBy?: string;
-	/**
-	 * When its session ended for good, as an ISO time: put down, or
-	 * switched away from, rather than parked, reloaded or killed. Its
-	 * presence stays a day so senders hear it ended, and this tells that
-	 * from a crash, which leaves none (health's agents that died).
-	 */
-	readonly ended?: string;
 	/** When the run in progress began, as an ISO time, while busy. */
 	readonly since?: string;
 	/**
@@ -357,6 +361,12 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	/** What its model calls took, today and last (see usage.ts). */
 	readonly usage?: SessionUsage;
 	/**
+	 * What the mesh took of its hour under way and of its day: messages
+	 * handed over in full, those it had not asked for, the runs others
+	 * started (see load.ts). Missing until something is counted.
+	 */
+	readonly load?: SaidLoad;
+	/**
 	 * The jobs it has running, as its running note names them, so a node
 	 * judging whether it is idle, on this machine or across a link, sees
 	 * what it waits on and until when (lib/jobs/waits.ts). Missing while
@@ -385,6 +395,16 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * none, one from before this among them, and from one that ended.
 	 */
 	readonly footer?: Footer;
+	/**
+	 * Its last telling that its work has outgrown one cell: when, and
+	 * by which signs (presence-outgrown.ts), for the harness of a cell
+	 * it starts to read as that cell makes its hypha. Its harness's
+	 * word about itself, which grants nothing. Kept through a start
+	 * and once it ends, since a cell it started may make its hypha
+	 * after; missing from a session never told, and from an older
+	 * presence.
+	 */
+	readonly outgrown?: Outgrown;
 	/**
 	 * What the person said in it of themselves: that they left, or are
 	 * back, and since when (presence-person.ts). A dated state, kept
@@ -725,9 +745,6 @@ export function workOf(
 		scopes: scopesOf({
 			questChain: questChain(quest, parsed.frontMatter.parent, read),
 			repositories,
-			orchestrations: [orchestration.by, orchestration.heads].filter(
-				(one): one is string => one !== undefined,
-			),
 		}),
 		orchestration,
 		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
@@ -912,7 +929,7 @@ export function createPresences(
 				// writer's, so it is kept. One landing between the re-stat
 				// and the unlink is still lost: the race is narrowed, not
 				// closed, since nothing unlinks a path only at one inode.
-				if (stampOf(path) !== stamp) continue;
+				if (stampAt(path) !== stamp) continue;
 				removeQuietly(path);
 				folder().drop(path);
 			}
@@ -1025,21 +1042,6 @@ interface Judged {
 }
 
 /**
- * What a file's stat says of which file it is and when it last changed,
- * or nothing once it is gone: a publish renames a new file over the
- * path, which changes it.
- */
-function stampOf(path: string): string | undefined {
-	try {
-		const { ino, mtimeMs, size } = statSync(path);
-		return `${ino}:${mtimeMs}:${size}`;
-	} catch {
-		// Gone, or not ours to stat: nothing to judge or remove.
-		return undefined;
-	}
-}
-
-/**
  * The presence files in a folder untouched since `before` whose text was
  * read and holds no presence: torn, or refused at the read boundary.
  * Only what was read is judged, so a read that failed (too many open
@@ -1058,7 +1060,7 @@ function unreadable(dir: string, before: number): Judged[] {
 	}
 	return files.flatMap((file) => {
 		const path = join(dir, file);
-		const stamp = stampOf(path);
+		const stamp = stampAt(path);
 		if (stamp === undefined || touchedAt(path) >= before) return [];
 		let text: string;
 		try {
@@ -1084,34 +1086,27 @@ function holdsNoPresence(text: string): boolean {
 /** A presence as its file's text says it, or nothing. */
 const parsed = (text: string) => presenceFrom(JSON.parse(text));
 
-function read(path: string): Presence | undefined {
+/** A presence file's text read, handed what the file read as before (scrubbed-reread.ts). */
+const reread = rereadsScrubbed(parsed);
+
+function read(path: string, was?: Presence): Presence | undefined {
 	try {
-		return presenceFrom(JSON.parse(readFileSync(path, "utf8")));
+		return reread(readFileSync(path, "utf8"), was);
 	} catch {
 		return undefined;
 	}
 }
 
-async function readOff(path: string): Promise<Presence | undefined> {
+async function readOff(
+	path: string,
+	was?: Presence,
+): Promise<Presence | undefined> {
 	try {
-		return presenceFrom(JSON.parse(await readFileOff(path, "utf8")));
+		return reread(await readFileOff(path, "utf8"), was);
 	} catch {
 		// Gone or torn since it was listed: no presence to read.
 		return undefined;
 	}
-}
-
-/** Whether a value read from a presence file is a terminal handle. */
-function isTerminalHandle(value: unknown): value is TerminalSessionHandle {
-	if (typeof value !== "object" || value === null) return false;
-	const one = value as Record<string, unknown>;
-	return (
-		typeof one.driverId === "string" &&
-		typeof one.kind === "string" &&
-		typeof one.hostId === "string" &&
-		typeof one.value === "string" &&
-		(one.scope === undefined || typeof one.scope === "string")
-	);
 }
 
 /**
@@ -1255,8 +1250,15 @@ function pauseOf(
 	};
 }
 
-/** Presence read from outside, or nothing when it is not one. */
-export function presenceFrom(value: unknown): Presence | undefined {
+/**
+ * Presence read from outside, or nothing when it is not one. Its fields
+ * are scrubbed by one listing of the environment's credentials.
+ */
+export const presenceFrom = (value: unknown): Presence | undefined =>
+	withSecretsListedOnce(() => presenceRead(value));
+
+/** {@link presenceFrom}, each scrub of a field listing for itself. */
+function presenceRead(value: unknown): Presence | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const one = value as Record<string, unknown>;
 	const strings = (list: unknown): list is string[] =>
@@ -1337,7 +1339,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 			: {}),
 		...(hostedFrom(one.hosted) ? { hosted: hostedFrom(one.hosted) } : {}),
 		...(title !== undefined ? { title } : {}),
-		...(isTerminalHandle(one.terminal) ? { terminal: one.terminal } : {}),
+		...terminalSaid(one.terminal),
 		...rolesSaid(one),
 		...(typeof one.workspace === "string" && one.workspace !== ""
 			? { workspace: one.workspace }
@@ -1360,18 +1362,19 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...(typeof one.boot === "string" && one.boot !== ""
 			? { boot: one.boot }
 			: {}),
-		...(typeof one.ended === "string" && one.ended !== ""
-			? { ended: one.ended }
-			: {}),
+		...runSaid(one),
+		...realmChosenSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }
 			: {}),
 		...(isStepDetail(one.stepDetail) ? { stepDetail: one.stepDetail } : {}),
 		...(isUsage(one.usage) ? { usage: one.usage } : {}),
+		...(isSaidLoad(one.load) ? { load: one.load } : {}),
 		...waitsSaid(one.waits),
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),
+		...outgrownSaid(one.outgrown),
 		...saidOfPerson(one),
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),

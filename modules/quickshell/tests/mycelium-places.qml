@@ -681,6 +681,12 @@ ShellRoot {
             return;
         if (waiting === "the top")
             top();
+        else if (waiting === "Cells rested on, holding nothing")
+            cellsRested();
+        else if (waiting === "Cells left, holding nothing")
+            cellsLeft();
+        else if (waiting === "a step never answered")
+            steppedUnanswered();
         else if (waiting.startsWith("Cells' rows"))
             cells();
         else if (waiting === "the page's rows")
@@ -828,10 +834,50 @@ ShellRoot {
             places.headSaid, "tide not answering \u00b7 12 min");
         root.away = false;
         root.cellsRow = cells;
+        // Before any step into Cells or search, the selection rests on its row, its answer
+        // still being made.
+        root.keptBack = "cells";
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.selected = cells;
+        theLauncher.restsOn = cells;
+        root.restedAt = Date.now();
+        root.waiting = "Cells rested on, holding nothing";
+    }
+
+    // Cells holds nothing until its first step or search, so a rest on its row watches it
+    // ahead as it does any place. Then the rest moves to a row that steps nowhere.
+    property var cellsKept: null
+    function cellsRested() {
+        const asked = watching().includes("row+head of cells");
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        root.cellsKept = places.watched.cells;
+        Expect.same("Cells, holding nothing before its first step or search, is watched ahead"
+            + " from its row", [asked, places.ahead, places.keeps("cells")],
+            [true, "cells", false]);
+        theLauncher.selected = named(places.rows(), "Landed");
+        theLauncher.restsOn = theLauncher.selected;
+        root.waiting = "Cells left, holding nothing";
+    }
+
+    // The watch moving off Cells lets its watch go at the daemon and keeps Cells itself,
+    // though no step ever held it: a cell is found from home by Cells' search, asked on
+    // its connection. Let go as any place only watched ahead is, home found no cell until
+    // the shell started again. Then he steps into it.
+    function cellsLeft() {
+        if (watching().includes("row+head of cells"))
+            return;
+        Expect.same("a rest that moves off Cells, which no step has held and which holds"
+            + " nothing, lets go its watch and keeps Cells",
+            [places.ahead, places.watched.cells === root.cellsKept,
+                places.cells === root.cellsKept, "cells" in places.steppedInto],
+            ["", true, true, false]);
+        root.keptBack = "";
+        theLauncher.restsOn = null;
+        theLauncher.selected = null;
         root.waiting = "Cells' rows";
         theLauncher.framing = true;
-        theLauncher.held = [{ row: { key: "collection:agents" } }];
-        theLauncher.enter(cells);
+        theLauncher.enter(root.cellsRow);
     }
 
     // A cell's acts are made ahead a few cells a frame, so a step into a lens of fifty makes
@@ -963,7 +1009,7 @@ ShellRoot {
             "summary of mycelium"]);
         Expect.same("its parts, its names and its acts, in the daemon's order", names(rows),
             ["Standing", "Work", "Cells", "Networks", "Machine", "AI Spend", "Footprint",
-                "Landed", "Address", "Quest Id", "Session", "Folder", "Go To", "Talk", "Favourite",
+                "Landed", "Address", "Hypha Id", "Session", "Folder", "Go To", "Talk", "Favourite",
                 "Map", "Pause", "Carry Home", "Stop"]);
         const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
         Expect.same("a cell on another's page is a door, its Return still Go To",
@@ -988,7 +1034,7 @@ ShellRoot {
         Expect.same("so Return on it holds still and says there's nothing more",
             [traffic?.still, traffic?.stillWhy, typeof traffic?.run, footprint.still],
             [true, "nothing more here", "undefined", undefined]);
-        const quest = named(named(rows, "Work").verbs(), "Quest");
+        const quest = named(named(rows, "Work").verbs(), "Hypha");
         Expect.same("a figure whose place the launcher holds none for copies, so it's no line",
             [quest.figure, quest.watches === undefined, quest.idle, quest.still],
             [true, true, undefined, undefined]);
@@ -2122,6 +2168,44 @@ ShellRoot {
                 places.heldLately.length <= places.keptMost + 1, stepped.length > 1,
                 stepped.filter(place => !(place in places.watched))],
             [[pages[pages.length - 1]], true, true, []]);
+        // He steps into a cell's page whose answer the daemon is still making.
+        const kelp = named(places.rowsOf("cells"), "Kelp Count");
+        root.keptBack = String(kelp?.watches ?? "");
+        theLauncher.restsOn = null;
+        theLauncher.selected = null;
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Cells") }, { row: kelp }];
+        root.restedAt = Date.now();
+        root.waiting = "a step never answered";
+    }
+
+    // A place stepped into and left before its answer came holds nothing, so a rest on
+    // its row watches it ahead, as one never stepped into. The rest moving on to another
+    // row lets it not go: it is among the places he stepped into, kept by `keptMost`
+    // alone. Let go there, a place he had stepped into was asked anew at each rest on
+    // its row and never counted among those kept.
+    function steppedUnanswered() {
+        const page = root.keptBack;
+        const asked = watching().includes(`row+head of ${page}`);
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("a place stepped into whose answer has not come is one he stepped into"
+            + " and holds nothing",
+            [page.startsWith("cell/"), asked, places.steppedInto[page], places.keeps(page)],
+            [true, true, true, false]);
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Cells") }];
+        theLauncher.selected = named(places.rowsOf("cells"), "Kelp Count");
+        theLauncher.restsOn = theLauncher.selected;
+        const rested = places.ahead;
+        const skiff = named(places.rowsOf("cells"), "Skiff Repairs");
+        theLauncher.selected = skiff;
+        theLauncher.restsOn = skiff;
+        Expect.same("rested on while it holds nothing it is watched ahead, and the rest moving"
+            + " to another row lets go no place he stepped into",
+            [rested, places.ahead, page in places.watched, places.steppedInto[page],
+                places.heldLately.includes(page)],
+            [page, String(skiff?.watches ?? ""), true, true, true]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

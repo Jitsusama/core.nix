@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::carry::ordered;
-use crate::steer::{self, Steer, Talk};
+use crate::steer::{self, Crossed, Steer, Talk};
 
 /// The talks this end carries back, and how far each has been carried.
 pub(super) struct Following {
@@ -146,16 +146,16 @@ impl Following {
 
     /// Writes what the other end says to `address` into its inbox here,
     /// following the talk it opens from the start. What claims to be from
-    /// the person goes only where the other end `checked` who asked, as
-    /// a node on a machine that can't tell, or one older than this, never
-    /// says it did.
+    /// the person goes only where the end it came `from` checked who asked,
+    /// as a node that can't tell, or an older one, never says it did; and
+    /// a line said typed, only from this machine's maker ([`Steer::crossed`]).
     pub(super) fn deliver(
         &mut self,
         address: &str,
         said: &Value,
-        checked: bool,
+        from: Crossed,
     ) -> Result<(), String> {
-        let steer = Steer::new(address, said)?;
+        let steer = Steer::crossed(address, said, from)?;
         // Only the node where both sessions run proves who ordered a carry,
         // so none arrives from another machine.
         if said.get("act").and_then(Value::as_str) == Some(ordered::ACT) {
@@ -165,7 +165,7 @@ impl Following {
                     .to_owned(),
             );
         }
-        if steer::claims_the_person(said) && !checked {
+        if steer::claims_the_person(said) && !from.checked {
             return Err(
                 "the machine it was asked on didn't say it saw who asked, so it \
                         can't come from the person: that machine's mycelium may be too old \
@@ -333,7 +333,7 @@ mod tests {
         let pause = json!({"act": "pause", "from": "joel"});
 
         assert_eq!(
-            following.deliver("SAK9FZ", &pause, false),
+            following.deliver("SAK9FZ", &pause, Crossed::seen(false)),
             Err(
                 "the machine it was asked on didn't say it saw who asked, so it can't come \
                  from the person: that machine's mycelium may be too old to say, or it \
@@ -344,7 +344,7 @@ mod tests {
         );
         assert!(
             following
-                .deliver("SAK9FZ", &json!({"text": "hello"}), false)
+                .deliver("SAK9FZ", &json!({"text": "hello"}), Crossed::seen(false))
                 .is_err(),
             "so is a steer naming nobody, which the harness reads as the person"
         );
@@ -352,10 +352,10 @@ mod tests {
 
         let own = json!({"text": "the build is done", "from": "machine"});
         following
-            .deliver("SAK9FZ", &own, false)
+            .deliver("SAK9FZ", &own, Crossed::seen(false))
             .expect("what an agent says as itself needs no check");
         following
-            .deliver("SAK9FZ", &pause, true)
+            .deliver("SAK9FZ", &pause, Crossed::seen(true))
             .expect("a pause the other end checked is delivered");
         let mut wanted = vec![pause.to_string(), own.to_string()];
         wanted.sort();
@@ -370,7 +370,7 @@ mod tests {
                              "by": "WCJQSG", "from": "WCJQSG"});
         for checked in [false, true] {
             assert_eq!(
-                following.deliver("SAK9FZ", &ordered, checked),
+                following.deliver("SAK9FZ", &ordered, Crossed::seen(checked)),
                 Err(
                     "a carry is ordered only on the machine its session runs on, where its \
                      orchestrator is proved"

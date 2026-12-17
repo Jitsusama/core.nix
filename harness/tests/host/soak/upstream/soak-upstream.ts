@@ -36,11 +36,9 @@ import {
 	OWN_KEY_VARIABLE,
 } from "../../../../host/engine/budget-keys.ts";
 import { inheritedKey } from "../../../../host/service/gateway-key.ts";
-import {
-	HOST_SECTION,
-	readHostSection,
-} from "../../../../host/service/settings.ts";
+import { readHostSection } from "../../../../host/service/settings.ts";
 import type { ConfigLoadResult } from "../../../../lib/internal/config/loader.ts";
+import { HOST_SECTION } from "../../../../lib/internal/gateway-key-variables.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
 import {
 	STRAYED,
@@ -139,9 +137,10 @@ function baseOf(loaded: ConfigLoadResult): string {
  * How many key variables `section` names that the host, which `took`
  * the rest, won't take, or that it names them in no shape the host
  * reads: a section or a list that is none. Told by counting alone
- * and by the host's rules for a name, never by the host's own words
- * for each, which quote the name written, and the slip that leaves a
- * slice with no key is a key written where its variable's name goes.
+ * and by the host's rules for a name, in one line for them all where
+ * the host says a line for each, and quoting none, as the host quotes
+ * none: the slip that leaves a slice with no key is a key written
+ * where its variable's name goes.
  * The harness's own variable and a name written twice are no slip,
  * and aren't counted.
  */

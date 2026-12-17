@@ -3,10 +3,26 @@
 //! which base it stands over, and what a head is told.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::tests::{commit, git_in, scratch};
+
+/// [`super::judged`], refused as a head asked of itself is.
+fn judged(
+    commit: &str,
+    files: &[String],
+    named: Option<&Path>,
+    since: Since,
+    stands: &dyn Fn(&Based, bool) -> Result<String, String>,
+) -> Result<Option<String>, String> {
+    super::judged(commit, files, named, since, stands, &as_itself(commit))
+}
+
+/// [`super::uncut`], as a head asked of itself is told it.
+fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
+    super::uncut(repo, commit, main).map_err(|cut| cut.said())
+}
 
 /// A head's whole name, as `ready` is asked of it.
 const HEAD: &str = "19d3faf735635eaed94dbe97c44b0450d4a92668";
@@ -509,4 +525,129 @@ fn an_empty_word_names_no_folder() {
             .is_err_and(|why| why.contains("names no folder here")),
         "an empty HARNESS_GATE_OUT was read as a folder: {said:?}"
     );
+}
+
+/// Commits `text` as `file` in `repo`, and gives the commit.
+fn lay(repo: &Path, file: &str, text: &str) -> String {
+    fs::write(repo.join(file), text).unwrap();
+    git_in(repo, &["add", file]);
+    git_in(repo, &["commit", "-qm", "w"]);
+    git_in(repo, &["rev-parse", "HEAD"])
+}
+
+/// A repository whose main moved one file of `harness/` after a head
+/// that moved another left it: the repository, the head and main.
+fn moved_past(name: &str) -> (PathBuf, String, String) {
+    let repo = scratch(name);
+    fs::create_dir_all(repo.join("harness")).unwrap();
+    lay(&repo, "harness/mains.ts", "a\n");
+    lay(&repo, "harness/heads.ts", "a\n");
+    git_in(&repo, &["checkout", "-q", "-b", "topic"]);
+    let head = lay(&repo, "harness/heads.ts", "b\n");
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let main = lay(&repo, "harness/mains.ts", "b\n");
+    (repo, head, main)
+}
+
+#[test]
+fn a_pass_at_a_join_is_read_in_the_place_of_a_head_main_moved_past() {
+    let (repo, head, main) = moved_past("harness-joined");
+    let files = change(&["harness/heads.ts"]);
+    let made = git_in(&repo, &["merge-tree", "--write-tree", &main, &head]);
+    let word = format!("main {main}\nhead {head}\ntree {made}\n");
+    let folder = folder("by-a-join", &Left { log: None });
+    let ask = |main: &str| {
+        here(&repo, &head, main, &files, &|word| {
+            (word == FOLDER).then(|| folder.clone().into_os_string())
+        })
+    };
+    // With no word of a join the head is read as itself, and main
+    // has moved the folder since it left.
+    let alone = ask(&main);
+    fs::write(folder.join(join::FILE), "rc=0\n").unwrap();
+    let misshapen = ask(&main);
+    fs::write(folder.join(join::FILE), &word).unwrap();
+    let join = join::left_in(&repo, &folder, &head, &main)
+        .unwrap()
+        .unwrap();
+    let unrun = ask(&main);
+    let log = |base: &str| {
+        format!(
+            "head {} base {base} tip none\n{JUDGES} as 9c1e against 9c1e\nrc=0\n",
+            join.commit
+        )
+    };
+    let named = format!("gate-{}.log", join.commit.get(..8).unwrap());
+    fs::write(folder.join(&named), log(&head)).unwrap();
+    let elsewhere = ask(&main);
+    fs::write(folder.join(&named), log(&main)).unwrap();
+    let told = ask(&main);
+    let moved = lay(&repo, "harness/mains.ts", "c\n");
+    let since = ask(&moved);
+    fs::remove_dir_all(&folder).unwrap();
+    fs::remove_dir_all(&repo).unwrap();
+    let whose = format!(
+        "{} is the commit of what git makes of main {} and the head {}",
+        short(&join.commit),
+        short(&main),
+        short(&head)
+    );
+    assert!(
+        told.as_ref()
+            .is_ok_and(|told| told.as_ref().is_some_and(|told| told
+                .contains(&format!("passed at {}", short(&join.commit)))
+                && told.contains(&whose))),
+        "a pass at the join of main and a head main moved past wasn't told as the \
+         join's: {told:?}"
+    );
+    let opens = format!("{} moves harness/heads.ts", short(&head));
+    let weighs = format!("`MAIN_SHA` {main} too");
+    for (said, of) in [
+        (
+            &alone,
+            "origin's main has moved harness/ since the head left it at",
+        ),
+        (
+            &misshapen,
+            "is no pass of it: its join.txt isn't the three lines",
+        ),
+        (
+            &misshapen,
+            "that file is read in the place of the head's own pass",
+        ),
+        (&unrun, opens.as_str()),
+        (&unrun, "is no pass of it: it holds no gate-"),
+        (&unrun, whose.as_str()),
+        (&elsewhere, "and the join was made over main"),
+        (&since, opens.as_str()),
+        (
+            &since,
+            "which the join was made over, so what would land is a folder git makes of \
+             the join and origin's main",
+        ),
+        (
+            &since,
+            "lay the join again by a kept run told `MAIN_SHA` origin's main",
+        ),
+        (&since, weighs.as_str()),
+    ] {
+        assert!(
+            said.as_ref().is_err_and(|why| why.contains(of)),
+            "a head main moved past should hear «{of}», and heard: {said:?}"
+        );
+    }
+    // The join's commit is on no branch, so no refusal at a join
+    // names a command at it, or tells the head to be made again.
+    for said in [&unrun, &elsewhere, &since] {
+        for never in [
+            format!("ready {}", join.commit),
+            format!("merge-gate.sh {}", join.commit),
+            "make the head again".to_owned(),
+        ] {
+            assert!(
+                said.as_ref().is_err_and(|why| !why.contains(&never)),
+                "a refusal at a join should never say «{never}», and said: {said:?}"
+            );
+        }
+    }
 }

@@ -9,8 +9,9 @@ every connection and the socket, as a daemon stopping does, and `start` opens
 it again. `withhold` keeps a kind's first answer back until `answer`, as a
 node slow to read one kind is, and `cut` closes one kind's watches alone, as a
 node dropping them does. `asked` holds what each kind's latest watch asked, so
-a test reads what a feed asks its daemon for. docs/daemons.md says what each
-answer holds.
+a test reads what a feed asks its daemon for. It takes a steer, as the node
+does, and an answer, as the launcher's daemon does, and keeps each in `steers`.
+docs/daemons.md says what each answer holds.
 """
 
 import json
@@ -48,6 +49,10 @@ class StandIn:
         self.asked: dict[str, dict[str, object]] = {}
         self.connections: list[socket.socket] = []
         self.server: socket.socket | None = None
+        # Every steer or answer it was asked, whole but for its id, and why it refuses the
+        # next ones, in the words it answers, or None while it takes them as put on kestrel.
+        self.steers: list[dict[str, object]] = []
+        self.refuses: str | None = None
 
     def start(self) -> Self:
         """Listen on the socket, as the daemon starting does."""
@@ -154,6 +159,14 @@ class StandIn:
             self._send(conn, {"id": ask_id, **hello})
         elif verb == "health":
             self._send(conn, {"id": ask_id, "state": "answering"})
+        elif verb in {"steer", "answer"}:
+            with self.lock:
+                self.steers.append({key: said for key, said in ask.items() if key != "id"})
+                refuses = self.refuses
+            if refuses is None:
+                self._send(conn, {"id": ask_id, "steered": {"machine": "kestrel"}})
+            else:
+                self._send(conn, {"id": ask_id, "error": {"code": "refused", "message": refuses}})
         elif verb in {"list", "watch"} and kind in self.records:
             with self.lock:
                 records = list(self.records[kind].values())

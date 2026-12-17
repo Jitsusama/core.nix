@@ -1,0 +1,22 @@
+# gitleaks' own rules, less the false positives quest records carry.
+[extend]
+useDefault = true
+
+# Quest frontmatter records each session's process identity, including the
+# boot's UUID: macOS's kern.bootsessionuuid in capitals, Linux's
+# /proc/sys/kernel/random/boot_id in lower case. It names a boot, grants
+# nothing, and generic-api-key reads it as a key.
+[[allowlists]]
+description = "boot UUID in quest session frontmatter"
+regexTarget = "line"
+regexes = [
+  '''(?i)^\s*bootToken: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*$''',
+]
+
+# Quest and document ids (QEST-20260715-RDS8PI and kin) sit beside words
+# like "api" and carry enough entropy for generic-api-key. Matched on the
+# secret alone, so a real key elsewhere on the line still counts.
+[[allowlists]]
+description = "quest workflow document ids"
+regexTarget = "secret"
+regexes = ['''^(?:QEST|HYPH|PLAN|RHIZ|RSCH|HAUS|BRIF|INOC|RPRT|PRNT)-[0-9]{8}-[0-9A-Z]{6}$''']

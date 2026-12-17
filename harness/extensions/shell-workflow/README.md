@@ -581,21 +581,94 @@ when its timer was due and spends no turn on its move.
   asks: the fence and the ssh guard still hold, laid by the bash
   that runs it. The shape above is so the only gate on what runs
   this way, and is kept that narrow for it.
+- **A sleep until a clock time is one too**
+  (`lib/internal/priority/timed-wait.ts`), since on 16 December the
+  wakers that still held their sessions were written that way. Read
+  step by step, each step says (`date`, `echo`), names a time, or is
+  the one wait. A lowercase name is given `$(date +%s)`, a clock time
+  as `$(date -u -d '08:08' +%s)`, or the second less the first; the
+  wait is a plain sleep, a sleep of exactly a clock time less now, or
+  a loop that sleeps a second or more while now is less than a clock
+  time (`while [ NOW -lt THEN ]; do sleep 20; done`, or `until` with
+  `-ge`). It is run again from its first words, since it reads the
+  clock itself, with its sleep held at nothing where the time passed
+  on the way, and an `until` loop said as the `while` it is the same
+  as. A time of day that names no date is given the date of
+  the day its wait began, in UTC, where it is run again: `date`
+  reads `23:10` as today's, and after midnight that is the next
+  day's. The name `_` is bash's own and is no name here. `date -u
+  -d` is GNU's, and sessions land on Linux machines. On a machine
+  without it a wait run again ends at once: a sleep of nothing, or
+  a `while` whose test fails. A wait's first run is its writer's
+  own words, and there an `until` loop goes round until its call's
+  limit, since its test never passes.
+- **A time counted from the day it is read is none.** `tomorrow
+  08:00`, `now + 3 hours` and a weekday name another time once
+  midnight passes, and a clock time read without `-u` is another
+  second on a machine in another zone, so such a command stays held
+  and is named. Its writer says the date, or the time alone, as UTC.
+- **A wait on a program the machine names follows too.** A script is
+  no wait to any reader here, since what it runs can't be read from
+  the command naming it. A machine may name the ones that only wait,
+  each by its whole path and the SHA-256 of its text, in the `waits`
+  section of the home folder's own package config
+  (`~/.config/pi/agentic-harness.pi/config.json` whatever config
+  home a session was started with, read as
+  `lib/internal/workplace/own-config.ts` reads it, since a fenced
+  command writes no line of that one;
+  `lib/internal/priority/wait-programs.ts`):
+
+  ```json
+  { "sections": { "waits": { "programs": [
+    { "path": "/srv/runs/wait.sh", "sha256": "..." }
+  ] } } }
+  ```
+
+  Then `bash /srv/runs/wait.sh skiff-build-1 3000`, with `date` and
+  `echo` steps at most around it, claims no heavy work and is run
+  again where its session lands, its seconds what is left of them.
+  Its words are closed: the path as named, one word of lowercase
+  letters, digits and hyphens, and at most a whole number of nine
+  digits or fewer, never said again as more than it was. It is
+  taken up only where the landing machine's own setting names that
+  path and the file there has that setting's sum: a record carries
+  no sum, so two machines naming one path with different texts each
+  run their own. What runs there is the text that machine read and
+  summed, handed to bash as its own words (`bash -c TEXT PATH WORK
+  SECONDS`, so `$0` is the path and `BASH_SOURCE` is empty): the
+  path is opened once, and nothing written there after the sum is
+  run. Only the program a command names is read, without waiting
+  on a pipe laid in its place. At a first run, a program named with
+  a sum its file does not have, one that is no plain file of text,
+  or one past 16 KiB is no wait, without a word, and its command
+  stays held as any script's is. Where a session lands on a machine
+  that names no such program, nothing is run and its session is
+  told which path the machine lacks, that the wait stopped with the
+  move, and to run it again if its work still matters. One given no
+  limit starts its program's own limit afresh at each landing; a
+  limit of nothing stays nothing. None is named by
+  default, and
+  whoever names one answers for what it waits on reaching the
+  machine a session lands on. A read chained after it (`; tail out`)
+  makes the command more than a wait, so it stays held and named:
+  read what the work left in the turn its end starts.
 - **Judged again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so what its record
-  names is run only where it reads as a timer there too; anything
-  else is said as not taken up.
+  names is run only where it reads as a timer there too, as it is
+  taken up and again as it starts; anything else is said as not
+  taken up or not run again, and nothing of it runs.
 - **A sleep spent on the way** runs as `sleep 0`, so what follows it
   is still said. A limit that passed on the way is said as the limit
   would have said it, and nothing is run. What is left is counted by
   the landing machine's clock against a start the first machine's
   clock wrote, so the two are trusted to agree: a machine whose
   clock runs a minute fast wakes its timer a minute early.
-- **Only an ordered carry leaves it.** The person's own Carry of a
-  session to another machine goes by another road, which writes no
-  such record yet: it still stops a timer, unsaid. And where an
-  ordered carry can leave nothing, as for a session nobody can name,
-  the timer is named in the carry's note as a wait it stopped.
+- **Either carry leaves it.** An ordered carry and the person's own
+  Carry of a session to another machine both ask for the record
+  before the log is copied. Where a carry can leave nothing, as for
+  a session nobody can name, an ordered carry names the timer in its
+  note as a wait it stopped; the person's own Carry writes no such
+  note, and names it only on their screen and in its journal.
 - **Within its machine** it moves as any kept command does, still
   sleeping in the shell it had, with the timer beside its shell's
   record so its next carry may be to another machine.

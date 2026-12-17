@@ -7,13 +7,15 @@
  * one the tool offers.
  */
 
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
 	isTag,
 	saidActions,
 	saidPriority,
 	tagOf,
 } from "../../lib/core/quest/said.ts";
+import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 
 /** Actions renamed before the tool spoke mycelium, by their old name. */
@@ -110,17 +112,21 @@ const NAMES_HYPHAE = ["id", "leading", "target"] as const;
 
 /**
  * A hypha call's arguments with each tag standing alone given the long
- * id of the one hypha under `root` that ends in it. A tag no folder
- * ends in, or two do, stays as it was said, for the action to answer:
- * it may be an alias, or a hypha another machine keeps. The folders
- * are listed only for a call that names a tag.
+ * id of the one hypha under `root` that ends in it, and each long id
+ * no folder there is named by given the same, so an id said under the
+ * prefix a record no longer carries, or doesn't carry yet, still opens
+ * it. A tag no folder ends in, or two do, stays as it was said, for the
+ * action to answer: it may be an alias, or a hypha another machine
+ * keeps. The folders are listed only for a call that names such a one.
  */
 export function withTagsNamed(args: unknown, root: string): unknown {
 	if (!isRecord(args)) return args;
 	let folders: string[] | undefined;
 	const named = (said: string): string => {
-		const tag = said.trim();
-		if (!isTag(tag)) return said;
+		const text = said.trim();
+		const elsewhere = isHyphaId(text) && !existsSync(join(root, text));
+		const tag = elsewhere ? tagOf(text) : text;
+		if (tag === undefined || !isTag(tag)) return said;
 		folders ??= foldersUnder(root);
 		const ending = folders.filter((name) => tagOf(name) === tag);
 		const [only] = ending;

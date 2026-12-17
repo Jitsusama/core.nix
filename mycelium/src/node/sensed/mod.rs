@@ -23,14 +23,17 @@
 //! unit stands, where its terms take what the change holds, with
 //! nothing marked as changed: a cell that says a sense needn't read
 //! the source itself to know where it starts. From then on it is told
-//! what moves.
+//! what moves. Of a change nothing here sensed since a receptor last
+//! said it, it is told so only once a receptor says it again, since
+//! what is held of it may be behind its source ([`unsensed`]).
 //!
 //! Records are numbered by one count a node, so a cell that has read
 //! up to a number asks only for what came after. What changes hold,
 //! and that count, rest in one file of the receptors' folder that the
 //! node's account alone reads and writes, so a node that starts again
 //! counts on from where it was and takes no change it knew for a new
-//! one. Of each record there rest, in plain, the session and want it
+//! one; it is written at most once a minute, and as the node stops
+//! ([`resting`]). Of each record there rest, in plain, the session and want it
 //! goes by, the count it moved at and, of each unit it told, the
 //! unit, the count, the time and the names of the fields that moved;
 //! its cell's address and its sense's words rest only within a digest
@@ -67,9 +70,8 @@
 //! would be told to every cell as new when it was next said.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use serde_json::Value;
@@ -116,6 +118,17 @@ struct Kept {
     /// Whether a lane alone said its last move, which no word of the
     /// node's own has found since ([`found::Sayer::Lanes`]).
     lanes_alone: bool,
+    /// When a reading made on this machine last said it ([`here`]), in
+    /// milliseconds since the epoch: none where only the machine that
+    /// made this one has since the node began.
+    here: Option<i64>,
+    /// Whether nothing here sensed it at some time since a receptor
+    /// last said it, so it is told to nothing new until one says it
+    /// again ([`unsensed`]).
+    unsensed: bool,
+    /// The node's count as a receptor last said it again, holding
+    /// what it held, after it lay unsensed; nought where none did.
+    said_anew: u64,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
@@ -183,9 +196,9 @@ pub(super) struct Tray {
     /// The person's table of open units, once the node has read it,
     /// as it last read it ([`Self::opened_again`]).
     open: RwLock<Option<Arc<Open>>>,
-    /// Held while it is put to rest, so two rests never cross and the
-    /// one written last is the newer.
-    resting: Mutex<()>,
+    /// How it last rested, held while it is put to rest
+    /// ([`resting`]).
+    resting: Mutex<resting::Resting>,
     /// Told as any record moves or is newly held.
     told: watch::Sender<u64>,
     /// How many asks wait for a record to move: each session's, and
@@ -329,18 +342,19 @@ impl Tray {
             again,
             aside,
             gone,
+            machines,
+            asking,
             unrested,
             ..
         } = &mut *held;
-        *unrested |= let_go(units, now);
-        *unrested |= again.let_go(now);
+        machines.let_go();
+        *unrested |= let_go(units, now) | again.let_go(now);
         gone.lapse(now);
         let before = (*seq, records.len(), again.len());
         // A unit yet to be judged is none a record that rested was
         // told of, so no sense that may hold one takes its record up.
         let judged = |sense: &Sense| !unjudged.keys().any(|unit| sense.unit().holds(unit));
-        let mut held_anew = false;
-        let mut standing = BTreeSet::new();
+        let (mut held_anew, mut standing) = (false, BTreeSet::new());
         let mut left = rekeyed::Left::of(records, cells, asked);
         for (session, cell) in cells {
             let from = (cell.rolled_from.as_deref()).filter(|from| !cells.contains_key(*from));
@@ -351,6 +365,11 @@ impl Tray {
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
                 let (cell, sense) = (&cell.address, &wanted.sense);
+                if !stands {
+                    // What nothing sensed until this sense came is
+                    // behind its source for all the tray knows.
+                    unsensed::lay(units, records, (&*machines, &*asking), sense.unit());
+                }
                 let mut back = (!stands).then(|| aside.taken(&key, cell, sense, units));
                 if let (Some(None), Some(from)) = (&back, from) {
                     back = Some(gone.taken((from, &wanted.id), session, cell, sense, units));
@@ -487,58 +506,6 @@ impl Tray {
             .collect()
     }
 
-    /// Whether what is held is yet to be put to rest.
-    pub(super) fn unrested(&self) -> bool {
-        self.lock().unrested
-    }
-
-    /// Puts what changes hold, and the count, to rest in the tray's
-    /// file, whole, where they moved since they last were: written
-    /// beside it for the node's account alone and then moved over it,
-    /// so a reader finds the old or the new and never a part.
-    ///
-    /// # Errors
-    ///
-    /// When the file can't be written or moved; what is held is then
-    /// still to be put to rest.
-    pub(super) fn rest(&self) -> io::Result<()> {
-        let Some(file) = &self.file else {
-            return Ok(());
-        };
-        let _one = self.resting.lock().unwrap_or_else(PoisonError::into_inner);
-        let resting = {
-            let mut held = self.lock();
-            if !held.unrested {
-                return Ok(());
-            }
-            held.unrested = false;
-            rest::resting(&held)
-        };
-        let written = rest::written(file, resting.as_bytes());
-        if written.is_err() {
-            self.lock().unrested = true;
-        }
-        written
-    }
-
-    /// Puts the tray to rest as [`Self::rest`] does; the line to say
-    /// where that failed and the time before didn't.
-    pub(super) fn rested(&self) -> Option<String> {
-        match self.rest() {
-            Ok(()) => {
-                self.failing.store(false, Ordering::Relaxed);
-                None
-            }
-            Err(error) => (!self.failing.swap(true, Ordering::Relaxed)).then(|| {
-                format!(
-                    "mycelium: what changes hold couldn't be put to rest, so a node that \
-                     starts again would start from what last rested, behind what cells \
-                     were told: {error}"
-                )
-            }),
-        }
-    }
-
     fn lock(&self) -> std::sync::MutexGuard<'_, Held> {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -553,19 +520,6 @@ fn at(now: i64) -> String {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// Puts the tray to rest where it moved, on a thread of its own,
-    /// saying so where it couldn't be.
-    pub(super) async fn rest_tray(&self) {
-        if !self.sensing.tray.unrested() {
-            return;
-        }
-        let sensing = Arc::clone(&self.sensing);
-        let rested = tokio::task::spawn_blocking(move || sensing.tray.rested()).await;
-        if let Ok(Some(line)) = rested {
-            said!("{line}");
-        }
-    }
-
     /// Takes the `lines` a receptor of `source` found, as
     /// [`Tray::found`] does, where the person's own login says them: a
     /// cell's word of what a change holds is never taken, since it
@@ -588,6 +542,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         self.tie_fed(&receptor, &found.fed, now);
+        self.keep_fed().await;
         if let Some(line) = unrested {
             said!("{line}");
         }
@@ -720,6 +675,7 @@ mod answer;
 mod aside;
 mod asked;
 mod found;
+mod here;
 mod kept_said;
 mod lanes;
 mod machines;
@@ -727,12 +683,14 @@ mod moved;
 mod record;
 mod rekeyed;
 mod rest;
+mod resting;
 mod retaken;
 mod rolled;
 mod source;
 #[cfg(test)]
 mod tests;
 mod tied;
+mod unsensed;
 mod wait;
 pub(super) use self::{
     asked::{Reads, Through},

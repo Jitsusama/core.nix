@@ -22,12 +22,18 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { HeldTree } from "../../../../lib/core/work/broker.ts";
 import type { SweepDeps } from "../../../../lib/core/work/sweep.ts";
 import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
-import {
-	IDLE_HELD_MS,
-	IDLE_TAKES_PER_SWEEP,
-} from "../../../../lib/core/work/sweep-idle.ts";
+import { IDLE_TAKES_PER_SWEEP } from "../../../../lib/core/work/sweep-idle.ts";
 import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
+import { find, IDLE, leftAlone, rewrite } from "../support/idle-snapshot.ts";
+import {
+	HOUR,
+	movedByGit,
+	OPEN_SESSION,
+	type Setup,
+	sweepWhileOpen,
+	untouchedFor,
+} from "../support/idle-worktree.ts";
 import {
 	disposeAll,
 	elsewhere,
@@ -36,128 +42,11 @@ import {
 	machine,
 	machineWithUs,
 	pinnedWhereNoRefHolds,
-	RUNNING,
 	settleFolder,
 	setUp,
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
-
-/** The session a live snapshot's record names, which is still open. */
-const OPEN_SESSION = "01open-session";
-
-/** Past the idle window by a minute. */
-const IDLE = IDLE_HELD_MS + 60_000;
-
-/** An hour, in milliseconds. */
-const HOUR = 60 * 60 * 1000;
-
-type Setup = Awaited<ReturnType<typeof setUp>>;
-
-/**
- * A snapshot pinned by {@link RUNNING}, a session still open, left
- * alone `ago` milliseconds: its record's use, its folder and its git, as
- * a review that asked for it, read it and ended leaves it.
- */
-async function leftAlone(
-	setup: Setup,
-	name: string,
-	ago: number,
-): Promise<{ tree: string; commit: string }> {
-	const tree = join(setup.state, name);
-	const commit = await pinnedWhereNoRefHolds(setup.main, setup.memory, tree, [
-		RUNNING,
-	]);
-	const record = setup.memory.recall().find((one) => one.path === tree);
-	if (record === undefined) throw new Error(`${tree} has no record`);
-	setup.memory.remember({
-		...record,
-		sessions: [OPEN_SESSION],
-		usedAt: Date.now() - ago,
-	});
-	recordWritten(setup, record, ago);
-	await untouchedFor(tree, ago);
-	return { tree, commit };
-}
-
-/** Date a tree's record file `ago` milliseconds back, as its last ask. */
-function recordWritten(setup: Setup, record: HeldTree, ago: number): void {
-	const file = join(
-		setup.state,
-		"cut",
-		`${record.identity.key.replaceAll("/", "-")}.json`,
-	);
-	const then = new Date(Date.now() - ago);
-	utimesSync(file, then, then);
-}
-
-/** The files git moves in a tree as it is used. */
-async function movedByGit(tree: string): Promise<string[]> {
-	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	return ["HEAD", "index", join("logs", "HEAD")].map((one) =>
-		join(gitDir, one),
-	);
-}
-
-/** Put a tree's folder and the files its git moves `ago` milliseconds back. */
-async function untouchedFor(tree: string, ago: number): Promise<void> {
-	const then = new Date(Date.now() - ago);
-	for (const one of await movedByGit(tree)) utimesSync(one, then, then);
-	utimesSync(tree, then, then);
-}
-
-/**
- * Change a tree's record as `change` says, leaving its file dated as it
- * was, as no ask wrote it.
- */
-function rewrite(
-	setup: Setup,
-	tree: string,
-	change: (record: NonNullable<ReturnType<typeof find>>) => object,
-): void {
-	const record = find(setup, tree);
-	if (record === undefined) throw new Error(`${tree} has no record`);
-	const asked = setup.memory.askedAt(tree) ?? Date.now();
-	setup.memory.remember({ ...record, ...change(record) });
-	recordWritten(setup, record, Date.now() - asked);
-}
-
-/** A tree's record, if it has one. */
-function find(setup: Setup, tree: string) {
-	return setup.memory.recall().find((one) => one.path === tree);
-}
-
-/**
- * Sweep where the open session is live and nothing works in any tree,
- * told what `known` says besides.
- */
-function sweepWhileOpen(
-	setup: Setup,
-	known: Partial<
-		Pick<
-			SweepDeps,
-			| "awake"
-			| "betweenIdleTakes"
-			| "busyAmong"
-			| "claims"
-			| "exec"
-			| "idleTakes"
-			| "idleWithinMs"
-			| "memory"
-		>
-	> = {},
-) {
-	return sweepEndedTrees({
-		exec,
-		memory: setup.memory,
-		claims: [],
-		lockPath: setup.lockPath,
-		facts: machine,
-		liveSessions: async () => new Set([OPEN_SESSION]),
-		busyAmong: async () => new Set(),
-		...known,
-	});
-}
 
 describe("taking the snapshots a live session pinned and left", () => {
 	it("takes one an open session left unused past the idle window, saying whose and at what", async () => {
@@ -512,37 +401,6 @@ describe("taking the snapshots a live session pinned and left", () => {
 			"a claimed snapshot was taken as idle",
 		).toEqual([]);
 		expect(existsSync(claimed), "a claimed tree went").toBe(true);
-	});
-
-	it("takes an idle one whose record names no holder, saying so, and keeps one a process works in", async () => {
-		// A record from before the broker stamped who cut a tree reads as
-		// held for good, and nothing took it: on 16 December a Mac kept 16
-		// such trees. The idle rule never goes by who holds a snapshot.
-		const setup = await setUp();
-		const nobodys = await leftAlone(setup, "nobodys", IDLE + HOUR);
-		const stoodIn = await leftAlone(setup, "stood-in", IDLE);
-		// Such a record has no list of holders at all; one a later broker
-		// wrote with none in it reads the same.
-		rewrite(setup, nobodys.tree, () => ({ owners: undefined, sessions: [] }));
-		rewrite(setup, stoodIn.tree, () => ({ owners: [], sessions: [] }));
-		expect(
-			"owners" in (find(setup, nobodys.tree) ?? {}),
-			"the record lists holders",
-		).toBe(false);
-
-		const outcome = await sweepWhileOpen(setup, {
-			busyAmong: async () => new Set([stoodIn.tree]),
-		});
-
-		expect(outcome.taken).toEqual([
-			{
-				path: nobodys.tree,
-				commit: nobodys.commit,
-				why: "unused for 5 h, its record naming no holder",
-			},
-		]);
-		expect(existsSync(nobodys.tree), `${nobodys.tree} stands`).toBe(false);
-		expect(existsSync(stoodIn.tree), `${stoodIn.tree} went`).toBe(true);
 	});
 
 	it("keeps an idle one its holder claims until spent, though it lets idle rules take it", async () => {

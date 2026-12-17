@@ -3,6 +3,15 @@
 The tests of `../../sprout.rs` kept out of that file, one file to an
 area, each a module of its `tests` that shares its helpers:
 
+- `asker.rs`: a sprout whose asker says a cell asks it, not the
+  person. Its session is told that cell sprouted it, word for word
+  as a worker socket's lane is, and its seed names the cell; one
+  that names another cell as where the work comes from answers
+  both; one that names a quest says a refused load to its asker. An
+  asker that is no address is refused and never said back, as is
+  one beside a word of the person or with a link alone, each in one
+  line that ends on a way. A sprout naming no asker says no such
+  key and tells its session what the person's is.
 - `quest.rs`: a sprout that names the quest its session works, and
   one that names none. One that names none has its session make a
   quest, word for word as it ever was, from a seed of the first
@@ -30,6 +39,17 @@ area, each a module of its `tests` that shares its helpers:
   it hands on tolerates each key it said and needs no more than the
   machine it named, its keys go on the wire, and one that says none
   holds no such key there.
+- `made_as.rs`: a sprout that names the id its session's quest is
+  made under. The id goes in its seed, of the first shape, and
+  nowhere else: its session is told first what one naming no id is,
+  its start has no such key, and its command is a sprout's own,
+  counted by its words as ever; one naming none says no such key.
+  One that names a quest that stands too is refused, and so is an
+  id that is none, in the name of its key and shown in part, each
+  in one line under 240 characters. Where the seed is left out, for
+  its words or for what its session was told, what that leaves says
+  the id went with it; and the command a rule moves a sprout with
+  names the id too.
 - `named.rs`: a sprout into a place by a name no manifest says. What
   stays refused as naming no place: a path from the top of a checkout
   that names no zone, one that stands in two checkouts naming zones,

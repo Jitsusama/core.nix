@@ -191,6 +191,38 @@ describe("a Mac's command in the fence it lays itself", () => {
 		expect(answer.stdout, "the fence held back what it keeps").toBe("kept");
 	});
 
+	it("hands a fence command none of the model gateway's key: the harness's own, the machine's told and a budget's", () => {
+		const config = join(home, ".config", "pi", "agentic-harness.pi");
+		mkdirSync(config, { recursive: true });
+		writeFileSync(
+			join(config, "config.json"),
+			JSON.stringify({
+				sections: { host: { keyVariables: ["LAUNCHER_KEY"] } },
+			}),
+		);
+		try {
+			const answer = ran(
+				seatbelt("fence"),
+				'printf "[%s] " "$PI_PROXY_API_KEY" "$PI_PROXY_AUTH_HEADER" "$LAUNCHER_KEY" "$A_TOKEN" "$PLAIN"',
+				work,
+				{
+					PI_PROXY_API_KEY: "a-key",
+					PI_PROXY_AUTH_HEADER: "Bearer a-key",
+					LAUNCHER_KEY: "a-key",
+					PI_BUDGET_KEYS: "A_TOKEN",
+					A_TOKEN: "a-key",
+					PLAIN: "kept",
+				},
+			);
+			expect(answer.stderr, "the command said something was wrong").toBe("");
+			expect(answer.stdout, "a fence command read the gateway's key").toBe(
+				"[] [] [] [] [kept] ",
+			);
+		} finally {
+			rmSync(join(home, ".config"), { recursive: true, force: true });
+		}
+	});
+
 	it("runs nothing in the home folder itself, saying why", () => {
 		const answer = ran(seatbelt("strict"), "echo ran", home);
 		expect(answer.stdout, "a command ran with the whole home to write").toBe(

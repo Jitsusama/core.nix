@@ -49,7 +49,9 @@ the package's config can name such hosts:
   { "host": "pages.example", "under": true,
     "command": ["mint", "token", "pages.example"] },
   { "host": "data.example", "cookie": "NAME",
-    "command": ["mint", "token", "data.example"] }
+    "command": ["mint", "token", "data.example"] },
+  { "host": "docs.example", "path": "/handbook",
+    "command": ["mint", "token", "docs.example"] }
 ] } } }
 ```
 
@@ -61,7 +63,24 @@ shell and with no terminal to ask on, in your home folder, at each
 read of such a host, and what it prints is the token: one word of
 printable characters, with ten seconds to print it. Its program is a
 bare name or a whole path. `cookie` names the cookie it is sent as;
-left out, it is sent as `Authorization: Bearer`.
+left out, it is sent as `Authorization: Bearer`. `path` names the one
+part of the host a read may ask for with the token, that path and
+what is under it: name it wherever the pages that need the token
+live in one place, since without it any address of the host is read
+as the machine. It holds which address is lent a token, not what the
+page there goes on to ask of its own origin. An address that writes
+a slash as an escape is under no path.
+
+Each key the section or a rule gains is a breaking one for a session
+started before the version that reads it: a config that says it
+sends that session's reads no token, with a note under each, until
+the session starts again. `path` and `browser` are such keys.
+
+`browser` says a browser the browser tools send to the host is lent
+the token too; left out, only a page read is
+([browser-integration](../browser-integration/README.md#tokens) says
+what that lets a session do). A read that was sent a token says so
+in a line under its answer.
 
 The token goes with what the page that was asked for asks of its own
 origin, over https on its usual port, and with no other: not with
@@ -76,18 +95,27 @@ cookie the host hands back for the token is kept as any cookie a
 page sets is, in the jar every read shares. A token is never written
 to the bundle's manifest or said in an answer.
 
-A command that fails, runs past its time, leaves something running
-that holds its output or prints what is no token sends nothing, and
-the read goes on without one: its answer, a manifest or a failure,
-ends on a note that names the host and the program. A rule that
+A command that fails, runs past its time or prints what is no token
+sends nothing, and the read goes on without one. The token is the
+command's once it exits, so one that leaves something running with
+its output held open still gives it. Where none is given, the read's
+answer, a manifest or a failure, ends on a note that names the host
+and the program. Where this account's home folder, in which the
+command is run, can't be had, no command is asked and the note says
+the folder, not the program. A rule that
 can't be taken as written, a key of the section that is not read, or
 a section written beside `sections` sends no token anywhere, so a
 slip sends one nowhere it wasn't meant for: the window is told as a
-session starts, and each read's answer says so while it lasts. A
+session starts, and each read's answer says so while it lasts,
+though it failed before it asked for a token. A config that can't be
+read at all sends none either and each read says so, since one that
+stops being readable while a session runs is told to no window; one
+that isn't there says nothing. A
 token that was given and did not let the read in gets no note, and
 the page read is then most often a sign-in page. While a page is
 sent a token the browser's cache is off for it
-(`tokens.ts`, `lib/core/web/token.ts`, `lib/core/web/token-rules.ts`).
+(`lib/internal/web/tokens.ts`, `lib/core/web/token.ts`,
+`lib/core/web/token-rules.ts`).
 
 ## Requirements
 

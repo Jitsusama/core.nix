@@ -4,13 +4,16 @@
 //! the proof of its session ended.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use super::feeding::DeskStart;
 use super::proved::Unproved;
 use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
 use crate::declared::{Declared, NotKnown, controls_escaped};
+use crate::flow;
 use crate::guarded::Guarded;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
@@ -70,6 +73,76 @@ pub(super) fn sprouted_known(
     Ok((judged, moved))
 }
 
+/// A disk nothing is read of: no folder, no checkout, no place. What
+/// an agent's sprout is judged on where its asker's folders can't be
+/// read, so nothing the node alone can reach is found for it.
+struct Unread;
+
+impl sprout::Disk for Unread {
+    fn is_folder(&self, _: &Path) -> bool {
+        false
+    }
+
+    fn is_checkout(&self, _: &Path) -> bool {
+        false
+    }
+
+    fn is_cut_tree(&self, _: &Path) -> bool {
+        false
+    }
+
+    fn resolved(&self, folder: &Path) -> PathBuf {
+        sprout::lexical(folder)
+    }
+
+    fn origin(&self, _: &Path) -> Option<String> {
+        None
+    }
+
+    fn folders(&self, _: &Path) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn read(&self, _: &Path, _: u64) -> Option<String> {
+        None
+    }
+
+    fn is_bare(&self, _: &Path) -> bool {
+        false
+    }
+
+    fn trunk(&self, _: &Path) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// What an agent's sprout `asked` on `here` makes where its asker's
+/// folders can't be read, as `unseen` says why. Its view is the bound
+/// on where its work may begin, so one into a folder, or one that
+/// names nothing and so is judged from where its asker stands, is
+/// refused, in words that end on what begins. One that asks for no
+/// repository ([`sprout::NONE`]) begins in a folder its node makes
+/// and asks nothing of any disk, so it is judged on one nothing is
+/// read of ([`Unread`]), from home, its asker's word of where it
+/// stands counting for nothing: no folder is found for it and no rule
+/// moves it, on a Mac, whose node reads no asker's folders, as
+/// anywhere.
+pub(super) fn unseen(
+    asked: &Sprout,
+    (home, here): (&Path, &str),
+    unseen: &str,
+    declared: (Option<&Declared>, &Guarded),
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let none = asked.folder.as_deref().and_then(Path::to_str);
+    if !none.is_some_and(|word| word.eq_ignore_ascii_case(sprout::NONE)) {
+        return Err(Answer::Err(format!(
+            "{here} judges an agent's sprout into a folder as its asker sees the disk, and \
+             {unseen}; nothing was started: `--in none` begins it with no repository"
+        )));
+    }
+    super::judged_on(asked, home, (home, here), &Unread, declared)
+}
+
 /// What follows why no session of a named sprout's start was present.
 /// Its name stays held to that start ([`super::once`]), so asking again
 /// under it begins no session; its asker is told so, and what begins
@@ -79,7 +152,8 @@ const NAME_STAYS: &str = "; its name stays held to that start for the hour it co
                           begins anew";
 
 /// What a sprout that named no start can do where its program ended
-/// on this machine: asked again here it would end the same.
+/// on the machine it started on: asked again there it would end the
+/// same.
 const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it elsewhere";
 
 /// What a sprout whose session wasn't present is answered: why, then
@@ -101,6 +175,20 @@ fn told(unproved: Unproved, named: bool) -> String {
     format!("{}{can}{line}", unproved.why)
 }
 
+/// What a sprout is answered for `reply`, its start's that began no
+/// session to prove: as it is, but one `asking` marks as refused
+/// since no machine takes it and none is made for it, which is told
+/// apart by its code, in the refusal's own words, so a program that
+/// asked for the cloud may begin it elsewhere.
+fn unbegun(reply: Result<Response, String>, asking: &asking_hold::Asking) -> Answer {
+    match reply {
+        Err(why) if asking.no_machine.load(Ordering::Relaxed) => {
+            Answer::Refused(flow::Refusal::new(flow::Code::NoMachine, why))
+        }
+        other => other.into(),
+    }
+}
+
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
     /// sprout` asks, in the folder its asker would find: judged on the
@@ -118,22 +206,26 @@ impl<S: Store> Shared<S> {
     /// of its start to be present.
     pub(in crate::node) async fn sprouted_within(
         &self,
-        mut asked: Sprout,
+        asked: Sprout,
         patience: Duration,
     ) -> Answer {
-        // One refused before who asks is read says its line here,
-        // since no line after says it: the quest's by a clause that
-        // says no letter of the word, the taints' whole.
-        let here = sprout::RefusedAt::Node;
-        if let Some(refused) = sprout::quest_refused(&asked, &self.realm) {
-            self.logs(|log| here.tell(sprout::RefusedAt::NO_QUEST, log));
-            return Answer::Refused(refused);
-        }
-        // Held to what a sprout may name before who asks is read, so
-        // one that names too much costs no reading and logs no key.
-        if let Some(why) = sprout::keys_refused(&asked.tolerates, &self.realm) {
-            self.logs(|log| here.tell(&why, log));
-            return Answer::Err(why);
+        self.sprouted_fed(asked, patience, None).await
+    }
+
+    /// Sprouts as [`Self::sprouted_within`] does. Where the node asks
+    /// it itself for a desk that had no cell, `fed` is what it was
+    /// fed: its session is told the feeding first, not that the
+    /// person sprouted it, and its start's line of the book keeps
+    /// what was fed. One whose first words can't be told so is
+    /// refused, and starts nothing.
+    pub(in crate::node) async fn sprouted_fed(
+        &self,
+        mut asked: Sprout,
+        patience: Duration,
+        fed: Option<DeskStart>,
+    ) -> Answer {
+        if let Some(refused) = self.refused_unread(&asked) {
+            return refused;
         }
         let by = match self.judged().await {
             Ok((by, _)) => by,
@@ -167,7 +259,7 @@ impl<S: Store> Shared<S> {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
             let peer = (client, started);
-            let surface = super::asker::surface::read(surface, by, peer, &processes, &known);
+            let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
@@ -180,17 +272,19 @@ impl<S: Store> Shared<S> {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
-                said!("{}", surface.line("sprout"));
+                said!("{}", surface.line());
             }
             (
-                surface.and_then(super::asker::surface::Read::proved),
+                surface.and_then(super::asker::surface::OfASprout::proved),
                 judged,
             )
         });
         let (
             (
                 sprout::Sprouted {
-                    start, left_out, ..
+                    mut start,
+                    left_out,
+                    ..
                 },
                 moved,
             ),
@@ -204,6 +298,9 @@ impl<S: Store> Shared<S> {
                 return self.refused_said(Answer::Err(why));
             }
         };
+        if let Some(why) = DeskStart::untold(fed.as_ref(), &mut start.command, &self.machine) {
+            return self.refused_said(Answer::Err(why));
+        }
         // Said once the sprout is judged one that starts, so a sprout
         // refused says nothing of what it would have kept.
         if let Some(dropped) = dropped {
@@ -227,11 +324,14 @@ impl<S: Store> Shared<S> {
         // the node proves asks.
         let session = self.asking_cell(by).await;
         let mut asking = self.clone();
-        asking.sprout_asking = Some(Arc::new(asking_hold::Asking {
+        let read = Arc::new(asking_hold::Asking {
             stood,
             surface,
             session,
-        }));
+            no_machine: false.into(),
+            fed: fed.map(|fed| fed.fed),
+        });
+        asking.sprout_asking = Some(Arc::clone(&read));
         let named = once.is_some();
         let start = Start { once, ..start };
         let reply = asking.start(fenced_for_the_cloud(by, start)).await;
@@ -246,11 +346,28 @@ impl<S: Store> Shared<S> {
                 let proved = self.proved(*started, patience).await;
                 let logged = proved.clone().map_err(|unproved| unproved.why);
                 self.logs(|log| left_out.tell_proved(&began, &logged, log));
-                proved.map_err(|unproved| told(unproved, named))
+                proved.map_err(|unproved| told(unproved, named)).into()
             }
-            other => other,
+            other => unbegun(other, &read),
         }
-        .into()
+    }
+
+    /// What refuses `asked` before who asks is read, where anything
+    /// does.
+    fn refused_unread(&self, asked: &Sprout) -> Option<Answer> {
+        // One refused before who asks is read says its line here,
+        // since no line after says it: the quest's by a clause that
+        // says no letter of the word, the taints' whole.
+        let here = sprout::RefusedAt::Node;
+        if let Some((refused, said)) = sprout::quest_refused(asked, &self.realm, &self.machine) {
+            self.logs(|log| here.tell(said, log));
+            return Some(Answer::Refused(refused));
+        }
+        // Held to what a sprout may name before who asks is read, so
+        // one that names too much costs no reading and logs no key.
+        let why = sprout::keys_refused(&asked.tolerates, &self.realm)?;
+        self.logs(|log| here.tell(&why, log));
+        Some(Answer::Err(why))
     }
 
     /// `refused`, what a sprout refused here once who asks is read is

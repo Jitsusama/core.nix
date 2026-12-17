@@ -62,7 +62,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use self::reach::Reach;
@@ -162,12 +162,16 @@ pub(super) struct Between {
 #[derive(Clone)]
 pub(super) struct Answering {
     turns: Arc<Semaphore>,
-    crossing: Arc<Mutex<Vec<OwnedSemaphorePermit>>>,
+    crossing: Arc<Mutex<Vec<chemosense::Turn>>>,
     told: Arc<Mutex<Told>>,
     /// How long its node is waited on for one answer.
     within: Duration,
     /// Whether the other end reads a view's answer.
     views: bool,
+    /// What it holds of the chemosenses asked over it.
+    sensing: chemosense::Sensing,
+    /// Where a quest it refuses an end that doesn't reach it is counted.
+    unlike: Option<PathBuf>,
 }
 
 impl Answering {
@@ -179,6 +183,8 @@ impl Answering {
             told: Arc::new(Mutex::new(Told::default())),
             within: NODE_WITHIN,
             views: true,
+            sensing: chemosense::Sensing::default(),
+            unlike: None,
         }
     }
 
@@ -321,7 +327,7 @@ impl Answering {
                         // held until that is done.
                         let mut crossing =
                             (telling.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
-                        crossing.push(turn);
+                        crossing.push((turn, None));
                     }
                     answered
                 } else {
@@ -341,17 +347,18 @@ impl Answering {
                         Went::Late,
                     )
                 };
-            telling.tell(said(&between, &asked, &went), &went);
+            telling.tell_judged(said(&between, &asked, &went), &went);
             // A link that dropped meanwhile has nobody to answer.
             reply(answer);
         });
     }
 
     /// Lets go of the turn of an answer the link has now written: the
-    /// link calls it once for each answer of a quest it writes.
+    /// link calls it once for each answer it writes of a quest.
     pub(super) fn crossed(&self) {
         let mut crossing = (self.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
-        drop(crossing.pop());
+        let last = crossing.iter().rposition(|(_, one)| one.is_none());
+        drop(last.map(|last| crossing.remove(last)));
     }
 
     /// Says `line` on the log, of an ask that went as `went`, unless
@@ -370,7 +377,7 @@ impl Answering {
             Went::Refused | Went::Unreached | Went::UnreachedSo(_) | Went::NotAsHere(_) => {
                 (&mut told.refused, REFUSED_A_MINUTE, None)
             }
-            Went::Answered | Went::Kept | Went::Long | Went::Gone(_) | Went::Late => {
+            Went::Answered | Went::Kept(_) | Went::Long | Went::Gone(_) | Went::Late => {
                 (&mut told.heard, SAID_A_MINUTE, None)
             }
         };
@@ -451,8 +458,8 @@ enum Went {
     Unread(String),
     /// This machine's node answered it.
     Answered,
-    /// This machine's node refused it, in words of its own.
-    Kept,
+    /// This machine's node refused it, and the words it refused in.
+    Kept(String),
     /// This machine's node answered it past what a link writes.
     Long,
     /// This machine's node gave no answer, and why.
@@ -490,7 +497,7 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
         ),
         Went::Unread(why) => format!("which it can't say it reaches ({why}), and was refused"),
         Went::Answered => "which its node answered".to_owned(),
-        Went::Kept => "which its node refused".to_owned(),
+        Went::Kept(why) => format!("which its node refused: {}", forage::one_line(why)),
         Went::Long => "which its node answered past what a link writes".to_owned(),
         Went::Gone(why) => format!("which its node didn't answer: {}", forage::one_line(why)),
         Went::Late => "which its node didn't answer in time".to_owned(),
@@ -523,7 +530,7 @@ fn answered(
             )),
             Went::Gone("what it said is no answer to a quest's ask".to_owned()),
         ),
-        Ok(Ok(Ok(Err(why)))) => (Err(why), Went::Kept),
+        Ok(Ok(Ok(Err(why)))) => (Err(why.clone()), Went::Kept(why)),
         Ok(Ok(Err(unreached))) => reach.refused(unreached, between, quest),
         Ok(Err(error)) => (
             Err(format!(
@@ -780,6 +787,7 @@ fn reaches_reading(
     Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
+pub(super) mod chemosense;
 #[cfg(test)]
 mod counted;
 mod crosses;

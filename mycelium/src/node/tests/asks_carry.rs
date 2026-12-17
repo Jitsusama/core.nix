@@ -11,6 +11,7 @@
 use super::*;
 
 mod leaves;
+mod not_shown;
 mod together;
 
 const QUEST: &str = "QEST-20261115-HARBOR";

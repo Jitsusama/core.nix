@@ -8,7 +8,8 @@
  * Its own process looks instead, every few minutes while it is at
  * rest, and says the reading as a turn the harness starts. Nothing
  * outside the session does this: no cell watches another, and a
- * parked session has no process to look, so none is woken by it.
+ * parked session has no process to look: it is woken at the time it
+ * named as it parked (will.ts), and told by its own look then.
  *
  * On 14 December one message woke ten quiet sessions on a desktop at
  * once and its memory reclaimer gave up for seven seconds while Joel
@@ -23,6 +24,18 @@
  * A session that put its remains to its web and heard nothing in two
  * hours is told that too, once, the same way: nothing else would start
  * the turn in which it puts them to the network (lib/mesh/remains.ts).
+ * It is not told where the mesh holds an answer from a cell they were
+ * put to, and is told whatever its strip says it waits on.
+ *
+ * Quiet is one sign of a cell's end and its web gives others, each
+ * read from a record: the hypha it works on or one above it sealed,
+ * the cell its record names as asker ended, a twin live on its own
+ * hypha. The first two cut its stretch to an hour; all are said.
+ *
+ * A session the reading leaves alone because it names a wait may
+ * have rested on that wait for hours with nothing out to wake it: the
+ * same look, under the same rest, grace and pace, then gives it the
+ * turn still.ts judges, and only where the reading says nothing.
  *
  * Not knowing leans toward saying nothing: a session on no quest, one
  * whose quest can't be read, and one whose pi began within the half
@@ -36,19 +49,25 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { startedItself } from "../../lib/internal/reload/started-again.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
+import { isParkAsk, PARK_ASK } from "../../lib/internal/session/park.ts";
+import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	type FlowLine,
+	type FlowSigns,
 	flowFolder,
 	flowInLog,
 	flowLine,
 	keepFlow,
 	type OwnFlow,
 	ownFlowSaid,
+	SHORTEST_STRETCH_MS,
 	stretchNow,
 	takeTurn,
 } from "../../lib/mesh/own-flow.ts";
-import { ownRecordCounted, ownStretch } from "../../lib/mesh/own-record.ts";
+import { ownMission, ownRecordCounted } from "../../lib/mesh/own-record.ts";
+import { readAtWake, takeWoken } from "../../lib/mesh/own-wake.ts";
 import {
 	isUnansweredSaid,
 	type RemainsKept,
@@ -62,12 +81,10 @@ import { starterOf } from "../../lib/mesh/started-by.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import type { ReadingPlaces } from "./reading.ts";
+import { type StillPlaces, stillLook, stillPlaces } from "./still.ts";
 
 /** How often a session at rest looks at its flow. */
 export const LOOK_EVERY_MS = 5 * 60_000;
-
-/** The shortest stretch a mission states, under which nothing is read. */
-const SHORTEST_STRETCH_MS = 60 * 60_000;
 
 /**
  * How long after its pi began a session is told nothing: a session
@@ -114,12 +131,12 @@ function userText(entry: unknown): string | undefined {
 }
 
 /**
- * The remains `session` put to its web that have gone two hours with
- * no answer and of which it has not yet been told, as its `entries`
- * show; nothing where it kept none, they went to the network, or a day
- * has passed.
+ * The remains `session` put to its web of which it has not yet been
+ * told that nobody answered, as its `entries` show, however long ago
+ * they were put; nothing where it kept none, they went to the network,
+ * or a day has passed.
  */
-function unanswered(
+export function remainsUntold(
 	dir: string,
 	session: string,
 	entries: readonly unknown[],
@@ -128,9 +145,7 @@ function unanswered(
 	const kept = remainsKept(dir, session);
 	if (kept === undefined || kept.by !== "web") return undefined;
 	const put = Date.parse(kept.at);
-	if (now - put < UNTAKEN_AFTER_MS || !remainsStand(kept, now)) {
-		return undefined;
-	}
+	if (!remainsStand(kept, now)) return undefined;
 	const told = entries.some((entry) => {
 		const text = userText(entry);
 		const at =
@@ -140,6 +155,19 @@ function unanswered(
 		return text !== undefined && isUnansweredSaid(text) && at >= put;
 	});
 	return told ? undefined : kept;
+}
+
+/** Those remains, once they have gone two hours with no answer. */
+function unanswered(
+	dir: string,
+	session: string,
+	entries: readonly unknown[],
+	now: number,
+): RemainsKept | undefined {
+	const kept = remainsUntold(dir, session, entries, now);
+	return kept !== undefined && now - Date.parse(kept.at) >= UNTAKEN_AFTER_MS
+		? kept
+		: undefined;
 }
 
 /**
@@ -162,47 +190,69 @@ export async function flowAtRest(
 		readonly entries: readonly unknown[];
 		readonly waitingOn: boolean;
 		readonly now: number;
+		/** When a wake at the time it named started it, where one did. */
+		readonly wokenAt?: number;
 	},
 ): Promise<FlowTold | undefined> {
-	const log = flowInLog(at.entries);
+	const quest = await places.questOf(at.session);
+	// Only a word put to an address of its own is flow (own-flow.ts).
+	const own = [
+		sessionAddress(at.session),
+		...(quest === undefined ? [] : [questAddress(quest)]),
+	];
+	const entries =
+		at.wokenAt === undefined
+			? at.entries
+			: readAtWake(at.entries, at.wokenAt, own);
+	const log = flowInLog(entries, own);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
-	if (quietMs < SHORTEST_STRETCH_MS || at.waitingOn) return undefined;
-	const quest = await places.questOf(at.session);
+	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
+	// A session that put its remains most often says in its strip that
+	// it waits on their answer, so that line holds no telling of them.
+	const left = unanswered(places.flow, at.session, entries, at.now);
+	if (left !== undefined) {
+		const put = { id: left.id, to: left.to };
+		const mesh = askOwnFlow(bus, at.session, undefined, put);
+		if (mesh === undefined || mesh.paused) return undefined;
+		if (mesh.taken === undefined) {
+			const line: UnansweredLine = {
+				kind: "unanswered",
+				session: at.session,
+				cell: mesh.cell,
+				at: new Date(at.now).toISOString(),
+				remains: left.id,
+			};
+			return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
+				? { line, said: unansweredSaid(left) }
+				: undefined;
+		}
+	}
+	if (at.waitingOn) return undefined;
 	const record = {
 		quests: quest === undefined ? "" : await places.questsOf(quest),
 		ownChanges: places.ownChanges,
 		waiting: places.waiting,
 	};
-	const left = unanswered(places.flow, at.session, at.entries, at.now);
-	if (left !== undefined) {
-		const mesh = askOwnFlow(bus, at.session, undefined);
-		if (mesh === undefined || mesh.paused) return undefined;
-		const line: UnansweredLine = {
-			kind: "unanswered",
-			session: at.session,
-			cell: mesh.cell,
-			at: new Date(at.now).toISOString(),
-			remains: left.id,
-		};
-		return takeTurn(places.flow, at.now) && keepFlow(places.flow, line)
-			? { line, said: unansweredSaid(left) }
-			: undefined;
+	const { stretchMs, asker, movedOn } = ownMission(record, quest);
+	if (stretchMs === undefined) return undefined;
+	const recorded = asker.by === "cell" ? asker.address : undefined;
+	const sealed: FlowSigns = { ...(movedOn ? { movedOn } : {}), twins: [] };
+	const due = stretchNow({ stretchMs, told: log.told, signs: sealed });
+	// Short of its stretch, only the end of the cell its record names as
+	// asker could still cut it, so only then is the mesh asked this early.
+	let early: ReturnType<typeof askOwnFlow>;
+	if (due === undefined || quietMs < due) {
+		if (recorded === undefined) return undefined;
+		early = askOwnFlow(bus, at.session, recorded);
+		if (early?.askerEnded !== true) return undefined;
 	}
-	const stretchMs = ownStretch(record, quest);
-	const due = stretchNow({ stretchMs, told: log.told });
-	if (stretchMs === undefined || due === undefined || quietMs < due) {
-		return undefined;
-	}
-	const { asker, open } = ownRecordCounted(record, quest, {
+	const { open } = ownRecordCounted(record, quest, {
 		unanswered: [],
 		waits: 0,
 	});
-	const named =
-		asker.by === "cell" && asker.address !== undefined
-			? asker.address
-			: await places.starter?.();
-	const mesh = askOwnFlow(bus, at.session, named);
+	const named = recorded ?? (await places.starter?.());
+	const mesh = early ?? askOwnFlow(bus, at.session, named);
 	if (mesh === undefined || mesh.paused) return undefined;
 	const rows =
 		quest === undefined
@@ -221,6 +271,11 @@ export async function flowAtRest(
 		},
 		web: mesh.web,
 		open,
+		signs: {
+			...sealed,
+			...(mesh.askerEnded && named !== undefined ? { askerEnded: named } : {}),
+			twins: mesh.twins,
+		},
 	};
 	const line = flowLine(flow, {
 		session: at.session,
@@ -254,10 +309,14 @@ export function flowWatch(
 	waitingOn: () => boolean,
 	everyMs: number = LOOK_EVERY_MS,
 	flow: string = flowFolder(),
+	still: StillPlaces = stillPlaces(pi, flow),
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
+	let session: string | undefined;
 	let looking = false;
 	let began = 0;
+	// When a wake at the time it named started it, until it has looked.
+	let wokenAt: number | undefined;
 	const stop = () => {
 		clearInterval(timer);
 		timer = undefined;
@@ -274,17 +333,38 @@ export function flowWatch(
 				entries: ctx.sessionManager.getBranch(),
 				waitingOn: waitingOn(),
 				now: Date.now(),
+				...(wokenAt === undefined ? {} : { wokenAt }),
 			});
 			// Looked at again, since the reading took a while to count.
 			if (told !== undefined && atRest(ctx)) pi.sendUserMessage(told.said);
+			if (told === undefined) await stillLook(still, pi, ctx, atRest);
 		} finally {
 			looking = false;
+			wokenAt = undefined;
 		}
 	};
+	// A session woken to read its flow parks in five minutes where no
+	// window views it, which may be before its first look: the wake
+	// would have told it nothing. Two looks on, it is held no longer.
+	pi.events?.on(PARK_ASK, (data: unknown) => {
+		if (!isParkAsk(data) || data.restart || data.goesOn) return;
+		if (wokenAt === undefined || data.session !== session) return;
+		if (Date.now() - wokenAt >= 2 * everyMs) return;
+		data.refusals.push(
+			"it was woken at the time it named and has not read its flow yet",
+		);
+	});
 	pi.on("session_start", (_event, ctx) => {
 		stop();
 		if (!ctx.hasUI && !hosted()) return;
-		began = Date.now();
+		// A start the session made itself, to take a harness laid for it,
+		// and one at the time it named as it parked, reopened nothing, so
+		// neither waits out the half hour.
+		const branch = ctx.sessionManager.getBranch();
+		session = ctx.sessionManager.getSessionId();
+		wokenAt = takeWoken(flow, session, Date.now()) ? Date.now() : undefined;
+		const unopened = wokenAt !== undefined || startedItself(branch, Date.now());
+		began = unopened ? 0 : Date.now();
 		timer = setInterval(() => {
 			look(ctx).catch(() => {
 				// A context gone stale or a record that can't be read says

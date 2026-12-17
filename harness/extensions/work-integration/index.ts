@@ -38,6 +38,7 @@ import {
 } from "./broker.ts";
 import { registerTreeSweeps } from "./sweep.ts";
 import { registerWorkTool } from "./tools.ts";
+import { tellTakenTrees } from "./tree-taken.ts";
 import { registerTreeTrust } from "./tree-trust.ts";
 import { refuseTypedRoadPushes } from "./typed-push.ts";
 
@@ -47,6 +48,10 @@ export default function workIntegration(pi: ExtensionAPI) {
 	registerWorkTool(pi);
 
 	registerTreeSweeps(pi);
+
+	// A session woken where a sweep took its tree is told where its work
+	// is before its first turn (tree-taken.ts).
+	tellTakenTrees(pi);
 
 	// A tree the work tool cut is trusted without asking, but for code its
 	// .pi holds where no host pins it (tree-trust.ts).

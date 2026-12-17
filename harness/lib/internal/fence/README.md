@@ -22,9 +22,24 @@ would miss what another binds over it.
   the private keys it empties, and where it keeps pi's own file tools
   from.
 - **`fence-command.ts`**: the shell text that runs a command in the
-  fence, with every variable exported but those naming the desktop,
-  its doors to Nix, SSH's agent and GitHub, and the fence's own
-  `wl-copy` and `wl-paste` ahead on the path.
+  fence, with every variable exported but those naming the desktop
+  and those holding the model gateway's key, bubblewrap itself
+  started in a shell that has dropped that key, its doors to Nix,
+  SSH's agent and GitHub, and the fence's own `wl-copy` and
+  `wl-paste` ahead on the path.
+- **`fence-gateway-key.ts`**: the variables the model gateway's key
+  goes under, which no command in the agent fence is handed on Linux
+  or a Mac: the harness's own two, those `keyVariables` in the
+  config's `host` section tells of a launcher (told by the one
+  reading of the machine's config that tells its hidden rows, and
+  kept once told while the process runs), and those a budget laid
+  whose name says a credential, read from `PI_BUDGET_KEYS` by the
+  shell as the command starts; a budget's region or address stays.
+  A run through `pi-fence --kind strict` on a Mac is handed what it
+  was. A `pi` typed in a fenced shell finds no key, so where no
+  model relay on loopback holds it, the subagent tool is how a fenced
+  session has another pi answer. The sentence a fenced session is
+  told of its environment is kept here too.
 - **`fence-args-file.ts`**: bubblewrap's arguments in a file it
   reads through `--args`, and the git folders the after-check guards
   in another, among the fence's copies in the runtime folder, so a
@@ -189,7 +204,8 @@ would miss what another binds over it.
   pi, such as the mycelium node's `runs` prefix: the agent fence, or
   the strict profile inside the fence's bubblewrap root, refusing a
   folder whose writes would reach what runs outside
-  (`scripts/pi-fence.ts`). On a Mac it runs the command under
+  (`scripts/pi-fence.ts`). Its strict run tells what it starts that
+  it is strict, so a pi inside fences each command once more. On a Mac it runs the command under
   sandbox-exec instead.
 - **`fence-child.ts`**: pi-fence's run of that command, in a group
   of its own that ends with pi-fence however pi-fence ends, a caller's
@@ -200,6 +216,15 @@ would miss what another binds over it.
   a sandbox-exec profile, rule for rule, mach services allowed only
   by name, its own processes, the sockets and ports it is given, and
   the Mac's own secrets hidden.
+- **`fence-node-folders.ts`**: the folders a Mac's node serves its
+  sockets in, the node's own in the account's cache folder and in its
+  temporary one, named as the system names them for the Mac's fence,
+  which makes them first and keeps them from a command's writes, and
+  for the work sweep's rule, which lets a node's word free a tree only
+  asked at a socket there. A run whose fence can't keep them is
+  refused: getconf named no folder, an account folder's own name is a
+  link, or a node folder's name holds no folder or one spelled
+  otherwise on the disk.
 - **`fence-builders.ts`**: the builders' runtime folders inside the
   fence, read-only and without the cloud token nix-offload's lenders
   hold, since Nix finds its builders elsewhere and `nix-offload there`
@@ -282,6 +307,16 @@ would miss what another binds over it.
   alone keeps none of it; a home reached through a link has no pins
   above one inside it; and it is this pi's config home that is
   kept, not one another pi was started with.
+- **`fence-home-clones.ts`**: the clones programs keep in the home
+  folder's state and data (`~/.local/state`, `~/.local/share`), found
+  by a walk three levels down each time a fence is laid, whose
+  settings, hooks and `info` the fence keeps read-only to commands and
+  to pi's file tools, the tree and what a commit writes left writable:
+  a unit of the person's runs git there later, outside every fence. A
+  process keeps what it read of a folder until the folder's change
+  time moves. Its head says what the walk doesn't close: a clone
+  deeper or made later, a name not yet in a clone, and a `commondir`
+  written into its git folder.
 - **`fence-repository-homes.ts`**: the folders outside the home folder
   the person's settings name in `sections.fence.repositoryHomes`, read
   from the settings file in the home folder whenever it changes, which

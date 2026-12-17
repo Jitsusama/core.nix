@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installHost } from "../../../../lib/core/session/index.ts";
 import { everyRealmsDir } from "../../../../lib/internal/paths.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { createPresences } from "../../../../lib/mesh/presence.ts";
 import { presence } from "./support/presences.ts";
 
@@ -68,7 +69,7 @@ async function node(sessions: unknown[], realm = "home"): Promise<void> {
 	});
 	const listening = server;
 	await new Promise<void>((done) =>
-		listening.listen(join(folder, `${realm}.sock`), done),
+		listening.listen(socketName(join(folder, `${realm}.sock`)), done),
 	);
 }
 

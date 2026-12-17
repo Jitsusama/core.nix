@@ -110,11 +110,6 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { type Exec, spawnExec } from "../lib/core/exec/index.ts";
 import { stoppedBySignals } from "../lib/core/exec/stopped-by-signals.ts";
-import {
-	parseQuestWorkflowConfig,
-	QUEST_WORKFLOW_SLUG,
-	resolveQuestsRoot,
-} from "../lib/core/quest/config.ts";
 import { createTreeMemory } from "../lib/core/work/memory.ts";
 import { onRoom } from "../lib/internal/away/room.ts";
 import {
@@ -122,6 +117,7 @@ import {
 	readFromCopies,
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
+import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -139,6 +135,7 @@ import {
 import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, arrivedIn, lackingOf } from "../lib/internal/carry/arrive.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
+import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
 import { beginsOf } from "../lib/internal/carry/begins.ts";
 import { sandboxAsking } from "../lib/internal/carry/fence.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
@@ -153,7 +150,6 @@ import {
 	CARRY_HELP,
 	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
-import { leftAsked } from "../lib/internal/carry/left.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -187,13 +183,8 @@ import {
 	keepTiming,
 	type Timed,
 } from "../lib/internal/carry/timings.ts";
-import {
-	getSection,
-	loadPackageConfig,
-} from "../lib/internal/config/loader.ts";
 import { isMachineName, thisMachine } from "../lib/internal/machine/machine.ts";
 import {
-	dataDir,
 	everyRealmsDir,
 	roomShared,
 	sessionsDir,
@@ -201,6 +192,7 @@ import {
 } from "../lib/internal/paths.ts";
 import { isId } from "../lib/internal/quest/creation/id.ts";
 import { sessionRegistryDir } from "../lib/internal/quest/sessions/loaded.ts";
+import { questsRootHere } from "../lib/internal/quest/workspace/record-of.ts";
 import { questWorkspacesRoot } from "../lib/internal/quest/workspace/workspace-root.ts";
 import { rostersRead } from "../lib/internal/session/host-holds.ts";
 import { isParked } from "../lib/internal/session/park.ts";
@@ -229,15 +221,6 @@ function refuse(why: string): never {
  */
 function logTiming(act: Act, timed: Timed): undefined {
 	return keepTiming("pi-carry", act, timed);
-}
-
-/** This machine's quests, where a session's own pi reads them. */
-async function questsRoot(): Promise<string> {
-	const config = await loadPackageConfig();
-	const section = config.ok
-		? getSection(config.config, QUEST_WORKFLOW_SLUG, parseQuestWorkflowConfig)
-		: { value: {} };
-	return resolveQuestsRoot(section.value, dataDir("quest-workflow"));
 }
 
 if (asksForHelp(process.argv.slice(2))) {
@@ -269,7 +252,7 @@ if (positionals[0] === "takes") {
 	process.stdout.write(`${takesSaid()}\n`);
 	process.exit(0);
 }
-if (positionals[0] === "left") await leftAsked(positionals, values);
+await askedToRead(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -309,7 +292,7 @@ if (
 	positionals.length > (arriving || settling ? 2 : 1)
 ) {
 	refuse(
-		"Say which quest: pi-carry <quest> --to <machine>, pi-carry arrive (or where, or fence) <quest> --from <machine> --session <id>, or pi-carry settle <quest> --session <id>.",
+		"Say which hypha: pi-carry <hypha> --to <machine>, pi-carry arrive (or where, or fence) <hypha> --from <machine> --session <id>, or pi-carry settle <hypha> --session <id>.",
 	);
 }
 
@@ -407,6 +390,7 @@ if (arriving) {
 	// its trees as its lines are said: made where a test holds each.
 	const here = arrivingHere({
 		session,
+		quest: join(await questsRootHere(), quest),
 		registry: sessionRegistryDir(),
 		steers: steerRoot(),
 		records: treeRecordDir(),
@@ -580,11 +564,11 @@ if (arriving) {
 	// copies are laid, walked from the root its own pi reads them in.
 	const copied =
 		led && onRoom()
-			? readFromCopies(await questsRoot(), workspaces, quest)
+			? readFromCopies(await questsRootHere(), workspaces, quest)
 			: [];
 	if (copied.length > 0) {
 		process.stderr.write(
-			`pi-carry: ${session} reads the README of each of ${copied.join(", ")} from a copy a carry brought, since this machine's quests hold none; sharing each with ${thisMachine()} by name cures it.\n`,
+			`pi-carry: ${session} reads the README of each of ${copied.join(", ")} from a copy a carry brought, since this machine's hyphae hold none; sharing each with ${thisMachine()} by name cures it.\n`,
 		);
 	}
 	// What became of each steer of the READMEs above, once it is told.
@@ -644,7 +628,7 @@ if (arriving) {
 			? []
 			: ["the logs kept before a copy was written over them"]),
 		...(whole && unlaid !== undefined
-			? ["the READMEs of the quests above its own that weren't laid"]
+			? ["the READMEs of the hyphae above its own that weren't laid"]
 			: []),
 		...(copied.length === 0
 			? []
@@ -775,10 +759,11 @@ const here = questHere(
 	quest,
 	{
 		registry: sessionRegistryDir(),
-		quests: await questsRoot(),
+		quests: await questsRootHere(),
 		treeRecords: treeRecordDir(),
 		sessionStore: sessionsDir(home),
 		workspaces,
+		aboveStays: aboveStaysHere(),
 	},
 	{
 		runs: runsHere,

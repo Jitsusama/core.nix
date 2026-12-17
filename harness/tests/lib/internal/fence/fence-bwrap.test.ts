@@ -34,7 +34,9 @@ import {
 } from "../../../../lib/internal/fence/fence-git-root.ts";
 import { routedPackedRefs } from "../../../../lib/internal/fence/fence-git-route.ts";
 import { gitRun } from "../../../../lib/internal/sandbox/tree-git.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { CONNECT_FROM_ITS_FOLDER } from "./support/socket-from-its-folder.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -416,9 +418,12 @@ describe.skipIf(bwrap === undefined)(
 	},
 );
 
-/** A script for node that exits 0 once it connects to its socket. */
+/**
+ * A script for node that exits 0 once it connects to its socket, from
+ * inside the socket's folder, however long that folder's path is.
+ */
 const CONNECT = [
-	"const s = require('node:net').connect(process.argv[1]);",
+	CONNECT_FROM_ITS_FOLDER,
 	"s.on('connect', () => process.exit(0));",
 	"s.on('error', () => process.exit(2));",
 ].join(" ");
@@ -428,7 +433,7 @@ function serve(path: string): Promise<Server> {
 	return new Promise((settle, fail) => {
 		const server = createServer((socket) => socket.end());
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 

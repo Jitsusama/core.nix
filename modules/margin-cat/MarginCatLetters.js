@@ -123,7 +123,11 @@ function most(room) {
 // nothing is drawn, so the puppy comes in from behind an end and goes out
 // behind one, and which of the two is `closed`, the corner's line and no
 // end of her top, on the pile's side (`ends`) or her other (`back`), so
-// the puppy goes by the other (Rounds.way); the `y` they share with her;
+// the puppy goes by the other (Rounds.way); how far past each of those
+// ends the `screen`'s edge is and how far over her ground its `top`, in
+// drawing pixels, since the puppy comes over the one or down from the
+// other and never out of bare desktop at her window's corner (Joel,
+// 2026-12-15: "i hate how he just appears"); the `y` they share with her;
 // and the stretch the ledge `spans` across the screen, SHY short of its
 // ink, which nothing she plays with crosses; null where she has no seat.
 function laid(at) {
@@ -146,6 +150,7 @@ function laid(at) {
     const fit = Math.min(asked, most(room[side]));
     const far = Math.min(REACH, room[side]);
     const near = FIRST + INK.left - SHY;
+    const edge = { "1": walled ? 0 : (at.across - ends) / at.pixel, "-1": low / at.pixel };
     return {
         side,
         fit,
@@ -155,6 +160,7 @@ function laid(at) {
         back: room[-side],
         closed: { ends: walled && side > 0, back: walled && side < 0 },
         top: { from: low, to: high },
+        screen: { ends: edge[side], back: edge[-side], top: (at.seat.y + at.wide) / at.pixel },
         y: at.seat.y,
         spans: fit === 0 ? null : side > 0
             ? { from: middle + near * at.pixel, to: middle + far * at.pixel }
@@ -370,14 +376,26 @@ function rides(rode, now) {
 // then, so what lay on the workspace she left is gone at once
 // (grounded()), and is never found lying on the next one for her seat
 // there being where her last was. A swipe let go back where it began is
-// no move, and the row goes on as it lay.
+// no move, and the row goes on as it lay. So it does where she moved and
+// came `back` before the slide was done, the workspace she left in front
+// again and the row ridden home with it: her screen says the slide over
+// a call before it says she's no longer moving, and read as off for
+// another window then, the puppy would pack beside a cat that never left.
 function slid(rode, now) {
-    return rode.moved ? Object.assign({}, now, { moving: true }) : now;
+    if (!rode.moved) {
+        return now;
+    }
+    return Object.assign({}, now, now.back ? { moving: false, departing: false }
+        : { moving: true });
 }
 
-// Whether two places are one, to half a pixel.
+// Whether two places are one, to half a pixel. A place that's null is
+// nowhere, so nothing is there: her screen says no seat for her as her
+// last window closes or a workspace goes, and the puppy may be running
+// after her just then (the ledge's strays()).
 function there(one, other) {
-    return Math.abs(one.x - other.x) < 0.5 && Math.abs(one.y - other.y) < 0.5;
+    return Boolean(one && other) && Math.abs(one.x - other.x) < 0.5
+        && Math.abs(one.y - other.y) < 0.5;
 }
 
 // Where the ledge is `laid` and where it's `drawn`, from where each `was`
@@ -405,8 +423,12 @@ function lays(was, now) {
 // her top has room for the puppy that holds it (REACH): on a shorter one
 // the letter stays on the pile, where he sees it, rather than held out
 // past the top's end, where he wouldn't; the side, whether the ground is
-// `gone` from under what lay there, and the ends the puppy `leaves` by
-// and `enters` by, as they were given. With something up it keeps the
+// `gone` from under what lay there, the ends the puppy `leaves` by and
+// `enters` by, as they were given, and whether it's to go `after` her at
+// once: she's `off` for another window, or sat there by now, and not
+// along the top it stands on; and `along`, as it was given, where her
+// way there is all level tops it can run after her on, in sight
+// (Follows.heads), null where it isn't. With something up it keeps the
 // side it's on, as it's laid there (`rows.held`, laid() on that side);
 // with nothing, it's laid afresh (`rows.free`, laid() on either).
 function wants(up, now, rows) {
@@ -415,7 +437,8 @@ function wants(up, now, rows) {
     const shown = count > 0 && lay.ends >= REACH;
     return { laid: now.here, count, waited: now.waited && shown, side: lay?.side ?? 0,
         gone: !(now.here || now.stands), leaves: now.here ? null : now.left ?? null,
-        enters: now.came ?? 0 };
+        enters: now.came ?? 0, after: !now.here && (now.off ?? false),
+        along: now.here ? null : now.along ?? null };
 }
 
 // What her report says of the ledge as it `stands` (Mail.frame()), `lies`

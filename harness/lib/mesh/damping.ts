@@ -34,6 +34,15 @@
  *   its hour in minutes, and on 5 December what two of them sent to a
  *   seat by name reached it as a line it never read on. Such an fyi is
  *   still handed over in full, and only stops starting a turn.
+ * - Room: once an hour has handed a peer as many messages it had not
+ *   asked for as the hour takes (load.ts), news that bears on nothing
+ *   it holds ({@link Heed.beside}) is a glance ({@link spared}). Each
+ *   limit above is on one sender, and the 99 messages one cell was
+ *   handed in an hour of 15 December came from many, none of them past
+ *   its own. What answers the peer, is put to it or bears on its work
+ *   is handed over whatever the hour took: a peer its own work wears
+ *   out is not helped by reading less of it, and its presence says so
+ *   for whatever splits it.
  * - Catch-up: a peer starting with more than {@link MOST_CAUGHT_UP}
  *   messages to take in is handed in full only the newest of them,
  *   what is addressed to it, what answers it and what holds; the rest
@@ -190,6 +199,24 @@ function inFullFrom(
 		else ids.add(one.id);
 	}
 	return ids.size + unnamed;
+}
+
+/** How the why of news cut to a glance for want of room ends. */
+export const NO_ROOM = "past what this hour takes";
+
+/**
+ * What a peer with `room` left in its hour takes of a message: an fyi
+ * that would be noted in full though it bears on nothing the peer
+ * holds is a glance once no room is left. A finding is for whoever
+ * owns what it is about, so it is never cut this way.
+ */
+export function spared(message: Message, heed: Heed, room: number): Heed {
+	return room <= 0 &&
+		heed.beside &&
+		heed.attention === "note" &&
+		message.intent === "fyi"
+		? { attention: "glance", why: `${heed.why}, ${NO_ROOM}` }
+		: heed;
 }
 
 /** One message of a catch-up, with whether it is this peer's own business. */

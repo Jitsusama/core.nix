@@ -26,8 +26,17 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { resolvedPath } from "./in-use.ts";
+import { KEPT_OUT } from "./set-aside/folders.ts";
+import { SWEEP_NUMBERS } from "./sweep-numbers.ts";
 import { goneGitDir } from "./sweep-orphan.ts";
 import { cutRunning, lockState } from "./tree-entries.ts";
+
+/**
+ * What becomes of a tree set aside whole, said wherever one is: reclaim
+ * and release tell whoever set it aside, who until 16 December was told
+ * it stayed until somebody deleted it (`set-aside/taken.ts`).
+ */
+export const SET_ASIDE_GOES = `after ${SWEEP_NUMBERS.setAsideDays} days with nothing written in it a sweep may take it back, keeping aside in ${KEPT_OUT}, beside where it was set aside, every file its checkout didn't write`;
 
 /** A tree nothing can use, and why git can't read it. */
 export interface StrandedTree {

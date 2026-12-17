@@ -11,6 +11,25 @@ import { questLockFolder } from "../quest/lock-folder.ts";
 export interface Disk {
 	kind(path: string): "folder" | "file" | "link" | undefined;
 	entries(folder: string): readonly string[];
+	/**
+	 * The entries of a folder that are folders themselves, never a link to
+	 * one, as the folder's own listing says them where it can: a walk of
+	 * many folders then asks nothing of each file it passes. Where a disk
+	 * has none, a walk asks each entry's kind instead.
+	 */
+	folders?(folder: string): readonly string[];
+	/**
+	 * Which folder `folder` is and when an entry of it last came, went or
+	 * was renamed, as one mark (its device, inode and change time, which
+	 * no command can set back), and whether that was long enough ago
+	 * that a later change must show a later time: a walk keeps what it
+	 * read of a settled folder, and reads it again only once its mark
+	 * moves. Nothing for what is no folder, and on a disk that has none
+	 * a walk keeps nothing.
+	 */
+	changed?(
+		folder: string,
+	): { readonly mark: string; readonly settled: boolean } | undefined;
 	/** Where a path ends once its links are followed, if it ends anywhere. */
 	real?(path: string): string | undefined;
 	/**
@@ -23,15 +42,25 @@ export interface Disk {
 	): { readonly folder: string; readonly ours: boolean } | undefined;
 }
 
+/**
+ * How long ago a folder must have changed for its mark to be kept by:
+ * two seconds, far past the tick a kernel stamps a change with, so two
+ * changes never share the time a kept read was made at.
+ */
+const SETTLED_MS = 2000;
+
 /** The disk as it is. */
 export const DISK: Disk = {
 	kind(path) {
 		try {
-			const stat = lstatSync(path);
+			// Asked without a throw for a path not there, which a walk asks of
+			// most folders it passes, at a fraction of a throw's cost.
+			const stat = lstatSync(path, { throwIfNoEntry: false });
+			if (!stat) return undefined;
 			if (stat.isSymbolicLink()) return "link";
 			return stat.isDirectory() ? "folder" : "file";
 		} catch {
-			// Not there, so nothing to bind.
+			// Past a file or a folder that can't be searched, so nothing to bind.
 			return undefined;
 		}
 	},
@@ -41,6 +70,29 @@ export const DISK: Disk = {
 		} catch {
 			// No folder to read, so nothing in it to bind.
 			return [];
+		}
+	},
+	folders(folder) {
+		try {
+			return readdirSync(folder, { withFileTypes: true })
+				.filter((entry) => entry.isDirectory())
+				.map((entry) => entry.name);
+		} catch {
+			// No folder to read, so no folder in it to walk.
+			return [];
+		}
+	},
+	changed(folder) {
+		try {
+			const stat = lstatSync(folder, { throwIfNoEntry: false });
+			if (!stat?.isDirectory()) return undefined;
+			return {
+				mark: `${stat.dev}:${stat.ino}:${stat.ctimeMs}`,
+				settled: Date.now() - stat.ctimeMs > SETTLED_MS,
+			};
+		} catch {
+			// A folder that can't be looked at has no mark to keep a read by.
+			return undefined;
 		}
 	},
 	real(path) {

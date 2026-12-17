@@ -573,13 +573,22 @@ export interface KnownSecret {
  * says it holds one, and each word of its value long and mixed enough to
  * be one, longest first. A path or an address is left out, since a
  * variable named for a token sometimes names the program that makes it.
+ *
+ * The names alone are listed, and a value read only where its name says
+ * it is a credential. Each read of the process's environment searches
+ * the whole of it, so reading every value cost the square of its size:
+ * 1.6 ms a listing at 303 variables against 0.17 ms by name, on
+ * 16 December, when an idle session listed it for each scrubbed field
+ * of each presence it read, every minute.
  */
 export function knownSecrets(
 	env: NodeJS.ProcessEnv = process.env,
 ): KnownSecret[] {
 	const known: KnownSecret[] = [];
-	for (const [name, value] of Object.entries(env)) {
-		if (value === undefined || !SECRET_NAME.test(name)) continue;
+	for (const name of Object.getOwnPropertyNames(env)) {
+		if (!SECRET_NAME.test(name)) continue;
+		const value = env[name];
+		if (value === undefined) continue;
 		const words = value.includes(" ")
 			? [value, ...value.split(/\s+/)]
 			: [value];
@@ -589,6 +598,52 @@ export function knownSecrets(
 	}
 	return known.sort((one, other) => other.value.length - one.value.length);
 }
+
+// The listing a piece of work shares, while it runs on the thread.
+let shared: readonly KnownSecret[] | undefined;
+
+/**
+ * What `work` gives, with the environment's credentials listed once for
+ * every scrub in it that names none of its own, rather than once a
+ * scrub: a record of many fields is read with one listing. It holds
+ * only while `work` runs on the thread, and `work` sets no variable, so
+ * nothing enters the environment between the listing and a scrub that
+ * goes by it, and no other conversation of a host takes a turn while it
+ * stands. So `work` answers at once: one that answers with something to
+ * wait for is refused, by its type and when it runs. Work begun inside
+ * another's goes by that one's listing and ends none, and the listing
+ * ends with the outermost, also when it throws.
+ */
+export function withSecretsListedOnce<T>(
+	work: () => AtOnce<T>,
+	env: NodeJS.ProcessEnv = process.env,
+): T {
+	if (shared !== undefined) return atOnce(work());
+	shared = knownSecrets(env);
+	try {
+		return atOnce(work());
+	} finally {
+		shared = undefined;
+	}
+}
+
+/** What work answers with at once: anything but something to wait for. */
+type AtOnce<T> = T & (T extends PromiseLike<unknown> ? never : unknown);
+
+/** `given`, or a refusal where it is something to wait for. */
+function atOnce<T>(given: T): T {
+	const waits =
+		typeof given === "object" &&
+		given !== null &&
+		typeof Reflect.get(given, "then") === "function";
+	if (!waits) return given;
+	throw new TypeError(
+		"work that shares one listing of credentials answers at once; this one answered with something to wait for",
+	);
+}
+
+/** The credentials a scrub that names none goes by: its work's listing, or its own. */
+const knownNow = (): readonly KnownSecret[] => shared ?? knownSecrets();
 
 /**
  * The text with every credential it holds put out of sight, and the kinds
@@ -600,7 +655,7 @@ export function knownSecrets(
  */
 export function scrubSecrets(
 	text: string,
-	known: readonly KnownSecret[] = knownSecrets(),
+	known: readonly KnownSecret[] = knownNow(),
 	options: ScrubOptions = {},
 ): { text: string; kinds: string[] } {
 	const kinds: string[] = [];
@@ -645,7 +700,7 @@ export function scrubSecrets(
  */
 export function scrubDeep<T>(
 	value: T,
-	known: readonly KnownSecret[] = knownSecrets(),
+	known: readonly KnownSecret[] = knownNow(),
 	options: ScrubOptions = {},
 ): { value: T; kinds: string[] } {
 	const scrubbed = scrubAny(value, known, options);

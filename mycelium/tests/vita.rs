@@ -12,44 +12,27 @@ use serde_json::{Value, json};
 
 mod one_line;
 mod socket_home;
+mod vita_asked;
 mod vita_node;
 
 use one_line::line;
 use socket_home::home;
+use vita_asked::asked;
 use vita_node::{Held, stand_in};
 
 /// What `mycelium vita` and `words` did, asked of the node at `socket`.
 fn vita(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "--socket"])
-        .arg(socket)
-        .arg("vita")
-        .args(words)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home)
-        .env("COLUMNS", "100")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        // No worker socket of the session running the tests, as one on
-        // a worker is told.
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null())
-        .output()
-        .expect("mycelium runs");
+    let ran = asked(home, socket, words).output().expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
 }
 
-/// The instant `hours` hours before now, as a node writes one.
+/// The instant `hours` hours and half an hour more before now, as a
+/// node writes one: the half so an age reads as its whole hours, and a
+/// day's edge falls the same side, however long a busy machine takes to
+/// ask the command.
 fn ago(hours: i64) -> String {
-    minutes_ago(hours * 60)
-}
-
-/// The instant `minutes` minutes and half a minute more before now,
-/// as a node writes one: the half so a wait reads as its whole minutes
-/// however long the command takes to be asked.
-fn minutes_ago(minutes: i64) -> String {
-    let ago = jiff::SignedDuration::from_secs(minutes * 60 + 30);
+    let ago = jiff::SignedDuration::from_secs(hours * 60 * 60 + 30 * 60);
     (jiff::Timestamp::now() - ago).to_string()
 }
 
@@ -63,6 +46,15 @@ fn cell(name: &str, standing: &str, machine: &str, web: Option<&str>) -> Value {
     if let Some(web) = web {
         cell["woven"] = web.into();
     }
+    cell
+}
+
+/// The cell named `name` in the web `moored`, out of reach since
+/// `seconds` ago, as a node dates the mark of one.
+fn out_of_reach(name: &str, seconds: i64) -> Value {
+    let since = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(seconds);
+    let mut cell = cell(name, "unreachable", "skiff", Some("moored"));
+    cell["unreachable_since"] = since.to_string().into();
     cell
 }
 
@@ -120,7 +112,7 @@ fn realm() -> Held {
         ],
         "unanswered": [
             {"key": "unanswered:1", "kind": "unanswered", "intent": "question",
-             "since": minutes_ago(125)},
+             "since": ago(26)},
             {"key": "unanswered:2", "kind": "unanswered", "intent": "question", "since": ago(1)},
             {"key": "unanswered:3", "kind": "unanswered", "intent": "hold", "since": ago(3)},
         ],
@@ -175,10 +167,9 @@ fn with(mut held: Held, kind: &str, records: Value) -> Held {
     held
 }
 
-// Joel, 17 November 2026: «I want to be able to at a glance see the
-// health of the swarm.» Nothing said it as one count: `health` says
-// links, `cells` never says stuck, and deaths, receptors and what
-// waits each lay in a record of its own.
+// The swarm's health is one count, since no other command says it as
+// one: `health` says links, `cells` never says stuck, and deaths,
+// receptors and what waits each lie in a record of their own.
 #[test]
 fn every_number_of_the_count_is_read_from_the_nodes_records() {
     let (home, socket) = home();
@@ -200,9 +191,11 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
         count["cells"],
         json!({
             "at": count["at"], "unread": null, "alive": 7, "moving": 2, "quiet": 1,
-            "dormant": 1, "paused": 0, "needs_you": 1, "out_of_reach": 1, "stuck": 1,
+            "dormant": 1, "paused": 0, "needs_you": 1, "out_of_reach": 1,
+            "lately_out_of_reach": 0, "stuck": 1,
         }),
-        "each cell is counted once, a stuck one as stuck and not as it stood"
+        "each cell is counted once, a stuck one as stuck and not as it stood, and one \
+         out of reach that says no time it went as out of reach for long"
     );
     assert_eq!(
         count["ended"],
@@ -221,8 +214,8 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
         .parse()
         .expect("an instant");
     assert!(
-        (jiff::Timestamp::now() - oldest).get_seconds() >= 2 * 60 * 60,
-        "the oldest question is the one two hours old, not the hold"
+        (jiff::Timestamp::now() - oldest).get_seconds() >= 26 * 60 * 60,
+        "the oldest question is the one a day old, not the hold"
     );
     assert_eq!(
         count["talk"],
@@ -253,10 +246,9 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
     );
 }
 
-// «a number that can't be read says so rather than showing zero»
-// (FTKJBV's brief of 16 December, on his words of 29 November: «we
-// need to be able to monitor the system so we can probably tend to
-// it»). No record anywhere says a need was taken or what a cell heard.
+// A number that can't be read says so rather than showing zero, since
+// whoever tends the swarm by it would read «none» as «well». No record
+// a node holds says a need was taken or what a cell heard.
 #[test]
 fn what_no_record_says_is_unread_and_never_none() {
     let (home, socket) = home();
@@ -269,7 +261,11 @@ fn what_no_record_says_is_unread_and_never_none() {
         ("overloaded", &["n"][..]),
     ] {
         assert!(
-            count[group]["unread"]
+            count
+                .get(group)
+                .unwrap_or_else(|| panic!("the count holds {group}: {count}"))
+                .get("unread")
+                .unwrap_or_else(|| panic!("{group} holds whether it was read: {count}"))
                 .as_str()
                 .is_some_and(|why| !why.is_empty()),
             "{group} says why it isn't read: {count}"
@@ -280,9 +276,9 @@ fn what_no_record_says_is_unread_and_never_none() {
     }
 }
 
-// A worker machine's socket serves no `end`, `landing` or `waiting`
-// (read on one, 16 December 2026), and an older node none of the
-// newer kinds: each is unread there, in the node's own words.
+// A worker machine's socket serves no `end`, `landing` or `waiting`,
+// and an older node none of the newer kinds: each is unread there, in
+// the node's own words.
 #[test]
 fn a_kind_the_node_doesnt_serve_is_unread_in_its_words() {
     let (home, socket) = home();
@@ -323,6 +319,54 @@ fn the_swarm_is_not_well_while_a_cell_is_stuck_or_out_of_reach() {
     );
 }
 
+// A node that begins again holds every other machine's cells out of
+// reach until its links stand, so a count read in those seconds would
+// say the swarm is not well where nothing is wrong. What went this
+// minute is said, and is not yet wrong.
+#[test]
+fn a_cell_lately_out_of_reach_is_counted_so_and_leaves_the_swarm_well() {
+    let (home, socket) = home();
+    let mut held = sound();
+    held["cell"][5] = out_of_reach("ADRIFT", 20);
+    stand_in(&socket, held);
+
+    let (_, printed) = vita(home.path(), &socket, &["-o", "json"]);
+    let count = line(&printed);
+    assert_eq!(count["well"], true, "{count}");
+    assert_eq!(count["wrong"], json!([]));
+    assert_eq!(count["cells"]["lately_out_of_reach"], 1, "{count}");
+    assert_eq!(
+        count["cells"]["out_of_reach"], 0,
+        "it is counted once, on the row of those lately gone: {count}"
+    );
+    assert_eq!(count["cells"]["alive"], 7, "and still among the living");
+}
+
+#[test]
+fn a_cell_out_of_reach_past_three_minutes_is_wrong() {
+    let (home, socket) = home();
+    let mut held = sound();
+    held["cell"][4] = out_of_reach("ANCHOR", 600);
+    held["cell"][5] = out_of_reach("ADRIFT", 20);
+    stand_in(&socket, held);
+
+    let (_, printed) = vita(home.path(), &socket, &["-o", "json"]);
+    let count = line(&printed);
+    assert_eq!(count["well"], false, "{count}");
+    assert_eq!(
+        count["wrong"],
+        json!([{"what": "out_of_reach", "n": 1}]),
+        "only the one gone ten minutes is wrong"
+    );
+    assert_eq!(count["cells"]["lately_out_of_reach"], 1, "{count}");
+    assert_eq!(
+        count["woven"][0]["name"], "moored",
+        "its web is the worst: {count}"
+    );
+    assert_eq!(count["woven"][0]["out_of_reach"], 1, "{count}");
+    assert_eq!(count["woven"][0]["lately_out_of_reach"], 1, "{count}");
+}
+
 #[test]
 fn a_receptor_failing_makes_the_swarm_not_well() {
     let (home, socket) = home();
@@ -361,8 +405,8 @@ fn the_swarm_is_well_where_nothing_that_can_be_wrong_is() {
     assert_eq!(count["wrong"], json!([]));
     assert_eq!(
         count["ended"]["killed"], 1,
-        "an end is said and makes no day not well: home's node kept 41 ends on \
-         16 December, 32 with no how, none by a signal"
+        "an end is said and makes no day not well: a node keeps tens of ends a day, \
+         most with no how"
     );
 }
 
@@ -407,11 +451,14 @@ fn each_web_is_counted_by_itself_the_worst_first() {
         count["woven"],
         json!([
             {"name": "harbor", "title": "Harbour Walls", "alive": 3, "moving": 1, "quiet": 0,
-             "dormant": 0, "paused": 0, "needs_you": 1, "out_of_reach": 0, "stuck": 1},
+             "dormant": 0, "paused": 0, "needs_you": 1, "out_of_reach": 0,
+             "lately_out_of_reach": 0, "stuck": 1},
             {"name": "moored", "title": "Moorings", "alive": 3, "moving": 1, "quiet": 0,
-             "dormant": 1, "paused": 0, "needs_you": 0, "out_of_reach": 1, "stuck": 0},
+             "dormant": 1, "paused": 0, "needs_you": 0, "out_of_reach": 1,
+             "lately_out_of_reach": 0, "stuck": 0},
             {"name": null, "title": null, "alive": 1, "moving": 0, "quiet": 1,
-             "dormant": 0, "paused": 0, "needs_you": 0, "out_of_reach": 0, "stuck": 0},
+             "dormant": 0, "paused": 0, "needs_you": 0, "out_of_reach": 0,
+             "lately_out_of_reach": 0, "stuck": 0},
         ]),
         "a web with a cell that needs him is before one without, and the cells \
          woven into none are counted together, last where nothing is wrong there"
@@ -480,7 +527,7 @@ fn a_person_reads_each_number_on_a_line_that_names_it() {
          1 stuck",
         "ended      5 in the last day on kestrel · 1 asked · 1 exited · 1 failed · 1 killed · \
          1 not said · 2 machines not read",
-        "questions  2 waiting · 1 hold · oldest 2 h 5 m",
+        "questions  2 waiting · 1 hold · oldest 1 d 2 h",
         "needs      not read: the node holds no record of a need",
         "overload   not read: no record says what a cell heard",
         "talk       100 messages this hour · busiest five sent 90% · 1,000 today",
@@ -514,6 +561,25 @@ fn a_person_reads_where_it_is_not_well() {
     assert!(
         !drawn(sound()).contains("\nwhere\n"),
         "a well swarm names no web"
+    );
+}
+
+#[test]
+fn a_person_reads_those_lately_out_of_reach_on_the_cells_line_alone() {
+    let mut held = sound();
+    held["cell"][5] = out_of_reach("ADRIFT", 20);
+    let drawn = drawn(held);
+    assert!(drawn.starts_with("work · well · read "), "{drawn}");
+    assert!(
+        drawn.contains(
+            "cells      7 alive · 2 moving · 2 quiet · 1 dormant · 1 needs you · \
+             1 lately out of reach\n"
+        ),
+        "{drawn}"
+    );
+    assert!(
+        !drawn.contains("\nwhere\n"),
+        "no web is named for what isn't wrong:\n{drawn}"
     );
 }
 
@@ -566,5 +632,12 @@ fn no_node_is_said_as_that_and_ends_as_a_failure() {
     assert!(!ran.status.success(), "nothing was read: {ran:?}");
     assert!(printed.is_empty(), "and nothing is said as a count");
     let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(said.contains("no node answers at"), "{said}");
+    assert_eq!(
+        said.trim_end(),
+        format!(
+            "mycelium: no node answers at {}: No such file or directory (os error 2)",
+            socket.display()
+        ),
+        "it says which socket no node answers at, and why"
+    );
 }

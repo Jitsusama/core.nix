@@ -206,5 +206,12 @@
   own key, saying for how long, held still with why said and no run, its answers though
   served offered by none, Put It Off alone to act by, the list heard anew as the count
   turns ten and at no other move; and its look says the count at its side, a choice
-  pressed on it saying on the foot to try again in a moment and sending nothing
+  pressed on it saying on the foot to try again in a moment and sending nothing; and a
+  session its node says stands not presenting, with sessions waiting on it or its quest the
+  one driven, is a thing to do under its cell in Agents that says what he's to do and how
+  many sessions it blocks, counts among what needs him now and lights the tray, home's
+  row and its letter saying whose it is and how many it holds up, Go To going to its
+  session and saying it gone where it's listed no more, leaving as its record says it
+  stuck no more, one he put off staying out until it stands anew and back at u, and one
+  nothing hangs on or stuck another way not listed
 ''

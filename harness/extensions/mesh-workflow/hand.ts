@@ -27,7 +27,7 @@ import {
 import { machineBooted } from "../../lib/internal/machine/booted.ts";
 import { kindOf, whatOf } from "../../lib/internal/priority/queue.ts";
 import { whereItRuns } from "../../lib/internal/priority/send.ts";
-import { timedProjectsFor } from "../../lib/internal/priority/told-workplace.ts";
+import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import { onTurnEnd } from "../../lib/internal/session/turn-end.ts";
 import { onJobFinished } from "../../lib/jobs/index.ts";
 import {
@@ -154,8 +154,7 @@ export function meshHand(
 					// The lease only tells other peers; a board that can't be
 					// written must not fail the heavy call it announces.
 					.catch(() => {}),
-			(command, timedProjects) =>
-				`${whatOf(command, timedProjects)}, by a subagent`,
+			(command, told) => `${whatOf(command, told)}, by a subagent`,
 		);
 		const callNotes = createCallNotes();
 
@@ -241,15 +240,13 @@ export function meshHand(
 										called?.signal,
 									)) ?? written)
 								: written;
-						// A timed run is known by the words this machine's config
-						// tells, read for a command that may be one.
-						const timedProjects =
-							typeof command === "string"
-								? await timedProjectsFor(command)
-								: [];
+						// A timed run and a place's own builder are known by what
+						// this machine's config tells, read for each command.
+						const told =
+							typeof command === "string" ? await toldByConfig() : {};
 						const work =
 							typeof command === "string"
-								? kindOf(command, { home: homedir(), timedProjects })
+								? kindOf(command, { ...told, home: homedir() })
 								: undefined;
 						const unheard = holds.filter(
 							({ hold }) => !stoppedFor.has(hold.id),
@@ -269,7 +266,7 @@ export function meshHand(
 							if (stopped) return stopped;
 						}
 						if (own) {
-							heavyCalls.called(event.toolCallId, command, timedProjects);
+							heavyCalls.called(event.toolCallId, command, told);
 						}
 						return undefined;
 					}

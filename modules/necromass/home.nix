@@ -52,6 +52,13 @@
 # named once and asked nothing more, and none of its logs is brought here
 # in that program's place.
 #
+# Three things the watch says into the machine's count of its own pains
+# too, by the harness's command for one (its scripts/own-pain.ts), which
+# has a session of that realm told of one that recurs: a node that doesn't
+# hear the watch, a pass of every machine that reached none, and its
+# ending itself. So none of them waits on whoever reads its journal. A
+# machine with no harness installed says none.
+#
 # Whatever lets such a machine go for good runs the realm's gatherer
 # first, by `jitsusama.necromass.gathers`, since the logs go with the
 # machine. It starts no session and asks nothing of a person.
@@ -86,6 +93,12 @@ let
         "%t/mycelium/${realm}.sock"
         "--mycelium"
         node
+        # What runs the machine's count of its own pains, and the count,
+        # where pi-packages keeps the harness's current version. It keeps
+        # a line under the realm this unit's environment names.
+        "--says-pain"
+        (lib.getExe config.jitsusama.pi-packages.node)
+        "${config.jitsusama.pi-packages.harness.install}/current/scripts/own-pain.ts"
       ];
       Environment = [ "MYCELIUM_REALM=${realm}" ];
       Slice = "background.slice";
@@ -146,7 +159,10 @@ let
     '';
 in
 {
-  imports = [ omni ];
+  imports = [
+    omni
+    ../pi-packages/home.nix
+  ];
 
   options.jitsusama.necromass.gathers = lib.mkOption {
     type = lib.types.attrsOf lib.types.package;

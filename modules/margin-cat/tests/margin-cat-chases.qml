@@ -430,17 +430,30 @@ QtObject {
         // perched it's taller than it's long, a wing stood up over a body.
         const wings = (rows, x) => rows.map(row => "w'#".includes(row[x]) ? "w" : row[x])
             .join("").split(/[^w]+/).filter(run => run !== "").length;
-        const spread = Drawings.pixels.butterflyOpen;
-        const middle = spread.find(row => row.includes("o")).indexOf("o");
+        // Its wings up were one pale slab a side with a line between, a beetle's wing
+        // cases from above (Joel, 2026-12-16: "it often still reminds me of a beetle"),
+        // so each of its beat's three drawings is waisted now, not its spread one alone.
+        const paired = name => {
+            const rows = Drawings.pixels[name];
+            const middle = rows.find(row => row.includes("o")).indexOf("o");
+            return [-1, 1].every(side =>
+                [3, 4, 5, 6].some(off => wings(rows, middle + side * off) === 2));
+        };
         expect("flying, each side of its body shows two wings, an upper and a lower",
-            [-1, 1].map(side => [3, 4, 5, 6].some(off => wings(spread, middle + side * off) === 2)),
-            [true, true]);
+            ["butterflyUp", "butterflyHalf", "butterflyOpen"].map(paired), [true, true, true]);
         const pale = Drawings.pixels.butterfly.map(row => Array.from(row)
             .map((letter, x) => (letter === "w" ? x : -1)).filter(x => x >= 0));
         const across = pale.reduce((all, row) => all.concat(row), []);
         expect("perched, its wing stands taller over its back than it's long",
             [pale.filter(row => row.length > 0).length,
-                Math.max(...across) - Math.min(...across) + 1], [11, 10]);
+                Math.max(...across) - Math.min(...across) + 1], [12, 11]);
+        // And an insect one can make out (Joel, 2026-12-16: "it often still reminds me of a
+        // beetle"): its body and its two feelers were drawn in the outline's dark, which
+        // the gap's ground swallows, leaving a pale shape with no head. They're teal now.
+        const teal = row => Array.from(row).filter(letter => "#+=".includes(letter)).length;
+        const clubs = row => Array.from(row).filter(letter => letter === "+").length;
+        expect("perched, a teal body lies under its wings and two feelers reach out before it",
+            [teal(Drawings.pixels.butterfly[30]), clubs(Drawings.pixels.butterfly[26])], [7, 2]);
     }
 
     // When each comes: only once he's left the keys, each walking it back

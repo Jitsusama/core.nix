@@ -6,139 +6,23 @@ import {
 	type LiveCell,
 	STANDINGS,
 } from "../../scripts/idle-cells.ts";
-import { LogCount, type LogDay } from "../../scripts/idle-cells-log.ts";
+import type { LogDay } from "../../scripts/idle-cells-log.ts";
 import { idleSection } from "../../scripts/measure.ts";
+import {
+	call,
+	counted,
+	DAY,
+	delivered,
+	HOUR_MS,
+	JOB,
+	mesh,
+	NOW,
+	on,
+	parkWoke,
+	said,
+} from "./idle-cells-lines.ts";
 
-const DAY = "2026-11-12";
-/** Noon on the day after, so the whole day is counted. */
-const NOW = Date.parse("2026-11-13T12:00:00.000Z");
-const HOUR_MS = 3_600_000;
 const GIB = 2 ** 30;
-
-let sequence = 0;
-
-/** `HH:MM:SS` on the counted day, as an ISO time. */
-function on(clock: string, day = DAY): string {
-	return `${day}T${clock}.000Z`;
-}
-
-/** A model call that ended at `clock`, having taken a second. */
-function call(
-	clock: string,
-	opts: {
-		stop?: string;
-		read?: number;
-		write?: number;
-		cost?: number;
-		tools?: readonly { name: string; command?: string; action?: string }[];
-		id?: string;
-		day?: string;
-	} = {},
-): string {
-	sequence += 1;
-	const ended = Date.parse(on(clock, opts.day));
-	const tools = opts.tools ?? [];
-	const write = opts.write ?? 0;
-	return JSON.stringify({
-		type: "message",
-		id: opts.id ?? `a${sequence}`,
-		timestamp: new Date(ended).toISOString(),
-		message: {
-			role: "assistant",
-			content: tools.map((tool) => ({
-				type: "toolCall",
-				name: tool.name,
-				arguments: {
-					...(tool.command === undefined ? {} : { command: tool.command }),
-					...(tool.action === undefined ? {} : { action: tool.action }),
-				},
-			})),
-			usage: {
-				input: 2,
-				cacheRead: opts.read ?? 100_000,
-				cacheWrite: write,
-				cost: { total: opts.cost ?? 0.1, cacheWrite: write / 100_000 },
-			},
-			stopReason: opts.stop ?? (tools.length > 0 ? "toolUse" : "stop"),
-			timestamp: ended - 1000,
-		},
-	});
-}
-
-/** A user message at `clock`. */
-function said(clock: string, text: string): string {
-	return JSON.stringify({
-		type: "message",
-		timestamp: on(clock),
-		message: { role: "user", content: [{ type: "text", text }] },
-	});
-}
-
-const JOB =
-	"[Automated message, no human input: background work is reporting.]\n\n[j1] sleep 270";
-
-/** A mesh message put in the conversation at `clock`. */
-function mesh(clock: string, head: string): string {
-	return JSON.stringify({
-		type: "custom_message",
-		customType: "mesh",
-		content: `Mesh message [0a1b2c3d] ${head}:\n\nwords`,
-		timestamp: on(clock),
-	});
-}
-
-/**
- * A delivery as the mesh writes it in a log, copied from one of
- * 16 December with its words cut: every message that waited, each with
- * its intent, whom it went to and what it answers, and whether the
- * delivery began a turn.
- */
-function delivered(
-	clock: string,
-	messages: readonly { intent: string; to: readonly string[]; re?: string }[],
-	turn = true,
-): string {
-	const at = Date.parse(on(clock));
-	return JSON.stringify({
-		type: "custom_message",
-		customType: "mesh",
-		content: messages
-			.map(
-				(one) =>
-					`Mesh message [f937e8c3] (${one.intent}) from HARBOR to ${one.to.join(", ")} at 2026-11-11 22:10:\n\nwords`,
-			)
-			.join("\n\n"),
-		display: true,
-		details: {
-			messages: messages.map((one) => ({
-				v: 1,
-				id: "1797402735894-HARBOR-1-f937e8c3",
-				at: new Date(at - 500).toISOString(),
-				from: "HARBOR",
-				to: one.to,
-				intent: one.intent,
-				text: "words",
-				pid: 4153135,
-				...(one.re === undefined ? {} : { re: one.re }),
-			})),
-			glanced: [],
-			at,
-			turn,
-			why: ["answering this peer's question"],
-			forThisPeer: true,
-		},
-		id: "0ad05b70",
-		parentId: "675cbf17",
-		timestamp: on(clock),
-	});
-}
-
-/** Count `lines` as one log's day. */
-function counted(lines: readonly string[], seen?: Set<string>): LogDay {
-	const count = new LogCount(DAY, seen);
-	for (const line of lines) count.feed(line);
-	return count.done(NOW);
-}
 
 describe("what a log says of a day's rests and wakes", () => {
 	it("reads a call after a run ended as a wake, with how long it rested", () => {
@@ -418,6 +302,132 @@ describe("what a log says of a day's rests and wakes", () => {
 		expect(day.wakes.at(1)?.by, "woken by the question").toBe("mesh");
 	});
 
+	it("says a wake from a park, and how long the message that woke it took to its first act", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:18", 2 * HOUR_MS),
+			// Sent at 12:30:00, and in the log only once the session was
+			// started again.
+			delivered(
+				"12:30:19",
+				[{ intent: "question", to: ["@TERN"] }],
+				true,
+				"12:30:00",
+			),
+			call("12:30:21", { tools: [{ name: "bash" }] }),
+			call("12:30:25"),
+			said("13:00:00", JOB),
+			call("13:00:05"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.by, wake.parked, wake.actMs]),
+			"the parked wake from the question's sending to its first call's end, then a job's from its report",
+		).toEqual([
+			["mesh", true, 21_000],
+			["job", undefined, 5000],
+		]);
+	});
+
+	it("times a parked cell's wake from the question that woke it, not from context that waited before it", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:18", 2 * HOUR_MS),
+			// Context put to the cell alone a quarter of an hour before woke
+			// nothing; the question did, and both reach the log together.
+			delivered("12:30:19", [
+				{ intent: "fyi", to: ["@TERN"], sent: "12:15:00" },
+				// A landing line that answers its sender's own earlier one.
+				{
+					intent: "fyi",
+					to: ["#harbour"],
+					re: "c3c7df8b",
+					why: "about this peer's work",
+					sent: "12:20:00",
+				},
+				{ intent: "question", to: ["@TERN"], sent: "12:30:00" },
+			]),
+			call("12:30:21", { tools: [{ name: "bash" }] }),
+			// An answer to a question the cell sent wakes it as a question
+			// does, though it is sent as context.
+			said("13:00:00", JOB),
+			call("13:00:01"),
+			parkWoke("15:00:18", HOUR_MS),
+			delivered("15:00:19", [
+				{ intent: "fyi", to: ["@TERN"], sent: "14:40:00" },
+				{ intent: "fyi", to: ["@TERN"], re: "2f95756a", sent: "15:00:00" },
+			]),
+			call("15:00:22"),
+		]);
+		const parked = day.wakes.filter((wake) => wake.parked === true);
+		expect(
+			parked.map((wake) => [wake.kind, wake.meant, wake.actMs]),
+			"twenty-one seconds from the question, twenty-two from the answer",
+		).toEqual([
+			["question", true, 21_000],
+			["fyi", true, 22_000],
+		]);
+	});
+
+	it("reads a message that reached a cell long since started again as finding its process held", () => {
+		const day = counted([
+			call("10:00:00"),
+			// Its person ended the park and said nothing.
+			parkWoke("12:30:00", 2 * HOUR_MS),
+			delivered("14:30:00", [{ intent: "question", to: ["@TERN"] }]),
+			call("14:30:05"),
+			// Word of a park said mid-run is no word of the rest after it.
+			said("15:00:00", JOB),
+			call("15:00:01", { tools: [{ name: "bash" }] }),
+			parkWoke("15:00:02", HOUR_MS),
+			call("15:00:05"),
+			said("15:00:30", JOB),
+			call("15:00:31"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.by, wake.parked]),
+			"none of the three is a wake from a park",
+		).toEqual([
+			["mesh", undefined],
+			["job", undefined],
+			["job", undefined],
+		]);
+		expect(day.parkedMs, "the park's two hours are still booked").toBe(
+			2 * HOUR_MS,
+		);
+	});
+
+	it("times a message stamped before the rest began, or after it came, from when it reached the log", () => {
+		const woken = (clock: string, sent: string) => [
+			parkWoke(clock, HOUR_MS),
+			delivered(clock, [{ intent: "question", to: ["@TERN"] }], true, sent),
+		];
+		const day = counted([
+			call("10:00:00"),
+			// The sender's clock ran behind, then ahead.
+			...woken("12:00:00", "09:00:00"),
+			call("12:00:07"),
+			...woken("14:00:00", "14:05:00"),
+			call("14:00:09"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => wake.actMs),
+			"seven and nine seconds from the log's line",
+		).toEqual([7000, 9000]);
+	});
+
+	it("times a message that says no sending from when it reached the log", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:00", 2 * HOUR_MS),
+			mesh("12:30:01", "(question) from HARBOR to @TERN at 12:30"),
+			call("12:30:09"),
+		]);
+		expect(
+			[day.wakes.at(1)?.parked, day.wakes.at(1)?.actMs],
+			"eight seconds from the log's line to the call's end",
+		).toEqual([true, 8000]);
+	});
+
 	it("books a rest and a park that end after midnight to the day they began on", () => {
 		const after = "2026-11-13";
 		const day = counted([
@@ -543,6 +553,71 @@ describe("the day summed over a machine's cells", () => {
 			[count.sums.idleNow, count.sums.parkedNow],
 			"idle cells, and those holding no process",
 		).toEqual([3, 1]);
+	});
+
+	it("sums the wakes of cells that held no process, by the middle of those a message meant for them began", () => {
+		const woken = (clock: string, intent = "question") => [
+			parkWoke(clock, HOUR_MS),
+			delivered(
+				clock,
+				[{ intent, to: intent === "fyi" ? ["#harbour"] : ["@TERN"] }],
+				intent !== "fyi",
+			),
+		];
+		const day = counted([
+			call("08:00:00"),
+			...woken("10:00:00"),
+			call("10:00:20", { cost: 0.25 }),
+			...woken("12:00:00"),
+			call("12:00:30", { cost: 0.75 }),
+			// A park its person ended, with only context waiting for it, whose
+			// run went on to a second call.
+			...woken("14:00:00", "fyi"),
+			call("14:00:10", { cost: 0.5, tools: [{ name: "read" }] }),
+			call("14:00:15", { cost: 8 }),
+			said("16:00:00", JOB),
+			call("16:00:01"),
+		]);
+		const count = idleCells({
+			day: DAY,
+			now: NOW,
+			machine: "kestrel",
+			logs: new Map([["awake", day]]),
+			live,
+		});
+		expect(
+			count.sums.suspended,
+			"three wakes from a park by their first calls alone, two by a message meant for the cell",
+		).toEqual({
+			wakes: 3,
+			cost: 1.5,
+			meant: 2,
+			actMedianMs: 25_500,
+			firstMedian: 0.5,
+		});
+		expect(formatIdleCells(count)).toContain(
+			"- **Woken from a park:** 3 wakes of a cell that held no process, their first calls $1.50. The 2 begun by a message meant for the cell took a median of 25.5 seconds from its sending to the cell's first act, and that first call cost a median of $0.50.",
+		);
+	});
+
+	it("says that no cell was woken from a park where none was", () => {
+		const count = idleCells({
+			day: DAY,
+			now: NOW,
+			machine: "kestrel",
+			logs: new Map([["awake", coldDay(HOUR_MS)]]),
+			live,
+		});
+		expect(count.sums.suspended).toEqual({
+			wakes: 0,
+			cost: 0,
+			meant: 0,
+			actMedianMs: null,
+			firstMedian: null,
+		});
+		expect(formatIdleCells(count)).toContain(
+			"- **Woken from a park:** none: no cell that held no process was started again.",
+		);
 	});
 
 	it("knows every way a presence says its session stands", () => {

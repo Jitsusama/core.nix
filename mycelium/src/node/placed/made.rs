@@ -3,6 +3,7 @@
 //! machine links.
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 
 use tokio::sync::Notify;
 
@@ -53,7 +54,9 @@ impl<S: Store> Shared<S> {
     ///
     /// # Errors
     ///
-    /// Where none would do, saying why, the machines' `misses` first.
+    /// Where none would do, saying why, the machines' `misses` first; a
+    /// sprout asked at this node's own socket is marked as refused so,
+    /// for its answer to bear the code.
     async fn offer_to_make(
         &self,
         work: &Work,
@@ -80,6 +83,9 @@ impl<S: Store> Shared<S> {
             self.guarded.word(),
         )
         .map_err(|offered| {
+            if let Some(asking) = &self.sprout_asking {
+                asking.no_machine.store(true, Ordering::Relaxed);
+            }
             nothing_offered(
                 &placement::reasons_to(work, misses),
                 &offered,

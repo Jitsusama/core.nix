@@ -183,6 +183,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         disk_read: Some(4096),
         kept_bytes: 2_000,
         notes: Vec::new(),
+        walked_of: None,
     }
 }
 

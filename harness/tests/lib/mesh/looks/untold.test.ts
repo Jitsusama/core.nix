@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Queued } from "../../../../lib/internal/session/queued-notes.ts";
+import { cameBy, keepCarried } from "../../../../lib/mesh/looks/carried.ts";
 import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -130,7 +131,7 @@ describe("what the net does of a change found on trunk", () => {
 		);
 	});
 
-	it("marks nothing for a change the quest never proposed", () => {
+	it("marks nothing for a change the hypha never proposed", () => {
 		const change = landed(MERGED);
 
 		keepByFault([change], "https://github.com/acme/widgets/pull/8", NOON);
@@ -285,12 +286,164 @@ describe("which changes the net judges", () => {
 		).toEqual({ v: 1, how: "untold", at: NOON });
 	});
 
-	it("leaves the record of what the quest proposed as it was", () => {
+	it("leaves the record of what the hypha proposed as it was", () => {
 		const change = landed(MERGED);
 
 		keepJudged(change.file, "untold", NOON);
 
 		expect(ownChanges(dir, QUEST).map((one) => one.url)).toEqual([PULL]);
+	});
+});
+
+describe("what the net does of a change a carry brought into the record", () => {
+	/** When the carry arrived: ten minutes before noon. */
+	const CAME = NOON - 10 * MINUTE;
+
+	/** The quest's change standing as `stands`, marked as carried at {@link CAME}. */
+	function carried(stands: Stands, merged?: number): Landed {
+		const change = landed(stands);
+		keepCarried(change.file, CAME, merged);
+		const [read] = ownChanges(dir, QUEST);
+		if (read?.stands === undefined) throw new Error("it stands nowhere");
+		return { ...read, stands: read.stands };
+	}
+
+	/** What is known of `change` with no landing kept and no note. */
+	const known = (change: Landed) => ({ said: false, ...cameBy(change.file) });
+
+	it("says nothing of one that merged before it came, and keeps it as carried", () => {
+		const change = carried(MERGED);
+
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("judges one the done file says merged as carried, never untold, on a host that gives no merge time", () => {
+		const { mergedAt: _, ...untimed } = MERGED;
+		const change = carried(untimed, CAME - 30 * MINUTE);
+
+		expect(change.stands.mergedAt, "merged when its mark says").toBe(
+			CAME - 30 * MINUTE,
+		);
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("says nothing of one whose host gives no merge time and whose mark gives none", () => {
+		const { mergedAt: _, ...untimed } = MERGED;
+		const change = carried({ ...untimed, readAt: NOON - 15 * MINUTE });
+
+		expect(judge(change, known(change), NOON)).toEqual({ judged: "carried" });
+	});
+
+	it("says one its host says merged after it came, by its name and never its title", () => {
+		const change = carried({ ...MERGED, mergedAt: CAME + MINUTE });
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "untold",
+			landing: {
+				ref: "widgets#7",
+				what: "widgets#7 merged",
+				url: PULL,
+				untold: true,
+			},
+		});
+	});
+
+	// A change their own account wrote in its own repository is one of
+	// their sessions' making, as one this machine's tool put up is: its
+	// title stands on their list on the same trust, whoever named it.
+	it("says their own account's own by its title on their list, and by its name alone to its session", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "acme",
+			own: true,
+		});
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "untold",
+			landing: { ref: "widgets#7", what: "Count the Widgets Twice" },
+		});
+		if (!("landing" in verdict) || verdict.landing === undefined) {
+			throw new Error("no landing was said");
+		}
+		const telling = untoldTelling(verdict.landing, true);
+		expect(telling).toContain("widgets#7, widgets#7 merged, which this hypha");
+		expect(telling).not.toContain("Count the Widgets Twice");
+	});
+
+	it("says one that is not their account's own by its name alone, whoever its file says wrote it", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "others",
+		});
+
+		expect(judge(change, known(change), NOON + 10 * MINUTE)).toMatchObject({
+			landing: { what: "widgets#7 merged" },
+		});
+	});
+
+	// A read keeps a loop's line only of the account's own change in its
+	// own repository, so it is no word a done file chose; and such a
+	// read says the change is the account's own, so its title stands.
+	it("says one a keeper's loop merged after it came with the line its writer left, and its title", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "acme",
+			own: true,
+			byLoop: { person: "Try the count on the home page." },
+		});
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "kept",
+			landing: {
+				what: "Count the Widgets Twice",
+				person: "Try the count on the home page.",
+			},
+		});
+		expect("landing" in verdict && verdict.landing).not.toHaveProperty(
+			"untold",
+		);
+	});
+
+	it("says one an ended session here noted as queued with the note's line, by its name", () => {
+		const change = carried(MERGED);
+
+		const verdict = judge(
+			change,
+			{ ...known(change), note: { note: NOTE, kept: false } },
+			NOON,
+		);
+
+		expect(verdict).toMatchObject({
+			judged: "kept",
+			landing: { what: "widgets#7 merged", person: NOTE.person },
+		});
+	});
+
+	it("says nothing more of one a session said landed here, as of any change", () => {
+		const change = carried({ ...MERGED, mergedAt: CAME + MINUTE });
+
+		expect(
+			judge(change, { ...known(change), said: true }, NOON + 10 * MINUTE),
+		).toEqual({ judged: "said" });
+	});
+
+	it("judges a change this machine's own tool put up as it ever did", () => {
+		const change = landed(MERGED);
+
+		expect(cameBy(change.file)).toEqual({});
+		expect(judge(change, known(change), NOON)).toMatchObject({
+			judged: "untold",
+			landing: { what: "Count the Widgets Twice" },
+		});
 	});
 });
 
@@ -302,7 +455,7 @@ describe("what the reading session is told of an untold landing", () => {
 		}
 
 		expect(untoldTelling(verdict.landing)).toBe(
-			`widgets#7, Count the Widgets Twice, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
+			`widgets#7, Count the Widgets Twice, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
 		);
 	});
 

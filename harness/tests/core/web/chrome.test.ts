@@ -112,4 +112,13 @@ describe("headlessEnvironment", () => {
 		);
 		expect(NO_SESSION_BUS).toMatch(/^unix:path=\/nonexistent\//);
 	});
+
+	// Chrome keeps its crash reports in the person's own profile folder
+	// whatever profile it is started with, and won't start where it
+	// can't: in a fence that folder is empty and read-only.
+	it("names the folder Chrome keeps its crash reports in, where one is given", () => {
+		const env = headlessEnvironment({ PATH: "/bin" }, "/profile/crashes");
+
+		expect(env.BREAKPAD_DUMP_LOCATION).toBe("/profile/crashes");
+	});
 });

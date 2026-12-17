@@ -15,6 +15,7 @@
 //!
 //! - one whose hold has run a program
 //!   [`judge::NOT_PRESENTING_AFTER`] with nothing presenting in it,
+//!   or longer where that program works ([`works`]),
 //!   as its one judge finds it so
 //!   ([`judge`]), which also says it in the session's record: at the
 //!   look the node already makes as what is held changes and each
@@ -59,7 +60,9 @@
 //! order, and grants nothing: the orchestrator is the session's own
 //! word, as its title is, and the notice says so, with no more than
 //! [`notice::TITLE_MOST`] characters of the title, in quotes. The node wakes
-//! no program, starts none and ends none by it.
+//! no program, starts none and ends none by it. Its own regrow of
+//! one it judged so, asked once that program is shown to stand
+//! still, is apart ([`regrows`]).
 //!
 //! A reading of the presences that came up short says nothing of
 //! whom a seat last named, so the telling at the judgement waits
@@ -86,10 +89,12 @@
 //! the hold woken, so a session woken hours on is given the same
 //! wait, and one whose waking never says it is told too.
 //!
-//! Once is kept with the standing connection. Nothing of one outlives
-//! the node but a presence kept for a parked hold, whose close is not
-//! kept with it, so a node started again tells of no close it never
-//! saw, and of none twice.
+//! Once is kept with the standing connection, and goes with the
+//! node. One started again counts the presences the node before
+//! left, each from its own first sight of its hold running, and
+//! takes up one nothing presents for ([`before`]): of a close it
+//! never saw it tells that judgement alone, and it may tell again
+//! what the node before told.
 //!
 //! Known. A hold parked for quitting too often reads here as any
 //! park: its holder keeps why in the journal alone, so a seat whose
@@ -137,11 +142,15 @@ use crate::record::{Intent, Session};
 use crate::store::{Presence, Reading, Store};
 use crate::wire::Draft;
 
+mod before;
 mod judge;
 mod notice;
+mod regrows;
 mod web;
+mod works;
 
 pub(super) use judge::{Closed, END_HELD, Judge, PACE};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 use notice::{By, Names, SessionStood};
 
 /// When a finding was last told of each hold, by its wake, so of one
@@ -446,7 +455,7 @@ impl<S: Store> Present<'_, S> {
         let closed = connection.closed.as_mut()?;
         let owed = match became {
             Became::Unsaid => closed.due() && held.told.free(&wake),
-            Became::Another(_) | Became::Parked => !closed.told,
+            Became::Another(_) | Became::Parked => !closed.told && !closed.unseen,
         };
         owed.then_some((session, wake, *closed))
     }
@@ -454,10 +463,10 @@ impl<S: Store> Present<'_, S> {
     /// Tells whoever leads the session this connection stands for
     /// what `became` of it, once a close ([`Self::owed`]) and of its
     /// hold once in [`PACE`], what that holds back being told
-    /// as the pace ends ([`Paces::turn`]). Nothing of one taken up
-    /// for a hold already parked as the node started, whose close it
-    /// never saw. `read` is the presences the store holds, read once
-    /// a look and only here.
+    /// as the pace ends ([`Paces::turn`]). Of one the node before
+    /// left, whose close this one never saw, its judgement alone
+    /// ([`before`]). `read` is the presences the store holds, read
+    /// once a look and only here.
     pub(super) fn tell(&self, became: &Became, read: &mut Option<Arc<Reading>>) {
         let Some((answered, wake, closed)) = self.owed(became) else {
             return;

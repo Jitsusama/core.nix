@@ -4,7 +4,7 @@
  */
 
 import { Type } from "@sinclair/typebox";
-import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
 import {
 	groupNamed,
@@ -420,9 +420,7 @@ function listed(one: Presence): Presence[] {
  * document's id or anything longer than an id is never named as one.
  */
 function questNamed(quest: string | undefined): string | undefined {
-	return quest !== undefined && isId(quest) && prefixOf(quest) === "QEST"
-		? quest
-		: undefined;
+	return quest !== undefined && isHyphaId(quest) ? quest : undefined;
 }
 
 /** How long a step runs before mesh_groups says what it is. */
@@ -458,7 +456,7 @@ export function peersText(
 		// Its own quest, apart from the groups it joined, which any peer
 		// may: a grant comes from the peer whose own quest holds the work.
 		const named = questNamed(one.quest);
-		const quest = named !== undefined ? `, quest ${named}` : "";
+		const quest = named !== undefined ? `, hypha ${named}` : "";
 		const run = back.has(one.session)
 			? "resuming as its host starts again"
 			: runText(one, now);

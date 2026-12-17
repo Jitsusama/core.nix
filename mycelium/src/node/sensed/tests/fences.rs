@@ -3,18 +3,25 @@
 //! a cell in an agent's fence or none is told where the table names
 //! it, and one of a strict cell, or with no fence said, only where
 //! the table opens it to every cell, as every unit was before a
-//! room said any.
+//! room said any. And one its source says stays on this machine is
+//! shut to a room whatever fence it says.
 
-use super::machines::{OSPREY, SKIFF, asked_by_its_link};
+use super::machines::{OSPREY, SKIFF, asked_by_its_link, asked_under, opening};
 use super::*;
 use crate::wire::Request;
 
-/// What `shared` answers wren asking of `units` of changes, each at
-/// the fence `fences` says, as the request's words carry them.
-fn asks_fenced(shared: &Shared<Memory>, units: &[&str], fences: &Value) -> Reply {
-    let asked = json!({"RoomSenses": {"room": "wren", "source": "changes",
+/// What `shared` answers wren asking of `units` of `source`, each
+/// at the fence `fences` says, as the request's words carry them.
+fn asks_of(shared: &Shared<Memory>, source: &str, units: &[&str], fences: &Value) -> Reply {
+    let asked = json!({"RoomSenses": {"room": "wren", "source": source,
                                       "units": units, "fences": fences}});
     shared.answer(serde_json::from_value::<Request>(asked).expect("an ask reads"))
+}
+
+/// What `shared` answers wren asking of `units` of changes, each at
+/// the fence `fences` says.
+fn asks_fenced(shared: &Shared<Memory>, units: &[&str], fences: &Value) -> Reply {
+    asks_of(shared, "changes", units, fences)
 }
 
 // A row of 10 December 2026: a room's cells were told only what home's
@@ -156,4 +163,106 @@ async fn a_unit_open_to_a_fence_is_told_to_a_machines_fenced_or_unfenced_cell() 
             "osprey, open to an agent's fence, is told for a cell said to run {fence}"
         );
     }
+}
+
+/// What `shared` answers wren asking of `units` of the lines typed,
+/// each at the fence `fences` says: its lines and the units it says
+/// are shut.
+fn asks_of_typed(
+    shared: &Shared<Memory>,
+    units: &[&str],
+    fences: &Value,
+) -> (Vec<Value>, Vec<String>) {
+    match asks_of(shared, "typed", units, fences) {
+        Ok(Response::MachineSensed { lines, shut, .. }) => (lines, shut),
+        other => panic!("a room's ask is answered what it senses: {other:?}"),
+    }
+}
+
+// A row of 16 December 2026: home's table opened that the person
+// typed a line there to its own cells with no fence, and so named it;
+// a room is told whatever home's table names, at the fence the room
+// says, and a room's sessions can change what its node asks. So the
+// time, the length and the sum of a line typed at home would have left
+// for any room that asked. A source now says which of its words stay.
+#[tokio::test]
+async fn a_unit_its_source_says_stays_is_shut_to_a_machine_at_every_fence_and_kept_for_none() {
+    let (stays, held_open) = ("typed/kestrel/AB12CD", "typed/skiff/EF34GH");
+    // Open to every cell, so nothing but the source's word shuts it
+    // to a room at any fence.
+    let table = json!({"open": ["typed/kestrel", "typed/skiff"], "sources": {"typed": {
+        "units": [[["kestrel", "skiff"], "id"]],
+        "fields": {"at": "time", "chars": "count"},
+        "stays": ["kestrel"],
+    }}});
+    let line =
+        |unit: &str| json!({"unit": unit, "fields": {"at": "2026-12-16T14:00:00Z", "chars": "5"}});
+    let read = tempfile::tempdir().expect("a folder");
+    assert!(
+        opening(read.path(), &table).opens(
+            &Unit::parse(stays).expect("a unit"),
+            crate::declared::Kind::Strict
+        ),
+        "what stays is open to this machine's own cells as the lists open it"
+    );
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_under(dir.path(), &table);
+    let tray = &shared.sensing.tray;
+    // A cell here senses what is typed here, so the line is held on
+    // this node as the room asks.
+    tray.stand(&one(&["typed/kestrel"]), 1_000);
+    let taken = tray.found("typed", &[line(stays)], 2_000);
+    assert_eq!(
+        taken.map(|found| found.moved),
+        Ok(1),
+        "a line typed here is held for the cell here that senses it"
+    );
+
+    for fence in [None, Some("strict"), Some("fence"), Some("none")] {
+        let fences: Value = [stays, "typed/kestrel"]
+            .iter()
+            .filter_map(|unit| Some(((*unit).to_owned(), json!(fence?))))
+            .collect::<serde_json::Map<String, Value>>()
+            .into();
+        let (lines, shut) = asks_of_typed(&shared, &["typed/kestrel", stays], &fences);
+        assert_eq!(
+            (lines, shut),
+            (
+                Vec::<Value>::new(),
+                vec!["typed/kestrel".to_owned(), stays.to_owned()]
+            ),
+            "what stays is shut to a room, by the word and by the unit beneath it, and \
+             nothing of it told, with the fence said as {fence:?}"
+        );
+    }
+
+    // A node no cell senses anything on, asked by a room at the
+    // loosest fence of one unit that stays and one that doesn't.
+    let far = tempfile::tempdir().expect("a folder");
+    let shared = asked_under(far.path(), &table);
+    let fences = json!({stays: "none", held_open: "none"});
+    let (lines, shut) = asks_of_typed(&shared, &[stays, held_open], &fences);
+    assert_eq!(
+        (lines, shut),
+        (Vec::<Value>::new(), vec![stays.to_owned()]),
+        "the word beside it, which the source leaves out of `stays`, is open to the room"
+    );
+    let taken = shared
+        .sensing
+        .tray
+        .found("typed", &[line(stays), line(held_open)], 3_000)
+        .expect("lines of the lines typed");
+    assert_eq!(
+        (taken.moved, taken.unwanted, taken.refused),
+        (1, 1, 0),
+        "and is kept for it as it is said, where what stays is kept for no room: a line \
+         of it no cell here senses is dropped, so this node's reader is never asked to \
+         read it for one"
+    );
+    let (lines, _) = asks_of_typed(&shared, &[stays, held_open], &fences);
+    assert_eq!(
+        lines,
+        [line(held_open)],
+        "so the room is told the one and never the other"
+    );
 }

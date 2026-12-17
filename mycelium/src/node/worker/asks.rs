@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::holding::Told;
-use super::{carry, hyphae, lend, own, run, sensed, share, sprout, unlike};
+use super::{carry, hyphae, lend, own, receptor_said, run, sensed, share, sprout, unlike};
 use crate::group::Pattern;
 use crate::node::typed_said;
-use crate::wire::Started;
+use crate::wire::{Started, marked};
 
 /// What a worker's session asks, a line each.
 #[derive(Debug, Deserialize)]
@@ -68,14 +68,9 @@ pub(super) enum Asked {
     ParkOwn {},
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
-    /// Who its book says started the asker's hold ([`own::started`]);
-    /// or, where it names a `conversation` its asker holds as a pi
-    /// host, how the joins of that one stand ([`own::joined`]).
-    StartedOwn {
-        /// The conversation asked of, where the ask names one.
-        #[serde(rename = "conversation")]
-        named: Option<String>,
-    },
+    /// Who its book says started the asker's hold ([`own::started`]),
+    /// naming nothing that is read: what it names is passed over.
+    StartedOwn {},
     /// The lanes its book says the asker's cell sprouted from the hold
     /// it runs in ([`sprout::tell_own`]), naming nothing: what it
     /// names is kept, so one that names anything is refused.
@@ -91,6 +86,11 @@ pub(super) enum Asked {
     /// The entries of a session the asker's session started, on a
     /// connection of its own ([`super::entries`]).
     Entries(crate::wire::Entries),
+    /// That the asking process tends a session a pi host here holds,
+    /// from the hold the kernel names for it, as the node's own
+    /// socket takes the word ([`crate::wire::Tends`]): the first and
+    /// only ask of a connection it keeps for as long as it tends.
+    Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).
@@ -115,6 +115,10 @@ pub(super) enum Asked {
     /// own that more of the same may follow, taken only by a node
     /// started to ([`sensed`]).
     Found(sensed::Found),
+    /// How a room's reader stands as a source's receptor, as the first
+    /// and only ask of a connection of its own, taken only by a node
+    /// started to take what it found ([`receptor_said`]).
+    ReceptorSays(receptor_said::Says),
     /// What the cell at an address was told of what it senses, as the first
     /// and only ask of a connection of its own, for the hold that runs it.
     Sensed(sensed::Read),
@@ -142,9 +146,19 @@ pub(super) enum Asked {
     /// own: a page of their index, one's record, or one document of one
     /// ([`hyphae`]).
     Hyphae(hyphae::Asking),
+    /// Which of this node's quests say a need's words, for a process
+    /// in a hold that reads the realm, as the first and only ask of a
+    /// connection of its own ([`hyphae::chemosense`]).
+    Chemosense(crate::wire::Chemosense),
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// A session of this machine begun again on its own conversation
+    /// under a new hold, as the node's own socket takes it
+    /// ([`crate::wire::Request::Regrow`]), as the first and only ask
+    /// of a connection of its own, from a hold here that isn't
+    /// strictly fenced ([`super::regrow`]).
+    Regrow(crate::wire::Regrow),
     /// A short reading of what a daemon this node was given serves,
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
@@ -153,6 +167,14 @@ pub(super) enum Asked {
     /// worker's, by its kind's name, on the connection that holds its
     /// presence ([`unlike::Saying`]).
     Unlike(unlike::Saying),
+    /// A line the person typed in the session this connection holds,
+    /// on the connection that holds its presence ([`own::marks`]).
+    Typed(marked::Said<marked::TypedLine>),
+    /// Whether a line of a sum was said typed, to any asker.
+    WasTyped(marked::Said<marked::WasTyped>),
+    /// Whether the node saw the person ask a steer sent to an address
+    /// the session this connection holds goes by, answered once.
+    WasSteered(marked::Said<marked::WasSteered>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -194,16 +216,24 @@ fn written<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error>
 
 /// What an ask that may name nothing names, each word of it read as
 /// [`written`] reads one: a map, so an ask that names anything is
-/// told from one that names nothing by what it wrote.
+/// told from one that names nothing by what it wrote. What is no map
+/// is refused by its kind and never in its words: a refusal is
+/// written wherever its asker logs an answer, and has no bound
+/// where it says back what it was sent.
 fn named<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<serde_json::Map<String, Value>, D::Error> {
-    match written(said)? {
-        Value::Object(named) => Ok(named),
-        other => Err(serde::de::Error::custom(format_args!(
-            "what an ask names is a map, which {other} isn't"
-        ))),
-    }
+    let kind = match written(said)? {
+        Value::Object(named) => return Ok(named),
+        Value::Null => "a word that says nothing",
+        Value::Bool(_) => "a yes or no",
+        Value::Number(_) => "a number",
+        Value::String(_) => "text",
+        Value::Array(_) => "a list",
+    };
+    Err(serde::de::Error::custom(format_args!(
+        "what an ask names is a map, which {kind} isn't"
+    )))
 }
 
 /// What the node answers a worker's ask with, when it is done.
@@ -244,16 +274,13 @@ pub(super) enum Said {
     /// The hold it runs in is marked as begun with no tree.
     Stood,
     /// Who started the hold it runs in, as this node's book says.
-    StartedOwn(own::Started),
-    /// How the joins of a conversation its asker holds as a pi host
-    /// stand, as this node counts them, under the name of its ask.
-    #[serde(rename = "StartedOwn")]
-    JoinedOwn(own::JoinsTold),
+    StartedOwn(Box<own::Started>),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
-    /// The record of the hold it runs in, as its holder keeps it.
-    HeldOwn(crate::hold::Held),
+    /// The record of the hold it runs in, as its holder keeps it, and
+    /// the session this node holds as that hold's own.
+    HeldOwn(own::ItsHold),
     /// The lane it sprouted started: where it is held, and the address
     /// a session of it is present as where the node waited for one.
     Sprouted(sprout::Lane),
@@ -287,10 +314,15 @@ pub(super) enum Said {
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
     Hypha(hyphae::One),
+    /// Which quests say the words asked, each machine with what its
+    /// node said, as the node's own socket says it.
+    Chemosense(crate::wire::Chemosensed),
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
     /// The refusal its harness said is counted, under its kind's name.
@@ -298,6 +330,16 @@ pub(super) enum Said {
     /// The refusal its harness said is dropped: its hold has had that
     /// kind counted `most` times this UTC day, the most one hold may.
     Uncounted { kind: &'static str, most: u64 },
+    /// The receptor's record is written as its reader said it stands.
+    #[serde(rename = "ReceptorSaid")]
+    Receptor,
+    /// The line said typed is marked.
+    Typed,
+    /// The mark of the line asked of, or none where none is held.
+    WasTyped(Option<marked::TypedMark>),
+    /// The mark of the steer asked of, dropped as it is answered, or
+    /// none where none is held.
+    WasSteered(Option<marked::SteerMark>),
 }
 
 /// A worker socket, as a line of the node's log names it.

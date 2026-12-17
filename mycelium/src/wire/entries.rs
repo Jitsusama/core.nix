@@ -15,6 +15,7 @@ pub struct RecallFor {
     /// `sessions`, `most` and `within`. The node that answers holds
     /// it to a recall's bounds itself, whatever the node that asked
     /// read of it.
+    #[serde(deserialize_with = "super::words::word")]
     pub asked: serde_json::Value,
     /// Whether the link's key proved `from` the machine asking, said
     /// by the link's end. Left out when not.

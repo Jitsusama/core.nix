@@ -8,5 +8,6 @@
   under Health's Starts lets agents start again, and a few words given Start New Work's With No
   Repository begin in a folder of their own, asked no place, their window opened holding the
   keys and the journal saying that end once, and one whose launcher he shut first is a notice
-  that opens with its address, no window opened under him, kept in For You's History
+  that opens with its address, no window opened under him, kept in For You's History, its cell
+  held To Look At under Might Interest You until Return on it there opens it holding the keys
 ''

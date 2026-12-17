@@ -12,7 +12,9 @@ area, each a module of `tests.rs` that shares its helpers:
   session, a message's words and a list of leases that are each a map
   of the one name the JSON library keeps to itself are refused as the
   maps they are, and a word past reading costs each ask that holds a
-  word as it was said its whole reading.
+  word as it was said its whole reading. An ask that may name nothing
+  and names what is no map is refused by the kind of what it named,
+  never in its words.
 - `asker.rs`: the process an ask is judged as. An end of the hold it
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that
@@ -122,7 +124,8 @@ area, each a module of `tests.rs` that shares its helpers:
   One `omni` object, kept as said within its bounds, in bytes and
   in how deep it nests; nothing in it is read as the message's own,
   and one that is no object or past a bound refuses the message,
-  saying nothing it held.
+  saying nothing it held. And what it says it `bears`: the one word
+  a node knows is kept, and any other refuses the message.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell
@@ -137,8 +140,8 @@ area, each a module of `tests.rs` that shares its helpers:
   of that hold, read by the session in it whatever its fence, and no
   other hold's. `park/` holds its tests of which session a hold's
   own is, where its program names the command the hold starts next,
-  and of a pi host asking who is joined to a conversation it holds
-  (`park/hosted.rs`).
+  and of an ask of a start that names a conversation
+  (`park/names_nothing.rs`).
 - `reads.rs`: the realm a worker machine's session reads. A hold the
   node started looser than strict reads every session and machine,
   where work would go and what a read of the cells lists, each as the

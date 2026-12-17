@@ -52,6 +52,7 @@ import { folderNamed } from "./held-once.ts";
 import { SHARE_TAKES, ZIPPED } from "./log-copy.ts";
 import { looksAlong } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
+import { proposedAlong } from "./proposed-along.ts";
 import type { QuestHere } from "./quest-here.ts";
 import type { RoomTrees } from "./room-git.ts";
 import {
@@ -256,13 +257,13 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 			if (went(session)) continue;
 			trees += leaves(
 				session,
-				`session ${session} of this quest holds it and wrote no done file, and a host's roster here couldn't be read; the failed line says what ends that`,
+				`session ${session} of this hypha holds it and wrote no done file, and a host's roster here couldn't be read; the failed line says what ends that`,
 			);
 		}
 		const left = [
 			...(resting.length > 0 ? [staying(resting)] : []),
-			...(trees === 1 ? ["one tree a session of this quest holds stays"] : []),
-			...(trees > 1 ? [`${trees} trees sessions of this quest hold stay`] : []),
+			...(trees === 1 ? ["one tree a session of this hypha holds stays"] : []),
+			...(trees > 1 ? [`${trees} trees sessions of this hypha hold stay`] : []),
 		];
 		if (left.length > 0) {
 			refused.push(`${left.join(" and ")} here: ${here.doubt}`);
@@ -296,6 +297,8 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 					looks: looksAlong(session.id, carrying.looksFrom),
 					// What it raised stands in its quest's file here the same.
 					waiting: waitingAlong(session.id, here.quest, carrying.waitingFrom),
+					// What its quest put up is kept beside the looks the same.
+					proposed: proposedAlong(session.id, here.quest, carrying.looksFrom),
 					largestFile: largest,
 					watch,
 				}),
@@ -342,7 +345,7 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 		if (quest.file !== undefined) files.push(quest.file);
 	} catch (error) {
 		// Its earlier carry was put back; mycelium hears why from the failed line.
-		refused.push(`the quest's own trees: ${messageOf(error)}`);
+		refused.push(`the hypha's own trees: ${messageOf(error)}`);
 	}
 	say({ kind: "done", files });
 	if (refused.length === 0) return true;

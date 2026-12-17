@@ -304,6 +304,62 @@ fn rows_of(network: &Network) -> Vec<Value> {
     rows(network, &Words::launchers())
 }
 
+const PRINTER: &str = "row:home:mac:02:00:00:00:00:70";
+
+#[test]
+fn a_printer_says_what_its_doing_its_ink_and_pages_with_nothing_to_set() {
+    let rows = made();
+    let printer = row(&rows, PRINTER);
+    assert_eq!(
+        (&printer["kind"], &printer["glyph"], side(&printer)),
+        (
+            &json!("printer"),
+            &json!("printer"),
+            vec!["out of paper", "saving power"]
+        ),
+        "a printer isn't a printer, drawn as one, saying what it's doing"
+    );
+    assert_eq!(
+        printer["acts"],
+        json!([{"key": "verb:details", "step": "drawer"}]),
+        "a printer offers more than its details"
+    );
+    assert_eq!(
+        printer["drawer"]["facts"],
+        json!([
+            {"name": "Ink", "said": "colour, 60% left"},
+            {"name": "Ink", "said": "black, 50% left"},
+            {"name": "Pages", "said": "1900 printed"},
+            {"name": "Model", "said": "OfficeJet 3830 All-in-One Printer series"},
+            {"name": "Address", "said": "10.0.0.70"},
+        ]),
+        "a printer's drawer isn't each cartridge, its pages, its model and its address"
+    );
+    let mut network = network();
+    let block = network
+        .devices
+        .iter_mut()
+        .find_map(|device| device.printer.as_mut())
+        .expect("the record's printer");
+    block.state = vec!["ready".to_owned(), "jammed".to_owned()];
+    // Both cartridges low at once, one by the printer's other word for it,
+    // so a side that says only the first it finds, or only "low" itself,
+    // fails here.
+    block.ink[0].state = Some("very low".to_owned());
+    block.ink[1].state = Some("low".to_owned());
+    let printer = row(&rows_of(&network), PRINTER);
+    assert_eq!(
+        printer["side"],
+        json!([
+            {"said": "ready"},
+            {"said": "jammed"},
+            {"said": "colour ink low", "hue": "warning"},
+            {"said": "black ink low", "hue": "warning"},
+        ]),
+        "a printer's own word wasn't said as it is, or each low cartridge wasn't said to act on"
+    );
+}
+
 #[test]
 fn each_value_asks_its_change_and_draws_its_control_as_it_will_stand() {
     let rows = made();

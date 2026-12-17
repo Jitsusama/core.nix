@@ -16,6 +16,21 @@ The tests of what a machine says of itself past those in
   can't be read at all among them, which costs a record read from
   text only itself. A boot is kept through each reader that holds
   the record whole before it reads it.
+- `says_what_it_holds_unplaced.rs`: what a machine says it holds
+  unplaced. A measure says the runs its placer has sent to no door
+  yet, their cores and the longest wait, with when the placer said
+  it, from the file the placer keeps beside the queue's record, and
+  passes over whatever else that file holds. Where the file says
+  both how many machines its own count says its runs need and how
+  many it lists, the measure says how many it is short by, nought
+  where it lists enough, and nothing of that where either is
+  missing or no whole number. A placer holding
+  nothing says none waiting, which is another word than none said:
+  a machine with no such file says nothing. A file past reading, in
+  another shape, an hour old or dated ahead of two clocks' drift
+  says nothing. A record keeps a word heard in that shape, however
+  old, and reads any other as none said, one whose time is no
+  instant among them, which costs the record only itself.
 - `says_its_node.rs`: what a machine says its node of the realm
   itself takes of it. A measure for a realm makes the rates of the
   last ten minutes of the counts that node keeps beside its socket,
@@ -93,11 +108,22 @@ The tests of what a machine says of itself past those in
   and so is a key read without a part of it. What was noted before
   a record is none of its keys, and a record says them to no
   reader. The end of a machine's link takes them out and tells one
-  line of the machine: one in ten minutes, naming each key since
-  its last, and of no more than 64 machines at once.
+  line of the machine: one in ten minutes, of no more than 64
+  machines at once, naming the keys since its last that fit its
+  384 bytes and counting the rest, the first named whatever the
+  two machines' names take. A dialling node says such a line again
+  in a write a pipe keeps whole.
+- `says_whether_it_takes_a_hyphas_id.rs`: a machine says its node's
+  build reads a hypha's id under `HYPH` exactly where the reader
+  itself answers so of one, true or left out; a node alone asks its
+  reader, a measure says what its sources hold, and no other
+  program's sources hold a yes; and of another machine only true is
+  heard as a yes, under each reader: a record that says nothing,
+  false or a word in another shape is read as no and keeps the rest.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from; how long a measure waits
-  for its reading of the link is in the folder beside it
+  for its reading of the link, and that a build's file is read
+  where its look found it, are in the folder beside it
   (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
@@ -109,7 +135,9 @@ The tests of what a machine says of itself past those in
   nothing. A file is read only where its way ends at a file in its
   build: one that ends outside it, or at a link to nowhere, says
   nothing and the log is told which, with where it ends or which
-  link. A file that names no commit whole is no
+  link. A build under a home reached by a link, its profile a link
+  through another named from where it stands, is read as any, by a
+  case of its own. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured, and eight such lines an hour at the most, on a list of
   the build's file's own: the eight spend no line a fault of the

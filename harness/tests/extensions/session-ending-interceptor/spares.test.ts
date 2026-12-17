@@ -751,7 +751,7 @@ describe("what spares, read by default", () => {
 
 		expect(await deps.spares?.()).toEqual({
 			lingers: true,
-			// Where the boot can't be told, as on a Mac, no marker counts.
+			// Where the machine tells no boot, no marker counts.
 			parked: machineBooted() === undefined ? new Set() : new Set(["hosted"]),
 		});
 		expect(

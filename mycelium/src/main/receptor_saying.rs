@@ -2,7 +2,8 @@
 //! takes, and the record and items it writes.
 
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use mycelium::place;
 
@@ -86,9 +87,18 @@ fn receptor_source(said: &str) -> Result<String, String> {
 /// would feed each claiming cell again once it reads.
 ///
 /// Each item, and the record, is judged before anything is written, so
-/// one refused leaves both files as they were.
-pub(super) fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
+/// one refused leaves both files as they were. Where this process
+/// reaches its node through the `worker` socket alone, the node writes
+/// the record instead ([`said_through`]).
+pub(super) fn receptor_said(
+    said: ReceptorSaid,
+    realm: String,
+    worker: Option<&Path>,
+) -> io::Result<()> {
     use mycelium::receptor::{self, Counts, Record, Source, State};
+    if let Some(worker) = worker {
+        return said_through(&said, worker);
+    }
     let word = |what: &str, value: &str| {
         serde_json::from_value(serde_json::Value::from(value))
             .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
@@ -184,4 +194,38 @@ pub(super) fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()>
         writeln!(io::stdout().lock(), "{}", kept.display())?;
     }
     Ok(())
+}
+
+/// How long a say through the worker socket waits to be written, and
+/// again to be answered.
+const SAID_WITHIN: Duration = Duration::from_secs(10);
+
+/// Says how the receptor `said` stands to the node serving the worker
+/// socket at `worker`, which writes the record into its own folder,
+/// since one this account writes in its own is read by nobody. Only
+/// how it stands goes: a change or an event it names is its own
+/// person's node's to keep, so one named is refused before anything
+/// is asked.
+fn said_through(said: &ReceptorSaid, worker: &Path) -> io::Result<()> {
+    if !said.owners.is_empty() || !said.events.is_empty() {
+        return Err(asked_wrongly_by(
+            "through a worker socket a receptor says only how it stands, and names no change \
+             or event, which only a receptor beside its own person's node keeps",
+        ));
+    }
+    let says = serde_json::json!({
+        "source": said.source,
+        "state": said.state,
+        "every": said.every,
+        "pid": said.pid,
+        "hour": said.hour,
+        "today": said.today,
+        "addressed": said.addressed,
+    });
+    mycelium::sense::said_on_worker(worker, &says, SAID_WITHIN)?;
+    writeln!(
+        io::stdout().lock(),
+        "said to the node at {}",
+        worker.display()
+    )
 }

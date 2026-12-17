@@ -127,6 +127,29 @@ QtObject {
             parkedAt(false)?.reachable]);
         expect("one parked out of reach keeps no way in",
             outSays === JSON.stringify([false, null, true]), outSays);
+        // What its node says a session is stuck on goes with it, running
+        // here or elsewhere and parked, as For You reads one standing not
+        // presenting; one whose record says none says none, and a word
+        // that is no record's is left out.
+        const stood = { by: "node", why: "not-presenting", since: 1797419765907,
+            of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+            weight: { started: 2, orchestrates: 0, first: ["HW2L3M", "NMKI2S"] } };
+        const stuckAs = (more, stuck) => Object.assign({ state: "idle", standing: "running",
+            here: true, at: "2026-11-08T01:00:00Z", presence: presence("s-stood", "A018") },
+            more, stuck === undefined ? {} : { stuck });
+        const sticking = (more, stuck) => {
+            const sorted = Pi.sorted({ "session:s-stood": stuckAs(more, stuck) });
+            return sorted.live.concat(sorted.resting)[0];
+        };
+        const stuckSays = JSON.stringify([sticking({}, stood).stuck,
+            sticking({ here: false, machine: "lantern" }, stood).stuck,
+            sticking({ standing: "parked", state: "ended" }, stood).stuck,
+            "stuck" in sticking({}), "stuck" in sticking({}, null),
+            "stuck" in sticking({}, "not-presenting"), "stuck" in sticking({}, [stood])]);
+        expect("what its node says it is stuck on goes with a session, only where its "
+            + "record says so",
+            stuckSays === JSON.stringify([stood, stood, stood, false, false, false, false]),
+            stuckSays);
         // A session writes its own presence: an address out of an
         // address's shape is none, and a session whose first, its own, is
         // out of it is passed over, as one naming none is.

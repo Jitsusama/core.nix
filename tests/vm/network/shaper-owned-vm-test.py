@@ -152,6 +152,32 @@ class Rig:
         root = next(q for q in queues if "parent" not in q)
         return float(now), int(sent), int(root["backlog"])
 
+    def holds(self) -> str:
+        """Give each second the shaper's held upload or its plateau moved, as its trace kept it.
+
+        Passing or not, so the net's runs say what set the plateau a hold of 0.95 stood
+        under: on 14 Dec a red held at 8117 kbit/s under a plateau of 8545, over the
+        router's line, and nothing it printed said which step had found that plateau.
+        """
+        text = self.client.succeed("cat /var/lib/shaper/heard/*.jsonl 2>/dev/null || true")
+        rows: list[str] = []
+        was: tuple[object, object, object] | None = None
+        for line in text.splitlines():
+            held: Json = json.loads(line)
+            if held.get("link") != "eth1":
+                continue
+            now = (held.get("up"), held.get("plateau"), held.get("why"))
+            if now == was:
+                continue
+            was = now
+            ours: Json = held.get("ours") or {}
+            rows.append(
+                f"{held['at'] % 1000:03d} held {now[0]} under {now[1]} ({now[2]}),"
+                f" sent {ours.get('sent')} resent {ours.get('resent')}"
+                f" dropped {ours.get('dropped')} queued {ours.get('queued')}"
+            )
+        return "\n".join(rows) or "the shaper's trace held no second of eth1"
+
     def htb_behind(self) -> str:
         """Give what either machine's kernel said of HTB falling behind its events.
 
@@ -369,12 +395,12 @@ def loaded(rig: Rig) -> Rig:
         if last_try and not held:
             print(
                 f"{why}, the last time the count started over; {read}\n{rig.htb_behind()}"
-                f"\n{rig.trace()}"
+                f"\n{rig.holds()}\n{rig.trace()}"
             )
         if held:
             print(
                 f"the router let its queue go, at {shed} shed, with the shaper at {up} kbit/s;"
-                f" {read}\n{rig.htb_behind()}"
+                f" {read}\n{rig.htb_behind()}\n{rig.holds()}"
             )
         return held
 

@@ -18,7 +18,7 @@
  */
 
 import { isAbsolute, join, posix, relative, resolve, sep } from "node:path";
-import { isId, prefixOf } from "../../../internal/quest/creation/id.ts";
+import { isHyphaId, isId } from "../../../internal/quest/creation/id.ts";
 
 /** The folders a quest's documents live in, one per kind. */
 export const DOCUMENT_FOLDERS = [
@@ -61,6 +61,17 @@ export const SEAT_SESSIONS_ATTACHMENT =
 	/^attachments\/sessions-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
 
 /**
+ * What a machine keeps of the changes a quest's sessions proposed on
+ * it and how each stands, for the others the quest is shared with, by
+ * its quest-relative path (`lib/internal/carry/shared-changes.ts`).
+ * The harness writes one for each machine the quest's sessions ran
+ * on, and no document need cite it: it is the quest's own account of
+ * what it put up there.
+ */
+export const SHARED_CHANGES_ATTACHMENT =
+	/^attachments\/changes-from-[A-Za-z0-9.][A-Za-z0-9.-]*\.json$/;
+
+/**
  * The whole file of a look, by its quest-relative path
  * (`extensions/mesh-workflow/look-copy.ts`): twelve of its hash, then
  * one plain name. Pi writes one itself so that the person's machine
@@ -90,6 +101,17 @@ export const FORMER_JOURNEY_FILE_NAME = "journey.md";
 export const JOURNEY_DAY_FILE_NAME =
 	/^(\d{4}-\d{2}-\d{2})-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
 
+/**
+ * One machine's file, for one day, of the lines the person typed that a
+ * quest holds whole, by its name in the Journey's folder:
+ * `lines-2026-12-16-from-osprey.md`
+ * (`lib/internal/quest/documents/person-lines.ts`). The harness writes
+ * it as a line is read, and a state beside a line through the quest
+ * tool; nothing else writes it.
+ */
+export const PERSON_LINES_FILE_NAME =
+	/^lines-(\d{4}-\d{2}-\d{2})-from-([A-Za-z0-9.][A-Za-z0-9.-]*)\.md$/;
+
 /** The harness's bookkeeping for a quest, beside its README. */
 export const HARNESS_LOG_FILE_NAME = "harness.log";
 
@@ -101,6 +123,8 @@ export const HARNESS_LOG_FILE_NAME = "harness.log";
  * - `journey`: its Journey: the file beside the README, or a machine's
  *   file of one day in the Journey's folder under the attachments.
  * - `log`: its harness log, beside the README.
+ * - `lines`: a machine's file of the person's lines, in the Journey's
+ *   folder.
  * - `document`: an ID-named markdown file directly in a kind folder.
  * - `folder`: a kind folder or the attachments folder itself.
  * - `attachment`: anything beneath the attachments folder.
@@ -111,6 +135,7 @@ export type RecordPlace =
 	| "readme"
 	| "journey"
 	| "log"
+	| "lines"
 	| "document"
 	| "folder"
 	| "attachment"
@@ -144,7 +169,7 @@ export function questRecordPath(
 		return undefined;
 	}
 	const [quest, ...rest] = fromRoot.split(sep);
-	if (quest === undefined || prefixOf(quest) !== "QEST") return undefined;
+	if (quest === undefined || !isHyphaId(quest)) return undefined;
 	const rel = rest.join("/");
 	return {
 		quest,
@@ -171,7 +196,13 @@ function placeOf(segments: string[]): RecordPlace {
 			file !== undefined &&
 			below.length === 0 &&
 			JOURNEY_DAY_FILE_NAME.test(file);
-		return dayFile ? "journey" : "attachment";
+		if (dayFile) return "journey";
+		const linesFile =
+			name === JOURNEY_FOLDER_NAME &&
+			file !== undefined &&
+			below.length === 0 &&
+			PERSON_LINES_FILE_NAME.test(file);
+		return linesFile ? "lines" : "attachment";
 	}
 	if (top === "README.md" && name === undefined) return "readme";
 	if (top === JOURNEY_FILE_NAME && name === undefined) return "journey";
@@ -344,7 +375,7 @@ const LINK_TARGET =
 /** A character that ends a path-like run of text. */
 const PATH_END = /[\s`'"()<>[\]|,;]/;
 
-const QUEST_ID = /QEST-\d{8}-[0-9A-Z]{6}/g;
+const QUEST_ID = /(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}/g;
 
 /**
  * Which of a quest's documents cite each of its attachments.
@@ -478,5 +509,5 @@ function typeOf(rel: string): string | undefined {
 function isDocumentName(name: string): boolean {
 	if (!name.endsWith(".md")) return false;
 	const id = name.slice(0, -3);
-	return isId(id) && prefixOf(id) !== "QEST";
+	return isId(id) && !isHyphaId(id);
 }

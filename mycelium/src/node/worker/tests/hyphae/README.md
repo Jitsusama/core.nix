@@ -18,6 +18,18 @@ answer is taken only where it is a cell's view beside no record, the
 log naming which view and never of what; and a strict hold and a
 process in no hold read none.
 
+`chemosense.rs` holds which of its node's quests say a need's words,
+asked by a worker machine's session, a module of `../hyphae.rs`. A
+fenced hold is answered the letters the node's own socket says; a
+strict hold and a process in no hold are refused in the words a quest
+is refused in; an ask past a bound, with a key it doesn't know or
+with no `most` is refused whole; a hold is answered twelve a minute
+and then told when to ask again; and one asked after a presence is
+refused. A node that hangs from a machine hands its link the ask with
+the hold and the session, and says that machine's answer second under
+the name its link knows it by, its refusal as why it said nothing,
+and none of an answer past a bound.
+
 `viewed.rs` holds a quest's open view read through the worker socket,
 a module of `../hyphae.rs` that shares its helpers. A session in a
 hold that reads the realm is answered it, with the sessions the node

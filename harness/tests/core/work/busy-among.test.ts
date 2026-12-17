@@ -4,12 +4,17 @@
  * session's snapshot rests on this reading, so where it can't be sure
  * it must say so rather than call a tree free.
  */
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import {
+	busyAmong,
 	busyAmongBy,
 	listsFirstProcess,
 	type ProcessReads,
 } from "../../../lib/core/work/busy-among.ts";
+import { recordLeft } from "./support/sessions-kept.ts";
 
 /** The link the machine's own process namespace has. */
 const HOST = "pid:[4026531836]";
@@ -52,6 +57,40 @@ function machine(
 		sessionFolders: async () => folders,
 	};
 }
+
+describe("the machine's own reading for a tree about to go", () => {
+	it("leaves out the folder of a session the node's word names, as the run hands it", async () => {
+		const root = mkdtempSync(join(tmpdir(), "busy-among-"));
+		vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+		vi.stubEnv("XDG_DATA_HOME", join(root, "data"));
+		for (const sessionId of ["gone", "here"]) {
+			recordLeft(root, { sessionId, cwd: `/trees/${sessionId}` });
+		}
+		// No process stands in either tree; the machine's own listing of
+		// open files, where it has one, is stood in for with the rest.
+		const { readlink, readdir } = machine({});
+
+		try {
+			const busy = await busyAmong(
+				["/trees/gone", "/trees/here"],
+				{
+					ended: {
+						by: async () => ({
+							sessions: new Set(["gone"]),
+							since: Date.now() + 60_000,
+						}),
+					},
+				},
+				{ readlink, readdir, openFiles: undefined },
+			);
+
+			expect([...(busy ?? ["can't say"])]).toEqual(["/trees/here"]);
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
 
 describe("the sweep's reading of what is in use", () => {
 	it("finds a tree a process works in or holds a file open in", async () => {

@@ -11,5 +11,7 @@
   rather than starting again, and a start's wait is counted to the second; and the journal's
   line at a start's end says the seconds since his Return and which end it was: its cell opened
   where he is, its address said, no cell stood, no hold given, unanswered, or not started and
-  why, with no line for one that asks where, may yet be answered or was asked by another shell
+  why, with no line for one that asks where, may yet be answered or was asked by another shell;
+  and a cell he started and left is held for For You once by its address, until he's been to it
+  or it has ended, its list the same one while neither happened and read back whole from its file
 ''

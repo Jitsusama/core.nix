@@ -2,6 +2,7 @@
 //! silent one keeps.
 
 use super::*;
+use crate::homekit::kept;
 use crate::homekit::thermostat::Writes;
 use serde_json::json;
 

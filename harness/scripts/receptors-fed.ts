@@ -20,6 +20,13 @@
  * figure to bend. No unit's name, no word read and no cell's address
  * is in it.
  *
+ * A node counts a feeding in its own memory, so a node that started
+ * within the day may say fewer than the day held: on 16 December 2026
+ * a laptop's node said one feeding at 09:13 and none at 12:05, having
+ * started four times between. Each such node's start is said beneath
+ * the table, read from the record it keeps of itself beside its
+ * socket, and so is a realm whose node says no receptor at all.
+ *
  * What it can't see is said in the section itself.
  *
  * Node runs it as it stands, stripping the types:
@@ -28,7 +35,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../lib/internal/record.ts";
 
@@ -67,6 +74,8 @@ export interface RealmRead {
 	readonly rows: readonly ReceptorRow[];
 	/** Why the node couldn't be asked, where it couldn't. */
 	readonly unread?: string;
+	/** When the node started, in milliseconds, where its record says. */
+	readonly started?: number;
 }
 
 /** A count a record holds, or undefined where it holds none. */
@@ -151,8 +160,11 @@ export function formatReceptors(
 	} else {
 		const sensed = rows.filter((row) => (row.sensedBy ?? 0) > 0).length;
 		const fed = rows.reduce((sum, row) => sum + (row.fedDay ?? 0), 0);
+		const short = reads.some(
+			(read) => read.rows.length > 0 && ofRealm(read, now, true) !== undefined,
+		);
 		lines.push(
-			`${sensed} of ${rows.length} receptors are sensed by a cell, and their nodes fed cells ${fed} times in the last day.`,
+			`${sensed} of ${rows.length} receptors are sensed by a cell, and their nodes fed cells ${fed} times in the last day${short ? ", or since a node named beneath started" : ""}.`,
 			"",
 			"| Realm | Receptor | Stands | Brought in, last day | Units wanted | Cells sensing | Fed, last hour | Fed, last day | Reader's rounds, last day |",
 			"|---|---|---|---:|---:|---:|---:|---:|---:|",
@@ -165,17 +177,38 @@ export function formatReceptors(
 		lines.push("");
 	}
 	for (const read of reads) {
-		if (read.unread === undefined) continue;
-		lines.push(
-			`The node of ${read.realm} couldn't be asked: ${read.unread}`,
-			"",
-		);
+		const said = ofRealm(read, now, rows.length > 0);
+		if (said !== undefined) lines.push(said, "");
 	}
 	lines.push(
-		"Known wrong: cells sensing is of the minute this was written, where the rest is of the day before it; a cell is counted fed once a minute at most; a dash is a count the node didn't say, as of a source its table doesn't say; a reader's rounds are those its unit ended well, whether or not a cell wanted a unit that round, and a source a daemon reads has none; what a fed cell then did is not read here.",
+		"Known wrong: cells sensing is of the minute this was written, where the rest is of the day before it; a cell is counted fed once a minute at most, and a node that started within the day counts no feeding from before its start unless it kept them; a dash is a count the node didn't say, as of a source its table doesn't say; a reader's rounds are those its unit ended well, whether or not a cell wanted a unit that round, and a source a daemon reads has none; what a fed cell then did is not read here.",
 		"",
 	);
 	return lines.join("\n");
+}
+
+/**
+ * What is said of one realm beneath the table: why its node couldn't
+ * be asked, that it says no receptor where another's does (`others`),
+ * or when it started, where that is within the day before `now`.
+ */
+function ofRealm(
+	read: RealmRead,
+	now: number,
+	others: boolean,
+): string | undefined {
+	if (read.unread !== undefined) {
+		return `The node of ${read.realm} couldn't be asked: ${read.unread}`;
+	}
+	if (read.rows.length === 0) {
+		return others ? `The node of ${read.realm} says no receptor.` : undefined;
+	}
+	const { started } = read;
+	if (started === undefined || started > now || now - started >= DAY_MS) {
+		return undefined;
+	}
+	const at = `${new Date(started).toISOString().slice(0, 16)}Z`;
+	return `The node of ${read.realm} started at ${at}, within the day.`;
 }
 
 /** The folder each realm's node on this machine serves its socket in. */
@@ -192,7 +225,7 @@ const REALM_SOCKET = /^([a-z][a-z0-9-]{0,31})\.sock$/;
  * and the realm this process was told where it serves none, as on a
  * machine whose sessions ask a node through another socket.
  */
-function realmsHere(): string[] {
+export function realmsHere(): string[] {
 	const dir = socketsDir();
 	let files: string[] = [];
 	try {
@@ -229,6 +262,25 @@ function cellsOf(realm: string): string {
 }
 
 /**
+ * When the node of `realm` started, in milliseconds, by the record it
+ * keeps of itself beside its socket, or undefined where it keeps none.
+ */
+function startedOf(realm: string): number | undefined {
+	const dir = socketsDir();
+	if (dir === undefined) return undefined;
+	try {
+		const kept: unknown = JSON.parse(
+			readFileSync(join(dir, `${realm}.node.json`), "utf8"),
+		);
+		const since = isRecord(kept) ? count(kept.since) : undefined;
+		return since === undefined ? undefined : since * 1000;
+	} catch {
+		// No record, or one half written, is a start nothing says.
+		return undefined;
+	}
+}
+
+/**
  * How many rounds the reader of `source` ended well here from `since`,
  * by its unit's journal, or undefined where the journal says none or
  * can't be read: a source read by a daemon has no such unit.
@@ -261,14 +313,16 @@ function roundsOf(source: string, since: number): number | undefined {
 
 /**
  * The section as of `now`, read from this machine: each of `realms`
- * asked for its cells through `cells`, and each receptor's rounds
- * since a day before through `rounds`.
+ * asked for its cells through `cells` and for its node's start
+ * through `started`, and each receptor's rounds since a day before
+ * through `rounds`.
  */
 export function receptorsSection(
 	now: number,
 	realms: readonly string[] = realmsHere(),
 	cells: (realm: string) => string = cellsOf,
 	rounds: (source: string, since: number) => number | undefined = roundsOf,
+	started: (realm: string) => number | undefined = startedOf,
 ): string {
 	const reads = realms.map((realm): RealmRead => {
 		try {
@@ -277,6 +331,7 @@ export function receptorsSection(
 				rows: receptorsOf(cells(realm), realm, (source) =>
 					rounds(source, now - DAY_MS),
 				),
+				started: started(realm),
 			};
 		} catch (error) {
 			return { realm, rows: [], unread: why(error) };

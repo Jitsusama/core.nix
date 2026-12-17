@@ -7,10 +7,11 @@
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 
 use super::beside::{skiff_beside_machines, sprouts};
-use super::ended::answers_to;
+use super::ended::{SHARED, answers_to};
 use super::ends_with::{goes_unasked, lane};
 use super::*;
 use crate::node::Shared;
+use crate::node::ended::lost::{Telling, relayed_in};
 
 /// How long an answer of the worker socket is waited for: twice the
 /// five minutes a sprout's asker is kept for its lane's session,
@@ -62,19 +63,19 @@ fn its_lanes() -> Value {
 
 /// What skiff's worker socket answers this process's cell of the
 /// lanes it sprouted.
-async fn told(skiff: &Shared<Memory>) -> Value {
+pub(super) async fn told(skiff: &Shared<Memory>) -> Value {
     let mut answered = answers_each(skiff, &[&its_lanes()]).await;
     answered.pop().expect("the read is answered")
 }
 
 /// The answer that tells `lanes` and nothing else.
-fn lanes(lanes: &Value) -> Value {
+pub(super) fn lanes(lanes: &Value) -> Value {
     json!({"Ok": {"SproutedOwn": {"lanes": lanes}}})
 }
 
 /// Has 4UHC5Q, in hold 5e551011 on `skiff`, sprout a lane on tern,
 /// which begins it as 7e7e7e7e, where one session answers to T7E7E7.
-async fn sprouts_on_tern(skiff: &Shared<Memory>) {
+pub(super) async fn sprouts_on_tern(skiff: &Shared<Memory>) {
     let _ends = skiff.asks.ending_as("tern", "7e7e7e7e", None);
     let on_tern = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(skiff, on_tern).await.expect("it sprouts on tern");
@@ -131,6 +132,39 @@ async fn a_lane_whose_hold_lists_two_sessions_is_told_with_no_address() {
         answered,
         lanes(&json!([{"machine": "tern", "held": "7e7e7e7e"}])),
         "the lane, and neither session's address"
+    );
+}
+
+// An address told is what a cell ends a lane by, and its end is
+// refused its starter while more than one session claims the lane's
+// hold, listed by an address or not. So a session that claims the
+// hold under a word that is no address costs the lane its address,
+// as it costs its starter the end.
+#[tokio::test]
+async fn a_lane_whose_end_is_refused_as_shared_is_told_with_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    let mut unlisted = presence("lane-unlisted", "no address");
+    unlisted[crate::mesh::HELD_AS] = json!("7e7e7e7e");
+    skiff
+        .store
+        .start_elsewhere("lane-unlisted", "tern", unlisted);
+    skiff.read_sessions();
+
+    let answered = told(&skiff).await;
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let ended = answers_each(&skiff, &[&end]).await;
+
+    assert_eq!(
+        answered,
+        lanes(&json!([{"machine": "tern", "held": "7e7e7e7e"}])),
+        "the lane, and no address to end it by"
+    );
+    assert_eq!(
+        ended,
+        [json!({"Err": SHARED})],
+        "its end is refused as one more than one session claims"
     );
 }
 
@@ -211,6 +245,107 @@ async fn a_lane_that_ended_is_told_no_more() {
     );
 }
 
+/// What 4UHC5Q is answered where the end it asked of the lane it
+/// sprouted on tern went to the link and no answer came.
+const UNANSWERED: &str = "7e7e7e7e may still end on tern, since the end went to the link to it: \
+                          the link to tern dropped before it answered";
+
+/// When skiff tells its cell the end of its one lane, on tern, was
+/// asked, having told that lane and no other with `address`.
+async fn end_asked_of_its_lane(skiff: &Shared<Memory>, address: &Value) -> jiff::Timestamp {
+    let told = told(skiff).await;
+    let asked = told.pointer("/Ok/SproutedOwn/lanes/0/end_asked");
+    let asked = asked.and_then(Value::as_str).map(str::parse);
+    let Some(Ok(asked)) = asked else {
+        panic!("wanted the lane told with when its end was asked, a time: {told}");
+    };
+    let lane = json!({"machine": "tern", "held": "7e7e7e7e", "address": address,
+                      "end_asked": asked});
+    assert_eq!(told, lanes(&json!([lane])), "the one lane, whole");
+    asked
+}
+
+// An end that went to the link and was not answered may have taken
+// the lane or left it running, and this node can't tell which. A
+// lane left out then is one its cell never ends and never hears of,
+// so it is told still, with when its end was asked, and the same by
+// what a node started again reads of the file this one kept.
+#[tokio::test]
+async fn a_lane_beside_whose_end_went_unanswered_is_told_with_when_it_was_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let kept = dir.path().join("lost-asked.jsonl");
+    let read_anew = |skiff: &mut Shared<Memory>| {
+        let told = crate::node::idle::Told::keeping_in(dir.path().join("lost-told.jsonl"));
+        let relayed = relayed_in(&kept, jiff::Timestamp::now());
+        skiff.lost = Arc::new(Telling::keeping(told, relayed));
+    };
+    read_anew(&mut skiff);
+    sprouts_on_tern(&skiff).await;
+    skiff.asks.dropping_unanswered_as("tern");
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let before = jiff::Timestamp::now();
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "the end goes to the link and no answer comes"
+    );
+    let asked = end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await;
+    let off = asked.duration_since(before).abs();
+    assert!(
+        off < jiff::SignedDuration::from_hours(1),
+        "wanted the end said as asked about when it was, and it is {off:?} off: {asked}"
+    );
+
+    read_anew(&mut skiff);
+    assert_eq!(
+        end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await,
+        asked,
+        "what a node started again reads of the file tells the same time"
+    );
+}
+
+// An end asked again that the lane's machine answers settles the
+// one that went unanswered: the lane ended, and is told no more.
+#[tokio::test]
+async fn a_lane_beside_whose_unanswered_end_is_answered_since_is_told_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    skiff.asks.dropping_unanswered_as("tern");
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "the end goes to the link and no answer comes"
+    );
+    end_asked_of_its_lane(&skiff, &json!("T7E7E7")).await;
+
+    let _ends = skiff.asks.ending_as("tern", "7e7e7e7e", None);
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Ok": {"Ended": {"machine": "tern", "held": "7e7e7e7e", "ending": "gently"}}})],
+        "tern answers the end asked again"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "a lane whose end its machine answered is told no more"
+    );
+
+    skiff.asks.dropping_unanswered_as("tern");
+    assert_eq!(
+        answers_each(&skiff, &[&end]).await,
+        [json!({"Err": UNANSWERED})],
+        "an end asked once more goes unanswered"
+    );
+    assert_eq!(
+        told(&skiff).await,
+        lanes(&json!([])),
+        "and the lane tern answered as ended stays told no more"
+    );
+}
+
 // The book keeps one id on two machines as two holds, which only
 // chance gives, and an end asked by that id goes to the machine its
 // newest start landed on. So of two lanes a cell sprouted under one
@@ -275,5 +410,156 @@ async fn a_connection_holding_a_presence_is_told_no_lanes() {
             json!({"Err": "a watch or a read is asked on a connection of its own"}),
         ],
         "its presence is held, and the read is refused on that connection"
+    );
+}
+
+/// What skiff's worker socket answers this process's hold a sprout, a
+/// read of its lanes and an end of a lane, each asked on a connection
+/// of its own, in that order.
+async fn each_ask_answered(skiff: &Shared<Memory>) -> Vec<Value> {
+    let sprout = json!({"Sprout": {"words": ["Look"]}});
+    let read = its_lanes();
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let mut answered = Vec::new();
+    for ask in [&sprout, &read, &end] {
+        answered.extend(answers_each(skiff, &[ask]).await);
+    }
+    answered
+}
+
+/// Each of the three asks ([`each_ask_answered`]) refused as `why`.
+fn each_refused(why: &str) -> Vec<Value> {
+    vec![json!({"Err": why}); 3]
+}
+
+// Which cell asks is the one session the node lists in the asking
+// hold. Where it lists none, every ask from that hold is refused in
+// one line that names no act, where a read of its lanes and an end
+// were told no cell was there to sprout. A hold no session says at
+// all may hold one that hasn't said its presence yet, so there the
+// line ends on asking again.
+#[tokio::test]
+async fn an_ask_from_a_hold_no_session_says_is_refused_in_one_line_ending_on_asking_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    // Its presence names no owner now, so it is listed in no hold.
+    skiff
+        .store
+        .start_here("01a1", presence("01a1", "4UHC5Q"), true);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused(
+            "no session is listed in 5e551011, so which cell asks can't be told; ask again \
+             once its session is listed"
+        ),
+        "a sprout, a read of its lanes and an end of a lane, each in the one line"
+    );
+}
+
+// Asking again changes nothing where the hold's session says it has
+// ended: none is to be listed there by waiting, so the line names no
+// way.
+#[tokio::test]
+async fn an_ask_from_a_hold_whose_session_ended_is_refused_in_the_line_with_no_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let mut ended = presence("01a1", "4UHC5Q");
+    ended["owner"] = json!({"pid": P4242});
+    skiff.store.start_here("01a1", ended, false);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused("no session is listed in 5e551011, so which cell asks can't be told"),
+        "each in the one line, which ends on no way"
+    );
+}
+
+// Nor can it be told where two sessions are listed in the asking
+// hold: the same line, of more than one, and no way.
+#[tokio::test]
+async fn an_ask_from_a_hold_that_lists_two_sessions_is_refused_in_the_line_of_more_than_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let mut second = presence("01c3", "SECOND");
+    second["owner"] = json!({"pid": P4242});
+    skiff.store.start_here("01c3", second, true);
+    skiff.read_sessions();
+
+    assert_eq!(
+        each_ask_answered(&skiff).await,
+        each_refused(
+            "more than one session is listed in 5e551011, so which cell asks can't be told"
+        ),
+        "each in the one line"
+    );
+}
+
+/// What skiff's worker socket tells this process's cell of its lanes,
+/// with how many times the node's thread took hold of a book of
+/// starts to tell it.
+async fn told_holding_the_book(skiff: &Shared<Memory>) -> (Value, usize) {
+    use crate::node::starts::Starts;
+    let before = Starts::held_by_this_thread();
+    let answered = told(skiff).await;
+    (answered, Starts::held_by_this_thread() - before)
+}
+
+// U30BT9 01fdfc55: the read took hold of the book once for who
+// started each hold, once for each machine a lane landed on and
+// once more for every lane, on the node's thread, so a cell with
+// many starts held the book that many times in one answer. The
+// book is read once for the whole answer, however many lanes.
+#[tokio::test]
+async fn a_read_of_its_lanes_holds_the_book_once_however_many_lanes_it_tells() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    let (one, for_one) = told_holding_the_book(&skiff).await;
+    for n in 0..12 {
+        lane(&skiff, &format!("c{n:07}"), "5e551011");
+    }
+
+    let (thirteen, for_thirteen) = told_holding_the_book(&skiff).await;
+
+    let told_of = |answered: &Value| {
+        let lanes = answered.pointer("/Ok/SproutedOwn/lanes");
+        lanes.and_then(Value::as_array).map(Vec::len)
+    };
+    assert_eq!(
+        (told_of(&one), told_of(&thirteen)),
+        (Some(1), Some(13)),
+        "tern's lane alone, then it and twelve held here: {thirteen}"
+    );
+    assert_eq!(
+        (for_one, for_thirteen),
+        (1, 1),
+        "the book is held once to tell one lane, and once to tell thirteen"
+    );
+}
+
+// The same finding: whether each lane ended is looked for among the
+// held sessions, a file at a time, and that was done on the node's
+// thread, which every other ask waits on. It is done apart from it.
+#[tokio::test]
+async fn a_read_of_its_lanes_looks_for_each_lanes_end_apart_from_the_nodes_thread() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    lane(&skiff, "c1c1c1c1", "5e551011");
+
+    let answered = told(&skiff).await;
+
+    assert_eq!(
+        answered,
+        lanes(&json!([{"machine": "skiff", "held": "c1c1c1c1"}])),
+        "its lane here, which was looked for"
+    );
+    let on = lanes::looked_from(&skiff.held);
+    // A test's runtime has one thread, this one, which is the node's.
+    assert!(
+        on.is_some_and(|on| on != std::thread::current().id()),
+        "wanted the look made on a thread apart from the node's, and it was on {on:?}"
     );
 }

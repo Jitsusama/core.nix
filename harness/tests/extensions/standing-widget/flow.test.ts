@@ -23,12 +23,14 @@ import {
 	OWN_FLOW_ASK,
 	type OwnFlowAsk,
 } from "../../../lib/internal/session/own-flow-ask.ts";
+import { PARK_ASK, type ParkAsk } from "../../../lib/internal/session/park.ts";
 import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import {
 	FLOW_REASON,
 	PACE_MS,
 	STRETCH_FIELD,
 } from "../../../lib/mesh/own-flow.ts";
+import { keepWill, wakeDue } from "../../../lib/mesh/own-wake.ts";
 import {
 	keepRemains,
 	UNANSWERED_REASON,
@@ -49,11 +51,14 @@ let places: FlowPlaces;
 let mesh: Partial<OwnFlowAsk> | undefined;
 /** The asker each ask named. */
 let askers: (string | undefined)[];
+/** The remains each ask named. */
+let remains: unknown[];
 
 const bus = {
 	emit(channel: string, data: unknown) {
 		if (channel !== OWN_FLOW_ASK || !isOwnFlowAsk(data)) return;
 		askers.push(data.asker);
+		if (data.remains !== undefined) remains.push(data.remains);
 		if (mesh !== undefined) Object.assign(data, mesh);
 	},
 };
@@ -62,6 +67,7 @@ beforeEach(() => {
 	base = mkdtempSync(join(tmpdir(), "flow-at-rest-"));
 	mesh = { cell: "SKIFF1", web: ["HARBOR"] };
 	askers = [];
+	remains = [];
 	places = {
 		flow: join(base, "fallow"),
 		readings: join(base, "readings"),
@@ -110,6 +116,35 @@ function recorded(): unknown[] {
 }
 
 describe("a session's flow reading, at rest", () => {
+	it("is said though a word put to a group at large came in since, and held by one put to its own address", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		const heardBy = (to: string) =>
+			flowAtRest(places, bus, {
+				session: SESSION,
+				entries: [
+					...quietFor(26),
+					{
+						type: "custom_message",
+						customType: "mesh",
+						timestamp: new Date(NOON - HOUR / 2).toISOString(),
+						details: {
+							messages: [
+								{ from: "HARBOR", to: [to], intent: "fyi", text: "x" },
+							],
+						},
+					},
+				],
+				waitingOn: false,
+				now: NOON,
+			});
+
+		const held = await heardBy("@ABC123");
+		const told = await heardBy("#repo/harness");
+
+		expect(held, "a word put to its hypha's address is flow").toBeUndefined();
+		expect(told?.said).toContain("for 26 hours");
+	});
+
 	it("is said to a session quiet past a day with nothing holding it", async () => {
 		seedQuest(questState(), "Calm Water", { id: QUEST });
 
@@ -300,6 +335,74 @@ describe("a session's flow reading, at rest", () => {
 	});
 });
 
+describe("a sign from a session's web", () => {
+	const ABOVE = "QEST-20261021-5GV2AH";
+
+	it("has it told after an hour's quiet where the hypha above it is sealed", async () => {
+		seedQuest(questState(), "Harbour", { id: ABOVE, status: "concluded" });
+		seedQuest(questState(), "Calm Water", { id: QUEST, parent: ABOVE });
+
+		const told = await look(2);
+
+		expect(told?.said).toContain(
+			"The hypha above its own, 5GV2AH, is sealed: the work it branched from has ended.",
+		);
+		expect(told?.line).toMatchObject({
+			quiet_hours: 2,
+			stretch_hours: 1,
+			signs: ["moved-on"],
+		});
+	});
+
+	it("has it told after an hour's quiet where the cell its record names as asker has ended", async () => {
+		seedQuest(questState(), "Calm Water", {
+			id: QUEST,
+			_extra: { asker: "KESTRL" },
+		});
+		mesh = { ...mesh, askerEnded: true };
+
+		const told = await look(2);
+
+		expect(told?.said).toContain(
+			"The cell its record names as asker, KESTRL, has ended.",
+		);
+		expect(told?.line).toMatchObject({ signs: ["asker-ended"] });
+	});
+
+	it("says a twin on its own hypha, which cuts no stretch", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		mesh = { ...mesh, twins: ["OSPREY"] };
+
+		const soon = await look(2);
+		const told = await look(26);
+
+		expect(soon).toBeUndefined();
+		expect(told?.said).toContain(
+			"Another cell is live on its own hypha: OSPREY.",
+		);
+		expect(told?.line).toMatchObject({ stretch_hours: 24, signs: ["twin"] });
+	});
+
+	it("is still held by what holds the session, and says nothing inside the hour", async () => {
+		seedQuest(questState(), "Harbour", { id: ABOVE, status: "retired" });
+		seedQuest(questState(), "Calm Water", { id: QUEST, parent: ABOVE });
+
+		const inside = await look(0.5);
+		mesh = { ...mesh, waits: 1 };
+		const held = await look(2);
+
+		expect([inside, held]).toEqual([undefined, undefined]);
+		expect(recorded()).toEqual([]);
+	});
+
+	it("asks the mesh nothing short of its stretch where its record names no cell as asker", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+
+		expect(await look(2)).toBeUndefined();
+		expect(askers, "the mesh is asked nothing").toEqual([]);
+	});
+});
+
 describe("remains a session put that went unanswered", () => {
 	const PUT = NOON - 2 * HOUR - 60_000;
 	const KEPT = {
@@ -327,6 +430,27 @@ describe("remains a session put that went unanswered", () => {
 				remains: KEPT.id,
 			},
 		]);
+	});
+
+	it("are said to it though its strip says what it waits on, since it waits on their answer", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+
+		const told = await look(2, true);
+
+		expect(told?.said).toContain(UNANSWERED_REASON);
+	});
+
+	it("are not said where the mesh holds an answer from a cell they were put to", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+		mesh = { ...mesh, taken: "HARBOR" };
+
+		expect(await look(2)).toBeUndefined();
+		expect(remains, "the mesh was asked of these remains").toEqual([
+			{ id: KEPT.id, to: KEPT.to },
+		]);
+		expect(recorded()).toEqual([]);
 	});
 
 	it("are not said again once it was told, nor before two hours, nor of a need", async () => {
@@ -363,9 +487,16 @@ describe("a session's look at its flow", () => {
 	/** A session with the watch on, quiet `hours` at noon. */
 	function watched(hours: number, over: Record<string, unknown> = {}) {
 		const handlers = new Map<string, Handler>();
+		const heard = new Map<string, (data: unknown) => void>();
 		const said: string[] = [];
 		const pi = {
-			events: { ...bus, on: () => () => {} },
+			events: {
+				...bus,
+				on: (channel: string, handler: (data: unknown) => void) => {
+					heard.set(channel, handler);
+					return () => {};
+				},
+			},
 			on: (event: string, handler: Handler) => handlers.set(event, handler),
 			sendUserMessage: (text: string) => said.push(text),
 		};
@@ -392,6 +523,12 @@ describe("a session's look at its flow", () => {
 			said,
 			start: () => handlers.get("session_start")?.({ reason: "startup" }, ctx),
 			shutdown: () => handlers.get("session_shutdown")?.({}, ctx),
+			/** Why its park is refused, asked as its idle clock asks. */
+			parkRefused: (over: Partial<ParkAsk> = {}): string[] => {
+				const ask = { session: SESSION, refusals: [], ...over };
+				heard.get(PARK_ASK)?.(ask);
+				return ask.refusals;
+			},
 			waitsInStrip: () => {
 				strip = true;
 			},
@@ -428,6 +565,134 @@ describe("a session's look at its flow", () => {
 
 		expect(session.said).toEqual([]);
 		expect(recorded()).toEqual([]);
+	});
+
+	it("says it at the first look where its pi began by starting itself again, which nobody reopened", async () => {
+		const again = {
+			type: "custom",
+			customType: "reload-restarting",
+			data: { at: new Date(NOON - 60_000).toISOString() },
+		};
+		const session = watched(26, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => [...quietFor(26), again],
+			},
+		});
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
+	});
+
+	/** Have a look beside it wake the session at the time it named. */
+	function wokenAtItsTime(): void {
+		keepWill(places.flow, {
+			session: SESSION,
+			cell: "SKIFF1",
+			since: NOON - 26 * HOUR,
+			wakes_at: new Date(NOON - HOUR).toISOString(),
+		});
+		const parkedAt = new Date(NOON - 20 * HOUR).toISOString();
+		const line = wakeDue(places.flow, NOON, {
+			parked: () => ({ parkedAt, wake: "/run/wake" }),
+			wake: () => true,
+		});
+		expect(line?.session, "woken").toBe(SESSION);
+	}
+
+	it("says it at the first look where its pi was woken at the time it named", async () => {
+		wokenAtItsTime();
+		const session = watched(26);
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
+		expect(recorded().map((line) => (line as { kind: string }).kind)).toEqual([
+			"wake",
+			"fallow",
+		]);
+	});
+
+	/** What a woken session's log gains as the mesh has it read the news that waited. */
+	const newsRead = (minutes: number) => {
+		const timestamp = new Date(NOON + minutes * 60_000).toISOString();
+		const news = { from: "HARBOR", to: ["#repo/ferries"], text: "landed" };
+		return [
+			{
+				type: "custom_message",
+				customType: "mesh",
+				timestamp,
+				details: { messages: [news] },
+			},
+			{ type: "custom_message", customType: "mesh", timestamp },
+			{
+				type: "message",
+				timestamp,
+				message: { role: "assistant", content: [{ type: "text", text: "." }] },
+			},
+		];
+	};
+
+	it("says it though the wake had it read the news that waited, which is no flow", async () => {
+		wokenAtItsTime();
+		const session = watched(26, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => [...quietFor(26), ...newsRead(1)],
+			},
+		});
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toHaveLength(1);
+	});
+
+	it("says nothing where a line was written to it since the wake", async () => {
+		wokenAtItsTime();
+		const line = {
+			type: "message",
+			timestamp: new Date(NOON + 60_000).toISOString(),
+			message: { role: "user", content: "carry on with the quay" },
+		};
+		const session = watched(26, {
+			sessionManager: {
+				getSessionId: () => SESSION,
+				getBranch: () => [...quietFor(26), ...newsRead(1), line],
+			},
+		});
+		session.start();
+
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.said).toEqual([]);
+	});
+
+	it("is not parked again before that look has read its flow", async () => {
+		wokenAtItsTime();
+		const session = watched(26);
+		session.start();
+
+		expect(session.parkRefused()).toEqual([
+			"it was woken at the time it named and has not read its flow yet",
+		]);
+		expect(session.parkRefused({ restart: true }), "a restart").toEqual([]);
+		expect(session.parkRefused({ session: "another" }), "another's").toEqual(
+			[],
+		);
+		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
+
+		expect(session.parkRefused(), "once it looked").toEqual([]);
+	});
+
+	it("is parked as ever where nothing woke it at a time it named", () => {
+		const session = watched(26);
+		session.start();
+
+		expect(session.parkRefused()).toEqual([]);
 	});
 
 	it.each<[string, Record<string, unknown>]>([

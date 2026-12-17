@@ -3,6 +3,7 @@
 
 use super::super::super::super::Shared;
 use super::beside::{skiff_beside_machines, sprouts};
+use super::ended::asks_socket;
 use super::named::declares_a_worker;
 use super::*;
 use crate::declared::Kind;
@@ -190,6 +191,29 @@ async fn a_strict_hold_sprouts_on_the_machine_that_made_its_own() {
     );
 }
 
+// The answer says the fence this node declared for the lane's start,
+// so the cell that asked knows what its lane can't reach that its own
+// hold can. A lane on the machine that made a worker is declared
+// strict whatever its asker's hold runs in, and its answer says so,
+// where one beside on a worker says the agent fence.
+#[tokio::test]
+async fn a_sprout_on_the_machine_that_made_this_one_is_answered_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_made_by_a_persons(dir.path());
+    let _kestrel = skiff.asks.starting_as("kestrel", "0f0f0f0f");
+    let asked = json!({"Sprout": {"words": ["Count what began at home"], "on": "kestrel"}});
+    assert_eq!(
+        asks_socket(&skiff, &asked).await,
+        json!({"Ok": {"Sprouted": {
+            "machine": "kestrel",
+            "held": "0f0f0f0f",
+            "address": "K0F0F0",
+            "fence": "strict",
+        }}}),
+        "kestrel, its hold, the address its session is present as and the strict fence declared"
+    );
+}
+
 // That machine cuts no tree and holds none of the asking hold's, so a
 // lane there names no folder and no zone but the word for none, and
 // one no link reaches is asked nothing. Each refusal is short and
@@ -200,10 +224,11 @@ async fn a_sprout_on_the_machine_that_made_this_one_is_refused_a_zone_a_folder_o
     let (skiff, given, _book) = skiff_made_by_a_persons(dir.path());
     let unreached = json!({"words": ["hello"], "on": "kestrel"});
     let refused = sprouts(&skiff, unreached).await.expect_err("no link");
-    assert!(
-        refused.starts_with("no link here reaches kestrel")
-            && refused.ends_with("ask again once one does"),
-        "that no link reaches it, and what to do: {refused}"
+    assert_eq!(
+        refused,
+        "no link here reaches kestrel, which made skiff, so 5e551011 sprouts nothing there \
+         now: ask again once one does",
+        "that no link reaches it, and what to do"
     );
     assert!(
         refused.len() <= 240,
@@ -216,10 +241,11 @@ async fn a_sprout_on_the_machine_that_made_this_one_is_refused_a_zone_a_folder_o
         json!({"words": ["hello"], "on": "kestrel", "folder": "none"}),
     ] {
         let refused = sprouts(&skiff, named.clone()).await.expect_err("a tree");
-        assert!(
-            refused.contains("kestrel made skiff")
-                && refused.ends_with("ask it there with no folder and no zone"),
-            "{named}: that it cuts no tree, and what to ask: {refused}"
+        assert_eq!(
+            refused,
+            "kestrel made skiff and cuts no tree for a sprout, nor is 5e551011's tree there, \
+             so a lane there begins with no repository: ask it there with no folder and no zone",
+            "{named}: that it cuts no tree, and what to ask"
         );
         assert!(
             refused.len() <= 240,

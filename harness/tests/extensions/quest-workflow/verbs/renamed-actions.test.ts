@@ -78,6 +78,16 @@ describe("an action said in the mycelium's words", () => {
 		}
 	});
 
+	it("finds by the status a row showed, as by the one a record keeps", () => {
+		expect(keptCall({ action: "find", status: "growing" }).status).toBe(
+			"active",
+		);
+		expect(keptCall({ action: "find", status: "blocked" }).status).toBe(
+			"blocked",
+		);
+		expect(keptCall({ action: "find" })).not.toHaveProperty("status");
+	});
+
 	it("offers no act of its own for a layout or a straight priority", () => {
 		for (const unsaid of [
 			"spawn-tab",
@@ -274,6 +284,22 @@ describe("a hypha named by its tag", () => {
 		const call = { action: "extend", id: "QEST-20261128-F0BKO3" };
 
 		expect(withTagsNamed(call, root("QEST-20261128-F0BKO3"))).toBe(call);
+	});
+
+	it("is found by a long id under the prefix its folder doesn't carry", () => {
+		const old = root("QEST-20261128-F0BKO3");
+		expect(
+			withTagsNamed({ action: "extend", id: "HYPH-20261128-F0BKO3" }, old),
+		).toEqual({ action: "extend", id: "QEST-20261128-F0BKO3" });
+
+		const renamed = root("HYPH-20261128-F0BKO3");
+		expect(
+			withTagsNamed({ action: "extend", id: "QEST-20261128-F0BKO3" }, renamed),
+		).toEqual({ action: "extend", id: "HYPH-20261128-F0BKO3" });
+		expect(withTagsNamed({ action: "extend", id: "F0BKO3" }, renamed)).toEqual({
+			action: "extend",
+			id: "HYPH-20261128-F0BKO3",
+		});
 	});
 
 	it("stays as said where no hypha here, or more than one, ends in it", () => {

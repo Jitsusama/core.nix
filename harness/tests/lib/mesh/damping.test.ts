@@ -11,6 +11,8 @@ import {
 	MOST_IN_FULL_FROM_ONE,
 	MOST_PUT_FROM_ONE,
 	MOST_REPLY_DEPTH,
+	NO_ROOM,
+	spared,
 } from "../../../lib/mesh/damping.ts";
 import { ALL } from "../../../lib/mesh/group.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
@@ -234,6 +236,40 @@ describe("a sender's news", () => {
 		expect(damper.damp(fyi(), note, 0, at, many("WCJQSG")).attention).toBe(
 			"glance",
 		);
+	});
+});
+
+describe("an hour with no room left", () => {
+	const news = message({ intent: "fyi", to: [ALL], text: "main is green" });
+	const beside: Heed = {
+		attention: "note",
+		why: "not judged, so noted",
+		beside: true,
+	};
+
+	it("glances at news that bears on nothing the peer holds", () => {
+		expect(spared(news, beside, 0)).toEqual({
+			attention: "glance",
+			why: `not judged, so noted, ${NO_ROOM}`,
+		});
+	});
+
+	it("hands the same news over whole while the hour has room", () => {
+		expect(spared(news, beside, 1)).toBe(beside);
+	});
+
+	it("hands over whole whatever bears on the peer, is put to it or is no news", () => {
+		const own: Heed = { attention: "note", why: "about this peer's work" };
+		const put: Heed = {
+			attention: "note",
+			why: "sent to this peer",
+			put: true,
+		};
+		const finding = message({ intent: "finding", to: [ALL] });
+
+		expect(spared(news, own, 0)).toBe(own);
+		expect(spared(news, put, 0)).toBe(put);
+		expect(spared(finding, beside, 0)).toBe(beside);
 	});
 });
 

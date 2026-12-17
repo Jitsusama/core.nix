@@ -190,7 +190,9 @@ function mayBeOf(session: string | undefined, on: SensesStartedOn): boolean {
  * watch's sense going up or down, or a start holding what it kept,
  * writes nothing, nor does one holding none in a log that never kept
  * any. So over an entry naming another session or none, it keeps its
- * own at once, also where it holds none.
+ * own at once, also where it holds none. `entries` is the branch the
+ * session stands on, which is all a start reads: a session whose leaf
+ * moves makes its keeper again over the branch it moved to.
  */
 export function sensesKeeper(
 	entries: readonly unknown[],

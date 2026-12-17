@@ -6,10 +6,15 @@ use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::thread;
 
-use agents::peered::Shell;
+use agents::peered::Proof;
 use agents::said::Said;
 
 use super::*;
+
+/// Cases of words that say they are a page's, and of a page's answer
+/// kept, in a file of their own since this one is near its length.
+#[path = "main_page_tests.rs"]
+mod page;
 
 /// An answer and an act pressed on the launcher each say the node that
 /// surface, the answer through wants.rs and the act through acts.rs, and
@@ -142,8 +147,16 @@ struct Stood {
 }
 
 /// The daemon's socket stood up under `name`, with `shell` saying whose
-/// connection is the shell's in place of the kernel, where given.
-fn stood(name: &str, shell: Option<Shell>) -> Stood {
+/// connection is the shell's in place of the kernel, where given, and
+/// no connection the sites' server's.
+fn stood(name: &str, shell: Option<Proof>) -> Stood {
+    let sites: Proof = |_| Err(agents::asker::NOT_THE_SITES.to_string());
+    stood_with(name, (shell, sites), Wants::default())
+}
+
+/// [`stood`] with `sites` saying whose connection is the sites'
+/// server's, and `wants` the wants its answers are held to.
+fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) -> Stood {
     let folder = std::env::temp_dir().join(format!("agents-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a folder for the sockets");
@@ -154,7 +167,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         told.clone(),
         Some(at_node.clone()),
         Routes::default(),
-        (Landings::default(), Wants::default()),
+        (Landings::default(), wants),
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
@@ -162,8 +175,15 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
     let presses = match shell {
-        Some(shell) => Presses { answers, shell },
-        None => Presses::by_the_shell(answers),
+        Some(shell) => Presses {
+            answers,
+            shell,
+            sites,
+        },
+        None => Presses {
+            sites,
+            ..Presses::by_the_shell(answers)
+        },
     };
     sprouts_for_the_shell(
         &shared,
@@ -172,6 +192,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         told,
         (starts, Said::default()),
         presses,
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -273,6 +294,28 @@ fn a_talk_pressed_on_the_daemons_socket_keeps_whom_he_spoke_to() {
     );
 }
 
+/// Stands in for a node asked one steer by either road: the first line
+/// it was asked, and the second where one came, which is the steer of
+/// one asked through the interface, after its hello.
+fn either_asked(node: &UnixListener) -> (String, Value) {
+    let (stream, _) = node.accept().expect("the act asks the node");
+    let mut answering = stream.try_clone().expect("a stream to answer on");
+    let mut asks = BufReader::new(stream).lines();
+    let first = asks.next().expect("a first line").expect("a line");
+    // One line answers the steer on either road, the interface's by
+    // its id and the socket's own by its shape, so the case ends on
+    // what it asserts and not on a wait: a steer marked is asked in
+    // one line, and no second comes.
+    let both =
+        r#"{"id": 2, "steered": {"machine": "here"}, "Ok": {"Steered": {"machine": "here"}}}"#;
+    writeln!(answering, "{both}").expect("the steer answered");
+    let steer = asks.next().and_then(Result::ok).unwrap_or_default();
+    (
+        first,
+        serde_json::from_str::<Value>(&steer).unwrap_or(Value::Null),
+    )
+}
+
 /// A talk from the same connection, which a stand-in says is the
 /// shell's, with no word that a key of his made it, as the shell sends
 /// one a walk from outside or a terminal's `launcher do` asked for: it
@@ -285,24 +328,7 @@ fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
         socket,
         ..
     } = stood("shell-walked", Some(|_| Ok(())));
-    let standing_in = thread::spawn(move || {
-        let (stream, _) = node.accept().expect("the act asks the node");
-        let mut answering = stream.try_clone().expect("a stream to answer on");
-        let mut asks = BufReader::new(stream).lines();
-        let first = asks.next().expect("a first line").expect("a line");
-        // One line answers the steer on either road, the interface's by
-        // its id and the socket's own by its shape, so the case ends on
-        // what it asserts and not on a wait: a talk marked is asked in
-        // one line, and no second comes.
-        let both =
-            r#"{"id": 2, "steered": {"machine": "here"}, "Ok": {"Steered": {"machine": "here"}}}"#;
-        writeln!(answering, "{both}").expect("the steer answered");
-        let steer = asks.next().and_then(Result::ok).unwrap_or_default();
-        (
-            first,
-            serde_json::from_str::<Value>(&steer).unwrap_or(Value::Null),
-        )
-    });
+    let standing_in = thread::spawn(move || either_asked(&node));
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
     let ask = json!({"id": 1, "ask": "talk", "address": "P9R1KI", "text": "go on"});
     writeln!(asking, "{ask}").expect("the talk is asked");
@@ -327,6 +353,117 @@ fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
         answer["steered"],
         json!({"machine": "here"}),
         "steered, and refused nothing: {answer}"
+    );
+}
+
+/// The sites' server and no shell, as a stand-in says a connection is.
+const BY_THE_SITES: (Option<Proof>, Proof) = (
+    Some(|_| Err(agents::asker::REFUSED.to_string())),
+    |_| Ok(()),
+);
+
+/// A talk on the daemon's own socket from a connection a stand-in says
+/// is the sites' server's, saying nothing of a key or a surface, as that
+/// server sends a page's words: it is asked of the node as its socket
+/// says a steer, naming the page, and answered the surface the node
+/// laid.
+#[test]
+fn the_daemons_socket_says_a_page_pressed_the_words_its_sites_server_asks() {
+    let Stood {
+        folder,
+        node,
+        socket,
+        ..
+    } = stood_with("page-talked", BY_THE_SITES, Wants::default());
+    let laid = r#"{"Ok":{"Steered":{"machine":"here","surface":"page"}}}"#;
+    let standing_in = thread::spawn(move || wire_asked(&node, laid));
+    let talk = json!({"id": 2, "ask": "talk", "address": "ABCDEF", "text": "his words"});
+    let answer = asked_alone(&socket, &talk);
+    let ask = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    let steer = &ask["Steer"];
+    assert_eq!(
+        (
+            &steer["address"],
+            &steer["surface"],
+            &steer["steer"]["text"]
+        ),
+        (&json!("ABCDEF"), &json!("page"), &json!("his words")),
+        "the node wasn't asked a steer of his words that a page pressed: {ask}"
+    );
+    assert_eq!(
+        (&steer["steer"]["from"], steer["steer"].get("surface")),
+        (&json!("joel"), None),
+        "the words aren't said as his, or say a surface to their session: {ask}"
+    );
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "here", "surface": "page"}),
+        "the sites' server wasn't answered the surface the node laid: {answer}"
+    );
+}
+
+/// An act from that same connection is steered as every act was: through
+/// the node's interface, naming no surface. Only words are a page's.
+#[test]
+fn the_daemons_socket_marks_no_act_its_sites_server_sends() {
+    let Stood {
+        folder,
+        node,
+        socket,
+        ..
+    } = stood_with("page-acted", BY_THE_SITES, Wants::default());
+    let standing_in = thread::spawn(move || either_asked(&node));
+    let pause = json!({"id": 2, "ask": "pause", "address": "ABCDEF"});
+    let answer = asked_alone(&socket, &pause);
+    let (first, steer) = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        first.contains(r#""hello""#),
+        "an act the sites' server sent didn't go through the interface, unmarked: {first}"
+    );
+    assert_eq!(
+        (&steer["steer"]["act"], steer.get("surface")),
+        (&json!("pause"), None),
+        "the act wasn't steered naming no surface: {steer}"
+    );
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "here"}),
+        "it wasn't steered and refused nothing: {answer}"
+    );
+}
+
+/// An answer in the person's own words to a session nothing hears,
+/// from the sites' server, is kept and answered `kept` with the page
+/// beside it; a pick from it is kept naming no surface, as any
+/// program's is. The node is asked for neither.
+#[test]
+fn the_daemons_socket_says_a_pages_words_kept_and_a_pick_kept_bare() {
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF", "unheard": true,
+        "answers": {"want": "which"}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let Stood { folder, socket, .. } = stood_with("page-kept", BY_THE_SITES, wanted);
+    let answer = |with: Value| {
+        let mut ask = json!({"id": 2, "ask": "answer", "address": "ABCDEF", "want": "which"});
+        for (field, given) in with.as_object().into_iter().flatten() {
+            ask[field] = given.clone();
+        }
+        asked_alone(&socket, &ask)
+    };
+    let words = answer(json!({"other": "the blue key"}));
+    let pick = answer(json!({"value": "this"}));
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(
+        (&words["kept"], words.get("surface")),
+        (&json!("ABCDEF"), Some(&json!("page"))),
+        "his words from a page weren't answered as kept, the page beside them: {words}"
+    );
+    assert_eq!(
+        (&pick["kept"], pick.get("surface")),
+        (&json!("ABCDEF"), None),
+        "a pick from a page wasn't answered as kept naming no surface: {pick}"
     );
 }
 
@@ -554,6 +691,7 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
         address: "SKIFF".to_owned(),
         ask,
         record: Value::Null,
+        surface: None,
     };
     let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
     assert_eq!(

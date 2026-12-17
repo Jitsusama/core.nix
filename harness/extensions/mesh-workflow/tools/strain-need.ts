@@ -9,7 +9,9 @@
  * some of it, found from this peer's own ties, or to a cell started
  * beside it where no other cell does and this peer may start one. The
  * cell it reached may turn it away, and it then goes on as any need
- * of this peer's does (need-sent-on.ts).
+ * of this peer's does (need-sent-on.ts), while this peer is still put
+ * as much: once its overload has passed the need goes no further
+ * ({@link overloadPassed}).
  *
  * Putting it takes no turn of the model and tells the session
  * nothing: the need is its harness's, in its name, in fixed words.
@@ -24,7 +26,7 @@ import { homeOf, NEED } from "../../../lib/mesh/group.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import { isUnread } from "../../../lib/mesh/message-file.ts";
 import { needPutOmni } from "../../../lib/mesh/need-onward.ts";
-import { needId } from "../../../lib/mesh/need-route.ts";
+import { needId, wordsOf } from "../../../lib/mesh/need-route.ts";
 import { keptNeedStarts } from "../../../lib/mesh/need-start.ts";
 import {
 	easedFrom,
@@ -32,9 +34,12 @@ import {
 	HOUR_READ_FROM,
 	isPutToCell,
 	keepStrain,
+	notOffered,
 	OVERLOADED_FROM,
 	overloadedKey,
 	overloadSaid,
+	putToEach,
+	STOPPED,
 	type Stood,
 	type StrainLine,
 	standsIn,
@@ -48,6 +53,7 @@ import {
 import { readEachOff, stampedAt } from "../../../lib/mesh/transport.ts";
 import { type Local, peers } from "./local.ts";
 import { needRead } from "./need.ts";
+import type { NeedStarted } from "./need-start.ts";
 
 /**
  * How long after one judging the next may come: the hour's messages
@@ -68,9 +74,6 @@ const MOST_TRIES = 3;
 
 /** A day, in milliseconds. */
 const DAY_MS = 24 * 60 * 60_000;
-
-/** Why no need is put while the person has stopped the mesh. */
-const STOPPED = "a stop of the person's stands";
 
 /** How far ahead of this machine's clock a message's stamp may be and count. */
 const AHEAD_MS = 5 * 60_000;
@@ -213,8 +216,8 @@ async function judge(
 	if (kept.since === undefined && counted < OVERLOADED_FROM) {
 		return { stands: false, read: false, owed: false };
 	}
-	const weight = await heardInTheHour(at, now);
-	const { heard, median, by, cells } = weight;
+	const { weight, each } = await heardInTheHour(at, now);
+	const { heard, spread, asks, median, by, cells } = weight;
 	const line: Keep = (moved, more) =>
 		keepStrain(where.dir, now, {
 			at: strainTime(now),
@@ -223,18 +226,18 @@ async function judge(
 			...more,
 		});
 	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
-	const strain = { cell, heard, median };
+	const strain = { cell, heard, median, by, asks, each };
 	if (kept.since !== undefined && kept.said !== undefined) {
-		if (easedFrom(heard)) {
+		if (easedFrom(spread)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
-			await line("eased", { heard, stood: seconds, why: "fell" });
+			await line("eased", { heard, spread, stood: seconds, why: "fell" });
 			return { stands: false, read: true, owed: false };
 		}
 		// Said again on each later UTC day it still stands, so every day's
 		// file names what stood in it and the line never ages out of reach.
 		if (kept.said < now - (now % DAY_MS)) {
 			const since = strainTime(kept.since);
-			await line("stands", { heard, median, by, cells, since });
+			await line("stands", { heard, spread, asks, median, by, cells, since });
 		}
 		// A need on a later day, or after a try that put none, is owed
 		// only while both bars are met again: between easing and the bar
@@ -248,10 +251,64 @@ async function judge(
 	if (!standsOverloaded(weight)) {
 		return { stands: false, read: true, owed: false };
 	}
-	await line("stands", { heard, median, by, cells });
+	await line("stands", { heard, spread, asks, median, by, cells });
 	if (!owed) return { stands: true, read: true, owed };
 	const put = await putNeed(at, where, strain, now, kept, line);
 	return { stands: true, read: true, owed: !put };
+}
+
+/**
+ * What this peer was put by address in the hour before `now`, where
+ * `need` is one its own overload put and that overload has passed, as
+ * an easing reads it; nothing where the need is no strain's or the
+ * peer is still put as much. Asked as the cell a need reached turns
+ * it away: on 16 December 2026 a need two cells had turned away
+ * started a cell two hours and twenty-three minutes after it was put,
+ * forty minutes after the last of what it named, and that cell found
+ * nothing to take up. The line that says it went no further is kept
+ * as held, since no cell was asked and it is no try.
+ */
+export async function overloadPassed(
+	at: Local,
+	dir: string,
+	need: string,
+	now: number,
+): Promise<number | undefined> {
+	const keys = at.peer.addresses.map(overloadedKey);
+	const own = (await strainsKept(dir, now)).some(
+		(line) =>
+			line.moved === "putting" &&
+			line.need === need &&
+			keys.includes(line.strain),
+	);
+	if (!own) return undefined;
+	const { heard, spread } = (await heardInTheHour(at, now)).weight;
+	if (!easedFrom(spread)) return undefined;
+	await keepStrain(dir, now, {
+		at: strainTime(now),
+		strain: overloadedKey(at.peer.signature),
+		moved: "unneeded",
+		need,
+		held: true,
+		why: `the cell it reached turned it away after this cell's overload had passed (the last hour's count by address: ${heard}), so it went no further`,
+	});
+	return heard;
+}
+
+/** Why asking a cell for a need started none, in a few words. */
+function notStartedWhy(
+	came: Exclude<NeedStarted, { went: "started" }>,
+): string {
+	switch (came.went) {
+		case "may-have":
+			return `one may have: ${came.reason}`;
+		case "begun":
+			return "one was asked for these words within the hour";
+		case "held":
+			return `the starts of this ${came.by === "asker" ? "cell" : "machine"} have reached their number`;
+		case "unstarted":
+			return came.reason;
+	}
 }
 
 /** Keeps a line of this peer's strain at the judging's moment. */
@@ -265,12 +322,20 @@ type Keep = (
  * message once whichever of its addresses it names, and what the
  * median of the other live cells was put (`weighed`).
  */
-async function heardInTheHour(at: Local, now: number): Promise<Weighed> {
+async function heardInTheHour(
+	at: Local,
+	now: number,
+): Promise<{ weight: Weighed; each: ReadonlyMap<string, number> }> {
 	const messages = await hourRead(at, now);
 	const live = new Set(
 		(await peers(at)).present.flatMap((one) => one.addresses),
 	);
-	return weighed(messages, at.peer.addresses, (address) => live.has(address));
+	return {
+		weight: weighed(messages, at.peer.addresses, (address) =>
+			live.has(address),
+		),
+		each: putToEach(messages),
+	};
 }
 
 /**
@@ -310,12 +375,22 @@ async function hourRead(at: Local, now: number): Promise<Message[]> {
  * the lane started for it, or why none was put. Answers whether it
  * was put. What holds a need back before the network is asked (a
  * stop, no presence, no work said) is kept once as held and is no
- * try: the need is still owed when what held it is gone.
+ * try: the need is still owed when what held it is gone. A cell found
+ * that is offered no load (`notOffered`) is sent nothing: its need is
+ * as one no cell holds, and a cell is asked for beside it where this
+ * peer may start one.
  */
 async function putNeed(
 	at: Local,
 	where: StrainAt,
-	strain: { cell: string; heard: number; median: number },
+	strain: {
+		cell: string;
+		heard: number;
+		median: number;
+		by: number;
+		asks: number;
+		each: ReadonlyMap<string, number>;
+	},
 	now: number,
 	kept: Stood,
 	line: Keep,
@@ -330,10 +405,17 @@ async function putNeed(
 	if (asker === undefined || presence === undefined) {
 		return hold("this peer has no presence to ask from");
 	}
-	// What the node lists a cell by: its hypha's title and the subjects
-	// it declares. A session on none says only where it runs, and a
-	// path's words would route a need, or start a cell, by a folder.
-	const about = [presence.questInfo?.title ?? "", ...(presence.subjects ?? [])]
+	// What the node lists a cell by, its hypha's title and the subjects
+	// it declares, and what the cell says it is for: a title is given
+	// once and a cell's work moves on from it, so a need by the title
+	// alone went to cells of work its asker had left. A session on no
+	// hypha says only where it runs, and a path's words would route a
+	// need, or start a cell, by a folder.
+	const about = [
+		presence.questInfo?.title ?? "",
+		presence.mission?.purpose ?? "",
+		...(presence.subjects ?? []),
+	]
 		.join(" ")
 		.trim();
 	if (about === "") return hold("this cell says no work to route a need by");
@@ -367,6 +449,32 @@ async function putNeed(
 	// meanwhile: it holds what is about to go, as it would have before.
 	if (where.stopStands()) {
 		await line("unneeded", { need, why: STOPPED, held: true });
+		return false;
+	}
+	const thin = notOffered({
+		cell: read.to,
+		by: read.need?.by ?? [],
+		heard: strain.each.get(read.to) ?? 0,
+	});
+	if (thin !== undefined) {
+		const came = await at.startForNeed?.({
+			need,
+			asker,
+			words: wordsOf(about),
+			about,
+			text,
+			intent: "finding",
+			at: now,
+		});
+		if (came?.went === "started") {
+			await line("needed", { need, started: `${came.held}@${came.machine}` });
+			return true;
+		}
+		const none =
+			came === undefined
+				? "no cell can be started for it here"
+				: `no cell was started for it (${notStartedWhy(came)})`;
+		await line("unneeded", { need, why: strainWhy(`${thin}, and ${none}`) });
 		return false;
 	}
 	const sent = at.transport.send({

@@ -7,11 +7,13 @@ import {
 	keptAction,
 	keptKind,
 	keptPriority,
+	keptStatus,
 	saidActions,
 	saidId,
 	saidKind,
 	saidPriority,
 	saidStage,
+	saidStanding,
 	saidStatus,
 	tagOf,
 } from "../../../lib/core/quest/said.ts";
@@ -55,6 +57,33 @@ describe("the mycelium's words for what the workflow keeps", () => {
 		expect(saidStatus("blocked")).toBe("blocked");
 	});
 
+	it("says where a hypha stands in the words the tool takes back", () => {
+		expect(
+			saidStanding({
+				kind: "subquest",
+				status: "active",
+				priority: "driving",
+				parent: "QEST-20261128-F0BKO3",
+			}),
+		).toBe(
+			"kind: ramus  status: growing  priority: apical  leading: QEST-20261128-F0BKO3",
+		);
+		expect(
+			saidStanding({
+				kind: "quest",
+				status: "paused",
+				priority: "unranked",
+				parent: null,
+			}),
+		).toBe("kind: hypha  status: paused  priority: unranked  leading: none");
+	});
+
+	it("keeps a status by the record's word, whichever word a filter says", () => {
+		expect(
+			["growing", "active", "autolysed", "Regressed", "paused"].map(keptStatus),
+		).toEqual(["active", "active", "concluded", "retired", "paused"]);
+	});
+
 	it("keeps an action by the workflow's word, whatever word said it", () => {
 		expect(keptAction("germinate")).toBe("create");
 		expect(keptAction("create")).toBe("create");
@@ -84,6 +113,7 @@ describe("the mycelium's words for what the workflow keeps", () => {
 describe("a hypha's tag", () => {
 	it("is the six letters and digits its long id ends in", () => {
 		expect(tagOf("QEST-20261128-F0BKO3")).toBe("F0BKO3");
+		expect(tagOf("HYPH-20261128-F0BKO3")).toBe("F0BKO3");
 		expect(tagOf("F0BKO3")).toBe("F0BKO3");
 		expect(saidId("QEST-20261128-F0BKO3")).toBe("F0BKO3");
 		expect(saidId("PLAN-20261128-F0BKO3")).toBe("PLAN-20261128-F0BKO3");

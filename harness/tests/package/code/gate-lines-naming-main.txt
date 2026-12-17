@@ -11,6 +11,7 @@ gate-objects.sh: asked_main=$main_id
 gate-objects.sh: at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
 gate-objects.sh: base=$began_on
 gate-objects.sh: cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
+gate-objects.sh: gate_named "$main_id"
 gate-objects.sh: gate_next "$asked_id $main_id $asked_main" "$@"
 gate-objects.sh: gate_own() { echo "$asked_main..$asked_id"; }
 gate-objects.sh: if ! cut=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id"); then
@@ -41,23 +42,48 @@ gate-there-run.sh: git -C "$tree/head" archive "$from" scripts | tar -x -C "$tre
 gate-there-run.sh: if ! git cat-file -e "$main:$folder/scripts/merge-gate.sh" 2> /dev/null; then
 gate-there-run.sh: if ! git fetch -q --no-tags origin main; then
 gate-there-run.sh: main=$(git rev-parse FETCH_HEAD)
+hgate-run.sh: MAIN_SHA=${MAIN_SHA:-}
+hgate-run.sh: [[ -n $MAIN_SHA && -z $MERGED && $1 == 0 ]] || rm -rf "$here/out/join.txt"
+hgate-run.sh: [[ -n $MERGED ]] || before=$MAIN_SHA
+hgate-run.sh: [[ -z $MAIN_SHA ]] || joined_of=". What was installed is what git made of the main named and the head: where the head's own run installs, a lockfile joined of the two is the likely cause, and the head is made again on main"
+hgate-run.sh: [[ -z $MAIN_SHA || (${#MAIN_SHA} == 40 && $MAIN_SHA != *[!0123456789abcdef]*) ]] ||
+hgate-run.sh: [[ -z $MAIN_SHA || -n $MERGED ]] || from=$MAIN_SHA
+hgate-run.sh: [[ -z $MAIN_SHA || -n $MERGED || -n $PACKAGE ]] ||
+hgate-run.sh: [[ -z $MAIN_SHA || -z $NET ]] ||
 hgate-run.sh: [[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh" 2>> ../out/clone.log || has_gate=1
+hgate-run.sh: bare diff --name-only -z --no-renames "$MAIN_SHA" "$main" -- ":(top,literal)$list" "${named[@]}" \
+hgate-run.sh: bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
+hgate-run.sh: bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
 hgate-run.sh: from=$main
 hgate-run.sh: git -C ../before.git update-ref refs/heads/main "$before"
 hgate-run.sh: git archive "$laying" scripts 2>> ../out/clone.log | tar -x -C ../gate 2>> ../out/clone.log
-hgate-run.sh: git commit-tree --no-gpg-sign "$made" -p "$main" -p "$HEAD_SHA" \
+hgate-run.sh: git commit-tree --no-gpg-sign "$made" -p "$main" -p "$weighed" \
 hgate-run.sh: git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
 hgate-run.sh: git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main 2>> ../out/clone.log || {
 hgate-run.sh: git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
 hgate-run.sh: git update-ref refs/remotes/origin/main "$before"
-hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+hgate-run.sh: if [[ -n $MAIN_SHA && $worst == 0 ]]; then
+hgate-run.sh: if [[ -n $MAIN_SHA ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null; then
+hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
+hgate-run.sh: if [[ -n $MAIN_SHA ]]; then
+hgate-run.sh: if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+hgate-run.sh: if [[ -n $new ]] && printf 'main %s\nhead %s\ntree %s\n' "$MAIN_SHA" "$HEAD_SHA" "$join_tree" > "$new" && mv -fT "$new" "$joined" && [[ -f $joined && ! -L $joined ]]; then
+hgate-run.sh: if [[ -z $MERGED && $MAIN_SHA != "$main" ]]; then
+hgate-run.sh: if text=$(git cat-file blob "$main:$list" 2>> ../out/clone.log); then
 hgate-run.sh: if word=$(git cat-file blob "$laying:scripts/gate-objects.sh" 2>> ../out/clone.log); then
+hgate-run.sh: join_said="join.txt: main $MAIN_SHA head $HEAD_SHA tree $join_tree"
 hgate-run.sh: made=$(bare merge-tree --write-tree "$main" HEAD 2>> ../out/clone.log)
 hgate-run.sh: main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
+hgate-run.sh: on_main "$MAIN_SHA" || {
 hgate-run.sh: parted=$(bare merge-base "$main" HEAD 2>> ../out/clone.log) || {
+hgate-run.sh: parted=$(git merge-base "$MAIN_SHA" "$HEAD_SHA" 2>> ../out/clone.log) || {
+hgate-run.sh: past=$(git rev-list --first-parent --reverse "$MAIN_SHA..refs/remotes/origin/main" 2>> ../out/clone.log) || past=
+hgate-run.sh: refused "MAIN_SHA is '$MAIN_SHA', no full commit id, so nothing judged $HEAD_SHA."
 hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
+hgate-run.sh: stands=$(bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
+hgate-run.sh: text=$(git cat-file blob "$laying:scripts/both-moved-by-rules.txt" 2>> ../out/clone.log) || return 0
 hgate-run.sh: theirs=$(package_tree "$main") || theirs=
-hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$HEAD_SHA" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
+hgate-run.sh: { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/by-rules" "$T/neither"; } || unread
 hgate-run.sh: { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
 host-gate.sh: base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 host-gate.sh: if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi

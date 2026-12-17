@@ -1,8 +1,9 @@
 /**
  * What a read that finds a change merged keeps of the merge itself:
  * what the change is called, the commit it merged as, whether that is
- * a merge commit and whether `review_offer merge` made it. The net
- * under a merge nobody said (untold.ts) goes by these.
+ * a merge commit and whether `review_offer merge` or a keeper's loop
+ * made it. The net under a merge nobody said (untold.ts) goes by
+ * these.
  */
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -174,5 +175,30 @@ describe("what is kept of a merge beside the change", () => {
 			readAt: NOON,
 			onTrunk: true,
 		});
+	});
+
+	it("reads back a loop's mark with the line its writer left", () => {
+		keepProposed(dir, QUEST, [PULL]);
+		const { byTool: _, ...merged } = BY_TOOL;
+		const byLoop = {
+			person: "Try the count.",
+			noticeKind: "interest",
+		} as const;
+
+		keepStands(kept(), { ...merged, byLoop });
+
+		expect(kept().stands).toEqual({ ...merged, byLoop });
+	});
+
+	// The file is whatever was written to it.
+	it("reads back of a loop's line only what a line may hold", () => {
+		keepProposed(dir, QUEST, [PULL]);
+		const byLoop = { person: "Try\nthe count.", noticeKind: "needs", undo: 3 };
+		writeFileSync(
+			kept().file.replace(/\.json$/, ".state"),
+			JSON.stringify({ v: 1, state: "merged", readAt: NOON, byLoop }),
+		);
+
+		expect(kept().stands?.byLoop).toEqual({ person: "Try the count." });
 	});
 });

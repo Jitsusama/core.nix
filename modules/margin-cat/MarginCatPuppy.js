@@ -50,14 +50,22 @@ const WAGS_BOWED = [BOWING, "puppyPlayBowingWag"];
 const SITS = "puppySettling";
 const LOOKS_UP = "puppyLookingUp";
 const WAGS_SAT = ["puppySettlingWag", SITS];
-// Turned about on the spot to go, drawn facing the way it came and then the way it goes.
+// Stood three quarters round: what it rises into from its bow before it sits, and from its
+// sit to go, drawn facing the way it came and then the way it goes. It stood side on between
+// each, so it swung side on, round, side on (Joel, 2026-12-16 06:19Z: "natural flow").
 const TURNING = "puppyTurning";
-// How long it shows each drawing between two poses, how long it stands before it turns,
+// Its turn about goes through its head square on, its body still the way it came and
+// then the way it goes, as its round's does: it went from facing her to facing away in
+// one mirrored step (Joel, 2026-12-16 06:19Z: "quality of its animations").
+const VEERS = "puppyVeering";
+// How long it shows each drawing between two poses, how long it's up before it turns,
 // and each swing of its tail, in ms at the theme's pace: none under two frames at 60 Hz,
 // and a wag about four swings a second.
 const SHIFTS = 70;
 const RISES = 100;
 const WAGS = 130;
+// How long her eyes are on it as it nears her, and after it has turned to go.
+const EYED = 1500;
 // Its ways onto her top and off it, where her room's end isn't the screen's
 // edge (Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies
 // disappearing at a window edge instead of a screen edge"; 2026-12-14: "I
@@ -149,10 +157,11 @@ function visit(at) {
     const drops = inward.drops;
     const still = (more, ms) => Object.assign({ from: near, to: near, facing: -dir, ms }, more);
     const eyed = BOWS + (at.pause ?? 0);
-    const leaves = [[STANDS, RISES, -dir], [TURNING, SHIFTS, -dir], [TURNING, SHIFTS, dir]];
+    const leaves = [[TURNING, RISES, -dir], [VEERS, SHIFTS, -dir], [VEERS, SHIFTS, dir],
+        [TURNING, SHIFTS, dir]];
     const lands = drops ? drops.ms + DROPS.lands + DROPS.settles : 0;
     const springs = drops ? DROPS.gathers + drops.ms : 0;
-    const parts = trots.ms + RISES + 2 * SHIFTS + springs;
+    const parts = trots.ms + RISES + 3 * SHIFTS + springs;
     const puppy = {
         within: {
             left: x - spare.left - (dir < 0 ? inward.wider : 0),
@@ -169,7 +178,7 @@ function visit(at) {
             } : {}),
             notices: still({ pose: STANDS }),
             eyes: still({ first: DOWN.map(pose => [pose, SHIFTS]), wags: WAGS_BOWED }, eyed),
-            crouches: still({ first: [[DOWN[1], SHIFTS], [STANDS, SHIFTS]], pose: SITS },
+            crouches: still({ first: [[DOWN[1], SHIFTS], [TURNING, SHIFTS]], pose: SITS },
                 Games.HOP.crouches),
             hops: still({ pose: LOOKS_UP }), lands: still({ pose: SITS }),
             looks: still({ wags: WAGS_SAT }, Games.LOOKS),
@@ -181,6 +190,7 @@ function visit(at) {
     };
     const way = Ways.begun(Object.assign({}, at, { facing: at.facedIn ?? 0 }), at.seat);
     Ways.holds(way, "waits", lands + trots.ms);
+    followed(way, dir, lands + trots.ms - EYED, Infinity);
     way.facing = dir;
     Ways.holds(way, "notices", NOTICES);
     Ways.holds(way, "eyes", eyed);
@@ -189,7 +199,20 @@ function visit(at) {
     Ways.holds(way, "lands", Games.HOP.lands);
     Ways.holds(way, "looks", Games.LOOKS);
     Ways.holds(way, "watches", parts);
+    followed(way, dir, 0, RISES + 3 * SHIFTS + EYED);
     return Object.assign(Ways.timed(way), { kind: "puppy", way: dir, yarn: null, puppy });
+}
+
+// In the beat `way` was last given her eyes are on it, on the side `dir` of her, from
+// `from` ms into it until `until`, at the theme's pace: she sat staring out past it all
+// its way in and all its way off, so it came and went looked at by nobody (Joel,
+// 2026-12-16 06:19Z: "natural flow of what it does"). Sat as she is, in the drawing
+// with her eyes that way, or the other where she's drawn mirrored.
+function followed(way, dir, from, until) {
+    const beat = way.legs[way.legs.length - 1];
+    const slow = way.at.slowdown ?? 1;
+    const eyed = MarginCat.glances(true, way.facing > 0 ? -dir : dir, true);
+    beat.posed = into => (into >= from * slow && into < until * slow ? eyed : beat.pose);
 }
 
 // What a `track` shows `since` ms into its beat, at the theme's pace: each of its `first`

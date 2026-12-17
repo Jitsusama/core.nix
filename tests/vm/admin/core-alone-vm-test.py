@@ -5,7 +5,8 @@ core-alone.nix, beside this, runs this through pytest inside the driver
 examples/in-a-realm.nix. Its account's units start with it. pi is run once for one answer,
 which is the harness's first start there. Then one cell is begun by a sprout, as its person
 begins one from a terminal, and every test but the node's own reads that cell: the sprout's
-answer, the model it asked, the agents daemon's records and the portal's window.
+answer, the model it asked, the agents daemon's records and the portal's window. The portal
+then begins a second cell itself, for words typed to it.
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ FOLLOWING = dt.timedelta(minutes=2)
 # What the cell is asked to do, and the name its quest takes from that.
 WORDS = "say where the reef lies"
 NAMED = "Say where the reef lies"
+# What the harness names the cell the portal begins for the words typed to it.
+BEGUN = "Count the kelp"
 # The repository the cell begins in, as the node names it among its places.
 PLACE = "~/src/reef"
 # The terminal the portal runs in: a server of tmux's own, so no other is met.
@@ -196,14 +199,16 @@ def test_the_agents_daemon_lists_that_session_from_the_node(
     assert f"--node {SOCKET}" in started_with, f"the daemon reads another node: {started_with}"
 
 
-def test_the_portal_opens_that_cell_lists_it_and_offers_the_nodes_places(
+def test_the_portal_opens_that_cell_begins_new_work_and_lists_both(
     portal: BaseMachine,
 ) -> None:
-    """The portal opens the cell by its address, offers the node's places and lists the cell."""
+    """The portal opens the cell, offers the node's places, begins new work and lists both."""
     said = "journalctl -t portal --no-pager | grep -F"
-    portal.wait_until_succeeds(
-        f"{said} 'opened on' | grep -F {shlex.quote(NAMED)}", timeout=FOLLOWING
-    )
+    # It opens on the address the sprout said, which the session leaves for its quest's a
+    # moment after it is present: the portal follows it there and shows it by its name, which
+    # it says as it opens or as it follows, whichever came first.
+    portal.wait_until_succeeds(f"{said} 'opened on'", timeout=FOLLOWING)
+    portal.wait_until_succeeds(f"{said} {shlex.quote(f'({NAMED})')}", timeout=FOLLOWING)
     # New work asked with its place to be named: the line asks where, and Tab writes on it
     # the first place the node lists.
     typed(portal, ":Sprout! count the kelp", "Enter")
@@ -214,8 +219,19 @@ def test_the_portal_opens_that_cell_lists_it_and_offers_the_nodes_places(
         timeout=FOLLOWING,
     )
     typed(portal, "", "Escape")
+    # New work asked with no place named: this realm has no cloud machine and no provider of
+    # one, so the portal asks again with no need for one and the work begins on this machine.
+    typed(portal, ":Sprout count the kelp", "Enter")
+    portal.wait_until_succeeds(f"{said} 'with no need for a cloud machine'", timeout=FOLLOWING)
+    portal.wait_until_succeeds(
+        f"{said} 'new work asked' | grep -E 'before is [0-9A-Z]+ on alone'", timeout=BEGINNING
+    )
+    portal.wait_until_succeeds(
+        asks(f"mycelium cells | grep -F {shlex.quote(BEGUN)}"), timeout=FOLLOWING
+    )
     typed(portal, ":ls", "Enter")
     portal.wait_until_succeeds(f"{said} 'a list opened: Buffers'", timeout=FOLLOWING)
     listed = shown(portal)
     assert "Buffers" in listed, f"the portal shows no list of its cells: {listed}"
-    assert NAMED in listed, f"the portal's list holds no cell named {NAMED}: {listed}"
+    for name in (NAMED, BEGUN):
+        assert name in listed, f"the portal's list holds no cell named {name}: {listed}"

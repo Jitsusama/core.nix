@@ -68,6 +68,8 @@ export interface ReadWatching {
 	nodeTells?: boolean;
 	/** The most units watched at once; {@link WATCHES_MOST} where unsaid. */
 	readonly most?: number;
+	/** The watches a move carried in that are taken up and not yet running. */
+	taking?: number;
 }
 
 /** A session that has read nothing yet, watched for `most` units at once. */
@@ -141,11 +143,7 @@ export async function countUnitRead(
 	if ((state.untoldUntil ?? 0) > now || (reading.quietUntil ?? 0) > now) {
 		return undefined;
 	}
-	let standing = 0;
-	for (const one of state.units.values()) {
-		if (one.word !== undefined) standing += 1;
-	}
-	if (standing >= (state.most ?? WATCHES_MOST)) return undefined;
+	if (full(state)) return undefined;
 	const word = watch((why) => over(state, unit, why, deps.now()));
 	if (typeof word === "string") {
 		quiet(state, reading, now);
@@ -156,6 +154,15 @@ export async function countUnitRead(
 	reading.word = word;
 	await Promise.race([word.promised, deps.wait(PROMISE_WAIT_MS)]);
 	return word.note();
+}
+
+/** Whether `state` watches, or is about to, as many units as it may. */
+function full(state: ReadWatching): boolean {
+	let standing = state.taking ?? 0;
+	for (const one of state.units.values()) {
+		if (one.word !== undefined) standing += 1;
+	}
+	return standing >= (state.most ?? WATCHES_MOST);
 }
 
 /** Watch on through a new load's watcher, for each watch that stands. */
@@ -169,6 +176,9 @@ export function rearmWords(
 /**
  * Take up, in this session, a watch a move carried in: `takeUp` is
  * given how to keep the watch once it runs and what to do at its end.
+ * No more are taken up than the session's own reads could have laid:
+ * a record arrives through a quest's handover, and one that named a
+ * hundred units would have the node read each for this session.
  */
 export function takeUpUnitRead(
 	state: ReadWatching,
@@ -178,10 +188,21 @@ export function takeUpUnitRead(
 		ended: (unit: string, why: WordEnd) => void,
 	) => Taking | undefined,
 ): Taking | undefined {
-	return takeUp(
+	if (full(state)) return undefined;
+	const taking = takeUp(
 		(word) => {
 			readingOf(state, word.unit).word = word;
 		},
 		(unit, why) => over(state, unit, why, deps.now()),
 	);
+	if (taking === undefined) return undefined;
+	state.taking = (state.taking ?? 0) + 1;
+	return {
+		...taking,
+		// Counted as taken until it starts: from then it stands, or doesn't.
+		start: (job) => {
+			state.taking = Math.max(0, (state.taking ?? 0) - 1);
+			taking.start(job);
+		},
+	};
 }

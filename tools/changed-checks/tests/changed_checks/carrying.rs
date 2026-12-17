@@ -32,7 +32,15 @@ fn past_a_carry(test: &str, carried: u64, age: std::time::Duration) -> StandIn {
 
 /// Keep the stand-in's base, giving the keep's run and what it said.
 fn kept_now(stand_in: &StandIn) -> (serde_json::Value, String) {
-    let ran = stand_in.run(&KEEPING);
+    kept_told(stand_in, &[])
+}
+
+/// What tells a keep to be a short one.
+const SHORT: [(&str, &str); 1] = [("CHANGED_CHECKS_SHORT_KEEP", "1")];
+
+/// [`kept_now`], the keep `told` so.
+fn kept_told(stand_in: &StandIn, told: &[(&str, &str)]) -> (serde_json::Value, String) {
+    let ran = stand_in.run_told(&KEEPING, told);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
     let run = stand_in.runs().pop().expect("the keep's run");
     (run, text(&ran.stderr))
@@ -285,6 +293,75 @@ fn a_keep_evaluates_whole_once_the_record_it_would_carry_from_is_two_hours_old()
     assert_kept_whole(
         &stand_in,
         "evaluates whole, since the record at 9876543210fe is over 2 hours old",
+    );
+}
+
+/// How many checks the keep's `run` evaluated at the base.
+fn evaluated_at_base(run: &serde_json::Value) -> Option<u64> {
+    chunks_of(run, "base").map(|chunks| chunks.iter().sum())
+}
+
+#[test]
+fn a_short_keep_keeps_its_bases_derivations_and_traces_no_check_alone() {
+    // On 16 December the first keeps that carried took 646 and 686 s:
+    // 252 and 197 s the derivations, which are all a gate reads, and 390
+    // and 485 s what each check read alone, which only a later keep
+    // does. Main landed a head each 100 s.
+    let stand_in = past_a_carry("short", 0, std::time::Duration::ZERO);
+
+    let (_, said) = kept_told(&stand_in, &SHORT);
+
+    assert_eq!(
+        kept_derivations(&stand_in),
+        serde_json::from_str::<serde_json::Value>(BASE).expect("JSON"),
+        "a short keep's derivations aren't what evaluating whole gives"
+    );
+    assert!(
+        !stand_in.path(ALONE).exists(),
+        "a short keep traced what each check read alone"
+    );
+    assert!(
+        said.contains("kept x86_64-linux's derivations at 0123456789ab and none of what each"),
+        "a short keep didn't say what it left unkept: {said}"
+    );
+}
+
+#[test]
+fn a_short_keep_carries_from_a_record_six_keeps_in_a_row_carried_to() {
+    // While the keep that ends a row evaluates whole, a quarter of an
+    // hour and more, the nearest record is the one at the bound, and a
+    // short keep of each head landed meanwhile would evaluate whole too.
+    // Nothing carries from a short keep, which records no reads, so it
+    // lengthens no row.
+    let stand_in = past_a_carry("short-six", 6, std::time::Duration::ZERO);
+
+    let (run, said) = kept_told(&stand_in, &SHORT);
+
+    assert_eq!(
+        evaluated_at_base(&run),
+        Some(1),
+        "a short keep past a row's bound evaluated more than main reached: {run}"
+    );
+    assert!(
+        said.contains("carries from 9876543210fe, the 7th keep in a row to carry"),
+        "a short keep didn't say how far its derivations were carried: {said}"
+    );
+}
+
+#[test]
+fn a_short_keep_evaluates_whole_past_a_record_two_hours_old_and_still_traces_none_alone() {
+    let stand_in = past_a_carry("short-old", 1, std::time::Duration::from_hours(3));
+
+    let (run, _) = kept_told(&stand_in, &SHORT);
+
+    assert_eq!(
+        evaluated_at_base(&run),
+        Some(3),
+        "a short keep carried from a record over two hours old: {run}"
+    );
+    assert!(
+        !stand_in.path(ALONE).exists(),
+        "a short keep that evaluated whole traced what each check read alone"
     );
 }
 

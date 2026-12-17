@@ -36,8 +36,8 @@
  * What needs the absent person reaches them through a desktop
  * notification (`reach.ts`): the first call held in an absence, and a
  * run that rests `Blocked:`. A run that rests `Waiting:`, on a peer, a
- * job or a time, reaches nobody and takes back a `Blocked:` before it,
- * since it says nothing needs them. The session carries on with the
+ * job, a merge or a machine, reaches nobody and takes back a
+ * `Blocked:` before it, since it says nothing needs them. The session carries on with the
  * rest. A notice is taken back once it no longer applies (`notices.ts`).
  *
  * A person who never said they were leaving is covered too
@@ -106,6 +106,7 @@ import {
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
 import { sessionLeft } from "../../lib/internal/session/left.ts";
+import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
 import {
@@ -133,6 +134,7 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import { FOLDED_ENTRY } from "./folded.ts";
 import { hearFromAway } from "./from-away.ts";
 import {
 	HELD_BACK_ENTRY,
@@ -179,7 +181,7 @@ import {
 	VOID_UNTOLD,
 	voidUnread,
 } from "./messages.ts";
-import { learnsNoPerson } from "./no-person.ts";
+import { askedOfNobody, learnsNoPerson } from "./no-person.ts";
 import {
 	EVERY_NOTICE,
 	type NoticeKind,
@@ -195,10 +197,16 @@ import {
 	heldWant,
 	stopNotice,
 } from "./reach.ts";
+import {
+	beforeAsking,
+	freshSettleFirst,
+	SETTLE_FIRST_ENTRY,
+} from "./settle-first.ts";
 import { takeBackAsked, takeBackSubject } from "./take-back.ts";
-import { tellOfAway } from "./told.ts";
+import { sayWithTurn, tellOfAway } from "./told.ts";
 import { AWAY_COMMAND_DESCRIPTION, AWAY_TOOL } from "./tool-words.ts";
 import { wakersOf } from "./wakers.ts";
+import { tellWritten } from "./written-to.ts";
 
 /**
  * How long an ending session waits on the desktop to take its notices
@@ -254,6 +262,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// Said in the log, so a launcher that stayed quiet for an ask
 		// can be explained afterwards.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
+		// Said with their line, in the turn that answers it (written-to.ts).
+		written: (ask) => tellWritten(pi, latest, ask),
+		// A question kept under a look, or said beside some (folded.ts).
+		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
 	// A roll's fresh log has another name, so what stands goes in its
 	// record for the session that starts on it (kept-wants.ts).
@@ -272,6 +284,8 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	let pendingCarry: Job | undefined;
 	const jobWait = freshJobWait();
 	let pendingJobWait: Job | undefined;
+	const settleFirst = freshSettleFirst();
+	let pendingSettleFirst: Job | undefined;
 
 	/** Stop waiting out a quiet stretch: something answered it. */
 	const stopWaiting = () => {
@@ -351,22 +365,6 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		}
 	});
 
-	/**
-	 * Say something to the model with the person's next message, or
-	 * alongside the run under way when there is one, so it is read now
-	 * rather than a turn late.
-	 */
-	const sayWithTurn = (
-		ctx: ExtensionContext,
-		customType: string,
-		content: string,
-	) => {
-		pi.sendMessage(
-			{ customType, content, display: true },
-			{ deliverAs: ctx.isIdle() ? "nextTurn" : "steer" },
-		);
-	};
-
 	/** The person is here: end the absence and say what waited, and how. */
 	const endAway = (ctx: ExtensionContext, how: ReturnHow = "everywhere") => {
 		// A nudge not yet said would tell the model they are still away.
@@ -375,7 +373,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		const back = comeBack();
 		if (!back) return;
 		const text = returnMessage(back, how);
-		if (text) sayWithTurn(ctx, RETURN_MESSAGE, text);
+		if (text) sayWithTurn(pi, ctx, RETURN_MESSAGE, text);
 	};
 
 	const {
@@ -671,6 +669,49 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		return undefined;
 	};
 
+	/**
+	 * Send a run back once where it ends on an ask nothing says to its
+	 * person yet, to settle what is its own first (settle-first.ts), and
+	 * answer whether it was. Only where somebody reads the session, and
+	 * never while a move waits for it. `PI_SETTLE_FIRST=off` turns it
+	 * off. A session started with no person is sent back the same way
+	 * and never with those words, which promise its ask a reader: with
+	 * its line and that no person is here (no-person.ts), whatever the
+	 * variable says.
+	 */
+	const settlesFirst = (ctx: ExtensionContext, finished: RunSummary) => {
+		const nobody = noPersonHere();
+		const off =
+			(!ctx.hasUI && !hosted()) ||
+			(!nobody && sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off") ||
+			moveWaits(ctx.sessionManager.getSessionId());
+		if (off) {
+			Object.assign(settleFirst, freshSettleFirst());
+			return false;
+		}
+		const asked = here.asksAnew(finished.lastText);
+		const text = nobody
+			? beforeAsking(asked, settleFirst, askedOfNobody)
+			: beforeAsking(asked, settleFirst);
+		if (text === undefined) return false;
+		const job = nobody
+			? startJob("no-person", "decide or end where no person is asked")
+			: startJob("settle-first", "settle what is yours before asking");
+		if (!job) {
+			Object.assign(settleFirst, freshSettleFirst());
+			return false;
+		}
+		// Said in the log, so the count of asks reads it as one that did
+		// not reach them; an ask with no person to reach is none of those.
+		if (!nobody) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+		pendingSettleFirst = job;
+		job.onDelivered(() => {
+			if (pendingSettleFirst === job) pendingSettleFirst = undefined;
+		});
+		job.finish({ summary: text });
+		return true;
+	};
+
 	/** A run settled with the person here: wait for them, then carry on. */
 	const waitForAnswer = (ctx: ExtensionContext, finished: RunSummary) => {
 		stopWaiting();
@@ -772,12 +813,11 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	pi.on("input", async (event, ctx) => {
 		latest = ctx;
 		const theirs = personsOwnLine(event.source, event.text);
-		if (theirs === "handed") here.wrote(Date.now());
+		if (theirs !== undefined) here.wrote(Date.now());
 		if (theirs !== "typed") return;
 		// The person answered: nothing carries on in their place, and
 		// nothing waits on them any more.
 		stopWaiting();
-		here.wrote(Date.now());
 		void withdrawNotices(EVERY_NOTICE);
 		pendingCarry?.withdraw();
 		pendingCarry = undefined;
@@ -787,10 +827,13 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// reads it, whatever they typed into it.
 		if (pendingJobWait?.withdraw()) Object.assign(jobWait, freshJobWait());
 		pendingJobWait = undefined;
+		if (pendingSettleFirst?.withdraw())
+			Object.assign(settleFirst, freshSettleFirst());
+		pendingSettleFirst = undefined;
 		sawTyping();
 		typedHere(ctx, event.text);
 		if (readsLikeDeparture(event.text)) {
-			sayWithTurn(ctx, HINT_MESSAGE, DEPARTURE_HINT);
+			sayWithTurn(pi, ctx, HINT_MESSAGE, DEPARTURE_HINT);
 		}
 	});
 
@@ -827,8 +870,10 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		run = NOTHING_RUN;
 		const fromOutside = takeStoppedFromOutside();
 		// A stopped run answers no send-back: the next bare wait starts afresh.
-		if (settledAborted(event) || ran.aborted)
+		if (settledAborted(event) || ran.aborted) {
 			Object.assign(jobWait, freshJobWait());
+			Object.assign(settleFirst, freshSettleFirst());
+		}
 		if (!isAway()) {
 			if (settledAborted(event)) {
 				here.passed();
@@ -837,13 +882,17 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 			const finished = answerJobWait(ctx, ran);
 			if (!finished) return;
 			tookBack(takeBackOnNothingLeft(finished.lastText, wanting, carrying));
+			// An ask sent back to be settled first is not said to them, and
+			// the run that answers it is judged in its place.
+			if (settlesFirst(ctx, finished)) return;
 			if (ctx.hasUI || hosted()) here.settled(ctx, finished.lastText);
+			else here.unjudged(finished);
 			waitForAnswer(ctx, finished);
 			return;
 		}
 		// Their absence judges this run, which answers any line of theirs:
 		// words from the launcher, since a line typed here ended it.
-		const answers = here.passed();
+		const answers = here.passed(undefined, ran);
 		if (settledAborted(event) || ran.aborted) {
 			// A steer stopped it, not the person: they are still away, and
 			// the run stays stopped, as the steer asked.
