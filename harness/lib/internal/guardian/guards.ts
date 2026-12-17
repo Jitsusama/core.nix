@@ -21,6 +21,13 @@
  * override, so a guard that is wrong about a write cannot corner it.
  * That is where the quest's write gates sit, since most of what they
  * refused since June was work that was fine.
+ *
+ * Five guards say `atWindow`: the production cloud guard, Slack's and
+ * the review tools' three. A yes to one can't be put back or goes out
+ * in the person's name, so each is answered at its session's window
+ * alone until real picks from the person's list have been read raw
+ * (DM2UB0 8a7f24f4, 17 December 2026). Taking the line off a guard
+ * opens its row there.
  */
 
 import { declareGuard, type GuardDeclaration } from "../../guardian/policy.ts";
@@ -251,8 +258,6 @@ export const GUARDS = {
 		description: "Shows what review_offer is about to do to a change",
 		defaultMode: "redirect",
 		groups: ["review"],
-		// Answered at its session's window alone until real picks have been
-		// read raw (DM2UB0 8a7f24f4): taking this line off opens its row.
 		atWindow: true,
 	}),
 	reviewSay: declare({
@@ -261,8 +266,6 @@ export const GUARDS = {
 		description: "Shows a reply, comment or resolution before it posts",
 		defaultMode: "redirect",
 		groups: ["review"],
-		// Answered at its session's window alone until real picks have been
-		// read raw (DM2UB0 8a7f24f4): taking this line off opens its row.
 		atWindow: true,
 	}),
 	reviewPublish: declare({
@@ -271,8 +274,6 @@ export const GUARDS = {
 		description: "Shows a drafted review before it publishes",
 		defaultMode: "redirect",
 		groups: ["review"],
-		// Answered at its session's window alone until real picks have been
-		// read raw (DM2UB0 8a7f24f4): taking this line off opens its row.
 		atWindow: true,
 	}),
 	slack: declare({
@@ -284,8 +285,6 @@ export const GUARDS = {
 		// A message there goes out in Joel's name, so each one needs his yes
 		// at the screen, and no setting turns that off (item 234).
 		pinned: true,
-		// Answered at its session's window alone until real picks have been
-		// read raw (DM2UB0 8a7f24f4): taking this line off opens its row.
 		atWindow: true,
 	}),
 	google: declare({
@@ -309,8 +308,6 @@ export const GUARDS = {
 		defaultMode: "block",
 		groups: ["shell"],
 		pinned: true,
-		// Answered at its session's window alone until real picks have been
-		// read raw (DM2UB0 8a7f24f4): taking this line off opens its row.
 		atWindow: true,
 	}),
 	// Only a hold's sender may otherwise end it, so this one asks: the

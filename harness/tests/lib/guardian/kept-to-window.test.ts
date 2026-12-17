@@ -14,7 +14,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalUnder } from "../../../lib/guardian/apply.ts";
-import { declareGuard } from "../../../lib/guardian/policy.ts";
+import {
+	declareGuard,
+	type GuardDeclaration,
+	setConfiguredModes,
+} from "../../../lib/guardian/policy.ts";
 import { setGuardReportSink } from "../../../lib/guardian/report.ts";
 import { resetUnanswered } from "../../../lib/guardian/unanswered.ts";
 import { hearLines, resetAway } from "../../../lib/internal/away/state.ts";
@@ -37,18 +41,23 @@ afterEach(() => {
 	setGuardReportSink(undefined);
 	resetAway();
 	resetUnanswered();
+	setConfiguredModes({});
 });
 
-/** The closer the gate of a guard declared with `more` hands its panel. */
-async function closerOf(more: { atWindow?: boolean }): Promise<PromptCloser> {
-	const name = `t-kept-${Object.keys(more).length}`;
-	declareGuard({
-		name,
-		class: "approval",
-		description: "",
-		defaultMode: "block",
-		...more,
-	});
+/** A guard of a case's own, declared with `more`. */
+const made = (more: { atWindow?: boolean }): GuardDeclaration => ({
+	name: `t-kept-${Object.keys(more).length}`,
+	class: "approval",
+	description: "",
+	defaultMode: "block",
+	...more,
+});
+
+/** The closer the gate of `guard`, set to ask, hands its panel. */
+async function closerOf(guard: GuardDeclaration): Promise<PromptCloser> {
+	const { name } = guard;
+	declareGuard(guard);
+	setConfiguredModes({ [name]: "block" });
 	const approval = approvalUnder(name, "Send");
 	if (approval.kind !== "ask") throw new Error(`it ${approval.kind}, not ask`);
 	let handed: PromptCloser | undefined;
@@ -62,11 +71,11 @@ async function closerOf(more: { atWindow?: boolean }): Promise<PromptCloser> {
 
 describe("a guard that keeps its gate to its session's window", () => {
 	it("hands its panel a closer that says so", async () => {
-		expect((await closerOf({ atWindow: true })).atWindow).toBe(true);
+		expect((await closerOf(made({ atWindow: true }))).atWindow).toBe(true);
 	});
 
 	it("is no guard that doesn't say it", async () => {
-		expect((await closerOf({})).atWindow).toBeUndefined();
+		expect((await closerOf(made({}))).atWindow).toBeUndefined();
 	});
 });
 
@@ -84,5 +93,32 @@ describe("the guards of this package that keep their gate to the window", () => 
 			"review-say",
 			"slack",
 		]);
+	});
+
+	it("each hand their gate's closer the mark, and the mail, hold-ending and command guards hand none", async () => {
+		const { productionCloud, slack, reviewSay, reviewPublish, reviewOffer } =
+			GUARDS;
+		const { google, meshEndHold, commit, history, pr, issue } = GUARDS;
+		const kept = [
+			productionCloud,
+			slack,
+			reviewSay,
+			reviewPublish,
+			reviewOffer,
+		];
+		const marked: string[] = [];
+
+		for (const guard of [
+			google,
+			meshEndHold,
+			commit,
+			...kept,
+			history,
+			pr,
+			issue,
+		])
+			if ((await closerOf(guard)).atWindow) marked.push(guard.name);
+
+		expect(marked).toEqual(kept.map((guard) => guard.name));
 	});
 });
