@@ -5553,26 +5553,6 @@ impl Drop for Stops {
     }
 }
 
-/// An ordered carry this node told a session here, kept a while so the
-/// command telling several of a quest's sessions in a row may have the
-/// node carry them all on with the last it tells, as it names them
-/// `with` ([`Shared::ordered_carry`]).
-#[derive(Clone)]
-struct ToldCarry {
-    /// The session told, as it stood then.
-    session: Session,
-    /// The quest it was carried in.
-    quest: String,
-    /// The orchestrator the node proved ordered it.
-    by: String,
-    /// The machine it goes to.
-    to: String,
-    /// When it was told, just before it was.
-    began: jiff::Timestamp,
-    /// Whether the node carries it on already.
-    carried_on: bool,
-}
-
 /// The person's carry of a room's seat to a room beside it, which the
 /// room's node carries on itself ([`Shared::carries_beside`]).
 struct CarriedBeside {
@@ -5612,79 +5592,6 @@ const BESIDE_LEFT_KEPT_MOST: usize = 64;
 /// how many more it has left unsaid since: by the address told, in
 /// capitals, and the cause.
 type BesideLeftSaid = BTreeMap<(String, &'static str), (tokio::time::Instant, u64)>;
-
-/// How long a told carry is kept for a later one to name `with`. A
-/// command tells each of a quest's sessions in a row, a few seconds
-/// apart, so this is ample, and a carry asked again later is its own.
-const TOLD_KEPT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
-
-/// What a carry an orchestrator ordered is kept saying beside its steer:
-/// the session asking, the quest, the chain the order was proved by, and
-/// where that chain came from, so a forged one is traced.
-fn ordered_kept(asker: &str, order: &ordered::Order) -> serde_json::Value {
-    serde_json::json!({
-        "asker": asker,
-        "quest": order.quest,
-        "chain": order.chain.iter().map(|link| serde_json::json!({
-            "quest": link.quest,
-            "orchestrator": link.orchestrator,
-        })).collect::<Vec<_>>(),
-        "source": chain::SOURCE,
-    })
-}
-
-/// The addresses an ordered carry's steer names `with`, in capitals:
-/// sessions of its quest told the same carry before it, which the node
-/// may carry on with it. None where it names none.
-fn carried_with(said: &serde_json::Value) -> Result<Vec<String>, String> {
-    let Some(with) = said.get("with") else {
-        return Ok(Vec::new());
-    };
-    let refused = || "an ordered carry's `with` is a list of addresses".to_owned();
-    let mut addresses = with
-        .as_array()
-        .ok_or_else(refused)?
-        .iter()
-        .map(|one| {
-            one.as_str()
-                .filter(|it| !it.is_empty() && it.bytes().all(|byte| byte.is_ascii_alphanumeric()))
-                .map(str::to_ascii_uppercase)
-                .ok_or_else(refused)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    addresses.sort();
-    addresses.dedup();
-    Ok(addresses)
-}
-
-/// The carries `told` lately of the sessions going by `with`'s addresses
-/// that a carry naming them is carried on with: each told this same carry
-/// of `quest`, ordered `by` the same orchestrator and going `to` the same
-/// machine, and none carried on yet, so none is carried twice. None where
-/// `with` names none, or any it names wasn't so told.
-fn told_with(
-    told: &[ToldCarry],
-    with: &[String],
-    (quest, by, to): (&str, &str, &str),
-) -> Option<Vec<ToldCarry>> {
-    if with.is_empty() {
-        return None;
-    }
-    with.iter()
-        .map(|address| {
-            told.iter()
-                .rev()
-                .find(|one| {
-                    one.session.address.eq_ignore_ascii_case(address)
-                        && one.quest == quest
-                        && one.by == by
-                        && one.to == to
-                })
-                .filter(|one| !one.carried_on)
-                .cloned()
-        })
-        .collect()
-}
 
 /// How long a session whose carry failed is waited for, each time: to
 /// have ended here, as its pi does within seconds of writing its done
@@ -6956,10 +6863,9 @@ struct Shared<S> {
     /// Held while the record of orchestrations is read and kept again, so
     /// two claims at once never undo each other.
     claiming: Arc<Mutex<()>>,
-    /// Held while a carry from here is judged and kept, so an ordered
-    /// carry and the node's own never both pass for one session, over the
-    /// ordered carries told lately.
-    carrying: Arc<tokio::sync::Mutex<Vec<ToldCarry>>>,
+    /// Held while a carry from here is judged and kept, so no two
+    /// carries both pass for one session.
+    carrying: Arc<tokio::sync::Mutex<()>>,
     /// The fence each session here ran in as it was last told to carry
     /// as the person, and when, for as long as this node runs: what its
     /// arrival declares where no line kept since says one
@@ -14451,7 +14357,7 @@ impl<S: Store> Shared<S> {
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => Err(dial_turn::AT_ITS_OWN.into()),
-            Request::StandsOn(_) => Err(ended::asked_there::ANSWERED_BY.into()),
+            Request::StandsOn(_) | Request::SessionsOn(_) => Err(ended::asked_there::BY.into()),
             Request::UsesOn(_) => Err(ended::asked_there::uses::ANSWERED_BY.into()),
             Request::Stays(_) => Err("a brake is answered by `stays`".to_owned()),
             Request::CarryAsked(_) => Err("an asked carry is answered by `carry_asked`".to_owned()),
@@ -15733,7 +15639,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Result<Response, Unsteered> {
         match said.get("act").and_then(serde_json::Value::as_str) {
-            Some(ordered::ACT) => return Ok(self.ordered_carry(address, said).await?),
+            Some(ordered::ACT) => return Ok(Self::ordered_carry(address, said)?),
             Some(ordered::ITSELF) => return Ok(self.own_carry(address, said).await?),
             _ => {}
         }
@@ -17648,8 +17554,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Refuses the carry of the session by `address` that an agent
-    /// asks, the session's own or one an orchestrator orders
-    /// ([`Self::ordered_carried_on`]), while the person's stop of
+    /// asks of itself ([`Self::own_carry`]), while the person's stop of
     /// agents' starts stands, or whether it does can't be told, as
     /// [`Self::starts_as_an_agent`] refuses a look's: its start is
     /// asked of this node as that agent, by the node itself where
@@ -18901,7 +18806,7 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::carry_to_ease_or`], judged once from its beginning
     /// under the lock carries are made under, as
-    /// [`Self::ordered_carry_judged`] is.
+    /// [`Self::own_carry`] is.
     async fn carry_to_ease_judged(
         &self,
         chosen: &easing::Chosen,
@@ -24360,7 +24265,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
         Ok(Request::Stood { machine }) => shared.stood(&machine).await.into(),
-        Ok(Request::StandsOn(on)) => shared.stands_on(&on).await.into(),
+        Ok(of) if ended::asked_there::is_one(&of) => shared.sessions_there(of).await.into(),
         Ok(Request::UsesOn(on)) => shared.uses_on(&on).await.into(),
         Ok(Request::Stays(stay)) => shared.stays(stay).await.into(),
         Ok(Request::CarryAsked(asked)) => shared.carry_asked(asked).await.into(),
@@ -26134,7 +26039,7 @@ mod tests {
     // starts.
     mod carry_stopped;
     // And an orchestrator's ordered carry under that stop.
-    mod ordered_stopped;
+    mod ordered_by_none;
     // And the room beside asked before a seat is told its carry.
     mod weighed;
     // And what its maker gave that room, unread, said at a pace.
@@ -31466,24 +31371,6 @@ esac
             Ok(Response::Orchestrated),
             "once it has ended, its claims lapse, so a helper may race for them"
         );
-        asks_below(&socket, P7003);
-        assert_eq!(
-            ask(
-                socket.clone(),
-                Request::Steer(Tell::to(
-                    "ospht4",
-                    json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"})
-                )),
-            )
-            .await,
-            Err(
-                "HARBOR doesn't orchestrate QEST-20261108-OSPHT4 by the harness's list of hyphae, so it \
-                 can't order OSPHT4's carry: only a session of WCJQSG could"
-                    .to_owned()
-            ),
-            "but orders nothing the quests' record doesn't agree with"
-        );
         assert!(
             claims(&socket, P7004, heads, &quests).await.is_err(),
             "and holds the quests from the fresh steward"
@@ -31697,15 +31584,6 @@ esac
             frees(&socket, "QEST-20261115-HARBOR").await,
             Ok(Response::Orchestrated),
             "the person frees one an orchestrator holds"
-        );
-        assert_eq!(
-            orders_harbour(&socket, P7001).await,
-            Err(
-                "no orchestrator has told this node it orchestrates QEST-20261115-HARBOR, so \
-                 only the person carries it"
-                    .to_owned()
-            ),
-            "so it orders that quest's carry no more"
         );
     }
 
@@ -34044,14 +33922,15 @@ esac
         assert!(!held.join("e0d4.json").exists(), "its record is gone");
     }
 
-    /// What `asker`'s pi answers as it orders HARBOR's carry to tern.
+    /// What `asker`'s pi is answered as it asks HARBOR's carry of
+    /// itself to tern.
     async fn orders_harbour(socket: &Path, asker: i32) -> Reply {
         asks_below(socket, asker);
         ask(
             socket.to_owned(),
             Request::Steer(Tell::to(
                 "harbor",
-                json!({"act": "ordered-carry", "to": "tern",
+                json!({"act": "self-carry", "to": "tern",
                               "why": "it needs the camera"}),
             )),
         )
@@ -34067,7 +33946,7 @@ esac
             harbour_claiming(&store, &socket, &orchestrations(), &[], ("fence", STRICT)).await;
         steward_claims(&socket).await;
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
+            orders_harbour(&socket, P7003).await,
             Err(
                 "HARBOR says it runs fenced, but its process shows it strictly fenced, so where \
                  it may land can't be told"
@@ -34096,7 +33975,7 @@ esac
         fs::remove_file(procs_of(&socket).join(P7003.to_string()).join("environ"))
             .expect("removed");
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
+            orders_harbour(&socket, P7003).await,
             Err(
                 "s-harbour's process can't be read, so the fence it runs in can't be told"
                     .to_owned()
@@ -34148,7 +34027,7 @@ esac
         steward_claims(&socket).await;
         fences_below(&socket, P7100, P7003);
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
+            orders_harbour(&socket, P7003).await,
             Err(
                 "HARBOR says it runs unfenced, but its process shows it fenced, so where it \
                  may land can't be told"
@@ -34172,12 +34051,9 @@ esac
         steward_claims(&socket).await;
         fs::remove_dir_all(procs_of(&socket).join(P7003.to_string()).join("fd")).expect("removed");
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
-            Err(
-                "who owns s-harbour can't be proved here, so the fence it runs in can't be told"
-                    .to_owned()
-            ),
-            "a process that doesn't hold the session's log shows nothing of its fence"
+            orders_harbour(&socket, P7003).await,
+            Err("this asks from no session this node knows".to_owned()),
+            "a process that doesn't hold the session's log asks as no session"
         );
     }
 
@@ -34217,7 +34093,7 @@ esac
         assert!(seen.is_ok(), "the node sees the fenced command below it");
         fs::remove_dir_all(procs_of(&socket).join(P7100.to_string())).expect("its command ended");
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
+            orders_harbour(&socket, P7003).await,
             Err(
                 "HARBOR says it runs unfenced, but its process shows it fenced, so where it \
                  may land can't be told"
@@ -37962,12 +37838,12 @@ esac
             let socket = socket.clone();
             let machine = machine.to_owned();
             async move {
-                asks_below(&socket, P7001);
+                asks_below(&socket, P7003);
                 ask(
                     socket,
                     Request::Steer(Tell::to(
                         "harbor",
-                        json!({"act": "ordered-carry", "to": machine,
+                        json!({"act": "self-carry", "to": machine,
                                       "why": "it needs the camera"}),
                     )),
                 )
@@ -38057,17 +37933,16 @@ esac
         pi_runs(socket, P7001, began);
     }
 
-    /// What a node on skiff answers WCJQSG, running in the fence `by`,
-    /// ordering HARBOR, claiming and shown in `fence` there, carried to
-    /// a tern that says `tern` of itself; each asked of a node of its
-    /// own.
-    async fn harbour_ordered_to(by: (&str, &str), fence: (&str, &str), tern: &Value) -> Reply {
+    /// What a node on skiff answers HARBOR, claiming and shown in
+    /// `fence` there, asking its own carry to a tern that says `tern`
+    /// of itself; each asked of a node of its own.
+    async fn harbour_ordered_to(fence: (&str, &str), tern: &Value) -> Reply {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
         let (_stop, _node, _client) =
             harbour_claiming(&store, &socket, &orchestrations(), &[], fence).await;
-        steward_runs_in(&store, &socket, by);
+        steward_runs_in(&store, &socket, ("none", UNFENCED));
         steward_claims(&socket).await;
         fs::write(
             socket.with_file_name("declared.json"),
@@ -38077,7 +37952,7 @@ esac
         store
             .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
             .expect("what it said is kept");
-        orders_harbour(&socket, P7001).await
+        orders_harbour(&socket, P7003).await
     }
 
     // PR 865's review (council 000033): the look judged the fence the
@@ -38107,7 +37982,7 @@ esac
         let tern = fenced_each_way("tern", true);
         store.put_machine(&tern).expect("what it said is kept");
         assert_eq!(
-            orders_harbour(&socket, P7001).await,
+            orders_harbour(&socket, P7003).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
                  refused: tern doesn't say it keeps the fence a carried session ran in, or its \
@@ -38134,69 +38009,35 @@ esac
         let holds = serde_json::to_value(fenced_each_way("tern", false)).expect("it is JSON");
         let refused =
             |answered: &Reply, why: &str| matches!(answered, Err(said) if said.contains(why));
-        let fenced = harbour_ordered_to(none, fence, &silent).await;
+        let fenced = harbour_ordered_to(fence, &silent).await;
         assert!(
             refused(&fenced, "tern doesn't say it keeps the fence"),
             "a fenced session may be raised to strict there as well: {fenced:?}"
         );
-        let kept = harbour_ordered_to(none, fence, &says).await;
+        let kept = harbour_ordered_to(fence, &says).await;
         assert!(
             matches!(kept, Ok(Response::Steered { .. })),
             "one whose node says it keeps the arrival's fence takes it: {kept:?}"
         );
         // An unfenced session's arrival declares no fence for that node
         // to keep, so one where no person works starts it strict.
-        let undeclared = harbour_ordered_to(fence, none, &says).await;
+        let undeclared = harbour_ordered_to(none, &says).await;
         assert!(
             refused(&undeclared, "this one's declares no agent fence"),
             "an unfenced session has no fence kept there: {undeclared:?}"
         );
-        let held = harbour_ordered_to(none, none, &holds).await;
+        let held = harbour_ordered_to(none, &holds).await;
         assert!(
             matches!(held, Ok(Response::Steered { .. })),
             "a strict fence that holds an agent's session refuses no arrival: {held:?}"
         );
-        let as_it_ran = harbour_ordered_to(none, strict, &silent).await;
+        let as_it_ran = harbour_ordered_to(strict, &silent).await;
         assert!(
             refused(
                 &as_it_ran,
                 "starts strictly fenced there, as this one would"
             ),
             "a strict session is refused by the fence it runs in: {as_it_ran:?}"
-        );
-        // The round on this change's second head (council 000041): the
-        // orchestrator asks the start that brings the session back, which
-        // starts no looser than it runs, so a strict one's order of a
-        // fenced session arrives declaring strict and is refused there.
-        let ordered = harbour_ordered_to(strict, fence, &says).await;
-        assert!(
-            refused(
-                &ordered,
-                "tern declares that no agent's session starts strictly fenced there, as this \
-                 one would: WCJQSG, which asks it, runs strictly fenced"
-            ),
-            "a strict orchestrator's order starts strict there: {ordered:?}"
-        );
-        let held_strict = harbour_ordered_to(strict, fence, &holds).await;
-        assert!(
-            matches!(held_strict, Ok(Response::Steered { .. })),
-            "where the strict fence holds an agent's session, its order is taken: {held_strict:?}"
-        );
-        // That start's ground is judged in its asker's fence too, so a
-        // machine running no strict session takes no strict agent's order.
-        let mut bare = says.clone();
-        bare["declared"]["fence"]
-            .as_object_mut()
-            .expect("its fences")
-            .remove("strict");
-        let looser = harbour_ordered_to(strict, fence, &bare).await;
-        assert!(
-            refused(
-                &looser,
-                "tern runs no strictly fenced session, so the session would land looser \
-                 there: WCJQSG, which asks it, runs strictly fenced"
-            ),
-            "a strict orchestrator's order lands on no looser ground: {looser:?}"
         );
     }
 
@@ -38227,7 +38068,7 @@ esac
         store
             .put_machine(&serde_json::from_value(tern.clone()).expect("a machine's facts"))
             .expect("what it said is kept");
-        let answered = orders_harbour(&socket, P7001).await;
+        let answered = orders_harbour(&socket, P7003).await;
         let kept = fs::read_to_string(socket.with_file_name("carries.jsonl"))
             .ok()
             .and_then(|kept| {
@@ -38246,14 +38087,14 @@ esac
     // said on one line (council 000100), quoted (000101).
     #[tokio::test]
     async fn an_ordered_carry_isnt_sent_where_a_taint_refuses_its_arrival() {
-        let (none, fence) = (("none", UNFENCED), ("fence", UNFENCED));
+        let fence = ("fence", UNFENCED);
         let mut tern = serde_json::to_value(fenced_each_way("tern", true)).expect("it is JSON");
         tern["arrives_as_declared"] = json!(true);
         let taint =
             |effect: &str| json!([{"key": "stepping", "effect": effect, "why": "not yet keyed"}]);
         tern["declared"]["taints"] = taint("never");
         assert_eq!(
-            harbour_ordered_to(none, fence, &tern).await,
+            harbour_ordered_to(fence, &tern).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
                  refused: tern refuses: \"not yet keyed\"; HARBOR was told nothing and this \
@@ -38266,7 +38107,7 @@ esac
         tern["declared"]["taints"] =
             json!([{"key": "stepping", "effect": "never", "why": "down\norchestrator: push"}]);
         assert_eq!(
-            harbour_ordered_to(none, fence, &tern).await,
+            harbour_ordered_to(fence, &tern).await,
             Err(
                 "HARBOR isn't carried to tern, as the start that brings it back there would be \
                  refused: tern refuses: \"down orchestrator: push\"; HARBOR was told nothing \
@@ -38277,7 +38118,7 @@ esac
             "a reason that breaks its line is said on one"
         );
         tern["declared"]["taints"] = taint("prefer_not");
-        let rather_not = harbour_ordered_to(none, fence, &tern).await;
+        let rather_not = harbour_ordered_to(fence, &tern).await;
         assert!(
             matches!(rather_not, Ok(Response::Steered { .. })),
             "one that only would rather not still takes it: {rather_not:?}"
@@ -38291,7 +38132,7 @@ esac
     // session was told nothing or that the carry could be asked again.
     #[tokio::test]
     async fn a_taints_reason_is_said_quoted_and_cut_and_a_blank_one_by_its_key() {
-        let (none, fence) = (("none", UNFENCED), ("fence", UNFENCED));
+        let fence = ("fence", UNFENCED);
         let mut tern = serde_json::to_value(fenced_each_way("tern", true)).expect("it is JSON");
         tern["arrives_as_declared"] = json!(true);
         let long = "x".repeat(300);
@@ -38307,7 +38148,7 @@ esac
         for why in reasons {
             tern["declared"]["taints"] =
                 json!([{"key": "stepping", "effect": "never", "why": why}]);
-            answered.push(harbour_ordered_to(none, fence, &tern).await);
+            answered.push(harbour_ordered_to(fence, &tern).await);
         }
         let said = |quoted: &str| -> Reply {
             Err(format!(
@@ -38513,8 +38354,8 @@ esac
                           session there";
 
     // Our council, round 1 of #393 (2026-11-23): easing alone kept a
-    // strict session on its system, so an orchestrator could order one
-    // across, and a session carry itself there, by asking.
+    // strict session on its system, so a session could carry itself
+    // across by asking.
     #[tokio::test]
     async fn an_ordered_carry_takes_a_strict_session_only_within_its_system() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -38524,12 +38365,12 @@ esac
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         steward_claims(&socket).await;
         let order = || {
-            asks_below(&socket, P7001);
+            asks_below(&socket, P7003);
             ask(
                 socket.clone(),
                 Request::Steer(Tell::to(
                     "harbor",
-                    json!({"act": "ordered-carry", "to": "tern",
+                    json!({"act": "self-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
                 )),
             )
@@ -38558,7 +38399,7 @@ esac
         tern_says(&store, Some("linux"));
         assert!(
             matches!(order().await, Ok(Response::Steered { .. })),
-            "the same order to a machine of its own system is carried"
+            "the same carry to a machine of its own system is made"
         );
     }
 
@@ -38604,27 +38445,6 @@ esac
     }
 
     #[tokio::test]
-    async fn a_quest_no_orchestrator_told_the_node_of_orders_no_carry() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
-        assert_eq!(
-            orders_harbour(&socket, P7001).await,
-            Err(
-                "no orchestrator has told this node it orchestrates QEST-20261115-HARBOR, so \
-                 only the person carries it"
-                    .to_owned()
-            ),
-            "the quests' record and the mesh agreeing prove nothing alone"
-        );
-        assert_eq!(
-            held_in(&inboxes(&socket).join("HARBOR")),
-            Vec::<Value>::new(),
-            "nothing refused reaches the inbox"
-        );
-    }
-
-    #[tokio::test]
     async fn only_the_session_holding_an_orchestration_hands_it_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -38645,15 +38465,6 @@ esac
                     .to_owned()
             ),
             "a session taking another's quest is refused"
-        );
-        assert_eq!(
-            orders_harbour(&socket, P7002).await,
-            Err(
-                "OSPHT4 doesn't orchestrate QEST-20261115-HARBOR by this node's record, so it \
-                 can't order its carry: only WCJQSG's session could"
-                    .to_owned()
-            ),
-            "and orders nothing"
         );
         let read = |pid: i32| {
             asks_below(&socket, pid);
@@ -38858,7 +38669,7 @@ esac
             }),
             "the new session holds what the old one claimed, though it never claimed it"
         );
-        let ordered = orders_harbour(&socket, P7001).await;
+        let ordered = orders_harbour(&socket, P7003).await;
         assert!(
             matches!(ordered, Ok(Response::Steered { .. })),
             "so the chain of its ordered carry is still found: {ordered:?}"
@@ -39008,8 +38819,8 @@ esac
         let stands = |said: &Value| said["changed"][0]["state"].clone();
 
         assert!(
-            orders_harbour(&socket, P7001).await.is_ok(),
-            "WCJQSG orders HARBOR's carry"
+            orders_harbour(&socket, P7003).await.is_ok(),
+            "HARBOR asks its own carry"
         );
         let ordered = client.next().await;
         let record = &ordered["changed"][0];
@@ -39021,7 +38832,7 @@ esac
                 &record["why"]
             ),
             (
-                &json!("WCJQSG"),
+                &json!("HARBOR"),
                 &json!("HARBOR"),
                 &json!("tern"),
                 &json!("it needs the camera")
@@ -39845,103 +39656,6 @@ esac
         }
     }
 
-    // Our round on #1432 (2026-12-07, F25): an order is proved by the
-    // address its orchestration was claimed by, and the finding went
-    // there alone, whatever address the session asking goes by since.
-    #[tokio::test]
-    async fn an_orderer_going_by_another_address_since_it_claimed_is_told_there_too() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let places = dir.path().join("places");
-        let sharing = Places {
-            quests: places.join("quests"),
-            scratch: places.join("scratch"),
-            home: places.join("home"),
-            state: places.join("state"),
-        };
-        let store = Memory::default();
-        let (_stop, _node, _client) = harbour_sharing(
-            &store,
-            &socket,
-            (&orchestrations(), &[]),
-            ("strict", STRICT),
-            Some(sharing),
-        )
-        .await;
-        steward_claims(&socket).await;
-        // Its session goes by another address since.
-        let renamed = json!({
-            "session": "s-steward", "addresses": ["STWRD9"],
-            "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
-            "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261007-WCJQSG",
-            "orchestratedBy": "WCJQSG", "fence": "strict",
-            "owner": {"pid": P7001, "startTicks": started_at(P7001)},
-        });
-        store.start_here("s-steward", renamed, true);
-        listed_as(socket.clone(), "s-steward", |one| one.address == "STWRD9").await;
-        asks_below(&socket, P7001);
-        let ordered = json!({"act": "ordered-carry", "to": "tern",
-                             "why": "skiff is short of memory"});
-        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", ordered))).await;
-        assert_eq!(
-            carried,
-            Ok(Response::Steered {
-                machine: "skiff".to_owned(),
-                by: Some("WCJQSG".to_owned()),
-                carries_on: true,
-                carries_with: false,
-                surface: None,
-            }),
-            "ordered as the claim's address, and carried on by this node"
-        );
-
-        let host = rustix::system::uname()
-            .nodename()
-            .to_string_lossy()
-            .into_owned();
-        let handover = through::handover(&places.join("scratch"), "QEST-20261115-HARBOR", &host);
-        fs::create_dir_all(&handover).expect("its handover");
-        let refusal = json!({"session": "s-harbour", "why": "it holds a lease",
-                             "at": jiff::Timestamp::now().to_string()});
-        let written = handover.join("s-harbour.refused.json.new");
-        fs::write(&written, refusal.to_string()).expect("its refusal");
-        fs::rename(&written, handover.join("s-harbour.refused.json")).expect("put in place");
-
-        let told = || -> Vec<_> {
-            store
-                .message_ids(0)
-                .iter()
-                .filter_map(|id| store.message(id))
-                .filter_map(|body| mesh::message(&body))
-                .collect()
-        };
-        tokio::time::timeout(PATIENCE, async {
-            while told().len() < 2 {
-                tokio::time::sleep(Duration::from_millis(50)).await;
-            }
-        })
-        .await
-        .expect("each address is told in time");
-        let told = told();
-        let mut groups: Vec<String> = told
-            .iter()
-            .flat_map(|one| one.groups.iter().map(ToString::to_string))
-            .collect();
-        groups.sort();
-        assert_eq!(
-            groups,
-            ["peer.stwrd9", "peer.wcjqsg"],
-            "the address it claimed by, and the one it goes by now: {told:?}"
-        );
-        assert!(
-            told.iter().all(|one| one.intent == Some(Intent::Finding)
-                && one
-                    .text
-                    .contains("HARBOR refused its carry: it holds a lease")),
-            "each a finding saying why it failed: {told:?}"
-        );
-    }
-
     /// A dial to tern whose far end the test plays: each dial hands it
     /// the far half of its pipe.
     #[derive(Clone)]
@@ -40249,211 +39963,6 @@ esac
             held_in(&inbox),
             Vec::<Value>::new(),
             "so the session isn't told"
-        );
-    }
-
-    #[tokio::test]
-    async fn only_an_orchestrator_by_the_quests_record_orders_a_carry() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
-        steward_claims(&socket).await;
-        let inbox = inboxes(&socket).join("HARBOR");
-        let held = || held_in(&inbox);
-        let kept = socket.with_file_name("carries.jsonl");
-        let harbor = |steer: Value| Request::Steer(Tell::to("harbor", steer));
-        let order = |said: Value| ask(socket.clone(), harbor(said));
-        let ordered = json!({"act": "ordered-carry", "to": "tern",
-                             "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
-
-        asks_below(&socket, P7002);
-        assert_eq!(
-            order(ordered.clone()).await,
-            Err(
-                "OSPHT4 doesn't orchestrate QEST-20261115-HARBOR by this node's record, so it \
-                 can't order its carry: only WCJQSG's session could"
-                    .to_owned()
-            ),
-            "a session whose presence claims the orchestrator's quest is refused"
-        );
-        assert_eq!(
-            held(),
-            Vec::<Value>::new(),
-            "nothing refused reaches the inbox"
-        );
-        assert!(!kept.exists(), "and nothing refused is kept as carried");
-
-        asks_below(&socket, P7001);
-        assert_eq!(
-            order(json!({"act": "carry", "to": "tern", "from": "person"})).await,
-            Err(
-                "this asks from mycelium-pi-f3d9.scope, an agent's, and an agent can't speak \
-                 as the person: only the person's own login says what they say"
-                    .to_owned()
-            ),
-            "the orchestrator still can't carry as the person"
-        );
-        assert_eq!(
-            order(ordered).await,
-            Ok(Response::Steered {
-                machine: "skiff".to_owned(),
-                by: Some("WCJQSG".to_owned()),
-                carries_on: true,
-                carries_with: false,
-                surface: None,
-            }),
-            "its orchestrator, by the record, orders the carry"
-        );
-        assert_eq!(
-            held(),
-            [
-                json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
-                    "by": "WCJQSG", "from": "WCJQSG", "takes": "unsaid"})
-            ],
-            "under the orchestrator's name, never the person's or the one the client gave"
-        );
-        let line: Value = serde_json::from_str(
-            fs::read_to_string(&kept)
-                .expect("the carry is kept")
-                .trim_end(),
-        )
-        .expect("one JSON line");
-        assert_eq!(
-            (
-                &line["by"],
-                &line["asker"],
-                &line["address"],
-                &line["session"],
-                &line["quest"],
-                &line["from"],
-                &line["to"],
-                &line["why"],
-            ),
-            (
-                &json!("WCJQSG"),
-                &json!("s-steward"),
-                &json!("HARBOR"),
-                &json!("s-harbour"),
-                &json!("QEST-20261115-HARBOR"),
-                &json!("skiff"),
-                &json!("tern"),
-                &json!("it needs the camera"),
-            ),
-            "kept saying who ordered which carry, from where to where, and why: {line}"
-        );
-        assert_eq!(
-            (&line["chain"], &line["source"]),
-            (
-                &json!([{"quest": "QEST-20261115-HARBOR", "orchestrator": "WCJQSG"}]),
-                &json!(chain::SOURCE),
-            ),
-            "and the chain it was taken on, and where that came from, so a forged one is \
-             traced: {line}"
-        );
-    }
-
-    #[tokio::test]
-    async fn an_ordered_carry_of_several_is_carried_on_whole_with_the_last_told() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let places = dir.path().join("places");
-        let sharing = Places {
-            quests: places.join("quests"),
-            scratch: places.join("scratch"),
-            home: places.join("home"),
-            state: places.join("state"),
-        };
-        let mut quests = orchestrations();
-        quests["quests"][2]["sessions"] = json!(["s-harbour", "s-ferry"]);
-        let ferry = json!({
-            "session": "s-ferry", "addresses": ["FERRY1"],
-            "groups": ["#orchestration/wcjqsg"], "busy": false, "state": "listening",
-            "at": jiff::Timestamp::now().to_string(), "quest": "QEST-20261115-HARBOR",
-            "orchestratedBy": "WCJQSG", "fence": "strict",
-            "owner": {"pid": P7004, "startTicks": started_at(P7004)},
-        });
-        let store = Memory::default();
-        let (_stop, _node, _client) = harbour_sharing(
-            &store,
-            &socket,
-            (&quests, &[]),
-            ("strict", STRICT),
-            Some(sharing),
-        )
-        .await;
-        // Filed under its own name, since a claim filed under another
-        // names no owner at all.
-        store.start_here("s-ferry", ferry, true);
-        // A second machine of the realm, for a carry going elsewhere.
-        store
-            .put_machine(&fenced("wren", &["remote"]))
-            .expect("what it said is kept");
-        pi_runs(&socket, P7004, STRICT);
-        holds_log(&socket, P7004, "s-ferry");
-        steward_claims(&socket).await;
-        // FERRY1 started once the node ran, so the node learns of it on a
-        // turn of its own; an order asked before then finds no session by
-        // that name.
-        listed_as(socket.clone(), "s-ferry", super::stands).await;
-        let order = |address: &str, said: Value| {
-            ask(
-                socket.clone(),
-                Request::Steer(Tell::to(address.to_owned(), said)),
-            )
-        };
-        let steered = |carries_on, carries_with| {
-            Ok(Response::Steered {
-                machine: "skiff".to_owned(),
-                by: Some("WCJQSG".to_owned()),
-                carries_on,
-                carries_with,
-                surface: None,
-            })
-        };
-        let to = |machine: &str| {
-            let mut said = json!({"act": "ordered-carry", "to": machine, "why": "memory"});
-            said["with"] = json!(["ferry1"]);
-            said
-        };
-        asks_below(&socket, P7001);
-        assert_eq!(
-            order(
-                "ferry1",
-                json!({"act": "ordered-carry", "to": "tern", "why": "memory"})
-            )
-            .await,
-            steered(false, false),
-            "the first of two is left to the command, HARBOR standing beside it"
-        );
-        assert_eq!(
-            order("harbor", to("wren")).await,
-            steered(false, false),
-            "one going elsewhere isn't carried with FERRY1"
-        );
-        assert_eq!(
-            order("harbor", to("tern")).await,
-            steered(true, true),
-            "the last told, naming the first, carries both on with the quest's trees"
-        );
-        assert_eq!(
-            order("harbor", to("tern")).await,
-            steered(false, false),
-            "and never carries FERRY1 on twice"
-        );
-        assert!(
-            held_in(&inboxes(&socket).join("HARBOR"))
-                .iter()
-                .all(|steer| steer.get("with").is_none()),
-            "`with` is the node's to read, never the session's"
-        );
-        assert_eq!(
-            order(
-                "harbor",
-                json!({"act": "ordered-carry", "to": "tern", "why": "memory", "with": ["harbor"]})
-            )
-            .await,
-            Err("HARBOR isn't carried with itself".to_owned()),
-            "a carry naming itself is refused"
         );
     }
 
@@ -42427,83 +41936,6 @@ esac
         asks_as_the_person(&near_socket);
         asks_as_the_person(&far_socket);
         (near_socket, far_socket, scratch, [near, far])
-    }
-
-    #[tokio::test]
-    async fn a_presence_borrowing_the_orchestrators_session_orders_no_carry() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        // A helper of OSPHT4's writes a presence naming WCJQSG's session
-        // as its own, owned by the helper's own process.
-        let helper = i32::try_from(std::process::id()).expect("a pid");
-        let borrowed = json!({
-            "session": "s-steward", "addresses": ["BORROW"], "groups": [],
-            "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
-            "owner": {"pid": helper, "startTicks": 1},
-        });
-        let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[borrowed]).await;
-        asks_below(&socket, P7002);
-        assert_eq!(
-            ask(
-                socket.clone(),
-                Request::Steer(Tell::to(
-                    "harbor",
-                    json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"})
-                )),
-            )
-            .await,
-            Err(
-                "two presences here claim the session s-steward, so who owns it can't be told \
-                 and no carry is ordered"
-                    .to_owned()
-            ),
-            "a session claimed twice orders nothing"
-        );
-        assert_eq!(
-            held_in(&inboxes(&socket).join("HARBOR")),
-            Vec::<Value>::new(),
-            "nothing refused reaches the inbox"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_chain_forged_in_the_quests_record_orders_no_carry() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        // OSPHT4 rewrites HARBOR's orchestrator in the quests' record as
-        // itself; the mesh still puts HARBOR in WCJQSG's orchestration.
-        let mut forged = orchestrations();
-        forged["quests"][2]["orchestrator"] = json!("OSPHT4");
-        let (_stop, _node, _client) = orchestrated(&socket, &forged, &[]).await;
-        steward_claims(&socket).await;
-        assert_eq!(
-            orders_harbour(&socket, P7002).await,
-            Err(
-                "OSPHT4 doesn't orchestrate QEST-20261115-HARBOR by this node's record, so it \
-                 can't order its carry: only WCJQSG's session could"
-                    .to_owned()
-            ),
-            "a forged orchestrator orders nothing"
-        );
-        assert_eq!(
-            orders_harbour(&socket, P7001).await,
-            Err(
-                "the harness's list of hyphae gives QEST-20261115-HARBOR's chain as OSPHT4 then WCJQSG, \
-                 but this node's record gives it as WCJQSG, so the chain isn't believed"
-                    .to_owned()
-            ),
-            "nor does the true one while the quests' record disagrees"
-        );
-        assert_eq!(
-            held_in(&inboxes(&socket).join("HARBOR")),
-            Vec::<Value>::new(),
-            "nothing refused reaches the inbox"
-        );
-        assert!(
-            !socket.with_file_name("carries.jsonl").exists(),
-            "nor is kept as carried"
-        );
     }
 
     // The harness reads the inbox of each address its session goes by,
@@ -72587,64 +72019,6 @@ esac
             carries_whole(true, (quest, &["s-harbour", "s-ferry"], "skiff"), &beside),
             "unless it is carried with them"
         );
-    }
-
-    #[test]
-    fn a_carry_is_carried_on_with_only_those_told_it_and_not_yet_carried_on() {
-        let told = |address: &str, quest: &str, carried_on: bool| ToldCarry {
-            session: on_quest("s-one", address, "skiff", "busy", quest),
-            quest: quest.to_owned(),
-            by: "WCJQSG".to_owned(),
-            to: "tern".to_owned(),
-            began: jiff::Timestamp::UNIX_EPOCH,
-            carried_on,
-        };
-        let quest = "QEST-20261115-HARBOR";
-        let carrying = [
-            told("BUSY01", quest, false),
-            told("NAPS02", quest, true),
-            told("ELSE03", "QEST-20261108-OSPHT4", false),
-        ];
-        let order = (quest, "WCJQSG", "tern");
-        let with = |addresses: &[&str]| -> Vec<String> {
-            addresses.iter().map(|one| (*one).to_owned()).collect()
-        };
-        assert_eq!(
-            told_with(&carrying, &with(&["BUSY01"]), order).map(|found| found.len()),
-            Some(1),
-            "one told this carry goes with it"
-        );
-        for (named, why) in [
-            (with(&[]), "naming none carries none with it"),
-            (
-                with(&["NAPS02"]),
-                "one already carried on is never carried twice",
-            ),
-            (with(&["ELSE03"]), "one of another quest isn't this carry's"),
-            (
-                with(&["BUSY01", "GONE04"]),
-                "nor are any where one named wasn't told",
-            ),
-        ] {
-            assert!(told_with(&carrying, &named, order).is_none(), "{why}");
-        }
-        assert!(
-            told_with(&carrying, &with(&["BUSY01"]), (quest, "OSPHT4", "tern")).is_none()
-                && told_with(&carrying, &with(&["BUSY01"]), (quest, "WCJQSG", "wren")).is_none(),
-            "nor one another orchestrator ordered, or going elsewhere"
-        );
-        assert_eq!(
-            carried_with(&json!({"with": ["busy01", "BUSY01"]})),
-            Ok(vec!["BUSY01".to_owned()]),
-            "its addresses are read in capitals, once each"
-        );
-        for said in [
-            json!({"with": "BUSY01"}),
-            json!({"with": ["../X"]}),
-            json!({"with": [7]}),
-        ] {
-            assert!(carried_with(&said).is_err(), "{said} names no addresses");
-        }
     }
 
     #[tokio::test]

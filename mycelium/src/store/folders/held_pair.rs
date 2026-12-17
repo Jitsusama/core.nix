@@ -24,9 +24,9 @@ use crate::store::held_back::{Hour, Pair, since};
 /// What the name of a record of what was held back ends with.
 pub(super) const HELD: &str = ".held";
 
-/// The most text said of a record since its whole before the record
-/// is written whole in its place: what a few minutes move in the
-/// busiest record seen, so the file of what moved stays small.
+/// The most text said of one record since its whole before the
+/// record is written whole in its place, whatever room the file of
+/// what moved has under its own bound.
 const SINCE_AT_MOST: usize = 16 * 1024;
 
 /// How a record is written out.
@@ -121,6 +121,23 @@ impl Folders {
         write_staged(&self.claims, &held, &hour, |_| Ok(()))?;
         self.together.unsay(&held);
         Ok(())
+    }
+
+    /// Writes the record kept under `name` and what is older beside
+    /// it whole as the last keep made them, what is older first, and
+    /// says nothing of either after, where this store holds that
+    /// machine's claim and a keep made them. One that can't be
+    /// written stays held, and both are written whole with the next
+    /// write-out.
+    pub(super) fn rest_pair(&self, name: &str) -> io::Result<()> {
+        if !self.under_claim(name) {
+            return Ok(());
+        }
+        self.held_keeps.doubted(name);
+        let Some(pair) = self.held_keeps.pair(name) else {
+            return Ok(());
+        };
+        self.write_pair(name, pair)
     }
 
     /// Writes out the record kept under `name` as `pair` holds it.

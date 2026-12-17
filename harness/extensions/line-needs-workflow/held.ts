@@ -141,7 +141,7 @@ function needBefore(text: string): string | undefined {
 function broughtBy(
 	message: unknown,
 	sha: string,
-): { sender: string; need: string } | undefined {
+): { sender: string; need: string; message: string } | undefined {
 	if (!isRecord(message) || !isRecord(message.details)) return undefined;
 	const { messages } = message.details;
 	if (!Array.isArray(messages)) return undefined;
@@ -149,7 +149,7 @@ function broughtBy(
 		if (!isRecord(one) || typeof one.text !== "string") continue;
 		if (typeof one.from !== "string" || typeof one.id !== "string") continue;
 		if (!holdsLineNeed(one.text) || lineNeedIn(one.text)?.sha !== sha) continue;
-		return { sender: one.from, need: shortId({ id: one.id }) };
+		return { sender: one.from, need: shortId({ id: one.id }), message: one.id };
 	}
 	return undefined;
 }
@@ -160,6 +160,8 @@ export interface Carried {
 	readonly need: string | undefined;
 	/** Nothing where it came as a start's words, which the mesh sends nobody. */
 	readonly sender: string | undefined;
+	/** The mesh's id of the message it came in, whole, where it came in one. */
+	readonly message?: string;
 	/** What this machine's node said of it, or that it was typed on another. */
 	readonly node?: Vouch;
 }
@@ -178,6 +180,7 @@ export function carriedIn(message: unknown): Carried | undefined {
 		line,
 		need: brought?.need ?? needBefore(text),
 		sender: brought?.sender,
+		...(brought !== undefined && { message: brought.message }),
 	};
 }
 

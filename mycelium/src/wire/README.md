@@ -39,6 +39,8 @@ What `../wire.rs` keeps apart from itself for its length:
   what a node says of the entries as its reader says them.
 - `event.rs`: a change of the sessions or the messages a watch
   hears, as the node sends it down the watch.
+- `fared.rs`: how lines fared on a link, as its end on this machine
+  says to its node.
 - `fork.rs`: a session to fork and the session forked, as a socket
   is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
@@ -108,6 +110,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
+- `sessions_on.rs`: a machine's own sessions as its node says them
+  to another machine's, each cut to who it is, how it stands, kinds
+  and instants, the word said in place of what no reader takes, the
+  shape an answer is held to, and the ask a node takes for them.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it, and what it says of the screen its session has.
 - `stands.rs`: how a session stands on the machine asked, as its

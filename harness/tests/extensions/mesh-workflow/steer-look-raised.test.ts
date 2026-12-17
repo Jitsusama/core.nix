@@ -10,11 +10,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	ANSWER_NOT_TAKEN,
 	ANSWER_SHOWN_AGAIN,
 	answerLookSteered,
 	LOOK_SHOWN_AGAIN,
 } from "../../../extensions/mesh-workflow/steer.ts";
+import { ANSWER_NOT_TAKEN } from "../../../extensions/mesh-workflow/talks.ts";
 import { NO_RAISING } from "../../../lib/internal/session/wants.ts";
 import {
 	looksIn,
