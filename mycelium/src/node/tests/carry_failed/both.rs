@@ -198,7 +198,7 @@ async fn a_carry_of_two_sessions_that_ended_without_leaving_starts_neither_again
     let both = [("s-harbour", "HARBOR"), ("s-busy", "BUSY01")];
     let laid = begun::each_carried_on(dir.path(), "WCJQSG", both, (&json!({}), None));
     let scratch = laid.0.scratch.clone().expect("it shares a scratch");
-    let handover = through::handover(&scratch, QUEST, &laid.0.hostname);
+    let handover = through::handover(&scratch, QUEST, &laid.0.machine);
     for (session, _) in both {
         fs::remove_file(handover.join(format!("{session}.done.json"))).expect("it never left");
     }

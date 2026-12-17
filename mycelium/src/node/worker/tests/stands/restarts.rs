@@ -488,7 +488,7 @@ pub(super) fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: 
     let quest = presence(session, "3WRKR5")["quest"]
         .as_str()
         .map(str::to_owned);
-    let handover = through::handover(scratch, &quest.expect("its quest"), &shared.hostname);
+    let handover = through::handover(scratch, &quest.expect("its quest"), &shared.machine);
     fs::create_dir_all(&handover).expect("its handover");
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
     let done = json!({"session": session, "at": at.to_string()});
