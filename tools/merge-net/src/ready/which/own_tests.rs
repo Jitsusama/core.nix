@@ -142,7 +142,7 @@ fn a_file_whose_id_moved_is_named_before_the_count_that_ends_a_long_list() {
             "(mycelium/src/b.rs bbbbbbbbbbbb at the head and eeeeeeeeeeee over that merge, \
              and cccccccccccc both ways by its own lines alone; mycelium/protocol/p00.md \
              aaaaaaaaaaaa both ways; "
-        ) && said.contains("; and 2 more), so a gate and a second step"),
+        ) && said.contains("; and 1 more), so a gate and a second step"),
         "the Rust file whose ids a landing line owes both ways, last of fourteen, was left \
          to the count that ends the list: {said}"
     );

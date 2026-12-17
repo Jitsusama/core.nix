@@ -496,14 +496,14 @@ pub(super) const KEPT: &str = "so a gate and a second step that passed stand and
      is asked, the landing line saying both ids both ways; what lies beside the change is \
      judged by what is still to run, on that tree, on a machine lent for builds";
 
-/// What a head is told of its gate where `file`, prose no program
-/// runs, is its one file whose id moved by lines beside its own.
+/// What a head is told of its gate where `file`, prose, is its one
+/// file whose id moved by lines beside its own.
 pub(super) fn kept_prose(file: &str) -> String {
     format!(
         "so a gate and a second step that passed stand and no owner's read is asked, the \
          landing line saying both ids both ways; no run reads the sense of what main laid \
-         beside the change in {file}, which is prose no program runs, so the landing line \
-         names it; still to run, on that tree, on a machine lent for builds"
+         beside the change in {file}, which is prose, so the landing line names it; still \
+         to run, on that tree, on a machine lent for builds"
     )
 }
 
@@ -721,7 +721,7 @@ fn a_note_main_reworded_a_row_of_keeps_the_head_its_road_and_its_own_row_laid_to
 }
 
 #[test]
-fn a_note_rust_takes_in_asks_the_librarys_tests_and_the_scripts_readme_remakes_the_head() {
+fn a_note_rust_takes_in_asks_the_librarys_tests_and_a_row_laid_beside_remakes_the_head() {
     let taken = noted(
         "which-note-rust",
         LINKS,
@@ -746,17 +746,16 @@ fn a_note_rust_takes_in_asks_the_librarys_tests_and_the_scripts_readme_remakes_t
         "a note that Rust takes in, its id unmoved, asked for no test of the library: {far}"
     );
     assert!(
-        taken.contains(KEPT)
-            && taken.contains("the library's tests whole")
-            && !taken.contains("nix/tree.sh")
-            && !taken.contains("a folder's note")
-            && !taken.contains("remade"),
-        "a note that Rust takes in, main having laid a row beside the head's own, wasn't \
-         read by its own lines and left to the library's tests as code is, or was left a \
-         note's two runs: {taken}"
+        taken.ends_with(
+            ": a file's id moved, and a folder's note Rust takes in for the compiler is \
+             never read by its own lines alone, so the head is remade on main and gated \
+             again"
+        ) && !taken.contains("stand"),
+        "a note that Rust takes in, main having laid a row beside the head's own, was \
+         read by its own lines, which no run the road asks judges: {taken}"
     );
     assert!(
-        outside.contains(": a file's id moved, and only Rust, a page, a folder's note, ")
+        outside.contains(": a file's id moved, and only Rust under the crate's `src` or ")
             && outside.ends_with("so the head is remade on main and gated again")
             && !outside.contains("stand"),
         "the scripts' README, which a check holds to the scripts, main having laid a row \

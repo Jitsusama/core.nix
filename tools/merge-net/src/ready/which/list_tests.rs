@@ -155,9 +155,9 @@ fn a_list_whose_own_lines_read_apart_and_a_file_that_is_no_list_remake_the_head(
     assert!(
         other.contains(&format!("where {KEPT}'s change reads "))
             && other.ends_with(
-                ": a file's id moved, and only Rust, a page, a folder's note, the old-words \
-                 list and prose no program runs are read once more by their own lines \
-                 alone, so the head is remade on main and gated again"
+                ": a file's id moved, and only Rust under the crate's `src` or `tests`, \
+                 the old-words list and the folder's prose are read once more by their \
+                 own lines alone, so the head is remade on main and gated again"
             )
             && !other.contains("--test sources")
             && !other.contains("stand"),
