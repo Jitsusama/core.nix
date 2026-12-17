@@ -24,6 +24,7 @@ import {
 	presentedPresences,
 } from "../../../lib/mesh/worker-presences.ts";
 import { presence } from "../../support/worker-node.ts";
+import { lay } from "../internal/files/support/laid.ts";
 
 let root: string;
 let folder: string;
@@ -60,10 +61,10 @@ const NODE = { pid: 4242, startedAt: 1 };
 /** This session's own process, as it publishes itself. */
 const OWN = { pid: 77, startedAt: 2 };
 
-/** The file the node writes of a session, naming its own process. */
+/** The file the node lays of a session, whole as it does, naming its own process. */
 function nodeWrites(one: Presence): void {
 	mkdirSync(folder, { recursive: true });
-	writeFileSync(
+	lay(
 		join(folder, presenceFileName(one.session)),
 		JSON.stringify({ ...one, owner: NODE, worksOn: "as the node wrote it" }),
 	);
