@@ -229,7 +229,8 @@ between. A release is decided from that file, runs later.
   spoke to inside a day, one whose word of when can't be read and, asked
   for every session, one they wrote in that says no time, since only a
   newer build says when, are asked after the others each time round, said
-  once with which it is.
+  once with which it is. One so asked waits for no carry of the others to
+  come in: it is asked as soon as one more carry may be out.
 - **Named a file of whom the person typed to, it reads that alone.**
   `--typed-to FILE` names a file whose first line is the second it was
   read from the person's keys, a time in UTC, and whose every line after
