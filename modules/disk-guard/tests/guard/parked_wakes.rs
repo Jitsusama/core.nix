@@ -13,7 +13,7 @@ use disk_guard::activity::Process;
 use disk_guard::clock::Awake;
 #[cfg(target_os = "linux")]
 use disk_guard::clock::Tick;
-use disk_guard::parks::{Lingering, Parks, read_each};
+use disk_guard::parks::{Lingering, Parks, Token, read_each};
 use std::fs;
 use std::path::Path;
 
@@ -46,7 +46,7 @@ fn what_a_marker_held_lingers_five_minutes_past_the_reading_that_missed_it() {
     let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
     going(&quests, "QEST-20200101-HELDAA");
     let config = two_sources(&home);
-    let reading = || read_each(&config, (0.0, now()), &Awake::default());
+    let reading = || read_each(&config, (0.0, now()), &Token::Unread, &Awake::default());
     let held = Parks {
         sessions: set(&["s-woken"]),
         quests: set(&["QEST-20200101-HELDAA"]),
@@ -160,7 +160,7 @@ fn what_a_marker_held_lingers_in_its_own_source_alone() {
         if let Some(marker) = goes.and_then(|index: usize| gone[index].take()) {
             fs::remove_file(marker).unwrap();
         }
-        let mut read = read_each(&config, (0.0, now()), &Awake::default());
+        let mut read = read_each(&config, (0.0, now()), &Token::Unread, &Awake::default());
         lingering.hold(&mut read, at);
         let wanted = [
             ("o".to_owned(), if theirs_held { &theirs } else { &none }),

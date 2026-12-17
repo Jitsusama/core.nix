@@ -302,7 +302,8 @@ impl Guard {
     /// reading of the processes.
     pub(super) fn parks(&mut self, boot: &crate::snapshots::Boot, tick: &Tick) -> Parked {
         let clock = (boot.wall, tick.wall);
-        let mut read = crate::parks::read_each(&self.config, clock, &self.memory.awake);
+        let token = crate::parks::Token::of(&self.processes);
+        let mut read = crate::parks::read_each(&self.config, clock, &token, &self.memory.awake);
         self.lingering.hold(&mut read, tick.monotonic);
         read
     }

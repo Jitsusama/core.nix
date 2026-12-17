@@ -446,9 +446,12 @@ fn where_nothing_read_says_who_holds_a_tree_no_tree_is_said_to_have_ended() {
     assert!(said.contains(one), "{one:?} isn't in: {said}");
 }
 
-// A marker holds only from the boot it was written in, and a process
-// is the one a record names only where it started within two seconds
-// of when the record says.
+// A marker holds only from the boot it was made in, and a process is
+// the one a record names only where it started within two seconds of
+// when the record says. A marker that names its boot is this boot's by
+// the kernel's token for it, read under the processes: dated before the
+// boot it still holds where it names this one or this one's can't be
+// read, and dated since it holds nothing where it names another.
 #[test]
 fn a_marker_from_before_the_boot_and_a_holder_started_too_far_off_hold_nothing() {
     let machine = keeping(&kept(&owners()));
@@ -464,8 +467,20 @@ fn a_marker_from_before_the_boot_and_a_holder_started_too_far_off_hold_nothing()
     let later = format!("cpu  1 2 3\nbtime {}\n", now + 60);
     write_file(&machine.env.processes.join("stat"), &later);
     assert_eq!(told(&machine), with_held(&[]), "parked before the boot");
+    let named = r#"{"boot":"boot-a"}"#;
+    write_file(&machine.root.join("parked/s-3.json"), named);
+    assert_eq!(
+        told(&machine),
+        with_held(&stray),
+        "this boot's token unread"
+    );
+    let token = machine.env.processes.join("sys/kernel/random/boot_id");
+    write_file(&token, "boot-a\n");
+    assert_eq!(told(&machine), with_held(&stray), "naming this boot");
     let stat = format!("cpu  1 2 3\nbtime {BOOTED}\n");
     write_file(&machine.env.processes.join("stat"), &stat);
+    write_file(&token, "boot-b\n");
+    assert_eq!(told(&machine), with_held(&[]), "naming another boot");
     std::fs::remove_file(machine.root.join("parked/s-3.json")).unwrap();
     for (started, held) in [(97, false), (98, true), (102, true), (103, false)] {
         runs(&machine, 9, started);

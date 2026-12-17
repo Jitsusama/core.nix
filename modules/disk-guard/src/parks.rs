@@ -37,6 +37,58 @@ const READ: u64 = 64 * 1024;
 /// step reads the markers for its look and again for each survey.
 const LINGERS: f64 = 300.0;
 
+/// What tells this boot from another whatever the clock says: the
+/// token its kernel minted for it, which a marker names as `boot`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Token {
+    /// The kernel's own for this boot, as the harness reads it.
+    Read(String),
+    /// One the kernel mints that couldn't be read now.
+    Unread,
+    /// None asked for: every marker is judged by its file's time.
+    Unasked,
+}
+
+impl Token {
+    /// This boot's, as the kernel says it under `processes`, where the
+    /// harness reads it too. One that won't read, or reads as nothing,
+    /// is unread, and holds a marker that names any.
+    #[cfg(target_os = "linux")]
+    pub fn of(processes: &Path) -> Self {
+        // The kernel's line is thirty-six letters; a longer one is no
+        // token.
+        const MOST: u64 = 256;
+        let said = small(&processes.join("sys/kernel/random/boot_id"), MOST).ok();
+        let said = said.and_then(|said| String::from_utf8(said).ok());
+        match said.as_deref().map(str::trim) {
+            Some(token) if !token.is_empty() => Self::Read(token.to_owned()),
+            _ => Self::Unread,
+        }
+    }
+
+    /// None on a Mac, whose markers are judged by their time alone: its
+    /// boot is its clock's zero, so there the week ends one.
+    #[cfg(target_os = "macos")]
+    pub fn of(_processes: &Path) -> Self {
+        Self::Unasked
+    }
+
+    /// Whether a marker is of the boot this token is of: by the boot it
+    /// names, where it names one and this boot's is asked for, and by
+    /// `since`, whether its file was written since the boot began,
+    /// where it names none. One that names a boot while this boot's
+    /// can't be read is taken as this boot's, since nothing says it
+    /// isn't and a marker wrongly let go gives up what its session
+    /// holds.
+    fn made(&self, named: Option<&str>, since: bool) -> bool {
+        match (named, self) {
+            (Some(named), Self::Read(this)) => named == this,
+            (Some(_), Self::Unread) => true,
+            (None, _) | (_, Self::Unasked) => since,
+        }
+    }
+}
+
 /// The sessions parked now and the quests they had loaded, as the
 /// harness's markers say.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -60,16 +112,28 @@ pub struct Parks {
 /// quest had left beside its `tmp/` while its session was parked: a
 /// parked session runs no process, and no host's roster need hold it, so
 /// its quest read as nobody's. A marker holds from the boot it was
-/// written in, as the harness reads one, since what would wake its
-/// session goes with the machine; and for a week awake from its writing,
-/// by `awake`, so a session parked and forgotten still ages out. A Mac's
-/// boot is its clock's zero, so there the week alone ends one, as for
-/// the harness, which a Mac tells of no boot either. A link is no
-/// marker. The session is the one the file is named for, whatever it
-/// holds, and the quest the one it says in `quest`, read whatever else
-/// it says. `quests` is where each quest's README is; `booted` and `now`
-/// are wall seconds.
-pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awake) -> Parks {
+/// made in, as the harness reads one, since what would wake its session
+/// goes with the machine. One that names its boot, in `boot`, is this
+/// boot's where it names `token`, whatever the clock says: the boot's
+/// time is the wall clock less the time since boot, so a clock stepped
+/// forward by more than a park's age dates the boot after the marker,
+/// and the guard then read as nobody's a quest whose session the
+/// harness still held parked. One that names none is this boot's where
+/// its file was written since `booted`. Either holds for a week awake
+/// from its writing, by `awake`, so a session parked and forgotten
+/// still ages out. A Mac's boot is its clock's zero and it is asked for
+/// no token, so there the week alone ends one. A link is no marker. The
+/// session is the one the file is named for, whatever it holds, and the
+/// quest the one it says in `quest`, read whatever else it says.
+/// `quests` is where each quest's README is; `booted` and `now` are
+/// wall seconds.
+pub fn read(
+    parked: &Path,
+    quests: &Path,
+    (booted, now): (f64, f64),
+    token: &Token,
+    awake: &Awake,
+) -> Parks {
     let mut found = Parks::default();
     let entries = match fs::read_dir(parked) {
         Ok(entries) => entries,
@@ -113,9 +177,20 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
             .ok()
             .and_then(|at| at.duration_since(UNIX_EPOCH).ok())
             .map(|since| since.as_secs_f64());
-        let holds =
-            written.is_some_and(|at| at >= booted && awake.since(at.min(now), now) <= HOLDS);
-        if !metadata.is_file() || !holds {
+        let week = written.is_some_and(|at| awake.since(at.min(now), now) <= HOLDS);
+        if !metadata.is_file() || !week {
+            continue;
+        }
+        // A marker that can't be read as an object names no boot, so
+        // is judged by its time, and no quest, so keeps of its quest's
+        // what a guard that read none kept, and is counted.
+        let said = says(&path);
+        let said = said.as_ref().and_then(serde_json::Value::as_object);
+        let named = said
+            .and_then(|said| said.get("boot"))
+            .and_then(serde_json::Value::as_str)
+            .filter(|named| !named.is_empty());
+        if !token.made(named, written.is_some_and(|at| at >= booted)) {
             continue;
         }
         let mut told = written.is_some_and(|at| at - now <= AHEAD);
@@ -125,15 +200,7 @@ pub fn read(parked: &Path, quests: &Path, (booted, now): (f64, f64), awake: &Awa
             }
             None => told = false,
         }
-        // A marker that can't be read as an object names no quest, so
-        // keeps of its quest's what a guard that read none kept, and is
-        // counted.
-        let said = says(&path);
-        let quest = said
-            .as_ref()
-            .and_then(serde_json::Value::as_object)
-            .map(|said| said.get("quest"));
-        match quest {
+        match said.map(|said| said.get("quest")) {
             // A session parks with no quest loaded too.
             Some(None | Some(serde_json::Value::Null)) => {}
             // Held with a README or not, as before the README was asked
@@ -186,7 +253,12 @@ pub(crate) fn small(path: &Path, most: u64) -> Result<Vec<u8>, Error> {
 /// trees begins, so the scratch and the trees are judged by one reading
 /// taken beside the one of the processes. A session woken as a survey
 /// walked was otherwise read as neither parked nor running.
-pub fn read_each(config: &Config, clock: (f64, f64), awake: &Awake) -> BTreeMap<String, Parks> {
+pub fn read_each(
+    config: &Config,
+    clock: (f64, f64),
+    token: &Token,
+    awake: &Awake,
+) -> BTreeMap<String, Parks> {
     config
         .sources
         .iter()
@@ -195,7 +267,7 @@ pub fn read_each(config: &Config, clock: (f64, f64), awake: &Awake) -> BTreeMap<
                 quests,
                 parked: Some(parked),
                 ..
-            } => Some((name.clone(), read(parked, quests, clock, awake))),
+            } => Some((name.clone(), read(parked, quests, clock, token, awake))),
             _ => None,
         })
         .collect()
