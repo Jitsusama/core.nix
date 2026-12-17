@@ -272,10 +272,6 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "whether a session was heard from since its turn began",
     ),
     (
-        "node/worker/rouse/session_judged.rs",
-        "which end under a name was written last, and what it left",
-    ),
-    (
         "state.rs",
         "which of two sessions under one id was written last",
     ),
@@ -330,7 +326,6 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/woven.rs",
     "store/folders/gone.rs",
     "swarm/steers.rs",
-    "wake.rs",
 ];
 
 // A lead's ruling of 10 December 2026: the places that read a
