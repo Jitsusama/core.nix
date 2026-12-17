@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use crate::ready::which;
+use crate::state::short;
 
 /// The shape of the diff a change's id is read from here, which is
 /// a pass's (`gits.rs`).
@@ -127,6 +128,21 @@ pub(super) fn dropped(
         }
     }
     Some(rows)
+}
+
+/// What a head that keeps its own side of the notes is told where it
+/// has no word of its writer's: `head` is `lender` made again, and how
+/// the word is given.
+pub(super) fn unworded(lender: &str, head: &str, _builds: bool) -> String {
+    format!(
+        "merge-net: {head} is {} made again with its own side of the notes kept, and is \
+         lent that head's second step, and its `needs` with it, only on its writer's \
+         word of the tests that read the source: run `cargo test --test sources` at it, \
+         then ask again with `{WORD}='N passed; 0 failed'` before `merge-net ready \
+         {head}`, and before `merge-net needs` asked at it",
+        short(lender),
+        head = short(head)
+    )
 }
 
 /// The line a run of the tests that read the source ended on, where

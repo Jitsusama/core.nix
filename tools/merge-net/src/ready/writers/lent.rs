@@ -106,7 +106,7 @@ use std::time::SystemTime;
 
 use super::super::which;
 use crate::state::short;
-use notes::{WORD, differing, dropped, left_out, worded};
+use notes::{WORD, differing, dropped, left_out, unworded, worded};
 
 pub use carried::beyond;
 
@@ -545,22 +545,29 @@ fn step(
 pub fn unnoted(repo: &Path, main: &str, lender: &str, head: &str) -> Option<String> {
     let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
     let (base, branched) = (base_of(lender)?, base_of(head)?);
-    let (notes, own) = left_out(repo, (&base, lender), (&branched, head))?;
+    let (_, own) = left_out(repo, (&base, lender), (&branched, head))?;
     let word = std::env::var(WORD).ok().and_then(|said| worded(&said));
+    let builds = super::super::merged::builds_here();
     if own && word.is_none() {
-        eprintln!(
-            "merge-net: {head} is {} made again with its own side of the notes kept, and \
-             is lent that head's second step, and its `needs` with it, only on its \
-             writer's word of the tests that read the source: run `cargo test --test \
-             sources` at it, then ask again with `{WORD}='N passed; 0 failed'` before \
-             `merge-net ready {head}`, and before `merge-net needs` asked at it",
-            short(lender),
-            head = short(head)
-        );
+        eprintln!("{}", unworded(lender, head, builds));
         return None;
     }
+    let say = |said: String| eprintln!("{said}");
+    noted_on(repo, (main, lender, head), (word, builds), say)
+}
+
+/// [`unnoted`], on the writer's `word` and whether this machine
+/// `builds` the checks that read a page, each given as it was read.
+fn noted_on(
+    repo: &Path,
+    (main, lender, head): (&str, &str, &str),
+    (word, builds): (Option<String>, bool),
+    _say: impl FnOnce(String),
+) -> Option<String> {
+    let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
+    let (base, branched) = (base_of(lender)?, base_of(head)?);
+    let (notes, own) = left_out(repo, (&base, lender), (&branched, head))?;
     let left = (notes, word.filter(|_| own));
-    let builds = super::super::merged::builds_here();
     step(repo, (main, lender, head), left, builds)
 }
 

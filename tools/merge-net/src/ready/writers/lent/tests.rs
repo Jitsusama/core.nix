@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::super::tests::{change, folder, left, line};
 use super::super::{at, its_own};
 use super::*;
+use crate::earlier::reads::Pass;
 use crate::ready::Before;
 use crate::tests::{git_in, scratch};
 
@@ -552,14 +553,13 @@ fn a_notes_head_made_again_with_its_own_side_kept_is_lent_its_step_and_says_each
     let _ = fs::remove_dir_all(&repo);
 }
 
-/// The commit `needs` reads what moved from, and the head that lends
-/// it that run where one does.
-type Read = Option<(String, Option<String>)>;
+/// What `needs` reads of an earlier commit: whose run names what
+/// moved, lent or not, or which files a step lent is withheld for.
+type Read = Option<Pass>;
 
 /// What `needs` reads for a head judged `before`.
 fn read_by(before: &Before) -> Read {
-    crate::earlier::names_what_moved(before)
-        .map(|(at, lender)| (at.to_owned(), lender.map(str::to_owned)))
+    crate::earlier::reads::read(before)
 }
 
 /// How `earlier/mod.rs` judges `head`, cut from `main`, for `needs`
@@ -642,20 +642,21 @@ fn a_step_lent_across_a_page_main_moved_carries_the_needs_of_the_head_that_lent_
     // A step is lent only where this machine builds the pages' checks:
     // elsewhere the head is no earlier head's, and is read none's needs.
     let builds = crate::ready::merged::builds_here();
-    let judged = |by: &str, shared: &[&str], read: bool| {
-        let before = if builds {
-            Before::Shares(by.to_owned(), change(shared))
-        } else {
-            Before::Unchecked
+    let judged = |by: &str, shared: &[&str], beyond: &[&str]| {
+        if !builds {
+            return (Before::Unchecked, None);
+        }
+        let read = match beyond {
+            [] => Pass::Lends(by.to_owned()),
+            beyond => Pass::Withholds(by.to_owned(), change(beyond)),
         };
-        let lent = (builds && read).then(|| (by.to_owned(), Some(by.to_owned())));
-        (before, lent)
+        (Before::Shares(by.to_owned(), change(shared)), Some(read))
     };
     let reads = |head: &str| needs_reads(&made.repo, (head, &made.main), &made.earlier);
     assert_eq!(
         [reads(&made.again), reads(&made.astray)],
         [
-            judged(&made.earlier, &[page], true),
+            judged(&made.earlier, &[page], &[]),
             (Before::Unchecked, None)
         ],
         "a head lent an earlier head's second step across the one page main moved of its \
@@ -676,15 +677,23 @@ fn a_step_lent_across_a_page_main_moved_carries_the_needs_of_the_head_that_lent_
         "mycelium/src/unrelated.rs",
     );
     let cases = [
-        ("lent-needs-page", (merged, merged), [merged, page], true),
-        ("lent-needs-code", (code, code), [page, code], false),
-        ("lent-needs-beside", (code, beside), [page, beside], false),
+        ("lent-needs-page", (merged, merged), [merged, page], None),
+        ("lent-needs-code", (code, code), [page, code], Some(code)),
+        (
+            "lent-needs-beside",
+            (code, beside),
+            [page, beside],
+            Some(beside),
+        ),
     ];
-    for (case, files, shared, read) in cases {
+    for (case, files, shared, beyond) in cases {
         let past = remade_past(case, page, files);
         assert_eq!(
             (past.apart, past.judged),
-            (Ok(change(&[page])), judged(&past.earlier, &shared, read)),
+            (
+                Ok(change(&[page])),
+                judged(&past.earlier, &shared, beyond.as_slice())
+            ),
             "{case}: a head made again past {} wasn't lent across its page alone, wasn't \
              judged to share {shared:?} with main, or was read another needs than it is \
              owed",
@@ -705,13 +714,52 @@ fn a_notes_head_lent_its_step_is_read_the_lenders_needs_for_the_notes_it_is_lent
     let main = laid_as(&repo, &[(note, "What it holds.\na: one\nb: two\n")]);
     git_in(&repo, &["checkout", "-q", "-b", "again"]);
     let again = laid_as(&repo, &[(note, plain)]);
-    let own_side = (vec![note.to_owned()], worded("41 passed; 0 failed"));
-    let stepped = step(&repo, (&main, &earlier, &again), own_side, true);
+    // Its own side kept, it is lent the step, and so the needs, only on
+    // its writer's word, and is sent for the word only where the word
+    // lends: where this machine builds the checks that read a note.
+    let told = std::cell::RefCell::new(Vec::new());
+    let noted = |word: Option<&str>, builds: bool| {
+        let say = |said: String| told.borrow_mut().push(said);
+        let given = (word.and_then(worded), builds);
+        noted_on(&repo, (&main, &earlier, &again), given, say)
+    };
+    let word = Some("41 passed; 0 failed");
+    let unlent = [noted(None, true), noted(None, false), noted(word, false)];
+    let none_kept = LENT.with_borrow(Vec::is_empty);
+    let stepped = noted(word, true);
     let _ = fs::remove_dir_all(&repo);
+    let (lender, head) = (short(&earlier), short(&again));
+    assert_eq!(
+        (unlent, none_kept, told.take()),
+        (
+            [None, None, None],
+            true,
+            vec![
+                format!(
+                    "merge-net: {head} is {lender} made again with its own side of the \
+                     notes kept, and is lent that head's second step, and its `needs` \
+                     with it, only on its writer's word of the tests that read the \
+                     source: run `cargo test --test sources` at it, then ask again as \
+                     `MERGE_NET_SOURCES='N passed; 0 failed' merge-net ready {head}`, \
+                     whose own `needs` takes the word with it, or as \
+                     `MERGE_NET_SOURCES='N passed; 0 failed' merge-net needs` at it"
+                ),
+                format!(
+                    "merge-net: {head} is {lender} made again with its own side of the \
+                     notes kept, and is lent that head's second step, and its `needs` \
+                     with it, only where the checks that read its notes are built, and \
+                     this machine builds none of them: ask where they are built"
+                ),
+            ]
+        ),
+        "a head that keeps its own side of the notes was lent a step with no word of its \
+         writer's, or on one where no check that reads a note is built; or wasn't told \
+         how the word is given, or was sent for a word that lends nothing here"
+    );
     assert_eq!(
         stepped,
         Some(base),
-        "the notes head wasn't lent its second step"
+        "the notes head wasn't lent its second step on its writer's word"
     );
 
     let shares = |by: &str, files: &[&str]| Before::Shares(by.to_owned(), change(files));
@@ -725,11 +773,11 @@ fn a_notes_head_lent_its_step_is_read_the_lenders_needs_for_the_notes_it_is_lent
             read_by(&Before::Unchecked),
         ],
         [
-            Some((earlier.clone(), Some(earlier.clone()))),
+            Some(Pass::Lends(earlier.clone())),
+            Some(Pass::Withholds(earlier.clone(), change(&[RUST]))),
+            Some(Pass::Withholds(earlier.clone(), change(&[other]))),
             None,
-            None,
-            None,
-            Some((earlier.clone(), None)),
+            Some(Pass::Speaks(earlier.clone())),
             None
         ],
         "a notes head lent its step wasn't read the lender's needs where main moved only \

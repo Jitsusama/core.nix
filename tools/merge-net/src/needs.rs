@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
+use crate::earlier::reads::{self, Pass};
 use crate::state::{self, short};
 use crate::{SYSTEM, gated, git, macs, owners, ready, rules};
 
@@ -52,7 +53,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     // of its own, but an earlier commit of the same change whose files main
     // hasn't moved since speaks for it, as it does for `ready`; so does one
     // whose second step `ready` lends the head across what main moved.
-    let (kept, lender) = already_named(&head, base, &merge_base, clean);
+    let (kept, read) = already_named(&head, base, &merge_base, clean);
+    let lender = lent_by(kept.as_ref().map(|(_, how)| *how), read.as_ref());
     let named = kept.as_ref().map(|(said, _)| said.as_str());
     let wide = rules::first(&areas, &files, named, known.as_deref());
     if nothing_asked(&owning, &wide, named, lock_moved) {
@@ -74,9 +76,11 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
             return Ok(ExitCode::SUCCESS);
         }
     }
-    let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
+    let asking = (read.as_ref(), head.as_str(), gated::asked_by_ready());
+    let say = |said: &str| eprintln!("{said}");
+    let (said, asked) = learned(kept, asking, say, || moved_from(base))?;
     // A lender whose run wasn't the one read lent this answer nothing.
-    let lent_by = lender.as_deref().filter(|_| asked == gated::Asked::Earlier);
+    let lent_by = lender.filter(|_| asked == gated::Asked::Earlier);
     if let Some(said) = asked_said(asked, &head, lent_by) {
         println!("{said}");
     }
@@ -158,29 +162,53 @@ fn whole_said(found: &rules::Needs, base: &str) -> String {
 }
 
 /// What a run that passed already named as moved from `merge_base` for
-/// `head`, and whose run it was (`gated::kept`); with it, the head that
-/// lent the run, where `ready` lends `head` that one's second step.
+/// `head`, and whose run it was (`gated::kept`); with it, what was read
+/// of an earlier commit of its change, where the head has no run of its
+/// own (`earlier/reads.rs`).
 fn already_named(
     head: &str,
     base: &str,
     merge_base: &str,
     clean: bool,
-) -> (Option<(String, gated::Asked)>, Option<String>) {
+) -> (Option<(String, gated::Asked)>, Option<Pass>) {
     let came_before = |commit: &str| {
         crate::gits::git()
             .args(["merge-base", "--is-ancestor", commit, merge_base])
             .status()
             .is_ok_and(|status| status.success())
     };
-    let mut lender = None;
+    let mut read = None;
     let own = ready::record(head);
     let kept = gated::kept(&own, clean, merge_base, &came_before, || {
         let main = git(&["rev-parse", base]).ok()?;
-        let (record, lent_by) = crate::earlier::pass(head, &main)?;
-        lender = lent_by;
-        Some(record)
+        read = reads::pass(head, &main);
+        match &read {
+            Some(Pass::Speaks(at) | Pass::Lends(at)) => Some(ready::record(at)),
+            Some(Pass::Withholds(..)) | None => None,
+        }
     });
-    (kept, lender)
+    (kept, read)
+}
+
+/// The head that lent an answer the run it read: the one `read` says
+/// lends the head its second step.
+fn lent_by(_how: Option<gated::Asked>, read: Option<&Pass>) -> Option<&str> {
+    match read {
+        Some(Pass::Lends(lender)) => Some(lender),
+        _ => None,
+    }
+}
+
+/// What moved from the base at the head, and how it was learned
+/// (`gated::moved`), for an `asker` that read this of an earlier commit,
+/// at this head, asked by `ready` or not.
+fn learned(
+    kept: Option<(String, gated::Asked)>,
+    (_read, _head, by_ready): (Option<&Pass>, &str, bool),
+    _say: impl FnOnce(&str),
+    asking: impl FnOnce() -> Option<String>,
+) -> Result<(Option<String>, gated::Asked), String> {
+    gated::moved(kept, by_ready, asking)
 }
 
 /// Say where what moved was read from, when no evaluation said it: a
@@ -456,6 +484,11 @@ mod tests {
     fn a_needs_read_from_a_lent_step_says_which_head_lent_it_and_across_what() {
         let lender = "0123456789abcdef0123456789abcdef01234567";
         let said = |asked, lent_by| asked_said(asked, "fedcba9876543210", lent_by);
+        let lent = "(a run that passed at 0123456789ab, an earlier head of this change that \
+                    lends it its second step, named what moved; of the change's files \
+                    origin's main has since moved only mycelium's pages, notes that step is \
+                    lent across and files main and the change changed apart, so nothing \
+                    was evaluated)";
         assert_eq!(
             [
                 said(gated::Asked::Earlier, Some(lender)).as_deref(),
@@ -465,15 +498,10 @@ mod tests {
                 said(gated::Asked::Changed, None).as_deref(),
                 said(gated::Asked::Changed, Some(lender)).as_deref(),
                 said(gated::Asked::Nothing, Some(lender)).as_deref(),
+                said(gated::Asked::Nothing, None).as_deref(),
             ],
             [
-                Some(
-                    "(a run that passed at 0123456789ab, an earlier head of this change \
-                     that lends it its second step, named what moved; of the change's \
-                     files origin's main has since moved only mycelium's pages, notes \
-                     that step is lent across and files main and the change changed \
-                     apart, so nothing was evaluated)"
-                ),
+                Some(lent),
                 Some(
                     "(a run that passed at an earlier commit of the same change, whose files \
                      main hasn't moved since, named what moved, so none was evaluated)"
@@ -482,10 +510,71 @@ mod tests {
                 Some("(a run that passed at fedcba987654 named what moved, so none was evaluated)"),
                 None,
                 None,
+                Some(lent),
                 None,
             ],
-            "a needs read from a lent step didn't name the head that lent it, or one read \
-             another way said it was lent"
+            "a needs read from a lent step didn't name the head that lent it, a no that \
+             rested on that head's run among them, or one read another way said it was lent"
+        );
+    }
+
+    #[test]
+    fn a_lender_is_named_only_where_its_run_was_the_one_read() {
+        use gated::Asked::{Earlier, Gate};
+        let at = || "0123456789abcdef".to_owned();
+        let (lends, speaks) = (Pass::Lends(at()), Pass::Speaks(at()));
+        let withholds = Pass::Withholds(at(), vec!["mycelium/src/lib.rs".to_owned()]);
+        assert_eq!(
+            [
+                lent_by(Some(Earlier), Some(&lends)),
+                lent_by(None, Some(&lends)),
+                lent_by(Some(Gate), Some(&lends)),
+                lent_by(Some(Earlier), Some(&speaks)),
+                lent_by(None, Some(&withholds)),
+                lent_by(Some(Earlier), None),
+            ],
+            [Some("0123456789abcdef"), None, None, None, None, None],
+            "a head that lent the run read wasn't named; or one was whose record named \
+             nothing from this base, so that the answer was evaluated, whose run the \
+             head's own gate stood before, or that lent no run"
+        );
+    }
+
+    #[test]
+    fn a_head_lent_a_step_and_not_its_needs_is_told_which_file_as_it_evaluates_or_is_refused() {
+        use gated::Asked::{Changed, Earlier};
+        let head = "fedcba9876543210";
+        let lender = || "0123456789abcdef".to_owned();
+        let withholds = Pass::Withholds(lender(), vec!["mycelium/src/lib.rs".to_owned()]);
+        let lends = Pass::Lends(lender());
+        let told = std::cell::RefCell::new(Vec::new());
+        let ask = |read: Option<&Pass>, kept: Option<gated::Asked>, by_ready: bool| {
+            let kept = kept.map(|how| ("changed  vm-y\n".to_owned(), how));
+            let say = |said: &str| told.borrow_mut().push(said.to_owned());
+            let asking = || {
+                told.borrow_mut().push("evaluated".to_owned());
+                Some("changed  vm-z\n".to_owned())
+            };
+            let how = learned(kept, (read, head, by_ready), say, asking).map(|(_, how)| how);
+            (how.ok(), told.take())
+        };
+        let sentence = |by_ready| withholds.withheld(head, by_ready).expect("a sentence");
+        assert_eq!(
+            [
+                ask(Some(&withholds), None, false),
+                ask(Some(&withholds), None, true),
+                ask(Some(&lends), Some(Earlier), false),
+                ask(None, None, false),
+            ],
+            [
+                (Some(Changed), vec![sentence(false), "evaluated".to_owned()]),
+                (None, vec![sentence(true)]),
+                (Some(Earlier), Vec::new()),
+                (Some(Changed), vec!["evaluated".to_owned()]),
+            ],
+            "a head lent a step and not its needs wasn't told which file sent it past the \
+             lend before it evaluated, or as ready's ask was refused; or one lent the \
+             needs, or lent nothing, was told so"
         );
     }
 
