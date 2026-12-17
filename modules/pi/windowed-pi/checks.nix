@@ -69,4 +69,29 @@ in
           ${windowedPi}/lib/node_modules/pi-monorepo
         touch $out
       '';
+
+  # A windowed pi evaluates each module a keyed package's extensions reach
+  # once for the package, as a host's does, and a reload reads every file
+  # afresh: the host's loader patches, which the windowed build takes as
+  # they stand, hold over the windowed patches too. The host's own two
+  # tests of them, run on the windowed build, with the helper they import
+  # beside them.
+  pi-windowed-shares-keyed-modules =
+    let
+      tests = lib.fileset.toSource {
+        root = ../tests;
+        fileset = lib.fileset.unions [
+          ../tests/hosted-keyed-packages.mjs
+          ../tests/pi-hosted-keyed-late-imports.mjs
+          ../tests/pi-hosted-shares-keyed-modules.mjs
+        ];
+      };
+    in
+    pkgs.runCommandLocal "pi-windowed-shares-keyed-modules" { } ''
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-shares-keyed-modules.mjs ${windowedPi}/lib/node_modules/pi-monorepo
+      HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+        ${tests}/pi-hosted-keyed-late-imports.mjs ${windowedPi}/lib/node_modules/pi-monorepo
+      touch $out
+    '';
 }
