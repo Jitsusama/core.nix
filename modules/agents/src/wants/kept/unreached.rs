@@ -207,6 +207,20 @@ impl Stood {
         self.yes_for_reach() && self.flying(now_ms)
     }
 
+    /// The why a record of that yes shows him where it is let go as
+    /// its address asks him nothing, or `something_else`: that its
+    /// session is back, or, where another began under its address
+    /// (`waits_another`), that a new session took its place, its
+    /// own not being back at all (VV0WMB, 2026-12-17).
+    pub(super) fn back_why(&self, something_else: bool) -> &'static str {
+        match (self.waits_another().is_some(), something_else) {
+            (true, false) => super::ungiven::NEW_WITHOUT,
+            (true, true) => super::ungiven::NEW_ASKING_ELSE,
+            (false, false) => super::ungiven::BACK_WITHOUT,
+            (false, true) => super::ungiven::BACK_ASKING_ELSE,
+        }
+    }
+
     /// Since when that yes waits on another session that began
     /// under its address; none where it waits on none. The wait is
     /// marked as it starts (`awaits_another`) and is that one for as

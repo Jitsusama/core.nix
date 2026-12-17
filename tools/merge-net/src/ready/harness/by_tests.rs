@@ -19,8 +19,11 @@
 //! list unread. Over a path so named, where git joins the two, the
 //! merged run runs each test that reaches it on what git made, once
 //! main's rules have passed there, and leaves its file only where
-//! those passed too. A path so named is left out of what both moved
-//! and of what stands as neither left it.
+//! those passed too, the file counting them in a line of its own
+//! (`tests N rc=0`). A path so named is left out of what both moved
+//! and of what stands as neither left it, and that line is asked of
+//! the file (`merged.rs`): a list on a main whose run runs no test
+//! lets nothing by.
 //!
 //! Two kinds of path stay as they were, whatever this list names. A
 //! path the rules' list names is the rules', so it is counted there.

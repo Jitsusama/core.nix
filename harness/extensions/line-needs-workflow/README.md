@@ -120,6 +120,32 @@ the session isn't shown to be work; the line then stays with its
 session as any need the mesh refused. A node from before the word
 carries the message as any other.
 
+A link reads that judge's answer and a cell on the machine itself
+doesn't: it reads the message from the folder, marked or not. So the
+session a carried line reaches asks before it keeps the line
+(`let-by-node.ts`, `lib/mesh/may-leave.ts`), since a hypha's record
+travels wherever its hypha is read:
+
+- A line typed on another machine is kept unasked. It crossed a link
+  to come, and a link sends only what its node marked to leave.
+- A line typed on the session's own machine is kept only where that
+  machine's node says the message it came in may leave: its record
+  of the kind `leaves` for that message, asked for in the node's
+  daemon interface. One the node marked as staying is kept by
+  nothing. One the node says nothing of is asked of again, five
+  times two seconds apart, since a node judges a message as it
+  reads it and a session can be handed it first; still unsaid, it
+  is kept by nothing, and asked of again when the session next
+  reads the message.
+- A line that came in no message the mesh names, as the words a
+  session was started with, can be asked of nowhere and is kept by
+  nothing where it was typed on the session's own machine.
+- A room, a worker machine whose config lists no realm, asks
+  nothing and keeps as before: its node judges no message it holds,
+  and its worker socket serves no such record.
+- A line said into the void is another road's, bears no such word,
+  and is kept as before.
+
 A line that holds what reads as a secret, by the scrub every tool's
 answer passes (`lib/internal/secrets/secrets.ts`), is carried
 nowhere and kept in no hypha's record, typed here or carried in: a
@@ -178,7 +204,7 @@ a session whose lines may not be carried is kept nowhere.
 
 ## What Is Counted
 
-Three mechanisms in the machine's firings file
+Four mechanisms in the machine's firings file
 (`extensions/firings-workflow`), each line named in `ref` by its sum
 keyed under a secret the machine keeps, never by a word of it and
 never by its plain sha256:
@@ -198,6 +224,11 @@ never by its plain sha256:
   mark is another session's or from before the line, it refused,
   none answered, or it is from before it kept marks. A line with no
   such row was not asked of.
+- **`line-leaves`**: held at every carried line a session asked its
+  machine's node of before keeping it, in the session it reached;
+  fired where the node says its message may leave. A line kept by
+  nothing keeps why: the node marked it as staying, said nothing of
+  it, or the mesh named no message to ask of.
 
 So the lines the record keeps for a day can be counted against the
 lines judged and carried, and the time between a line and its need
@@ -219,6 +250,21 @@ it, in the need and in the hypha's record, and to the machine's own
 node, which is told nothing else of a line.
 
 ## Known Wrong
+
+- The cell a carried line reaches still reads it: the mesh hands it
+  the message, and what its model then writes of the line, in a
+  journal or a plan, is the model's. Only the harness's own keeping
+  heeds the node's word.
+- A node holds its judge's answers in memory alone, the newest 4,096,
+  and judges again only the newest messages it reads as it starts.
+  A carried line whose answer is gone is kept by nothing.
+- A session whose machine names a worker socket asks there, and a
+  worker socket serves no record of the kind. On a machine whose
+  config lists realms such a session keeps no line typed on that
+  machine.
+- A line typed in a session's first moment can be judged before the
+  node holds the session's presence, and is then marked as staying
+  for that node's life.
 
 - A row or an entry written before lines were named by a keyed sum
   holds the plain one, and stays until its file moves aside or its

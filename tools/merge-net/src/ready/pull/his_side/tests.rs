@@ -88,13 +88,22 @@ fn outcome(read: Result<Read, String>) -> String {
             files,
             said: Some((at, state)),
         }) => format!("{} said {state} at {at}", files.join(" ")),
+        Ok(Read::Outrun { files, at, since }) => format!(
+            "{} read at {at} before main moved {}",
+            files.join(" "),
+            since.join(" ")
+        ),
+        Ok(Read::Unheld { lines }) => format!("{} name nothing", lines.join(" ")),
         Err(why) => format!("no answer: {why}"),
     }
 }
 
 // The list origin's main holds decides who is asked, and nothing the
 // head says of itself: a head that takes its file off the list is
-// asked all the same, and one that moves the list alone isn't.
+// asked all the same, of the file and of the list. One that only
+// adds a line, or marks one read, isn't; and a head behind a main
+// that moved a listed file is asked of its own files, not of main's
+// (council 000072, F5).
 #[test]
 fn a_read_is_asked_only_of_a_head_that_moves_a_file_mains_list_names() {
     let (repo, main) = sided("his-side-asked");
@@ -103,23 +112,33 @@ fn a_read_is_asked_only_of_a_head_that_moves_a_file_mains_list_names() {
         asked.set(asked.get() + 1);
         Ok(None)
     };
-    let moving = |files: &[&str]| {
-        let head = cut(&repo, ("topic", &main), files, "moved\n");
-        outcome(judged(&repo, &head, &main, &none))
+    let moving = |files: &[&str], words: &str, main: &str| {
+        let head = cut(&repo, ("topic", main), files, words);
+        outcome(judged(&repo, &head, main, &none))
     };
+    let more = format!("{LISTED}other.rs\n");
     let rows = [
-        moving(&["other.rs", "side/new.rs"]),
-        moving(&["side/whole.rs"]),
-        moving(&["other.rs", "side/folder/in.rs"]),
-        moving(&["side/unread.rs"]),
-        moving(&[
-            "side/folder/tests.rs",
-            "side/folder/tests/case.rs",
-            "side/folder/README.md",
-        ]),
-        moving(&[LIST]),
-        moving(&[LIST, "side/whole.rs"]),
+        moving(&["other.rs", "side/new.rs"], "moved\n", &main),
+        moving(&["side/whole.rs"], "moved\n", &main),
+        moving(&["other.rs", "side/folder/in.rs"], "moved\n", &main),
+        moving(&["side/unread.rs"], "moved\n", &main),
+        moving(
+            &[
+                "side/folder/tests.rs",
+                "side/folder/tests/case.rs",
+                "side/folder/README.md",
+            ],
+            "moved\n",
+            &main,
+        ),
+        moving(&[LIST], &more, &main),
+        moving(&[LIST], &LISTED.replace(" ?", ""), &main),
+        moving(&[LIST], "side/whole.rs\nside/folder/\n", &main),
+        moving(&[LIST, "side/whole.rs"], "side/folder/\n", &main),
     ];
+    let bystander = cut(&repo, ("topic", &main), &["other.rs"], "moved\n");
+    let ahead = cut(&repo, ("mains", &main), &["side/unread.rs"], "main's\n");
+    let behind = outcome(judged(&repo, &bystander, &ahead, &none));
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
         rows,
@@ -130,16 +149,123 @@ fn a_read_is_asked_only_of_a_head_that_moves_a_file_mains_list_names() {
             "side/unread.rs unread",
             "unasked",
             "unasked",
-            "side/whole.rs unread",
+            "unasked",
+            "tools/merge-net/his-side.txt unread",
+            "side/whole.rs tools/merge-net/his-side.txt unread",
         ],
         "a read wasn't asked of exactly the heads that move a file main's list names: one \
          it names whole, one under a folder it names that is no test or README, and one \
-         whose line is marked unread; or a head that moves the list too was let off it"
+         whose line is marked unread; or a head that adds a line to the list or marks \
+         one read was asked, or one that strikes a line wasn't asked of the list"
     );
     assert_eq!(
-        asked.get(),
-        4,
-        "GitHub was asked of a head no read is asked of, or not asked of one that is"
+        (behind.as_str(), asked.get()),
+        ("unasked", 5),
+        "a head behind a main that moved a listed file was asked of main's file, or \
+         GitHub was asked of a head no read is asked of, or not of one that is"
+    );
+}
+
+// Council 000072, B (F4, F12, F17, F25): a read covers what its reader
+// saw. Where main has moved a listed file the head moves too, since
+// the commit read left main, the head behind it lands a join of both
+// that nobody read, and one that took main in and kept its own side
+// drops main's change unread: neither stands on the old read. A read
+// of the commit that holds main's move does.
+#[test]
+fn a_read_stands_no_more_once_main_moves_a_listed_file_the_head_moves_too() {
+    let (repo, main) = sided("his-side-outrun");
+    let file = "side/whole.rs";
+    let read = cut(&repo, ("topic", &main), &[file], LINES[1]);
+    let into = cut(&repo, ("mains", &main), &[file], LINES[2]);
+    git_in(&repo, &["checkout", "-q", "-B", "kept", &read]);
+    git_in(&repo, &["merge", "-q", "-s", "ours", "--no-edit", &into]);
+    let kept = git_in(&repo, &["rev-parse", "HEAD"]);
+    let yes = [(read.as_str(), "success")];
+    let rows = [
+        outcome(judged(&repo, &read, &main, &holding(&yes))),
+        outcome(judged(&repo, &read, &into, &holding(&yes))),
+        outcome(judged(&repo, &kept, &into, &holding(&yes))),
+        outcome(judged(
+            &repo,
+            &kept,
+            &into,
+            &holding(&[(kept.as_str(), "success")]),
+        )),
+    ];
+    fs::remove_dir_all(&repo).unwrap();
+    let outrun = format!("{file} read at {read} before main moved {file}");
+    assert_eq!(
+        rows,
+        [
+            format!("{file} read at {read}"),
+            outrun.clone(),
+            outrun,
+            format!("{file} read at {kept}"),
+        ],
+        "a read didn't stand while main left the listed file alone, or on the commit \
+         that holds main's move of it; or it stood for a head behind a main that moved \
+         the file, or for one that took that main in and kept its own side"
+    );
+}
+
+// Council 000072, C (F2, F10, F20, F27): the list is held to the tree
+// where a head moves it or a file on it. A line the head adds, or
+// whose file it takes away, must name a path the head holds, or a
+// renamed file leaves its line naming nothing and its new place
+// unguarded with no word said; a line marked as still to come may
+// name none, and a line that named nothing before the head is not
+// the head's to mend.
+#[test]
+fn a_head_that_would_leave_a_line_of_the_list_naming_no_path_is_refused() {
+    let (repo, old) = sided("his-side-unheld");
+    let stale = format!("{LISTED}side/gone.rs\nside/soon.rs ~\n");
+    let main = cut(&repo, ("main", &old), &[LIST], &stale);
+    let none = |_: &str| -> Result<Option<String>, String> { Ok(None) };
+    let renamed = |from: &str, to: &str, list: Option<&str>| {
+        git_in(&repo, &["checkout", "-q", "-B", "topic", &main]);
+        git_in(&repo, &["mv", from, to]);
+        if let Some(list) = list {
+            put(&repo, LIST, list);
+        }
+        let head = kept(&repo, &[], "");
+        outcome(judged(&repo, &head, &main, &none))
+    };
+    let adding = |line: &str| {
+        let head = cut(
+            &repo,
+            ("topic", &main),
+            &[LIST],
+            &format!("{stale}{line}\n"),
+        );
+        outcome(judged(&repo, &head, &main, &none))
+    };
+    let mended = stale.replace("side/whole.rs", "side/moved.rs");
+    let rows = [
+        renamed("side/whole.rs", "side/moved.rs", None),
+        renamed("side/whole.rs", "side/moved.rs", Some(mended.as_str())),
+        renamed("side/folder", "side/elsewhere", None),
+        renamed("other.rs", "another.rs", None),
+        adding("side/typo.rs"),
+        adding("side/later.rs ~"),
+        adding("other.rs"),
+    ];
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        rows,
+        [
+            "side/whole.rs name nothing",
+            "side/whole.rs tools/merge-net/his-side.txt unread",
+            "side/folder/ name nothing",
+            "unasked",
+            "side/typo.rs name nothing",
+            "unasked",
+            "unasked",
+        ],
+        "a head that takes away the file or the folder a line names, or adds a line \
+         that names none, wasn't refused with the line; or one that mends the line in \
+         the same head, moves a file no line names, or adds a line that names a file \
+         or is marked as still to come was, or was held to a line it never touched"
     );
 }
 
@@ -321,13 +447,79 @@ fn a_head_with_no_read_is_told_its_files_and_the_command_that_writes_one() {
     );
 }
 
+// A read main has outrun, and a list left naming nothing, each say
+// what stands in the way and what a session does about it.
 #[test]
-fn a_line_of_the_list_is_a_path_whatever_marks_it_unread() {
+fn a_head_whose_read_main_outran_or_whose_list_names_nothing_is_told_what_to_do() {
+    let one = vec!["side/whole.rs".to_owned()];
+    let under: String = HEAD.chars().rev().collect();
+    let outrun = Read::Outrun {
+        files: one.clone(),
+        at: under.clone(),
+        since: one.clone(),
+    };
+    let unheld = Read::Unheld { lines: one };
     assert_eq!(
-        listed("# a note\n\n  side/whole.rs\nside/folder/ ?\nside/what?\n?\n#side/no.rs\n"),
-        ["side/whole.rs", "side/folder/", "side/what?", "?"],
-        "a note or a blank line was read as a path, a mark of unread was kept on one or \
-         dropped a line, or a path that ends in a question mark was cut"
+        [refusal(HEAD, &outrun), refusal(HEAD, &unheld)],
+        [
+            Some(
+                "merge-net says no yes of 0123456789ab until a his-side reader has read \
+                 what it and origin's main make together: it moves 1 file of \
+                 tools/merge-net/his-side.txt, where a change can reach the person \
+                 (side/whole.rs), and the read on 76543210fedc was written before \
+                 origin's main moved side/whole.rs too, so it covers neither main's \
+                 change nor the two joined; take origin's main in where this head is \
+                 behind it and push, then ask a his-side reader to read the head that \
+                 stands, who writes the yes with merge-net his-side-read SHA ID, SHA \
+                 being that head's whole name and ID the id of the message that says so"
+                    .to_owned()
+            ),
+            Some(
+                "merge-net says no yes of 0123456789ab while it would leave \
+                 tools/merge-net/his-side.txt naming what isn't there: 1 line of it would \
+                 name no path in the head (side/whole.rs), each one this head adds or \
+                 takes the file of away; in this head, mend each to name where its file \
+                 is, strike it, or end it with a ~ of its own where its file is still to \
+                 come, then ask merge-net ready again"
+                    .to_owned()
+            ),
+        ],
+        "a head whose read main outran wasn't told which file main moved and to have \
+         the head that holds it read; or one that leaves a line naming nothing wasn't \
+         told the line and the three ways to mend it"
+    );
+    assert_eq!(
+        [line(&outrun), line(&unheld)],
+        [
+            Some(format!(
+                "his-side: asked, 1 file, held: origin's main moved one since the read \
+                 at {under}"
+            )),
+            Some("his-side: asked, held: 1 line of the list would name no path".to_owned()),
+        ],
+        "ready's log didn't say a head was asked and what it is held for"
+    );
+}
+
+#[test]
+fn a_line_of_the_list_is_a_path_whatever_marks_it_unread_or_still_to_come() {
+    let lines = "# a note\n\n  side/whole.rs\nside/folder/ ?\nside/what?\n?\n#side/no.rs\n\
+                 side/soon.rs ~\nside/both.rs ? ~\nside/either.rs\t~ ?\nside/so~\n";
+    assert_eq!(
+        listed(lines),
+        [
+            ("side/whole.rs", false),
+            ("side/folder/", false),
+            ("side/what?", false),
+            ("?", false),
+            ("side/soon.rs", true),
+            ("side/both.rs", true),
+            ("side/either.rs", true),
+            ("side/so~", false),
+        ],
+        "a note or a blank line was read as a path, a mark was kept on one or dropped a \
+         line, a path that ends in a mark's letter was cut, or a line marked as still \
+         to come wasn't read as that"
     );
 }
 

@@ -37,7 +37,7 @@ pub fn serve(socket: &Path, store: Store, root: &Path) -> Result<(), String> {
     // below `root` too, so a test can say where it runs.
     let cgroup = fs::read_to_string(root.join("proc/self/cgroup")).unwrap_or_default();
     let cgroups = root.join("sys/fs/cgroup");
-    let watching = pressure::Watching::start(pressure::sources(root, &cgroup), cgroups.clone());
+    let watching = pressure::Watching::start(pressure::sources(root, &cgroup), root.to_owned());
     {
         let store = Arc::clone(&store);
         thread::spawn(move || watching.run(&store));

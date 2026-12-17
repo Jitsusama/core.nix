@@ -263,22 +263,21 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		taken: readTaken,
 		save: (session, wants, taken) =>
 			writeKept(session, wants, undefined, taken),
-		// Said in the log, so a launcher that stayed quiet for an ask
-		// can be explained afterwards.
+		// Said in the log, to explain a launcher that stayed quiet for an ask.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
 		// Said with their line, in the turn that answers it (written-to.ts).
 		written: (ask) => tellWritten(pi, latest, ask),
 		// A question kept under a look, or said beside some (folded.ts).
 		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});
-	// A roll's fresh log has another name, so what stands goes in its
-	// record for the session that starts on it (kept-wants.ts).
+	// A roll's fresh log has another name: what stands goes in its record.
 	const unlistenCarry = pi.events.on(ROLLOVER_CARRY, (data) => {
 		if (!isRecord(data) || !isRecord(data.carried)) return;
 		const standing = wanting.all();
 		if (standing.length > 0) data.carried[WANTS_CARRY] = standing;
 	});
 	const here = hereWants(wanting);
+	const unlistenWants = here.hears(pi.events);
 	const asks = askJudge(pi, STOPPED_MESSAGE);
 	// What a `Needs you: nothing` line took back, said in the log.
 	const tookBack = (taken: TakenBack | undefined) => {
@@ -797,6 +796,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		disposeListener();
 		unlistenTalk();
 		unlistenCarry();
+		unlistenWants();
 		pendingNudge?.withdraw();
 		pendingNudge = undefined;
 		pendingCarry?.withdraw();
