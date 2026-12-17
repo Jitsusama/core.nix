@@ -26,8 +26,9 @@ mission.
   the section of the config that says so.
 - **`shown.test.ts`**: what shows a session to be of its realm, a
   starter's word in its own presence on no hypha or on one naming
-  no other realm, that a hypha naming the realm shows nothing by
-  itself, and both as they are read from a machine's disk.
+  no other realm, or a hypha that names the realm and says a
+  starter chose it, that a hypha naming the realm and no more shows
+  nothing, and both as they are read from a machine's disk.
 - **`marks.test.ts`**: what a session says to its machine's node and
   asks of it: a line said typed only where the terminal gave it and
   before it is asked of, the answer held to the line's session and
@@ -44,7 +45,8 @@ mission.
   at whose config lists realms. A line typed to a session that only
   took the realm its machine starts in is read by no model, kept
   nowhere and counted once, whatever realm its hypha names; one
-  typed to a session a starter chose the realm for goes as before.
+  typed to a session a starter chose the realm for, or on a hypha
+  that says a starter chose its realm, goes as before.
 - **`index-marks.test.ts`**: the wiring and the machine's node. A
   stand-in node hears what is said and asked: the terminal's line
   alone is said typed, before the judge is asked, a carried line is

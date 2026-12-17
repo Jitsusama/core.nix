@@ -1056,6 +1056,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   hypha's directory tree.
+- A hypha says in its front matter the realm it was made in, its
+  parent's where that names one, else its session's, and beside
+  it, as `realm-chosen-by`, the word of the starter that chose that
+  realm: its parent's own line, or what its session's presence on
+  disk says where a starter chose that same realm for it
+  (`sessions/realm-at-birth.ts`). A hypha whose maker only took
+  the realm its machine starts in says no such line, and nothing
+  writes one after.
 - The first hypha a session makes on a machine with a worker
   socket, with no hypha loaded, says in its front matter's
   `split-from` the cell its node counted the session's start

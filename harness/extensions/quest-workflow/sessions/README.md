@@ -35,6 +35,10 @@ of every session is here.
   node's word, where a lane was handed no seed; and, where nobody's
   word but that cell's is behind the start, when that cell was last
   told its work had outgrown it, as its presence says here.
+- `realm-at-birth.ts`: the realm a hypha made now is stamped with,
+  its parent's or its session's, and the starter's word that chose
+  it, from the parent's own line or the session's presence on disk;
+  no word where the realm was only taken.
 - `shared-at-start.ts`: a session that starts on a hypha on a cloud
   room asks the room's node to share it, until it has heard it shared.
 - `started-on.ts`: the hypha a session's start named, kept once for
