@@ -48,7 +48,9 @@
  * minute or two old; after a boot every record lost or parked within
  * its life holds its folder a day again; and from a pid namespace of
  * its own, as every room's pi and a fenced command are, the processes
- * can't be read at all, so there the word is never said. Git's
+ * can't be read at all, so there the word is never said, and the
+ * answer is marked `unseen` for an asker that loses nothing by a
+ * process standing there, as a seal's plain give-back is. Git's
  * fsmonitor daemon is no such process: read on a machine running
  * eleven on 12 December 2026, each worked in the home folder and held
  * no file of a tree.
@@ -433,14 +435,16 @@ const DOES = {
 	fd: "holds a file of it open",
 } as const;
 
+/** Why processes seen from a pid namespace of its own name nobody. */
+const UNSEEN =
+	"this machine's processes can't be read from here, a pid namespace of its own, as a room's pi and a fenced command are";
+
 /** Why the processes couldn't be read whole, as far as a second look tells. */
 async function whyUnwalked(reads: MachineReads): Promise<string> {
 	if (reads.openFiles) {
 		return "this machine's open files couldn't be listed whole: lsof failed, warned or ran past its time, and releasing the tree again asks afresh";
 	}
-	if (!(await seesEveryProcess(reads.readlink))) {
-		return "this machine's processes can't be read from here, a pid namespace of its own, as a room's pi and a fenced command are";
-	}
+	if (!(await seesEveryProcess(reads.readlink))) return UNSEEN;
 	return "this machine's processes couldn't be read whole just now: a link wouldn't read, or its first process isn't listed, and releasing the tree again asks afresh";
 }
 
@@ -583,9 +587,13 @@ export async function elseStoodIn(
 		};
 	}
 	if (found.unsaid.size > 0) {
+		// The processes are walked only once every session was read whole
+		// and named nobody, so alone it is all that went unread.
+		const unseen = found.unsaid.size === 1 && found.unsaid.has(UNSEEN);
 		return {
 			why: `this machine couldn't say who else stands within it: ${someOf([...found.unsaid])}`,
 			live: false,
+			...(unseen ? { unseen: true as const } : {}),
 		};
 	}
 	return undefined;

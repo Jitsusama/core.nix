@@ -83,6 +83,9 @@ add a level every import then names.
 - `order-stands.ts`: how an ordered carry that says how long it
   stands is kept through its refusal, looked at again at each tick
   of the looks' clock, and let go at its time or once withdrawn.
+- `order-bars.ts`: what an order that stands asks of the session's
+  background commands: a new one that would hold it is not begun,
+  and the order is looked at as the last one ends.
 - `carry-stops.ts`: which background jobs a carry's close stops for
   good, an ordered one's or the person's own, the end it leaves of
   each, and which are named as stopped.

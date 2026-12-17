@@ -281,3 +281,35 @@ async fn a_looks_line_says_what_holds_the_start_of_a_machine_that_reads_stopped(
         "a file that can't be read"
     );
 }
+
+// Only a machine that reads stopped says where its start stands:
+// the node's own machine, which no look could stop, says nothing
+// of a start beside a machine that does.
+#[tokio::test]
+async fn a_machine_kept_up_for_another_reason_says_nothing_of_a_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_beside_osprey(dir.path(), &osprey(Some(0), 0, 600), "exit 0");
+    let folder = looks(dir.path());
+    keep_stopped(&folder, "osprey").expect("osprey is kept as stopped");
+    let armed = may(&["osprey", "skiff"]);
+    let start = line(true, Act::Start, None);
+    let mut reading = read(Some(Verdict::OneMore), 0);
+    reading.machines = vec![Load {
+        machine: "osprey".to_owned(),
+        stopped: Some(TERMINATED.to_owned()),
+        ..Load::default()
+    }];
+    let weighing = Weighing::of(&reading);
+    let held = Held::of(&reading, &Hands::default(), &[], Instant::now());
+    let mut machines = Looking::default().whys(&start, &armed, &weighing);
+
+    (skiff.unstarted(&start, &armed, &held, &folder, &mut machines)).await;
+
+    assert_eq!(
+        serde_json::to_value(&machines).expect("what it says of them"),
+        json!([
+            {"machine": "osprey", "sessions": 0, "why": "stopped", "start": "due"},
+            {"machine": "skiff", "sessions": 0, "why": "own"},
+        ])
+    );
+}

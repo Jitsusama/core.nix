@@ -9,8 +9,10 @@ What `../hyphae.rs` keeps apart from itself:
   the node hangs from a machine, that machine is asked the same
   words at once over its link and its answer stands second.
   `chemosense/beside.rs` asks the workers beside this one where
-  that machine said nothing: how many, how many at once, inside
-  what wait, and which of them an answer names.
+  that machine said nothing, and each machine the node's links
+  reach where it hangs from none, on its own socket too for an
+  asker in a hold: how many, how many at once, inside what wait,
+  and which of them an answer names.
 - `machines.rs`: the asks a quest's read makes of other machines
   over this node's links. The machine a node hangs from, where it
   hangs from one, and the machines beside it: in what order and for

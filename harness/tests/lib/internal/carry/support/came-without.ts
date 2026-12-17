@@ -45,6 +45,8 @@ export async function cameWithout(at: {
 		cwd: "~",
 		trees: [],
 		scratch: packed.said,
+		// When it left, as each carry of a session writes.
+		at: new Date(at.came - 60_000).toISOString(),
 		sizes: { [archive]: statSync(join(held, archive)).size },
 	});
 	const handover = readHandover(done);
@@ -67,6 +69,8 @@ export async function cameWithout(at: {
 	return {
 		workspaces,
 		scratch,
+		/** Where the archive lies once it has landed. */
+		archive: join(from, archive),
 		lands: () => renameSync(join(held, archive), join(from, archive)),
 	};
 }

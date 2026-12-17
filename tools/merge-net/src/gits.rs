@@ -23,9 +23,9 @@
 //! tell two changes to a binary file apart, so it only finds the
 //! commits worth asking of. Whether one of them is the head's own
 //! change is asked of the trees ([`same_tree`]). The merge that asks
-//! them heeds its asker's rename settings, which can cost a pass and
-//! never give one: whatever they are, a pass is carried only to the
-//! very tree that merge makes.
+//! them is the plain one ([`plain`]), and what that leaves to its
+//! asker can cost a pass and never give one: a pass is carried only
+//! to the very tree that merge makes.
 //!
 //! A git started here still heeds `GIT_DIR` and its kin. A hook's
 //! leftovers would have it answer for another repository than the
@@ -76,31 +76,35 @@ pub fn git() -> Command {
     git
 }
 
-/// The tree with no file in it, which git knows in every repository.
+/// The tree with no file in it, by the name a repository whose
+/// objects are named by SHA-1 gives it, as the one merge-net
+/// watches is: git knows it there with nothing written.
 pub const NO_FILE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
-/// Git set to merge two commits in the repository at `repo` as the
-/// host does, the plain merge, whatever a tree, its asker or the
-/// machine says of how a file merges. Each merge this program asks
-/// for starts here, so one ask holds one answer on whether two
-/// commits merge: read by one call as a clash and by another as a
-/// tree, a pair would be weighed at a tree the host never makes.
+/// Git set to merge two commits in the repository at `repo` by the
+/// plain merge, the one the host is taken to make. Each merge
+/// `ready` weighs a head by starts here, but the harness's join,
+/// made by its run's own words (`ready/harness/join.rs`): read by
+/// one call as a clash and by another as a tree, a pair would be
+/// weighed at a tree the host never makes.
 ///
-/// Attributes are read from a tree with no file in it, and neither
-/// the asker's own list of them, its default driver nor the
-/// machine's list is heeded. A file marked to merge by union, or by
-/// a driver that keeps one side, would else merge here where the
-/// host clashes. That gives up the other side: a file marked
-/// `-merge` or `binary`, which git would refuse to merge by lines,
-/// merges here by lines as it does on the host. A file one side adds
-/// in a folder the other renamed is a clash whatever the asker's
-/// git is set to: told to follow such a rename, git would carry the
-/// file into a folder whose gate never read it. What a repository's
-/// own `info/attributes` says is still heeded, which no head can
-/// write.
+/// Pinned, whatever a tree, its asker's config or the machine says:
+/// attributes are read from a tree with no file in it, and neither
+/// the asker's list of them, its default driver nor the machine's
+/// list is heeded, so a file marked to merge by union clashes as on
+/// the host, and one marked `-merge` or `binary` merges by lines,
+/// which is what that gives up; renames are followed and line ends
+/// left as they are; and a file one side adds in a folder the other
+/// renamed is a clash, since git told to follow such a rename
+/// carries the file into a folder whose gate never read it.
+///
+/// Not pinned, and the asker's still: how many renames git looks
+/// for, a driver its config names `text`, the repository's own
+/// `info/attributes` and its replace refs. No head writes those.
 pub fn plain(repo: &Path) -> Command {
     let mut git = git();
     git.env("GIT_ATTR_NOSYSTEM", "1")
+        .args(["-c", "merge.renames=true", "-c", "merge.renormalize=false"])
         .args(["-c", "merge.directoryRenames=conflict"])
         .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
         .arg("-C")
@@ -748,6 +752,23 @@ mod tests {
         git_in(&repo, &["mv", "d", "e"]);
         let main = commit(&repo, "main renames the folder");
         let renamed = asked(&gated, (&main, &made(&gated, &main)));
+        // Council 000061, F8: a file the change takes away and main
+        // renames, under an asker whose git follows no rename and so
+        // makes a tree of the two.
+        git_in(&repo, &["config", "merge.renames", "false"]);
+        let gone = |how: &[&str]| {
+            git_in(&repo, &["checkout", "-q", &base]);
+            git_in(&repo, how);
+            commit(&repo, "one goes")
+        };
+        let gated = gone(&["rm", "-q", "d/one"]);
+        let main = gone(&["mv", "d/one", "d/uno"]);
+        let unfollowed = asked(&gated, (&main, &made(&gated, &main)));
+        // F10: the machine's list is read from a path built into
+        // git, so no row can show it unheeded: the word is held.
+        let unlisted = plain(&repo)
+            .get_envs()
+            .any(|(name, set)| name == "GIT_ATTR_NOSYSTEM" && set == Some("1".as_ref()));
         fs::remove_dir_all(&repo).unwrap();
         assert_eq!(
             refused,
@@ -755,11 +776,12 @@ mod tests {
             "the asker's own git merges a file marked `-merge`, so the case shows nothing"
         );
         assert_eq!(
-            [union, unmerged, renamed],
-            [Ok(false), Ok(true), Ok(false)],
-            "a pass was carried to a head only a union of lines or a folder's rename \
-             followed makes, which the host's merge refuses, or wasn't carried to one \
-             the host merges by lines for a mark of the tree's that it doesn't heed"
+            [union, unmerged, renamed, unfollowed, Ok(unlisted)],
+            [Ok(false), Ok(true), Ok(false), Ok(false), Ok(true)],
+            "a pass was carried to a head only a union of lines, a folder's rename \
+             followed or a rename not followed makes, which the host's merge refuses, \
+             wasn't carried to one the host merges by lines for a mark of the tree's \
+             that it doesn't heed, or git is left to read the machine's attributes"
         );
     }
 

@@ -8,6 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	saysNeighbour,
+	unsaysNeighbour,
+} from "../../../../lib/internal/cache/neighbours.ts";
+import {
 	idleWait,
 	KEPT_AWAKE,
 	KEPT_WARM,
@@ -90,7 +94,12 @@ describe("the idle clock and a session that keeps its own cache warm", () => {
 	/** A plain pi's wait at `now`, its cache kept warm until `until`. */
 	const warmed = (
 		until: number | undefined,
-		more: { now?: number; hosted?: boolean; env?: NodeJS.ProcessEnv } = {},
+		more: {
+			now?: number;
+			hosted?: boolean;
+			env?: NodeJS.ProcessEnv;
+			neighbours?: () => boolean;
+		} = {},
 	) =>
 		idleWait(TERN, {
 			env: more.env ?? {},
@@ -98,6 +107,7 @@ describe("the idle clock and a session that keeps its own cache warm", () => {
 			folder: dir,
 			now: () => more.now ?? NOW,
 			hosted: () => more.hosted ?? false,
+			...(more.neighbours ? { neighbours: more.neighbours } : {}),
 			warmUntil: (now) =>
 				until !== undefined && until > now ? until : undefined,
 		});
@@ -136,6 +146,28 @@ describe("the idle clock and a session that keeps its own cache warm", () => {
 		expect(warmed(Date.now() + HOUR, { now: Date.now() }).due()).toBe(
 			PARK_AFTER_MS,
 		);
+	});
+
+	it("parks it at the usual wait where a live neighbour warms the parked", () => {
+		says("on");
+		const wait = warmed(NOW + HOUR, { neighbours: () => true });
+		expect(wait.due(), "its carry is warmed on").toBe(PARK_AFTER_MS);
+		expect(wait.kept(), "no note of the cache").toBeUndefined();
+	});
+
+	it("reads who warms the parked from what sessions on its budget say", () => {
+		says("on");
+		const wait = warmed(NOW + HOUR, { env: { PI_BUDGET: "harbour" } });
+		saysNeighbour(OSPREY, null);
+		expect(wait.kept(), "one on another budget looks").toBe(KEPT_WARM);
+		saysNeighbour(TERN, "harbour");
+		expect(wait.kept(), "only it looks").toBe(KEPT_WARM);
+		saysNeighbour(OSPREY, "harbour");
+		expect(wait.due(), "one on its budget looks").toBe(PARK_AFTER_MS);
+		unsaysNeighbour(OSPREY, "harbour");
+		expect(wait.kept(), "that one stopped").toBe(KEPT_WARM);
+		unsaysNeighbour(OSPREY, null);
+		unsaysNeighbour(TERN, "harbour");
 	});
 
 	it("holds neither its person's own Park nor a switch that parks none", () => {

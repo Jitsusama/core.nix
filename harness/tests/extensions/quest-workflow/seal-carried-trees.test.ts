@@ -546,6 +546,40 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		});
 	});
 
+	it("is given back where this machine's processes can't be read at all, every session read", async () => {
+		const path = await carriedClone();
+		const unseen = {
+			why: "this machine couldn't say who else stands within it: its processes can't be read from here",
+			live: false,
+			unseen: true as const,
+		};
+		machine.stands = () => unseen;
+		const { seal, journey } = await hypha();
+
+		await seal();
+
+		expect(existsSync(path), "its folder stands").toBe(false);
+		expect(journey()).toContain(`Gave back the carried tree at ${path}.`);
+	});
+
+	it("is asked after afresh by sealing the hypha again, as the answer that left it says", async () => {
+		const path = await carriedClone();
+		writeFileSync(join(path, "notes.txt"), "half a thought\n");
+		const { seal } = await hypha();
+		const first = succeeded(await seal());
+		await git(path, "clean", "--force", "--quiet");
+
+		const again = succeeded(await seal());
+
+		expect(first.message).toContain(
+			"`hypha autolyse` of it again asks after each afresh.",
+		);
+		expect(again.message).toBe(
+			`Hypha already autolysed. Gave back 1 tree a carry brought: ${path}.`,
+		);
+		expect(existsSync(path), "its folder stands").toBe(false);
+	});
+
 	it("stands where the machine says something else stands within it", async () => {
 		const path = await carriedClone();
 		machine.stands = (asked) =>

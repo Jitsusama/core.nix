@@ -449,6 +449,13 @@ export const LOOK_TAKES_CHOICES =
 	"An answer from outside this window came in words for something on the person's look list that takes only its choices, so nothing was answered and it still waits for a pick.";
 
 /**
+ * Why such words' talk says it failed: the look still waits, and the
+ * person's list must not say nothing does.
+ */
+export const ANSWER_TAKES_CHOICES =
+	"it takes one of its choices, not words, so nothing took the answer: it still waits for a pick";
+
+/**
  * What the window says of an answer that named another showing of its
  * look than the one its record says: the look was pointed at again
  * after the person read it, or the answer names none a look says.
@@ -544,11 +551,9 @@ export function answerLookSteered(
 				? answerLateLook(looks, look.id, given, undefined, raised)
 				: undefined;
 		if (late) say(lateAnswerText(late, steer.from, steer.page));
-		tell(
-			ours && waits && given !== undefined && "other" in given
-				? LOOK_TAKES_CHOICES
-				: LOOK_GONE,
-		);
+		const words = ours && waits && given !== undefined && "other" in given;
+		if (words) tell(LOOK_TAKES_CHOICES, ANSWER_TAKES_CHOICES);
+		else tell(LOOK_GONE);
 		return late !== undefined;
 	}
 	say(lookAnswerText(answered, steer.from, steer.page));
@@ -629,6 +634,16 @@ export const ANSWER_TAKEN = "Taken: this session has the answer.";
 /** Why an answer's talk says it failed, when nothing took it. */
 export const ANSWER_NOT_TAKEN =
 	"nothing here waits for it any more, so nothing took it";
+
+/**
+ * Why an answer's talk says it failed where its session is being
+ * carried, or was, and takes nothing here: what it answers goes with the
+ * session and waits where it lands, so the person's list must not
+ * say nothing does. Said under no other failure, so the talks that
+ * hold it are the answers of theirs turned back at a carry.
+ */
+export const ANSWER_CARRIED =
+	"this session is moving, or has moved, to another machine and takes nothing here, so nothing took the answer: it still waits with the session, so answer it again in a moment, where it now shows";
 
 /**
  * Mark an answer under the talk the node gave it, as a talk is marked,
