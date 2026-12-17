@@ -3500,10 +3500,12 @@ no more. One end is run again: where the program ends 75, as one that
 can't judge the tree now does, the node runs it for that tree again,
 ten minutes on at the soonest, and the node's log says why at the
 first such end alone. Known wrong: a tree cut for a start whose
-session never stood in its hold is taken down by nothing. A `fell`
-that is no whole path is left out alone, and the machine cuts its
-trees and makes its sprouts' folders still; a build from before the
-word reads none, and a machine that gives none has no tree taken down.
+session never stood in its hold is taken down by nothing; and a node
+stopped between taking away what is due and the program's end leaves
+that tree standing, with nothing due of it. A `fell` that is no whole
+path is left out alone, and the machine cuts its trees and makes its
+sprouts' folders still; a build from before the word reads none, and a
+machine that gives none has no tree taken down.
 Beside those, `trees` may give `repository`, as `"repository":
 "/bin/repository-tree"`: a whole path to the program that cuts a tree
 of a repository this machine has a checkout of. A start whose `zone`

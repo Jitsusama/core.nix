@@ -32,7 +32,7 @@
 //! runs, so a tree is asked for once. One the program leaves, ending
 //! non-zero as it does of a tree a session holds or one holding work
 //! its repository doesn't, or not ending within [`FELLED_WITHIN`],
-//! stands for a hand to take down, and the log says why, once. But
+//! stands and is asked for no more, and the log says why, once. But
 //! one it ends [`LATER`] of, as where it can't judge the tree now,
 //! is laid due again saying when it was asked, in the place a line
 //! keeps when its session was begun again, and is asked for at the
@@ -117,10 +117,7 @@ fn name(line: &Line) -> Option<&str> {
 /// Says in the log that the tree `name`, cut for the hold `hold`,
 /// is left, and `why`.
 fn left(name: &str, hold: &str, why: &str) {
-    said!(
-        "the tree {name} cut for the hold {hold} is left standing, for a hand to take down: \
-         {why}"
-    );
+    said!("the tree {name} cut for the hold {hold} is left standing and asked for no more: {why}");
 }
 
 /// Lays `due` among `lines` again, its program having ended
@@ -175,7 +172,7 @@ async fn ran(words: &[String]) -> Result<(), (bool, String)> {
         .await
         .map_err(|_| {
             let within = FELLED_WITHIN.as_secs();
-            last(format!("what takes it down hadn't ended {within}s on"))
+            last(format!("what takes it down hadn't ended {within} s on"))
         })?
         .map_err(|error| last(format!("what takes it down couldn't run: {error}")))?;
     if ended.status.success() {
@@ -190,11 +187,11 @@ async fn ran(words: &[String]) -> Result<(), (bool, String)> {
     let code = ended.status.code();
     let later = code == Some(LATER);
     let code = code.map_or_else(|| "by a signal".to_owned(), |code| code.to_string());
-    let said = &said[from..];
-    Err((
-        later,
-        format!("what takes it down ended {code}, saying: {said}"),
-    ))
+    let said = match &said[from..] {
+        "" => "and said not why".to_owned(),
+        said => format!("saying: {said}"),
+    };
+    Err((later, format!("what takes it down ended {code}, {said}")))
 }
 
 impl<S: Store> Shared<S> {
