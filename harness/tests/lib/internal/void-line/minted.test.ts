@@ -29,9 +29,9 @@ const spawned = (line: string, cell: string) => ({
 describe("the id minted for the cell a line starts", () => {
 	it("is a hypha's, dated by the day in UTC, whatever this machine's own", () => {
 		const late = Date.UTC(2026, 11, 17, 0, 30);
-		expect(mintedAt(late)).toMatch(/^HYPH-20261217-[0-9A-Z]{6}$/u);
+		expect(mintedAt(late)).toMatch(/^QEST-20261217-[0-9A-Z]{6}$/u);
 		const early = Date.UTC(2026, 11, 16, 23, 30);
-		expect(mintedAt(early)).toMatch(/^HYPH-20261216-[0-9A-Z]{6}$/u);
+		expect(mintedAt(early)).toMatch(/^QEST-20261216-[0-9A-Z]{6}$/u);
 	});
 
 	it("is another each time", () => {

@@ -276,11 +276,11 @@ describe("sweeping hyphae by id", () => {
 		]);
 		// Named, so the person can see which two went.
 		expect(result.message).toMatch(
-			/Autolysed 2 hyphae: HYPH-\S+ \([^)]+\), HYPH-\S+ \([^)]+\)\./,
+			/Autolysed 2 hyphae: QEST-\S+ \([^)]+\), QEST-\S+ \([^)]+\)\./,
 		);
 		expect(result.message).toContain("Skipped 2");
 		expect(result.message).toMatch(
-			/HYPH-[^:]+:\n- lab is not part of the record/,
+			/QEST-[^:]+:\n- lab is not part of the record/,
 		);
 		expect(result.message).toContain("- notes.txt is not part of the record");
 	});

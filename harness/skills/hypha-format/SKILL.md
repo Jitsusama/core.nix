@@ -49,10 +49,8 @@ Every hypha and document carries a stable id of the form
 `PREFIX-YYYYMMDD-XXXXXX`:
 
 - `PREFIX`: four-character code for the kind.
-  - `HYPH` for any hypha (at the top, a ramus or an
-    anastomosis). A hypha's id may open `QEST` instead,
-    and is read the same wherever a hypha's id is; the
-    examples here open so.
+  - `QEST` for any hypha (at the top, a ramus or an
+    anastomosis).
   - `PLAN` for plans, `RSCH` for research, `BRIF` for
     briefs, `RPRT` for reports.
 - `YYYYMMDD`: creation date in the local timezone.
@@ -97,7 +95,7 @@ questsRoot/
 Discovery refuses these two drift patterns as layout
 errors and skips the offending entry:
 
-- a `HYPH-*` or `QEST-*` directory found inside another hypha's
+- a `QEST-*` directory found inside another hypha's
 - a `PLAN-/RSCH-/BRIF-/RPRT-*.md` file at a hypha's root
   instead of inside `plans/`, `research/`, `briefs/`
   or `reports/`
