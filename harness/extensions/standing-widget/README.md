@@ -44,7 +44,10 @@ left Landed naming the change before.
   window whose session is doing nothing. The changes the quest's
   sessions proposed on other machines are among them, where those
   machines wrote them beside the quest's record
-  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
+  (`lib/mesh/looks/changes-shared.ts`). A change a carry brought
+  with its session stands as those machines said until its host
+  answers here (`lib/mesh/looks/as-left.ts`), so a session arrives
+  to the count it left. A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -93,7 +96,9 @@ left Landed naming the change before.
     ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
     once a count has moved, and waited on for at most four tenths of
     those two seconds. It is the ledger as its last pass left it, so
-    it trails the newest turns. Where no ledger answers in time the
+    it trails the newest turns. Where no ledger answers in time, or
+    the ledger holds no turn of the quest here in those seven days,
+    as before the pass that reads the log a carry brought, the
     sentence is left out and the line keeps no amount: no spend is
     never said for spend not known. What was spent is no count the
     saying is compared by, since it moves with every turn.
