@@ -52,6 +52,21 @@ export interface CommandGuardian<T> {
 	 * command as written. Left out, every such command is refused.
 	 */
 	unreadGoes?(detectable: string, command: string): boolean;
+	/**
+	 * Whether the guardian reads everything of its own on a detected
+	 * command in a shape the gate can't read, so the command goes on to
+	 * parse and review as one in a simple form does. Given what `detect`
+	 * was, then the command as written. Left out, none is read.
+	 */
+	unreadIsRead?(detectable: string, command: string): boolean;
+	/**
+	 * What the guardian holds on a detected command in a shape the gate
+	 * can't read, in words that end the refusal's sentence naming the
+	 * guard: the program, and where it stands when that is what can't be
+	 * read. Given what `detect` was, then the command as written. Left
+	 * out, the refusal names the guard alone.
+	 */
+	unreadHolds?(detectable: string, command: string): string | undefined;
 	/** Parse the command into a structured form. Return null to skip. */
 	parse(command: string, ctx?: ExtensionContext): T | null;
 	/**
