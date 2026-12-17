@@ -5809,14 +5809,15 @@ ShellRoot {
         // An ask its session raised in place of another, saying something else after a
         // word of his reached it, says so on its row: he has reason to think it done
         // (VV0WMB's ruling, 2026-12-17). The daemon says when his word came on the want
-        // it serves (wants.rs's `changedAfterHis`); the row says it at its side and in
-        // its drawer, with every act it had, and a mark that is no time says nothing.
+        // it serves (wants.rs's `changedAfterPersonsWord`); the row says it at its side and
+        // in its drawer, with every act it had, and a mark that is no time says nothing.
         agents.wants = { WANTB: { answers: twoWays,
-            changedAfterHis: new Date(heardLostAt).toISOString() } };
+            changedAfterPersonsWord: new Date(heardLostAt).toISOString() } };
         const changedAfter = forYou().find(row => row.key === "on:waiting:want:WANTB");
         const changedFacts = (changedAfter?.drawer().facts ?? [])
             .map(one => [one.label, one.value]);
-        agents.wants = { WANTB: { answers: twoWays, changedAfterHis: "after his line" } };
+        agents.wants = { WANTB: { answers: twoWays,
+            changedAfterPersonsWord: "after his line" } };
         const changedUnmarked = forYou().find(row => row.key === "on:waiting:want:WANTB");
         expect("an ask raised changed after his word says so, at its side and in its drawer",
             changedAfter !== heardAsking

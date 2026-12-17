@@ -3710,10 +3710,10 @@ Provider {
         wantsNow[session.address] = session;
         return keptAlike(besidesKept, key,
             [made, asked, resting, session.title, one.known, JSON.stringify(answers),
-                one.whole, seconds, one.changedAfterHis],
+                one.whole, seconds, one.changedAfterPersonsWord],
             () => madeWantRow(made, session, asked, resting, answers, { key, known: one.known,
                 note: asked, whole: TalkAnswers.whole(one), seconds },
-                gaveBefore({ changedAfterHis: one.changedAfterHis })));
+                gaveBefore({ changedAfterPersonsWord: one.changedAfterPersonsWord })));
     }
     readonly property var besidesKept: keeper()
     // Each session wanting Joel as For You last read it, which a kept
@@ -4243,7 +4243,7 @@ Provider {
     }
     // What a want says of being one its session raised in place of another, saying
     // something else after a word of his reached it: a line he typed there, a pick or
-    // his key (`changedAfterHis`, the agents daemon's wants.rs: when that came). He has
+    // his key (`changedAfterPersonsWord`, the agents daemon's wants.rs: when it came). He has
     // reason to think the ask done, so its row says it changed (VV0WMB's ruling,
     // 2026-12-17): at its `side`, at the side of one answered in its window alone
     // (`there`) and `whole` in its drawer, the moment said as For You says every

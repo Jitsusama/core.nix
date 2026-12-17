@@ -175,8 +175,9 @@ QtObject {
         check(failures, "a letter whose ask was raised changed after his word says so and "
             + "when, last and apart as an answer asked again past is; and nothing where its "
             + "want says no such time",
-            [changed({ changedAfterHis: "1970-01-01T00:00:00.007Z" }),
-                changed({ changedAfterHis: "after his line" }), changed({}), changed(null)],
+            [changed({ changedAfterPersonsWord: "1970-01-01T00:00:00.007Z" }),
+                changed({ changedAfterPersonsWord: "after his line" }), changed({}),
+                changed(null)],
             [[{ said: "It asks something else since your word there, 11:57.", hung: false,
                 apart: true, kept: true }], [], [], []]);
         check(failures, "an ask he has answered is none of the pile, though it's asked still",

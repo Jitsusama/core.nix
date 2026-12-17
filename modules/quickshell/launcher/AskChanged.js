@@ -1,18 +1,19 @@
 // An ask its session raised in place of another, saying something else after a word
 // of Joel's reached it: a line he typed there, a pick or his key. He has reason to
 // think the ask done, so where it is shown says it changed (VV0WMB's ruling,
-// 2026-12-17). Its session says when his word came on the want (`changedAfterHis`),
-// which the agents daemon serves as said (its wants.rs's changed_after_his); nearly
-// every want says none. For You's row says it at its side and in its drawer
-// (Now.qml's changedSaid) and Super+N's letter last under what led to it
-// (LetterPile.qml's saysOf), so tests/letters.qml holds what both read here.
+// 2026-12-17). Its session says when his word came on the want
+// (`changedAfterPersonsWord`), which the agents daemon serves as said (its wants.rs's
+// changed_after_word); nearly every want says none. For You's row says it at its
+// side and in its drawer (Now.qml's changedSaid) and Super+N's letter last under
+// what led to it (LetterPile.qml's saysOf), so tests/letters.qml holds what both
+// read here.
 .pragma library
 
 // When the word of his came that `want` says it changed after, in milliseconds, or
 // NaN where it says none or one that is no time.
 function came(want) {
-    return typeof want?.changedAfterHis === "string"
-        ? Date.parse(want.changedAfterHis) : Number.NaN;
+    return typeof want?.changedAfterPersonsWord === "string"
+        ? Date.parse(want.changedAfterPersonsWord) : Number.NaN;
 }
 
 // `words` with its moment filled in, as `clock` says the time his word came, or ""
