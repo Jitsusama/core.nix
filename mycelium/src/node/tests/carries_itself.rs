@@ -635,7 +635,7 @@ async fn a_sessions_own_carry_that_goes_on_no_word_is_refused_before_its_session
         (QUEST, "kestrel", WHY, "worker machine \"kestrel\" beside"),
         (QUEST, "skiff", WHY, "no worker machine \"skiff\" beside"),
         (QUEST, "../tern", WHY, "worker machine \"../tern\" beside"),
-        (other, "tern", WHY, "a quest this node doesn't hold it in"),
+        (other, "tern", WHY, "a hypha this node doesn't hold it in"),
         (QUEST, "tern", " ", "says why in a line of 1024 bytes"),
         (
             QUEST,
