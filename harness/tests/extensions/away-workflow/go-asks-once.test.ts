@@ -7,6 +7,13 @@
  * session's approval stood from 17:24:23.576Z and its question from
  * 17:26:00.075Z, and the launcher rang for each, 96 seconds apart,
  * for the one go they were asked.
+ *
+ * The line left to the go is held, not dropped: a session that closes
+ * on a line asking something else and then rests would never say it.
+ * As the go leaves their list the held line rises as a question of
+ * its own where that reply is still the session's last and nothing
+ * of the session is to run; a run or a command under way, whose end
+ * is a run, lets it go to that run's own closing line.
  */
 
 import { createEventBus } from "@earendil-works/pi-coding-agent";
@@ -29,6 +36,7 @@ import {
 	sessionWants,
 	type WantEvent,
 } from "../../../lib/internal/session/wants.ts";
+import { answerWaits } from "../../../lib/jobs/waits.ts";
 import { lookAt } from "../mesh-workflow/support/looks.ts";
 
 /** The times the session's file held, on 17 December. */
@@ -67,6 +75,14 @@ interface Session {
 	writes(at: number): void;
 	/** A run ends at `at` on `text`, judged as of `ended` where that is earlier. */
 	ends(text: string, at: number, ended?: number): void;
+	/** A run of the session ends at `at` on no words of its own. */
+	passes(at: number): void;
+	/** A run of the session begins, and is under way from now. */
+	begins(): void;
+	/** A command of the session runs in the background from now. */
+	commands(): void;
+	/** Since when the newest question said has stood, as an ISO time. */
+	asksSince(): string | undefined;
 	/** Each want said, as a launcher rings for it. */
 	rang(): string[];
 	/** What the session's file keeps. */
@@ -84,10 +100,15 @@ function session<T>(name: string, body: (at: Session) => T): T {
 		onWants(bus, (want) => heard.push(want));
 		let file: readonly KeptWant[] = [];
 		const logged: Folded[] = [];
+		let running = false;
+		let commands = false;
 		const ctx = {
 			sessionManager: { getSessionId: () => key },
-			isIdle: () => true,
+			isIdle: () => !running,
 		};
+		const unanswer = answerWaits(bus, () =>
+			commands ? [{ job: "j1", label: "the gated script" }] : [],
+		);
 		const wants = sessionWants();
 		const kept = keptWants(createOwnWants(wants), {
 			session: () => key,
@@ -130,8 +151,26 @@ function session<T>(name: string, body: (at: Session) => T): T {
 				},
 				ends: (text, at, ended = at) => {
 					vi.setSystemTime(at);
+					running = false;
 					here.settled(ctx as never, text, ended);
 				},
+				passes: (at) => {
+					vi.setSystemTime(at);
+					running = false;
+					here.passed(at);
+				},
+				begins: () => {
+					running = true;
+				},
+				commands: () => {
+					commands = true;
+				},
+				asksSince: () =>
+					heard
+						.flatMap((one) =>
+							one.kind === "question" && one.said !== null ? [one.since] : [],
+						)
+						.at(-1),
 				rang: () =>
 					heard.flatMap((one) =>
 						one.said === null ? [] : [`${one.kind}: ${one.said}`],
@@ -141,6 +180,7 @@ function session<T>(name: string, body: (at: Session) => T): T {
 			});
 		} finally {
 			deaf();
+			unanswer();
 			wants.end("approval");
 			wants.end("question");
 			wants.unbind(bus);
@@ -178,9 +218,54 @@ describe("a closing line that asks for a go a gate already asks", () => {
 	});
 });
 
+describe("a line left to a go that leaves their list", () => {
+	it("rises as a question of its own, since the go left, where that reply is still the last", () => {
+		session("rises", (at) => {
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			vi.setSystemTime(minutes(3));
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`, `question: ${OTHER}`]);
+			expect(at.asksSince()).toBe(new Date(minutes(3)).toISOString());
+		});
+	});
+
+	it("is let go where a run of the session has begun since, whose reply says what it needs", () => {
+		session("begun", (at) => {
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			at.begins();
+			lower();
+			at.ends("The write is done.", minutes(3));
+			expect(at.rang()).toEqual([`approval: ${GO}`]);
+		});
+	});
+
+	it("is let go where a later reply of the session ended while the go stood", () => {
+		session("later", (at) => {
+			const lower = at.gates(PANEL);
+			at.ends(reply(OTHER), SAID_AGAIN);
+			at.passes(minutes(1));
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`]);
+		});
+	});
+
+	it("rings nothing where the gated command is still under way, as on 17 December", () => {
+		session("under-way", (at) => {
+			at.commands();
+			const lower = at.gates(PANEL);
+			at.ends(reply(NEEDS), SAID_AGAIN);
+			lower();
+			expect(at.rang()).toEqual([`approval: ${GO}`]);
+		});
+	});
+});
+
 describe("a closing line no go asks", () => {
 	it("is said once the go is answered and a later reply ends on it", () => {
 		session("answered", (at) => {
+			at.commands();
 			const lower = at.gates(PANEL);
 			at.ends(reply(NEEDS), SAID_AGAIN);
 			lower();
