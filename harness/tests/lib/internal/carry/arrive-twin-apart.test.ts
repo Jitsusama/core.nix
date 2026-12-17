@@ -59,6 +59,15 @@ const unlinkable: Exec = (command, args) =>
 		: exec(command, args);
 
 /** The packs the repository whose git folder is `kept` holds, by name. */
+/**
+ * Whether git on this machine can link a clone at `probe` to the
+ * objects `kept` holds, as an arrival's own clone asks it to.
+ */
+async function linksTo(kept: string, probe: string): Promise<boolean> {
+	const words = ["clone", "-q", "--local", "--no-checkout", "--", kept, probe];
+	return (await exec("git", words)).code === 0;
+}
+
 function packsIn(kept: string): string[] {
 	return readdirSync(join(kept, "objects", "pack"))
 		.filter((name) => name.endsWith(".pack"))
@@ -416,12 +425,17 @@ describe("arriving beside a twin git can't link to", () => {
 });
 
 describe("arriving beside a twin git can link to", () => {
-	it("links every pack of the twin's, copying none", async () => {
+	it("links every pack of the twin's, copying none", async ({ skip }) => {
 		const home = folder(made, "arriving");
 		const twinAt = join(home, "src", "twin");
 		const { from, head, only } = await carriedBeside(twinAt);
 		const kept = join(twinAt, ".git");
 		const tree = join(home, "src", "app");
+		// Some machines' temp folders take no links at all, and a tree made
+		// there takes a pack as any apart does: nothing linked to pin.
+		if (!(await linksTo(kept, join(home, "probe")))) {
+			skip("git can't link within this machine's temp folder");
+		}
 
 		const { whole } = await arriveAt(home, from);
 
