@@ -20,6 +20,7 @@
 
 pub mod dialled;
 pub mod done;
+pub mod fetching;
 pub mod going;
 pub mod ground;
 pub mod landing;

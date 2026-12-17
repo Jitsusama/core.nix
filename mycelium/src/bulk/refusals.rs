@@ -49,6 +49,15 @@ pub fn no_line(here: &str) -> String {
     )
 }
 
+/// What `here` says of a fetch `from` asked of `session`'s parts
+/// that no carry it made marked as going to `from`: the same
+/// whatever is unlike, so it tells the asker nothing of what is
+/// held.
+#[must_use]
+pub fn no_carry_going(here: &str, from: &str, session: &str) -> String {
+    todo!("what {here} says of a fetch {from} asked of {session} that no carry is marked for")
+}
+
 /// What `here` says of a part no done file it holds from `from`
 /// names so: the same whatever is unlike, so it tells a sender
 /// nothing of what is held.

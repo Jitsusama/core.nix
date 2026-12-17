@@ -86,6 +86,7 @@ pub async fn land(
                 Ok(Begun::Staged(begun)) => begun.answered(ground, from, &mut laying),
                 Err(why) => Answered::Refused(why),
             },
+            (Sent::Fetch(_), _) => todo!("a fetch is served, where it is a stream's first line"),
             (Sent::Chunk(_), None) => Answered::Refused(refusals::no_line(ground.here())),
             (Sent::Chunk(said), Some(mut begun)) => {
                 if begun.follows(&said) {

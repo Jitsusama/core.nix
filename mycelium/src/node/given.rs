@@ -366,7 +366,7 @@ mod tests {
     use std::sync::{Arc, OnceLock};
 
     use super::{Line, Ways};
-    use crate::link::dial::bulk::Unborne;
+    use crate::link::dial::bulk::{Through, Unborne};
     use crate::link::dial::{Dial, Held, Program, Ssh, Way};
 
     /// A line of a file of SSH links to `machine`, which its machine
@@ -452,7 +452,6 @@ mod tests {
     #[test]
     fn a_way_that_carries_no_stream_says_why_unless_another_to_its_machine_does() {
         let ways = Arc::new(Ways::default());
-        let _made = ways.keeping(Line::of(&Arc::new(program("tern")), false));
         let copies = Ssh {
             held: Some(Held {
                 keys: PathBuf::from("/keys/known"),
@@ -461,28 +460,17 @@ mod tests {
             ..line("skiff", true)
         };
         let _copies = ways.keeping(Line::of(&Arc::new(Way::Ssh(copies)), false));
-        let _by_way = ways.keeping(Line::of(&Arc::new(Way::Program(program("heron"))), false));
 
-        assert_eq!(
-            ways.bulk_to("tern", "work"),
-            Some(Err(Unborne::ByProgram)),
-            "the way a node made a machine by is asked otherwise than as a program"
-        );
-        assert_eq!(
-            ways.bulk_to("heron", "work"),
-            Some(Err(Unborne::ByProgram)),
-            "a provider's way a file names is asked otherwise than as a program"
-        );
         assert_eq!(
             ways.bulk_to("skiff", "work"),
             Some(Err(Unborne::KeepsCopies)),
             "the dial of the machine that keeps copies is asked for a stream"
         );
 
-        let _linked = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("tern", true))), true));
+        let _linked = ways.keeping(Line::of(&Arc::new(Way::Ssh(line("skiff", true))), true));
         assert!(
-            matches!(ways.bulk_to("tern", "work"), Some(Ok(_))),
-            "a line to tern that carries a stream is passed over for a program that doesn't"
+            matches!(ways.bulk_to("skiff", "work"), Some(Ok(_))),
+            "a line to skiff that carries a stream is passed over for the dial that doesn't"
         );
     }
 
@@ -502,5 +490,33 @@ mod tests {
             None,
             "a way no longer kept is still asked for a stream"
         );
+    }
+
+    // A machine a provider made is reached by its provider's program
+    // and by no line of SSH: its way carries a stream as a line does,
+    // whether the node made the machine by it or a file names it.
+    #[test]
+    fn a_providers_way_is_asked_a_bulk_stream_through_its_program() {
+        let ways = Arc::new(Ways::default());
+        let _made = ways.keeping(Line::of(&Arc::new(program("tern")), false));
+        let _by_way = ways.keeping(Line::of(&Arc::new(Way::Program(program("heron"))), false));
+
+        for machine in ["tern", "heron"] {
+            let asked = ways.bulk_to(machine, "work");
+
+            let asked = asked
+                .expect("a way says the machine's name")
+                .unwrap_or_else(|why| panic!("{machine}'s way carries no stream: {why:?}"));
+            assert!(
+                matches!(asked.through, Through::Program(_)),
+                "the stream to {machine} is run through {:?}",
+                asked.through
+            );
+            assert_eq!(
+                asked.words,
+                ["bulk", "--realm", "work", machine],
+                "the words {machine}'s program is run with"
+            );
+        }
     }
 }

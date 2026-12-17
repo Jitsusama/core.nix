@@ -17,7 +17,7 @@ use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::task::JoinHandle;
 
-use crate::link::dial::bulk::Asked;
+use crate::link::dial::bulk::{Asked, Through};
 use crate::link::refused;
 
 /// What ends the line a pinned key's ask is refused in where the far
@@ -52,19 +52,43 @@ pub struct Ended {
     _process: Child,
 }
 
+/// How a stream's process ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum How {
+    /// The far machine's node refused the ask as one it doesn't
+    /// know: it is from before the bulk ask.
+    Unasked,
+    /// The provider's program that carried it ended with a code of
+    /// its own and nothing come from its output, as one with no word
+    /// for a stream would, and as a far end that can't land one
+    /// would.
+    Unheard {
+        /// The program, by its file's name.
+        program: String,
+        /// The code it ended with.
+        code: u8,
+    },
+    /// Any other way, as a stream that dropped or one that ran its
+    /// course.
+    Otherwise,
+}
+
 impl Stream {
-    /// Dials the stream `asked` over SSH.
+    /// Dials the stream `asked`, through what it names.
     ///
     /// # Errors
     ///
-    /// When SSH can't be started.
+    /// When what it is run through can't be started.
     pub fn dialled(asked: &Asked) -> io::Result<Self> {
-        Self::through("ssh", asked)
+        match &asked.through {
+            Through::Ssh => Self::run("ssh", asked),
+            Through::Program(_) => todo!("a provider's program carries a stream"),
+        }
     }
 
     /// The stream `asked`, run as `program`, which a case names a
     /// stand-in for SSH.
-    pub(crate) fn through(program: &str, asked: &Asked) -> io::Result<Self> {
+    pub(crate) fn run(program: &str, asked: &Asked) -> io::Result<Self> {
         let mut process = Command::new(program)
             .args(&asked.words)
             .stdin(Stdio::piped())
@@ -101,6 +125,12 @@ impl Ended {
     pub async fn unasked(mut self) -> bool {
         let said = tokio::time::timeout(ENDS_WITHIN, &mut self.unasked).await;
         matches!(said, Ok(Ok(true)))
+    }
+
+    /// How the stream's process ended, read once it has said all it
+    /// says.
+    pub async fn how(self) -> How {
+        todo!("how a stream's process ended is read")
     }
 }
 

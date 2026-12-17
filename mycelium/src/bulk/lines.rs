@@ -54,7 +54,21 @@ pub struct Chunk {
     pub sha256: String,
 }
 
-/// A line the sender says.
+/// What the end that dialled asks the end it reached to send it: the
+/// parts of one session's scratch, named as a send names them. It
+/// names no machine: the machine fetched for is the one a key
+/// proved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fetch {
+    /// The hypha the session works on, by its id.
+    pub quest: String,
+    /// The session, by its id.
+    pub session: String,
+}
+
+/// A line the end that dialled a stream says: all a pinned key may
+/// say on one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Sent {
@@ -62,6 +76,23 @@ pub enum Sent {
     Part(Part),
     /// A chunk of the part in hand follows.
     Chunk(Chunk),
+    /// The end reached is asked to send, as a stream's first line
+    /// and nowhere else.
+    Fetch(Fetch),
+}
+
+/// A line the end a fetch reached says: the sender's own, or why it
+/// sends no more.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Served {
+    /// A part begins, or goes on from what is staged of it.
+    Part(Part),
+    /// A chunk of the part in hand follows.
+    Chunk(Chunk),
+    /// Why it serves no fetch, or gave a part up, after which its
+    /// stream ends.
+    Refused(String),
 }
 
 /// A part that landed, as the landing end says it.

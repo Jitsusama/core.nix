@@ -18,7 +18,8 @@ use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncWrite};
 
-use super::dialled::Stream;
+use super::dialled::{How, Stream};
+use super::fetching::Fetching;
 use super::sending::{Over, Sending};
 use super::{ENDED_MOST, unsent};
 use crate::link::dial::bulk::Unborne;
@@ -40,9 +41,10 @@ pub struct Dialled {
     /// the first that it reached a landing end, and kept until the
     /// stream is over.
     pub answered: Box<dyn FnMut() + Send>,
-    /// Whether the far machine's node refused the ask as one it
-    /// doesn't know, read once the stream is over.
-    pub unasked: Pin<Box<dyn Future<Output = bool> + Send>>,
+    /// How the stream's process ended, read once the stream is over:
+    /// whether the far machine's node refused the ask as one it
+    /// doesn't know, or a provider's program had no word for it.
+    pub ended: Pin<Box<dyn Future<Output = How> + Send>>,
 }
 
 impl Dialled {
@@ -54,7 +56,7 @@ impl Dialled {
             reading: Box::new(stream.reading),
             writing: Box::new(stream.writing),
             answered: Box::new(answered),
-            unasked: Box::pin(stream.ended.unasked()),
+            ended: Box::pin(stream.ended.how()),
         }
     }
 }
@@ -87,12 +89,21 @@ fn wait(ended: u32) -> Duration {
     REDIAL_FIRST.saturating_mul(doubled).min(REDIAL_MOST)
 }
 
+/// Lands the parts `fetching` asks its far machine for, over the
+/// streams `dials` dials there, one after another, until each part
+/// lies landed or one is given up, which what it keeps of each part
+/// says as a send's does ([`Fetching::fared`]).
+pub async fn fetched<G>(fetching: &mut Fetching<G>, dials: &impl Dials) {
+    let _ = (fetching, dials);
+    todo!("a fetch is carried on over one stream after another")
+}
+
 /// Sends `sending`'s parts over the streams `dials` dials, one after
 /// another, until each part lies landed or one is given up, which
 /// what it keeps of each part says ([`Sending::fared`]).
 pub async fn sent(sending: &mut Sending, dials: &impl Dials) {
     let to = sending.to().to_owned();
-    let mut ended = 0;
+    let mut running = 0;
     loop {
         let why = match dials.dial().await {
             Ok(stream) => {
@@ -100,16 +111,20 @@ pub async fn sent(sending: &mut Sending, dials: &impl Dials) {
                     reading,
                     writing,
                     answered,
-                    unasked,
+                    ended,
                 } = stream;
                 match sending.over(reading, writing, answered).await {
                     Over::Landed | Over::Refused => return,
                     Over::Ended { more, why } => {
-                        if unasked.await {
-                            return sending.given_up(|_| unsent::old_node(&to));
+                        match ended.await {
+                            How::Unasked => return sending.given_up(|_| unsent::old_node(&to)),
+                            How::Unheard { .. } => {
+                                todo!("a program that said none of a stream ends the send")
+                            }
+                            How::Otherwise => {}
                         }
                         if more {
-                            ended = 0;
+                            running = 0;
                         }
                         why
                     }
@@ -122,17 +137,20 @@ pub async fn sent(sending: &mut Sending, dials: &impl Dials) {
                 return sending.given_up(|_| unsent::unproved(&to));
             }
             Err(Undialled::Unborne(Unborne::ByProgram)) => {
-                return sending.given_up(|_| unsent::by_program(&to));
+                return sending.given_up(|_| unsent::by_program(&to, "", 0));
+            }
+            Err(Undialled::Unborne(Unborne::Unnamed)) => {
+                todo!("a program that carries no stream ends the send")
             }
             Err(Undialled::Failed(why)) => why,
         };
-        ended += 1;
-        if ended >= ENDED_MOST {
+        running += 1;
+        if running >= ENDED_MOST {
             return sending.given_up(|file| unsent::ended_often(&to, file));
         }
-        let wait = wait(ended);
+        let wait = wait(running);
         said!(
-            "a bulk stream to {to} ended ({why}), {ended} running with no more staged: it is \
+            "a bulk stream to {to} ended ({why}), {running} running with no more staged: it is \
              dialled again in {} seconds, and its parts given up at {ENDED_MOST}",
             wait.as_secs()
         );

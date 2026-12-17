@@ -46,15 +46,39 @@ pub fn unproved(to: &str) -> String {
     )
 }
 
-/// What is said where the way kept to `to` is a provider's program.
+/// What is said where the way kept to `to` is the provider's program
+/// `program`, which ended with `code`.
 #[must_use]
-pub fn by_program(to: &str) -> String {
+pub fn by_program(to: &str, program: &str, code: u8) -> String {
+    let _ = (program, code);
     let to = short(to, MACHINE);
     format!(
         "{to} is reached by a provider's program, which carries no bulk stream yet; a scratch \
          past one archive crosses only between machines linked over SSH, so carry to one of \
          those"
     )
+}
+
+/// What is said where the way kept to `to` is a provider's program
+/// over which its machine has yet to say a name, so nothing holds
+/// the place it reaches to a machine.
+#[must_use]
+pub fn unnamed(to: &str) -> String {
+    todo!("what is said of {to}, reached by a program no machine has said a name over")
+}
+
+/// What is said where `to`'s node refused a fetch as no line of a
+/// stream: it is from before a fetch.
+#[must_use]
+pub fn old_fetch_node(to: &str) -> String {
+    todo!("what is said of {to}, whose node is from before a fetch")
+}
+
+/// What `here` says where it holds no done file from `to` that names
+/// the parts of `session`, so it knows of none to fetch.
+#[must_use]
+pub fn no_parts_held(here: &str, to: &str, session: &str) -> String {
+    todo!("what {here} says where it holds no done file from {to} naming parts of {session}")
 }
 
 /// What is said where the node keeps no way to `to` at all.
