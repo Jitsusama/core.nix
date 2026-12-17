@@ -248,13 +248,13 @@ impl Reads {
         let every = held.place.as_deref().is_some_and(lens::shows_uses);
         // A page asks its one machine as often as this machine's node
         // is read; the lens asks every machine, so far less often.
-        let pace = if every { uses_far::LENS_PACE } else { PACE };
+        let often = if every { uses_far::LENS_PACE } else { PACE };
         if page.is_none() && !every {
-            return (Shown::new(), pace);
+            return (Shown::new(), often);
         }
         let inputs = watching::read(&self.inputs);
         let sessions = inputs.sessions.records().map(|(_, record)| record);
-        (far(page.as_deref(), every, sessions), pace)
+        (far(page.as_deref(), every, sessions), often)
     }
 
     /// The session each row of `place` names, as it was last told.
