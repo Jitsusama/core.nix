@@ -119,16 +119,16 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		// Every session's carry says which it took, none among them, since
 		// they were taken along: only a done file from before says nothing.
 		left?.(
-			`Its done file names no README of the quests above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
+			`Its done file names no README of the hyphae above ${arrivedFor}, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.`,
 		);
 		return;
 	}
 	if (handover.quest !== arrivedFor) {
 		const named = isQuest(handover.quest)
 			? handover.quest
-			: "another quest, by a name that is no quest's id and so isn't said here";
+			: "another hypha, by a name that is no hypha's id and so isn't said here";
 		left?.(
-			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the quests above it weren't laid.`,
+			`Its done file names ${named}, not ${arrivedFor} it arrived for, so the READMEs of the hyphae above it weren't laid.`,
 		);
 		return;
 	}
@@ -137,7 +137,7 @@ function aboveLaid(arriving: Arriving, handover: Handover): void {
 		if (above !== undefined) layAbove(aboveInto, arrivedFor, above);
 	} catch (error) {
 		left?.(
-			`The READMEs of the quests above ${arrivedFor} weren't laid: ${messageOf(error)}`,
+			`The READMEs of the hyphae above ${arrivedFor} weren't laid: ${messageOf(error)}`,
 		);
 	}
 }

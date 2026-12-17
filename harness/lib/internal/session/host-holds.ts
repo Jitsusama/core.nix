@@ -489,7 +489,7 @@ export function heldByHost(sessionId: string, hold: HostHold): string {
 	const where = hold.open
 		? `is open in the ${hold.key} host`
 		: hold.parked
-			? `is parked in the ${hold.key} host, and wakes as anything is written to its wake file${hold.wake ? `, ${hold.wake}` : ""}, as a message to it, a key in its window, or a quest spawn or reopen of it writes`
+			? `is parked in the ${hold.key} host, and wakes as anything is written to its wake file${hold.wake ? `, ${hold.wake}` : ""}, as a message to it, a key in its window, or a hypha inoculate or reopen-sessions of it writes`
 			: `is kept by the ${hold.key} host, which takes it up again as it starts`;
 	return `Session ${sessionId} ${where}, so nothing else was opened on its log, which would give it a second writer. Reach it through its host, with the launcher's Go To or: ${attachWords(hold, sessionId).join(" ")}`;
 }

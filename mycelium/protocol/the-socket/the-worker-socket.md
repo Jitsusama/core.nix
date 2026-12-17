@@ -66,6 +66,24 @@ them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
 held ends nothing. No timer does. A presence that says its session
+`ended` is let go by none of these at once: it stands a minute past
+the node's hold of its session, from the close or the look that
+would have let it go, and goes at the node's first look after, the
+one time the node counts for a presence. A link reads what its
+machine holds by its own beat, and tells an ended session's last
+word from what is still held, so the minute is what lets each
+machine linked hear what the session last said before it hears that
+it ended: the machine that made this one lists the session by that
+word, and by nothing it asked before and took back. While it
+stands so it holds no name against a session that presents, since
+the session a hypha starts next answers to the address the ended one
+listed, and its own session presenting again takes it over. A
+presence that says no end goes as before, and so does the end of a
+session whose done file says it left for a carry within the last
+fifteen minutes, or that this node's record of carries says was
+carried from here, since the machine it went to speaks for it. A
+node that ends inside the minute takes the presence with it. A
+presence that says its session
 `ended` is answered `{"Ok": "Present"}` and not written where the
 connection holds that session already and the hold its process
 runs below lives so and starts with a command that names that
@@ -834,7 +852,10 @@ machine may not read the folder of holds, its node's alone, so its
 answered `{"Ok": {"HeldOwn": {...}}}`, the record as its holder
 keeps it (A Held Session): that one hold's and no other's, whatever
 the ask goes on to say and whatever fence the hold runs in, since
-what it names is its asker's own start. It is answered `{"Err":
+what it names is its asker's own start. Beside the record's keys
+the node adds `own_session`, the id of the hold's own session as
+the node holds it then, left out while it holds none, and a node
+from before this leaves it out always. It is answered `{"Err":
 "why"}` as `StartedOwn` is, and where the hold is held no longer,
 and may open a connection or be asked on the one that holds a
 presence, as `StartedOwn` may. It writes nothing and the node's log
@@ -1984,7 +2005,7 @@ says anything more.
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
 "needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
-"unattended"?}}`, a
+"unattended"?, "fence"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -2050,7 +2071,10 @@ takes` and the call with no realm, its asker's own being the one it
 typed in.
 A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
-nothing. A sprout at the node's own socket names its quest on these
+nothing. The id a quest is made under, `quest_as`, which a sprout
+at the node's own socket may name (`"Sprout"`), is such a key
+here: a worker's session's sprout takes no `quest_as` in this
+build. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
 whichever socket it asks. It names no `asker`, as a sprout at the
 node's own socket may: the node here proves who asks by its hold,
@@ -2063,9 +2087,26 @@ refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
-only where its asker said it. It may say `typed`, what the person typed
-to its session that
-the lane comes of, as a start's `asked` carries it (`"Start"`): that
+only where its asker said it. It may say `"fence": "strict"`, that
+its lane is declared strict whatever fence its asker's hold was
+started in: the word only tightens, so the lane begins where a
+strict hold's lane does or nowhere, and one that names a machine
+beside, or that placement would send to one, is held to this machine
+as a strict hold's is. Any other fence said is refused before its
+asker's hold is read, `MACHINE starts a sprout in the strict fence
+or in its asker's, never a looser one, so nothing was started: ask
+again with --fence strict or without the option`.
+A node from before the key refuses the ask that says it, as it does
+any key it doesn't know, and begins nothing, and the command asks
+nothing in its stead. `mycelium sprout --fence strict` says the key
+to this socket alone. A known wrong: the node's own socket takes no
+fence for a sprout, which is not built, so a session on a person's
+machine can't sprout a strict lane where a worker's can, and the
+command refuses the option there, `this build's node takes --fence
+only from a worker's session, so nothing was started: ask again
+without it, or from a worker's session`. It may say `typed`, what the
+person typed to its session that the lane comes of, as a start's
+`asked` carries it (`"Start"`): that
 session's word alone, which the node keeps beside its own reading of
 the asking hold and judges nothing by. One that isn't its shape is
 read as none and the lane starts all the same, never refused for it
@@ -3002,3 +3043,10 @@ machine or another, at this socket too: `{"Glimpse": {"on", "of",
 "kinds", "place"}}`, answered `{"Ok": {"Glimpsed": {"on", "of",
 "lines", "ended"}}}` ([Glimpses](glimpses.md#glimpses)). No node
 answers it yet.
+
+A session says a line the person typed at its own terminal, and asks
+whether one was and whether a steer it took was the person's, at this
+socket too: `Typed` and `WasSteered` on the connection that holds its
+presence, `WasTyped` there or on a connection of its own, each as
+[The Person's Marks](the-persons-marks.md#the-persons-marks) says. A
+mark said here bears `fenced: false`, always.

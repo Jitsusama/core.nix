@@ -456,7 +456,7 @@ export function peersText(
 		// Its own quest, apart from the groups it joined, which any peer
 		// may: a grant comes from the peer whose own quest holds the work.
 		const named = questNamed(one.quest);
-		const quest = named !== undefined ? `, quest ${named}` : "";
+		const quest = named !== undefined ? `, hypha ${named}` : "";
 		const run = back.has(one.session)
 			? "resuming as its host starts again"
 			: runText(one, now);

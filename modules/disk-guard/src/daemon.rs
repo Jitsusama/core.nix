@@ -13,6 +13,7 @@ mod left_behind;
 mod measuring;
 mod nix_garbage;
 mod outage;
+mod pained;
 mod passes;
 mod put_off;
 mod quest_trees;
@@ -495,6 +496,9 @@ pub struct Guard {
     /// When the measures the last guard left began, until this one's
     /// first steps act on them.
     left: measuring::Left,
+    /// What a disk past its bound is said by, and which have been,
+    /// for a guard told to say its pain.
+    pained: Option<pained::Pained>,
 }
 
 /// What holds the disks, as a thread of its own measured it.

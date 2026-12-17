@@ -40,8 +40,9 @@ What comes next, by the fold's plan (PLAN-20261025-QR647O):
   them: an unquoted heredoc, a compound command.
 - `github-cli/`: the `gh pr` and `gh issue` commands that break
   the github-cli-convention skill's form for bodies and metadata,
-  and the merges, comments and reviews a bash line would make with
-  `gh` past the review tools.
+  and the merges a bash line would make, and the words it would
+  put on a change or the edits it would make of one, with `gh`
+  past the review tools.
 - `governance/`: the store of captured rules, distilling them from
   a transcript, and the rules block the prompt carries.
 - `internal/`: what the modules here share and no barrel exports;

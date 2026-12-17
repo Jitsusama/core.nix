@@ -8,8 +8,8 @@ use super::*;
 
 /// What tern's node answers an ask after an arrival whose hold
 /// still runs there.
-const HOLD_RUNS_THERE: &str = "tern can't say that arrival began no session: the hold 0a1b \
-                               here, running, is its arrival's or names it";
+pub(super) const HOLD_RUNS_THERE: &str = "tern can't say that arrival began no session: the hold \
+                                          0a1b here, running, is its arrival's or names it";
 
 /// What it answers once that hold has gone and a session of the
 /// arrival's was present there.
@@ -19,7 +19,7 @@ const WAS_PRESENT_THERE: &str = "tern can't say that arrival began no session: a
 /// Answers the ask after HARBOR's arrival that skiff's look hands
 /// tern's link with the no `why`, and waits until skiff has taken
 /// the answer.
-async fn tern_says_no(
+pub(super) async fn tern_says_no(
     skiff: &Shared<Memory>,
     (lines, writing): (&mut Lines<BufReader<OwnedReadHalf>>, &mut OwnedWriteHalf),
     why: &str,

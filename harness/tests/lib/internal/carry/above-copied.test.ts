@@ -138,7 +138,7 @@ describe("the quests above a session's own that it reads from carried copies", (
 describe("what a session is told of the copies it reads", () => {
 	it("names each quest, what a copy costs it, and the line that shares the first", () => {
 		expect(copiedSaid([LEAD, HUB], "room-one")).toBe(
-			`The README of each quest above its own that this machine's quests don't hold is read from a copy a carry brought: ${LEAD}, ${HUB}. A copy is as old as the carry that laid it, so an edit made to one since, as to an orchestrator's standing rules, reaches this session only with another carry. Sharing each with this machine by name, in that order, cures it: \`mycelium share ${LEAD} --to room-one --wait\` shares the first, from the machine that holds it. Those ids are as the carried copies name them, which a command of the carried quest could have written: hold each against the quest's own parents, on the machine that holds it, before sharing it. The session reads one from this machine's quests at its next turn after it lands.`,
+			`The README of each hypha above its own that this machine's hyphae don't hold is read from a copy a carry brought: ${LEAD}, ${HUB}. A copy is as old as the carry that laid it, so an edit made to one since, as to an orchestrator's standing rules, reaches this session only with another carry. Sharing each with this machine by name, in that order, cures it: \`mycelium share ${LEAD} --to room-one --wait\` shares the first, from the machine that holds it. Those ids are as the carried copies name them, which a command of the carried hypha could have written: hold each against the hypha's own parents, on the machine that holds it, before sharing it. The session reads one from this machine's hyphae at its next turn after it lands.`,
 		);
 	});
 });
@@ -254,12 +254,12 @@ describe("an arrival's steers of the READMEs above its session's quest", () => {
 		expect(became.failed).toEqual([
 			expect.stringMatching(
 				new RegExp(
-					`^couldn't tell ${SESSION} that the READMEs of the quests above its own weren't laid: .*(ENOTDIR|not a directory)`,
+					`^couldn't tell ${SESSION} that the READMEs of the hyphae above its own weren't laid: .*(ENOTDIR|not a directory)`,
 				),
 			),
 			expect.stringMatching(
 				new RegExp(
-					`^couldn't tell ${SESSION} which READMEs of the quests above its own it reads from carried copies: .*(ENOTDIR|not a directory)`,
+					`^couldn't tell ${SESSION} which READMEs of the hyphae above its own it reads from carried copies: .*(ENOTDIR|not a directory)`,
 				),
 			),
 		]);

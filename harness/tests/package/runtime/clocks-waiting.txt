@@ -1,5 +1,5 @@
 # The constants named like a clock (_MS, _AN_HOUR, _A_DAY) that have no
-# row in data/clocks.json yet, as they stood on 16 December 2026: the file,
+# row under data/clocks/ yet, as they stood on 16 December 2026: the file,
 # a space, the name, as LC_ALL=C sort orders them. One file's name is
 # not this folder's to say (tests/repository's stands-alone-holds), so
 # its three lines say its folder, ending "/", which stands for the one
@@ -91,7 +91,6 @@ extensions/mesh-workflow/tools/above.ts HUB_LEAST_WAIT_MS
 extensions/mesh-workflow/tools/above.ts HUB_RETRY_MS
 extensions/mesh-workflow/tools/above.ts HUB_TRUST_MS
 extensions/mesh-workflow/tools/asks-true.ts RESTATES_AFTER_MS
-extensions/mesh-workflow/tools/behind.ts NODE_WITHIN_MS
 extensions/mesh-workflow/tools/groups.ts STEP_SAID_AFTER_MS
 extensions/mesh-workflow/tools/person.ts NEEDS_TIMEOUT_MS
 extensions/mesh-workflow/tools/person.ts SAID_WITHIN_MS
@@ -735,9 +734,9 @@ lib/internal/sandbox/sandbox-folders.ts MOST_WAIT_MS
 lib/internal/sandbox/sandbox-folders.ts TRY_EMPTY_AGAIN_MS
 lib/internal/sandbox/staged-back.ts LOCKED_MS
 lib/internal/sandbox/unattended-exec.ts UNATTENDED_LIMIT_MS
-lib/internal/secrets/room-ask-bounds.ts NO_STANDS_MS
-lib/internal/secrets/room-ask.ts GRACE_MS
-lib/internal/secrets/room-ask.ts WAITS_MS
+lib/internal/secrets/machine-ask-bounds.ts NO_STANDS_MS
+lib/internal/secrets/machine-ask.ts GRACE_MS
+lib/internal/secrets/machine-ask.ts WAITS_MS
 lib/internal/session/authored.ts AUTHORED_WAIT_MS
 lib/internal/session/carried-note.ts CARRIED_NOTE_FRESH_MS
 lib/internal/session/ended-here.ts QUIET_FOR_MS
@@ -959,10 +958,10 @@ scripts/measure.ts BUSY_WAIT_MS
 scripts/measure.ts LEASE_LOOK_MS
 scripts/measure.ts LEASE_WAIT_MS
 scripts/missions.ts GH_TIMEOUT_MS
+scripts/pi-machine-ask.ts CALLER_LOOKED_EVERY_MS
+scripts/pi-machine-ask.ts TOLD_WITHIN_MS
 scripts/pi-record.ts LOOK_EVERY_MS
 scripts/pi-record.ts READ_EVERY_MS
-scripts/pi-room-ask.ts CALLER_LOOKED_EVERY_MS
-scripts/pi-room-ask.ts TOLD_WITHIN_MS
 scripts/pi-sweep.ts CALL_WITHIN_MS
 scripts/pi-sweep.ts LOAD_WITHIN_MS
 scripts/pi-sweep.ts OUTSIDE_IDLE_PAUSE_MS

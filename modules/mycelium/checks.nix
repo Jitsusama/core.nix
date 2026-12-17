@@ -1123,8 +1123,10 @@ onLinux {
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, a sum naming that one line, keyed by a secret
+  # the script keeps and held here to openssl's making of the same,
+  # how it came and its quest, and never a word of it or its plain
+  # sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case
@@ -1136,7 +1138,10 @@ onLinux {
   mycelium-typed-reader-hands-on-what-was-typed =
     pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
-        nativeBuildInputs = [ pkgs.jq ];
+        nativeBuildInputs = [
+          pkgs.jq
+          pkgs.openssl
+        ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
       }
       ''

@@ -617,7 +617,7 @@ function heldBackWith(
 			staged.find((one) => one.kind !== "carried" && one.path === path) ?? {
 				kind: "refused",
 				path,
-				why: `held back, since ${refused} was refused and a quest's own trees go together; its earlier carry stays as it was`,
+				why: `held back, since ${refused} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
 			},
 	);
 }

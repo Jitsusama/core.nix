@@ -2,6 +2,20 @@
 
 What `../shown.rs` keeps apart from itself, each a module of it:
 
+- `chosen.rs`: a session whose presence says the person chose its
+  realm as it started. It goes by a typed line, a run and a carry
+  alike on a quest whose README says no realm and on no quest,
+  each kept as one that may leave. A quest that says another realm,
+  one that can't be read, one kept home and a node that keeps no
+  store hold it back as they hold any other, and a word of any
+  other starter, or one out of shape, is read as none.
+
+- `documents.rs`: a quest whose README names a realm other than its
+  node's, whose documents stay as those of a quest marked to keep
+  them home do. Its node answers its open view by its id alone and
+  keeps a document asked by name, and what a link and the share
+  read of the store says so too. One that names its node's realm,
+  or none, is read by its mark alone, as is a store no node keeps.
 - `lines.rs`: a message that bears a line its person typed, sent on
   as a need, which a link carries only once the node marked it to
   leave. The node marks one to leave where its sender's session is

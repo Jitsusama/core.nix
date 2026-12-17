@@ -263,7 +263,7 @@ function sharedRunsIn(
 		return "it isn't JSON";
 	}
 	if (!isRecord(parsed)) return "it isn't an object";
-	if (parsed.quest !== quest) return "it names another quest, or none";
+	if (parsed.quest !== quest) return "it names another hypha, or none";
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
@@ -416,7 +416,7 @@ export async function keepRuns(opts: {
 		);
 	}
 	if (!existsSync(questDir)) {
-		return unwritable("the quest has no record on this machine");
+		return unwritable("the hypha has no record on this machine");
 	}
 	const rows = opts.runs.flatMap((value) => {
 		const row = sharedRunIn(value);

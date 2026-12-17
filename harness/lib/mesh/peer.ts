@@ -156,6 +156,12 @@ export interface Peer {
 	 * the log it rolled over from.
 	 */
 	readonly driven: boolean;
+	/**
+	 * When its person last wrote in it, as its presence says it; none
+	 * while no time is known. Its own word, where a store read back may
+	 * lag what it said or hold no file of it.
+	 */
+	readonly spokenAt: string | undefined;
 	/** Whether it is its person's own window (own-window.ts). */
 	readonly ownWindow: boolean;
 	/** What it says of its window's focus; nothing while that is unknown. */
@@ -808,7 +814,7 @@ export function localPeer(at: Surroundings): Peer {
 		} = want;
 		return {
 			...standing,
-			said: `kept home with ${keptQuest ?? "its quest"}`,
+			said: `kept home with ${keptQuest ?? "its hypha"}`,
 		};
 	};
 	/** Whether the step it is on was said on a quest kept home. */
@@ -1263,6 +1269,9 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		get driven() {
 			return spoke.driven;
+		},
+		get spokenAt() {
+			return spoke.spoken_at;
 		},
 		get ownWindow() {
 			return ownWindow;

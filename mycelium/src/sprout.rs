@@ -31,8 +31,8 @@ pub use asker::cells_first;
 pub use asks::start;
 use asks::{placed_by_needs, start_as};
 pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known};
-pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, quest_refused, works_in};
-use quest::{SEED_QUESTED, left_to_first_words};
+pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, made_as, quest_refused, works_in};
+use quest::{SEED_QUESTED, left_to_first_words, left_with};
 pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on};
 
 /// What a sprout is given: a link, which the session seeds its quest
@@ -1264,7 +1264,7 @@ fn tell_too(command: &mut Vec<String>, more: &str) -> Option<String> {
             "its seed is left out, its id with it: {} UTF-16 units it was told, past the \
              {SEED_MOST} a session reads, {}",
             told.encode_utf16().count(),
-            left_to_first_words(data.contains_key("quest"))
+            left_with(&data)
         ));
     }
     data.insert("told".to_owned(), told.into());
@@ -1302,9 +1302,9 @@ fn told_too(command: &mut Vec<String>, more: &str, left_out: &mut Vec<String>) {
 ///
 /// # Errors
 ///
-/// When it says no work, names a cell that isn't one or a quest that
-/// is no quest's id ([`a_quests_id`]), or finds no folder a sprout may
-/// begin in ([`folder`]).
+/// When it says no work, names a cell that isn't one, a quest that is
+/// no quest's id or an id it may not ([`quest::named`]), or finds no
+/// folder a sprout may begin in ([`folder`]).
 pub fn starting(
     asked: &Sprout,
     cwd: &Path,
@@ -1325,12 +1325,7 @@ pub fn starting(
         .map(origin_cell)
         .transpose()
         .map_err(|why| Refusal::new(Code::NotACell, why))?;
-    let quest = asked
-        .quest
-        .as_deref()
-        .map(|quest| a_quests_id(quest, QUEST_KEY, None))
-        .transpose()
-        .map_err(|why| Refusal::new(Code::NotACell, why))?;
+    let (quest, under) = quest::named(asked, here)?;
     // Naming this machine is asking here, so its folder is judged here;
     // one placed by its needs may go elsewhere, so it's judged as there.
     let on_here = asked.on.as_deref().is_none_or(|on| on == here) && asked.needs.is_empty();
@@ -1394,6 +1389,9 @@ pub fn starting(
             reasons: plain.left_out.reasons,
         }
     });
+    if let Some(under) = under {
+        sprouted.made_under(under);
+    }
     sprouted.kept_here = kept_here;
     sprouted.took = took;
     here.clone_into(&mut sprouted.here);
@@ -5419,6 +5417,7 @@ pub(crate) mod tests {
     // what it tolerates and the cell it says asks it, in files of
     // their own for this one's length.
     mod asker;
+    mod made_as;
     mod named;
     mod quest;
     mod tolerated;

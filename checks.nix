@@ -659,6 +659,9 @@ gather {
     ./modules/fonts/checks.nix
     ./modules/fwupd/checks.nix
     ./modules/gcloud-broker/checks.nix
+    ./modules/gcp-image/checks.nix
+    ./modules/gcp-node/checks.nix
+    ./modules/gcp-provider/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
     ./modules/git-engine/checks.nix
@@ -713,6 +716,7 @@ gather {
     ./modules/mycelium/empties/checks.nix
     ./modules/mycelium-built-from/checks.nix
     ./modules/mycelium-keeps-up/checks.nix
+    ./modules/mycelium-repositories/checks.nix
     ./modules/mycelium/sense-reader/checks.nix
     ./modules/name-lookups/checks.nix
     ./modules/name-service/checks.nix
@@ -747,6 +751,7 @@ gather {
     ./modules/pi/github-door/checks.nix
     ./modules/pi/harness-whole/checks.nix
     ./modules/pi/recall-reader/checks.nix
+    ./modules/pi/void-line/checks.nix
     ./modules/pi-keys/checks.nix
     ./modules/pi-packages/checks.nix
     ./modules/pineapple/checks.nix

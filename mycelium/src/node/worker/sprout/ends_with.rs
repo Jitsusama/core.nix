@@ -26,7 +26,8 @@ use super::super::super::Shared;
 use super::{family, forget, is_an_id, its_own, keep, keeping, kept_by, left_nothing, orphans};
 use super::{take_away, taken};
 use crate::hold::Held;
-use crate::hold::end::{Ending, GRACE, end};
+use crate::hold::end::{Asker, Ending, GRACE, end};
+use crate::hold::outcome::asked_by;
 use crate::node::starts::Starts;
 use crate::store::Store;
 
@@ -80,6 +81,26 @@ pub(crate) fn end_with_its_sprouts(folder: &Path, id: &str) -> io::Result<Ending
     ended
 }
 
+/// Ends the hold `id` in `folder` for `asker`, as the node that was
+/// first asked proved who asks, keeping who asked first, beside how
+/// the hold then ends ([`asked_by::keep`]): the hold alone where
+/// `own` says the ask came from inside it ([`end`]), and what it
+/// sprouted with it for any other ([`end_with_its_sprouts`]).
+///
+/// # Errors
+///
+/// As [`end`] fails.
+pub(crate) fn end_asked(folder: &Path, id: &str, asker: &Asker, own: bool) -> io::Result<Ending> {
+    if let Some(by) = asked_by::word(asker, own) {
+        asked_by::keep(folder, id, &by);
+    }
+    if own {
+        end(folder, id, GRACE)
+    } else {
+        end_with_its_sprouts(folder, id)
+    }
+}
+
 /// Ends the lane held here as `held` for the cell at `address` in the
 /// hold `below`, whose start this node's book says it is
 /// ([`super::beside::ended`]), as the node's own socket ends a hold
@@ -91,7 +112,8 @@ pub(super) async fn for_its_starter<S: Store>(
     held: &str,
 ) -> Result<Ending, String> {
     let (folder, id) = (shared.held.clone(), held.to_owned());
-    let ended = tokio::task::spawn_blocking(move || end_with_its_sprouts(&folder, &id));
+    let starter = Asker::Starter(address.to_owned());
+    let ended = tokio::task::spawn_blocking(move || end_asked(&folder, &id, &starter, false));
     let ending = match ended.await {
         Ok(Ok(ending)) => ending,
         Ok(Err(error)) => {

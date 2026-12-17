@@ -45,6 +45,21 @@
 //! the bar its group is held to, which is lifted if the load outlasts
 //! what the bar was measured over (bar.rs).
 //!
+//! And no room is begun while the memory free is under the least the
+//! machine names (`SUMMARIZER_LEAST_FREE`, in MiB, which
+//! modules/call-transcripts gives from its one setting): the making is
+//! turned back short, having asked for nothing, and looked at again in
+//! minutes. Of four makings by hand up to 17 December 2026, the one
+//! begun with 630 MiB free stalled Joel's programs 17,704 millionths
+//! of a second, with 682 MiB 181,927 in one stretch, with 1340 MiB
+//! 1473 and with 1707 MiB 397. Why isn't known: the memory free
+//! changes what is asked by one step in seven, and the two that
+//! stalled him differ tenfold. So the figure keeps a making from a
+//! machine that is tight and explains nothing, and what it costs is a
+//! summary that waits until a look finds that much free. A summary
+//! still owed hours after its call, every look turned back for it, is
+//! the sign to weigh the figure again.
+//!
 //! On a machine that has root make the room (room.rs, named here by
 //! `SUMMARIZER_ROOM`, its socket), that is asked first, since the
 //! account's own groups hold too little on a full laptop however they
@@ -235,6 +250,9 @@ fn roomed_by(
     if free >= size + SPARE {
         return Ok(false);
     }
+    // Before root is asked, which holds its own makings to the same:
+    // a making turned back here costs the machine no round's rest.
+    free_to_begin(free, memory)?;
     match ask() {
         Rooted::Made => Ok(true),
         Rooted::Short(why) => Err(Unloaded::Short(why)),
@@ -267,6 +285,7 @@ fn load_into<M: Memory, T>(
     if free >= room {
         eprintln!("call-transcripts: {}", room_free(room, free));
     } else {
+        free_to_begin(free, memory)?;
         within_reach(size, free, memory)?;
         let asked = make_room(room, free, memory);
         if asked {
@@ -338,6 +357,27 @@ fn unmeasured(why: &str) -> Unloaded {
     Unloaded::Failed(format!(
         "the memory free isn't read, so its room can't be measured: {why}"
     ))
+}
+
+/// Whether a room's making may begin in `memory` with `free` bytes of
+/// it free: short, having asked for nothing, where that is under the
+/// least the machine names for one to begin with, both figures said so
+/// the turns back can be counted; and short as well where what the
+/// machine names isn't read, since a making on no figure is the one
+/// the setting is there to keep from a tight machine.
+pub(crate) fn free_to_begin(free: u64, memory: &mut dyn Memory) -> Result<(), Unloaded> {
+    match memory.least_free() {
+        Ok(least) if free < least => Err(Unloaded::Short(format!(
+            "the summarizer waits for {} MiB free before it makes room, and {} MiB is",
+            mib(least),
+            mib(free)
+        ))),
+        Ok(_) => Ok(()),
+        Err(why) => Err(Unloaded::Short(format!(
+            "the summarizer makes no room, the least memory free one begins with not \
+             read: {why}"
+        ))),
+    }
 }
 
 /// Whether the asks could make a model of `size` bytes its room out of
@@ -690,6 +730,59 @@ mod tests {
             ],
             "the second try asked again for a room the first had made"
         );
+    }
+
+    #[test]
+    fn a_room_isnt_begun_under_the_least_free_the_machine_names() {
+        // A room the asks could make, begun with too little free.
+        let mut memory = Stood::with(GIB, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                    .to_owned()
+            )),
+            "a room was begun with 1024 MiB free on a machine that names 1340, or the \
+             turn back isn't the short one that costs no round"
+        );
+        assert_eq!(did, ["available"], "cache was asked for all the same");
+        // Root isn't asked for it either, so no round of its is rested.
+        let mut memory = Stood::with(GIB, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (gave, asked) = roomed(&mut memory, Rooted::Made);
+        assert_eq!(
+            gave,
+            Err(Unloaded::Short(
+                "the summarizer waits for 1340 MiB free before it makes room, and 1024 MiB is"
+                    .to_owned()
+            ))
+        );
+        assert!(!asked, "root was asked for a room that isn't to be begun");
+        // At the least it names, the room is made as before.
+        let mut memory = Stood::with(1340 << 20, 20 * GIB);
+        memory.least = 1340 << 20;
+        let (loaded, _) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(loaded, Ok("the model"));
+        assert!(!memory.asked.is_empty(), "no cache was asked for");
+        // A room free already is no making, and is held to no least.
+        let mut memory = Stood::with(17 * GIB, 0);
+        memory.least = 32 * GIB;
+        assert_eq!(loaded_into(&mut memory, Ok("the model")).0, Ok("the model"));
+        // A figure that can't be read begins none.
+        let mut memory = Stood::with(4 * GIB, 20 * GIB);
+        memory.unread_least = Some("it says \"lots\"".to_owned());
+        let (loaded, did) = loaded_into(&mut memory, Ok("the model"));
+        assert_eq!(
+            loaded,
+            Err(Unloaded::Short(
+                "the summarizer makes no room, the least memory free one begins with not \
+                 read: it says \"lots\""
+                    .to_owned()
+            ))
+        );
+        assert_eq!(did, ["available"]);
     }
 
     #[test]

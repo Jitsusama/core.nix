@@ -445,7 +445,7 @@ export function keepQuestBudget(
 			// once a quest has loaded, when the session is on one after all.
 			if (taken.name === wanted || state.questId) return taken.name;
 			ctx.ui.notify(
-				`This session is on no quest, so it draws on budget ${taken.name}, which ${JSON.stringify(taken.provider)} says work in ${JSON.stringify(folder)} draws on.`,
+				`This session is on no hypha, so it draws on budget ${taken.name}, which ${JSON.stringify(taken.provider)} says work in ${JSON.stringify(folder)} draws on.`,
 				"info",
 			);
 			return taken.name;
@@ -526,7 +526,7 @@ export function keepQuestBudget(
 		// session is on no quest no longer.
 		if (judged.name === wanted || state.questId) return judged.name;
 		ctx.ui.notify(
-			`This session is on no quest, so it draws on budget ${judged.name}, which ${JSON.stringify(judged.provider)} judged from its folder and first prompt${judged.why ? `: ${judged.why}` : ""}.`,
+			`This session is on no hypha, so it draws on budget ${judged.name}, which ${JSON.stringify(judged.provider)} judged from its folder and first prompt${judged.why ? `: ${judged.why}` : ""}.`,
 			"info",
 		);
 		return judged.name;
@@ -670,7 +670,7 @@ export function keepQuestBudget(
 		}
 		if (recordDrawn(pi, ctx, { unresolved, judged })) {
 			const namer = state.questId
-				? `quest ${state.questId}`
+				? `hypha ${state.questId}`
 				: "this session's folder or first prompt";
 			journal(
 				`${namer} names budget ${name}, which can't be drawn on: ${unresolved.missing}; model calls use ${fallback}`,
@@ -720,7 +720,7 @@ export function keepQuestBudget(
 		return name;
 	};
 	const questOf = () =>
-		state.questId ? `quest ${state.questId}` : "a session with no quest";
+		state.questId ? `hypha ${state.questId}` : "a session with no hypha";
 	onBudgetCapped(pi.events, (because) =>
 		takeCapped(because).catch(() => {
 			// A context gone stale mid-draw moves nothing; the turn ends as it did.
@@ -1019,7 +1019,7 @@ export function budgetEntryView(
 	return new Text(
 		theme.fg(
 			"warning",
-			`Budget ${unresolved.budget} isn't drawn on (${unresolved.missing}); model calls use ${fallbackOf(record.name)}. On a quest, \`quest budget\` names another.`,
+			`Budget ${unresolved.budget} isn't drawn on (${unresolved.missing}); model calls use ${fallbackOf(record.name)}. On a hypha, \`hypha budget\` names another.`,
 		),
 		0,
 		0,

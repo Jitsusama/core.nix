@@ -1,0 +1,7 @@
+{
+	"name": "FILES_PATIENCE_MS",
+	"where": "scripts/void-line.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "How long that program waits on a code host for the files of a pull request the line links, which say whose tree the line is about. Past it the line is placed without those files, by what a quest wrote of the link itself: a slow host costs the line one way of claiming it, never its ten seconds."
+}

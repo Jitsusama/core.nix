@@ -523,7 +523,7 @@ describe("this session's peer on a quest that keeps its documents home", () => {
 		const said = at.presences.of(session);
 		peer.dispose();
 		expect(said?.refusesRooms).toBe(
-			"its quest holds ~/src/app, which no room takes, and a carry takes its quest's trees too",
+			"its hypha holds ~/src/app, which no room takes, and a carry takes its hypha's trees too",
 		);
 		expect(said?.worksOn, "and still its id alone").toBe(HOME);
 		for (const word of ITS_WORDS) {

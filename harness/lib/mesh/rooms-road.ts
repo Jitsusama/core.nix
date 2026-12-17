@@ -22,11 +22,11 @@ import { workerSocket } from "./worker-socket.ts";
 
 /** How the road opens, up to the call it names. */
 const OPENS =
-	"This machine is a room: it runs no pi host, and quest spawn doesn't ask a room's node. From a room, start a cell with mesh_sprout";
+	"This machine is a room: it runs no pi host, and hypha inoculate doesn't ask a room's node. From a room, start a cell with mesh_sprout";
 
 /** What the road says of the cell that call starts. */
 const ENDS =
-	"its words naming the quest the work is for; the cell makes a quest of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
+	"its words naming the hypha the work is for; the cell makes a hypha of its own and is held to no fence, sandbox or needs asked of this spawn. A subagent fleet is never run in a cell's place.";
 
 /** A machine's name as a sentence may carry it. */
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;

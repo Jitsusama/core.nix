@@ -37,6 +37,7 @@
   "TalkStarts.js"
   "TalkThread.qml"
   "TalkThread.js"
+  "TalkVoid.js"
   "TalkWhere.js"
   "Told.js"
   "Viewers.js"

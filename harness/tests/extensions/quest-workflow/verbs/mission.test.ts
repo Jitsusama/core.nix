@@ -337,20 +337,27 @@ describe("stating a quest's mission", () => {
 
 	it("lets a cell say once, with no word, one that held a coined name in words that read cold", async () => {
 		const COINED = "Land PLAN-20261216-ABC123 for the gates";
+		const ENDS = "merged, and K3STR1 told";
 		const { run, id, stated, journey } = await loadedQuest();
-		succeeded(await run({ action: "mission", note: COINED, until: UNTIL }));
+		succeeded(await run({ action: "mission", note: COINED, until: ENDS }));
 		const since = stated()["mission-at"];
+		const say = (note: string) => run({ action: "mission", note });
 
-		const coinedStill = refused(
-			await run({ action: "mission", note: "Land `gates.ts` instead" }),
+		const coinedStill = refused(await say("Land `gates.ts` instead"));
+		const endStill = refused(await say(PURPOSE));
+		const cold = succeeded(
+			await run({ action: "mission", note: PURPOSE, until: UNTIL }),
 		);
-		const cold = succeeded(await run({ action: "mission", note: PURPOSE }));
-		const again = refused(
-			await run({ action: "mission", note: "Rebuild the net instead" }),
-		);
+		const again = refused(await say("Rebuild the net instead"));
 
-		expect(coinedStill.guidance).toContain("changes only on a new word");
-		const SAID = `change 1: "${PURPOSE}"; done when "${UNTIL}". It read: "${COINED}"; done when "${UNTIL}". Into words that read cold, on no word.`;
+		// Each half that still holds a coined name is said, with what says it again.
+		const WAY = "a new word from who asked for this cell.";
+		expect([coinedStill.guidance, endStill.guidance]).toEqual([
+			`⊘ ${id}'s mission as given still holds a path and code in its purpose. Say it plainly with \`note\` and no \`reason\`, or give \`reason\` ${WAY}`,
+			`⊘ ${id}'s mission as given still holds a cell's address in what ends it. Say it plainly with \`until\` and no \`reason\`, or give \`reason\` ${WAY}`,
+		]);
+		expect(coinedStill.guidance.length).toBeLessThanOrEqual(HELD_MOST);
+		const SAID = `change 1: "${PURPOSE}"; done when "${UNTIL}". It read: "${COINED}"; done when "${ENDS}". Into words that read cold, on no word.`;
 		expect(cold.message).toBe(
 			`${id} states its mission anew, by its cell, ${SAID}`,
 		);
@@ -706,7 +713,7 @@ describe("a mission that can't be said whole", () => {
 			}),
 		);
 
-		expect(refusal.guidance).toContain("only a quest states a mission");
+		expect(refusal.guidance).toContain("only a hypha states a mission");
 	});
 });
 
@@ -749,7 +756,7 @@ describe("reading a quest's mission", () => {
 		const refusal = refused(await run({ action: "mission" }));
 
 		expect(refusal.guidance).toContain(
-			`${id}'s README can't be read as a quest's, so what it states of a mission can't be said`,
+			`${id}'s README can't be read as a hypha's, so what it states of a mission can't be said`,
 		);
 	});
 

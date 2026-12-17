@@ -62,10 +62,10 @@ export function unorchestrate(
 	}
 	appendJourneyByPath(
 		target.questDir,
-		"No longer orchestrating: the quests below it answer to the next orchestrator above, if any.",
+		"No longer orchestrating: the hyphae below it answer to the next orchestrator above, if any.",
 	);
 	return ok(
-		`${target.questId} no longer orchestrates. The quests below it answer to the next orchestrator above it, if any, once their presence is next published.`,
+		`${target.questId} no longer orchestrates. The hyphae below it answer to the next orchestrator above it, if any, once their presence is next published.`,
 	);
 }
 

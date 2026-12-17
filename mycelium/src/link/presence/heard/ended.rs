@@ -265,7 +265,9 @@ impl<S: Store> End<S> {
     /// a while still has its sessions' next try inside the hold.
     /// One the other end named as its node went and has said
     /// nothing of since is held by that word instead
-    /// ([`End::hear_away`]), and no end of it is held here.
+    /// ([`End::hear_away`]), and no end of it is held here; nor
+    /// of any the Have leaves out while that node is gone still,
+    /// which is held as one named is ([`End::held_while_gone`]).
     pub(in crate::link) fn hold_unnamed(&mut self, living: &HashSet<String>) {
         self.said_living(living);
         for presence in self.store.presences() {
@@ -274,10 +276,11 @@ impl<S: Store> End<S> {
             }
             if living.contains(&presence.session) {
                 self.lived.insert(presence.session);
-            } else if !self.apart.has_named(&presence.session) {
+            } else if !self.held_while_gone(&presence.session) {
                 (self.ending.entry(presence.session)).or_insert_with(|| HeldEnd::now(Why::Unnamed));
             }
         }
+        self.say_left_out_while_gone();
     }
 
     /// Takes a Have at any end but a home node's of a worker's link:
@@ -289,16 +292,21 @@ impl<S: Store> End<S> {
     /// a Have can say it neither living nor ended
     /// ([`End::hear_away`]). So does one whose end that node's
     /// answer holds ([`End::hear_back`]), which has until that
-    /// hold is over to say its presence, as at a home node.
+    /// hold is over to say its presence, as at a home node. And
+    /// so does any the Have leaves out while that node is gone
+    /// still, held from here as one named is
+    /// ([`End::held_while_gone`]).
     pub(in crate::link) fn let_go_unnamed(&mut self, living: &HashSet<String>) {
         self.said_living(living);
         for presence in self.store.presences() {
             if presence.elsewhere.as_deref() != Some(self.other.as_str()) {
                 continue;
             }
-            let waited_on = self.apart.has_named(&presence.session)
-                || self.ending.contains_key(&presence.session);
-            if !living.contains(&presence.session) && waited_on {
+            let left_out = !living.contains(&presence.session);
+            if left_out
+                && (self.ending.contains_key(&presence.session)
+                    || self.held_while_gone(&presence.session))
+            {
                 continue;
             }
             if living.contains(&presence.session) {
@@ -320,6 +328,7 @@ impl<S: Store> End<S> {
                 self.lived.remove(&presence.session);
             }
         }
+        self.say_left_out_while_gone();
     }
 
     /// Takes a Have's word that each of `living` lives as the other

@@ -127,9 +127,10 @@ pub struct Sprout {
     /// word of lowercase letters, such as `launcher`. The node keeps
     /// the word only of an asker it proves to be the program its
     /// machine declares as proving its surfaces
-    /// ([`crate::declared::ProvesSurfaces`]); any other's is dropped,
-    /// its log saying why, and the sprout goes on as one that named
-    /// none. Left out where it names none. A node from before it
+    /// ([`crate::declared::ProvesSurfaces`]), and the one word
+    /// [`Self::COMMAND`] of any asker it proves the person's own;
+    /// any other's is dropped, its log saying why, and the sprout
+    /// goes on as one that named none. Left out where it names none. A node from before it
     /// refuses a sprout that says it, as any field it doesn't know,
     /// naming the field, so its asker asks again without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -145,9 +146,28 @@ pub struct Sprout {
     /// draws where one it doesn't was asked for.
     #[serde(default, skip_serializing_if = "Screen::is_pis")]
     pub screen: Screen,
+    /// The id its session's quest is made under, where its asker
+    /// names one: an id the asker minted for a quest no session has
+    /// made, written as a quest's id is ([`crate::sprout::made_as`]),
+    /// so its asker can say the cell's address before a session of
+    /// it is up. It goes into the start's seed and nowhere else: the
+    /// session's harness makes the quest under it, or says why it
+    /// didn't, and no node keeps the id or judges whose it is. Never
+    /// said with `quest`, which names a quest that stands. Left out
+    /// where it names none. A node from before it refuses a sprout
+    /// that says it, as any field it doesn't know, naming the field,
+    /// so its asker asks again without it and learns the id once the
+    /// session is up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest_as: Option<String>,
 }
 
 impl Sprout {
+    /// The surface the `mycelium sprout` command says asks, where the
+    /// person asks it and no session does, typed or run by a unit of
+    /// theirs.
+    pub const COMMAND: &str = "command";
+
     /// The longest word a surface is named by.
     pub const SURFACE_LONGEST: usize = 32;
 
