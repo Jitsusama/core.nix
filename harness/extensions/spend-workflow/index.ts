@@ -76,6 +76,7 @@ import {
 	type BillPeriod,
 	isBillCut,
 } from "../../lib/internal/spend/spend-watch.ts";
+import { toldLedgerTools } from "../../lib/ledger/index.ts";
 import { machinesRunAt } from "../../lib/mesh/code-run.ts";
 import { oneLine } from "../../lib/mesh/one-line.ts";
 import { barPlacesHere, registerBar } from "./bar.ts";
@@ -312,6 +313,7 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 			watermarks,
 			undefined,
 			AbortSignal.any([ending.signal, lost]),
+			toldLedgerTools().relays,
 		)
 			.then(async (outcome) => {
 				// Other machines' sessions write no log here, so each pass

@@ -66,7 +66,7 @@ export async function sessionAudit(
 		plan.conflicted.length === 0 &&
 		dead.length === 0
 	) {
-		return ok("No session divergence: every session is active on one quest.", {
+		return ok("No session divergence: every session is active on one hypha.", {
 			divergences: auditSessionMembership(state),
 			plan,
 			dead,
@@ -85,7 +85,7 @@ export async function sessionAudit(
 	);
 	if (!params.force) {
 		const parts = [
-			`${plan.resolvable.length} resolvable, ${dead.length} dead, ${plan.conflicted.length} conflicted. Pass force:true to apply the resolvable and dead detaches; conflicted records are left for you to resolve by loading the true quest.`,
+			`${plan.resolvable.length} resolvable, ${dead.length} dead, ${plan.conflicted.length} conflicted. Pass force:true to apply the resolvable and dead detaches; conflicted records are left for you to resolve by extending the true hypha.`,
 			...resolvableLines,
 			...deadLines,
 			...conflictedLines,
@@ -128,7 +128,7 @@ function sessionQuest(
 	params: QuestToolParams,
 ): { questId: string; questDir: string } | { refusal: string } {
 	if (!params.id?.trim() && !state.questId) {
-		return { refusal: "Load a quest first, or name it as `id`." };
+		return { refusal: "Extend a hypha first, or name it as `id`." };
 	}
 	const target = addressOf(state, params.id, { focused: false });
 	if ("refusal" in target) return target;
@@ -215,11 +215,11 @@ export function sessionDetach(
 	unloadQuest(state);
 	setLeftOnPurpose(state, quest.questId);
 	const down =
-		"this session's later starts leave it down until it loads the quest again or is spawned for it";
+		"this session's later starts leave it down until it extends the hypha again or is inoculated for it";
 	return ok(
 		result.detached
-			? `Detached session ${id} from ${quest.questId} and put the quest down here; ${down}.`
-			: `Session ${id} wasn't attached on ${quest.questId} (or was detached already), so only the quest is put down here; ${down}.`,
+			? `Detached session ${id} from ${quest.questId} and put the hypha down here; ${down}.`
+			: `Session ${id} wasn't attached on ${quest.questId} (or was detached already), so only the hypha is put down here; ${down}.`,
 		{ sessionId: id },
 	);
 }

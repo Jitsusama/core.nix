@@ -226,7 +226,7 @@ describe("resolveStartup precedence", () => {
 			questsAStartKnows(
 				state,
 				ctxWith({ cwd: tmpRoot, persistedQuestId: "QEST-20260101-LOGGED" }),
-				{ questId: "QEST-20260101-ASKED", orchestrate: false },
+				{ questId: "QEST-20260101-ASKED" },
 			),
 		).toEqual([
 			"QEST-20260101-HADONE",
@@ -243,7 +243,7 @@ describe("resolveStartup precedence", () => {
 			buildState(),
 			fakePi(),
 			ctxWith({ cwd: tmpRoot }),
-			{ questId: requested, orchestrate: false },
+			{ questId: requested },
 		);
 		expect(resolution.source).toBe("explicit");
 		expect(resolution.questId).toBe(requested);

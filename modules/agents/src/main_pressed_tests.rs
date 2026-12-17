@@ -192,6 +192,7 @@ fn stood_with(name: &str, (shell, sites): (Option<Proof>, Proof), wants: Wants) 
         told,
         (starts, Said::default()),
         presses,
+        None,
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");

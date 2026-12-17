@@ -600,8 +600,8 @@ describe("groups", () => {
 		const text = listed?.content[0]?.text ?? "";
 		const lines = text.split("\nPeers:\n")[1]?.split("\n") ?? [];
 		expect([...lines].sort()).toEqual([
-			"JOINER, quest QEST-20261021-OTHER1, idle: something else",
-			"OWNERQ, quest QEST-20261021-OWNERQ, idle: the carry",
+			"JOINER, hypha QEST-20261021-OTHER1, idle: something else",
+			"OWNERQ, hypha QEST-20261021-OWNERQ, idle: the carry",
 		]);
 	});
 
@@ -1581,7 +1581,7 @@ describe("what a listing is handed", () => {
 		);
 
 		expect(text).toBe(
-			"\nPeers:\nPLANNR, idle: a bid\nQUESTR, quest QEST-20261021-AAAAAA, idle: a bid",
+			"\nPeers:\nPLANNR, idle: a bid\nQUESTR, hypha QEST-20261021-AAAAAA, idle: a bid",
 		);
 	});
 

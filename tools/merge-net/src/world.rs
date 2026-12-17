@@ -23,7 +23,7 @@ use crate::running;
 use crate::state::{State, now, short};
 use crate::subtests;
 use crate::watch::{
-    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
+    Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, built, untaken,
 };
 
 /// What the net's changed-checks runs ask, so a builder lets them ahead of
@@ -389,11 +389,19 @@ impl Real {
         format!("github:{}/{commit}", self.slug())
     }
 
+    /// Git in the net's checkout, reading no git folder but the
+    /// checkout's own (`gits::kept`).
     fn git(&self, arguments: &[&str]) -> Result<String, String> {
-        run(crate::gits::git()
-            .arg("-C")
-            .arg(self.checkout())
-            .args(arguments))
+        run(crate::gits::kept(&self.checkout)?.args(arguments))
+    }
+
+    /// `program`, to be started in `folder`, the checkout or a tree cut
+    /// from it, told the checkout's own git folder, so a `commondir`
+    /// planted in the checkout sends that program's git nowhere else
+    /// either (`gits::beside`). Each program whose git heeds the name is
+    /// started through this.
+    fn starts(&self, program: &str, folder: &Path) -> Result<Command, String> {
+        crate::gits::beside(program, &self.checkout, folder)
     }
 
     /// The quarantine list at `commit`, empty where it doesn't read, which
@@ -562,9 +570,9 @@ impl Real {
         // The log is written on after the rounds before, so only what this
         // run says is read for whether it checked anything.
         let before = fs::metadata(&log).map_or(0, |meta| meta.len());
-        let checked = Command::new("changed-checks")
+        let checked = self
+            .starts("changed-checks", &self.checkout)?
             .args(["--base", &cut_from, FIRST])
-            .current_dir(self.checkout())
             .stdout(file(&log)?)
             .stderr(file(&log)?)
             .status()
@@ -701,7 +709,10 @@ fn has(said: &str) -> Result<bool, String> {
 impl Real {
     /// What `nix eval` says of `attribute`, asked `how`, on a lent builder.
     /// `nix-offload there --run` runs it from the net's checkout, the only
-    /// folder it needs, and the builder fetches the flake itself.
+    /// folder it needs, and the builder fetches the flake itself. It isn't
+    /// told the checkout's own git folder, as what compares is
+    /// ([`Self::starts`]): nix-offload reads a tree it only sends by gits
+    /// it takes that name off.
     fn evaluated(&self, attribute: &str, how: &[&str]) -> Result<String, String> {
         run(Command::new("nix-offload")
             .args(eval_args(attribute, how))
@@ -811,7 +822,7 @@ const HERE: [&str; 2] = ["unix://", "daemon'"];
 
 /// How nix's own lines begin when a build ran and failed, and what
 /// changed-checks says after one.
-const FAILED_BUILDS: [&str; 4] = [
+pub const FAILED_BUILDS: [&str; 4] = [
     "error: Cannot build '",
     "error: builder for '",
     "Reason: builder failed",
@@ -1075,10 +1086,13 @@ impl Real {
             Err(why) => return unstarted(format!("{}: {why}", log.display())),
         };
         let mut clock = Clock::new(log, Instant::now());
+        let mut started = match self.starts("nix-offload", &apart.folder) {
+            Ok(started) => started,
+            Err(why) => return unstarted(why),
+        };
         let child = output.try_clone().and_then(|out| {
-            Command::new("nix-offload")
+            started
                 .args(mac_args(base))
-                .current_dir(&apart.folder)
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(out)
@@ -1327,7 +1341,7 @@ fn ended(
     loop {
         match child.try_wait() {
             // A run whose builder couldn't fetch the commit's source, or
-            // whose store wouldn't take its connection, ran nothing, so
+            // that the store here kept from building, ran nothing, so
             // it's sent again like one no builder took. Only its own part
             // of the log says so: the sends before it wrote there too.
             Ok(Some(status)) if !status.success() => {
@@ -1335,12 +1349,12 @@ fn ended(
                 if unfetched(lines_since(log, from), commit) {
                     return Some(UNSENT);
                 }
-                if unopened(lines_since(log, from)) {
+                if let Some(why) = built::kept_by_the_store(|| lines_since(log, from)) {
                     // Said where the net's own lines go, since a store
                     // that keeps refusing is the machine's to mend.
                     eprintln!(
-                        "merge-net: the nix store here wouldn't take a connection, so a run at {} \
-                         built nothing and is sent again; {} says so",
+                        "merge-net: the nix store here {why}, so a run at {} built nothing and \
+                         is sent again; {} says so",
                         commit.get(..12).unwrap_or(commit),
                         log.display()
                     );
@@ -1491,7 +1505,8 @@ impl World for Real {
             .state
             .join("logs")
             .join(format!("changed-{}.log", short(head)));
-        let ran = Command::new("changed-checks")
+        let ran = self
+            .starts("changed-checks", &apart.folder)?
             .args([
                 "--base",
                 base,
@@ -1500,7 +1515,6 @@ impl World for Real {
                 &self.system,
                 FIRST,
             ])
-            .current_dir(&apart.folder)
             .stderr(file(&log)?)
             .output()
             .map_err(|error| format!("running changed-checks: {error}"))?;
@@ -2893,6 +2907,67 @@ mod tests {
         git_in(&net.checkout(), &["config", "user.name", "net"]);
         git_in(&net.checkout(), &["config", "user.email", "net@t"]);
         (net, root)
+    }
+
+    #[test]
+    fn a_commondir_planted_in_the_checkout_sends_the_net_to_no_other_folder() {
+        // A fence holds a clone's config and hooks, and can't hold a name
+        // not yet there: a session's command could write `commondir` into
+        // the net's checkout, and the net's next fetch then read another
+        // folder's config and ran its hooks as the account.
+        let (net, root) = a_net("planted", &json!([]));
+        let other = root.join("other");
+        fs::create_dir_all(&other).unwrap();
+        git_in(&other, &["init", "-q", "-b", "main"]);
+        git_in(&other, &["config", "planted.followed", "yes"]);
+        let planted = format!("{}\n", other.join(".git").display());
+        fs::write(net.checkout().join(".git/commondir"), planted).unwrap();
+        let asked = ["config", "--get", "planted.followed"];
+        // Any other git sent there follows it, so the plant is one.
+        let followed = git_in(&net.checkout(), &asked);
+        let read = net.git(&asked);
+        let newer = listed(&root.join("main"), &json!(["vm-a"]));
+        git_in(&root.join("main"), &["push", "-q", "origin", "HEAD:main"]);
+        let head = net.head();
+        // A program the net starts in the checkout, as a landing's
+        // changed-checks is, and in a tree cut from it, as a comparison's
+        // is: git itself, started the way each of those is.
+        let beside = |folder: &Path, asked: &[&str]| {
+            net.starts("git", folder)
+                .and_then(|mut git| run(git.args(asked)))
+        };
+        let landing = beside(&net.checkout(), &asked);
+        let apart = Comparing::at(&net, &newer).map(|apart| {
+            (
+                beside(&apart.folder, &asked),
+                beside(&apart.folder, &["rev-parse", "HEAD"]),
+            )
+        });
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            followed, "yes",
+            "the case plants nothing git follows, so it shows nothing"
+        );
+        assert!(
+            read.is_err(),
+            "the net's git read the config of the folder a planted commondir names: {read:?}"
+        );
+        assert_eq!(
+            head.as_deref(),
+            Ok(newer.as_str()),
+            "the net no longer fetches main into its own checkout"
+        );
+        assert!(
+            landing.is_err(),
+            "a program the net starts in its checkout read the config of the folder a \
+             planted commondir names: {landing:?}"
+        );
+        let (planted, cut) = apart.expect("a tree is cut from the checkout");
+        assert!(
+            planted.is_err() && cut.as_deref() == Ok(newer.as_str()),
+            "a program the net starts in a tree cut from the checkout read the folder a \
+             planted commondir names, or not the tree's own head: {planted:?}, {cut:?}"
+        );
     }
 
     #[test]

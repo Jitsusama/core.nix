@@ -55,7 +55,7 @@ export const CHECK_EVERY_MS = 30 * 60_000;
 /** How long one ask of the changes' host may take as a run ends. */
 const HOST_PATIENCE_MS = 15_000;
 
-const LABEL = "[Quest spend]";
+const LABEL = "[Hypha spend]";
 
 const READING =
 	"A reading of the ledger and the machine's node that nobody wrote; it asks nothing.";
@@ -66,8 +66,8 @@ export const PAST_BAR_TOLD: StandingContextWording = {
 	inPrompt: (text) => `\n\n${LABEL} ${text} ${READING}`,
 	changed: (text) =>
 		text === null
-			? `${LABEL} Now: what was said earlier of this quest's spend with nothing live no longer stands: something it merged is on a machine of the person's, its spend in seven days is under the bar, or no quest is loaded. ${READING}`
-			: `${LABEL} Now: ${text} ${READING} This supersedes what was said of the quest's spend earlier.`,
+			? `${LABEL} Now: what was said earlier of this hypha's spend with nothing live no longer stands: something it merged is on a machine of the person's, its spend in seven days is under the bar, or no hypha is loaded. ${READING}`
+			: `${LABEL} Now: ${text} ${READING} This supersedes what was said of the hypha's spend earlier.`,
 };
 
 /** Where a quest's bar is read and kept, and who is asked. */

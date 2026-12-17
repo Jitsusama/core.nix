@@ -8,7 +8,7 @@ use super::{PI, persons_pi, reopens};
 const TOLD_FLAGS: [&str; 3] = ["--model", "--provider", "--thinking"];
 
 /// Whether the session `command` opens is told: it runs the person's pi
-/// by its path in [`super::PIS_FOLDERS`], reopening a session as
+/// by its path in [`super::new_pi::PIS_FOLDERS`], reopening a session as
 /// [`reopens`] reads it, which is raised to the strictest it ran in, or
 /// opening a new one given only first words and [`TOLD_FLAGS`]. First
 /// words are plain words to it: none begins, past any space, `@`, which

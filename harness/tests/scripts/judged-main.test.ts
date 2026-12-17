@@ -2,138 +2,45 @@
  * The one ref that names the newest main a gate or a net judged whole,
  * and the script that alone moves it: forward along main's landings
  * for as long as each one's tree is one a run recorded, never back,
- * and never to or over a main no run judged.
+ * and never to or over a main no run judged. What it does with a tree
+ * judged since a main it had reached is told in
+ * judged-main-since.test.ts.
  */
 
-import { execFile, execFileSync } from "node:child_process";
-import {
-	chmodSync,
-	copyFileSync,
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import {
-	bareOrigin,
-	cloneAt,
 	commit,
 	folder,
 	removeAll,
 } from "../lib/internal/carry/support/machines.ts";
-import { git, withoutGitSettings } from "../support/git-fixture.ts";
+import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when the
 // script it runs changes alone.
 import "../../scripts/judged-main.sh";
+import { folderRead, scriptsReading } from "./support/gate-folder.ts";
 import {
-	folderRead,
-	scriptsAtTop,
-	scriptsReading,
-} from "./support/gate-folder.ts";
+	landing,
+	lines,
+	type Machine,
+	machine,
+	made,
+	named,
+	REF,
+	run,
+	SCRIPT,
+} from "./support/judged-main.ts";
 
-/**
- * The script as it reads a package that is its repository's top, so
- * these cases read the same whichever way the gates' word for the
- * package's folder stands (support/gate-folder.ts).
- */
-const SCRIPT = join(scriptsAtTop(), "judged-main.sh");
-const REF = "refs/judged/main";
-
-const made: string[] = [];
 afterEach(() => {
 	removeAll(made);
 });
-
-/** A machine a gate runs on: a clone of an origin, and its list of trees. */
-interface Machine {
-	readonly origin: string;
-	readonly clone: string;
-	readonly list: string;
-}
-
-async function machine(): Promise<Machine> {
-	const origin = await bareOrigin(made);
-	const clone = await cloneAt(origin, join(folder(made, "gate"), "clone"));
-	return { origin, clone, list: join(folder(made, "state"), "judged-trees") };
-}
-
-/** What the script said and how it ended. */
-interface Said {
-	readonly code: number;
-	readonly out: string;
-	readonly err: string;
-}
 
 /** The git the script would find, for a stand-in that runs it. */
 const GIT = execFileSync("bash", ["-c", "command -v git"], {
 	encoding: "utf8",
 }).trim();
-
-/**
- * Runs the script on `on` with `words`, from `cwd` where one is named,
- * told `more` over what every run is told: none of the person's git
- * settings, no remote or state folder the suite was started with, and
- * no maintenance left running in a folder the case then removes. It
- * is the script at `script`, where a case runs another than the one
- * that reads the package as its repository's top.
- */
-function run(
-	on: Machine,
-	words: string[],
-	cwd = on.clone,
-	more: Record<string, string | undefined> = {},
-	script = SCRIPT,
-): Promise<Said> {
-	const {
-		JUDGED_MAIN_REMOTE: _remote,
-		XDG_STATE_HOME: _state,
-		...inherited
-	} = withoutGitSettings(process.env);
-	return new Promise((resolve) => {
-		execFile(
-			"bash",
-			[script, ...words],
-			{
-				cwd,
-				env: {
-					...inherited,
-					GIT_CONFIG_GLOBAL: "/dev/null",
-					GIT_CONFIG_NOSYSTEM: "1",
-					GIT_CONFIG_COUNT: "1",
-					GIT_CONFIG_KEY_0: "maintenance.auto",
-					GIT_CONFIG_VALUE_0: "false",
-					JUDGED_MAIN_TREES: on.list,
-					...more,
-				},
-			},
-			(error, out, err) => {
-				const code = typeof error?.code === "number" ? error.code : 0;
-				resolve({ code: error ? code || 1 : 0, out, err });
-			},
-		);
-	});
-}
-
-/** A landing on origin's main holding `file`: its commit and its tree. */
-async function landing(
-	on: Machine,
-	file: string,
-): Promise<{ commit: string; tree: string }> {
-	const id = await commit(on.clone, file, `${file}\n`);
-	await git(on.clone, "push", "-q", "origin", "HEAD:main");
-	return { commit: id, tree: await git(on.clone, "rev-parse", `${id}^{tree}`) };
-}
-
-/** The commit origin's ref names, by its whole name alone, or nothing. */
-const named = (on: Machine) =>
-	git(on.origin, "show-ref", "--verify", "-s", REF).catch(() => "");
-
-const lines = (on: Machine) =>
-	existsSync(on.list)
-		? readFileSync(on.list, "utf8").split("\n").filter(Boolean)
-		: [];
 
 describe("a tree a run judged, recorded", () => {
 	it("is written into the machine's list once, however often it is said", async () => {
@@ -650,6 +557,22 @@ describe("the ref, where the gates read the package from a folder", () => {
 		expect(await named(on)).toBe(beside.commit);
 	});
 
+	it("steps over mains to one whose folder's tree a run judged since the main it names", async () => {
+		const on = await machine();
+		const one = await landingOf(on, `${FOLDER}/one`);
+		await run(on, ["record", one.inFolder]);
+		await moved(on);
+		await landingOf(on, `${FOLDER}/two`);
+		const three = await landingOf(on, `${FOLDER}/three`);
+		const beside = await landingOf(on, "beside");
+		await run(on, ["record", three.inFolder, one.commit]);
+
+		const said = await moved(on);
+
+		expect([said.code, await named(on)]).toEqual([0, beside.commit]);
+		expect(said.out).toContain("stepping over 2 main(s)");
+	});
+
 	/** A landing on origin's main that puts `entry` where the folder was. */
 	async function swapping(on: Machine, entry?: string): Promise<string> {
 		await git(on.clone, "rm", "-r", "-q", FOLDER);
@@ -720,7 +643,7 @@ describe("the ref that names the newest judged main, read", () => {
 		const on = await machine();
 		const one = await landing(on, "one");
 		const alone = join(folder(made, "alone"), "judged-main.sh");
-		copyFileSync(SCRIPT, alone);
+		writeFileSync(alone, readFileSync(SCRIPT));
 
 		const recorded = await run(on, ["record", one.tree], on.clone, {}, alone);
 		await run(on, ["move"]);

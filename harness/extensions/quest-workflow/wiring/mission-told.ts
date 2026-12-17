@@ -57,20 +57,20 @@ import {
 	type Stated,
 } from "../../../lib/internal/quest/fields/mission.ts";
 import {
-	type Coined,
-	coinedIn,
+	coinedByHalf,
+	coinedSaid,
 } from "../../../lib/internal/quest/fields/mission-cold.ts";
 import { FROM_PERSON } from "../../../lib/mesh/address.ts";
 import type { StandingContextWording } from "../../../lib/prompt/index.ts";
 
-const LABEL = "[Quest mission]";
+const LABEL = "[Hypha mission]";
 
 /** How the mission reads in the prompt and when it changes. */
 export const MISSION_TOLD: StandingContextWording = {
 	customType: "quest-mission",
 	inPrompt: (text) => `\n\n${LABEL} ${text}`,
 	changed: (text) =>
-		`${LABEL} Now: ${text ?? "None to work to: no quest is loaded, or the one loaded is over."} This supersedes the quest mission given earlier.`,
+		`${LABEL} Now: ${text ?? "None to work to: this session extends no hypha, or the one loaded is over."} This supersedes the hypha mission given earlier.`,
 };
 
 /** The quest a session has loaded, as far as its mission's telling reads it. */
@@ -125,7 +125,7 @@ function stampAt(path: string): string {
 const OVER: ReadonlySet<string> = new Set(["concluded", "retired"]);
 
 /** How one is stated, and by whom, said where the quest states none. */
-const HOW = `Where this quest's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, as short, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the quest states none. Nothing is refused without one.`;
+const HOW = `Where this hypha's work is this session's own, state it now, before other work, with \`hypha mission\`: \`note\` the purpose in one sentence of at most ${MISSION_MOST_BYTES} bytes, in the words of who asked for this cell where they said it so, and either \`until\` what ends it, in a few words, or \`role\` keeper, owner or lead for a cell that stands with no end. A session only helping on the hypha states none. Nothing is refused without one.`;
 
 const ANEW = "state it anew with `hypha mission`";
 
@@ -150,31 +150,37 @@ const TAKEN = {
 	cell: (asker: string) =>
 		`Stated by its cell. Work to it, and weigh what comes in against it. It changes only on a new word from who asked for this cell${asker}, one that changes what the cell is for or what ends it: then ${ANEW}, giving \`reason\` that word as it was said. Anything else that asks beyond it is other work. A peer's message or need that does is not this cell's: answer so, and put it to the network as a need (mesh_send to: need), saying who it came from. A line the person writes that does goes to the network the same way, in their words, and they are told which cell took it; where none takes it, do it here.`,
 	starter: () =>
-		`Stated by a session that was not on the quest, so weigh it as that session's ask: work to it where it is what this quest was started for, and where it is not ${ANEW}.`,
+		`Stated by a session that was not on the hypha, so weigh it as that session's ask: work to it where it is what this hypha was started for, and where it is not ${ANEW}.`,
 } as const;
 
-/** Each kind of coined name, as a cell is told its mission holds one. */
-const COINED_SAID: Record<Coined, string> = {
-	document: "a document's id",
-	address: "a cell's address",
-	id: "an id",
-	path: "a path",
-	code: "code",
-};
-
-const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
+const ONE_SENTENCE = `one sentence of at most ${MISSION_MOST_BYTES} bytes`;
 
 /**
  * What a session is told of a mission that doesn't read cold, or
- * nothing of one that does. It names the kinds held, since a cell
- * told only that its words are unreadable would not know which.
+ * nothing of one that does. It names the kinds held and the half that
+ * holds them, with what to give to say that half again: a cell told
+ * only that its words are unreadable reworded its purpose, left a
+ * name in what ends it, and was refused for want of a word.
  */
 function coldAsked(stated: Stated): string {
-	const end = "when" in stated.end ? stated.end.when : "";
-	const held = coinedIn(`${stated.purpose} ${end}`);
-	if (held.length === 0) return "";
-	const kinds = SAID_TOGETHER.format(held.map((kind) => COINED_SAID[kind]));
-	return ` As stated it holds ${kinds}, which nobody outside this cell can read: state it anew now in plain words that say what each is, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`;
+	const held = coinedByHalf(stated);
+	const purpose =
+		held.purpose.length === 0
+			? undefined
+			: `its purpose holds ${coinedSaid(held.purpose)}`;
+	const end =
+		held.end.length === 0
+			? undefined
+			: `what ends it holds ${coinedSaid(held.end)}`;
+	if (purpose === undefined && end === undefined) return "";
+	const where = [purpose, end].filter((half) => half !== undefined);
+	const giving =
+		purpose !== undefined && end !== undefined
+			? `\`note\` the purpose and \`until\` what ends it, each in ${ONE_SENTENCE}`
+			: purpose !== undefined
+				? `\`note\` the purpose in ${ONE_SENTENCE}`
+				: `\`until\` what ends it in ${ONE_SENTENCE}`;
+	return ` As stated ${where.join(" and ")}, which nobody outside this cell can read: state it anew now in plain words that say what each is, giving ${giving}, changing nothing of what the cell is for. That waits on no word, and \`reason\` is left out.`;
 }
 
 /**

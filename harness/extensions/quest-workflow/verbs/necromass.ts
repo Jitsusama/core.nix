@@ -29,7 +29,7 @@ export function necromass(
 	const hypha = (params.id ?? state.questId ?? "").trim();
 	if (!hypha) {
 		return refuse(
-			"Load a quest first, or pass the quest `id` whose necromass to read.",
+			"Extend a hypha first, or pass the hypha `id` whose necromass to read.",
 		);
 	}
 	const lines = necromassOf(hypha);
