@@ -6537,6 +6537,20 @@ counts toward; where they differ, or no session is proved, the key
 is left out and the sprout begins all the same. No node says it of
 a plain `"Start"` or of the person's sprout.
 
+Where a worker machine's node relays a sprout to a worker machine
+beside it, and gave that machine the quest the lane works to write
+on its own word (The Worker Socket, a sprout's `quest`), `asked`
+says `"gives": ID` beside its other keys: that quest's id. It is the
+node's word and no asker's: nothing asked at either of a node's
+sockets sets it, and a node keeps none of one relayed to it. It is
+held to an `asked` otherwise kept, of a cell's ask and as a quest's
+id: said of the person's ask, in any other shape or twice, that key
+is left out and the `asked` stands without it. The end of a link
+that hears a worker machine beside it reads it before the start is
+handed to its node (A Link), and nothing else does. A node from
+before the key passes over it, and an end from before it hands the
+start on as one that said none.
+
 A node a start is relayed to keeps that key of a start it takes as an
 agent's too, and nothing else the relaying node said. Where the link's
 key proved the relay, the asker that relayed it is that link's own
@@ -7598,8 +7612,9 @@ before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing
 of what was typed`. `quest` is the quest its session works, by that
 quest's id (`mycelium sprout --quest`), as a worker's sprout names
-one and on its terms (The Worker Socket): the node shares no quest
-and judges nothing of whose it is. The session is told `Work them in
+one and on its terms (The Worker Socket), but that a sprout asked
+here gives no machine the quest: the node shares no quest and
+judges nothing of whose it is. The session is told `Work them in
 hypha ID: extend it now, with hypha extend ID, and make none. If that
 is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,

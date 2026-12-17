@@ -6345,7 +6345,45 @@ Three seams shape a link:
   no machine for it. That node takes it as an agent's start whichever
   machine dialled: stopped where the person stopped agents' starts,
   counted and limited, and strict but where the machine keeps a proven
-  relay's agent fence (above). The dialled half proves a place and
+  relay's agent fence (above). Such a start may say in its `asked`
+  the quest the asking machine's node gave this machine to write on
+  its own word, for the lane it starts: `"gives": ID` (The Socket,
+  `"Start"`). This end weighs that quest before its node is handed
+  anything. One this machine shares in its own right is weighed no
+  further: the lane starts as one that said nothing, and no mark is
+  made. Any other is taken on the asking machine's own word as a
+  session's own arrival is, above, and on its terms: this machine
+  keeps a machine as having made it, no person took the quest back
+  from the asking machine here, and it holds nothing of the quest or
+  holds it on that machine's word already, within the same 32 and
+  64. It keeps `siblings/<machine>/<quest>/on-its-word`, and no
+  handover's mark beside it, since a lane brings no handover: made
+  holding the same lock and in the same turns, four at once and 16
+  in hand, before the start is handed on. A quest held on that
+  machine's word already is let by the file as it stands and counted
+  no more. So the quest's record crosses from that machine as a
+  carried session's does (A Shared Quest), and a session started
+  here can load the quest once it has. One that can't be taken so
+  is refused with nothing handed to this machine's node, as
+  `<here> starts no lane of <quest> for <machine>, since it keeps no
+  word of the machine that made it that <machine> was given it`,
+  whichever of them failed: the rest goes to this machine's log
+  alone, as an arrival's does. Where the asking end said `seats` in
+  its hello the refusal opens `nothing started: `, as an arrival's
+  does. The key is the asking machine's word alone: nothing here
+  proves that its node gave anything, or that a session there works
+  the quest. It is read of a sibling a pinned key proved and of no
+  other end, and the node the start is handed to keeps none of it.
+  KNOWN WRONG: the record crosses at the two machines' next look,
+  and nothing holds the lane until it has, so a lane that extends
+  its quest first is refused by the quest's own tool and says so to
+  its asker. KNOWN WRONG: the mark stands though this machine's node
+  then refuses the start, as an arrival's does, and the record crosses
+  all the same, so it is no word left behind: it goes as a person
+  takes the quest back from that machine here, or as the machine that
+  made this one says that machine was given the quest. KNOWN WRONG:
+  what the lane writes of the quest here reaches the machine that made
+  this one by no road, as above. The dialled half proves a place and
   not a name: the name is the one that line's far end first said,
   held to its line after, and SSH holds a far end to a told host key
   only as the options the node dials with say, which it neither sets

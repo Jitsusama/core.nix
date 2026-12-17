@@ -2191,10 +2191,12 @@ the lane is then told `Work them in hypha ID: extend it now, with hypha
 extend ID, and make none. If that is refused, say so to ASKER in
 the refusal's own words and do nothing more.` in place of the words
 that have it make a quest, and answers as it would have.
-That is all the key does. The node shares no quest and checks no
+That is all the key does, but for a lane of its asker's own quest
+on a worker machine beside this one, below. The node checks no
 share, so whether the lane may load the quest is the quest's own
 tool's to say, there, when the lane asks it; the node judges nothing
-of whose quest it is, the asker's own named as any other; and the
+of whose quest it is, the asker's own named as any other but for
+that lane; and the
 start counts toward the asking session and that session's quest, as
 one naming none does. An id that isn't one to 40 letters, digits and
 dashes with no dash first is refused before anything starts, ``"ID"
@@ -2211,6 +2213,44 @@ words, by the code `not_a_cell`; `mycelium sprout --quest` refuses
 it before it asks either, saying `--quest takes` for `the key quest
 takes` and the call with no realm, its asker's own being the one it
 typed in.
+A sprout that names the quest its asking session works, with an
+`on` that names a worker machine beside this one, gives that
+machine the quest to write first, on this machine's own word, as a
+session's own carry there does (Carrying a Quest): a machine the
+machine that made both said nothing of holds none of the quest, so
+a lane begun there could load none of it. The gift is held to that
+carry's bounds and is made only where each holds. This machine
+shares quests and keeps a machine as having made it, which the
+machine named isn't. The quest named is the one a carry of the
+asking session would settle on. The machine that made both hasn't
+said the machine named was given the quest, by whose word a lane
+there loads it as it is. The quest is shown to be of this node's
+realm, as a carry's is judged, and its handover names no secret.
+A lane that misses one is asked as one giving nothing, its quest
+named in its words alone, and the node's log says why, but of a
+machine the maker's word covers, of the maker itself and of a node
+that shares no quests, where it says nothing. Where it gives, the
+start says so to that machine's end of the link (`gives` in its
+`asked`, The Socket), and that end keeps that it holds the quest on
+this machine's word before its node is handed the start (A Link),
+so the quest's record crosses to it (A Shared Quest). The gift is
+noted as this sprout's own where the machine was given nothing of
+the quest before, as a carry's is, under a name no carry goes by:
+`sprout-` and when it was made, with a tail keeping two apart. Once
+the start is answered it is said to stand, whatever was answered,
+since a lane may have begun under it; but where that machine's end
+answers that nothing started, the gift this sprout made is taken
+back, one that stood before it left as it stood, and the sprout is
+refused as `<here> began no lane: <machine> didn't take <quest> on
+this machine's word, so no session there could load it; sprout it
+on <here> by name`. A session that starts strict sprouts nothing
+beside, so none gives so. KNOWN WRONG: a gift stands where this
+node's own limits refuse the start, or that machine's node refuses
+it once its end handed it on, though no lane began: `mycelium
+unshare <quest> --from <machine>` takes it back. KNOWN WRONG: what
+the lane writes of the quest reaches no other machine, neither this
+one nor the one that made the two, until that machine gives the
+machine named the quest (A Shared Quest).
 A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these
