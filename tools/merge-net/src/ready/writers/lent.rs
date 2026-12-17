@@ -143,12 +143,13 @@ const LOGS: usize = 8;
 /// of mycelium's Nix, and the list of checks left to it.
 const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
 
-/// The files under [`GATE`]'s folders the gate is not made of: the
-/// scripts that cut and test the pages, which it neither runs nor
-/// reads. Only a check of the pages runs them, in the second step
-/// (`mycelium/nix/checks.nix`). On 17 December 2026 main moved the
-/// second, and every head made again across that was lent no gate
-/// with only pages apart.
+/// Two files under [`GATE`]'s folders, the scripts that cut and test
+/// the pages: the gate is made of neither. Only a check of the pages
+/// runs them, in the second step (`mycelium/nix/checks.nix`). On 17
+/// December 2026 main moved the second, and every head made again
+/// across that was lent no gate with only pages apart. A head whose
+/// own change moves one that main moved too is still lent nothing:
+/// it is a file of the change that is no page ([`unmoved`]).
 const ASIDE: [&str; 2] = [
     "mycelium/scripts/protocol-pages.sh",
     "mycelium/scripts/protocol-pages-test.sh",

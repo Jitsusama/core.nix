@@ -184,8 +184,8 @@ Rust takes one in for the compiler. A log lends nothing where main moved a
 file under `mycelium/scripts/` or `mycelium/nix/`, or the list of checks
 left to the gate, between the two heads' bases, since the gate that ran is
 then not the one that would run; `protocol-pages.sh` and
-`protocol-pages-test.sh` are read as no such file, since the gate neither
-runs nor reads them. Nor does it where main moved, between the
+`protocol-pages-test.sh` are read as no such file, since the gate is made
+of neither. Nor does it where main moved, between the
 two bases, a file of the change that is no page: git merges it with no
 conflict, but no gate compiled it as it lands, and the road's words, read
 from the new head's base, would no longer say so. The earlier head's
