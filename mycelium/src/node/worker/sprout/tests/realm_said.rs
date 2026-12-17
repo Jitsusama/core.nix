@@ -6,6 +6,13 @@
 use super::typed::at_its_own_socket_given;
 use super::*;
 
+/// The word a sprout's command sets where a sprout chose its
+/// session's realm.
+const CHOSEN: &str = "PI_REALM_CHOSEN_BY=sprout";
+
+/// A model as pi names one.
+const MODEL: &str = "anthropic/claude-fable-5-2";
+
 /// Has the presence of `01b2` in `store` say `word` of who chose its
 /// realm, all else of it as it was.
 fn says_chosen_by(store: &Memory, word: &Value) {
@@ -107,4 +114,70 @@ async fn a_sprout_of_a_session_whose_word_is_out_of_shape_is_told_no_word() {
             "wanted no word of who chose its realm where its asker says {word}: {told:?}"
         );
     }
+}
+
+// A session the launcher started in a realm the person chose says
+// so, and a lane that session sprouts takes its realm. With nothing
+// said of it, a node reads the lane's own session as begun in a
+// realm by default and judges it free to be carried to another. So
+// the lane's command sets the one word a sprout has for it, last
+// before pi, and its session says a sprout chose its realm. A
+// session a sprout started says that word itself, so a lane it
+// sprouts says it in turn.
+#[tokio::test]
+async fn a_sprout_of_a_session_a_starter_chose_a_realm_for_says_a_sprout_chose_its_own() {
+    for word in ["launcher", "sprout", "desk-2"] {
+        let told = told_of(Some(&json!(word)), &json!({})).await;
+
+        let (before, after) = at_pi(&told);
+        assert_eq!(
+            before.last().map(String::as_str),
+            Some(CHOSEN),
+            "wanted the word last before pi where its asker says {word}: {told:?}"
+        );
+        assert_eq!(
+            told.iter().filter(|said| *said == CHOSEN).count(),
+            1,
+            "wanted the word said once: {told:?}"
+        );
+        assert_eq!(after, ["pi"], "wanted pi last, no model named: {told:?}");
+    }
+}
+
+// The word that leaves a session no screen of pi's stands before the
+// one that says a sprout chose its realm, the order a node reads a
+// sprout's own command by.
+#[tokio::test]
+async fn a_sprout_with_no_screen_says_a_sprout_chose_its_realm_after_that_and_before_pi() {
+    let told = told_of(Some(&json!("launcher")), &json!({"screen": "none"})).await;
+
+    let (before, after) = at_pi(&told);
+    let [.., screen, chosen] = before else {
+        panic!("wanted two words set before pi: {told:?}");
+    };
+    assert_eq!(
+        [screen.as_str(), chosen.as_str()],
+        ["PI_SCREEN=none", CHOSEN],
+        "wanted no screen, then the word, then pi: {told:?}"
+    );
+    assert_eq!(after, ["pi"], "wanted pi last, no model named: {told:?}");
+}
+
+// A model a sprout names ends its command, after pi, so the word
+// stands before pi and the model stays last.
+#[tokio::test]
+async fn a_sprout_on_a_named_model_says_a_sprout_chose_its_realm_before_pi() {
+    let told = told_of(Some(&json!("launcher")), &json!({"model": MODEL})).await;
+
+    let (before, after) = at_pi(&told);
+    assert_eq!(
+        before.last().map(String::as_str),
+        Some(CHOSEN),
+        "wanted the word last before pi: {told:?}"
+    );
+    assert_eq!(
+        after,
+        ["pi", "--model", MODEL],
+        "wanted the model its last two words: {told:?}"
+    );
 }
