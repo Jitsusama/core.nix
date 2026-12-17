@@ -1162,7 +1162,8 @@ fn someone_meet_gave_no_name_for_keeps_every_voice_numbered() {
     let unnamed = crate::presence::UNNAMED;
     let mut lines = vec![take_of(0, 10, 15), take_of(1, 600, 605)];
     let seen = seen(&[present("Ada", 300)]);
-    let guesses = give_names(&mut lines, &in_meet(&["Ada", unnamed, unnamed]), &seen);
+    let call = in_meet(&["Ada", unnamed, unnamed]);
+    let guesses = give_names(&mut lines, &call, &seen, None);
     assert_eq!(
         names(&lines),
         [None, None],
