@@ -52,7 +52,7 @@ mod joined;
 
 /// The check that says each held count, whose log at main says what
 /// a head's own rise is counted from.
-const CHECK: &str = "no-change-raises-a-held-count";
+pub(crate) const CHECK: &str = "no-change-raises-a-held-count";
 
 /// How long nix is given to say what the check said at main, in
 /// seconds, by its kept log and then by building it once more.
