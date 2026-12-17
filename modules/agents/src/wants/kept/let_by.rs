@@ -15,6 +15,15 @@
 //! - `ended`: its session ended.
 //! - `node`: the node refused it, in the node's own sentence or with
 //!   none.
+//! - `sent`: the node was handed it and nothing says it arrived.
+//!
+//! `sent` is the only one of the six where the answer may have
+//! reached its session, so it is no refusal. It is said only on a
+//! record of an answer that reached nobody (`ungiven.rs`), and only
+//! where the daemon did hand the answer to the node, never of one
+//! lost with a daemon (KP0L6A, 2026-12-17). No ask stands again for
+//! that why, so no row bears it; one that came to bear it must not
+//! be given the key below, which could deliver his words twice.
 //!
 //! A kind is said only where it is known. His row gives every kind
 //! but `reworded` the one key that sends his words again, so a
@@ -34,11 +43,15 @@
 //! bears no kind, but where the node gave none: that reads as the
 //! daemon's own «no reason was given».
 
-use super::{ended, let_go};
+use super::{ended, let_go, ungiven};
 
 /// The word for a why the node gave, known as the node's only where
 /// its refusal was taken.
 pub(super) const NODE: &str = "node";
+
+/// The word for an answer that may have gone, which a shell reads on
+/// its record in place of the sentence.
+pub(super) const SENT: &str = "sent";
 
 /// The one word for the kind of `why`, a sentence an answer was let
 /// go for as the keep holds it, where it is one of this daemon's own
@@ -50,6 +63,7 @@ pub(super) fn by(why: &str) -> Option<&'static str> {
         let_go::RAISED_ANEW => Some("raised"),
         ended::ENDED => Some("ended"),
         let_go::NO_REASON => Some(NODE),
+        ungiven::MAY_HAVE_GONE => Some(SENT),
         _ => None,
     }
 }

@@ -44,7 +44,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
-use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, capitals, id, let_go, quoted, unwritten};
+use super::{AT_MOST, Kept, Stood, WORDS_AT_MOST, capitals, id, let_by, let_go, quoted, unwritten};
 use crate::asker;
 use crate::clock;
 use crate::served::PLACE;
@@ -88,13 +88,6 @@ pub(super) const BACK_ASKING_ELSE: &str = "its session is back and asks somethin
 /// what is known, so never that its session began again or that it
 /// reached nobody (VV0WMB, 2026-12-17).
 pub(super) const MAY_HAVE_GONE: &str = "it was on its way, and nothing says it arrived";
-
-/// The word a record that may have gone bears as `answerRefusedBy`,
-/// which a shell reads in place of the sentence: of the words that
-/// field says, the only one where the answer may have reached its
-/// session. It is said only where the daemon did hand the answer to
-/// the node, never of one lost with a daemon (KP0L6A, 2026-12-17).
-const SENT: &str = "sent";
 
 /// Why his answer to a question reached nobody where the node was
 /// handed it as words `WORDS_AT_MOST` times and took it none.
@@ -241,9 +234,10 @@ impl One {
         record["kind"] = json!(KIND);
         record["key"] = json!(self.key());
         // Read from the why, which the file keeps, so the mark
-        // stands past a start with no field of its own there.
+        // stands past a start with no field of its own there. Of the
+        // set's words (`let_by.rs`) a record says this one alone.
         if self.why == MAY_HAVE_GONE {
-            record["answerRefusedBy"] = json!(SENT);
+            record["answerRefusedBy"] = json!(let_by::SENT);
         }
         match &self.said {
             Some(Said::Label(label)) => record["answerLabel"] = json!(label),
