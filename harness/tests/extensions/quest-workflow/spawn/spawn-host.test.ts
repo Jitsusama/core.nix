@@ -1727,7 +1727,7 @@ describe("spawn into a host", () => {
 			"The launcher's key command: none told, so a host with no key in its environment resolves none\n",
 		);
 		expect(untold).toContain(
-			"How the change host's token is asked: none told, so it is asked as it was before a config could say\n",
+			"How the change host's token is asked: none told, so as it was before a config could say, by mint, with 1 word after it, looked for in /usr/local/bin alone, and handed on as WGH_TOKEN and WGH_HOST, though nothing is asked while no change host is read\n",
 		);
 		setSections({
 			workplace: {
@@ -1743,7 +1743,7 @@ describe("spawn into a host", () => {
 		const told = await report();
 		expect(told).toContain("The change host: changes.tideline.example\n");
 		expect(told).toContain(
-			"How the change host's token is asked: by skiff, with 1 word after it, and handed on as TIDE_TOKEN and TIDE_HOST\n",
+			"How the change host's token is asked: by skiff, with 1 word after it, looked for in /usr/local/bin alone, and handed on as TIDE_TOKEN and TIDE_HOST\n",
 		);
 		expect(told).not.toContain("--anew");
 		// Its program and a count: sixteen plain words read as a sentence
@@ -1764,7 +1764,7 @@ describe("spawn into a host", () => {
 			"How the change host's token is asked: none read, since the workplace section of this machine's package config isn't in the shape read, where changeHostToken, spelt so, is a set holding command",
 		);
 		expect(unread).toContain(
-			"or pi goes by, so a fenced command is handed no token for one\n",
+			"must print a JWT that names its expiry, so a fenced command is handed no token for one\n",
 		);
 		expect(unread).not.toContain("/planted/skiff");
 		expect(unread).toContain(

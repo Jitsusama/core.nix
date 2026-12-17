@@ -1284,12 +1284,14 @@ host the machine's changes live on
 case, with no scheme, port or path. The fence asks for that host's
 token outside and hands it to fenced commands. `changeHostToken` is
 how (`lib/internal/workplace/change-host-token.ts`): the program
-that prints the token, as a bare name found only where root puts
-programs, with the words before the host, the word after it that
-asks for a fresh one, and the two variables a fenced command reads
-the token and the host from, one ending `_TOKEN` and one `_HOST`.
-Untold, the token is asked as it was before a config could say;
-unread, none is handed on. `tokenCommand` is the
+that prints the token, as a bare name looked for in `/usr/local/bin`
+alone, with the words before the host, the word after it that asks
+for a fresh one, and the two variables a fenced command reads the
+token and the host from, one ending `_TOKEN` and one `_HOST`,
+neither a name the fence itself sets or leaves out. The program
+must print a JWT that names its expiry. Untold, the token is asked
+as it was before a config could say, and the report says by which
+program; unread, none is handed on. `tokenCommand` is the
 launcher's command that prints a host's gateway key
 (`lib/internal/workplace/token-command.ts`): a list of 1 to 16 plain
 words, its program first, as a bare name or a path from the root,

@@ -82,6 +82,7 @@ import { fenceShims } from "../fence/fence-clipboard.ts";
 import {
 	bwrapWords,
 	fencedCommand,
+	fenceGoesBy,
 	isHandedName,
 } from "../fence/fence-command.ts";
 import {
@@ -1229,12 +1230,24 @@ export function wrapFor(
 					gcloudDoorLaid(sandbox.gcloudDoors),
 				);
 				// The place's tools read the change host's token from these, in
-				// place of any the person's shell names (`host-token.ts`). They
-				// come first, so a name the fence hands of itself is the fence's.
-				const host = hostVariables(sandbox.hostToken?.());
+				// place of any the person's shell names (`host-token.ts`). The
+				// machine's config says the two names, so neither is handed
+				// where either is one the fence goes by for this command: a
+				// token under a name it keeps out, as one the gateway's key goes
+				// under on this machine, would reach the tool it is kept from.
+				// And they come first, so a name the fence hands is the fence's.
+				const fences = { ...passed, ...workerSocketPassed(workerSocket) };
+				const told = hostVariables(sandbox.hostToken?.());
+				const host = Object.keys(told).some(
+					(name) =>
+						name in fences ||
+						fenceGoesBy(name, { homes: made.homes, withheld }),
+				)
+					? {}
+					: told;
 				const cloud = {
 					...made,
-					passed: { ...host, ...passed, ...workerSocketPassed(workerSocket) },
+					passed: { ...host, ...fences },
 					withheld,
 				};
 				const guarded = guardedIn(watched);

@@ -18,18 +18,22 @@
  * place. The machine names them here: the program is run with the
  * command's other words, then the host, then `fresh` where a token
  * minted afresh is asked for and the machine names a word for that.
+ * What it prints is taken only where it is a JWT that names its
+ * expiry, since that is how the fence knows when to ask again: a
+ * program that prints any other token hands a fenced command none.
  *
  * The program runs as the person, outside every fence, so it is a
- * bare name, found only where root alone puts programs
+ * bare name, looked for in {@link HOST_TOKEN_FOLDER} alone, where a
+ * place's installer puts its programs and only root writes
  * (`../sandbox/system-program.ts`), and never a path: and the fence
  * takes the key from the home folder's own config alone, which no
  * fenced command writes (`own-config.ts`). A variable is a name in
  * capital letters that says what it holds, the token's ending `_TOKEN`
  * and the host's `_HOST`, and never one a shell, a loader, git, a
- * forge's own tools or pi goes by, so no config hands a token under a
- * name that would change how a command runs or that the fence keeps
- * from the person's shell: no name holding `TOKEN` is ever kept
- * (`../sandbox/sandbox.ts`).
+ * forge's own tools or pi goes by, nor one the fence itself sets or
+ * leaves out for a command (`../fence/fence-command.ts`): a token
+ * under a name that changes how a command runs, or under one the fence
+ * keeps from the tool that reads it, would go where nobody meant it.
  *
  * It is settled as the section's other keys are (`workplace.ts`): on
  * its own, a key spelt another way refused rather than passed over, and
@@ -38,10 +42,9 @@
  * fenced command takes less, never more.
  */
 
-import { homedir } from "node:os";
 import type { ConfigLoadResult } from "../config/loader.ts";
+import { fenceGoesBy } from "../fence/fence-command.ts";
 import { isRecord } from "../record.ts";
-import { ownConfig } from "./own-config.ts";
 import type { KeyRead, KeyUnread, SettledKey } from "./workplace.ts";
 import { meant, settledOne, whyKeyUnread } from "./workplace.ts";
 
@@ -87,20 +90,20 @@ const TOKEN_ENDS = "_TOKEN";
 const HOST_ENDS = "_HOST";
 
 /**
- * Names no token is handed under: the ones a shell finds programs and
- * its home by, what a loader and a shell read as code to run, git's
- * and a forge's tools' own, which the fence's doors answer for, and
- * pi's own, which say what a session is.
+ * The one folder the program is looked for in: where a place's
+ * installer puts its programs, which only root writes, and never the
+ * system's own profiles.
  */
-const KEPT_NAMES: ReadonlySet<string> = new Set([
-	"PATH",
-	"HOME",
-	"USER",
-	"SHELL",
-	"IFS",
-	"ENV",
-	"BASH_ENV",
-]);
+export const HOST_TOKEN_FOLDER = "/usr/local/bin";
+
+/**
+ * How names open that no token is handed under: what a loader and a
+ * shell read as code to run, git's and a forge's tools' own, which the
+ * fence's doors answer for, and pi's own, which say what a session is.
+ * The names the fence itself sets or leaves out are its own to say
+ * ({@link fenceGoesBy}); a name a shell finds its programs or its home
+ * by ends as neither a token's nor a host's does.
+ */
 const KEPT_OPENINGS = [
 	"PI_",
 	"LD_",
@@ -112,7 +115,7 @@ const KEPT_OPENINGS = [
 ] as const;
 
 /** The shape in words, as every sentence about it says. */
-const HOST_TOKEN_RULE = `a set holding command, a list of 1 to ${MOST_WORDS} words whose first is a program's bare name, at most fresh, one word, and variables, a set of token, a name ending ${TOKEN_ENDS}, and host, a name ending ${HOST_ENDS}, each in capital letters, digits and underscores led by a letter, and neither a name a shell, a loader, git, a forge's tools or pi goes by`;
+const HOST_TOKEN_RULE = `a set holding command, a list of 1 to ${MOST_WORDS} words whose first is a program's bare name, at most fresh, one word, and variables, a set of token, a name ending ${TOKEN_ENDS}, and host, a name ending ${HOST_ENDS}, each in capital letters, digits and underscores led by a letter, and neither a name a loader, a shell's functions, git, a forge's tools, a cloud's tools, the fence or pi goes by; the program is looked for in ${HOST_TOKEN_FOLDER} alone and must print a JWT that names its expiry`;
 
 /** Whether `value` is a variable that ends in `ends` and may be handed. */
 function isVariable(value: unknown, ends: string): value is string {
@@ -121,8 +124,8 @@ function isVariable(value: unknown, ends: string): value is string {
 		VARIABLE.test(value) &&
 		value.length > ends.length &&
 		value.endsWith(ends) &&
-		!KEPT_NAMES.has(value) &&
-		!KEPT_OPENINGS.some((opening) => value.startsWith(opening))
+		!KEPT_OPENINGS.some((opening) => value.startsWith(opening)) &&
+		!fenceGoesBy(value)
 	);
 }
 
@@ -196,16 +199,6 @@ export function settledHostToken(
 	loaded: ConfigLoadResult,
 ): SettledKey<HostTokenTold> {
 	return settledOne(loaded, hostTokenIn);
-}
-
-/**
- * How the machine whose home is `home` asks for its change host's
- * token and hands it on, as its own config settles it.
- */
-export function toldHostToken(
-	home: string = homedir(),
-): SettledKey<HostTokenTold> {
-	return settledHostToken(ownConfig(home));
 }
 
 /**

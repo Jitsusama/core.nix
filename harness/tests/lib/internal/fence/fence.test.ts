@@ -34,11 +34,7 @@ import {
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { fileToolRefusal } from "../../../../lib/internal/sandbox/sandbox-files.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
-import {
-	argsReadIn,
-	linuxFence,
-	noHostToken,
-} from "./support/fence-stand-ins.ts";
+import { argsReadIn, linuxFence, noToken } from "./support/fence-stand-ins.ts";
 // Imported only to be named, so `--changed` runs this file when it changes.
 import "../../../support/landrun-stand-in.sh";
 
@@ -491,7 +487,7 @@ describe("a command in the fence, through stand-ins", () => {
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: bash expands it, not JavaScript.
 			'echo "${TIDE_TOKEN:-none}"',
 			{},
-			{ ...sandbox, hostToken: noHostToken },
+			{ ...sandbox, hostToken: noToken },
 		);
 		expect(none.stdout.trim(), "a token came from nowhere").toBe("none");
 	});

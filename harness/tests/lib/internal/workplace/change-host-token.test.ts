@@ -106,6 +106,10 @@ describe("how a machine's config says its change host's token is asked for", () 
 			{ token: "PI_TOKEN", host: "TIDE_HOST" },
 			{ token: "TIDE_TOKEN", host: "PI_HOST" },
 			{ token: "LD_TOKEN", host: "TIDE_HOST" },
+			{ token: "DYLD_TOKEN", host: "TIDE_HOST" },
+			{ token: "TIDE_TOKEN", host: "GIT_HOST" },
+			{ token: "TIDE_TOKEN", host: "GITHUB_HOST" },
+			{ token: "TIDE_TOKEN", host: "BASH_FUNC_HOST" },
 			{ token: "BASH_FUNC_TOKEN", host: "TIDE_HOST" },
 			{ token: "GH_TOKEN", host: "TIDE_HOST" },
 			{ token: "GITHUB_TOKEN", host: "TIDE_HOST" },
@@ -155,6 +159,8 @@ describe("how a machine's config says its change host's token is asked for", () 
 		const why = whyNoHostToken("shape");
 		expect(why).toContain("changeHostToken, spelt so, is");
 		expect(why).toContain("a program's bare name");
+		expect(why).toContain("looked for in /usr/local/bin alone");
+		expect(why).toContain("must print a JWT that names its expiry");
 		expect(why).toContain("token, a name ending _TOKEN");
 		expect(why).toContain("host, a name ending _HOST");
 		expect(whyNoHostToken("config")).toBe(

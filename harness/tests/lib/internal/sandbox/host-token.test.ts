@@ -14,15 +14,17 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	ASK_EVERY_MS,
 	askEnvironment,
-	askedBy,
+	askedOf,
 	askWords,
 	expiresAt,
 	FRESH_BELOW_MS,
 	hostTokens,
 	hostVariables,
+	programOf,
 	type TokenAsk,
 } from "../../../../lib/internal/sandbox/host-token.ts";
 import { HOST_TOKEN_BEFORE } from "../../../../lib/internal/sandbox/host-token-told-before.ts";
+import type { Look } from "../../../../lib/internal/sandbox/system-program.ts";
 import type { HostTokenTold } from "../../../../lib/internal/workplace/change-host-token.ts";
 
 const HOUR = 60 * 60_000;
@@ -50,13 +52,10 @@ function tokensFrom(
 	now: () => number,
 	unowned: () => "namespace" | "unread" | undefined = () => undefined,
 ): () => string | undefined {
-	const source = hostTokens(
-		ask,
-		now,
-		unowned,
-		() => HOST,
-		() => TOLD,
-	);
+	const source = hostTokens(ask, now, unowned, () => ({
+		host: HOST,
+		told: TOLD,
+	}));
 	return () => source()?.token;
 }
 
@@ -217,8 +216,7 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => 0,
 			() => undefined,
-			() => "changes.shoal.example",
-			() => TOLD,
+			() => ({ host: "changes.shoal.example", told: TOLD }),
 		);
 		expect(source()).toEqual({
 			token,
@@ -237,8 +235,7 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => now,
 			() => undefined,
-			() => told,
-			() => TOLD,
+			() => (told === undefined ? undefined : { host: told, told: TOLD }),
 		);
 		expect(source(), "told no host").toBeUndefined();
 		expect(asked, "the program asked, told no host").toEqual([]);
@@ -260,8 +257,7 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => now,
 			() => undefined,
-			() => told,
-			() => TOLD,
+			() => ({ host: told, told: TOLD }),
 		);
 		source();
 		told = "changes.shoal.example";
@@ -293,8 +289,7 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => now,
 			() => undefined,
-			() => HOST,
-			() => told,
+			() => (told === undefined ? undefined : { host: HOST, told }),
 		);
 		expect(source(), "how to ask unread").toBeUndefined();
 		expect(asked, "the program asked, unread").toEqual([]);
@@ -314,8 +309,7 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => now,
 			() => undefined,
-			() => HOST,
-			() => told,
+			() => ({ host: HOST, told }),
 		);
 		source();
 		const other = { token: "EBB_TOKEN", host: "EBB_HOST" };
@@ -339,8 +333,10 @@ describe("a change host's tokens from the program a machine tells", () => {
 			ask,
 			() => 0,
 			() => undefined,
-			() => HOST,
-			() => ({ command: ["skiff"], variables: NAMES }),
+			() => ({
+				host: HOST,
+				told: { command: ["skiff"], variables: NAMES },
+			}),
 		);
 		expect(source()?.token).toBe(short);
 		expect(asked).toEqual([false]);
@@ -356,7 +352,44 @@ describe("the words a machine's program is run with", () => {
 	});
 });
 
-describe("how a machine's token is asked for", () => {
+// The program's name comes from a config, so the one folder it is
+// looked for in is the whole of what keeps it to a program the
+// machine's owner installed.
+describe("the program a machine tells", () => {
+	/** A disk of root's own folders holding `programs`, each runnable. */
+	const holding = (programs: readonly string[]): Look => {
+		const folders = programs.flatMap((program) => {
+			const parts = program.split("/").slice(1, -1);
+			return parts.map((_, at) => `/${parts.slice(0, at + 1).join("/")}`);
+		});
+		const there = new Set(["/", ...folders, ...programs]);
+		return {
+			lstat(path) {
+				if (!there.has(path)) throw new Error(`ENOENT ${path}`);
+				return { uid: 0, mode: 0o755, isSymbolicLink: () => false };
+			},
+			readlink: () => "",
+			runnable: (path) => programs.includes(path),
+		};
+	};
+
+	it("is the one in /usr/local/bin", () => {
+		expect(programOf(TOLD, holding(["/usr/local/bin/skiff"]))).toBe(
+			"/usr/local/bin/skiff",
+		);
+	});
+
+	it("is none where only another folder holds one of its name", () => {
+		const elsewhere = holding([
+			"/run/current-system/sw/bin/skiff",
+			"/usr/bin/skiff",
+			"/home/p/bin/skiff",
+		]);
+		expect(programOf(TOLD, elsewhere)).toBeUndefined();
+	});
+});
+
+describe("what a machine asks a token for, and how", () => {
 	let home: string;
 
 	/** Lays the home's own config with `workplace` as its section. */
@@ -374,27 +407,32 @@ describe("how a machine's token is asked for", () => {
 		rmSync(home, { recursive: true, force: true });
 	});
 
-	it("is as its own config tells it", () => {
+	it("is its host, asked as its own config tells", () => {
 		laid({ changeHost: HOST, changeHostToken: TOLD });
-		expect(askedBy(home)).toEqual(TOLD);
+		expect(askedOf(home)).toEqual({ host: HOST, told: TOLD });
 	});
 
 	// A machine made before the key keeps the config it was made with.
-	it("is as every machine's was before a config could say, where the config says nothing of it", () => {
+	it("is its host, asked as every machine's was before a config could say, where the config says nothing of how", () => {
 		laid({ changeHost: HOST });
-		expect(askedBy(home)).toEqual(HOST_TOKEN_BEFORE);
-		rmSync(join(home, ".config"), { recursive: true });
-		expect(askedBy(home), "no config at all").toEqual(HOST_TOKEN_BEFORE);
+		expect(askedOf(home)).toEqual({ host: HOST, told: HOST_TOKEN_BEFORE });
 	});
 
-	it("is by nothing where the config tried to say and can't be read", () => {
+	it("is nothing where the config names no host, whatever it says of how", () => {
+		laid({ changeHostToken: TOLD });
+		expect(askedOf(home), "how alone").toBeUndefined();
+		rmSync(join(home, ".config"), { recursive: true });
+		expect(askedOf(home), "no config at all").toBeUndefined();
+	});
+
+	it("is nothing where the config tried to say how and can't be read", () => {
 		for (const told of [
 			{ ...TOLD, command: ["/planted/skiff"] },
 			{ ...TOLD, variables: { token: "PATH", host: "TIDE_HOST" } },
 			"skiff token",
 		]) {
 			laid({ changeHost: HOST, changeHostToken: told });
-			expect(askedBy(home), JSON.stringify(told)).toBeUndefined();
+			expect(askedOf(home), JSON.stringify(told)).toBeUndefined();
 		}
 	});
 });

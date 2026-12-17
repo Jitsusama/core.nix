@@ -25,7 +25,8 @@
  * (`../workplace/change-host.ts`); which program prints its token, with
  * which words, and which two variables a command reads them from, the
  * config tells too (`../workplace/change-host-token.ts`). Both are read
- * from the home folder's own config each time a token is asked for, as
+ * from the home folder's own config, in one reading, each time a token
+ * is asked for, as
  * the fence reads what its machine hides, and only where no link leads
  * that file out of the home's settings, so no fenced command can move
  * the host a token is asked for, the program that is run or the names
@@ -38,25 +39,22 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { toldChangeHost } from "../workplace/change-host.ts";
+import { homedir } from "node:os";
+import { settledChangeHost } from "../workplace/change-host.ts";
 import {
+	HOST_TOKEN_FOLDER,
 	type HostTokenTold,
-	toldHostToken,
+	settledHostToken,
 } from "../workplace/change-host-token.ts";
+import { ownConfig } from "../workplace/own-config.ts";
 import { HOST_TOKEN_BEFORE } from "./host-token-told-before.ts";
 import {
+	type Look,
 	type NoOwner,
 	noOwner,
 	systemFolders,
 	systemProgram,
 } from "./system-program.ts";
-
-/**
- * Where a place's program lies: its installer puts it in
- * `/usr/local/bin`, which only root writes, and never in the system's
- * own profiles.
- */
-const PROGRAM_FOLDERS = ["/usr/local/bin"] as const;
 
 /**
  * How long one answer is used before asking again. The program keeps
@@ -76,7 +74,10 @@ export const FRESH_BELOW_MS = 2 * 60 * 60_000;
  * How long the program has to answer before a command runs without it.
  * The call holds pi's shared host while it waits, and the program
  * answers in under half a second even when it makes a token afresh, so
- * a hung one costs the host at most four seconds a quarter hour.
+ * a hung one costs the host at most four seconds a quarter hour: it is
+ * ended outright, since which program it is the machine says, and one
+ * that passed over a request to end would hold the host as long as it
+ * liked.
  */
 const PATIENCE_MS = 2000;
 
@@ -150,33 +151,58 @@ export function askWords(
 }
 
 /**
+ * Where the program `told` names really is, or nothing: in
+ * {@link HOST_TOKEN_FOLDER} alone, whatever else holds one of its
+ * name, and only where nothing on the way to it is anyone's but
+ * root's. The name comes from a config, so the folder is the whole of
+ * what keeps it to a program the machine's owner installed.
+ */
+export function programOf(
+	told: HostTokenTold,
+	look?: Look,
+): string | undefined {
+	return systemProgram(told.command[0] ?? "", [HOST_TOKEN_FOLDER], look);
+}
+
+/**
  * Runs the program from where only root puts it, or throws when it
  * isn't there. It runs while pi waits, at most twice a quarter hour and
  * up to `PATIENCE_MS` each; it answers from its cache in a few
  * milliseconds.
  */
 function askProgram(told: HostTokenTold, fresh: boolean, host: string): string {
-	const program = systemProgram(told.command[0] ?? "", PROGRAM_FOLDERS);
+	const program = programOf(told);
 	if (!program) throw new Error("no such program where only root puts it");
 	return execFileSync(program, askWords(told, fresh, host), {
 		encoding: "utf8",
 		timeout: PATIENCE_MS,
+		killSignal: "SIGKILL",
 		stdio: ["ignore", "pipe", "ignore"],
 		env: askEnvironment(),
 	});
 }
 
+/** The host a token is asked for, and how it is asked and handed on. */
+export interface HostAsked {
+	readonly host: string;
+	readonly told: HostTokenTold;
+}
+
 /**
- * How this machine's token is asked for and handed on: as its own
- * config tells it; as every machine's was before a config could say,
- * where the config says nothing of it; and by nothing where the config
- * tried to say and can't be read, so a slip in it hands a fenced
- * command less, never something else.
+ * What the machine whose home is `home` asks a token for and how, by
+ * one reading of its own config, so a host is never paired with a way
+ * of asking read a moment later: the host it names, asked as the
+ * config tells; as every machine's was before a config could say,
+ * where the config says nothing of how; and nothing where it names no
+ * host, or tried to say either and can't be read, so a slip hands a
+ * fenced command less, never something else.
  */
-export function askedBy(home?: string): HostTokenTold | undefined {
-	const settled = toldHostToken(home);
-	if (settled.unread !== undefined) return undefined;
-	return settled.value ?? HOST_TOKEN_BEFORE;
+export function askedOf(home: string = homedir()): HostAsked | undefined {
+	const own = ownConfig(home);
+	const host = settledChangeHost(own).value;
+	const how = settledHostToken(own);
+	if (host === undefined || how.unread !== undefined) return undefined;
+	return { host, told: how.value ?? HOST_TOKEN_BEFORE };
 }
 
 /**
@@ -217,9 +243,9 @@ export function expiresAt(token: string): number | undefined {
  * that a fence built some other way still never runs a program from an
  * untrusted folder.
  *
- * `host` says the machine's change host, and `told` how its token is
- * asked for, as each answer is asked for, and the answer is kept with
- * the host it was asked for and the names it was told to go under: a
+ * `asked` says the machine's change host and how its token is asked
+ * for, as each answer is asked for, and the answer is kept with the
+ * host it was asked for and the names it was told to go under: a
  * config that names another host, other names, or none, is heard at
  * the next quarter hour, and no token is ever handed on beside a host
  * it wasn't made for or under a name it wasn't asked with.
@@ -228,8 +254,7 @@ export function hostTokens(
 	ask: TokenAsk = askProgram,
 	now: () => number = Date.now,
 	unowned: () => NoOwner | undefined = () => noOwner(),
-	host: () => string | undefined = () => toldChangeHost(),
-	told: () => HostTokenTold | undefined = () => askedBy(),
+	asked: () => HostAsked | undefined = () => askedOf(),
 ): HostTokenSource {
 	let held: { handed: HostHanded | undefined; until: number } | undefined;
 	const lasting = (token: string | undefined, at: number) =>
@@ -237,13 +262,12 @@ export function hostTokens(
 	return () => {
 		const at = now();
 		if (held && at < held.until) return held.handed;
-		const trusted = unowned() === undefined;
-		const to = trusted ? host() : undefined;
-		const how = to === undefined ? undefined : told();
-		if (to === undefined || how === undefined) {
+		const place = unowned() === undefined ? asked() : undefined;
+		if (place === undefined) {
 			held = { handed: undefined, until: at + ASK_EVERY_MS };
 			return undefined;
 		}
+		const { host: to, told: how } = place;
 		let token = tried(ask, how, false, to);
 		// A fresh one only replaces it when one comes: a token with an hour
 		// left still serves a command that ends sooner. A machine that

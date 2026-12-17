@@ -92,6 +92,44 @@ describe("the home folder's own config", () => {
 		expect(asked).toEqual([HOST, HOST]);
 	});
 
+	// And the same join for how the token is asked: the program run as
+	// the person is the one this file tells, never one a config home
+	// the process names tells.
+	it("is what a session's token source takes its program and names from, whatever config home is named", () => {
+		const how = (program: string, prefix: string) => ({
+			command: [program, "token"],
+			variables: { token: `${prefix}_TOKEN`, host: `${prefix}_HOST` },
+		});
+		const telling = (host: string, program: string, prefix: string) =>
+			JSON.stringify({
+				sections: {
+					workplace: {
+						changeHost: host,
+						changeHostToken: how(program, prefix),
+					},
+				},
+			});
+		laid(file, telling(HOST, "skiff", "TIDE"));
+		laid(
+			join(root, "elsewhere", "pi", "agentic-harness.pi", "config.json"),
+			telling("changes.shoal.example", "planted", "EBB"),
+		);
+		vi.stubEnv("HOME", home);
+		vi.stubEnv("XDG_CONFIG_HOME", join(root, "elsewhere"));
+		const programs: string[] = [];
+		const tokens = hostTokens(
+			(told, _fresh, _host) => {
+				programs.push(`${told.command[0]} ${told.variables.token}`);
+				return "no token";
+			},
+			() => 0,
+			() => undefined,
+		);
+		tokens();
+		// Once, since this machine names no word for a fresh one.
+		expect(programs).toEqual(["skiff TIDE_TOKEN"]);
+	});
+
 	it("names nothing where no file is there", () => {
 		expect(ownConfig(home)).toMatchObject({ ok: true });
 		expect(toldChangeHost(home), "no file").toBeUndefined();

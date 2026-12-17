@@ -26,7 +26,7 @@ export function argsReadIn(text: string): string {
 export const noCloud = () => ({ reason: "no broker in this test" });
 
 /** A source that gives nothing, so a test never asks for a change host's token. */
-export const noHostToken = () => undefined;
+export const noToken = () => undefined;
 
 /**
  * The fence a session asking for it on Linux is given, its programs
@@ -44,6 +44,6 @@ export function linuxFence(
 		undefined,
 		undefined,
 		undefined,
-		noHostToken,
+		noToken,
 	);
 }
