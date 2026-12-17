@@ -489,8 +489,16 @@ standing so, while the tables head no column for it, and
 does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
-characters to end in a space and `[...]`), and what a steer that
-answers what it asks names and gives, four keys said only of a
+characters to end in a space and `[...]`), `asks_since` (when what
+it asks began, the instant as its want says it: its `firstSince`,
+when its ask first stood, where that is an instant and its `since`
+is none or a later one, else its `since`; said of every want,
+whatever its kind and wherever its session stands, one out of reach
+too, and left out where neither is an instant; a cell's `since` is
+its session's start whatever it asks, so a reader that says how long
+a person has been asked reads this key, and of a node from before
+this, which says no such key, falls back as it did), and what a steer
+that answers what it asks names and gives, four keys said only of a
 session in reach whose want is a question or an approval that says
 when it began and offers a choice that says a value, but for an
 approval whose one choice is `seen` and that takes no words, which

@@ -3,8 +3,8 @@
 //! whether Quiet holds it back, and whether it waits to be seen. The
 //! levels are Levels.js's, and the senders that only answer what Joel
 //! just did are those Notices.qml never counts as missed, read from
-//! senders.json beside this crate. A chat program the machine says who's
-//! Joel in (`addressed`) sounds only for what's to him, keeps a reply in
+//! senders.json beside this crate. A chat program judged by who Joel is
+//! in it (`addressed`) sounds only for what's to him, keeps a reply in
 //! a thread he follows as it keeps one to him but without the sound, and
 //! counts the rest without a card ([`crate::addressed`]). The machine may
 //! keep every sender to a level too (`jitsusama.quickshell.notices.reach`),
@@ -170,8 +170,8 @@ impl Judge {
         })
     }
 
-    /// The same, saying what's to Joel as home.nix writes it,
-    /// `{ "<sender>": { names, bots, everyMessage } }`.
+    /// The same, naming the senders judged by who Joel is in them as
+    /// home.nix writes them, `{ "<sender>": { posted } }`.
     pub fn addressing(self, addressed: &str) -> Result<Judge, serde_json::Error> {
         Ok(Judge {
             addressed: serde_json::from_str(addressed)?,
@@ -183,7 +183,7 @@ impl Judge {
     /// held back, kept from the screen by its level or by Quiet, which an
     /// urgent one passes, and whether it waits to be seen. One sent at low
     /// urgency, or saying it answers with the `x-answers` hint, never does.
-    /// From a sender the machine says who's Joel in, one of the many is
+    /// From a chat program judged by who Joel is in it, one of the many is
     /// counted at most, and one to him that's shown `chimes`, so the shell
     /// sounds it. A reply in a thread he follows reaches as far as one to
     /// him and is `followed` where that one would chime, so it lies for
@@ -204,8 +204,8 @@ impl Judge {
         self.judge_as(notice, quiet, to);
     }
 
-    /// How a notice stands to Joel by its words, where its sender is one
-    /// the machine says who he is in.
+    /// How a notice stands to Joel by its words, where its sender is a
+    /// chat program judged by who he is in it.
     fn to(&self, notice: &Notice) -> Option<To> {
         self.addressed
             .get(&notice.app.to_lowercase())
@@ -220,7 +220,7 @@ impl Judge {
     }
 
     /// Which of his four kinds a notice is, as it stands `to` Joel where
-    /// its sender is one the machine says who he is in: one to him needs
+    /// its sender is a chat program judged so: one to him needs
     /// him, a reply in a thread he follows is important, and one of the
     /// many might interest him, whether or not Quiet or a level kept it
     /// from the screen. Any other program's needs him only where it's
@@ -473,10 +473,7 @@ mod tests {
     fn kind_said(summary: &str, body: &str, quiet: bool) -> Option<Kind> {
         let chat = r#"{"names": ["ada"], "bots": ["Deploys"], "everyMessage": ["busy"]}"#;
         let mut one = said(summary, body);
-        let judge = judge()
-            .addressing(&format!(r#"{{"slack": {chat}}}"#))
-            .expect("it reads");
-        judge.judge(&mut one, quiet);
+        set_as(chat).judge(&mut one, quiet);
         one.notice_kind
     }
 
@@ -751,10 +748,17 @@ mod tests {
         }
     }
 
+    /// A judge whose Slack is judged by who Joel is in it, its daemon
+    /// having said this of what he set there.
+    fn set_as(set: &str) -> Judge {
+        let mut judge = judge().addressing(r#"{"slack": {}}"#).expect("it reads");
+        let slack = judge.addressed.get_mut("slack").expect("it's named");
+        slack.set = serde_json::from_str(set).expect("it reads");
+        judge
+    }
+
     fn addressing() -> Judge {
-        judge()
-            .addressing(r#"{"slack": {"names": ["ada"], "everyMessage": ["busy"]}}"#)
-            .expect("it reads")
+        set_as(r#"{"names": ["ada"], "everyMessage": ["busy"]}"#)
     }
 
     #[test]
@@ -868,10 +872,10 @@ mod tests {
     }
 
     #[test]
-    fn with_no_name_given_a_busy_channels_reply_cant_be_told_a_mention_so_chimes() {
-        let nameless = judge()
-            .addressing(r#"{"slack": {"everyMessage": ["busy"]}}"#)
-            .expect("it reads");
+    fn with_only_a_name_that_holds_nothing_a_busy_channels_reply_is_to_him_and_chimes() {
+        // A reading with none of his names is refused (posted.rs), so
+        // the one that knows no name is one whose names hold nothing.
+        let nameless = set_as(r#"{"names": ["@"], "everyMessage": ["busy"]}"#);
         let mut busy = said("[work] in #busy", "Grace: @ada on it?");
         nameless.judge(&mut busy, false);
         assert_eq!(stands(&busy), ("count", true, true, false, false));

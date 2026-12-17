@@ -1,7 +1,7 @@
 /**
  * Idle warming, through the workflow's events: an idle session's last
  * request goes out again with a one-token cap 54 minutes after it was
- * sent and every 54 minutes after, at most four times, and anything
+ * sent and every 54 minutes after, at most twelve times, and anything
  * real stops it. Fake timers stand in for the hours. Long because every
  * case drives the one workflow's events under the same module mocks and
  * fake clock, which a file split off would have to set up again.
@@ -271,13 +271,18 @@ describe("warming an idle session's cache", () => {
 		});
 	});
 
-	it("warms every 54 minutes, four times at most", async () => {
+	// A rest of four to twelve hours ended in a wake often enough, on one
+	// worker machine on 16 and 17 December 2026, that warming through it
+	// cost a fifth of the whole prompts those wakes wrote.
+	it("warms every 54 minutes, twelve times at most", async () => {
 		const { sent } = await idleSession();
 
 		await wait(4 * WARM_EVERY);
 		expect(sent).toHaveLength(4);
+		await wait(8 * WARM_EVERY);
+		expect(sent).toHaveLength(12);
 		await wait(10 * WARM_EVERY);
-		expect(sent).toHaveLength(4);
+		expect(sent).toHaveLength(12);
 	});
 
 	it("records each warm with its usage and cost, in the shape the spend ledger counts", async () => {
@@ -543,20 +548,20 @@ describe("warming across a reload", () => {
 		]);
 	});
 
-	it("counts the warms before the reload toward the four", async () => {
+	it("counts the warms before the reload toward the twelve", async () => {
 		const { fire, sent, ctx } = await idleSession();
 		await wait(3 * WARM_EVERY);
 
 		await reload(fire, ctx);
-		await wait(10 * WARM_EVERY);
+		await wait(20 * WARM_EVERY);
 
-		expect(sent).toHaveLength(4);
+		expect(sent).toHaveLength(12);
 	});
 
 	it("compacts on time after its warms end, across the reload", async () => {
 		const { fire, state, ctx } = await idleSession();
 		state.tokens = 280_000;
-		await wait(4 * WARM_EVERY + MINUTE);
+		await wait(12 * WARM_EVERY + MINUTE);
 
 		await reload(fire, ctx);
 		await wait(54 * MINUTE - 1);
@@ -696,14 +701,14 @@ describe("warming across a restart", () => {
 		expect(warms(fresh.entries)).toHaveLength(1);
 	});
 
-	it("counts the warms before the restart toward the four", async () => {
+	it("counts the warms before the restart toward the twelve", async () => {
 		const { fire, sent, ctx } = await idleSession();
 		await wait(2 * WARM_EVERY + MINUTE);
 
 		await restart(fire, ctx);
-		await wait(10 * WARM_EVERY);
+		await wait(20 * WARM_EVERY);
 
-		expect(sent).toHaveLength(4);
+		expect(sent).toHaveLength(12);
 	});
 
 	// A host shuts down every conversation it parks, many at once as it
@@ -851,7 +856,7 @@ describe("warming and compacting while idle", () => {
 		// Large enough that compacting while idle pays.
 		state.tokens = 280_000;
 
-		await wait(4 * WARM_EVERY);
+		await wait(12 * WARM_EVERY);
 		expect(state.compactions).toBe(0);
 		await wait(55 * MINUTE - 1);
 		expect(state.compactions).toBe(0);

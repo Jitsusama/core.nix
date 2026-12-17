@@ -86,20 +86,48 @@ const MODULE_LISTS: [(&str, &str); 3] = [
 /// is checked where the module isn't listed as its own base lists it,
 /// and fails or passes for that alone. Until 17 December a list was
 /// lines of flake.nix, so any listing sent the change to its own base.
-/// `git` answers in the tree, and a diff it can't give is said.
+/// `git` answers in a repository apart from the tree's own, and a diff
+/// it can't give is said with the file and the commits it was of: a
+/// clone made without its files' contents can give none, and the reason
+/// has to say which lines went unread (council on pull 13765, F72).
 fn names_a_listing(
     git: impl Fn(&[&str]) -> Option<String>,
     moved: &[String],
     (onto, base, commit): (&str, &str, &str),
-) -> Result<Option<String>, &'static str> {
+) -> Result<Option<String>, String> {
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
     let lines = |from: &str, to: &str, file: Option<&str>| {
-        // The patch is read as text, so no program or colour the tree's
-        // config names may make it: a fenced session can write that config.
+        // The patch is read as text, so no program or colour a config
+        // names may make it, and nothing may have a list told as
+        // binary, with no lines. The repository apart reads none of the
+        // tree's config or attributes; these hold whatever answers.
         let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
-        asked.extend(["--no-renames", "--unified=0", from, to]);
+        // Nor is a folder with a repository of its own entered: told
+        // `diff.submodule=diff`, a second git makes its patch inside it,
+        // by that repository's config. Until 17 December this also said
+        // `--ignore-submodules=all`, which didn't keep git out where the
+        // repository took a file's place and, with this word said, no
+        // case could miss (councils on pulls 13765 and 14057).
+        asked.extend(["--submodule=short", "--text", "--no-renames"]);
+        asked.extend(["--unified=0", from, to]);
         asked.extend(file.into_iter().flat_map(|file| ["--", file]));
-        git(&asked).ok_or("git couldn't read the lines that moved")
+        git(&asked).ok_or_else(|| {
+            // Nothing here fetches what a clone lacks; the same diff by
+            // hand does (git 2.56.1, 17 December), so the reason gives it:
+            // with the file named from the top, since typed in a folder
+            // below it a bare name matches nothing and fetches nothing,
+            // and with no program a config names, since it's typed in
+            // the tree (council on pull 14057, F24 and F30).
+            let (what, of) = match file {
+                Some(file) => (format!("of {file} that moved"), format!(" -- :/{file}")),
+                None => ("the change adds,".to_owned(), String::new()),
+            };
+            format!(
+                "git couldn't read the lines {what} from {from} to {to}; where the clone \
+                 was made without its files' contents, `git diff --no-ext-diff \
+                 --no-textconv {from} {to}{of}` by hand fetches them"
+            )
+        })
     };
     let mut listed = Vec::new();
     for (file, output) in MODULE_LISTS {
@@ -108,8 +136,8 @@ fn names_a_listing(
         }
         let list = lines(onto, base, Some(file))?;
         listed.extend(
-            list.lines()
-                .filter(|line| !line.starts_with("+++") && !line.starts_with("---"))
+            moved_lines(&list)
+                .into_iter()
                 .filter_map(|line| line.strip_prefix(['+', '-']))
                 .filter_map(|line| line.trim().split_once(" = "))
                 .filter(|(name, _)| !name.is_empty() && name.chars().all(is_name))
@@ -120,9 +148,9 @@ fn names_a_listing(
         return Ok(None);
     }
     let change = lines(base, commit, None)?;
-    let added: Vec<&str> = change
-        .lines()
-        .filter(|line| line.starts_with('+') && !line.starts_with("+++"))
+    let added: Vec<&str> = moved_lines(&change)
+        .into_iter()
+        .filter(|line| line.starts_with('+'))
         .collect();
     // A name ends where a character a name can't hold follows, so
     // `homeModules.guide` isn't named where only `guide-stick` is.
@@ -148,6 +176,25 @@ fn names_a_listing(
             .any(|line| names(line, &dotted) || inherits(line, output, &name))
             .then_some(dotted)
     }))
+}
+
+/// The lines `patch` adds or takes away, each with its sign. A file's
+/// two header lines are told by where they sit, before its first `@@`,
+/// and not by how they begin: a line of Nix that opens `++` at the
+/// margin, as nixfmt writes a joined list, is added as `+++ …`.
+fn moved_lines(patch: &str) -> Vec<&str> {
+    let mut within = false;
+    patch
+        .lines()
+        .filter(|line| {
+            if line.starts_with("diff --git ") {
+                within = false;
+            } else if line.starts_with("@@") {
+                within = true;
+            }
+            within && line.starts_with(['+', '-'])
+        })
+        .collect()
 }
 
 /// Whether a move of `file` on main reaches no check of a change that
@@ -336,8 +383,15 @@ pub fn replayed(
     {
         return Err("the change holds a merge".to_owned());
     }
+    // What moved, and the lines of it, are read in a repository apart,
+    // from its top: in the tree's own, a run begun in a folder below the
+    // top reads a file's name from there and, told `diff.relative`, names
+    // only what moved under it, so a list went unseen and the change
+    // went back unrefused (council on pull 14057, F13).
+    let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
+    let read = |arguments: &[&str]| apart.said(arguments, &[]).ok();
     let names = |from: &str, to: &str| {
-        git(&["diff", "--no-renames", "--name-only", from, to])
+        read(&["diff", "--no-renames", "--name-only", from, to])
             .map(|names| names.lines().map(str::to_owned).collect::<Vec<_>>())
             .ok_or("git couldn't say what moved")
     };
@@ -350,7 +404,7 @@ pub fn replayed(
         Crates::at(top, commit)
     };
     let moved = names(&onto, base)?;
-    if !forward && let Some(name) = names_a_listing(git, &moved, (&onto, base, commit))? {
+    if !forward && let Some(name) = names_a_listing(read, &moved, (&onto, base, commit))? {
         return Err(format!(
             "main listed {name}, or took it off its list, and the change names it"
         ));
@@ -359,7 +413,6 @@ pub fn replayed(
         return Err(why);
     }
     let commits = git(&["rev-list", "--reverse", &change]).unwrap_or_default();
-    let apart = Apart::new(top, scratch).map_err(|why| format!("the tree {why}"))?;
     let mut parent = onto.clone();
     for each in commits.lines() {
         parent = applied(&apart, each, &parent)?;

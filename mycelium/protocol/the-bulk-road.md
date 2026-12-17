@@ -14,10 +14,13 @@ What is built is the ask, its two ends, the one that lands and the
 one that sends over one stream after another, the node that sends as
 it is asked at its socket, and the step of a carry that asks it: its
 answer step, once the machine the session goes to holds the done
-file that names the parts (Carrying a Quest). Built too is the
-fetch, by which the end that asked lands and the end it reached
-sends. Nothing asks a node to fetch, and no ask at its socket does:
-no session moves yet toward a machine that only dials.
+file that names the parts (Carrying a Quest). A session's harness
+packs parts only where the steer that orders its carry says `bulk`,
+which its node lays where the machine carried to declares
+`takes_bulk` and a way the node keeps to it carries a stream. Built
+too is the fetch, by which the end that asked lands and the end it
+reached sends. Nothing asks a node to fetch, and no ask at its
+socket does: no session moves yet toward a machine that only dials.
 
 ### The Ask
 

@@ -95,6 +95,64 @@ fn that_main_stood_over_before_a_rounds_merges_is_said_once_from_each_telling() 
 }
 
 #[test]
+fn a_merge_told_of_a_rise_late_is_named_for_the_heads_whose_rounds_ended_meanwhile() {
+    let state = passed_at_ccc("over-raised-late", &run_said(38431, 77));
+    failed_saying(&state, "eeeee", &run_said(38431, 77));
+    failed_saying(&state, "ffffff", &run_said(38431, 77));
+    let green = |head: &str| over::beside(&state, head, format!("{head} is green"));
+    // The rounds at `dddd` and at `eeeee` ended before the search
+    // for the merge that raised the count at `dddd` did.
+    let before =
+        [("ccc", "dddd"), ("dddd", "eeeee")].map(|round| over::stood(&state, round, CHECK));
+    let found = Bad {
+        commit: "dddd".into(),
+        pr: Some(4),
+        ..search_found_bb()
+    };
+    let told = over::told_by(&state, &found, ("ccc", "dddd"), (&|| false, &Vec::new));
+    let after = over::stood(&state, ("eeeee", "ffffff"), CHECK);
+    let raised = format!(
+        "; duplicated-lines is over its figure {FIGURE} by 16, from bb (#2) and raised by \
+         dddd (#4): the figure's keeper is told and nothing is held"
+    );
+    assert_eq!(
+        (before, told, after, ["dddd", "eeeee", "ffffff"].map(green)),
+        (
+            [true, true],
+            Ok(true),
+            true,
+            ["dddd", "eeeee", "ffffff"].map(|head| format!("{head} is green{raised}"))
+        ),
+        "a head whose round ended after the head a search ran for, and before the search \
+         told the merge that raised a count, lays the whole count on the merge that \
+         crossed, or a head after it does"
+    );
+}
+
+#[test]
+fn a_telling_takes_the_heads_it_names_a_merge_for_from_mains_own_merges() {
+    let state = state("over-heads-from-main");
+    for commit in ["bb", "ccc", "dddd", "eeeee"] {
+        failed_saying(&state, commit, &run_said(38423, 77));
+    }
+    // A look's search ran for `eeeee`, and the round at `dddd` ended
+    // after it.
+    let world = broken_after_the_first("eeeee", "a bb ccc dddd eeeee", CHECK);
+    let told = over::told(&world, &state, &search_found_bb(), ("s", "eeeee"));
+    let stood = over::stood(&state, ("s", "dddd"), CHECK);
+    assert_eq!(
+        (
+            told,
+            stood,
+            over::beside(&state, "dddd", "dddd is green".to_owned())
+        ),
+        (Ok(true), true, format!("dddd is green{}", over_by(8))),
+        "a head among main's own merges, from the merge told to the head its search ran \
+         for, doesn't name that merge"
+    );
+}
+
+#[test]
 fn a_head_among_the_merges_a_looks_search_ran_over_names_the_merge_it_told() {
     let state = state("over-look-first");
     for commit in ["bb", "ccc", "dddd", "eeeee", "ffffff"] {

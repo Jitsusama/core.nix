@@ -85,9 +85,10 @@ fn differing(
 }
 
 /// Whether `line`, one of main's list, lies under the harness's
-/// folder, as written.
+/// folder. One that steps up a folder is read as outside it: it
+/// opens on the folder's name and may name any file of the tree.
 fn in_folder(line: &str) -> bool {
-    super::top(line) == super::JUDGED
+    super::top(line) == super::JUDGED && line.split('/').all(|part| part != "..")
 }
 
 /// A line of `paths`, main's list, that names no file origin's

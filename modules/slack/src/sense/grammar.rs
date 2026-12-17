@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value, json};
 
-use super::tests::{message, said, sorted, unit};
+use super::tests::{lists, message, said, sense, shaped as read_here, sorted, unit};
 use super::{Waits, Wanted, is_id, is_stamp, newest, thread, wanted};
 
 /// The largest count mycelium takes.
@@ -22,19 +22,24 @@ const ME: &str = "U0123ABCD";
 
 /// The table's shapes, each the levels after the workspace's word, and
 /// its fields by their kinds.
-fn table() -> (Vec<Vec<Value>>, BTreeMap<String, String>) {
+fn table() -> (Vec<Vec<Value>>, BTreeMap<String, Value>) {
     let table: Value = serde_json::from_str(include_str!("../../senses.json")).expect("a table");
     let units = serde_json::from_value(table["units"].clone()).expect("its shapes");
     let fields = serde_json::from_value(table["fields"].clone()).expect("its fields");
     (units, fields)
 }
 
-/// Whether `value` is of `kind` as mycelium takes one.
-fn of_kind(kind: &str, value: &Value) -> bool {
+/// Whether `value` is of `kind` as mycelium takes one: a kind by its
+/// name, or one of the words a list says.
+fn of_kind(kind: &Value, value: &Value) -> bool {
     match kind {
-        "id" => value.as_str().is_some_and(is_id),
-        "stamp" => value.as_str().is_some_and(is_stamp),
-        "count" => value.as_u64().is_some_and(|count| count <= MOST_COUNTED),
+        Value::Array(words) => words.contains(value),
+        Value::String(kind) => match kind.as_str() {
+            "id" => value.as_str().is_some_and(is_id),
+            "stamp" => value.as_str().is_some_and(is_stamp),
+            "count" => value.as_u64().is_some_and(|count| count <= MOST_COUNTED),
+            _ => false,
+        },
         _ => false,
     }
 }
@@ -44,7 +49,7 @@ fn of_kind(kind: &str, value: &Value) -> bool {
 fn fits(level: &Value, word: &str) -> bool {
     match level {
         Value::Array(words) => words.iter().any(|one| one.as_str() == Some(word)),
-        Value::String(kind) => of_kind(kind, &json!(word)),
+        Value::String(_) => of_kind(level, &json!(word)),
         _ => false,
     }
 }
@@ -141,7 +146,11 @@ fn handed_on() -> Vec<Map<String, Value>> {
     ]}));
     let waiting = said(vec![message("C2", "1796497900.000700", 1_796_497_900_000)]);
     let waits = Waits::since(0).fields(&waiting, sorted);
-    [channel, answered, waits]
+    let direct = sense()
+        .direct(&read_here(&["slack/harbour/channels/D1"]), &lists(&["D1"]))
+        .pop()
+        .map(|(_, fields)| fields);
+    [channel, answered, waits, direct]
         .into_iter()
         .map(|fields| fields.expect("a unit's fields"))
         .collect()

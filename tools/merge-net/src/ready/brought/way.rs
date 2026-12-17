@@ -51,7 +51,22 @@ pub(super) struct Weighed {
     /// Where the merge clashes, as a refusal names the files, if it
     /// does.
     pub clash: Option<String>,
+    /// What its writer is told where the tree's own git makes
+    /// another merge of the two than the plain one.
+    pub otherwise: Option<String>,
 }
+
+/// What a writer is told where the tree's own git, set as the tree
+/// and its writer set it, makes another merge of the two than the
+/// plain one weighed here. The merge made here is committed on the
+/// writer's branch, and no merge of the host's comes after it to
+/// refuse what the tree's marks would have: so such a tree is left
+/// to its writer, as one set for another strategy is (`brought.rs`).
+const OTHERWISE: &str = "merge-net takes origin's main in itself only by the plain merge \
+                         the host makes, and this tree's own git makes another of the \
+                         two, as where the tree marks a file for a merge driver, to \
+                         merge by no line or as binary, which the merge made here \
+                         wouldn't heed";
 
 /// What merging `main` into `head`, the commit asked of, makes in the
 /// tree at `folder`, or what its writer is told where git can't say.
@@ -77,16 +92,28 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
             .output()
             .map_err(|error| unweighed(&format!("running git: {error}")))
     };
-    let merged = ran(&[
+    let asked = [
         "merge-tree",
         "--write-tree",
         "--name-only",
         "-z",
         head,
         main,
-    ])?;
+    ];
+    let merged = ran(&asked)?;
     let said = String::from_utf8_lossy(&merged.stdout);
     let tree = said.split('\0').next().unwrap_or_default();
+    // The same merge by the tree's own git: another end or another
+    // tree is a mark or a setting the plain merge passed over.
+    let own = crate::gits::git()
+        .arg("-C")
+        .arg(folder)
+        .args(asked)
+        .output()
+        .map_err(|error| unweighed(&format!("running git: {error}")))?;
+    let owns = String::from_utf8_lossy(&own.stdout);
+    let alike = own.status.code() == merged.status.code() && owns.split('\0').next() == Some(tree);
+    let otherwise = (!alike).then(|| OTHERWISE.to_owned());
     let clash = match merged.status.code() {
         Some(0) if !tree.is_empty() => None,
         // A clash exits 1 and writes a tree with its marks in.
@@ -120,6 +147,7 @@ pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, 
         tree: tree.to_owned(),
         writes,
         clash,
+        otherwise,
     })
 }
 

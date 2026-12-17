@@ -113,6 +113,7 @@ use crate::wire::{Document, Hypha, OPEN, View};
 
 pub(super) mod chemosense;
 pub(super) mod machines;
+pub(super) mod own_socket;
 
 use machines::{
     NOR_BESIDE, NOR_COPY, NOR_PROVEN, far, hung_then_beside, rounded, unnamed, view_or_copy, views,
@@ -301,7 +302,8 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
             Some(Hung::FromNone) => {
                 // Where none of them was asked, this node answers as
                 // it always did.
-                if let Some(reply) = beside_alone(shared, &held, quest, document).await {
+                let by = session_in(&held);
+                if let Some(reply) = beside_alone(shared, (&held, &by), quest, document).await {
                     return reply;
                 }
             }
@@ -547,8 +549,9 @@ async fn elsewhere<S: Store>(
 
 /// What the machines beside this one answer for the quest `quest`,
 /// and its `document` where one is named, for the session in the
-/// hold `held` on a machine that hangs from none, a worker or a
-/// lasting one ([`unnamed`]): those its record names for the quest
+/// hold `held`, which the log names `by`, on a machine that hangs
+/// from none, a worker or a lasting one ([`unnamed`]): those its
+/// record names for the quest
 /// and no other, where it names any a link here reaches, as the
 /// maker's word bounds what any machine asks. A round that found
 /// none to hold the quest is remembered a while, and none of them
@@ -558,17 +561,16 @@ async fn elsewhere<S: Store>(
 /// can't be looked at: the node then answers as it always did.
 async fn beside_alone<S: Store>(
     shared: &Shared<S>,
-    held: &str,
+    (held, by): (&str, &str),
     quest: &str,
     document: Option<&str>,
 ) -> Option<Reply> {
     if document.is_some_and(|name| !names_a_document(name)) {
         return None;
     }
-    let by = session_in(held);
     // A record that can't be looked at names none, and nothing then
     // says none was meant. It hangs from none, so none is left out.
-    let (named, unlooked) = beside(shared, "", quest, &by).await;
+    let (named, unlooked) = beside(shared, "", quest, by).await;
     if unlooked {
         return None;
     }
@@ -586,19 +588,19 @@ async fn beside_alone<S: Store>(
     let began = tokio::time::Instant::now();
     let reader = reader_in(shared, held);
     let asked_for = AskedFor {
-        by: &by,
+        by,
         reader: Some(&reader),
     };
     let asked = (quest, document, asked_for);
     match unnamed(&shared.asks, (None, &named), asked, began).await {
-        Ok(read) => Some(Ok(read_from(shared, &by, (quest, document, None), read))),
+        Ok(read) => Some(Ok(read_from(shared, by, (quest, document, None), read))),
         Err(none) => {
-            none.told(&shared.hyphae, &by);
+            none.told(&shared.hyphae, by);
             if none.asked == 0 {
                 return None;
             }
             let refused = "asked the machines beside it for a hypha and none answered it";
-            shared.hyphae.told_of(&by, refused);
+            shared.hyphae.told_of(by, refused);
             let why = format!("{alone}{}", none.said());
             Some(Err(rounded(&shared.hyphae, quest, false, why)))
         }

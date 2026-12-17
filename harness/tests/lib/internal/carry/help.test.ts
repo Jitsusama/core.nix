@@ -21,7 +21,7 @@ describe("pi-carry's help", () => {
 		const usages = [
 			"QUEST --to MACHINE\n",
 			"arrive QUEST --from MACHINE --session ID\n",
-			"      [--by ADDRESS --why REASON]\n",
+			"      [--by ADDRESS --why REASON] [--say where,fence]\n",
 			"where QUEST --from MACHINE --session ID\n",
 			"fence QUEST --from MACHINE --session ID\n",
 			"settle QUEST --session ID\n",

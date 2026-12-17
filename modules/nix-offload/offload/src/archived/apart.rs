@@ -12,47 +12,46 @@
 //! of its own reads attributes from nowhere but the tree it's told to,
 //! and it's told the empty one, so that holds whatever a later git reads
 //! them from where it's told nothing.
+//!
+//! Since 17 December a replay also reads here what main moved and the
+//! lines of a module list, ahead of any merge, for the same reason: the
+//! tree's config and attributes say what a diff prints and what makes it.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Borrowed, Run};
+use super::Borrowing;
 
 /// A repository of a replay's own in the scratch. What git makes here is
 /// written among the tree's own objects, where the bundle of a replay is
 /// made; its folder is gone when it's dropped.
 pub struct Apart {
-    borrowed: Borrowed,
-    run: Run,
+    own: Borrowing,
 }
 
 impl Apart {
     /// One for the git tree `top`, in a folder of its own in `scratch`,
     /// or why not.
     pub fn new(top: &Path, scratch: &Path) -> Result<Self, String> {
-        let run = Run::new(scratch)?;
-        let Some(borrowed) = Borrowed::new(top, &run) else {
-            run.gone();
-            return Err("couldn't lend its objects to a merge".to_owned());
-        };
-        Ok(Self { borrowed, run })
+        // Said before any merge is in sight: a replay reads what moved
+        // here first (council on pull 14057, F36).
+        Borrowing::new(top, scratch, "a repository apart").map(|own| Self { own })
     }
 
     /// A file `name` in its folder, for what git here reads from one: a
     /// replay that's killed leaves it where the next run sweeps.
     pub fn file(&self, name: &str) -> PathBuf {
-        self.run.dir.join(name)
+        self.own.run.dir.join(name)
     }
 
     /// git's answer to `arguments` here, trimmed, with `vars` set as
     /// well, or the code it failed with: none where it never ran or a
     /// signal ended it.
     pub fn said(&self, arguments: &[&str], vars: &[(&str, &str)]) -> Result<String, Option<i32>> {
-        let output = self
-            .borrowed
+        let borrowed = &self.own.borrowed;
+        let output = borrowed
             .git()
-            .env("GIT_OBJECT_DIRECTORY", &self.borrowed.objects)
-            .env("GIT_ATTR_SOURCE", self.borrowed.empty)
+            .env("GIT_OBJECT_DIRECTORY", &borrowed.objects)
+            .env("GIT_ATTR_SOURCE", borrowed.empty)
             .envs(vars.iter().copied())
             .args(arguments)
             .output()
@@ -62,11 +61,5 @@ impl Apart {
         } else {
             Err(output.status.code())
         }
-    }
-}
-
-impl Drop for Apart {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.run.dir);
     }
 }

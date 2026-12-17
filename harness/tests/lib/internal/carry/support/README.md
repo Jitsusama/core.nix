@@ -8,6 +8,9 @@ committed and files never added, all through real git.
 - `branches.ts`: a checkout of its own with other local branches,
   pushed and not, and the handover folder its carry writes into, for
   the tests of what a carry takes of them.
+- `bundled.ts`: a checkout with commits past origin's main, the tree
+  they arrive in, the bundle a carry writes of them and one whose pack
+  leaves something out, for the tests of taking a tree's bundle.
 - `parked-here.ts`: a session's park on this machine, for the tests
   of what is read of one where a log's use is asked.
 - `arriving.ts`: a session carried into a handover and arrived on the

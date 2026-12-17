@@ -6,7 +6,8 @@ and no line longer than a link writes.
 
 `chemosense.rs` holds a chemosense asked over a link: who is
 answered one, judged before this machine's node hears of it and by
-nothing the machine holds, the turns and the pace it is answered in,
+nothing the machine holds, which end is answered of the quests that
+name the realm alone, the turns and the pace it is answered in,
 the node's two asks, how long an answer may be written, and what the
 log says of each, never a word asked.
 

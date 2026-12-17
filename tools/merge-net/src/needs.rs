@@ -328,7 +328,12 @@ fn owning(root: &str, files: &[String]) -> Vec<String> {
 
 /// Why a VM test is named for any change: the modules it names that no
 /// list of modules gave a folder, `unplaced`, the first few of them, and
-/// the files that went `unread`, where a list was one. Without it a
+/// the files that went `unread`, where a list was one. Where none did,
+/// it says how the flake must name a list and how a list's line must
+/// be written to be read, since a module is listed and still not
+/// placed where either is written otherwise; an unread list is its own
+/// reason, and the hint beside it sent a reader to lines that were
+/// fine (council on pull 14057, F5 and F20). Without it a
 /// list that stopped being read names nearly every VM test for a page
 /// of prose, hours on shared builders, with no word of why.
 fn unplaced(unplaced: &[String], unread: &[String]) -> Option<String> {
@@ -341,10 +346,18 @@ fn unplaced(unplaced: &[String], unread: &[String]) -> Option<String> {
         [] => String::new(),
         unread => format!("; {} couldn't be read", unread.join(" ")),
     };
+    let read_where = if unread.is_empty() {
+        "; a list is read where flake.nix names it as `homeModules = import \
+         ./home-modules.nix` on one line, and a list's line where it is `name = \
+         ./modules/…` or `name = moduleFrom ./modules/…` on one line, or the same \
+         under roles/ or hardware/"
+    } else {
+        ""
+    };
     (!first.is_empty()).then(|| {
         format!(
             "(no list of modules read from flake.nix places {}{more}{lacked}, so each VM \
-             test naming one is named for any change)",
+             test naming one is named for any change{read_where})",
             first.join(" ")
         )
     })
@@ -392,7 +405,11 @@ mod tests {
             unplaced(&words("homeModules.a"), &[]).as_deref(),
             Some(
                 "(no list of modules read from flake.nix places homeModules.a, so each VM \
-                 test naming one is named for any change)"
+                 test naming one is named for any change; a list is read where \
+                 flake.nix names it as `homeModules = import ./home-modules.nix` on one \
+                 line, and a list's line where it is `name = ./modules/…` or `name = \
+                 moduleFrom ./modules/…` on one line, or the same under roles/ or \
+                 hardware/)"
             )
         );
         assert_eq!(

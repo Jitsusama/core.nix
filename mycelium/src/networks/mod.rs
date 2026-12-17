@@ -341,7 +341,8 @@ pub struct Cell {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub doing: Option<Box<str>>,
     /// What a session asks its person, `asks`, the whole text it asks
-    /// in, `asked`, and what a person answers it by, where one can:
+    /// in, `asked`, when what it asks began, `asks_since`, and what a
+    /// person answers it by, where one can:
     /// `want`, `raised`, `choices` and `other`.
     #[serde(flatten)]
     pub asking: Asking,

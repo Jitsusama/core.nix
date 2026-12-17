@@ -75,6 +75,7 @@ import { watchHeavyWork } from "./peer/heavy.ts";
 import { registerLocal } from "./peer/local.ts";
 import { LOOK_AGAIN_MS, type MeshPaths, WAIT_CHECK_MS } from "./peer/mesh.ts";
 import { boundNeedCells } from "./peer/need-cell.ts";
+import { createOverlaps, OVERLAP_STANDS } from "./peer/overlaps.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
 import { onSessionStart } from "./peer/start.ts";
@@ -185,6 +186,12 @@ export function meshWorkflow(
 			REALM_BEARING,
 			realmBearingReader(realmBearingPlaces(env)),
 		);
+		// Who else is on this session's quest, read before each run and
+		// ahead of the note that says it: pi runs a run's handlers in the
+		// order they were made, each to its end.
+		const overlaps = createOverlaps(m);
+		pi.on("before_agent_start", () => overlaps.refresh());
+		registerStandingContext(pi, OVERLAP_STANDS, () => overlaps.said());
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());

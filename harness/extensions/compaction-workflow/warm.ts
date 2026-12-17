@@ -1,6 +1,6 @@
 /**
  * Idle warming: keep an idle session's hour-long cache entry alive by
- * sending its last request again, a token at a time, for up to four
+ * sending its last request again, a token at a time, for up to twelve
  * hours, so coming back reads the conversation from the cache rather
  * than writing all of it again.
  *
@@ -20,7 +20,7 @@
  *
  * When: once the run settles, at 54 minutes after the last real
  * request (nine tenths of the hour, `warmingDelayMs`), then 54 minutes
- * after each warm, at most four times (`MAX_IDLE_WARMS`). A timer that
+ * after each warm, at most twelve times (`MAX_IDLE_WARMS`). A timer that
  * runs so late that the entry has probably expired gives up rather
  * than paying for a full write (`warmDeadline`); a failed warm is tried
  * once more if its deadline allows. No warm goes while a call is on
@@ -41,7 +41,7 @@
  * the whole conversation to the cache again. The warming, or its end,
  * is carried in memory across the reload, keyed by the session, and the
  * reloaded extension takes it up when `resume` is called, with its
- * warms so far counted toward the four. If the reload changed what the
+ * warms so far counted toward the twelve. If the reload changed what the
  * next request will send, the old entry is still warm, so a carried warm
  * reads it for a few cents rather than writing anything.
  *
