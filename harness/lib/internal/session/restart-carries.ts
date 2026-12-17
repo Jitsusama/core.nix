@@ -15,12 +15,26 @@
  * No move note is written, since a host adopts a session by one.
  *
  * A wait for word goes with a plain pi's start the same way
- * ({@link goesAlong}): its quit writes it in the log with what it had
- * read, and the pi that opens the log waits on from there under the
- * job's id, so word that came between is told once and none twice. On
- * 17 December a session that always held one, grown past 1,300 MB, was
- * refused its start for that wait at a lay and kept what it held. A
- * park that keeps its bash calls in a host takes no wait with it.
+ * ({@link goesAlong}): its quit writes it in the log and the pi that
+ * opens the log waits on under the job's id. On 17 December a session
+ * that always held one, grown past 1,300 MB, was refused its start for
+ * that wait at a lay and kept what it held. A park that keeps its bash
+ * calls in a host takes no wait with it.
+ *
+ * That quit ends the pi's presence, and its node keeps the records of
+ * a session's senses only while it gathers the session: the pi that
+ * starts says each sense again and the node takes each anew, at a new
+ * count, told how it stands with nothing marked as changed. Read
+ * against what the wait had read before, that is no word, and a change
+ * made between the quit and the start would never be told. So the wait
+ * of a process the park watch armed is written without what it had
+ * read ({@link startsAnew}), as one carried to another machine is, and
+ * the pi that starts is told once how each sense stands: one turn
+ * after a start, and no change missed.
+ *
+ * Known wrong: a room's seat writes its wait with what it had read,
+ * and its node takes its presence away as its link closes, so a seat
+ * is open to that miss.
  *
  * Two things join the park watch, which decides the start, to the job
  * workflow, which carries at the quit:
@@ -78,8 +92,8 @@ import { isCarriedShell, withinWatch } from "../shell/carried.ts";
 import type { Holding } from "./free.ts";
 
 /**
- * Asked by the park watch before it lets a session's calls go, and by
- * a room's seat before it lets its wait go.
+ * Asked by the park watch before it lets a session's calls and its
+ * wait go, and by a room's seat before it lets its wait go.
  */
 const RESTART_CARRIES = "session:restart-carries:v1";
 
@@ -170,22 +184,44 @@ export function goesAlong(
 	return by === "start" && work.kind === SENSE_WAIT_WORK;
 }
 
-const starting = processGlobal<{ readonly logs: Set<string> }>(
-	"agentic-harness.session.restart-carries",
-	() => ({ logs: new Set() }),
-);
+/**
+ * The logs this process's exit starts pi again on, and of them those
+ * a plain pi's park watch armed: absent where a runtime from before
+ * that mark made the process's record, so it is made as first marked.
+ */
+const starting = processGlobal<{
+	readonly logs: Set<string>;
+	anew?: Set<string>;
+}>("agentic-harness.session.restart-carries", () => ({ logs: new Set() }));
 
 /**
- * Mark that this process's exit starts pi again on `log`. Returns how
- * to take the mark back, for an exit that was taken back; a mark that
- * stood before stays.
+ * Mark that this process's exit starts pi again on `log`; `plain`
+ * where a plain pi's park watch arms it, whose node then takes the
+ * session's senses anew ({@link startsAnew}). Returns how to take the
+ * mark back, for an exit that was taken back; a mark that stood
+ * before stays.
  */
-export function startsAgainOn(log: string): () => void {
+export function startsAgainOn(log: string, plain = false): () => void {
 	const stood = starting.logs.has(log);
 	starting.logs.add(log);
+	starting.anew ??= new Set();
+	const anew = starting.anew;
+	const marked = plain && !anew.has(log);
+	if (marked) anew.add(log);
 	return () => {
 		if (!stood) starting.logs.delete(log);
+		if (marked) anew.delete(log);
 	};
+}
+
+/**
+ * Whether this process is a plain pi its park watch armed to start
+ * again: its quit ends its presence, so its node takes each sense the
+ * pi that starts says anew, and what a wait had read of the node's
+ * records says nothing of them after that.
+ */
+export function startsAnew(): boolean {
+	return (starting.anew?.size ?? 0) > 0;
 }
 
 /**

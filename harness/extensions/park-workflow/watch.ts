@@ -737,8 +737,8 @@ export function watch(
 	// since the reload an install move brings starts it afresh under a
 	// person who may still be there.
 	const watchedFrom = now();
-	// `carries`: a start again on its own log, which takes its bash
-	// calls with it (lib/internal/session/restart-carries.ts).
+	// `carries`: a start again on its own log, which takes its bash calls
+	// and its wait for word (lib/internal/session/restart-carries.ts).
 	const holding = (carries = false): Holding => ({
 		agentIdle: ctx.isIdle(),
 		pendingMessages: ctx.hasPendingMessages(),
@@ -1258,9 +1258,9 @@ export function watch(
 		const ask: ParkAsk = { session, refusals: [], restart: true };
 		bus.emit(PARK_ASK, ask);
 		// On the log it runs on, the start reads what this quit writes of
-		// its bash calls and its wait for word and takes them up, so one
-		// out holds it no longer. A rollover's fresh log is another log, whose
-		// start would read nothing of them: there every job holds.
+		// its bash calls and its wait for word and takes them up, so a call
+		// within its watch and a wait hold it no longer. A rollover's
+		// fresh log would read nothing of them: there every job holds.
 		// Only where the job workflow on this bus says it carries them:
 		// one loaded from before it would stop them at the quit, unsaid.
 		const carries = runsOn(fresh) && restartCarried(bus, session);
@@ -1320,7 +1320,7 @@ export function watch(
 		// Marked as its exit is armed, past every refusal: from here each
 		// quit of this process starts `fresh` again, so one on that log
 		// carries its calls however long it takes to come.
-		startsAgainOn(fresh);
+		startsAgainOn(fresh, true);
 		(options.restartWith ?? restartWith)(fresh, throughHolder);
 		askQuit("park-workflow, restarting onto fresh code");
 		void ctx.shutdown();
