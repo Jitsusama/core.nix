@@ -92,7 +92,7 @@ pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
 }
 
 /// Skiff's end of a link with `far` and that end's reading and
-/// writing, nothing said over it yet: over a pipe of `room` bytes
+/// writing, nothing said over it yet: over a pipe `wide` bytes wide
 /// and a connection as `shaped` makes it, reached as a worker where
 /// `far` is one, and let in by a key that proves `far` where it is
 /// proved. Each rig that links skiff says its own opening over it.
@@ -100,9 +100,9 @@ pub(super) fn skiffs_end(
     skiff: &Memory,
     (kept, costs): (&std::path::Path, bool),
     far: Far,
-    (room, shaped): (usize, fn(Connection) -> Connection),
+    (wide, shaped): (usize, fn(Connection) -> Connection),
 ) -> SkiffsLink {
-    let (near, pipe) = tokio::io::duplex(room);
+    let (near, pipe) = tokio::io::duplex(wide);
     let as_reached = move |connection| Connection {
         worker: far.reached_as_a_worker,
         ..shaped(connection)
