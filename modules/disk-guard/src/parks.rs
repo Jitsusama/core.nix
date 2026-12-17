@@ -148,11 +148,16 @@ pub fn read(
     awake: &Awake,
 ) -> Parks {
     let mut found = Parks::default();
-    let entries = match fs::read_dir(parked) {
+    let listed = fs::read_dir(parked).and_then(|entries| entries.collect::<Result<Vec<_>, _>>());
+    let entries = match listed {
         Ok(entries) => entries,
         // No folder holds no marker, as on a machine whose sessions never
-        // park.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return found,
+        // park. A link to a folder that is gone is there, and won't list.
+        Err(error) if error.kind() == ErrorKind::NotFound && !linked(parked) => return found,
+        // A listing that fails, at its start or part way, told of fewer
+        // markers than there are, which the folder is counted for. It
+        // is short whichever, and reads no marker: one way for both,
+        // as no folder stops part way on demand to show the other.
         Err(_) => {
             found.untold.push(parked.to_path_buf());
             found.short = true;
@@ -160,13 +165,6 @@ pub fn read(
         }
     };
     for entry in entries {
-        // A listing that fails part way told of fewer markers than there
-        // are, which the folder is counted for.
-        let Ok(entry) = entry else {
-            found.untold.push(parked.to_path_buf());
-            found.short = true;
-            break;
-        };
         let path = entry.path();
         if path.extension().is_none_or(|extension| extension != "json") {
             continue;
@@ -271,6 +269,12 @@ fn says(path: &Path) -> Result<Option<serde_json::Value>, Unopened> {
         // nothing, which its caller counts: it holds by its name alone.
         Err(_) => Ok(None),
     }
+}
+
+/// Whether something is at `path` itself, a link to nowhere among
+/// what may be.
+fn linked(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
 }
 
 /// Whether a failure is a fault of the moment, which says nothing of

@@ -30,14 +30,19 @@ fn what_a_marker_held_stays_held_while_the_folders_listing_fails() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    let others = dir(&home.join("others"));
     going(&quests, "QEST-20200101-HELDAA");
     let config = two_sources(&home);
     let aside = home.join("parked-aside");
     // A file where the folder was can't be listed, and is no folder
-    // gone.
+    // gone; nor is a link to a folder that is.
     let unlist = || {
         fs::rename(&parked, &aside).unwrap();
         fs::write(&parked, "").unwrap();
+    };
+    let unlink = || {
+        fs::rename(&parked, &aside).unwrap();
+        std::os::unix::fs::symlink(home.join("gone"), &parked).unwrap();
     };
     let list = || {
         fs::remove_file(&parked).unwrap();
@@ -48,14 +53,23 @@ fn what_a_marker_held_stays_held_while_the_folders_listing_fails() {
         lingering.hold(&mut read, at);
         let parks = &read["w"];
         let quest = parks.quests.contains("QEST-20200101-HELDAA");
-        (parks.sessions.contains("s-woken"), quest, parks.short)
+        let other = read["o"].sessions.contains("s-other");
+        (
+            parks.sessions.contains("s-woken"),
+            quest,
+            parks.short,
+            other,
+        )
     };
     // Gone under a listing that failed: missed by the first whole
-    // reading after it.
+    // reading after it. Another source's marker, gone as that one's
+    // listing fails, is missed by its own reading, which is whole.
     let woken = marker(&parked, "s-woken", "QEST-20200101-HELDAA");
+    let other = marker(&others, "s-other", "QEST-20200101-HELDAA");
     let mut lingering = Lingering::default();
     let whole = held(&mut lingering, 1000.0);
     unlist();
+    fs::remove_file(&other).unwrap();
     let unlisted = [1100.0, 2000.0].map(|at| held(&mut lingering, at));
     list();
     fs::remove_file(&woken).unwrap();
@@ -67,21 +81,31 @@ fn what_a_marker_held_stays_held_while_the_folders_listing_fails() {
     held(&mut lingering, 1000.0);
     fs::remove_file(&woken).unwrap();
     let missed = held(&mut lingering, 1100.0);
-    unlist();
+    unlink();
     let failing = [1200.0, 1500.0].map(|at| held(&mut lingering, at));
     list();
     let listed = held(&mut lingering, 1501.0);
     let (kept, short, gone) = (
-        (true, true, false),
-        (true, true, true),
-        (false, false, false),
+        (true, true, false, false),
+        (true, true, true, false),
+        (false, false, false, false),
     );
+    let beside = |(woken, quest, cut, _)| (woken, quest, cut, true);
     assert_eq!(
         (whole, unlisted, after, missed, failing, listed),
-        (kept, [short; 2], [kept, kept, gone], kept, [short; 2], gone),
-        "what a marker held wasn't held while its folder's listing failed, or the \
-         reading wasn't told as short; or its five minutes didn't count from the \
-         first whole reading that found it gone, after the listing failed or before"
+        (
+            beside(kept),
+            [beside(short), short],
+            [kept, kept, gone],
+            kept,
+            [short; 2],
+            gone
+        ),
+        "what a marker held wasn't held while its folder's listing failed, or failed \
+         as a link to a folder gone, or the reading wasn't told as short; or its five \
+         minutes didn't count from the first whole reading that found it gone, after \
+         the listing failed or before; or one source's short listing held another's \
+         session past its own five minutes"
     );
 }
 

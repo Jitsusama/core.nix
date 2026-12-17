@@ -512,13 +512,18 @@ name.
   told less, as the harness's reading of a marker's boot leaves one
   untold. It holds the trees cut for its session; its quest is held
   only where the session's own record reads. The same fault at the
-  folder's listing reads no marker at all: a daemon then holds what
-  its readings before held for as long as the listing fails, and
-  the five minutes a woken session's hold lingers count from the
-  first whole reading that finds its marker gone
-  (`parks::Lingering`). Known and left: no week ends what is held
-  so, and an account's command, which has no reading before, keeps
-  what one that read none kept. What
+  folder's listing reads no marker at all, as does any that fails
+  it, at its start or part way, a link to a folder that is gone
+  among them: a daemon then holds what its readings before held
+  for as long as the listing fails, and the five minutes a woken
+  session's hold lingers count from the first whole reading that
+  finds its marker gone (`parks::Lingering`). Known and left: no
+  week ends what is held so, and no line says it is, beyond the
+  survey's count of markers that told less; and a reading with
+  none before it holds nothing, so a session parked while the
+  listing fails, any session of a guard started under the fault,
+  and every session at an account's command keep what a guard
+  that read no marker kept. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
