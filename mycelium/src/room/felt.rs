@@ -68,3 +68,6 @@ fn cores_stand_idle(loadavg: &str, stat: &str) -> bool {
     load.zip(cores)
         .is_some_and(|(load, cores)| load < ROOM_PROCESSOR * f64::from(cores))
 }
+
+#[cfg(test)]
+mod tests;
