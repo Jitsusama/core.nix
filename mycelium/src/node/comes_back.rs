@@ -97,6 +97,7 @@ use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
 
+pub(super) mod maker;
 mod past;
 
 /// The folder the lines are kept in, beside the record of carries.
@@ -203,6 +204,18 @@ pub(super) struct Line {
     /// presence's own, since the starter may end the hold.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub starter: Option<String>,
+    /// Who this node's book of starts named as asking for the cell
+    /// of the session in the hold as the line was kept, or who the
+    /// line before said of the same session ([`maker::kept`]): the
+    /// asker's own word as a start said it, which the start that
+    /// begins the session again says in turn ([`Line::maker`]). One
+    /// this build can't read is none, costing the line that alone.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::wire::Maker::or_none"
+    )]
+    pub made_by: Option<crate::wire::Maker>,
     /// Whether this node's book of starts kept the hold's start as
     /// one nobody attends as the line was kept
     /// ([`super::starts::Kept::unattended`]), or the line before

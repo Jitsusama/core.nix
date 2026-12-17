@@ -56,3 +56,10 @@ ready machine
 that said it, one that says nothing else of itself among them;
 cores held on no list ask for one more and raise the number by
 none; and the sentence says what the lists are short of.
+
+`waited.rs` holds what a pack says of the runs nodes turned away for
+want of cores or memory: what each machine counted says is summed,
+weighed or not, since the oldest, with those for memory left out
+where none; a machine stopped or with stale facts counts as none,
+and one out of reach for a look by the last it said; where none
+waits the pack says nothing of it; and no verdict moves by it.

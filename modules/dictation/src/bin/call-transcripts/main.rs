@@ -106,6 +106,7 @@ mod meeting;
 mod naming;
 mod notices;
 mod owed;
+mod pain;
 mod pipe;
 mod presence;
 mod private;

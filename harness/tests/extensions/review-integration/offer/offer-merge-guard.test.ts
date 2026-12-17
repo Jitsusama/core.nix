@@ -107,12 +107,14 @@ const PUSHED = "0f3c9a1d7e2b4c6a8d0e1f2a3b4c5d6e7f8a9b0c";
  * A backend that merges, and records whether it was ever asked to. Its
  * change reads as `read` says, at AT unless a test moves it, on the
  * forge `forge` names, under the provider id `id`, the forge's own
- * unless a real provider would be registered over it.
+ * unless a real provider would be registered over it. It says a queue
+ * lands its changes where `lands` does.
  */
 function mergingProvider(
 	read: () => Change = () => proposal,
 	forge = "elsewhere",
 	id = forge,
+	lands = false,
 ) {
 	const merges: unknown[] = [];
 	const trailers: unknown[] = [];
@@ -127,7 +129,9 @@ function mergingProvider(
 			id: input,
 			label: `quay/world#${input}`,
 		}),
-		capabilities: { authoring: CAN_MERGE },
+		capabilities: {
+			authoring: lands ? { ...CAN_MERGE, landsByQueue: true } : CAN_MERGE,
+		},
 		facets: {
 			conversation: signedInAs("Jitsusama"),
 			changes: {
@@ -778,6 +782,28 @@ describe("merging behind a head guard", () => {
 		).toContain("gitea isn't known here to land every change through a queue");
 		expect(gateRan, "the gate never ran").toBe(false);
 		expect(merges, "nothing merges").toEqual([]);
+	});
+
+	it("takes a queued base on any forge whose provider says a queue lands its changes", async () => {
+		const { checkout, root, moveMain } = checkoutWithOrigin();
+		const { provider, merges } = mergingProvider(
+			() => proposal,
+			"gitea",
+			"gitea",
+			true,
+		);
+		registerReviewProvider(provider);
+		gateIs(`${moveMain} && test ${AT} =`, "gitea", true);
+
+		try {
+			await offer({ ...MERGE, change: "438", repo: checkout });
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+
+		expect(merges, "the gated head goes to the queue, its base unread").toEqual(
+			[{ expectedHead: AT }],
+		);
 	});
 
 	it("merges once approved when the base stayed put", async () => {

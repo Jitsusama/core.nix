@@ -132,9 +132,12 @@ EOF
 esac
 
 # What it says goes to the agent's log, which keeps no time of its own,
-# so each line opens with when it was said.
+# so each line opens with when it was said. A log that can't be
+# written ends no look: what a look keeps and tells is worth more
+# than what it says of it, and its record holds each line all the
+# same.
 say() {
-  TZ=UTC printf 'keeps-up %(%FT%TZ)T: %s\n' -1 "$*" >&2
+  TZ=UTC printf 'keeps-up %(%FT%TZ)T: %s\n' -1 "$*" >&2 || true
 }
 
 [ "$#" -ge 14 ] || {
@@ -249,18 +252,19 @@ stamp() {
 }
 
 # One line of the record, written whole. A look that can't write it
-# ends there, but for one that has kept a giving up and not yet told
-# it: no later look tells that, so such a look goes on to its
-# tellings and ends as this would have ended it only after them.
-giving_up=false
+# ends there, but for one that owes a telling no later look makes:
+# of a giving up it has kept, or of the node an ask that went
+# through started again, which this look alone reads. Such a look
+# goes on to its read and its tellings and ends as this would have
+# ended it only after them.
+owes_telling=false
 unwritten=0
 line() {
   printf '%s\n' "$1" >>"${record}" && return 0
   say "it can't write ${record}"
-  [ "${giving_up}" = true ] || exit 69
+  [ "${owes_telling}" = true ] || exit 69
   unwritten=69
 }
-
 
 # The first line of a kept file, or nothing, set as `was`.
 kept() {
@@ -317,10 +321,11 @@ tell() {
   # it can't, as where a folder lies at the name, ending 1 as the
   # command itself might. So each command whose words are kept has
   # its file opened first, under bash's own words for why it can't
-  # be. What can't be opened here is said, and the telling is made
-  # with its answer kept nowhere, which leaves nothing to say
+  # be, and for adding to, so that nothing kept is emptied by the
+  # asking. What can't be opened here is said, and the telling is
+  # made with its answer kept nowhere, which leaves nothing to say
   # afterwards whether one that ended well was sent.
-  { true >"${answer}"; } || {
+  { true >>"${answer}"; } || {
     say "what the telling answers can't be kept in ${answer}, so it is kept nowhere"
     answer=/dev/null
     tell_kept="its answer could be kept nowhere"
@@ -463,7 +468,7 @@ answers() {
   # A read whose words can't be kept is made all the same, with them
   # kept nowhere: the shell's ending for a read it never made would
   # else be read as a node that doesn't answer.
-  { true >"${words}"; } || {
+  { true >>"${words}"; } || {
     say "what the node's read says can't be kept in ${words}, so it is kept nowhere"
     words=/dev/null
     where="its words could be kept nowhere"
@@ -486,8 +491,8 @@ answers() {
   stamp at "${EPOCHSECONDS}"
   printf -v row '{"step":"read","after":"%s","at":"%s","sha":"%s",' "$3" "${at}" "$1"
   printf -v row '%s"answers":%s,"rc":%s,"reads":%s}' "${row}" "${yes}" "${ended}" "${made}"
-  line "${row}"
   if [ "${yes}" = true ]; then
+    line "${row}"
     say "the node answers after $2"
     return 0
   fi
@@ -510,8 +515,18 @@ answers() {
   *) said="the node doesn't answer after $2: the command that reads it" ;;
   esac
   said+=" ended ${ended} at the last of ${made} reads, ${answers_every} s apart; ${where}"
+  # Kept before it is told, so a look stopped in the telling, which
+  # goes through the silent node and may take a minute, leaves its
+  # line. But a record that can't take the line ends the look only
+  # once the silence is told: no later look need read the node after
+  # this ask.
+  local owed=${owes_telling}
+  owes_telling=true
+  line "${row}"
+  owes_telling=${owed}
   say "${said}"
   tell "$1" "${said}" read
+  [ "${owed}" = true ] || [ "${unwritten}" -eq 0 ] || exit "${unwritten}"
 }
 
 # The node read after an ask for the commit named that ended badly as
@@ -554,7 +569,7 @@ ask() {
   words=${state}/logs/${target}.ask.$((bad + 1)).log
   # The shell's ending for an ask it never made would else be read as
   # a switch that failed, and the commit given up at the second.
-  { true >"${words}"; } || {
+  { true >>"${words}"; } || {
     say "update-to-main's words can't be kept in ${words}, so it asks for nothing"
     exit 69
   }
@@ -565,10 +580,16 @@ ask() {
   timeout "${ask_within}" update-to-main ask --at "${input}=${target}" >"${words}" 2>&1 || rc=$?
   stamp at "${EPOCHSECONDS}"
   if [ "${rc}" -eq 0 ]; then
+    # Kept before its line of the record, so a record that can't
+    # take the line has no look ask again. And that line ends the
+    # look only once the node is read and a silent one told: the
+    # switch has started the node again by now, and no later look
+    # reads it after an ask that is kept.
+    echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
+    owes_telling=true
     printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' \
       "${at}" "${target}" "${input}"
     line "${row}"
-    echo "${target} ${EPOCHSECONDS}" >"${state}/asked"
     # One that can't be removed, as rm's own words say, mustn't end
     # the look here, with the node it asked for still unread.
     rm -f "${state}/waits" "${state}/refused" "${state}/put-off" ||
@@ -578,6 +599,7 @@ ask() {
     # then asks for nothing twice. It may have moved nothing, as where
     # the Mac was there already, which ends as well.
     answers "${target}" "the ask for ${target} went through" asked
+    [ "${unwritten}" -eq 0 ] || exit "${unwritten}"
     return 0
   fi
   # A switch that began is read from update-to-main's own line of one.
@@ -659,7 +681,7 @@ ask() {
   # written ends the look only once it has told, and a put-off that
   # stays is said, and counts for nothing while the giving up is
   # kept, since the commit isn't asked for.
-  giving_up=true
+  owes_telling=true
   rm -f "${state}/put-off" || say "what was put off, ${state}/put-off, couldn't be removed"
   printf -v row '{"step":"refused","at":"%s","sha":"%s","input":"%s","rc":%s,%s}' \
     "${at}" "${target}" "${input}" "${rc}" "\"switch_began\":${began}"
@@ -939,7 +961,7 @@ began=${EPOCHSECONDS}
 log=${state}/logs/${green}.${try}.log
 # The shell's ending for a build it never ran would else be kept as a
 # red, and two of them told as a check that failed.
-{ true >"${log}"; } || {
+{ true >>"${log}"; } || {
   say "the build's words can't be kept in ${log}, so it builds nothing"
   exit 69
 }
@@ -1021,7 +1043,7 @@ said+=" ${names:-no test is named, so the build itself failed};"
 said+=" the build's words are kept in ${log}"
 # Given up, and kept so above: as of an ask given up, a record that
 # can't be written ends the look only once it has told.
-giving_up=true
+owes_telling=true
 printf -v row '{"step":"red","at":"%s","sha":"%s","failed":[%s]}' \
   "${ended_at}" "${green}" "${failed}"
 line "${row}"

@@ -17,12 +17,13 @@ const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
 
 /// The keys the one reader reads that [`KEYS`] leaves out, each with
 /// a word this build knows.
-const MORE: [(&str, &str); 6] = [
+const MORE: [(&str, &str); 7] = [
     ("booted", "{\"at\":\"2026-12-15T15:00:00Z\"}"),
     (
         "unplaced",
         "{\"said_at\":\"2026-12-16T15:40:00Z\",\"runs\":3,\"cores\":40,\"longest_seconds\":950}",
     ),
+    ("waited", "{\"runs\":2,\"cores\":16,\"since\":1797454000}"),
     ("unlike", "{\"day\":\"2026-12-16\",\"bar\":3}"),
     ("built_from", COMMIT),
     ("starts_under", COMMIT),

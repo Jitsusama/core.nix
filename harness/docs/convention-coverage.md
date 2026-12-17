@@ -424,9 +424,13 @@ is followed by judgment, not by a regex.
   gh does and refusing a `gh pr` in a shape it can't read,
   unless every command on the line only reads or runs nothing
   it is given, or every `gh` on it stands where a command
-  starts, where the line is read as one in a simple form is. Not
+  starts, where the line is read as one in a simple form is.
+  What a command substitution holds is read as a line of its
+  own, in a double-quoted word too, and so are the words after
+  a heredoc's delimiter on the line that opens it. Not
   read: a `gh api` call requesting reviewers, a command quoted
-  for another shell (`bash -c '...'`), and gh aliases.
+  for another shell (`bash -c '...'`), gh aliases, and a
+  substitution in a heredoc's body.
 
   A third is gated: 🟢 a change whose tests, comments and
   documents outweigh its program is marked ready only once a
@@ -484,7 +488,8 @@ is followed by judgment, not by a regex.
   personas, the rule both `subagent-fleet-guide` and
   `review-guide` state: a job, a run's `defaults` or a round's
   `who` naming another model than the one it would run on
-  unnamed is refused unless the person named that model, in
+  unnamed is refused unless the person named that model, to the
+  session or to the one whose sprout started it, in
   `lib/internal/session/asked-models.ts`, called from
   `extensions/subagent-workflow/fleet-settings.ts` and
   `extensions/review-integration/tools/ask-roster.ts`. Which persona

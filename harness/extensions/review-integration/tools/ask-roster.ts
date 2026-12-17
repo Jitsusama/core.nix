@@ -22,7 +22,10 @@ import {
 } from "../../../lib/internal/config/loader.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
-import { refusedModel } from "../../../lib/internal/session/asked-models.ts";
+import {
+	type NamedModel,
+	refusedModel,
+} from "../../../lib/internal/session/asked-models.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { REVIEW_SLUG } from "../config.ts";
 import { personaDir } from "../engine.ts";
@@ -61,6 +64,8 @@ export interface RoundSeat {
 	readonly sessionModel?: string;
 	/** What the person typed to this session, for a model only they may ask for. */
 	readonly said: readonly string[];
+	/** The models they named to the session that started this one, as its seed says. */
+	readonly named?: readonly NamedModel[];
 	/** Tripped when the call is given up, which ends a wait for a start. */
 	readonly signal?: AbortSignal;
 	/** The start-line place the call took when asked, and whom it is owed to. */
@@ -133,7 +138,8 @@ export async function rosterOrThrow(
 /**
  * Why a model `who` names is refused, or nothing: each must be the one
  * that participant runs on without it, the config's or the session's,
- * unless the person asked for it (lib/internal/session/asked-models.ts).
+ * unless the person asked for it, here or of the session that started
+ * this one (lib/internal/session/asked-models.ts).
  * What the config names is the person's choice, so it is never refused.
  */
 export async function refusedWhoModel(
@@ -141,7 +147,7 @@ export async function refusedWhoModel(
 	loaded: ConfigLoadResult,
 	path: string,
 	asks: RoundAsks,
-	seat: Pick<RoundSeat, "place" | "sessionModel" | "said">,
+	seat: Pick<RoundSeat, "place" | "sessionModel" | "said" | "named">,
 ): Promise<string | undefined> {
 	const named = Object.entries(who ?? {}).filter(
 		([, one]) => one.model !== undefined,
@@ -163,7 +169,7 @@ export async function refusedWhoModel(
 		const usual =
 			everybody.find((participant) => participant.id === id)?.model ??
 			seat.sessionModel;
-		const refused = refusedModel(one.model, usual, seat.said);
+		const refused = refusedModel(one.model, usual, seat.said, seat.named);
 		if (refused !== undefined) return `${id}: ${refused}`;
 	}
 	return undefined;
