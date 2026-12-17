@@ -20,6 +20,11 @@ use crate::presence::Present;
 /// Where the google program's daemon answers, in the runtime folder.
 const GOOGLE: &str = "daemons/google.sock";
 
+/// What someone in a Meet it gives no name for is listed as: one whose
+/// name is none a transcript can write, or one the google daemon counts
+/// and can't list.
+const UNNAMED: &str = "someone Meet hasn't named";
+
 /// Which followed call is the one Joel is on.
 #[derive(Debug, PartialEq, Eq)]
 enum Which {
@@ -322,6 +327,37 @@ mod tests {
             who_in(&namesake, &Which::Only, JOEL),
             Some(vec!["Joel Smith".to_owned()]),
             "someone of Joel's first name was taken for him"
+        );
+    }
+
+    #[test]
+    fn someone_meet_gives_no_name_for_still_counts_as_someone_in_the_meet() {
+        let mut counted = call("abc-defg-hij", &[JOEL, "Ada"]);
+        counted["unnamed"] = json!(2);
+        let (people, present) = in_meet(&listed(&[counted]), &Which::Only, JOEL).unwrap();
+        assert_eq!(
+            people,
+            ["Ada", UNNAMED, UNNAMED],
+            "a Meet of Joel, Ada and two the google daemon counted unnamed was taken for \
+             a call with Ada alone, whose name their every word would be written under"
+        );
+        assert_eq!(
+            present.len(),
+            1,
+            "someone unnamed was given a time in the Meet, where none is known"
+        );
+        let starred = listed(&[call("abc-defg-hij", &[JOEL, "Ada", "**"])]);
+        assert_eq!(
+            who_in(&starred, &Which::Only, JOEL),
+            Some(vec!["Ada".to_owned(), UNNAMED.to_owned()]),
+            "someone whose name is asterisks alone wasn't counted in the Meet"
+        );
+        let mut alone = call("abc-defg-hij", &[JOEL]);
+        alone["unnamed"] = json!(1);
+        assert_eq!(
+            who_in(&listed(&[alone]), &Which::Only, JOEL),
+            Some(vec![UNNAMED.to_owned()]),
+            "a Meet with one other, unnamed, was left to its invitation's names"
         );
     }
 

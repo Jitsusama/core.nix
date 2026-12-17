@@ -26,6 +26,10 @@ pub struct Call {
     pub started: Option<i64>,
     /// Everyone in it or who was, by when they first joined.
     pub people: Vec<Person>,
+    /// How many more are in it or were whom Meet gave no name for, or no
+    /// time they joined at: each is someone all the same, so whoever
+    /// reads the people never takes a call of three for a call of two.
+    pub unnamed: usize,
 }
 
 /// Someone in a call, by the name Meet shows them by.
@@ -94,6 +98,12 @@ pub fn people(said: &Value) -> Vec<Person> {
     people
 }
 
+/// How many of a list of participants `people` leaves out: none, as it
+/// stood before they were counted.
+pub fn unnamed(_said: &Value) -> usize {
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -142,5 +152,24 @@ mod tests {
         assert_eq!(names, ["A Guest", "Grace Hopper", "+1 555"]);
         assert_eq!(people[0].left, Some(1_794_150_900_000));
         assert_eq!(people[1].left, None, "still in");
+    }
+
+    #[test]
+    fn whoever_meet_gives_no_name_or_no_joining_for_is_counted_and_not_listed() {
+        let said = json!({"participants": [
+            {"signedinUser": {"displayName": "Grace Hopper"},
+             "earliestStartTime": "2026-11-08T15:02:00Z"},
+            {"signedinUser": {}, "earliestStartTime": "2026-11-08T15:04:00Z"},
+            {"anonymousUser": {"displayName": ""},
+             "earliestStartTime": "2026-11-08T15:05:00Z"},
+            {"phoneUser": {"displayName": "+1 555"}}
+        ]});
+        assert_eq!(
+            (people(&said).len(), unnamed(&said)),
+            (1, 3),
+            "someone in a call with no name or no time of joining wasn't counted, so a \
+             call of several reads as a call with Grace alone"
+        );
+        assert_eq!(unnamed(&json!({})), 0, "a call Meet lists nobody in");
     }
 }
