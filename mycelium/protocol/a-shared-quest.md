@@ -332,13 +332,18 @@ and again each time the worker sends its README of the quest, by the
 README this machine then holds, so a quest a worker began, which has
 no README here as it is first taken up, is served what it names above
 once that README has come. The walk ends before the first quest that
-says it is none of this machine's realm: one whose README names a
-realm that is not the one this machine's state records, or marks the
-quest to keep its documents home; where the state records no realm, a
-README that names any ends it. A quest whose README names no realm
-and carries no such mark says neither, and is walked. What a quest
-says is asked again at each look, so one that comes to say so while
-its line stands is served no longer, nor is any above it. The walk
+doesn't say it is this machine's realm's: one whose README doesn't
+name the realm this machine's state records, and that one alone, or
+marks the quest to keep its documents home, or can't be read to the
+end of its front matter; where the state records no realm, every
+README ends it. A quest whose README names no realm says it of none,
+and ends the walk: it may be the person's own, and a worker names
+what stands above. What a quest says is asked again at each look, so
+one that says it no longer while its line stands is served no
+longer from the next look, nor is any above it. One that comes to
+say it is served from the next look where its line names it still;
+a line kept while it didn't ends before it until the line is next
+kept. The walk
 ends too before a quest a person stopped sharing here that nothing
 shares since, so a worker's word shares none again. A quest kept so
 that isn't shared here yet is shared for its README alone, with
@@ -362,8 +367,10 @@ machine given that quest or reaching it. What it says it changed of
 that quest, a journal of its own among it, is said once a link to the
 log and told to that quest's sessions as a reader's change is, in
 words of its own that name no gift. One given to the worker itself is
-served as that gift says. A wait counts those of them this machine
-shares still, where its node holds the worker as one by its way in.
+served as that gift says. A wait counts those of them served as it
+begins that this machine shares still, where its node holds the
+worker as one by its way in; one served no longer since is lacked
+by that wait until its bound.
 They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
@@ -2628,7 +2635,8 @@ all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
 said below, and the README of each quest above it that the machine
 is served, which for a worker are those last kept for its gift of
-the quest to write or as a seat and no other, named by
+the quest to write or as a seat, as far as the first that doesn't
+say now that it is this machine's realm's, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't

@@ -85,7 +85,7 @@ use front::lines_taken;
 use front::marked_home;
 pub(crate) use front::{OnDisk, kept_home, readme_says_home, text_says_home};
 pub(in crate::node) use leaves::Road;
-pub(crate) use leaves::says_anothers;
+pub(crate) use leaves::says_it_is_of;
 pub(crate) use marked::{Mark, mark_here};
 use pieces::{At, MOST_WHOLE, Unsent};
 pub(in crate::node) use shapes::shape_of;
