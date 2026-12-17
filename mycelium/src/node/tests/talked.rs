@@ -174,6 +174,42 @@ async fn the_days_talk_is_answered_by_ten_minutes_with_what_each_end_sent_and_th
     }
 }
 
+// A span counts by cell and says by name: the end the node met first
+// need not be the one a tie names first, and nothing held each
+// count to its own end, a span's pairs to their order, or a message
+// sent on a span's first millisecond to that span.
+#[tokio::test]
+async fn a_span_gives_each_end_its_own_count_whoever_spoke_first_and_begins_on_its_start() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = of_two();
+    let first = span_of(now() - 3 * HOUR);
+    let sent = [first, first + MINUTE, first + 2 * MINUTE];
+    says(&store, sent[0], ("TERN01", &["@KELP01"]), "fyi");
+    says(&store, sent[1], ("TERN01", &["@KELP01"]), "fyi");
+    says(&store, sent[2], ("KELP01", &["@TERN0B"]), "fyi");
+    let other = first + 3 * MINUTE;
+    says(&store, other, ("TERN01", &["@AUKLET"]), "fyi");
+    let shared = skiff_over(dir.path(), &store);
+
+    let spans = talked(&shared);
+
+    assert_eq!(
+        spans.keys().collect::<Vec<_>>(),
+        [&key(first)],
+        "a message sent as a span starts is in that span, and in none before it: {spans:?}"
+    );
+    let end = first + SPAN;
+    assert_eq!(
+        spans[&key(first)]["pairs"],
+        json!([
+            ["AUKLET", "TERN01", 0, 1, strength(&[other], end)],
+            ["KELP01", "TERN01", 1, 2, strength(&sent, end)],
+        ]),
+        "each pair is named as its tie is, the pairs in the order of those names, and each \
+         end's count is what that end sent, though the other spoke first"
+    );
+}
+
 // What waited when is the other half of the day played back: the
 // `unanswered` kind says only what waits now.
 #[tokio::test]
