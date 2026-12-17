@@ -95,6 +95,10 @@
 //! found by `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
+//! A voice is kept from a call with one other person, and a later call's
+//! voices named from those kept, only when `CALL_TRANSCRIPTS_KEEPS_VOICES`
+//! is 1, in `call-transcripts/voices.json` in the state folder; when it
+//! isn't, that file is removed as the service starts (kept/store.rs).
 
 mod apart;
 mod ask;
@@ -390,13 +394,16 @@ fn act(args: &[String]) -> Result<(), Failure> {
     result.map_err(|error| Failure::new(Exit::Failed, error))
 }
 
-/// Where Parakeet runs, as dictation's Whisper does, and the speaker
-/// model their side's voices are told apart with, where there's one.
+/// Where Parakeet runs, as dictation's Whisper does, the speaker model
+/// their side's voices are told apart with, where there's one, and
+/// where voices are kept from one call to name them on the next, where
+/// the service keeps them.
 pub struct Settings {
     pub model: PathBuf,
     pub device: String,
     pub cache: Option<PathBuf>,
     pub voices: Option<PathBuf>,
+    pub keeps: Option<kept::store::Keeps>,
 }
 
 impl Settings {
@@ -406,6 +413,7 @@ impl Settings {
             device: std::env::var("DICTATION_DEVICE").unwrap_or_else(|_| "NPU".to_owned()),
             cache: std::env::var_os("DICTATION_CACHE").map(PathBuf::from),
             voices: std::env::var_os("CALL_TRANSCRIPTS_VOICES").map(PathBuf::from),
+            keeps: None,
         }
     }
 
@@ -469,7 +477,10 @@ fn serve(
     [summarizer, smaller]: [Option<PathBuf>; 2],
     calls: &Path,
 ) -> Result<(), String> {
-    let settings = Settings::read(model);
+    let mut settings = Settings::read(model);
+    // Settled here and not read with the rest, since where voices aren't
+    // kept it removes those kept before, which only the service may.
+    settings.keeps = kept::store::Keeps::settle(settings.voices.as_deref());
     if smaller.is_none() {
         forget_the_smaller();
     }

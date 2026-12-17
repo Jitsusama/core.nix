@@ -1111,7 +1111,7 @@ fn a_voice_heard_only_while_one_other_was_in_takes_that_name_and_the_rest_are_gu
         line(Side::Theirs, 620, None),
     ];
     let seen = seen(&[present("Ada", 0), present("Bo", 300)]);
-    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen);
+    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen, None);
     assert_eq!(
         names(&lines),
         [Some("Ada"), None, Some("Ada"), None, None],
@@ -1127,7 +1127,7 @@ fn a_voice_heard_only_while_one_other_was_in_takes_that_name_and_the_rest_are_gu
 #[test]
 fn with_nobody_seen_in_the_meet_no_voice_is_named_or_guessed() {
     let mut lines = vec![line(Side::Theirs, 10, Some(0))];
-    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen(&[]));
+    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen(&[]), None);
     assert_eq!(
         guesses, None,
         "a voice was guessed with nobody seen in the Meet"
@@ -1143,7 +1143,7 @@ fn with_nobody_seen_in_the_meet_no_voice_is_named_or_guessed() {
 fn someone_on_the_call_meet_gave_no_time_for_keeps_a_voice_from_another_name() {
     let mut lines = vec![line(Side::Theirs, 10, Some(0))];
     let seen = seen(&[present("Ada", 0)]);
-    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen);
+    let guesses = give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen, None);
     assert_eq!(
         names(&lines),
         [None],
@@ -1163,7 +1163,7 @@ fn what_was_said_after_the_meet_was_last_looked_at_names_no_voice() {
         looked: STARTED + 100_000,
         ..seen(&[present("Ada", 0)])
     };
-    let guesses = give_names(&mut lines, &in_meet(&["Ada"]), &seen);
+    let guesses = give_names(&mut lines, &in_meet(&["Ada"]), &seen, None);
     assert_eq!(
         (names(&lines), guesses),
         (vec![None], None),
@@ -1179,7 +1179,7 @@ fn a_take_running_past_someones_leaving_isnt_theirs() {
         ..present("Ada", 0)
     };
     let seen = seen(&[ada, present("Bo", 0)]);
-    give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen);
+    give_names(&mut lines, &in_meet(&["Ada", "Bo"]), &seen, None);
     assert_eq!(
         names(&lines),
         [Some("Bo")],
@@ -1261,7 +1261,7 @@ fn a_voice_is_named_from_what_a_look_at_the_meet_saw() {
         &mut writing,
         &[(ADA, true), (ADA, true), (BO, true), (BO, true)],
     );
-    tell_apart(&book, "call:e1", &mut writing, "Joel");
+    tell_apart(&book, "call:e1", &mut writing, "Joel", None);
     assert_eq!(
         names(&writing.lines),
         [Some("Ada"), Some("Ada"), None, None],
@@ -1271,6 +1271,63 @@ fn a_voice_is_named_from_what_a_look_at_the_meet_saw() {
         writing.guesses.as_deref(),
         Some("Voice 2 is likely Bo."),
         "the voice heard once Bo was in too wasn't said likely Bo"
+    );
+}
+
+/// A call of the Meet `people` were in from its start, heard whole as
+/// `takes`, and told apart where voices are kept in `keeps`, its folder
+/// beside them.
+fn told_apart(people: &[&str], takes: &[([f32; 2], bool)], keeps: &Keeps) -> Writing {
+    let book = Shared::new(Book::default());
+    book.lock().put(Record {
+        folder: keeps.file.with_file_name("call:e1"),
+        ..in_meet(people)
+    });
+    let look = Seen {
+        people: people.iter().map(|&name| name.to_owned()).collect(),
+        known: Some(Known::Meet),
+        present: people.iter().map(|name| present(name, 0)).collect(),
+    };
+    book.lock().saw("call:e1", look, STARTED + HOUR);
+    let mut writing = Writing {
+        whole: true,
+        ..Writing::default()
+    };
+    hear_takes(&mut writing, takes);
+    tell_apart(&book, "call:e1", &mut writing, "Joel", Some(keeps));
+    writing
+}
+
+#[test]
+fn a_meet_alone_with_someone_keeps_their_voice_and_a_later_call_names_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let keeps = Keeps {
+        file: folder.path().join("voices.json"),
+        model: "/models/titanet".to_owned(),
+    };
+    let both: Vec<([f32; 2], bool)> = [(ADA, true), (BO, true)].repeat(10);
+    let before = told_apart(&["Ada", "Bo"], &both, &keeps);
+    assert_eq!(
+        (names(&before.lines)[..2].to_vec(), keeps.read().people()),
+        (vec![None, None], 0),
+        "a voice was named with none kept, or a call of several kept one"
+    );
+    told_apart(&["Ada"], &[(ADA, true); 12], &keeps);
+    assert_eq!(
+        keeps.read().people(),
+        1,
+        "a Meet with only Ada in it didn't keep her voice"
+    );
+    let after = told_apart(&["Ada", "Bo"], &both, &keeps);
+    assert_eq!(
+        names(&after.lines)[..2],
+        [Some("Ada"), None],
+        "Ada's voice wasn't named from the one kept, or Bo's, with none kept, was"
+    );
+    assert_eq!(
+        after.guesses.as_deref(),
+        Some("Voice 2 may be Ada or Bo. Ada is named by how they sounded on an earlier call."),
+        "the transcript didn't say where Ada's name came from, or still guessed at her voice"
     );
 }
 
@@ -1333,6 +1390,7 @@ fn the_speaker_models_compiled_model_stays_through_a_load_of_parakeet() {
         device: "NPU".to_owned(),
         cache: Some(cache.path().to_owned()),
         voices: Some(PathBuf::from("/models/titanet.onnx")),
+        keeps: None,
     };
     // The speaker model as a piece of a take loads it, but for OpenVINO:
     // what it's loaded from and where it's to keep what it compiles.
@@ -1388,6 +1446,7 @@ fn kept_with(cache: Option<PathBuf>) -> Option<PathBuf> {
         device: "NPU".to_owned(),
         cache,
         voices: Some(PathBuf::from("/models/titanet.onnx")),
+        keeps: None,
     };
     let mut given = None;
     let _ = embed_with(

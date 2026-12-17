@@ -3,9 +3,10 @@
 //! call with several people on it can name their voice (kept.rs).
 //!
 //! They're kept only where the machine says so, the module's
-//! `keepsVoices`. Where it doesn't, no call keeps a voice, no voice takes
-//! a name from one, and a file kept before is removed as the daemon
-//! starts, so that one setting forgets every voice.
+//! `keepsVoices`, in `call-transcripts/voices.json` in the state folder,
+//! beside what owed.rs keeps. Where it doesn't, no call keeps a voice,
+//! no voice takes a name from one, and a file kept before is removed as
+//! the daemon starts, so that one setting forgets every voice.
 //!
 //! What's kept of a voice is its name, when the call it was heard on
 //! started, and its sound (kept.rs): 192 numbers summed over the pieces
@@ -28,7 +29,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::{Kept, NEAR, Sound};
-use crate::private::write_whole;
+use crate::private::{make_folder, write_whole};
 
 /// The most calls one person's voice is kept from.
 pub const MOST_OF_ONE: usize = 8;
@@ -79,11 +80,13 @@ pub enum Keeping {
 }
 
 impl Keeps {
-    /// Where the service says voices are kept, where it says they are:
-    /// none where it doesn't, or names no speaker model, and then a file
-    /// kept before is removed.
+    /// Where voices are kept, where the service says they are, by
+    /// `CALL_TRANSCRIPTS_KEEPS_VOICES` being 1: `voices.json` beside what
+    /// owed.rs keeps in the state folder. None where it doesn't say so,
+    /// or names no speaker model, and then a file kept before is
+    /// removed; and none with no state folder to keep them in.
     pub fn settle(voices: Option<&Path>) -> Option<Self> {
-        let file = std::env::var_os("CALL_TRANSCRIPTS_KEPT_VOICES").map(PathBuf::from)?;
+        let file = crate::owed::file()?.with_file_name("voices.json");
         let keeps = std::env::var_os("CALL_TRANSCRIPTS_KEEPS_VOICES").is_some_and(|on| on == "1");
         Self::settled(file, keeps, voices)
     }
@@ -95,6 +98,9 @@ impl Keeps {
                 model: model.to_string_lossy().into_owned(),
             }),
             _ => {
+                if forget(&file) {
+                    eprintln!("call-transcripts: the voices kept are forgotten, none being kept");
+                }
                 None
             }
         }
@@ -124,9 +130,11 @@ impl Keeps {
         }
     }
 
-    /// Writes `kept` whole, readable by Joel alone.
+    /// Writes `kept` whole, readable by Joel alone, in a folder made his
+    /// alone where it isn't there.
     pub fn write(&self, kept: &KeptVoices) -> std::io::Result<()> {
         let text = serde_json::to_string(kept).map_err(std::io::Error::other)?;
+        self.file.parent().map_or(Ok(()), make_folder)?;
         write_whole(&self.file, &text)
     }
 }
@@ -150,7 +158,17 @@ impl KeptVoices {
         });
         let person = &mut self.people[index];
         person.voices.retain(|voice| voice.at != at);
-        let keeping = Keeping::Kept;
+        let mut rest = Sound::default();
+        for voice in &person.voices {
+            rest.join(&voice.sound);
+        }
+        let like =
+            person.voices.is_empty() || sound.apart(&rest).is_some_and(|apart| apart <= NEAR);
+        let keeping = match (like, person.voices.len()) {
+            (true, _) => Keeping::Kept,
+            (false, 1) => Keeping::LetGo,
+            (false, _) => Keeping::Unlike,
+        };
         match keeping {
             Keeping::Kept => person.voices.push(Voice { at, sound }),
             Keeping::LetGo => person.voices.clear(),
@@ -207,7 +225,7 @@ pub(crate) mod tests {
     /// Voices kept in `folder`, of one speaker model.
     pub(crate) fn keeps(folder: &Path) -> Keeps {
         Keeps {
-            file: folder.join("voices.json"),
+            file: folder.join("state/voices.json"),
             model: "/models/titanet".to_owned(),
         }
     }

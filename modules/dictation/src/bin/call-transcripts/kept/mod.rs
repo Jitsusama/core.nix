@@ -314,7 +314,8 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// The rule's cases, whose `sound` and `kept` the cases under kept/ share.
+/// The rule's cases, whose `sound`, `kept` and `far_end` the cases under
+/// kept/ share.
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -591,7 +592,9 @@ pub(crate) mod tests {
         }
     }
 
-    fn far_end(said: &[(&[f32], usize)]) -> Vec<Heard> {
+    /// A far end's worded pieces: so many that sound as each embedding
+    /// does, one after another, for the cases here and under kept/.
+    pub(crate) fn far_end(said: &[(&[f32], usize)]) -> Vec<Heard> {
         said.iter()
             .flat_map(|&(embedding, pieces)| (0..pieces).map(move |_| heard(embedding, true)))
             .collect()

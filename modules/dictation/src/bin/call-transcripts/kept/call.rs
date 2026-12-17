@@ -50,8 +50,37 @@ pub fn name(
     in_meet: Option<&[Who]>,
     from: &FromKept,
 ) -> Vec<(usize, String)> {
-    let _ = (lines, record, seen, in_meet, from.sounds, from.kept);
-    Vec::new()
+    if !matches!(record.known, Some(Known::Meet | Known::Tuple)) {
+        return Vec::new();
+    }
+    let mut present: Vec<&str> = record.people.iter().map(String::as_str).collect();
+    for person in &seen.present {
+        if !present.contains(&person.name.as_str()) {
+            present.push(&person.name);
+        }
+    }
+    let who = super::who(from.sounds, from.kept, &present);
+    let mut named = Vec::new();
+    for (voice, (sound, who)) in from.sounds.iter().zip(who).enumerate() {
+        let mut theirs = lines.iter().filter(|line| line.voice == Some(voice));
+        if theirs.next().is_none_or(|line| line.name.is_some()) {
+            continue;
+        }
+        let can_be = |name: &str| match in_meet.and_then(|in_meet| in_meet.get(voice)) {
+            None => true,
+            Some(Who::Is(sure) | Who::Likely(sure)) => sure == name,
+            Some(Who::MayBe(names)) => names.iter().any(|one| one == name),
+        };
+        let name = who.filter(|&name| can_be(name));
+        eprintln!("{}", weighed(sound, from.kept, name.is_some()));
+        if let Some(name) = name {
+            for line in lines.iter_mut().filter(|line| line.voice == Some(voice)) {
+                line.name = Some(name.to_owned());
+            }
+            named.push((voice, name.to_owned()));
+        }
+    }
+    named
 }
 
 /// The journal's line for a voice held against those `kept`: how much
@@ -105,7 +134,34 @@ pub fn said_of(named: &[(usize, String)]) -> Option<String> {
 /// (`Largest::alone`). What came of it is said in the journal, with no
 /// name.
 pub fn keep(keeps: &Keeps, record: &Record, me: &str, heard: &[Heard]) {
-    let _ = (keeps, record, me, heard, Largest::alone, Keeping::Kept);
+    let [name] = record.people.as_slice() else {
+        return;
+    };
+    if record.known != Some(Known::Meet) || record.them(me).as_ref() != Some(name) {
+        return;
+    }
+    let key = &record.key;
+    let Some(sound) = super::largest(heard).and_then(Largest::alone) else {
+        eprintln!(
+            "call-transcripts: their side's voice isn't kept, not one voice heard enough, {key}"
+        );
+        return;
+    };
+    let pieces = sound.pieces();
+    let mut kept = keeps.read();
+    let came = match kept.keep(name, record.started, sound) {
+        Keeping::Kept => "kept",
+        Keeping::Unlike => "not kept, unlike what several calls kept of them",
+        Keeping::LetGo => "not kept, and the one call kept of them let go, the two unlike",
+    };
+    match keeps.write(&kept) {
+        Ok(()) => eprintln!(
+            "call-transcripts: their side's voice, heard in {pieces} pieces, is {came}; {} \
+             people are kept, {key}",
+            kept.people()
+        ),
+        Err(why) => eprintln!("call-transcripts: keeping their side's voice: {why}"),
+    }
 }
 
 #[cfg(test)]
@@ -117,7 +173,7 @@ mod tests {
 
     use super::*;
     use crate::kept::store::tests::keeps;
-    use crate::kept::tests::{kept, sound};
+    use crate::kept::tests::{far_end, kept, sound};
     use crate::presence::Present;
 
     const ADA: [f32; 3] = [1.0, 0.0, 0.0];
@@ -309,17 +365,6 @@ mod tests {
             [Some("Ada")],
             "a voice wasn't named for someone the Meet was seen to have in"
         );
-    }
-
-    fn far_end(said: &[(&[f32], usize)]) -> Vec<Heard> {
-        let piece = |embedding: &[f32]| Heard {
-            embedding: embedding.to_vec(),
-            samples: 3 * RATE,
-            worded: true,
-        };
-        said.iter()
-            .flat_map(|&(embedding, pieces)| (0..pieces).map(move |_| piece(embedding)))
-            .collect()
     }
 
     #[test]
