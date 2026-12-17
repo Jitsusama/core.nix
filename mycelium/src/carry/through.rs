@@ -29,10 +29,12 @@ use crate::share::exchange::Places;
 use crate::share::tree::content;
 use crate::wire::{Reply, Request, Response, Start, Started, Taking, Tell};
 
+mod looks;
 mod may_be_given;
 mod pi_carry_said;
 
-/// How long between looks at what a carry waits for.
+/// How long between looks at what a carry waits for, once a wait
+/// has run a while ([`looks::Looks`]).
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 
 /// How long the node may take to list its ties.
@@ -106,6 +108,8 @@ pub struct Through {
     /// them.
     handover: PathBuf,
     until: Instant,
+    /// How long the next look of the wait in hand is slept for.
+    looks: looks::Looks,
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
@@ -209,6 +213,7 @@ impl Through {
             quest: quest.to_owned(),
             handover,
             until: Instant::now() + patience,
+            looks: looks::Looks::default(),
             afresh_by: None,
             held: None,
             first: None,
@@ -1218,6 +1223,7 @@ impl Hands for Through {
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
         self.gave = Gave::Nothing;
+        self.looks.anew();
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
@@ -1337,6 +1343,7 @@ impl Hands for Through {
     }
 
     fn start(&mut self, start: Start) -> Result<Started, String> {
+        self.looks.anew();
         match self.ask(&Request::Start(start))? {
             Response::Started(started) => Ok(*started),
             other => Err(format!("the node answered {other:?} for a start")),
@@ -1362,12 +1369,17 @@ impl Hands for Through {
         if Instant::now() >= self.until || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
+        self.looks.sleep();
         true
     }
 
     fn wait_afresh(&mut self) {
         let now = Instant::now();
+        // The first is the answer's wait beginning; each after it is
+        // that same wait going on, whose looks stay as far apart.
+        if self.afresh_by.is_none() {
+            self.looks.anew();
+        }
         let most = *self.afresh_by.get_or_insert(now + ANSWERED_AT_MOST);
         self.until = (now + ANSWERED_WITHIN).min(most);
     }
@@ -1401,10 +1413,9 @@ impl Hands for Through {
         if ended || self.stopped() {
             return false;
         }
-        thread::sleep(LOOK_EVERY);
         // What the other machine took to hold them is none of the
         // time the sessions here have to carry and to end.
-        self.until += LOOK_EVERY;
+        self.until += self.looks.sleep();
         true
     }
 
