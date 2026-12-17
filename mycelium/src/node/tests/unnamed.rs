@@ -18,6 +18,7 @@ fn line_to(machine: &str) -> given::Line {
         words: Some(way_to(machine)),
         by_file: true,
         pinned: Box::new(|| None),
+        bulk: None,
     }
 }
 
@@ -29,6 +30,7 @@ fn ssh_line(said: Option<&str>) -> given::Line {
         words: None,
         by_file: true,
         pinned: Box::new(move || said.clone()),
+        bulk: None,
     }
 }
 

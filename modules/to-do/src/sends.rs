@@ -38,7 +38,7 @@ const SILENT: &str = "the node gave no answer in time";
 /// machine to take a steer (mycelium's `link/starts.rs`), so a slow
 /// link's answer is heard and not taken for none: else the same done
 /// is sent again while the first is still on its way.
-const PATIENCE: Duration = Duration::from_secs(35);
+pub const PATIENCE: Duration = Duration::from_secs(35);
 
 /// The most characters of the node's own words said on to the journal.
 const WORDS: usize = 200;
@@ -46,6 +46,28 @@ const WORDS: usize = 200;
 /// The most bytes of the node's taken with no line's end among them
 /// before it is given up on, well past any answer it gives.
 const LINE_MOST: usize = 1 << 20;
+
+/// Why the node didn't steer a session: the code its refusal bore,
+/// none where it gave no answer or one with no code, and why, as
+/// [`asked`] words it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unsteered {
+    pub code: Option<String>,
+    pub why: String,
+}
+
+/// One the node never answered by a refusal, for `why`.
+fn unheard(why: String) -> Unsteered {
+    Unsteered { code: None, why }
+}
+
+/// One the node couldn't be asked or heard for.
+fn failed(why: &io::Error) -> Unsteered {
+    unheard(match why.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => SILENT.to_owned(),
+        _ => format!("the node couldn't be asked or heard: {why}"),
+    })
+}
 
 /// What hands a done to its session, or says why it couldn't.
 pub type Hand = Box<dyn Fn(&Done) -> Result<(), String> + Send + Sync>;
@@ -133,12 +155,15 @@ fn line_by(
 /// what the node said, in its own words cut and then blanked, or that it
 /// gave no answer in time, hung up, or couldn't be asked or heard. A
 /// node that takes no asker is waited on with no end: the connecting
-/// itself has no bound.
-fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
-    let failed = |why: io::Error| match why.kind() {
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => SILENT.to_owned(),
-        _ => format!("the node couldn't be asked or heard: {why}"),
-    };
+/// itself has no bound. A refusal's code is given beside its words, so
+/// what asks can tell a steer refused for what it says from one the
+/// node couldn't hand over (laid.rs).
+///
+/// # Errors
+///
+/// When the node didn't steer, with why.
+pub fn asked(node: &Path, ask: &Value, patience: Duration) -> Result<(), Unsteered> {
+    let failed = |why: io::Error| failed(&why);
     let mut stream = UnixStream::connect(node).map_err(failed)?;
     let until = Instant::now() + patience;
     stream.set_write_timeout(Some(patience)).map_err(failed)?;
@@ -146,7 +171,7 @@ fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
     let mut heard = Vec::new();
     loop {
         let Some(line) = line_by(&mut stream, &mut heard, until).map_err(failed)? else {
-            return Err("the node hung up before answering".to_owned());
+            return Err(unheard("the node hung up before answering".to_owned()));
         };
         let Some(answer) = spoken(&line).map_err(failed)? else {
             continue;
@@ -158,12 +183,22 @@ fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
             return Ok(());
         }
         let error = &answer["error"];
-        let Some(why) = error["message"].as_str().or_else(|| error.as_str()) else {
-            return Err("the node refused and gave no reason".to_owned());
+        let code = error["code"].as_str().map(str::to_owned);
+        let why = match error["message"].as_str().or_else(|| error.as_str()) {
+            Some(why) => {
+                let cut: String = why.chars().take(WORDS).collect();
+                format!("the node said {:?}", blanked(&cut))
+            }
+            None => "the node refused and gave no reason".to_owned(),
         };
-        let cut: String = why.chars().take(WORDS).collect();
-        return Err(format!("the node said {:?}", blanked(&cut)));
+        return Err(Unsteered { code, why });
     }
+}
+
+/// Whether the node at `node` steered as `ask` says, and why not in
+/// words alone, as [`asked`] gives them.
+fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
+    asked(node, ask, patience).map_err(|unsteered| unsteered.why)
 }
 
 /// What the journal is told of the first send of `done` that wasn't

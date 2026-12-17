@@ -41,6 +41,9 @@ LOCK = "lock:"
 # The word among an area's tests that names none: it asks for one VM test
 # sent through the change itself.
 THERE = "there"
+# The word among an area's tests that names none either: it has them owed by
+# the subtests that reach the change, not whole.
+SUBTESTS = "subtests"
 # A pattern holding one names no one file, since the shell, or Nix in a .nix
 # file, fills it in, so it's passed over and goes unchecked.
 SHELL_VARIABLE = "$"
@@ -54,7 +57,8 @@ def must_run_patterns(must_run: Path) -> tuple[list[str], list[str]]:
     """Give the path patterns of must-run.txt's areas, and the tests they run.
 
     A check's pattern keeps its `check:` and an input's its `lock:`; the
-    tests are each named once, in the order met, without the word `there`.
+    tests are each named once, in the order met, without the words `there`
+    and `subtests`.
     """
     patterns = []
     tests: list[str] = []
@@ -66,7 +70,8 @@ def must_run_patterns(must_run: Path) -> tuple[list[str], list[str]]:
         if not arrow:
             sys.exit(f"{must_run}: the {area} line has no '=>' before its VM tests.")
         patterns.extend(paths.split())
-        tests.extend(test for test in run.split() if test != THERE and test not in tests)
+        named = (test for test in run.split() if test not in {THERE, SUBTESTS})
+        tests.extend(test for test in named if test not in tests)
     return patterns, tests
 
 

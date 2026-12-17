@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, LetGo, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod cases;
 mod gone;
 mod held;
 mod laid;
@@ -3071,6 +3072,7 @@ impl Store for Folders {
     }
 
     fn changes(&self) -> io::Result<Changes> {
+        cases::run_in_a_runtime();
         let (sender, changes) = mpsc::unbounded_channel();
         // Before the watch is asked for, so one made now tells this
         // reader from its first change.
@@ -4133,8 +4135,6 @@ fn stat(pid: i32) -> Option<Stat> {
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use serde_json::json;
 
     use super::*;

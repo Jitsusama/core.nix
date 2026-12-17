@@ -121,7 +121,10 @@ describe("a session carried back to a room where the tree it left stands", () =>
 		expect(printOf(aside), "everything in the tree put aside").toBe(stood);
 		expect(printOf(room.store), "everything in the store").toBe(before);
 		expect(visibleIn(room.trees)).toEqual(["app"]);
-		expect(readdirSync(join(room.trees, "app"))).toEqual(["src"]);
+		expect(
+			readdirSync(join(room.trees, "app")).sort(),
+			"the tree and its hypha's mark",
+		).toEqual([".quest", "src"]);
 		expect(readdirSync(room.making), "left where it was made").toEqual([]);
 	});
 
@@ -740,7 +743,7 @@ describe("telling a returning session where its earlier tree went", () => {
 		expect(steer).toMatchObject({ from: "machine", by: "pi-carry" });
 		expect(steer).not.toHaveProperty("act");
 		expect(steer?.text).toBe(
-			'This session was carried back to a machine it had left a tree on. Each tree that still stood at its place there was put aside whole for the carried one: the one that stood at "/home/w/world/trees/app/src" is kept at "/kept/app+src.earlier-1", with the carried one in its place; the one that stood at "/home/w/world/trees/lib" is kept at "/kept/lib.earlier-2", with the carried one in its place; the one that stood at "/home/w/world/trees/sent" is kept at "/kept/sent.earlier-3", and the carried one couldn\'t be put in its place. The carried trees hold what this session was carried with; anything else it wants from one put aside is read there. Nothing removes a tree put aside.',
+			'This session was carried back to a machine it had left a tree on. Each tree that still stood at its place there was put aside whole for the carried one: the one that stood at "/home/w/world/trees/app/src" is kept at "/kept/app+src.earlier-1", with the carried one in its place; the one that stood at "/home/w/world/trees/lib" is kept at "/kept/lib.earlier-2", with the carried one in its place; the one that stood at "/home/w/world/trees/sent" is kept at "/kept/sent.earlier-3", and the carried one couldn\'t be put in its place. The carried trees hold what this session was carried with; anything else it wants from one put aside is read there. A tree put aside is kept 30 days; after that a sweep removes it once no hypha it was kept for has a session living on this machine, so take from it what is to be kept.',
 		);
 	});
 

@@ -2,7 +2,7 @@
  * pi's guard lists a sparse index as it stands, refuses git where a
  * folder the index keeps closed stands in the working tree, and tells
  * git to open none. Real git throughout: the trees under a closed
- * folder are taken off the disk, as they are in a World tree, so a
+ * folder are taken off the disk, as they are in a Wharf tree, so a
  * listing that opens one fails where one that doesn't goes through.
  */
 import { spawnSync } from "node:child_process";

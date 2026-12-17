@@ -1226,6 +1226,30 @@ record keeps so may be answered so while the node can't read all the
 `end` kind needs. The answer names no address, title or quest, and an
 ask of more ids is refused in words.
 
+How sessions stand on another machine is asked of a node at its own
+socket by `{"StandsOn": {"machine", "sessions"}}`, 256 ids at most
+and each within 128 bytes, and answered `{"Stands": {session:
+stands}}` as the ask above is, each id asked once. Named its own
+machine, the node answers as above. Of another it asks that machine
+once over the link that reaches it now, waiting thirty seconds, and
+passes on what came back of the ids asked alone, an id left out as
+`{"is": "unknown"}`. That is the word of the machine a link here
+reaches under that name, which chose each word of it: nothing a node
+does goes by it, and whoever purges purges on none of it. It is passed
+on whole or not at all, so a word longer than 128 bytes or one a log
+line would escape, an `ended` judged by more than eight rules and an
+answer to anything else each pass on nothing. The node dials nothing
+for it, a machine whose link it let rest no more than one no link
+reaches, and keeps one such ask out to a machine at a time, a second
+refused while it is. Every refusal is in words that open with the
+machine's name and end on what to do: no link reaches it now, one is
+out to it, it or its link here is from before the ask, or it answered
+nothing that can be passed on, in time or at all, its own words
+following where it said any. A worker socket takes no such line.
+`mycelium stands --on MACHINE SESSION...` asks it, and prints each
+line opening with the machine, or with `-o json` the answer in one
+line.
+
 `mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
 nothing: it says which trees may go, and what removes one is the harness
 that cut it. A claim is a file of JSON in FOLDER whose name ends
@@ -1503,8 +1527,9 @@ takes null for either. Asked again with another `deep`, in whatever
 order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
-one of `unknown-ask`, `unknown-kind` or `not-an-ask`, or `refused` for an
-ask understood that it couldn't do, its message saying why.
+one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
+steer that is none by what it says, or `refused` for an ask understood
+that it couldn't do, its message saying why.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1513,6 +1538,19 @@ answered once that machine has it, and the connection's other asks are
 answered meanwhile, so a steer to a far machine holds up no watch. A
 session no machine runs, or one two do, is `refused`, saying which, as
 is a carry told by an address its session is not listed by.
+A steer this node reads as none by what it says alone is
+`not-a-steer`, its message the words `Steer` refuses it in: an act
+it doesn't know, a field out of shape, a field its act may not name,
+an address that is none, or `typed` said of anything but the person's
+bare words or other than as `true`. The node reads that before who
+asks and before it looks for the session, so it is answered at once
+and the same of a session here, of one on another machine and of
+nobody, and nothing is handed on. The code is this node's reading
+alone: a steer it takes that the far machine's node refuses for what
+it says is `refused`, that node's words crossing the link as words,
+and a node from before this code answers `refused` for all of them.
+So a caller takes `not-a-steer` as final, the steer never to be sent
+again as it stands, and `refused` as not known to be.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.

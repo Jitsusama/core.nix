@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| The sessions a worker's viewers show, said over a link (`Frame::Watched`) | 20JEF4 | nothing: a frame over a link that stands | no retry and no clock: whole as the link comes up where any is shown, whole again at each change of the set; a link that ends is told it whole by the next | none | 8 ids a frame, one of more refused whole, and an id past 128 bytes counted and left out; a named session's `footer` goes on `PACE`, 10 s, as the row above says of an end told whole | one set an end, in memory, gone with the link; a frame that moves the set has the end judge each session it tells once more |

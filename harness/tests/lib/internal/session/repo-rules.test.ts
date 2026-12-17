@@ -79,10 +79,10 @@ describe("a tree in a repo whose rules pi did not load at start", () => {
 		expect(note).toContain("Use tabs.");
 	});
 
-	// A World tree holds its checkout in src/, and the rules sit there.
+	// A Wharf tree holds its checkout in src/, and the rules sit there.
 	it("reads them from the one checkout below a tree that has none of its own", () => {
-		const tree = join(root, "world-tree");
-		const checkout = treeWith("world-tree/src", "AGENTS.md", "Use dev.\n");
+		const tree = join(root, "wharf-tree");
+		const checkout = treeWith("wharf-tree/src", "AGENTS.md", "Use dev.\n");
 		mkdirSync(join(checkout, ".git"));
 		mkdirSync(join(tree, "target"));
 		const note = repoRulesNote({

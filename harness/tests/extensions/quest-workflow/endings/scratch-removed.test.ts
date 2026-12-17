@@ -101,6 +101,70 @@ describe("scratchRemoved", () => {
 		);
 	});
 
+	describe("where temporary folders lie apart from the scratches", () => {
+		const sealed: (
+			quest: string,
+			signal: undefined,
+			measure: Measure,
+			root: string,
+			users: (dir: string) => number[],
+			temps: string,
+		) => Promise<string | undefined> = scratchRemoved;
+		const sizes =
+			(held: Record<string, number>): Measure =>
+			async (path) =>
+				path in held ? { bytes: held[path] ?? 0, complete: true } : undefined;
+
+		it("removes the quest's temporary folder with its scratch, and counts what both held", async () => {
+			const dir = join(root, "workspaces", ID);
+			const temps = join(root, "quest-temp");
+			mkdirSync(dir, { recursive: true });
+			mkdirSync(join(temps, ID, "build"), { recursive: true });
+			mkdirSync(join(temps, "QEST-20261001-OTHERS"));
+
+			const said = await sealed(
+				ID,
+				undefined,
+				sizes({ [dir]: 2e9, [join(temps, ID)]: 1.5e9 }),
+				join(root, "workspaces"),
+				nobody,
+				temps,
+			);
+
+			expect(existsSync(dir), `${dir} is removed`).toBe(false);
+			expect(existsSync(join(temps, ID)), "its temporary folder too").toBe(
+				false,
+			);
+			expect(
+				existsSync(join(temps, "QEST-20261001-OTHERS")),
+				"another quest's stays",
+			).toBe(true);
+			expect(said).toBe("Removed its scratch folder, which held 3.5 GB.");
+		});
+
+		it("leaves both while a process works in the temporary folder", async () => {
+			const dir = join(root, "workspaces", ID);
+			const temps = join(root, "quest-temp");
+			mkdirSync(dir, { recursive: true });
+			mkdirSync(join(temps, ID), { recursive: true });
+
+			const said = await sealed(
+				ID,
+				undefined,
+				holds(1e9),
+				join(root, "workspaces"),
+				(folder) => (folder === join(temps, ID) ? [7] : []),
+				temps,
+			);
+
+			expect(existsSync(dir), `${dir} is kept`).toBe(true);
+			expect(existsSync(join(temps, ID)), "its temporary folder too").toBe(
+				true,
+			);
+			expect(said).toContain("still works in it");
+		});
+	});
+
 	it("says nothing when the quest has no scratch folder", async () => {
 		expect(
 			await scratchRemoved(ID, undefined, async () => undefined, root, nobody),

@@ -78,6 +78,48 @@ fn every_word_a_part_is_unsent_in_stays_under_the_bound_with_the_longest_names()
 }
 
 #[test]
+fn every_word_a_send_is_not_taken_in_stays_under_the_bound_and_opens_with_its_machine() {
+    let here = format!("kestrel-{}", "l".repeat(250));
+    let to = format!("tern-{}", "n".repeat(250));
+    let session = "0193-ab".repeat(40);
+    let why = "Permission denied (os error 13) ".repeat(20);
+    let said = [
+        unsent::no_send_said(&here),
+        unsent::not_going(&here, &session, &to),
+        unsent::in_hand_most(&here),
+        unsent::uncounted(&here, &why),
+        unsent::none_asked(&here, &session, &to),
+        unsent::shares_none(&here),
+    ];
+
+    for words in said {
+        let many = words.chars().count();
+        assert!(many < MOST, "{many} characters: {words}");
+        assert!(
+            words.starts_with("kestrel-l"),
+            "it opens with its machine: {words}"
+        );
+        assert!(!words.contains('\n'), "one line: {words}");
+    }
+    assert_eq!(
+        unsent::not_going("kestrel", "0193-ab", "tern"),
+        "kestrel sends no part of 0193-ab to tern: no carry of it here is marked as going \
+         there; carry it there, which marks it, and ask again"
+    );
+    assert_eq!(
+        unsent::uncounted("kestrel", "Permission denied (os error 13)"),
+        "kestrel couldn't count a send among what it holds (Permission denied (os error \
+         13)), so it sends nothing that could be stopped under; see that folder's owner, \
+         group and mode on kestrel and ask again"
+    );
+    assert_eq!(
+        unsent::none_asked("kestrel", "0193-ab", "tern"),
+        "kestrel's node holds no send of 0193-ab to tern: none was asked since it started; \
+         ask the send again, which goes on from what is staged"
+    );
+}
+
+#[test]
 fn a_name_past_its_bound_is_said_by_its_two_ends() {
     assert_eq!(short("tern", 36), "tern", "a name within it whole");
     assert_eq!(

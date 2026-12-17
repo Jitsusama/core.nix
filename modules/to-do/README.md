@@ -183,6 +183,35 @@ these that holds:
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
 
+## Rows Drawn
+
+`{"ask": "drawn", "item", "of", "said"}` is the launcher's word that it
+drew the row of a to-do a session on another machine said, `of` and
+`said` as that to-do's record gives them in its acts' asks. It is
+answered `{"drawn": true}`, or refused as an act that names `of` is:
+`unknown-item`, `bad-ask` or `changed`, and then nobody is told.
+
+Only on that word is the to-do's session told that its to-do is laid at
+the person's side ([`src/laid.rs`][laid]): the node is asked to steer
+it with the act `laid`, the to-do's key as `want`, the count of the
+saying drawn as `raised`, `from` the machine and `by` its to-do
+program. A to-do the daemon reads and tells, which no launcher says it
+drew, tells its session nothing.
+
+- Once for each saying in a run of the daemon, however often its row is
+  said drawn; a session that gives no address, no name or no count of
+  its saying is told nothing.
+- One not handed over is sent again with the waits a done has, six
+  times in all, and then no more for that saying.
+- One the node refuses under a code other than `refused` is sent no
+  more at once: it was refused for what it says, as a node from before
+  the act may.
+- It rests while its session has ended, and ends once that session says
+  that saying no longer.
+
+The journal is told of each word handed over and of each given up on.
+A session never told asks the person itself.
+
 ## Retries
 
 His done on a to-do a session on another machine said is handed to that
@@ -256,3 +285,4 @@ What it does not do:
 [acts]: src/acts.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
+[laid]: src/laid.rs

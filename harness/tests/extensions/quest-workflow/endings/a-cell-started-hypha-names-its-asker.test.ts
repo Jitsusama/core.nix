@@ -438,9 +438,7 @@ describe("a hypha a cell-started session made before its record named an asker",
 
 		expect(refused(held).guidance).toContain("The person may have asked for");
 		expect(made.state.questStatus).not.toBe("retired");
-		expect(made.row()?.asked).toContain(
-			"since no node says a cell asked for it",
-		);
+		expect(made.row()?.asked).toContain("since you may have asked for it");
 	});
 
 	// Such a hypha is more likely a cell's than theirs, so the road to

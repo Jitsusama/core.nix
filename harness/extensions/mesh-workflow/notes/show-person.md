@@ -89,7 +89,7 @@ resolves itself, with `how` and `resolvedAt`, when a session
 merges or closes that change through `review_offer`; its session,
 or a later one on its quest, takes it back with `withdraw` once it
 no longer applies ("taken back"); and it goes when its quest
-concludes or retires ("its quest ended"), as that session ends it
+concludes or retires ("its hypha ended"), as that session ends it
 or, from any session, within a minute. A look that asks nothing
 back resolves as "seen" within a minute of the person opening it,
 and carries an `expiresAt` a day after it was pointed at: past it,

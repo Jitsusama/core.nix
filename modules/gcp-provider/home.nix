@@ -96,7 +96,9 @@ in
       ];
       description = ''
         The zones a make tries, in order, passing one out of stock for the
-        next.
+        next: zones of us-central1 alone, since the costs the provider
+        says are that region's list prices, rounded up so none is below
+        what a machine bills.
       '';
     };
     subnet = mkOption {
@@ -297,7 +299,8 @@ in
       type = types.listOf types.str;
       example = [ "c3-standard-4-spot" ];
       description = ''
-        The shapes offered, of those provider.sh prices.
+        The shapes offered, one or more of those provider.sh prices: a
+        shape it doesn't price is refused as the provider is built.
       '';
     };
     machineType = mkOption {

@@ -6,7 +6,7 @@ in its own `tests`, under `tests/`, and:
 - `above_kept.rs`: the quests kept above a quest a worker is given
   to write or as a session, whose README alone it is served: the
   READMEs here walked up, whoever wrote each, as far as the first
-  quest that says it is none of the realm's; the line kept of them
+  quest that doesn't say it is the realm's; the line kept of them
   as the gift is made and again as the worker writes the quest's
   README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
@@ -20,6 +20,16 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+- `beside_marks.rs`: what a worker keeps of the word of the machine
+  that made it, of the other machines that one made: which were
+  given each quest, which reach one without being given it and
+  which write one, each an empty file that stands while that
+  machine can't be reached.
+- `beside_record.rs`: a quest's record crossing between two
+  workers the same machine made, over their own link and by that
+  machine's kept word alone: what one says to the other, what it
+  takes, what it turns away, and what it holds back from its
+  maker until the maker says it.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
@@ -33,6 +43,9 @@ in its own `tests`, under `tests/`, and:
   the other end names live: what its word brings back, and, where it
   missed the end, the quest shared again as ended until that end has
   taken the README that ended it, eight such quests a link at once.
+- `failed_named.rs`: a look's or a take's failure said with what it
+  failed at, since the system's own error names no file, and what
+  an act that failed still says where it has more to say.
 - `gifts_moved.rs`: when this machine's gifts last moved, said in
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
@@ -44,9 +57,21 @@ in its own `tests`, under `tests/`, and:
   it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
+- `known_there.rs`: the quests a worker names as shared, judged as
+  it first names each: one it began is taken up, and one this
+  machine knows and never gave it is named back to it, which stops
+  the worker's own share of it.
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
+- `marking.rs`: the mark an arrival judged let is made on, kept to
+  be made away from where it was judged, and what it keeps first
+  for one let on the asking machine's own word.
+- `on_its_word.rs`: a quest this machine holds on the word of a
+  worker machine beside it, the machine that made both having said
+  nothing of it: the mark that says so, read as that maker's word by
+  nothing; what holds a quest to that word (nothing of it held here
+  before); and how many are held on one machine's word and on all.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until
@@ -54,6 +79,11 @@ in its own `tests`, under `tests/`, and:
 - `quest_looked.rs`: a look's walk of one shared quest, what the
   look gathers of each as it goes, and how it says the quests it
   shares.
+- `removed.rs`: a file of a record that a worker given its quest to
+  write removes: taken away here, kept first, where a session of the
+  quest lives on that worker, only workers ever changed the file and
+  the worker removed the copy this end holds; and otherwise left,
+  which the log says once a link a quest.
 - `rests.rs`: a look that rests: one that finds nothing moved
   since its link's last whole look, and nothing waiting on it,
   asks nothing of the disk and says nothing; a whole look comes

@@ -147,6 +147,14 @@ impl<S: Store> Shared<S> {
         let Some(Acting { name, asker: cell }) = asked.act.as_deref().cloned() else {
             return Err("this run is no act: it says none".to_owned());
         };
+        // An act runs its machine's own words, so it is no stranger's
+        // code: which was meant isn't this node's to choose.
+        if asked.stranger.is_strangers() {
+            let named = run::stranger::named(&asked.work.needs).unwrap_or(&self.machine);
+            let why = run::stranger::no_act(named);
+            refused(&why);
+            return Err(why);
+        }
         if !asked.command.is_empty() {
             refused(acts::NAMES_A_COMMAND);
             return Err(acts::NAMES_A_COMMAND.to_owned());

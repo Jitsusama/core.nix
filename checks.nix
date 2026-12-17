@@ -661,14 +661,22 @@ gather {
     ./modules/gcloud-broker/checks.nix
     ./modules/gcp-image/checks.nix
     ./modules/gcp-node/checks.nix
+    ./modules/gcp-node/bridge/checks.nix
+    ./modules/gcp-node/cores/checks.nix
+    ./modules/gcp-node/disks/checks.nix
+    ./modules/gcp-node/enters/checks.nix
     ./modules/gcp-node/health/checks.nix
+    ./modules/gcp-node/kernel/checks.nix
     ./modules/gcp-node/runs/checks.nix
+    ./modules/gcp-node/store/checks.nix
     ./modules/gcp-node/taken/checks.nix
     ./modules/gcp-node/ways/checks.nix
+    ./modules/gcp-node/worker/checks.nix
     ./modules/gcp-provider/checks.nix
     ./modules/gimp/checks.nix
     ./modules/git/checks.nix
     ./modules/git-engine/checks.nix
+    ./modules/git-upkeep/checks.nix
     ./modules/github-broker/checks.nix
     ./modules/google/checks.nix
     ./modules/gtk/checks.nix

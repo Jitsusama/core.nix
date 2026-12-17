@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# What the node's runs left in their own scopes (run-as-worker.sh),
+# What the node's runs left in their own scopes
+# (../worker/run-as-worker.sh),
 # ended once the node's own processes are gone: its unit's
 # ExecStopPost=, run as mycelium in the node's control group. A run
 # that ends by itself leaves what it began there, its stopper never

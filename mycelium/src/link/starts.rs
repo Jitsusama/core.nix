@@ -1205,7 +1205,7 @@ impl Asks {
 
 /// How an ask for a machine's copy of a quest's view says it went to
 /// no link, before that machine's name ([`Asks::hypha_of_copy`]).
-const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of the quests shared \
+const NO_ONE_COPY: &str = "no link that alone says its machine keeps copies of the hyphae shared \
                            with it reaches";
 
 /// What `machine` said to an ask for `quest`, with its `document`
@@ -1607,9 +1607,9 @@ impl Asks {
             };
             said!(
                 "mycelium: {machine}'s link here says it was started with the word that \
-                 {machine} keeps copies of the quests shared with it, for as long as this \
+                 {machine} keeps copies of the hyphae shared with it, for as long as this \
                  link stands: a node that hangs from a machine other than {machine} asks \
-                 {machine} for a quest's open view where the one it hangs from gives no \
+                 {machine} for a hypha's open view where the one it hangs from gives no \
                  answer, and asks none where the link of a second machine, other than the \
                  one it hangs from, says the word{too}"
             );
@@ -3373,7 +3373,7 @@ mod tests {
     // read and the ask put in one step, of the link that says it.
     #[tokio::test]
     async fn a_copy_is_asked_of_the_link_that_says_the_word_and_of_no_link_that_took_its_name() {
-        const NONE: &str = "no link that alone says its machine keeps copies of the quests \
+        const NONE: &str = "no link that alone says its machine keeps copies of the hyphae \
                             shared with it reaches tern now";
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
@@ -3418,7 +3418,7 @@ mod tests {
             answered = &mut copied => panic!("tern was asked nothing: {answered:?}"),
         };
         let open = matches!(&ask.asked, Asked::Hypha { document, .. } if document.as_deref() == Some("open"));
-        assert!(open, "for the quest's open view");
+        assert!(open, "for the hypha's open view");
         let (mut later, _taking) = asks.reach_said("tern", there.clone(), true);
         drop((ask, said, going));
         let unsent = copied.await.expect_err("the link dropped it");

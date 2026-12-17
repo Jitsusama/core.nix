@@ -114,7 +114,8 @@
 # id, zone, image, the VM it's attached to, unless another disk is
 # attached as boot, and when it was last attached, $ATTACHED_AT or
 # never, and detached, $DETACHED_AT or never. `images
-# describe` says the image's id, of made-gcp-machine-node-standin,
+# describe` says the image's id, of made-gcp-machine-node-standin or
+# the image $OWN_IMAGE names in its place,
 # 4485624313914713517 or $IMAGE_ID, failing when that's set empty, or of
 # made-gcp-machine-node-older, 2718281828459045235 or $OLDER_ID, then
 # the size of its disk in GiB, 9 as the image of 1 December was, or
@@ -294,7 +295,9 @@ image=4485624313914713517
 case "${1:-} ${2:-} ${3:-}" in
 "compute images describe")
   case ${4:-} in
-  made-gcp-machine-node-standin) described=${IMAGE_ID-${image}} ;;
+  made-gcp-machine-node-standin | "${OWN_IMAGE:-made-gcp-machine-node-standin}")
+    described=${IMAGE_ID-${image}}
+    ;;
   made-gcp-machine-node-older) described=${OLDER_ID-2718281828459045235} ;;
   *)
     printf 'stand-in gcloud: asked of the image %s, which is none here\n' "${4:-}" >&2
