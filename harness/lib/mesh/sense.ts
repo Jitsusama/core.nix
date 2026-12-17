@@ -99,6 +99,14 @@ export interface Sense {
 	readonly watch?: true;
 }
 
+/**
+ * Whether a sense moves only as what it watches ends: it stands in for
+ * {@link movesOnlyAsItEnds} until that is written.
+ */
+export function movesOnlyAsItEnds(_said: string): boolean {
+	return false;
+}
+
 /** A sense's line with one space between its unit and each term. */
 function spaced(said: string): string {
 	return said.trim().split(/\s+/u).join(" ");
