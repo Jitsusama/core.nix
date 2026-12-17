@@ -10,8 +10,10 @@
  * the session
  * tell them a yes as their next line closes it, and that line, where
  * a yes, takes it with no row. And where the session tries the close
- * inside a run a line of theirs began, the row that line lowered is
- * back as it was, with no bell, for their press.
+ * inside a run a line of theirs began, the row they left is back
+ * as it was, with no bell, for their press: one a line lowered, and
+ * one they answered Keep It Open, which comes back a start's count
+ * past the one they answered (lib/guardian/wanted.ts).
  *
  * Each such line of theirs is written whole in the hypha's Journey,
  * where the hour's count reads it: the judge of a yes is widened
@@ -48,9 +50,9 @@ export function closeOnTypedYes(state: QuestState, line: string): void {
 }
 
 /**
- * Put the row of the close `key` back for their press, where a line
- * of theirs left it and the session tries it inside a run a line of
- * theirs began: answers what the session is told then, or nothing
+ * Put the row of the close `key` back for their press, where they
+ * left it, by a line or on its row, and the session tries it inside
+ * a run a line of theirs began: answers what the session is told then, or nothing
  * where no row came back. `yes` is what the row's yes is called.
  */
 export function backRefused(

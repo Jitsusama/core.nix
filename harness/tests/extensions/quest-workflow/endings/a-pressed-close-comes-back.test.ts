@@ -36,6 +36,7 @@ import { stateDir } from "../../../../lib/internal/paths.ts";
 import { forgetNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import {
 	answerWant,
+	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../../lib/internal/session/wants.ts";
@@ -74,6 +75,7 @@ aHomeEachCase("quest-pressed-back-");
 afterEach(() => {
 	forgetNoPerson();
 	vi.restoreAllMocks();
+	vi.useRealTimers();
 });
 
 let root: string;
@@ -168,6 +170,7 @@ describe("a close they left by Keep It Open on its row, called again inside a ru
 			answerWant(
 				wantId("approval", was?.said === null ? "" : (was?.since ?? "")),
 				{ value: keep?.value ?? "" },
+				sessionWants(),
 				countOf(was),
 			),
 			"the press they gave before answered it",
@@ -270,6 +273,10 @@ describe("a close they left by Keep It Open, once its row is back", () => {
 		await retires();
 		const back = row();
 
+		// A start is seconds after the press and the line that brought the
+		// row back, so its clock is past the count the row came back with.
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + 2 * A_START);
 		const next = startsAgain();
 
 		expect(next.row(), "its start, its words or its count moved").toEqual(back);

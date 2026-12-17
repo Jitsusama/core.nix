@@ -13,10 +13,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-	createWants,
-	wantId,
-} from "../../../../lib/internal/session/wants.ts";
+import { createWants, wantId } from "../../../../lib/internal/session/wants.ts";
 
 const AT = new Date("2026-12-17T08:00:00.000Z");
 const BEGUN = 1_800_000_000_000;
@@ -81,8 +78,14 @@ describe("an ask said again after its answer", () => {
 		const again = raise({ past: first.counted });
 		const id = wantId("approval", AT.toISOString());
 
-		expect(wants.answer?.(id, { value: "yes" }, first.counted)).toBe(false);
-		expect(wants.answer?.(id, { value: "yes" }, again.counted)).toBe(true);
+		expect(
+			wants.answer?.(id, { value: "yes" }, first.counted),
+			"an answer to the count it was answered under was taken",
+		).toBe(false);
+		expect(
+			wants.answer?.(id, { value: "yes" }, again.counted),
+			"an answer to the count it is said under was taken",
+		).toBe(true);
 	});
 
 	it("counts anew where the count named is none", () => {
