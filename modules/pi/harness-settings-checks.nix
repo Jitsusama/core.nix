@@ -190,6 +190,7 @@
           modelProxy = null;
           nestPrograms = [ ];
           changeHostToken = null;
+          room = null;
         };
         fence.repositoryHomes = [ ];
         work.nodeWordFrees = false;
@@ -272,6 +273,14 @@
           names = [ "sections.workplace.changeHostToken" ];
         }
         {
+          what = "a cloud machine's layout";
+          settings.sections.workplace.room = {
+            root = "/atoll";
+            store = "reef.git";
+          };
+          names = [ "sections.workplace.room" ];
+        }
+        {
           what = "an empty list of a nest's programs";
           settings.sections.workplace.nestPrograms = [ ];
           names = [ "sections.workplace.nestPrograms" ];
@@ -301,7 +310,7 @@
           what = "a workplace section that is a list";
           settings.sections.workplace = [ ];
           names = [ "sections.workplace as no set" ];
-          rows = 6;
+          rows = 7;
         }
         {
           what = "another setting of the workplace";
@@ -350,7 +359,7 @@
         {
           what = "every one of them";
           settings.sections = every;
-          wanted = "jitsusama.pi.harness.settings declares sections.workplace.hidden, sections.workplace.changeHost, sections.workplace.tokenCommand, sections.workplace.modelProxy, sections.workplace.nestPrograms, sections.workplace.changeHostToken, sections.fence.repositoryHomes, sections.work.nodeWordFrees, which the harness reads from /home/osprey/.config/pi/agentic-harness.pi/config.json alone, and xdg.configHome is /srv/kestrel, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying the places hidden from fenced commands; the host a fence's token is minted for; the command a host resolves its key by; the base a real-model soak sends its requests to; the programs a fence's nest runs outside its Landlock; how a fence's token is asked for and handed on; the repository homes kept read-only outside the home folder; whether a node's word frees a tree outright. Leave xdg.configHome at /home/osprey/.config on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
+          wanted = "jitsusama.pi.harness.settings declares sections.workplace.hidden, sections.workplace.changeHost, sections.workplace.tokenCommand, sections.workplace.modelProxy, sections.workplace.nestPrograms, sections.workplace.changeHostToken, sections.workplace.room, sections.fence.repositoryHomes, sections.work.nodeWordFrees, which the harness reads from /home/osprey/.config/pi/agentic-harness.pi/config.json alone, and xdg.configHome is /srv/kestrel, where these settings are written. Nothing would read them there, so that file, as an earlier switch or a hand left it, and not this machine's settings, would go on saying the places hidden from fenced commands; the host a fence's token is minted for; the command a host resolves its key by; the base a real-model soak sends its requests to; the programs a fence's nest runs outside its Landlock; how a fence's token is asked for and handed on; where a cloud machine keeps what its sessions share; the repository homes kept read-only outside the home folder; whether a node's word frees a tree outright. Leave xdg.configHome at /home/osprey/.config on this machine, or declare none of them and lay what each is to say in that file by hand, outside the fence.";
         }
         {
           what = "a work section of null";

@@ -14,21 +14,7 @@ import {
 	shownIn,
 	WENT_ENTRY,
 } from "../../../../lib/core/review/posting/shown.ts";
-
-const CHANGE = "https://harbour.example/wren/oars/pull/12";
-
-const finding = (id: string, body: string) => ({ kind: "finding", id, body });
-
-const draft = (over: Partial<Marked> = {}): Marked => ({
-	id: "draft-1",
-	items: [
-		finding("1", "The pool leaks at the deep end."),
-		finding("2", "The ladder is short a rung."),
-	],
-	verdict: "request-changes",
-	summary: "Two things before it floats.",
-	...over,
-});
+import { CHANGE, dated, draft, finding } from "./support/shown-draft.ts";
 
 const shown = showingOf(CHANGE, draft());
 
@@ -39,9 +25,6 @@ const entry = (at: string, showing: unknown = shown) => ({
 	timestamp: at,
 	data: showing,
 });
-
-const dated = (one: unknown) =>
-	Date.parse((one as { timestamp: string }).timestamp);
 
 const SHOWN_AT = "2026-12-15T18:00:00.000Z";
 const PRESSED = Date.parse("2026-12-15T18:05:00.000Z");

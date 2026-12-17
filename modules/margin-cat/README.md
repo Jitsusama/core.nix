@@ -108,25 +108,29 @@ top's or a top's beside it, and by the nearer edge where both do
 
 A window alone on its workspace has no top between it and either edge:
 his niri sets it mid-glass (`always-center-single-column`), a half 384
-of the puppy's pixels from each edge of his laptop's screen and two
-thirds 267. There it comes in one bound from past the screen's edge
-onto her top's end, in the air from its first drawing at its gallop's
-pace, 42 frames for the half and 30 for two thirds, and goes out by
-one off that end (`Comes.bounds`). It's the jump it makes between two
+of the puppy's pixels from each edge of his laptop's screen, two
+thirds 267 and a third 501. There it comes in one bound from past the
+screen's edge onto her top's end, in the air from its first drawing
+at its gallop's pace, 42 frames for the half, 30 for two thirds and
+54 for the third, and goes out by one off that end (`Comes.bounds`).
+It's the jump it makes between two
 tops with no cap on its frames. On a top-row window the screen's top
 is right over it and it never leaves by that, so its arc starts low
 rather than fly flat, which read as a thing fired along a wire: it
 comes over the edge 100 pixels under her top's level for the half, 31
 for two thirds, and leaps up onto her top's end, its peak late and no
 higher than its drawing clears; out is the same turned about, a small
-rise and then away down over the edge (`Trots.arcs`). It lands into
+rise and then away down over the edge (`Trots.arcs`). It falls at the
+weight of its other jumps, but for the third, which at that would
+come from 204 pixels under: there its fall is lighter and it comes
+from 117. A rise or fall of over twenty frames is shared between two
+drawings, so none is held half a second (`Trots.aired`). It lands into
 its gallop with no drawing held and is at its bolt by her top's end
 going out (`Trots.banded`), so it neither brakes on her top nor surges
 off it. A side with ground all the way is taken before a bound, and no
 bound passes a window that stands between her top and that edge. The
-bound is no
-further than 500 pixels of the glass nor longer than 0.8 s: past that,
-a third alone on his laptop and on his desk, and beside a floating
+bound is no further than 502 pixels of the glass nor longer than
+0.9 s: past that, a third alone on his desk, and beside a floating
 window, the pile is laid as before and it comes from above.
 
 At rest her screen hears her own tile and the keys' alone, so a way

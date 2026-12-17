@@ -45,9 +45,9 @@ const SCOUTS = 400;
 // (`always-center-single-column`), a half 384 pixels from each edge of
 // his laptop's screen and two thirds 267, and it dropped in and sprang
 // out there (Joel, 2026-12-16 19:24Z: "the puppy is not racing across
-// the screen, he jumps up and down from the top"). His desk's half,
-// 451 pixels, is within both; past either, a third alone on his laptop
-// and on his desk, it drops yet.
+// the screen, he jumps up and down from the top"), and a third 501,
+// the longest: 0.9 s in the air. His desk's half, 451 pixels, is
+// within both; past either, as a third alone on his desk, it drops yet.
 const BOUND = { most: 502, frames: 54 };
 
 // Whether it can come in behind her, her square at `place` on her way

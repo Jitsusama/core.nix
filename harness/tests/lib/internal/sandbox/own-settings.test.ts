@@ -31,6 +31,7 @@ import {
 	gitRun,
 } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { roomAt } from "../../../support/room-disk.ts";
 import { useUnlikeSaid } from "../../../support/unlike-said.ts";
 
 /** The refusals said for a node to count, in each test. */
@@ -60,7 +61,7 @@ const OUTRANKING = [
 beforeEach(async () => {
 	home = realpathSync(mkdtempSync(join(tmpdir(), "own-settings-")));
 	room = join(home, "room");
-	mkdirSync(join(room, "world.git", "objects"), { recursive: true });
+	mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
 	template = await freshRepo("own-settings");
 	repo = join(room, "src", "r");
 	mkdirSync(repo, { recursive: true });
@@ -84,7 +85,7 @@ const fenced = (): GitRules => ({
 	home,
 	fenced: true,
 	trees: join(home, ".local/state/work/trees"),
-	room,
+	room: roomAt(room),
 });
 
 /** A program that leaves a file saying it ran, and fails. */
@@ -358,10 +359,18 @@ describe("a machine's setting that leads into the working tree", () => {
 		const inTrees = join(room, "trees", "lane", "bin", "ssh");
 		mkdirSync(dirname(inTrees), { recursive: true });
 		const beside = join(room, "tools", "ssh");
+		// A further folder the room's layout tells is theirs to write too.
+		const told = join(room, "home", "basin", "git", "bin", "ssh");
 
 		expect(
-			[`${inTrees} -F none`, `'${inTrees}'`, `${beside} -F none`].map(sshFor),
+			[
+				`${inTrees} -F none`,
+				`'${inTrees}'`,
+				`${told} -F none`,
+				`${beside} -F none`,
+			].map(sshFor),
 		).toEqual([
+			["core.sshcommand=ssh"],
 			["core.sshcommand=ssh"],
 			["core.sshcommand=ssh"],
 			[`core.sshcommand=${beside} -F none`],

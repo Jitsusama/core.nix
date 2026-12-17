@@ -42,6 +42,10 @@ declare -A out_waited=() out_bound=() out_under=()
 # the node that carries it on waits the refusal out. A node from
 # before that word says no time, and a refusal spends its order.
 order_stands=1200 order_said=0
+# Whether this machine's mycelium takes that word (`--stands`): one
+# from before it ends on its own usage, which is no refusal of the
+# carry, so from the first such answer each carry is asked without.
+order_word=1
 # The carries whose session refused while its order stands, by the id
 # of their session: out no longer, so that another is asked in its
 # place, and looked at beside those out until the session stands on
@@ -59,6 +63,19 @@ waits_on=0
 # the quests whose order that look took back (`fits_still`).
 look_judged="" look_back=" "
 
+# One asking of a quest's carry, keeping how it ended (`carried`) and
+# what was said (`answer`): with how long its order stands, or
+# without where this machine's mycelium takes no such word.
+asks_once() {
+	carried=0
+	if ((order_word == 1)); then
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
+			2>&1 </dev/null) || carried=$?
+	else
+		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" 2>&1 </dev/null) || carried=$?
+	fi
+}
+
 # Asks the node the carry of a quest, whose session an address names,
 # and keeps how that ended (`carried`), what was said (`answer`) and
 # the words of the one refusal asked again here (`unheard`). The
@@ -68,22 +85,27 @@ look_judged="" look_back=" "
 # session told nothing. That one refusal is asked again each two
 # seconds, sixteen at the most (RETRIES.md). Each asking says how long
 # its order stands, and whether the answer said until when is kept
-# (`order_said`).
+# (`order_said`), unless this machine's mycelium takes no such word:
+# that is said once, as its usage first ends an asking (64, naming
+# the word), and the carry is asked again at once without it.
 asks_carry() {
 	local again until
 	unheard="never said \"$to\" was given $1,"
-	carried=0 order_said=0
-	answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-		2>&1 </dev/null) || carried=$?
+	order_said=0
+	asks_once "$1"
+	if ((carried == 64 && order_word == 1)) && [[ "$answer" == *--stands* ]]; then
+		order_word=0
+		say "asks each carry with no time for its order to stand: this machine's mycelium" \
+			"takes no --stands, so a session that refuses is asked again each time round"
+		asks_once "$1"
+	fi
 	for ((again = 0; carried != 0 && again < 16; again += 2)); do
 		if [[ "$answer" != *"$unheard"* ]]; then
 			break
 		fi
 		sleep 2
 		say "asks the carry of $2 again: $from hadn't heard that $to was given $1"
-		carried=0
-		answer=$("${asks[@]}" carry "$1" --to "$to" --why "$why" --stands "$order_stands" \
-			2>&1 </dev/null) || carried=$?
+		asks_once "$1"
 	done
 	until=$(jq -Rr 'fromjson? | objects | .standsUntil | strings' <<<"$answer")
 	if ((carried == 0)) && [[ -n "$until" ]]; then

@@ -49,10 +49,13 @@ const UPS = [4, 3, 3];
 // held there, its head never cut off by the screen's edge. tests/
 // margin-cat-leaps.qml holds the rows to the drawings.
 const JUMPS = {
-    bag: { rises: "puppyPostingLeaping", tucks: "puppyPostingTucked",
-        reaches: "puppyPostingReaching", jaws: {} },
-    both: { rises: "puppyBearingLeaping", tucks: "puppyBearingTucked",
-        reaches: "puppyBearingReaching", jaws: { rises: 0, tucks: 0, reaches: 1 } }
+    bag: { soars: "puppyPostingRising", rises: "puppyPostingLeaping",
+        tucks: "puppyPostingTucked", reaches: "puppyPostingReaching",
+        stoops: "puppyPostingFalling", jaws: {} },
+    both: { soars: "puppyBearingLeaping", rises: "puppyBearingLeaping",
+        tucks: "puppyBearingTucked", reaches: "puppyBearingReaching",
+        stoops: "puppyBearingReaching",
+        jaws: { soars: 0, rises: 0, tucks: 0, reaches: 1, stoops: 1 } }
 };
 const LEAPS = { rises: 10, least: 4, gravity: 800, frames: 6, clear: 11, low: 120 };
 // How much further off her than the bag's place it keeps as it runs
@@ -284,8 +287,7 @@ function jumps(to, steps, gaps, bears) {
         const peak = arc?.peak ?? 0.5;
         const air = Array.from({ length: frames }, (_, frame) => {
             const share = (frame + 0.5) / frames;
-            const part = Math.abs(share - peak) < 0.1 ? "tucks"
-                : share < peak ? "rises" : "reaches";
+            const part = Trots.aired(share, peak, frames);
             return Rounds.held(to, 1, { pose: drawn[part], facing,
                 jaws: bears ? drawn.jaws[part] : undefined,
                 x: from - Math.round((ground * (frame + 1)) / frames),

@@ -78,6 +78,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 				verdict: "request-changes",
 				remarks: 0,
 				held: "unexpected",
+				showing: expect.stringMatching(/^[0-9a-f]{64}$/),
 			},
 		]);
 		expect(readFileSync(rows[0]?.file ?? "", "utf8")).toContain(

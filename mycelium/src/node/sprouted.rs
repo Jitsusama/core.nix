@@ -108,9 +108,10 @@ fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
 /// begins, and keeps for the log, once it has started, that no rule
 /// moved it ([`sprout::LeftOut::judged_unruled`]). One that nothing
 /// says a machine for, on one of the person's own machines outside
-/// the cloud, is judged again as needing the cloud
-/// ([`off_home::needing_the_cloud`]), so it begins on that machine
-/// only where it names it, and what it is refused then says so.
+/// the cloud with a cloud machine `reached` from it, is judged again
+/// as needing the cloud ([`off_home::needing_the_cloud`]), so it
+/// begins on that machine only where it names it, and what it is
+/// refused then says so.
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -118,7 +119,7 @@ pub(super) fn sprouted_known(
     processes: &Processes,
     home: &Path,
     here: &str,
-    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+    (known, guarded, reached): (&Result<Option<Declared>, NotKnown>, &Guarded, bool),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     let declared = match (known, by) {
         (Ok(declared), _) => (declared.as_ref(), guarded),
@@ -128,7 +129,8 @@ pub(super) fn sprouted_known(
         (Err(NotKnown), By::Person) => (None, guarded),
     };
     let (judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
-    let (mut judged, moved) = match off_home::needing_the_cloud(asked, &judged, declared) {
+    let cloud = off_home::needing_the_cloud(asked, &judged, declared, reached);
+    let (mut judged, moved) = match cloud {
         Some(cloud) => {
             let judged = sprouted(&cloud, by, connected, processes, home, here, declared);
             off_home::asked_of_the_cloud(judged, here)?
@@ -316,7 +318,7 @@ impl<S: Store> Shared<S> {
             Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
         };
-        let here = self.machine.clone();
+        let (here, reached) = (self.machine.clone(), self.reaches_a_cloud());
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
         let (client, started, processes) =
             (self.client, self.client_started, self.processes.clone());
@@ -344,7 +346,7 @@ impl<S: Store> Shared<S> {
             let surface = super::asker::surface::of_a_sprout(surface, by, peer, &processes, &known);
             let login = super::marks::started::Login::of(&asked, by, client, &processes);
             let connected = client.zip(started);
-            let known = (&known, &guarded);
+            let known = (&known, &guarded, reached);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let judged = judged.and_then(|judged| login.refused().map_or(Ok(judged), Err));
             let asking = client.map(|client| (client, started));

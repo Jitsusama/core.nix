@@ -87,6 +87,7 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"no-end",
 		"counted",
 		"uncounted",
+		"left",
 		// What a row is.
 		"pair",
 		"failed-for",
