@@ -26,7 +26,9 @@
  * fall back, once every node of his holds it. A worker's link is held
  * closer: once a node that knows the word has answered on it, a steer
  * it says nothing of is asked again, and one still unanswered is a no
- * (extensions/mesh-workflow/peer/steer-vouched.ts). A stop, a park, a pause, a bare resume, a fill
+ * (extensions/mesh-workflow/peer/steer-vouched.ts), an answer among
+ * them turned back under its talk, so his list says it still waits.
+ * A stop, a park, a pause, a bare resume, a fill
  * and a move ask nothing: a stop and a park are undone by a line or a
  * window, a cell may hold and wake a session anyway, and nothing that
  * can't be undone rests on the other two.
@@ -106,6 +108,13 @@ export const NOT_LAID = "this machine's node says it laid no such steer";
 export const NOT_ANSWERED =
 	"this machine's node, asked again, didn't say whether it laid such a steer";
 
+/**
+ * Why his list says an answer such a node left unanswered failed: it
+ * may be his own pick, so it is turned back, never dropped unsaid.
+ */
+export const ANSWER_UNANSWERED =
+	"this session's machine could not tell that this answer was yours, so nothing took the answer: it still waits, so answer it again";
+
 /** The sha256 of a steer file's bytes, in hex, as the node marks it. */
 export function steerSha(raw: string): string {
 	return createHash("sha256").update(raw, "utf8").digest("hex");
@@ -139,17 +148,23 @@ function untaken(steer: Steer): string {
  * `steer`, which claimed the person, as a writer's no node vouched
  * for, and `why`: its words kept, under a name that isn't his, and its
  * act not taken, said in words instead. A talk keeps its id, so an
- * answer still reaches whoever opened it.
+ * answer still reaches whoever opened it. An answer `turned` back
+ * gives its id up as the talk his list reads that under, so no reply
+ * of the session's is said there as the answer taken.
  */
-function unvouched(steer: Steer, why: string): Steer {
+function unvouched(steer: Steer, why: string, turned = false): Steer {
 	const words = steer.act === undefined || steer.act === "resume";
+	const talk = turned && steer.act === "answer" ? steer.id : undefined;
 	return {
 		text: words ? steer.text : untaken(steer),
 		...(steer.at === undefined ? {} : { at: steer.at }),
 		from: FROM_UNVOUCHED,
-		...(steer.id === undefined ? {} : { id: steer.id }),
+		...(steer.id === undefined || talk !== undefined ? {} : { id: steer.id }),
 		...(steer.re === undefined ? {} : { re: steer.re }),
 		unvouched: why,
+		...(talk === undefined
+			? {}
+			: { turnedBack: { talk, why: ANSWER_UNANSWERED } }),
 		file: steer.file,
 	};
 }
@@ -186,7 +201,8 @@ export function steerJudged(
 	raw?: string,
 ): Steer {
 	if (vouching.kind === "nothing") return unvouched(steer, NOT_LAID);
-	if (vouching.kind === "unanswered") return unvouched(steer, NOT_ANSWERED);
+	if (vouching.kind === "unanswered")
+		return unvouched(steer, NOT_ANSWERED, true);
 	const page =
 		vouching.kind === "vouched"
 			? vouching.vouch.surface === PAGE

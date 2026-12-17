@@ -233,7 +233,10 @@ answers once for a steer and a late answer to the first ask holds its
 vouch. One still unanswered is not taken: its words go under the
 harness's header, which says the node didn't say, and the session is
 told which act lay there. It is asked again first because his own pick
-turned away on one slow answer is an answer of his not delivered.
+turned away on one slow answer is an answer of his not delivered. An
+answer so left is turned back as well as not taken: its talk is marked
+failed, with a why that says it still waits and to answer it again, so
+his list never reads a pick of his as taken that no session took.
 
 The mark a worker's node answers is laid by the end of its link with
 the machine that made the worker, for a steer that machine's node

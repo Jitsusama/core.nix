@@ -326,6 +326,43 @@ describe("what a session is given for a steer no node vouched for", () => {
 		expect(text).toMatch(/\n\npost the review$/);
 	});
 
+	it("turns an answer its node left unanswered back under its talk, and no other steer", () => {
+		const answer = steerFrom(
+			JSON.stringify({
+				act: "answer",
+				from: "joel",
+				want: "blocked:1",
+				value: "Posted",
+				id: "a1",
+			}),
+			"1-a.json",
+		);
+		const close = steerFrom(
+			JSON.stringify({ act: "close", from: "joel", id: "c1" }),
+			"2-b.json",
+		);
+		if (answer === undefined || close === undefined)
+			throw new Error("not a steer");
+
+		const back = steerJudged(answer, { kind: "unanswered" });
+		expect(back.turnedBack?.talk).toBe("a1");
+		expect(back.turnedBack?.why).toMatch(
+			/could not tell that this answer was yours.*still waits.*answer it again/,
+		);
+		expect(back.id, "so no reply is said under it").toBeUndefined();
+		expect(back.act, "and it answers nothing").toBeUndefined();
+		expect(steerJudged(answer, { kind: "nothing" })).toMatchObject({
+			id: "a1",
+		});
+		expect(
+			steerJudged(answer, { kind: "nothing" }).turnedBack,
+			"one the node says it never laid is no pick of his",
+		).toBeUndefined();
+		expect(
+			steerJudged(close, { kind: "unanswered" }).turnedBack,
+		).toBeUndefined();
+	});
+
 	it("says, of one its node left unanswered, that the node didn't say", () => {
 		const claimed = steerFrom(
 			JSON.stringify({ act: "close", from: "joel" }),
