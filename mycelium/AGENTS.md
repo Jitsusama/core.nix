@@ -453,10 +453,10 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A test that reads the source alone lives in
   `tests/sources/`, and one that reads the protocol's pages against
-  the crate in `tests/written.rs`, or, the first being full, in
-  `tests/mission_written.rs` where it is of a mission and in
-  `tests/idle_written.rs` where it is of the page of ending an idle
-  cell: every merge's checks run all four.
+  the crate in `tests/written.rs`, or, that being full, in
+  `tests/mission_written.rs` where it is of the socket's pages and
+  in `tests/idle_written.rs` where it is of the page of ending an
+  idle cell: every merge's checks run all four.
   A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or

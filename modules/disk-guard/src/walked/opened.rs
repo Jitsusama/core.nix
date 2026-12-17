@@ -64,7 +64,6 @@ impl Folders for Here {
     type Folder = Folder;
 
     fn root(&self, path: &Path) -> io::Result<Folder> {
-        #[cfg(target_os = "macos")]
         crate::pool::unserved(path)?;
         // A folder at a time from the top, so that no link on the way
         // is followed either.
@@ -169,8 +168,19 @@ pub fn disk(
         disk_read: None,
         kept_bytes: 0,
         notes,
-        walked_of: Some(path.to_path_buf()),
+        walked_of: Some(topmost(path, disk)),
     }))
+}
+
+/// The topmost folder above `path` that is on `disk` with every
+/// folder between them, or `path` where none is: what a walk's count
+/// names its disk by. An account read as anyone finds the disk again
+/// only through a path it can reach, and a root may lie in a folder
+/// that only its owner opens.
+fn topmost(path: &Path, disk: u64) -> std::path::PathBuf {
+    let here = |above: &&Path| crate::pool::placed(above).is_ok_and(|on| on == Some(disk));
+    let above = path.ancestors().skip(1).take_while(here).last();
+    above.unwrap_or(path).to_path_buf()
 }
 
 #[cfg(test)]

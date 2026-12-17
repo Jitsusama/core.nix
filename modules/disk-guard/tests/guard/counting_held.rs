@@ -387,3 +387,51 @@ fn each_disk_another_count_holds_is_said_to_wait_once_and_counted_when_let_go() 
     assert_eq!(heard.lock().unwrap().len(), 2, "and both are counted");
     assert!(!begins(&mut guard, pass(4)), "the night is done");
 }
+
+// A disk too large to count in the hours a night has is cut short
+// each night. Begun first each time, it would keep every disk after
+// it from ever being counted, so it goes last: on the night it was
+// cut short, and on those after until a count of it is kept, however
+// the nights between ended. Once one is, it goes first again.
+#[test]
+fn a_disk_whose_count_a_stop_cut_short_is_asked_through_after_every_other_the_night_after() {
+    let home = Home::new();
+    let (mut config, first, second) = two_roots(&home);
+    let mark = home.root.join("hold");
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    // The first disk's first count reads until it is told to stop.
+    let asked = Asked::default();
+    let (noted, own, reads) = (Arc::clone(&asked), first.clone(), AtomicBool::new(true));
+    let counter: Counter = Arc::new(move |root, _, _, _, stop| {
+        noted.lock().unwrap().push(root.to_owned());
+        if !root.starts_with(&own) || !reads.swap(false, Ordering::Relaxed) {
+            return found_on(&own, root);
+        }
+        while !stop() {
+            std::thread::yield_now();
+        }
+        Ok(None)
+    });
+    guard.count_with(counter);
+    guard.count_placed_with(on_its_own(&first));
+    still(&mut guard);
+    until(&mut guard, NIGHT, &|| tried(&asked) == 1);
+    crate::writers_marks::laid_at(&mark, NIGHT);
+    until(&mut guard, NIGHT, &|| walks(&home, "account").len() == 1);
+    assert!(!begins(&mut guard, NIGHT), "none begins in the hold");
+    fs::remove_file(&mark).unwrap();
+    // Most of a day on, the night begins anew.
+    let tomorrow = NIGHT + 20.0 * 3600.0;
+    until(&mut guard, tomorrow, &|| walks(&home, "account").len() == 3);
+    taken_up_at(&mut guard, tomorrow);
+    let after = tomorrow + 20.0 * 3600.0;
+    until(&mut guard, after, &|| walks(&home, "account").len() == 5);
+    taken_up_at(&mut guard, after);
+    assert_eq!(
+        *asked.lock().unwrap(),
+        [&first, &second, &first, &first, &second].map(Clone::clone),
+        "the disk whose count was cut short wasn't asked through after the other the \
+         night after, or was still once a count of it was kept"
+    );
+}

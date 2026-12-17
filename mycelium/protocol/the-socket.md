@@ -8014,9 +8014,15 @@ quest can make one under it first, which the session then takes up.
 `from` is the asker's word, tied as said with no model in between: the
 same trust the first words give it, naming a cell the asker could name there.
 The seed, its id with it, is left out where the link or words run
-past 4000 UTF-16 units, the most a session reads, and the first words
+past 16384 UTF-16 units, the most a session reads, and the first words
 alone stand, so a session of it started again can't tell it made its
-quest. The quest a sprout names is never a key more in `v` 1: a
+quest. That most is twice the bytes a worker socket takes of a
+sprout's words, so no seed goes for words said there. A harness from
+before it reads 4000 and drops a seed whose words or `told` run
+longer whole, as it drops a shape it doesn't know: there the first
+words alone stand, an id the sprout named went with the seed, and no
+node's log says so, since the node sent it. The quest a sprout names
+is never a key more in `v` 1: a
 harness from before the second shape makes a quest from any seed of
 the first, whatever more it says, and drops a seed whose `v` it
 doesn't know whole, so of a `v` 2 seed its first words alone stand
@@ -8029,7 +8035,7 @@ before `told` leaves them out, as it leaves any key it doesn't know.
 They are the node's note of where it begins, a rule's own words and
 the places named, so they are a seed as the rest is, never a
 command, and a `told` the node didn't add reads no differently, since
-any agent can start pi with one. Where `told` would run past 4000
+any agent can start pi with one. Where `told` would run past 16384
 UTF-16 units, the seed is left out, as it is for words that long, and
 the first words, told it, stand.
 Where a seed is sent, a `from` that isn't an address is left
