@@ -160,13 +160,15 @@ describe("a conclude of their hypha with something open, and a reason given", ()
 		expect(state.questStatus).toBe("concluded");
 	});
 
-	it("says a later reason on its row in place of the first", async () => {
+	// A later reason once took the first one's place, and the row put
+	// back rang them again: a-held-close-is-one-ask.test.ts has the rest.
+	it("keeps the reason first said on its row where a later call says another", async () => {
 		const { concludes, row } = await quest("- [ ] open item");
 		await concludes(WHY);
 
 		await concludes("it waits on a vendor");
 
-		expect(row()?.asked).toContain("; its session says: it waits on a vendor.");
+		expect(row()?.asked).toContain(`; its session says: ${WHY}.`);
 	});
 
 	it("keeps the row as it stands where a call gives no reason after", async () => {

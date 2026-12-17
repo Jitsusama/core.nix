@@ -18,7 +18,9 @@ of it that shares its helpers:
   parked in a host, and while the presence of a session here that
   said the address is not read. A park written so counts as no
   steer that waits, and a turn the session is done with holds
-  nothing, so the next park is written nowhere again. A park dated
+  nothing, so the next park is written nowhere again. A laid
+  steered to the resting session is written and wakes none, and a
+  park after it is written nowhere still. A park dated
   ahead, a pause, a stop, a resume and words steered to the resting
   session are each written and wake it.
 - `rest_parked.rs`: whether sessions rest parked, asked of the

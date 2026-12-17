@@ -18,7 +18,8 @@
   the machine the node's run reached, asks a machine with no necromass nothing more and says
   it once, passes over a log a machine's necromass fails on at no other's cost, asks about
   many sessions a few at a time and machines one at a time, a pause apart, says each machine
-  as it is done where it watches,
+  as it is done where it watches, and a log it left alone again only once what became of it
+  changes,
   names on a line who asked its end where the node here, asked how that machine's sessions
   stand, says a cell or the person did, asking only of logs it reads, leaving one a session
   asked of itself and a node that says none or refuses to the log's own word, a refusal the

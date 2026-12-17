@@ -53,6 +53,7 @@ import {
 import {
 	answerWanted,
 	forgetWanted,
+	theirRunEnded,
 	wentOn,
 	yesTo,
 } from "../../lib/guardian/wanted.ts";
@@ -138,8 +139,36 @@ function isStartPrompt(state: Heard, text: string): boolean {
 	return true;
 }
 
-/** Keep the last thing the person types to a session. */
+/**
+ * Whether a run whose `messages` these are ended on a reply of the
+ * session's: words it finished, not a run stopped, failed or cut
+ * short. Only such a run has told the person anything, so a yes
+ * they type after another ("go ahead") is for something else.
+ */
+function endedOnReply(messages: readonly unknown[]): boolean {
+	const last = messages.at(-1);
+	if (typeof last !== "object" || last === null) return false;
+	const { role, stopReason, content } = last as Record<string, unknown>;
+	if (role !== "assistant" || stopReason !== "stop") return false;
+	return (
+		Array.isArray(content) &&
+		content.some(
+			(part) =>
+				part?.type === "text" &&
+				typeof part.text === "string" &&
+				part.text.trim() !== "",
+		)
+	);
+}
+
+/**
+ * Keep the last thing the person types to a session, and for how
+ * long the run under way is on a line of theirs: until it ends.
+ */
 export function hearTypedWords(pi: ExtensionAPI): void {
+	pi.on("agent_end", (event, ctx) =>
+		theirRunEnded(ctx, endedOnReply(event.messages)),
+	);
 	pi.on("input", (event, ctx) => {
 		// The first words of a start the person asked are their ask, as
 		// the session's node says.

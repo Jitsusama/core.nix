@@ -7,12 +7,12 @@
 
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { spawnExec } from "../../../lib/core/exec/index.ts";
 import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
 import { saidStatus } from "../../../lib/core/quest/said.ts";
+import type { SessionPlace } from "../../../lib/core/quest/state.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
@@ -27,7 +27,8 @@ import { sessionsRead } from "../../../lib/internal/quest/sessions/seat-sessions
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
 	carriedTo,
-	GIVE_BACK_GIT_MS,
+	type GiveBackGit,
+	gitToGiveBack,
 	givenBack,
 } from "../../../lib/internal/quest/workspace/carried-here.ts";
 import { reapQuestScratchDir } from "../../../lib/internal/quest/workspace/scratch.ts";
@@ -290,12 +291,15 @@ async function releasedPlainly(
  * A tree given back that the hypha lists for this machine, as an
  * arrival lists one it adopted, has that record dropped with it; a
  * record that names another machine stays, for that machine alone to
- * drop.
+ * drop. A carried tree's git runs where the commands of the session
+ * at `place`, which ends the hypha, run: inside its fence where one
+ * is laid.
  */
 async function carriedGivenBack(
 	state: QuestState,
 	judged: ReadonlySet<string>,
 	signal?: AbortSignal,
+	place?: SessionPlace,
 ): Promise<{ back: string[]; left: Left[] }> {
 	const back: string[] = [];
 	const left: Left[] = [];
@@ -308,10 +312,12 @@ async function carriedGivenBack(
 		appendJourneyEntry(state, said);
 		return back.push(path);
 	};
-	const exec = spawnExec({
-		timeoutMs: GIVE_BACK_GIT_MS,
-		...(signal ? { signal } : {}),
-	});
+	// Asked for once, and only where a tree is to be read.
+	let git: GiveBackGit | string | undefined;
+	const read = async (path: string) => {
+		git ??= await gitToGiveBack(place, signal, state.fenceOf);
+		return typeof git === "string" ? git : givenBack(path, git);
+	};
 	const sessions = readSessionsFromQuest(state).map((one) => one.id);
 	const listing = listTreesOnQuest(questDir);
 	const listed = listing.ok ? listing.trees : [];
@@ -321,8 +327,7 @@ async function carriedGivenBack(
 	for (const { path, others } of carriedTo(sessions, folders)) {
 		if (signal?.aborted) break;
 		if (seen.has(path)) continue;
-		const why =
-			others ?? (await whyKept(state, path)) ?? (await givenBack(path, exec));
+		const why = others ?? (await whyKept(state, path)) ?? (await read(path));
 		settle(path, why, `Gave back the carried tree at ${path}.`);
 		if (why !== undefined) continue;
 		// The hypha names a checkout in a `src` by the folder above it.
@@ -509,7 +514,8 @@ export async function ownDraftsToClose(
 /**
  * Conclude or retire the loaded quest, once it has been named. Its
  * Journey line and its answer say how many items of its plan were
- * `reworded`, not ticked, since a conclude of it was refused.
+ * `reworded`, not ticked, since a conclude of it was refused. `place`
+ * is where the commands of the session that seals it start.
  */
 export async function sealLoadedQuest(
 	state: QuestState,
@@ -517,6 +523,7 @@ export async function sealLoadedQuest(
 	params: QuestToolParams,
 	signal?: AbortSignal,
 	reworded = 0,
+	place?: SessionPlace,
 ): Promise<QuestResult> {
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");
@@ -554,6 +561,7 @@ export async function sealLoadedQuest(
 		state,
 		new Set([...pruned, ...blocked.map((one) => one.path)]),
 		signal,
+		place,
 	);
 	// Stopped mid-prune is the person taking the seal back, so the quest
 	// stays as it was. A tree already removed stays removed, and says so.

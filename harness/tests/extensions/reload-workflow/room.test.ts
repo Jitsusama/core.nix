@@ -257,7 +257,7 @@ function seat({
 	if (arrivedWhole) mkdirSync(tree);
 	const beneath = arrivedWhole
 		? sessionFolderOf(reads, tree)
-		: join(reads, "--world-trees-a-tree--");
+		: join(reads, "--wharf-trees-a-tree--");
 	const lies = arrived || arrivedWhole ? beneath : reads;
 	mkdirSync(lies, { recursive: true });
 	const log = join(lies, "log.jsonl");
@@ -655,7 +655,7 @@ describe("a room's seat that stays on the code it runs", () => {
 		expect(
 			room.entries[0]?.data.lies,
 			"where its record lies, for whoever reads the log after",
-		).toMatch(/sessions\/--world-trees-a-tree--\/log\.jsonl$/);
+		).toMatch(/sessions\/--wharf-trees-a-tree--\/log\.jsonl$/);
 		expect(room.entries[0]?.data.reads).toMatch(/sessions$/);
 	});
 

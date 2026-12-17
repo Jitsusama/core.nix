@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { wordsOf } from "../../scripts/counts-shared.ts";
 import {
 	formatRuns,
 	named,
@@ -12,6 +13,7 @@ import {
 	runsByPair,
 	runsSection,
 } from "../../scripts/runs-by-pair.ts";
+import { RUN_KINDS } from "../../scripts/runs-refused-there.ts";
 
 const DAY = Date.parse("2026-12-15T00:00:00Z");
 const NEXT = DAY + 86_400_000;
@@ -303,8 +305,10 @@ describe("the runs one machine asked of another", () => {
 // older was refused at that machine's own socket, and the count at
 // home said of such a refusal only that it "is in no record here".
 // Each machine's node counts them by day and says the count with its
-// record, which this machine's node hears.
-describe("the runs a machine's own socket refused", () => {
+// record, which this machine's node hears. Wednesday's count at home,
+// read 17 December, said of two such refusals a number and no reason,
+// though a node counts each under a name that says why.
+describe("the runs a machine's own node refused", () => {
 	/** A machine as `mycelium machines -o json` lists it. */
 	const machine = (name: string, unlike?: unknown) =>
 		unlike === undefined ? { name } : { name, unlike };
@@ -353,18 +357,92 @@ describe("the runs a machine's own socket refused", () => {
 
 		expect(said).toContain(
 			[
-				"Refused at a machine's own socket, by the machine whose node counted it:",
+				"Refused by a machine's own node before a run began, by the machine that counted it and why:",
 				"",
-				"- 5: a made machine",
-				"- 1: tern",
+				"- 5: a made machine, where a session asked for a run on another machine that a made machine's node may ask none of",
+				"- 1: tern, where a session asked for a run on another machine that tern's node may ask none of",
 				"",
 				"Machines whose node counted that day: 4. Machines that said no count for it: 2, which is not counted, never none refused.",
 			].join("\n"),
 		);
 		expect(said).not.toContain("is in no record here");
+		expect(said).not.toContain("no reason kept");
 		expect(said).toContain(
-			"a refusal at another machine's socket is counted only where that machine's node says its day's count, as a number with no reason kept",
+			"a refusal by another machine's node is counted only where that node says its day's count, under the name it counted it by, which says why and nothing of what was asked",
 		);
+	});
+
+	it("says why of each, by the name its node counted it under", () => {
+		const said = section(
+			listed(
+				machine("tern", {
+					day: "2026-12-15",
+					bar: 3,
+					kinds: {
+						...refused(1),
+						"socket:run-fence": { count: 4 },
+						"link:run": { count: 2 },
+						// No run: a session started, and a message.
+						"socket:sprout-fence": { count: 8 },
+						"socket:say-intent": { count: 16 },
+					},
+				}),
+				machine(MADE, {
+					day: "2026-12-15",
+					kinds: { "link:run": { count: 3 } },
+				}),
+			),
+		);
+
+		expect(said).toContain(
+			[
+				"Refused by a machine's own node before a run began, by the machine that counted it and why:",
+				"",
+				"- 4: tern, where a session asked from inside a fence that tern's node takes no run from",
+				"- 3: a made machine, which wouldn't run what a worker machine asked of it",
+				"- 2: tern, which wouldn't run what a worker machine asked of it",
+				"- 1: tern, where a session asked for a run on another machine that tern's node may ask none of",
+				"",
+				"Machines whose node counted that day: 2.",
+			].join("\n"),
+		);
+	});
+
+	// A word of the day's count and the section's sentence say one
+	// reason, so both are read from the one table a name is listed in:
+	// a name listed later fails here until its pair is written beside.
+	it("says each name's word and its sentence as one reason, each of the count's words", () => {
+		expect(
+			RUN_KINDS.map(([name, why, says]) => [name, why, says("tern")]),
+		).toEqual([
+			[
+				"socket:run-there",
+				"names-no-machine",
+				"where a session asked for a run on another machine that tern's node may ask none of",
+			],
+			[
+				"socket:run-fence",
+				"asker-strict",
+				"where a session asked from inside a fence that tern's node takes no run from",
+			],
+			[
+				"link:run",
+				"worker-not-given-it",
+				"which wouldn't run what a worker machine asked of it",
+			],
+		]);
+		for (const [name, why, says] of RUN_KINDS) {
+			expect(wordsOf("runs-by-pair")).toContain(why);
+			const said = section(
+				listed(
+					machine("tern", {
+						day: "2026-12-15",
+						kinds: { [name]: { count: 6 } },
+					}),
+				),
+			);
+			expect(said).toContain(`- 6: tern, ${says("tern")}`);
+		}
 	});
 
 	it("says none where every node that counted refused none", () => {
@@ -374,7 +452,7 @@ describe("the runs a machine's own socket refused", () => {
 
 		expect(said).toContain(
 			[
-				"Refused at a machine's own socket, by the machine whose node counted it: none.",
+				"Refused by a machine's own node before a run began, by the machine that counted it and why: none.",
 				"",
 				"Machines whose node counted that day: 1. Machines that said no count for it: 1, which is not counted, never none refused.",
 			].join("\n"),
@@ -383,7 +461,7 @@ describe("the runs a machine's own socket refused", () => {
 
 	it("says so where this machine's node lists no machines, and counts none", () => {
 		const unlisted =
-			"Refused at a machine's own socket: this machine's node listed no machines, so none is counted.";
+			"Refused by a machine's own node before a run began: this machine's node listed no machines, so none is counted.";
 
 		expect(section(() => undefined)).toContain(unlisted);
 		expect(section(() => "mycelium: no node answers")).toContain(unlisted);
@@ -403,7 +481,7 @@ describe("the runs a machine's own socket refused", () => {
 			),
 		);
 
-		expect(said).toContain("by the machine whose node counted it: none.");
+		expect(said).toContain("by the machine that counted it and why: none.");
 		expect(said).toContain(
 			"Machines whose node counted that day: 2. Machines that said no count for it: 1,",
 		);
