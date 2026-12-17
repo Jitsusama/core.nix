@@ -911,19 +911,9 @@ in
         doCheck = false;
       } (builtins.readFile ../../../tests/desktop/stand-ins/stand-in-ask.py);
       niri = singleton "Niri.qml" "function spawn(command) {}";
-      sessions = singleton "Sessions.qml" ''
-        readonly property string home: Quickshell.env("HOME")
-        property var running: []
-        property var told: []
-        function tell(words, folder, program, press) {
-          told = told.concat([[words, folder, program, press]]);
-        }
-        // The realm a start's row is given to draw, none until a case
-        // says two are linked.
-        property string drawn: ""
-        function realmDrawn() { return drawn; }
-        function talk(address, words) { return true; }
-      '';
+      # Each telling is kept with its press, and a start's row draws the
+      # realm the case says.
+      sessions = ../tests/stand-ins/ask-sessions.qml;
     in
     pkgs.runCommandLocal "the-launcher-asks-a-fresh-pi" { } ''
       mkdir -p launcher runtime && chmod 700 runtime
