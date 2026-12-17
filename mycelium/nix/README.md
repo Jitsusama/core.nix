@@ -19,7 +19,19 @@ How the repository is built and checked, read by `flake.nix`:
   `--name-raised FOLDER` each line of the two lists FOLDER's lack or
   count lower, and, of `tests/old-words.txt`, the words the crate is
   letting go by the file, which a case of `tests/sources` counts, the
-  sum where it is above FOLDER's, with each line that rose or arrived
+  sum where it is above FOLDER's, with each line that rose or arrived,
+  and, of `tests/leaves-unjudged.txt`, the kinds of frame that bear a
+  session's words past no judge of what leaves a machine, each kind
+  FOLDER's list lacks,
+  and, with no list, the comment lines of the Rust under `src`,
+  `tests` and `benches` that name a day, counted in both trees: the
+  sum where it is above FOLDER's, with each such line FOLDER's tree
+  doesn't hold, by its file and line, asked of a tree that raises no
+  list, and under what it refuses the way out, which the gate says of
+  the head;
+  with `--against FOLDER`, main's tree, it runs as with nothing and
+  refuses as well, in the merge gate's words, what `--name-raised`
+  names, so a writer meets a raised row before a push
 - `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's cargo,
   which sends an agent's whole suite to a lent builder through
   `nix-offload`, and `cargo-for-agents-test.sh`, its cases

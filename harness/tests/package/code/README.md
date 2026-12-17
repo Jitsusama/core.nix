@@ -71,3 +71,11 @@ last case keeps, in `gate-lines-naming-main.txt`, every line of those
 scripts that names main by a name the case knows, and fails where one
 changes or a new one comes, so the list is weighed again: a guard
 against forgetting, which a read under another name passes.
+
+`hidden-declarations-are-kept-by-session.test.ts` holds a tool that
+hides a declaration to the names its session kept
+(`hiddenAtHead` in `lib/internal/cache/head-hidden.ts`): a name the
+code starts or stops hiding moves every tool after it in the list
+that leads a running session's request, and the session's next call
+reads no cache. It reads the file only, so a name hidden beside the
+call is not found; `pnpm lay-cost` asks pi itself.

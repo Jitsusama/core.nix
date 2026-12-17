@@ -1,0 +1,7 @@
+{
+	"name": "HOST_PATIENCE_MS",
+	"where": "extensions/review-integration/runs-yet.ts",
+	"number": 5,
+	"unit": "s",
+	"why": "How long a merge that has landed waits on the change's host for whether one machine's build holds the repository, each build asked at once and once for good: past it that machine is left out of those named as not running the change yet."
+}

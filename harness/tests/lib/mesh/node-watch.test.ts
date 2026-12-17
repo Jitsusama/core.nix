@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedEvents } from "../../../lib/internal/files/folder-mirror.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	linesOf,
 	type SessionFiles,
@@ -189,7 +190,7 @@ describe("a watch on a node's socket", () => {
 			});
 		});
 		const listening = server;
-		await new Promise<void>((done) => listening.listen(path, done));
+		await new Promise<void>((done) => listening.listen(socketName(path), done));
 		return path;
 	}
 

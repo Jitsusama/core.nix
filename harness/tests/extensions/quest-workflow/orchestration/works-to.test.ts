@@ -4,46 +4,25 @@
  * names is told nothing of.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { standingRulesFor } from "../../../../extensions/quest-workflow/orchestration/standing-rules.ts";
-import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard } from "../_helpers.ts";
-
-let tmpRoot: string;
-
-function fakeCtx() {
-	return {
-		cwd: tmpRoot,
-		sessionManager: { getSessionId: () => "sess-1" },
-	} as unknown as Parameters<typeof handle>[2];
-}
-
-function questsRoot() {
-	return join(tmpRoot, "quests");
-}
+import { fakeCtx } from "../_helpers.ts";
+import { buildState, createQuest, fixture } from "../support/verbs.ts";
 
 async function run(params: Parameters<typeof handle>[3]) {
-	return handle(
-		createQuestState({ questsRoot: questsRoot() }),
-		fakePi(),
-		fakeCtx(),
-		params,
-	);
+	return handle(buildState(), fakePi(), fakeCtx(fixture.root), params);
 }
 
 async function made(title: string): Promise<string> {
-	const result = await run({ action: "create", title });
-	if (!result.ok) throw new Error(result.guidance);
-	return (result.details as { id: string }).id;
+	return (await createQuest(buildState(), title)).id;
 }
 
 function readmePath(id: string): string {
-	return join(questsRoot(), id, "README.md");
+	return join(fixture.root, "quests", id, "README.md");
 }
 
 function readmeOf(id: string): string {
@@ -73,19 +52,13 @@ function said(result: Awaited<ReturnType<typeof run>>): string {
 	return result.ok ? result.message : result.guidance;
 }
 
-const envGuard = createEnvGuard();
-let savedHome: string | undefined;
+// The verbs' rig makes the folder first; the account's is put there
+// too, so no case reads or writes this machine's own.
 beforeEach(() => {
-	envGuard.enter();
-	tmpRoot = mkdtempSync(join(tmpdir(), "works-to-"));
-	savedHome = process.env.HOME;
-	process.env.HOME = tmpRoot;
+	vi.stubEnv("HOME", fixture.root);
 });
 afterEach(() => {
-	if (savedHome !== undefined) process.env.HOME = savedHome;
-	else delete process.env.HOME;
-	rmSync(tmpRoot, { recursive: true, force: true });
-	envGuard.leave();
+	vi.unstubAllEnvs();
 });
 
 describe("naming the quest whose Context a quest works to", () => {

@@ -43,6 +43,7 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WantRaisings.js"
+  "WantSums.js"
   "WantsLeft.js"
   "launcher/SessionRow.js"
   "launcher/Shows.js"

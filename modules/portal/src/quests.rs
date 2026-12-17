@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 
 use crate::cells::{Cell, Standing};
+use crate::finder::Lists;
 
 /// A quest a cell works on.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +20,30 @@ pub struct Quest {
     /// needs Joel first where any does, and else the one that took a
     /// turn last.
     pub cells: Vec<Cell>,
+}
+
+impl Lists {
+    /// The name a list had while the finder called a hypha a quest, in
+    /// small letters, and nothing for a list that had no other: typed,
+    /// it still finds the list (`finder::lists`), and no row shows it.
+    pub fn once(self) -> &'static str {
+        match self {
+            Self::Quests => "quests",
+            Self::Quest => "quest",
+            Self::All
+            | Self::Cells
+            | Self::Needing
+            | Self::Changed
+            | Self::Receptors
+            | Self::Said
+            | Self::Outline
+            | Self::Search
+            | Self::Keys
+            | Self::Buffers
+            | Self::Looks
+            | Self::Look => "",
+        }
+    }
 }
 
 /// How bad a standing is for a quest to stand as: what needs Joel

@@ -47,6 +47,8 @@
  *   the person browses, the home folder's visible entries, are
  *   read-only but the one the session works in, so no command plants a
  *   repository whose settings their prompt's git runs on entering it.
+ *   A clone a program keeps in the home folder's state or data keeps
+ *   its settings and hooks read-only (`fence-home-clones.ts`).
  * - **No registry tokens:** `~/.npmrc` is a copy without its tokens'
  *   lines (`fence-npmrc.ts`), and pi's own file tools are refused it.
  * - **No GitHub token:** gh reaches GitHub through the GitHub door,
@@ -107,6 +109,7 @@ import {
 	readOnlyPaths,
 	repositoryHomes,
 } from "./fence-home.ts";
+import { CLONE_HOMES, homeClones } from "./fence-home-clones.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
@@ -281,6 +284,11 @@ export const NEVER_THROUGH = [
 	"clipboard-history.sock",
 	"clipboard-history",
 	"bus",
+	// The account's user manager, by its private socket and its varlink
+	// ones: it starts a unit as the person, outside every fence, for
+	// whatever reaches it, as the session bus beside it does
+	// (`systemd-run --user`; tried on two machines, 16 December).
+	"systemd",
 	"/run/dbus/system_bus_socket",
 	"pipewire-*",
 	"pulse",
@@ -325,6 +333,18 @@ export const NEVER_THROUGH = [
 	// fenced command that could write there could lift his no, or hold a
 	// machine to one he never gave (../secrets/room-ask-bounds.ts).
 	"secret-asks-from",
+	// The agents daemon's socket, which serves every session's row to the
+	// launcher, and whose sprouts the node takes as asked at the surface
+	// the daemon names (core's modules/agents/home.nix): a fenced command
+	// that reached it could start a session as the launcher does.
+	"daemons/agents.sock",
+	// The ostioles daemon's socket, which says what each portal window
+	// shows and passes a show of a cell to the window that takes it
+	// (core's modules/ostioles/home.nix), and the folder where each
+	// portal window serves its own record, a socket a window in
+	// `portal/windows`, and says which cell the person looks at.
+	"daemons/ostioles.sock",
+	"portal",
 	// The compile caches a host and pi's node run outside the fence
 	// (compile-cache-place.ts): emptied with the runtime folder, or a
 	// tmpfs of the fence's own where it fences none (`compileRoots`).
@@ -1216,12 +1236,52 @@ function keptBeneath(place: FencePlace, disk: Disk): string[] {
 }
 
 /**
+ * What makes git run code (`GIT_CODE`) in each clone a program keeps
+ * in the home folder's state or data (`homeClones`), which the fence
+ * keeps read-only: a unit of the person's runs git there later, outside
+ * every fence. Not one in the session's own quest folders, left as
+ * writable as they are.
+ */
+function homeCloneCode(place: FencePlace, disk: Disk): string[] {
+	const own = [place.scratch?.own, place.share?.own];
+	const owned = (git: string) =>
+		own.some(
+			(folder) =>
+				folder !== undefined &&
+				(git === folder || git.startsWith(`${folder}/`)),
+		);
+	return homeClones(place.home, disk)
+		.filter((git) => !owned(git))
+		.flatMap((git) => GIT_CODE.map((name) => join(git, name)));
+}
+
+/**
+ * Whether `path` is, or lies in, what `homeCloneCode` keeps. The clones
+ * are looked for only for a path under where they are kept that names
+ * one of `GIT_CODE`, so a write elsewhere walks nothing.
+ */
+function inHomeCloneCode(path: string, place: FencePlace, disk: Disk): boolean {
+	const under = CLONE_HOMES.some((top) =>
+		path.startsWith(`${join(place.home, top)}/`),
+	);
+	const names: readonly string[] = GIT_CODE;
+	if (!(under && path.split(sep).some((part) => names.includes(part)))) {
+		return false;
+	}
+	return homeCloneCode(place, disk).some(
+		(kept) => path === kept || path.startsWith(`${kept}/`),
+	);
+}
+
+/**
  * bubblewrap's arguments for git, since git runs outside the fence in
  * each repository (the person, pi's work tool). `src`, `world` and each
  * repository home the person's settings name are read-only, so no
  * command makes a repository there, not even after it starts, and so is each
  * git folder in them but what a commit writes (`GIT_WRITTEN`). In a
- * repository elsewhere, what runs code is read-only (`GIT_CODE`). A
+ * repository elsewhere, what runs code is read-only (`GIT_CODE`), and
+ * so it is in each clone found in the home folder's state and data
+ * (`homeCloneCode`), whose `worktrees` stays as it was. A
  * repository's whole `worktrees` folder is read-only too, one mount
  * rather than hundreds, so no command changes another tree's settings
  * or makes a git folder of its own in there for a tree to be pointed
@@ -1269,6 +1329,12 @@ function gitArgs(place: FencePlace, disk: Disk): string[] {
 			kept.push(join(git, "worktrees"));
 		}
 	}
+	// One kept whole beneath the working folder stays as that keeps it.
+	kept.push(
+		...homeCloneCode(place, disk).filter(
+			(path) => !beneath.some((git) => path.startsWith(`${git}/`)),
+		),
+	);
 	const owned = writtenWorktrees(place);
 	const ownBack = owned
 		.map(({ gitFolder }) => gitFolder)
@@ -1515,7 +1581,8 @@ export function nixDoor(
  * but the trees the session may write (their `.git` files aside), a
  * browsed entry of the home folder but the one the session works in, or
  * the home folder itself, where only an entry already there and bound
- * back writable may be written; and the steer inboxes, and pi's
+ * back writable may be written; the settings and hooks of a clone in
+ * the home folder's state or data (`homeCloneCode`); and the steer inboxes, and pi's
  * folder, git's and nix's in a config home elsewhere, which the fence
  * keeps read-only to commands too, wherever they lie. A path through the session's own quest's
  * `TMPDIR` link in the runtime folder is judged where it leads.
@@ -1567,6 +1634,7 @@ export function fenceRefusesWrite(
 		const own = ownWorktreeKept(place);
 		return !gitWrites(beneath, place).some(inside) || own.some(inside);
 	}
+	if (inHomeCloneCode(path, place, disk)) return true;
 	if (inTrees !== undefined) return inTrees;
 	if (path === place.home) return true;
 	const first = relative(place.home, path).split(sep)[0] ?? "";

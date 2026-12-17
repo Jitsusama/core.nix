@@ -104,7 +104,7 @@ const CARRIED = -3;
 const DIPS = -2;
 const LOWERED = [-2, 0];
 // Square on to him as it turns about, the letter is laid over the puppy,
-// not under it: where its drawing begins past the puppy's, and its rows
+// as in its jaws: where its drawing begins past the puppy's, and its rows
 // off the ground. Sat up holding it out, the letter is in its jaws where
 // it was as it stood facing her (STANDS), a row lower: the sit's mouth
 // is drawn where that stand's is.
@@ -203,7 +203,8 @@ function count(stands) {
 // rest, says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
-        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen };
+        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen,
+        roll: at.roll };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.
@@ -218,10 +219,10 @@ function posed(pose, x, set, faces) {
     return { pose, x, faces: faces ?? -1, set: set ?? "afoot" };
 }
 
-// The letter in the jaws of a puppy at `x`, its top edge `y` rows off the
-// ground line, out before it the way it `faces`, toward her unless said.
+// The letter in the jaws of a puppy at `x`, its top edge `y` rows off the ground, out before
+// it the way it `faces`, toward her unless said; over it, so none is hidden (Joel, 16 Dec).
 function jaws(x, y, faces) {
-    return { x: x + (faces ?? -1) * JAWS, y, over: false };
+    return { x: x + (faces ?? -1) * JAWS, y, over: true };
 }
 
 // The letter held square on to him by a puppy at `x`, laid over it.
@@ -367,18 +368,22 @@ function shoved(total) {
 
 // Shoves of its nose along the ground, each as far as `spans` says, on the
 // letters from `from` on, which move only while its nose does: it gathers,
-// shoves two pixels a drawing with no hold between, and eases off it for
-// a breath after each, its nose drawn back and its tail down a row; the
-// script may stop at the last.
+// shoves two pixels a drawing with no hold between, a long shove slower
+// in its first drawing and over its last two pixels, a pixel each, so it
+// eases in and out, and eases off it for a breath after each, its nose
+// drawn back and its tail down a row; the script may stop at the last.
 function pushes(to, spans, from) {
     let { x } = to.now.puppy;
     spans.forEach((span, push) => {
         show(to, HELD.gathers[Math.min(push, 1)] - (push > 0 ? HELD.eases : 0), "nudges",
             { puppy: posed(DRAWN.noses[0], x, "nosing") });
+        const long = span >= 3 * PUSH;
         for (let done = 0; done < span;) {
-            const by = Math.min(PUSH, span - done);
+            const by = long && span - done <= PUSH ? 1 : Math.min(PUSH, span - done);
             done += by;
-            show(to, done < span ? HELD.shoves : HELD.pushes, "nudges", {
+            const frames = done === span ? HELD.pushes
+                : long && done > by ? HELD.slides : HELD.shoves;
+            show(to, frames, "nudges", {
                 puppy: posed(DRAWN.noses[1], x + PUSH - done, "nosing"),
                 lie: to.now.lie.map((out, under) => (under < from ? out : out - by))
             });
@@ -480,21 +485,4 @@ function lays(to) {
         lie: to.now.lie.concat([stop - JAWS]) });
     crouches(to, "crouches", BACKS);
     pushes(to, shoved(PUSH * nudges), under);
-}
-
-// Where it has stopped on its feet, one drawing of follow-through, its
-// tail the other way, so no stop is a dead halt: stood with nothing in
-// its jaws, or with its bag on, and a letter too. With a letter and no
-// bag it has none, since what it does next with the letter begins at once.
-function halts(to, beat, sets) {
-    const { x, faces, set } = to.now.puppy;
-    const laden = set === "laden";
-    if (to.now.held !== null && !laden) {
-        return;
-    }
-    const pose = laden ? (to.now.held === null ? DRAWN.halts.bag : DRAWN.halts.both)
-        : DRAWN.halts.none;
-    const still = to.now.puppy.pose;
-    show(to, HELD.halts, beat, { puppy: posed(pose, x, set, faces) });
-    show(to, HELD.halts, beat, Object.assign({ puppy: posed(still, x, set, faces) }, sets));
 }

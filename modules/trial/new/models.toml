@@ -1,0 +1,53 @@
+# The models this trial may ask: who made each, where it answers, and what a million tokens
+# cost there. A trial without this file reads ~/.config/trial/models.toml, or the file
+# `--models` names. Every name, address and price here is made up: put your own.
+[models.alder]
+maker = "first-maker"
+api = "anthropic-messages"
+url = "http://127.0.0.1:8000/v1/messages"
+id = "alder-1"
+
+[models.alder.usd_per_million]
+input = 3.0
+output = 15.0
+cache_read = 0.3
+cache_write = 3.75
+
+[models.birch]
+maker = "second-maker"
+api = "openai-responses"
+url = "http://127.0.0.1:8000/v1/responses"
+id = "birch-1"
+
+[models.birch.usd_per_million]
+input = 2.0
+output = 8.0
+cache_read = 0.5
+cache_write = 0.0
+
+[models.cedar]
+maker = "third-maker"
+api = "openai-responses"
+url = "http://127.0.0.1:8000/v1/responses"
+id = "cedar-1"
+
+[models.cedar.usd_per_million]
+input = 1.0
+output = 4.0
+cache_read = 0.1
+cache_write = 0.0
+
+[models.dogwood]
+maker = "fourth-maker"
+api = "google-generate"
+# `{id}` is replaced by the model's id.
+url = "http://127.0.0.1:8000/v1/models/{id}:streamGenerateContent?alt=sse"
+id = "dogwood-1"
+# A line added to everything this model is sent, for one that must be told something.
+note = "You have no tools here and nothing more will be sent. Answer now, in full."
+
+[models.dogwood.usd_per_million]
+input = 1.0
+output = 4.0
+cache_read = 0.1
+cache_write = 0.0

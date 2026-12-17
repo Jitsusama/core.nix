@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_EVERY_MS",
+	"where": "extensions/own-pain-workflow/reading.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long a session leaves between its looks for a program's own pain that stands sore with no session told: a look lists the pains folder and reads each mark there, a small file for each pain gone sore in the last fortnight, as a call that went as asked ends. So a pain a program said waits at most this long on a session that is working, and the many calls between cost nothing."
+}

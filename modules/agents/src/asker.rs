@@ -37,6 +37,18 @@
 //! is one typed in a shell the person opened from a session's window,
 //! which the daemon can't tell from a shell a session opened there.
 //!
+//! A page of the person's says words to a session, or answers one in
+//! the person's own words, through the sites' server on this machine
+//! (modules/local-sites), which asks here on a connection of its own.
+//! That server is taken as the shell is: its unit under this daemon's
+//! own account, in the slice its module gives it, and only the unit's
+//! main process, running its own program of the store. What is proved
+//! is the server's process and nothing of a page: that a page on its
+//! acting name asked, in a browser it proved the person's, is the
+//! server's to hold (modules/local-sites/src/gate.rs), as the person's
+//! key is the shell's. So its words go to the node as pressed on a
+//! surface of their own ([`PAGE`]), never the launcher's.
+//!
 //! What this holds to: a fenced command can't move itself out of its own
 //! cgroup, but an unfenced process of Joel's could write itself into the
 //! shell's, as any process of his may steer his sessions here already.
@@ -50,7 +62,8 @@
 //! a session the person runs in a terminal of their own shares its
 //! window with what it starts there, the portal's name the one line
 //! between them.
-//! Either proof is a fence against habit and mistakes, as the node's own
+//! The sites' server's proof holds to what the shell's does.
+//! Each proof is a fence against habit and mistakes, as the node's own
 //! of this daemon is (mycelium's declared.rs), and no boundary.
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
@@ -105,6 +118,29 @@ pub const LINE: &str = "line";
 /// say that the words were theirs.
 pub const PORTAL: &str = "portal";
 
+/// The surface words a page said come from, as the node is told it.
+/// `page` says the words are no more than a page's: the daemon proved
+/// the sites' server sent them ([`the_sites`]), or their sender said
+/// so. It says less than [`LAUNCHER`] does, and less than no surface
+/// at all: no key of the person's is proved here, so what reads the
+/// word at a session lets nothing be done in the person's name by it
+/// alone, which is why a sender's own say is enough for it. Said of a
+/// talk and of an answer in words only (`by_page.rs`).
+pub const PAGE: &str = "page";
+
+/// The sites' server's unit, whose main process alone is taken for it.
+const SITES_UNIT: &str = "local-sites.service";
+
+/// The slice the sites' server's unit runs in, as its module gives it.
+const SITES_SLICE: &str = "background.slice";
+
+/// The name the sites' server's program goes by.
+const SITES_PROGRAM: &str = "local-sites";
+
+/// What [`the_sites`] says of a connection that isn't the sites'
+/// server's, which any program of the account's may be.
+pub const NOT_THE_SITES: &str = "it didn't come from the sites' server's main process";
+
 /// The names the portal's program goes by, the one it has and the one
 /// it is to take.
 const PORTAL_PROGRAMS: [&str; 2] = ["portal", "ostiole"];
@@ -140,6 +176,20 @@ pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
     proved(stream, |seen, uid| {
         let shell = takes(seen, uid, || main_pid_of(SHELL_UNIT))?;
         Ok(shell.then_some(()).ok_or(REFUSED))
+    })
+}
+
+/// Whether the process at the other end of `stream` is the sites'
+/// server, or why it can't be taken for it, in words the journal says.
+///
+/// # Errors
+///
+/// Why: [`NOT_THE_SITES`] where it is another program's, and else what
+/// kept it from being told, as [`the_shell`] says it.
+pub fn the_sites(stream: &UnixStream) -> Result<(), String> {
+    proved(stream, |seen, uid| {
+        let sites = is_the_sites(seen, uid, || main_pid_of(SITES_UNIT))?;
+        Ok(sites.then_some(()).ok_or(NOT_THE_SITES))
     })
 }
 
@@ -288,6 +338,26 @@ pub fn takes(
     Ok(main_pid()? == seen.pid)
 }
 
+/// Whether `seen` is the sites' server under account `uid`: in its
+/// unit, running its program, and the unit's main process, which
+/// `main_pid` asks the manager for only once the rest holds, as the
+/// shell's is ([`takes`]).
+///
+/// # Errors
+///
+/// What `main_pid` gave when the manager couldn't be asked.
+pub fn is_the_sites(
+    seen: &Seen,
+    uid: u32,
+    main_pid: impl FnOnce() -> io::Result<u32>,
+) -> io::Result<bool> {
+    if !(of_the_sites(&seen.cgroup, uid) && the_sites_program(&seen.exe)) {
+        return Ok(false);
+    }
+    // 0 when the unit has no main process, which no peer's pid is.
+    Ok(main_pid()? == seen.pid)
+}
+
 /// How long the account's manager is waited on to name a unit's main
 /// process, as long as the node is for a press (acts.rs), since the
 /// manager answers nothing while a switch reloads it. A press or a
@@ -396,19 +466,30 @@ pub fn the_shells_program(exe: &str) -> bool {
 /// one merely named like it in another slice, as `systemd-run --user
 /// --unit quickshell` could start while the shell isn't running.
 pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
+    in_unit(cgroup, uid, "session.slice", SHELL_UNIT)
+}
+
+/// Whether `cgroup`, as `/proc/<pid>/cgroup` says it, is the sites'
+/// server's own unit under account `uid`, held as the shell's is
+/// ([`of_the_shell`]).
+pub fn of_the_sites(cgroup: &str, uid: u32) -> bool {
+    in_unit(cgroup, uid, SITES_SLICE, SITES_UNIT)
+}
+
+/// Whether `cgroup` is `unit` itself, in `slice` of account `uid`'s
+/// manager.
+fn in_unit(cgroup: &str, uid: u32, slice: &str, unit: &str) -> bool {
     let Some(path) = cgroup.lines().find_map(|line| line.strip_prefix("0::")) else {
         return false;
     };
     let steps: Vec<&str> = path.split('/').collect();
     match steps.as_slice() {
-        [
-            "",
-            "user.slice",
-            account,
-            manager,
-            "session.slice",
-            "quickshell.service",
-        ] => *account == format!("user-{uid}.slice") && *manager == format!("user@{uid}.service"),
+        ["", "user.slice", account, manager, within, named] => {
+            *account == format!("user-{uid}.slice")
+                && *manager == format!("user@{uid}.service")
+                && *within == slice
+                && *named == unit
+        }
         _ => false,
     }
 }
@@ -418,12 +499,23 @@ pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
 /// package's `bin`, so no copy written into a home or a build folder
 /// passes for it, though a build of the account's own by that name does.
 pub fn the_portals_program(exe: &str) -> bool {
-    let Some(steps) = exe.strip_prefix(STORE) else {
-        return false;
-    };
+    stores_program(exe).is_some_and(|name| PORTAL_PROGRAMS.contains(&name))
+}
+
+/// Whether `exe`, as `/proc/<pid>/exe` points, is the sites' server's
+/// program by its name, held as the portal's is
+/// ([`the_portals_program`]).
+pub fn the_sites_program(exe: &str) -> bool {
+    stores_program(exe) == Some(SITES_PROGRAM)
+}
+
+/// The name of the program `exe` is, where it is a file of the store
+/// in a package's `bin`, and none where it is any other file.
+fn stores_program(exe: &str) -> Option<&str> {
+    let steps = exe.strip_prefix(STORE)?;
     match steps.split('/').collect::<Vec<_>>().as_slice() {
-        [package, "bin", name] => !package.is_empty() && PORTAL_PROGRAMS.contains(name),
-        _ => false,
+        [package, "bin", name] if !package.is_empty() => Some(name),
+        _ => None,
     }
 }
 
