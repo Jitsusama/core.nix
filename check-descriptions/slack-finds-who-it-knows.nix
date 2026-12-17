@@ -24,7 +24,8 @@
   goes by the name of a person he has a direct message with, and known still by the daemon
   started after it, from its first answer, from a file its owner alone may read where it's
   given one, written again at the next round where it couldn't be, none given no file,
-  saying with them that it's still learning until every conversation he's read is named,
+  saying with them that it's still learning until every conversation he's read is named
+  or was refused a name for good, and which of them a person goes by the name of,
   and where a kept file stopped reading as what was written with none of what it held;
   and says each message a search finds by
   where it is, who said it and its first words, the messages around one oldest first, and

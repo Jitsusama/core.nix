@@ -591,7 +591,8 @@ impl Asking {
         self.keep_groups(slack, account);
         Ok(json!({
             "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
-            "bots": self.bots.of(&account.team), "learning": self.bots.learning(),
+            "bots": self.bots.of(&account.team), "notBots": self.bots.not_bots(&account.team),
+            "learning": self.bots.learning(&account.team),
         }))
     }
 
