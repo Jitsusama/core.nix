@@ -96,6 +96,7 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 mod by_rules;
+mod by_tests;
 pub(in crate::ready) mod join;
 pub mod merged;
 pub mod met;

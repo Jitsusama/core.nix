@@ -33,9 +33,9 @@
 //!   the folder.
 //! - Main moved what the gate's reading takes from main for every
 //!   head: a script or a list at the top of `harness/scripts/`, as
-//!   the gate's own script, the rules a merged run runs and the two
-//!   lists are (`harness.rs`, `merged.rs`, `by_rules.rs`,
-//!   `stacked.rs`).
+//!   the gate's own script, the rules a merged run runs and the
+//!   three lists are (`harness.rs`, `merged.rs`, `by_rules.rs`,
+//!   `by_tests.rs`, `stacked.rs`).
 //! - Main moved what the package is installed from
 //!   ([`INSTALLED_FROM`]): the gate reads the head's copy, and what
 //!   lands is the head over an install its gate never ran.
@@ -372,6 +372,11 @@ mod tests {
                 "met-both",
                 "harness/scripts/both-moved-by-rules.txt",
                 read("harness/scripts/both-moved-by-rules.txt"),
+            ),
+            (
+                "met-tests",
+                "harness/scripts/both-moved-by-tests.txt",
+                read("harness/scripts/both-moved-by-tests.txt"),
             ),
             (
                 "met-gate",

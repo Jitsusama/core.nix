@@ -127,6 +127,17 @@ impl<S: Store> End<S> {
             .await
     }
 
+    /// Looks at what this machine shares, as an act of the share
+    /// ([`Self::share`]), and does nothing else of a link's look: what
+    /// the link does as its share wakes it ahead of its pace
+    /// ([`Exchange::woken`]).
+    pub(in crate::link) async fn look_at_share(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        self.share(&Doing::Looking, Exchange::look, writing).await
+    }
+
     /// Has the exchange act on the disk, away from the link's own work,
     /// and sends what it says. A quest that fails to share is told of and
     /// tried again at the next look, rather than ending the link, which

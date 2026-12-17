@@ -16,6 +16,14 @@
 //! holds no watch, since what was said stands while it does and ends
 //! with it, so a daemon that dies shows nothing by saying nothing.
 //!
+//! What is shown also says which other machines' nodes are asked what
+//! their sessions use (`uses_far.rs`): the machine of the cell whose
+//! page is shown, or every machine a live cell runs on while the lens
+//! ordered by what each uses is, the first each pace this machine's
+//! node is read at and the second far less often, and no other. That
+//! ask crosses a link, so a place only watched, or a drawer out
+//! elsewhere, asks nothing.
+//!
 //! All of it is worked out on a thread of its own, from the rows as
 //! they were last told and the sessions the loop holds, read beside
 //! it. The shell's line never turns the loop. What the shell says is
@@ -26,13 +34,13 @@
 //! a watch something, the last two only while a place or a drawer is
 //! said shown.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -41,10 +49,13 @@ use daemon_serve::serve::Shared;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::holds::PACE;
 use crate::inputs::Inputs;
 use crate::ready::{self, Ready};
 use crate::session::{Lives, Session};
-use crate::{cell_page, watching};
+use crate::uses;
+use crate::uses_far::{self, Shown};
+use crate::{cell_page, lens, watching};
 
 /// The shell's ask: the place the launcher shows and the drawer out.
 pub const ASK: &str = "shown";
@@ -107,13 +118,50 @@ impl Said {
     /// by: the cell whose page the place is, and the one whose drawer
     /// is out. Their rows are in no list the place holds.
     fn cells(&self) -> Vec<String> {
-        let page = self.place.as_deref().map(ready::parts);
-        let page = page.filter(|parts| parts.len() == 2 && parts[0] == cell_page::PLACE);
-        let page = page.map(|parts| capitals(&parts[1]));
         let drawer = self.drawer.as_deref();
         let drawer = drawer.and_then(|key| key.strip_prefix(cell_page::DRAWER));
-        page.into_iter().chain(drawer.map(capitals)).collect()
+        self.page()
+            .into_iter()
+            .chain(drawer.map(capitals))
+            .collect()
     }
+
+    /// The cell whose page the place is, by its address in capitals.
+    fn page(&self) -> Option<String> {
+        let page = self.place.as_deref().map(ready::parts);
+        let page = page.filter(|parts| parts.len() == 2 && parts[0] == cell_page::PLACE);
+        page.map(|parts| capitals(&parts[1]))
+    }
+}
+
+/// The sessions whose own machine's node is asked what they use, by
+/// that machine: each of `sessions` on another machine, in a hold of
+/// its own there ([`uses::asked_of`]), that hasn't ended, and that
+/// goes by `page` as its own address, or any of them where `every` is
+/// so. The lens ordered by what each cell uses asks of every one: a
+/// cell it didn't ask of would have no figure to be ordered by, and
+/// could never rise into the rows it shows. Fewer than a node takes
+/// in one ask of a machine, none by an id longer than it takes, and
+/// of no more machines than are asked at once.
+fn far<'a>(page: Option<&str>, every: bool, sessions: impl Iterator<Item = &'a Value>) -> Shown {
+    let mut shown: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for session in sessions.map(Session) {
+        let address = session.address();
+        let own = !address.is_empty() && page == Some(capitals(address).as_str());
+        let named = session.lives() != Lives::Closed && (every || own);
+        let id = Some(session.id()).filter(|id| !id.is_empty() && id.len() <= uses_far::ID_MOST);
+        if let (true, Some(id), Some(machine)) = (named, id, uses::asked_of(session)) {
+            shown.entry(machine).or_default().push(id);
+        }
+    }
+    let kept = |(machine, mut named): (&str, Vec<&str>)| {
+        named.sort_unstable();
+        named.truncate(uses_far::MOST);
+        let ids = named.into_iter().map(str::to_owned);
+        (machine.to_owned(), ids.collect())
+    };
+    let machines = shown.into_iter().take(uses_far::MACHINES_MOST);
+    machines.map(kept).collect()
 }
 
 /// The node's keys of the sessions shown, sorted, and how many are
@@ -180,8 +228,50 @@ impl Reads {
     /// rows or headline, and of its drawer only beside such a place or
     /// while a watch names its key.
     fn keys(&self, said: &Said) -> (Vec<String>, usize) {
-        let Some(shared) = self.told.upgrade() else {
+        let held = self.held(said);
+        if held.is_none() {
             return (Vec::new(), 0);
+        }
+        let listed = self.listed(held.place.as_deref());
+        let inputs = watching::read(&self.inputs);
+        keys(&held.cells(), &listed, inputs.sessions.records())
+    }
+
+    /// The sessions `said` shows whose machine's node is asked what
+    /// they use ([`far`]): the cell of the page it shows, or every cell
+    /// where it shows the lens ordered by what each uses or its fold,
+    /// while a watch holds that place. A drawer shows none: its cell's
+    /// page says the same, and is one step away.
+    fn far(&self, said: &Said) -> (Shown, Duration) {
+        let held = self.held(said);
+        let page = held.page();
+        let every = held.place.as_deref().is_some_and(lens::shows_uses);
+        // A page asks its one machine as often as this machine's node
+        // is read; the lens asks every machine, so far less often.
+        let often = if every { uses_far::LENS_PACE } else { PACE };
+        if page.is_none() && !every {
+            return (Shown::new(), often);
+        }
+        let inputs = watching::read(&self.inputs);
+        let sessions = inputs.sessions.records().map(|(_, record)| record);
+        (far(page.as_deref(), every, sessions), often)
+    }
+
+    /// The session each row of `place` names, as it was last told.
+    fn listed(&self, place: Option<&str>) -> Vec<(i64, String)> {
+        place.map_or_else(Vec::new, |place| {
+            let ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
+            ready.sessions(place)
+        })
+    }
+
+    /// What of `said` is believed: its place only while a watch holds
+    /// that place's rows or headline, and its drawer only beside such a
+    /// place or while a watch names its key. Nothing once the daemon's
+    /// watches have gone.
+    fn held(&self, said: &Said) -> Said {
+        let Some(shared) = self.told.upgrade() else {
+            return Said::default();
         };
         // The watches are asked with nothing here held, since
         // daemon-serve tells of a watch ending under the lock it
@@ -195,20 +285,10 @@ impl Reads {
         // the shell holds none while the drawer's card is shut.
         let place = said.place.clone().filter(watched);
         let keyed = |key: &String| place.is_some() || shared.keys_watched().contains(key);
-        let held = Said {
+        Said {
             drawer: said.drawer.clone().filter(keyed),
             place,
-        };
-        drop(shared);
-        if held.is_none() {
-            return (Vec::new(), 0);
         }
-        let listed = held.place.as_deref().map_or_else(Vec::new, |place| {
-            let ready = self.ready.lock().unwrap_or_else(PoisonError::into_inner);
-            ready.sessions(place)
-        });
-        let inputs = watching::read(&self.inputs);
-        keys(&held.cells(), &listed, inputs.sessions.records())
     }
 }
 
@@ -234,6 +314,14 @@ impl Held {
         let reads = self.reads.get();
         reads.map_or_else(|| (Vec::new(), 0), |reads| reads.keys(&said))
     }
+
+    /// The sessions shown whose machine's node is asked what they use,
+    /// none until there is something to read them from.
+    fn far(&self) -> (Shown, Duration) {
+        let said = (self.said.lock().unwrap_or_else(PoisonError::into_inner)).clone();
+        let reads = self.reads.get();
+        reads.map_or_else(|| (Shown::new(), PACE), |reads| reads.far(&said))
+    }
 }
 
 /// What the thread that speaks to the node is told.
@@ -253,6 +341,9 @@ pub struct InView {
     held: Arc<Held>,
     /// The thread that says it to the node; none where no node is.
     to: Option<Sender<Event>>,
+    /// The thread that asks other machines' nodes what the sessions
+    /// shown use; none where no node is to ask them through.
+    far: Option<SyncSender<()>>,
 }
 
 impl InView {
@@ -261,6 +352,7 @@ impl InView {
         Self {
             held: Arc::default(),
             to: None,
+            far: None,
         }
     }
 
@@ -270,7 +362,31 @@ impl InView {
         let read = Arc::clone(&held);
         let journal = Box::new(|line: &str| eprintln!("{line}"));
         let to = telling(node, move || read.keys(), AGAIN, journal);
-        Self { held, to: Some(to) }
+        Self {
+            held,
+            to: Some(to),
+            far: None,
+        }
+    }
+
+    /// The same view, with the node at `node` asked from now on what
+    /// the sessions it shows use on each other machine, which are
+    /// asked of and each answer handed to `tell` until that says its
+    /// hearer has gone (`uses_far.rs`).
+    #[must_use]
+    pub fn asking(
+        mut self,
+        node: PathBuf,
+        tell: impl Fn(uses_far::Said) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        // One waking kept is enough: it says only to look again.
+        let (far, woken) = mpsc::sync_channel(1);
+        let read = Arc::clone(&self.held);
+        thread::spawn(move || {
+            uses_far::ask_while_shown(&node, &woken, || read.far(), tell);
+        });
+        self.far = Some(far);
+        self
     }
 
     /// Takes the shell's line `said` of what the launcher shows, whole,
@@ -317,6 +433,10 @@ impl InView {
     fn wake(&self) {
         if let Some(to) = &self.to {
             let _ = to.send(Event::Moved);
+        }
+        if let Some(far) = &self.far {
+            // Full means it is woken already, and gone that it ended.
+            let _ = far.try_send(());
         }
     }
 }

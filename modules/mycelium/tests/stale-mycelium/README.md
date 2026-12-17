@@ -1,28 +1,23 @@
 # Stand-ins for a Stale Mycelium
 
 Mycelium sources as a machine overriding core's input might have them, each
-holding the two files `carry-guards.nix` reads, where it has them, and a
+holding the file `carry-guards.nix` reads, where it has it, and a
 note. `checks.nix` shows that `easesCarry` is dropped against each of the
-six that lack a guard mycelium's #381 brought, with a warning naming which
-files lack one and how. Four of them lack it in one file alone, so a
-pattern made too loose lets its own case through:
+three that lack the guard mycelium's #381 brought, with a warning naming
+the file that lacks it and how. One names it in line comments alone, so
+a pattern made too loose lets its case through:
 
-- `without/`: from before #381, with both files but neither guard's line.
-- `older/`: from before easing, with neither file.
-- `half/`: with `driven` in `ease.rs` but no `leads` in `easing.rs`.
-- `other-half/`: with `leads` but no `driven`.
-- `commented/`: naming `driven` only in line comments, with a real `leads`.
-- `commented-leads/`: naming `leads` only in line comments, with a real
-  `driven`.
+- `without/`: from before #381, with the file but not the guard's line.
+- `older/`: from before easing, without the file.
+- `commented/`: naming `driven` only in line comments.
 
 And one it keeps, so a pattern made too strict refuses its case:
 
-- `reshaped/`: after #381, with both lines in forms the patterns still
-  accept, a `pub(crate)` field and a `fn leads` with a lifetime, so a node
-  built from it carries.
+- `reshaped/`: after #381, with the line in a form the pattern still
+  accepts, a `pub(crate)` field, so a node built from it carries.
 
 And one for a flag core hands a node only where the source names it,
-with neither of the two files:
+without that file:
 
 - `flagless/`: a `main.rs` that names `vias_taints` only in a comment and
   by a longer name, so `checks.nix` shows a node built from it isn't told
@@ -52,7 +47,7 @@ node told by it holds on either side of the lock taking the flag:
   built from it is told each network a machine names.
 
 And one for the shapes a machine says only where its nodes read them,
-with neither of the two files:
+without that file:
 
 - `reads-no-name/`: a `sense/sources/mod.rs` that holds the arm for a
   level said as `name` only in a comment, beside an arm for a longer
@@ -60,7 +55,7 @@ with neither of the two files:
   nodes are built from it says no branch by its name and is warned.
 
 And one for the word a machine declares only where its builds serve a
-link key's `bulk` ask, with neither of the two files:
+link key's `bulk` ask, without that file:
 
 - `asks-no-bulk/`: an `ssh.rs` that holds the arm for a `bulk` ask only
   in a comment, beside an arm for a longer ask that opens the same, so
@@ -68,7 +63,7 @@ link key's `bulk` ask, with neither of the two files:
   built from it doesn't say its node takes a bulk stream.
 
 And one for the words a Reopen in the shell reads of a node's refusals
-and of a hold, with neither of the two files:
+and of a hold, without that file:
 
 - `reworded-reopen/`: a `node/mod.rs` that leads and words each refusal
   of a start another way, keeping the phrases only in a comment, and a

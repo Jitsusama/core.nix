@@ -594,8 +594,8 @@ none.
 
 A node told the file that says whether the person is at its machine
 (`mycelium node --here-mark FILE`) watches that file's folder, and a
-change that names the file wakes the end of each link the node keeps in
-its own process, which says its machine anew. Until then a link said the
+change that names the file wakes the end of each of its links (item
+3), which says its machine anew. Until then a link said the
 word as it began and at each keep, so a worker machine learnt it up to a
 minute late. It dials nothing and asks nothing far. The numbers are in
 `src/link/here_watch.rs` and `src/facts.rs`.
@@ -616,8 +616,11 @@ minute late. It dials nothing and asks nothing far. The numbers are in
    the next keep says when it was last heard.
 3. IT WAKES NO LINK THAT ISN'T THERE. A link at rest has no end, and
    hears the word as it is dialled again for another reason. The end
-   of a link another machine dialled runs apart from the node and
-   isn't woken: it says the word at its next keep, as before.
+   of a link another machine dialled runs apart from the node, which
+   writes it one line over the connection that carries its asks, where
+   the link said it reads one (section 16, item 3): it weighs the word
+   as an end the node keeps does. One from before that line says the
+   word at its next keep, as before.
 4. THE KEEP IS THE FLOOR. Where the folder can't be watched the node
    says so once and each link says the word a minute apart, as before.
 5. NO MARK IS SAID ONLY WHERE THERE IS NONE. A file met empty within
@@ -1350,3 +1353,59 @@ what one ask may hold, and for how long.
    entries as a session today. The head that brings one brings its
    first wait, its spread, its most tries and what ends them to
    this item, in numbers, before its gate.
+
+## 16. The Watch of What a Machine Lacks
+
+A node told of a queue's record another account keeps, or that looks
+for one in its data home, as a worker machine's does, watches that
+record's folder. A change that names the record has the node read it,
+and where what it says a session started there would lack is another
+than the node read last, wakes the end of each of its links, which
+says its machine anew. Until then a link said it as it began and at
+each keep. So a machine started from stopped, given the token it
+lacked as its first link came up, was read by every other node as
+lacking it for up to a minute more, each ask of it refused
+meanwhile. It dials nothing
+and asks nothing far. The numbers are in `src/link/lacks_watch.rs`
+and `src/link/here_watch.rs`.
+
+1. ONE READ A SECOND (`WAKES_APART`), however often the record
+   changes: 64 KiB at the most, away from the node's own loop. A
+   change heard inside that second is kept, one at the most, and read
+   at its end, so what the record comes to say is always read. Its
+   keeper writes it again each few seconds with what it held, which
+   is read and wakes nothing.
+2. ONE FRAME A LINK A MOVE, AND OFTEN NONE. The node sums what the
+   record says is lacked, once a read, and wakes each end with the
+   sum only where it is another than it read last; its first reading
+   wakes each end too, once the watch is made. An end that last said a
+   machine of that sum measures nothing; another measures its machine
+   and says it only where its node answered and the machine says
+   another than that end said last. An end measures once for each
+   reading: a machine that says no `room`, as one within another
+   does, never sums to what its node read, so each move costs it one
+   measure and no frame. The links of one node share that measure.
+3. A LINK ANOTHER MACHINE DIALLED IS WRITTEN ONE LINE A MOVE, over
+   the connection that carries its node's asks, where it said as it
+   connected that it reads one (`"Carry"`'s `machine_moved`), and the
+   last move as it connects. Its end weighs the line as an end the
+   node keeps weighs a wake, and asks its node what the machine is,
+   once, only where the line says another than it said last. To a
+   link from before that word the node writes none.
+4. THE KEEP IS THE FLOOR. Where the folder can't be watched the node
+   says so once and each link says its machine a minute apart, as
+   before. A record nobody kept within two minutes is no change of
+   the file, and a move at which its node did not answer an end is
+   not weighed by that end again: each is said at the next keep.
+
+Red cases, in `src/link/tests/lacks_moved.rs`: a link its node keeps
+says its machine inside half a minute of the record moving; an end
+woken with the sum it said last measures nothing, and one woken with
+another measures once and says one machine; where the folder can't be
+watched the log says so once and the record's word is said at the
+keep; the end of a link another machine dialled says its machine as
+its node writes the line, and asks its node nothing where the line
+says the sum it said last; and no two readings sum alike. In
+`src/link/carried/tests/machine_moved.rs`: a node writes each move to
+a link that said it reads the line, the last as one connects, and no
+such line to a link that never said so.
