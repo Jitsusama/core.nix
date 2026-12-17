@@ -116,7 +116,7 @@ describe("the person's own words to an asking that was over by then", () => {
 			/written to an ask of yours that was over by the time/u,
 		);
 		expect(text).toMatch(/not as the answer to anything you ask now/u);
-		expect(text.endsWith("]\n\nKeep it, and say why.")).toBe(true);
+		expect(text.endsWith("]\n\nKeep it, and say why."), text).toBe(true);
 	});
 });
 
