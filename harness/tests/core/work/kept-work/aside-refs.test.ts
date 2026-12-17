@@ -9,12 +9,10 @@ import {
 	chmodSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -25,8 +23,8 @@ import {
 } from "../../../../lib/core/work/kept-work/aside-refs.ts";
 import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { putAside } from "../../../../lib/core/work/sweep-put-aside.ts";
-import { removeTree } from "../../../../lib/internal/files/remove-tree.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { folder } from "../support/borrowed-tree.ts";
 import { exec } from "../support/sweep-live.ts";
 
 let top = "";
@@ -34,12 +32,12 @@ let notes = "";
 let repos: string[] = [];
 
 beforeEach(() => {
-	top = mkdtempSync(join(tmpdir(), "aside-refs-"));
+	// A folder of its own, which the support removes after the test.
+	top = folder("aside-refs");
 	notes = join(top, "aside-refs");
 });
 
 afterEach(() => {
-	removeTree(top);
 	for (const repo of repos) disposeRepo(repo);
 	repos = [];
 });

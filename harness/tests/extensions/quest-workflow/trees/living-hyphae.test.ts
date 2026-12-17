@@ -12,6 +12,7 @@ import { livingHyphae } from "../../../../extensions/quest-workflow/sessions/liv
 import { SWEEP_NUMBERS } from "../../../../lib/core/work/sweep-numbers.ts";
 import { clearDiscoveryCache } from "../../../../lib/internal/quest/discovery/discovery.ts";
 import type { RecordSeen } from "../../../../lib/internal/quest/sessions/last-living.ts";
+import { writeHypha } from "../support/listed-hypha.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.parse("2026-12-16T12:00:00.000Z");
@@ -42,22 +43,7 @@ function hypha(
 	trees: readonly string[] = [],
 	status = "active",
 ): void {
-	mkdirSync(join(root, id), { recursive: true });
-	const listed = trees
-		.map(
-			(path) =>
-				`  - path: ${path}\n    providerId: git-worktree\n` +
-				`    repoRoot: ${path}\n    origin: adopted\n`,
-		)
-		.join("");
-	writeFileSync(
-		join(root, id, "README.md"),
-		`---\nid: ${id}\nkind: quest\nstatus: ${status}\npriority: active\n` +
-			"rank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\n" +
-			`sessions:\n  - id: s-${id}\n    started: ${started}\n    status: detached\n` +
-			(listed === "" ? "" : `trees:\n${listed}`) +
-			"---\n\n# A hypha\n\n## Summary\n\nA hypha.\n",
-	);
+	writeHypha(root, id, [{ id: `s-${id}`, started }], trees, status);
 }
 
 /** The reading, this machine holding `seen` and its unread records touched at `unreadAt`. */
