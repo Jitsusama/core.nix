@@ -14,6 +14,8 @@
 //! word and a frame has the key, so these hold what lies between the
 //! two: with neither, a machine away reads a stuck session as well.
 
+mod to_node;
+
 use super::node_away::goes;
 use super::*;
 

@@ -41,6 +41,14 @@ pub enum Asked {
         id: String,
         no: bool,
     },
+    /// Write a reader's yes on a commit by carrying it from the commit
+    /// it was written on, where the listed files the head moves are
+    /// as they were read (`ready/pull/his_side/carry.rs`).
+    Carry {
+        commit: String,
+        id: String,
+        from: String,
+    },
 }
 
 /// merge-net's help, with each subcommand's under it.
@@ -168,6 +176,10 @@ fn his_side_read() -> Help {
     .argument("SHA", "the commit read, by its forty hex digits")
     .argument("ID", "the id of the reader's message, kept in the status")
     .option("--no", "writes the reader's no, taking back a yes on SHA")
+    .option(
+        "--carried OLD",
+        "carries the yes OLD bears to SHA, a head made again whose listed files are as read",
+    )
     .exit(Exit::Failed, "the status wasn't written; stderr says why")
 }
 
@@ -178,10 +190,14 @@ fn his_side_read() -> Help {
 fn reading(words: &[&str]) -> Result<Asked, Failure> {
     let sub = "his-side-read";
     let no = words.contains(&"--no");
-    let kept = words.iter().copied().filter(|word| *word != "--no");
-    let words: Vec<&str> = kept.collect();
+    let carried = words.iter().position(|word| *word == "--carried");
+    let old = carried.and_then(|at| words.get(at + 1).copied());
+    let kept = words.iter().copied().enumerate().filter(|(at, word)| {
+        *word != "--no" && carried.is_none_or(|carried| *at != carried && *at != carried + 1)
+    });
+    let words: Vec<&str> = kept.map(|(_, word)| word).collect();
     if let Some(flag) = words.iter().find(|word| word.starts_with('-')) {
-        let known = [SHARED.as_slice(), ["--no"].as_slice()].concat();
+        let known = [SHARED.as_slice(), ["--no", "--carried"].as_slice()].concat();
         return Err(unknown(flag, &known, sub));
     }
     let [commit, id] = words.as_slice() else {
@@ -197,11 +213,26 @@ fn reading(words: &[&str]) -> Result<Asked, Failure> {
         let needs = "his-side-read needs an ID of 1 to 140 characters";
         return Err(short_of(needs, sub));
     }
-    Ok(Asked::Read {
-        commit: (*commit).to_owned(),
-        id: (*id).to_owned(),
-        no,
-    })
+    let (commit, id) = ((*commit).to_owned(), (*id).to_owned());
+    if carried.is_none() {
+        return Ok(Asked::Read { commit, id, no });
+    }
+    // A status says its id and the commit it was carried from, and
+    // GitHub keeps so many characters of it and no more.
+    let within = crate::ready::pull::his_side::carry::id_within();
+    let old = old.filter(|old| old.len() == 40 && old.bytes().all(hex));
+    let needs = match old {
+        _ if no => "his-side-read carries a yes alone, so --carried goes with no --no",
+        Some(_) if id.chars().count() > within => {
+            "his-side-read --carried needs an ID short enough to be kept with OLD's name"
+        }
+        Some(old) => {
+            let from = old.to_owned();
+            return Ok(Asked::Carry { commit, id, from });
+        }
+        None => "--carried needs OLD whole, as its forty hex digits in small letters",
+    };
+    Err(short_of(needs, sub))
 }
 
 /// What the words after `needs` ask: the base to compare with, and
@@ -320,6 +351,15 @@ mod tests {
         asked
     }
 
+    /// Whether `his-side-read` refuses the `words` after it.
+    fn refused(words: &[&str]) -> bool {
+        let words: Vec<String> = std::iter::once(&"his-side-read")
+            .chain(words)
+            .map(|word| (*word).to_owned())
+            .collect();
+        asked(&words).is_err()
+    }
+
     /// The words the net's unit, the merge gate and ready's rerun ask with
     /// today, which each must keep taking as they are.
     #[test]
@@ -386,13 +426,6 @@ mod tests {
                 Asked::Read { commit, id, no: true } if commit == whole && id == "2f95756a"),
             "his-side-read SHA ID --no didn't take the reader's no with the commit and id"
         );
-        let refused = |words: &[&str]| {
-            let words: Vec<String> = std::iter::once(&"his-side-read")
-                .chain(words)
-                .map(|word| (*word).to_owned())
-                .collect();
-            asked(&words).is_err()
-        };
         let (capitals, long) = (whole.to_uppercase(), "i".repeat(141));
         let rows: [&[&str]; 8] = [
             &[],
@@ -410,6 +443,39 @@ mod tests {
             "his-side-read took no commit, no id, a commit short of forty hex digits or in \
              capitals, an empty id, one past 140 characters, a third word or an option it \
              doesn't know"
+        );
+    }
+
+    /// A carry names the commit the yes comes from, whole, since its
+    /// status is read there; it writes a yes alone; and its id is
+    /// short enough for GitHub to keep with that commit's name.
+    #[test]
+    fn a_carry_is_taken_only_with_the_commit_its_yes_comes_from_named_whole() {
+        let new = "0123456789abcdef0123456789abcdef01234567";
+        let old = "89abcdef0123456789abcdef0123456789abcdef";
+        let (kept, long) = ("i".repeat(85), "i".repeat(86));
+        let carry = asking(&["his-side-read", new, "--carried", old, kept.as_str()]);
+        assert!(
+            matches!(&carry, Asked::Carry { commit, id, from }
+                if commit == new && *id == kept && from == old),
+            "his-side-read SHA --carried OLD ID didn't take the two commits and an id GitHub \
+             keeps whole beside OLD's name"
+        );
+        let capitals = old.to_uppercase();
+        let rows: [&[&str]; 7] = [
+            &[new, "2f95756a", "--carried"],
+            &[new, "2f95756a", "--carried", &old[..39]],
+            &[new, "2f95756a", "--carried", capitals.as_str()],
+            &[new, "2f95756a", "--carried", old, "--no"],
+            &[new, long.as_str(), "--carried", old],
+            &[new, "--carried", old],
+            &[new, "2f95756a", "--carried", old, "more"],
+        ];
+        assert_eq!(
+            rows.map(refused),
+            [true; 7],
+            "his-side-read --carried took no commit to carry from, one short of forty hex \
+             digits or in capitals, a no, an id GitHub would cut, no id or a third word"
         );
     }
 }

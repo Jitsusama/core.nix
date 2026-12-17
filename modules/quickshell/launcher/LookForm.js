@@ -31,6 +31,19 @@ const STOPS = /[\s.!?,;:\u2026]+$/u;
 // unread, since one in another script was once walked whole against every
 // act, about (m+1)^2 a step on the shell's thread (#6562, 221).
 const LONGEST = WHOLE_CHOICE * 4;
+// What poses answered of each name against each list of acts, under the
+// two as JSON writes them, and how many it has worked out. A look's row,
+// its side and its drawer each ask it of every choice at every making,
+// and working one out walks the name against every act: one look of two
+// choices asked 35 times at a step into its list, most of the 46 ms that
+// step kept the keys (the keys lab, 2026-12-17). A plain table, emptied
+// once it keeps POSES_KEPT, as ForYouAsks.js's stamps are; and one under
+// a key past POSED_LONGEST is never kept, so a look's writer can't fill
+// it with a long act's letters, where the launcher's own seven acts and
+// the longest name read make a key of some 200.
+const POSES_KEPT = 256;
+const POSED_LONGEST = LONGEST * 8;
+const POSED = { kept: new Map(), worked: 0 };
 // The accents a choice's decomposed letters carry, which draw on the letter
 // before them, so "Ta\u013ck" decomposed reads as "Tal\u0327k" and poses alike
 // (#6562, 215).
@@ -213,7 +226,8 @@ function headOf(name) {
 // Through), so one opening with it poses only once it's long enough to be
 // cut short to it: past ACT_WORDS words or WHOLE_CHOICE characters read,
 // or with the word after it past WHOLE_CHOICE drawn, each character
-// weighed as WIDTHS says.
+// weighed as WIDTHS says. Its answer is kept (POSED), since it turns on
+// the name and the acts alone.
 function poses(name, taken) {
     if (taken.length === 0) {
         return false;
@@ -224,6 +238,30 @@ function poses(name, taken) {
     if (String(name).length > LONGEST) {
         return true;
     }
+    const key = JSON.stringify([String(name)].concat(taken.map(String)));
+    const had = POSED.kept.get(key);
+    if (had !== undefined) {
+        return had;
+    }
+    POSED.worked += 1;
+    const posed = posesAnew(name, taken);
+    if (key.length <= POSED_LONGEST) {
+        if (POSED.kept.size >= POSES_KEPT) {
+            POSED.kept.clear();
+        }
+        POSED.kept.set(key, posed);
+    }
+    return posed;
+}
+
+// How many times poses has worked an answer out, for its cases to count.
+function posesWorked() {
+    return POSED.worked;
+}
+
+// What poses answers of a name no longer than LONGEST against acts, of
+// which there's one at least, worked out.
+function posesAnew(name, taken) {
     const spelled = String(name).normalize("NFD");
     const bare = spelled.replace(COMBINING, "");
     if (!trusted(bare)) {

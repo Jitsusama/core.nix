@@ -8,7 +8,7 @@
 //! to at the machine's own screen and keys, in words and for no
 //! cell.
 
-use super::super::sprout_said::surface::{UNIT, grouped};
+use super::super::sprout_said::surface::{UNIT, grouped, handed};
 use super::steered::{PI, skiff_listening};
 use super::*;
 
@@ -89,15 +89,7 @@ async fn sprouted(skiff: &Shared<Memory>, asked: Value) -> Value {
 pub(super) async fn begun(skiff: &Shared<Memory>, dir: &Path, more: Value) -> (String, LetGo) {
     let asked = serde_json::from_value::<Sprout>(sprout_saying(dir, &more));
     let asked = asked.expect("wanted a sprout this node reads");
-    let sprouting = skiff.sprouted_within(asked, Duration::from_millis(20));
-    tokio::pin!(sprouting);
-    let given = holder_given(dir, &mut sprouting).await;
-    let mut let_go = LetGo::default();
-    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
-    let_go.0.extend([holder, program]);
-    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
-        .await
-        .expect("it answers once its patience is spent");
+    let (given, let_go) = handed(skiff, dir, asked).await;
     // The next start's holder writes its own.
     fs::remove_file(dir.join("given")).expect("what its holder was given is cleared");
     let first = given.iter().find_map(|word| word.strip_prefix(FIRST));

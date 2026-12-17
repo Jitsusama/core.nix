@@ -25,6 +25,19 @@ const UNANSWERED = "unanswered";
 // typed on the line does (TalkStarts.js's STARTING).
 const STARTING = "starting";
 
+// Who hears a line said to no session, as the foot names it in the line's own
+// `words`: the void, and on which `realm`, the one a line typed here speaks to
+// (Sessions.qml's realmSpokenTo), so nothing that isn't that realm's is said
+// there by surprise; the void alone where no realm is named, or the words have
+// no place for one.
+function hearer(words, realm) {
+    const on = String(realm ?? "");
+    const placed = String(words?.hearerOn ?? "");
+    // By a function, so a name holding $& or $' goes in as written.
+    return on !== "" && placed.includes("{realm}") ? placed.replace("{realm}", () => on)
+        : String(words?.hearer ?? "");
+}
+
 // What the daemon is asked: what the line `does` (say, started, unstarted,
 // reply or take) with its `fields`.
 function asked(does, fields) {

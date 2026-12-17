@@ -242,8 +242,15 @@ describe("the will a session keeps as it parks", () => {
 describe("a session's watch over its will", () => {
 	type Handler = (event: unknown, ctx: unknown) => unknown;
 
-	/** A session with the watch on, whose own last entry is two hours old. */
-	function watched(door: ParkDoor, over: Record<string, unknown> = {}) {
+	/**
+	 * A session with the watch on, whose own last entry is two hours
+	 * old, on a worker machine unless `byNode` says its node asks nothing.
+	 */
+	function watched(
+		door: ParkDoor,
+		over: Record<string, unknown> = {},
+		byNode = true,
+	) {
 		const handlers = new Map<string, Handler>();
 		const heard = new Map<string, (data: unknown) => void>();
 		const pi = {
@@ -271,6 +278,7 @@ describe("a session's watch over its will", () => {
 			LOOK_EVERY_MS,
 			places.flow,
 			door,
+			() => byNode,
 		);
 		return {
 			start: () => handlers.get("session_start")?.({ reason: "startup" }, ctx),
@@ -320,6 +328,34 @@ describe("a session's watch over its will", () => {
 		session.asked();
 
 		expect(willOf(places.flow, SESSION)?.wakes_at).toBe(hence(22));
+	});
+
+	// Off a worker machine nothing takes the time before the park is
+	// said, and a session due to park that something holds is asked
+	// every minute: on 17 December the session at the launcher's top,
+	// held there for good, read 3,380 hyphae a minute to name a time
+	// nobody took.
+	it("names no time at an ask where no node takes it, only as the park is said", async () => {
+		const session = watched(nobody, {}, false);
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+
+		session.asked();
+		expect(willOf(places.flow, SESSION), "at the ask").toBeUndefined();
+
+		session.parks();
+		expect(willOf(places.flow, SESSION)?.wakes_at).toBe(hence(22));
+	});
+
+	// A refused ask parks nothing, so its node is never asked.
+	it("names no time at an ask already refused", async () => {
+		const session = watched(nobody);
+		session.start();
+		await vi.advanceTimersByTimeAsync(0);
+
+		session.asked({ refusals: ["it stands at the launcher's top"] });
+
+		expect(willOf(places.flow, SESSION)).toBeUndefined();
 	});
 
 	// A cell a sprout starts is on no hypha as it starts and takes one

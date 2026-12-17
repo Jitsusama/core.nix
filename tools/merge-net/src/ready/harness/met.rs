@@ -292,6 +292,24 @@ pub fn by_main(
     Ok(held.is_none().then_some(Met::Joined))
 }
 
+/// How origin's main, which `moved` those files from `at` to `is` in
+/// the repository at `repo`, met the harness's gate by its list of
+/// judges alone, whatever head is asked of: main moved a path the
+/// list names, or the list can't say and may hide a judge among
+/// what main moved. A yes GitHub holds is kept past neither
+/// (`ready/pull/still/judge.rs`). Nothing where neither is so.
+pub fn by_list(
+    repo: &Path,
+    (at, is): (&str, &str),
+    moved: &[String],
+) -> Result<Option<Met>, String> {
+    Ok(match stacked::moved_a_judge(repo, at, is)? {
+        Ok(Some(file)) => Some(Met::Judge(file)),
+        Err(why) if why.may_hide(moved) => Some(Met::Unlisted { why, asks: true }),
+        Ok(None) | Err(_) => None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;

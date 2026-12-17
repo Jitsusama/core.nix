@@ -122,7 +122,11 @@ impl Worked {
         world.parked.1.extend(parks.untold.iter().cloned());
         let Some(sessions) = sessions else {
             return if named {
-                let mut live = rosters.map_or_default(workspaces::hosted);
+                // A roster unread may hold a conversation on any.
+                let Ok(hosted) = rosters.map(workspaces::hosted).transpose() else {
+                    return Worked::Any;
+                };
+                let mut live = hosted.unwrap_or_default();
                 live.extend(parks.quests.iter().cloned());
                 Worked::These(live)
             } else {

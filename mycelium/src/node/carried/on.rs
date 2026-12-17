@@ -320,10 +320,8 @@ impl<S: Store> Shared<S> {
     /// carried itself knows it arrived, and one started again here was
     /// asked to go on, once, and is told nothing more. Where it failed
     /// and a session it carried doesn't run here again, the cell that
-    /// orchestrates the quest hears too ([`Self::tell_orchestrator`]),
-    /// unless it was told as one of those, and so does the cell that
-    /// started that session ([`Self::tell_starters`]); and once those
-    /// are told,
+    /// started that session hears too ([`Self::tell_starters`]),
+    /// unless it was told as one of those; and once those are told,
     /// the record keeps that they were ([`Self::keep_failed_told`]), so
     /// a node started again tells only of a failure a stop left untold
     /// ([`Self::tell_failed_untold`]). What it keeps
@@ -378,8 +376,6 @@ impl<S: Store> Shared<S> {
         }
         if let Err(failed) = ended {
             let told = [Some(by), asked_as.as_deref()];
-            let carry = (quest, names.as_str(), to);
-            telling.tell_orchestrator(sessions, carry, told, (failed, &here_again));
             telling.tell_starters((quest, to), told, (failed, &here_again));
             // Whoever answers for it has been told, or nobody does: a
             // node started again says nothing more of it, but of one

@@ -132,7 +132,7 @@ fn mains_head() -> Result<String, String> {
 }
 
 /// [`mains_head`], of the repository `repo` is in.
-fn mains_head_in(repo: &Path) -> Result<String, String> {
+pub(super) fn mains_head_in(repo: &Path) -> Result<String, String> {
     let fetch = || crate::git_at(repo, &["fetch", "--quiet", "origin", "main"]);
     fetched_with(&fetch, &|line| eprintln!("merge-net: {line}"))?;
     let main = crate::git_at(repo, &["rev-parse", "refs/remotes/origin/main"])?;

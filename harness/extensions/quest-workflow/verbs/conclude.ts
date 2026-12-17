@@ -15,6 +15,7 @@ import { displayPath } from "../../../lib/ui/path.ts";
 import { refuseSealingDryRun } from "../dry-run.ts";
 import { focusDocument, writeDocumentStage } from "../lifecycle.ts";
 import { transition } from "../machine.ts";
+import type { HeldForWord } from "../sessions/held-by-id.ts";
 import type { QuestState } from "../state.ts";
 import { type Address, addressOf } from "./address.ts";
 import { subdirForDocumentId } from "./queries.ts";
@@ -142,7 +143,9 @@ function concludeElsewhere(
  * whole quest and auto-prunes its trees. A seal of the loaded
  * quest says how many items of its plan were `reworded`, and runs
  * what it runs of a carried tree where the commands of the session
- * at `place` run.
+ * at `place` run. Quests named by id that aren't loaded go by the
+ * sweep, which leaves open each that `heldForWord` answers is held
+ * for the person's word.
  */
 export async function concludeOrRetire(
 	state: QuestState,
@@ -151,6 +154,7 @@ export async function concludeOrRetire(
 	signal?: AbortSignal,
 	reworded = 0,
 	place?: SessionPlace,
+	heldForWord?: () => Promise<HeldForWord[]>,
 ): Promise<QuestResult> {
 	// An explicit id targets that id rather than the loaded quest, so
 	// naming an id never silently falls through to the loaded quest.
@@ -201,7 +205,7 @@ export async function concludeOrRetire(
 			);
 		}
 		if (declaredScope === "quest") {
-			return sweepQuests(state, action, params);
+			return sweepQuests(state, action, params, heldForWord);
 		}
 		if (subdir) {
 			return (
@@ -209,7 +213,7 @@ export async function concludeOrRetire(
 				concludeDocumentById(state, action, params, targetId, subdir)
 			);
 		}
-		return sweepQuests(state, action, params);
+		return sweepQuests(state, action, params, heldForWord);
 	}
 	if (!state.questDir) {
 		return refuse("Extend a hypha before ending anything.");

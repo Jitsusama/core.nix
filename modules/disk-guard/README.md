@@ -522,9 +522,31 @@ name.
   the log say so, by the folder and why, as of records that won't
   list; the others keep with no line. A guard that finds no folder
   of hyphae beside a record unread so says, for that survey, that
-  the folder was lost, on an account that never made one too. Known
-  and left: a host's roster and a broker's record the same fault
-  keeps from being read still read as holding nothing.
+  the folder was lost, on an account that never made one too. A
+  host's roster the same fault keeps from being read says nothing
+  likewise, as does a folder of rosters that is there and won't
+  list: a conversation whose host restarted lives by its roster
+  alone, so no tree is idle or nobody's, any hypha may be worked
+  on, every hypha going is lived on, and each tree a broker's
+  record names is held, until the rosters read
+  (`workspaces::hosted_in`). A broker's record unread so, or a
+  folder of them that is there and won't list, may name any tree
+  and a holder that runs: until they read no tree is nobody's, no
+  tree's build is finished whatever its hypha or its branch says,
+  and every build and store root keeps as one a live session works
+  beside (`workspaces::held_trees`), which the same line of the log
+  says by the records' folder, in words that speak of the hyphae
+  still going alone. A folder of either that is a link to one that
+  is gone is there and won't list, and a file of either refused by
+  a fault that stays is left out, as a torn one is. A snapshot such
+  a record names is kept as any tree is. Known and left: a finished
+  hypha's tree first found spent while the records don't read has
+  its own pass then, which takes nothing, and its build waits for
+  the disk's next upkeep once they read. So does the build of a
+  tree taken up and left again within a stop whose looks read no
+  record: found spent before the stop, it stays as found, where
+  dropped every tree spent before would be walked again once the
+  files read.
   The same fault at the
   folder's listing reads no marker at all, as does any that fails
   it, at its start or part way, a link to a folder that is gone
@@ -3054,8 +3076,17 @@ name.
   where the last watch found one is warned of as a folder no
   longer, and not said to have answered: where no other
   folder of the guard's lies on its disk, that disk is watched
-  no longer from that step, and with no failure of it open it
-  goes with no line of its own. A folder the last watch found
+  no longer from that step, which a plain line of the log says
+  where no failure of it is open: a folder removed or moved to
+  another disk takes its disk out of the watch as readily, and
+  unsaid, the disk stopped being measured, forecast and cleared
+  with nothing to tell when (`watching::says`). Where another
+  disk answers at its place by then and is watched there, the
+  line says that in place of that no folder lies on it; and a
+  disk watched again at a place whose disk was said to go is
+  said to be, once, so the log never ends on a disk watched no
+  longer that the status shows. A folder the last
+  watch found
   none at didn't go, and its look answers as any does. Held as
   out by nothing, the disk above such a folder
   answered the heartbeat's thread, and the status was stamped

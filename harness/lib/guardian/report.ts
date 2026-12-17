@@ -43,6 +43,12 @@ export const OVERRIDE_HINT =
  *   ahead and the tool's result says what the guard saw.
  * - held: an approval kept for the person's return, since they are away.
  * - unanswered: an approval nobody answered, refused and kept nowhere.
+ * - asked: an approval said to the person where pi draws nothing, for
+ *   the window that reads the session to show (gate-prompt.ts).
+ * - approved: such an approval the person answered yes, and the
+ *   action went ahead.
+ * - rejected: such an approval the person answered no, and the action
+ *   was refused.
  * - refused: the guard refused the action; the tool's result says why,
  *   so this is drawn nowhere and kept only to count what each guard
  *   stopped.
@@ -61,6 +67,9 @@ const REPORT_KINDS = [
 	"said",
 	"held",
 	"unanswered",
+	"asked",
+	"approved",
+	"rejected",
 	"refused",
 ] as const;
 

@@ -174,14 +174,14 @@ let
           says only what moved in it, as the mycelium node's `deep` does.
         '';
       };
-      latest = lib.mkOption {
+      limit = lib.mkOption {
         type = lib.types.nullOr lib.types.ints.positive;
         default = null;
         description = ''
-          How many of the kind's records, the latest heard, the daemon is
-          asked to keep a page told of, as the mycelium node's `latest`
-          does; null asks for every one. A daemon that doesn't know it
-          sends every one anyway.
+          How many of the kind's records the daemon is asked to keep a
+          page told of, the first in the order it lists the kind, as the
+          mycelium node's `limit` does; null asks for every one. A daemon
+          that doesn't know it sends every one anyway.
         '';
       };
     };

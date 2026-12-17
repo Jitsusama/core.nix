@@ -15,8 +15,13 @@
  * at its next statement; renamed in, it would leave each such session
  * on the file it had. With that transaction begun and no writer able
  * to follow, the builder is asked whether the ledger still reads as it
- * was built from. A run ended anywhere before the transaction commits
- * leaves the ledger as it was.
+ * was built from. What a builder here can tell is a table made
+ * otherwise and a row more in a table it walked. It can't tell a row
+ * changed where it lay, as a fact filled or a mark put on a call's own
+ * row, or a row written to a table copied whole after its copy: the
+ * keepers' lease is what keeps those writers off, so a run that holds
+ * no lease can lose such a write. A run ended anywhere before the
+ * transaction commits leaves the ledger as it was.
  */
 
 import { closeSync, fsyncSync, openSync, rmSync, statSync } from "node:fs";

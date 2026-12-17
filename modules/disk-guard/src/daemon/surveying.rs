@@ -1,7 +1,7 @@
 //! Surveys: walking a disk's sources for offers, and learning from what
 //! a pass did with them.
 
-use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
+use super::quest_trees::{held_trees, holds, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why, held_off};
 use crate::band::Band;
@@ -336,7 +336,8 @@ impl Guard {
         // any more, its builds having been its holders'. A pid holds its
         // tree only while it runs as the process that started then; one
         // that can't be read can't be ruled out, so holds it. A tree held
-        // is never finished, whatever its branch or its quest says.
+        // is never finished, whatever its branch or its quest says, and
+        // none is while a record unread may name any.
         let running = |pid: u32, started: f64| {
             processes.iter().any(|process| {
                 let since = boot.wall + crate::units::float(process.start_ticks) / boot.ticks;
@@ -345,14 +346,14 @@ impl Guard {
         };
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
-        self.said.surveyed(&trees);
         let (held, spending) = (held_trees(&self.config, running, &parks), trees.spending());
+        self.said.surveyed(&trees, &held);
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
         let pinned = |dir: &Path| snapshots.iter().any(|tree| dir == tree);
         let mut finished = |dir: &Path| {
-            if held.iter().any(|tree| dir.starts_with(tree)) {
+            if holds(&held, dir) {
                 return false;
             }
             spending.spends(dir) || answers.done(dir, predicates, tick.wall)

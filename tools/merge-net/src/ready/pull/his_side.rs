@@ -52,7 +52,9 @@
 //! Statuses that can't be read are no yes: `ready` says what it
 //! couldn't read and judges nothing of the head. What this gives up:
 //! a head made again on a newer main is a new commit with none of
-//! its own under it, so it is read again; no more than [`ASKED`]
+//! its own under it, so its yes is carried to it by hand where its
+//! listed files are as they were read (`his_side/carry.rs`), and it
+//! is read again where they aren't; no more than [`ASKED`]
 //! commits are asked of GitHub, newest first, and a head with more
 //! is told that none of those bears a read; and a checkout whose
 //! origin isn't the repository merge-net watches reads no status, so
@@ -64,6 +66,9 @@ use std::process::ExitCode;
 use super::super::stamped;
 use crate::pulls;
 use crate::state::short;
+
+pub mod carry;
+pub use carry::write as carried;
 
 /// The list of the person's side, as origin's main has it.
 const LIST: &str = "tools/merge-net/his-side.txt";
@@ -89,7 +94,9 @@ const READER: &str = "a his-side reader is a session outside the fence, named by
                       put to the mesh about \"his-side read\" with the head's whole name; a \
                       reader inside the fence says its yes by question to one outside it, \
                       who writes it; a head whose every commit undoes a merge that landed \
-                      on main is asked no read";
+                      on main is asked no read; a head made again from one that bears a \
+                      yes has it carried by merge-net his-side-read NEW ID --carried OLD, \
+                      where its listed files are as they were read";
 
 /// What a commit's newest status under [`CONTEXT`] says: its state,
 /// then who wrote it and the id it was written with, as ready's log

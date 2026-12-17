@@ -32,6 +32,7 @@
 //!   an ask of its API.
 //! - `follows`: the flake's inputs that follow their own signed main.
 //! - `follow`: the asker that asks whenever main moves.
+//! - `paused`: whether a pause stops the follower looking ahead.
 //! - `system`: building, switching, the health checks and going back.
 //! - `boot_default`: the boot default update-to-main last left, which
 //!   going back from a switch that moved it puts back.
@@ -62,6 +63,7 @@ pub mod hosted;
 pub mod limit;
 pub mod line;
 pub mod mend;
+pub mod paused;
 pub mod power;
 pub mod progress;
 pub mod read;

@@ -16,9 +16,9 @@
  * opens a prompt some other way fails here until it does one or the
  * other.
  *
- * What it can't see: a panel opened by anything but `promptSingle` or
- * `promptTabbed`, beyond the `ui.confirm` and `ui.select` it looks for
- * beside an approval; an asker's callback written in another shape
+ * What it can't see: a panel opened by anything but `promptSingle`,
+ * `promptTabbed` or a guard's `promptGate`, beyond the `ui.confirm`
+ * and `ui.select` it looks for beside an approval; an asker's callback written in another shape
  * than `((closer) =>`; and what a site does with the answer, which
  * tests/extensions/unanswered-sends-nothing.test.ts holds.
  */
@@ -31,6 +31,8 @@ import { describe, expect, it } from "vitest";
 /** The files that open a prompt outside an asker, and why each may. */
 const WAITS_FOR_THE_PERSON: Readonly<Record<string, string>> = {
 	"lib/ui/panel.ts": "defines the prompts, and opens none",
+	"lib/guardian/gate-prompt.ts":
+		"defines a guard's gate, which each guard opens through its asker",
 	"extensions/ask-workflow/index.ts":
 		"a question the agent put to the person, which parks itself (its README)",
 	"lib/google/auth/ensure-auth.ts":
@@ -64,7 +66,7 @@ function sources() {
 			const text = readFileSync(join(process.cwd(), file), "utf8");
 			return {
 				file,
-				prompts: count(text, /\bprompt(?:Single|Tabbed)\(/g),
+				prompts: count(text, /\bprompt(?:Single|Tabbed|Gate)\(/g),
 				askers: count(text, /\(\(closer\) =>/g),
 				closers: count(text, /^\s*closer,$/gm),
 				bare: count(text, /\bui\.(?:confirm|select)\(/g),

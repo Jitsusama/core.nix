@@ -11,6 +11,7 @@ mod chemosense;
 mod document;
 mod entries_as;
 mod event;
+mod fared;
 mod folders;
 mod made_said;
 mod marked;
