@@ -2211,14 +2211,15 @@ naming no id. Named beside `quest`, or written otherwise, it is
 refused before its asker's hold is read, in the two lines the
 node's own socket says, `MACHINE` this node's own, and the node's
 log says `a sprout is refused at a worker socket: the id it names
-for its quest to be made under isn't one it may name`. Where the
-seed is left out, for words past the 4000 UTF-16 units one holds or
-for what the lane was told after, the id goes with it: the lane is
-the lane naming no id, its session makes its quest under an id of
-its own, and the node's log says `ADDRESS in HOLD sprouts a lane
-naming an id for its quest:` and why, a line for each thing the
-seed left out, as it does where the seed leaves out a cell that is
-no address. A known wrong: on a machine whose pi lays its own
+for its quest to be made under isn't one it may name`. A seed
+holds 16384 UTF-16 units of words and this socket takes 8 KiB of
+them, so no lane's seed is left out for its words, and what this
+node tells a lane after them, that it has no repository, is one
+sentence: so at this socket no id is lost with a seed left out for
+its words. Where the seed leaves out a cell that is no address,
+the node's log says `ADDRESS in HOLD sprouts a lane naming an id
+for its quest:` and why. A known wrong: on a machine whose pi lays
+its own
 fence, a bare `pi` begins told that fence and a sprout's own
 command begins within the launcher the machine declares for it, so
 there a lane that names the id runs within the strict fence's
