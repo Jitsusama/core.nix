@@ -167,7 +167,12 @@ function taken(
 	texts: readonly string[],
 	held: readonly number[] = [],
 ): MachineNotes {
-	return { ...written(machine, texts, held), heldHere: 0, alike: 0 };
+	return {
+		...written(machine, texts, held),
+		heldHere: 0,
+		forgotHere: 0,
+		alike: 0,
+	};
 }
 
 /** A file that says only that its machine's notes are too much for it. */
@@ -479,7 +484,7 @@ describe("a machine's notes, written beside a hypha's record", () => {
 		expect(shared.kind).toBe("too-much");
 		expect(fileOf()).toEqual(withheld("osprey"));
 		expect((await read()).from).toEqual([
-			{ ...withheld("osprey"), heldHere: 0, alike: 0 },
+			{ ...withheld("osprey"), heldHere: 0, forgotHere: 0, alike: 0 },
 		]);
 		expect((await share()).kind, "and it says so at each look").toBe(
 			"too-much",
@@ -780,7 +785,7 @@ describe("what a hypha's other machines keep", () => {
 		const view = await read(room, "room-4", door);
 
 		expect(view).toEqual({
-			from: [{ ...written("osprey", ["clean"]), heldHere: 3, alike: 0 }],
+			from: [{ ...taken("osprey", ["clean"]), heldHere: 3 }],
 			dropped: [],
 			more: [],
 			holds: [
@@ -813,6 +818,37 @@ describe("what a hypha's other machines keep", () => {
 		const view = await read();
 
 		expect(view.from).toEqual([taken("osprey", ["kept at home"])]);
+	});
+
+	it("leaves out a note this machine forgot or amended to other words, and counts it", async () => {
+		// A session that came here from osprey brought its facts, and
+		// forgot one and amended another since; osprey's file, which
+		// nothing writes again, says both as they were.
+		const wrong = await room.retain({ scope: SCOPE, text: "wrong" });
+		const old = await room.retain({ scope: SCOPE, text: "old words" });
+		await room.invalidate(wrong.id);
+		await room.edit(old.id, { text: "new words" });
+		plant("osprey", written("osprey", ["wrong", "old words", "its own"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([
+			{ ...taken("osprey", ["its own"]), forgotHere: 2 },
+		]);
+	});
+
+	it("holds a note the drop rule holds though this machine forgot it, as any other", async () => {
+		const fact = await room.retain({
+			scope: SCOPE,
+			text: "the owner is user_id 90210",
+		});
+		await room.invalidate(fact.id);
+		plant("osprey", written("osprey", ["the owner is user_id 90210"]));
+
+		const view = await read();
+
+		expect(view.from).toEqual([{ ...taken("osprey", []), heldHere: 1 }]);
+		expect(view.holds).toHaveLength(1);
 	});
 
 	it("shows a note several machines' files hold in the same words once, under the file written last", async () => {

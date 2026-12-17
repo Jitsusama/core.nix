@@ -75,6 +75,7 @@ function notesOf(
 		notes: texts.map((text) => ({ text, tags: [] })),
 		held: [],
 		heldHere: 0,
+		forgotHere: 0,
 		alike: 0,
 		...more,
 	};
@@ -142,7 +143,12 @@ function fileOf(
 	texts: readonly string[],
 	more: Partial<SharedNotes> = {},
 ): SharedNotes {
-	const { heldHere: _, alike: __, ...file } = notesOf(machine, texts);
+	const {
+		heldHere: _,
+		forgotHere: __,
+		alike: ___,
+		...file
+	} = notesOf(machine, texts);
 	return { ...file, ...more };
 }
 
@@ -734,6 +740,21 @@ describe("another machine's notes in a recall", () => {
 		expect(recalledNotes(viewOf([some, all]), { limit: 20 })?.view).toBe(
 			`${HEAD("1 note")} 2 more notes of its were held back here, as what must not reach this machine.\n- clean\n\nroom-7's file: 1 more note of its was held back here, as what must not reach this machine.`,
 		);
+	});
+
+	it("say how many of a machine's notes this machine forgot or amended since", () => {
+		const some = notesOf("osprey", ["clean"], { forgotHere: 2 });
+		const all = notesOf("room-7", [], { forgotHere: 1 });
+		const forgot = (count: string) =>
+			`${count} left out: this machine forgot or amended what it says.`;
+
+		expect(recalledNotes(viewOf([some, all]), { limit: 20 })?.view).toBe(
+			`${HEAD("1 note")} ${forgot("2 more notes of its are")}\n- clean\n\nroom-7's file: ${forgot("1 more note of its is")}`,
+		);
+		expect(
+			recalledNotes(viewOf([all]), { query: "clean", limit: 20 }),
+			"a machine that holds nothing asked for is not named for them",
+		).toBeUndefined();
 	});
 
 	it("say how many of a machine's notes are shown once already, and name a machine with nothing else only when every note was asked for", () => {
