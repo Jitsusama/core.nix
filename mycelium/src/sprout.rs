@@ -26,6 +26,7 @@ mod guards;
 mod left_out;
 mod quest;
 mod runs;
+mod spelled;
 
 pub use asker::cells_first;
 pub use asks::start;
@@ -34,6 +35,7 @@ pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said, rules_not_known}
 pub use quest::{QUEST_KEY, a_quests_id, came_from, first_words, made_as, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, left_with};
 pub use runs::{command, is_a_sprouts, less_its_model, reads_as_a_prompt, runs_on};
+pub use spelled::{MOST_CARRIED, carried, is_carried};
 
 /// What a sprout is given: a link, which the session seeds its quest
 /// from, or words, which name the work themselves.
@@ -671,43 +673,20 @@ fn fetched(repository: &Repository<'_>, all: &[Place]) -> Result<Option<PathBuf>
 }
 
 /// The repository `named` spells as a tree's record does,
-/// `<host>:<owner>/<repo>`, where it isn't a folder in `cwd`: none where
-/// it is no such spelling.
-///
-/// The part before the colon is a host where it holds a dot, held to
-/// the letters an origin's host is ([`host_and_path`]), and the one word
-/// `github` is `github.com`, as the harness spells its repositories'
-/// keys; any other word is refused naming it, since no forge is guessed.
+/// `<host>:<owner>/<repo>` ([`spelled::parts`]), where it isn't a
+/// folder in `cwd`: none where it is no such spelling. A word before
+/// the colon that is no host and no forge this node knows is refused
+/// naming it.
 fn spelled_repository<'a>(
     named: &'a Path,
     cwd: &Path,
     disk: &impl Disk,
 ) -> Option<Result<Repository<'a>, Refusal>> {
-    let said = named.to_str()?;
-    let (before, path) = said.split_once(':')?;
-    let (owner, name) = path.split_once('/')?;
-    let spelled = !before.is_empty()
-        && !before.contains('/')
-        && is_plain(owner)
-        && is_plain(name)
-        && !disk.is_folder(&cwd.join(named));
-    if !spelled {
+    let spelled = spelled::parts(named.to_str()?)?;
+    if disk.is_folder(&cwd.join(named)) {
         return None;
     }
-    let host = match before {
-        "github" => "github.com",
-        host if host.contains('.') && is_host(host) => host,
-        word => {
-            return Some(Err(Refusal::new(
-                Code::NoSuchPlace,
-                format!(
-                    "{word} in {said} is no host and no forge this node knows: name the \
-                     repository by its host, as `<host>:<owner>/<repo>`, or its folder"
-                ),
-            )));
-        }
-    };
-    Some(Ok(Repository {
+    Some(spelled.map(|(host, owner, name)| Repository {
         host,
         owner,
         name,

@@ -84,7 +84,7 @@ pub(super) fn held(store: &Path, patience: Duration) -> (Hyphae, Looks) {
 fn outlasted() -> Vec<String> {
     crate::lines::said()
         .into_iter()
-        .filter(|line| line.contains("a look at the quest store is still under way"))
+        .filter(|line| line.contains("a look at the store of hyphae is still under way"))
         .collect()
 }
 

@@ -11,7 +11,7 @@ use super::*;
 /// alone says which.
 fn not_sent(to: &str) -> String {
     format!(
-        "skiff sends {to} no run of this session: its node finds it on no quest its realm \
+        "skiff sends {to} no run of this session: its node finds it on no hypha its realm \
          shares, so its words stay: run it on skiff instead"
     )
 }

@@ -681,6 +681,24 @@ ended 1 "an lsof that sees nothing"
 says "lsof can't name a file this program holds open" "an lsof that sees nothing"
 says "behind a standing lock: 1;" "an lsof that sees nothing"
 [[ $(<"${state}/failed") == "failed in 0; lsof blind (none)" ]] || fail "a run behind a blind lsof marked '$(<"${state}/failed")'"
+# An lsof that doesn't end is blind the same way once its time is up,
+# and no later; a look holds every file by it and fails as well.
+printf '#!%s\nexec sleep infinity\n' "${BASH}" >"${here}/hung-lsof"
+chmod +x "${here}/hung-lsof"
+rm -f "${state}/failed"
+status=0
+UPKEEP_LSOF_AT_MOST=1 UPKEEP_LSOF=${here}/hung-lsof timeout 60 "${upkeep}" "${git}" "${state}" --keep "${root}" 2 >"${here}/said" 2>&1 || status=$?
+ended 1 "an lsof that doesn't end"
+[[ -e ${root}/behind-a-lock/.git/objects/maintenance.lock ]] || fail "a lock was removed behind an lsof that didn't end"
+says "lsof didn't end in 1 s, so no lock or part-written pack is removed" "an lsof that doesn't end"
+says "behind a standing lock: 1;" "an lsof that doesn't end"
+[[ $(<"${state}/failed") == "failed in 0; lsof blind (none)" ]] || fail "a run behind an lsof that didn't end marked '$(<"${state}/failed")'"
+rm -f "${state}/failed"
+status=0
+UPKEEP_LSOF_AT_MOST=1 UPKEEP_LSOF=${here}/hung-lsof timeout 60 "${upkeep}" --look "${git}" "${state}" --keep "${root}" 2 >"${here}/said" 2>&1 || status=$?
+ended 1 "a look behind an lsof that doesn't end"
+says "lsof didn't end in 1 s, so every lock and part-written pack counts as held" "a look behind an lsof that doesn't end"
+says_not "would remove its stale maintenance lock" "a look behind an lsof that doesn't end"
 state=${here}/state
 
 # The line is kept where no link can lead it: a state folder that is a

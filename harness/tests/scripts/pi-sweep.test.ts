@@ -359,6 +359,8 @@ it(
 		// Whatever the hour it runs at: a folder goes only once it was
 		// seen unheld seven days, and it is first seen so now.
 		expect(journal).toContain("pi-sweep: engine folders: ");
+		// The pass over the strict sandbox's folders says its line too.
+		expect(journal).toContain("pi-sweep: sandbox folders: ");
 		expect(journal, "a pass that failed").not.toContain("the pass failed");
 		expect(existsSync(folder), `${folder} still stands`).toBe(true);
 		expect(

@@ -15,4 +15,5 @@ What `../pack.rs` keeps in files of their own:
   others, summed; when they stop one fewer; and how many machines
   more the cores are short by.
 - `waited.rs`: the runs nodes say they turned away for want of cores
-  or memory, summed, which no verdict reads.
+  or memory, summed; that one fewer isn't said while any is; when
+  a long wait asks for a machine; and what the sentence says.

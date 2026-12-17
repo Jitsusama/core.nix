@@ -8,11 +8,17 @@
  * and what it weighs: a folder no record names is in neither. This
  * lists and takes nothing, and judges nothing either. Whether a
  * folder is spent, or why it stays, is what a sweep already said of
- * it: the words its last run kept it by, the file a sweep leaves in a
- * folder it made again where a tree was taken, or the name a take
- * gives a tree it moved aside. A folder a sweep said nothing of reads
+ * it: the words its last run kept it by, the rule whose memory holds
+ * it as judged and kept, the file a sweep leaves in a folder it made
+ * again where a tree was taken, or the name a take gives a tree it
+ * moved aside. A memory's verdict may have lapsed since, which only
+ * git in the tree can say, so a line says when it was judged. A folder a sweep said nothing of reads
  * as unjudged, never as spent: a second opinion here could call spent
  * what the sweep's rules keep.
+ *
+ * Each line says too when its folder was made and its record last
+ * used, which tells a folder no record ever named from one whose
+ * holders went, and the newest write under a folder sized whole.
  *
  * Its sizes are walked under a time bound, the folders nothing holds
  * first, and it ends on what it did not reach.
@@ -36,6 +42,18 @@ export interface SweepSaid {
 	readonly kept: readonly { readonly path: string; readonly why: string }[];
 }
 
+/** A tree one of a sweep's memories holds as judged and kept. */
+export interface RuleKept {
+	/** The tree's folder. */
+	readonly path: string;
+	/** The rule whose memory holds it, as a line names it. */
+	readonly by: string;
+	/** When it was judged, in milliseconds since the epoch. */
+	readonly at: number;
+	/** Why it was kept, where the memory keeps one. */
+	readonly why?: string;
+}
+
 /** What a listing is given. A string in a reading's place is why it wasn't read. */
 export interface FoldersAsk {
 	/** The folder the trees lie in. */
@@ -48,6 +66,13 @@ export interface FoldersAsk {
 	readonly claimedBy: ReadonlyMap<string, readonly string[]> | string;
 	/** The last sweep's file of the trees it kept. */
 	readonly said: SweepSaid | string;
+	/** The trees a sweep's memories hold as judged and kept; none unless given. */
+	readonly remembered?: readonly RuleKept[];
+	/**
+	 * When each record's tree was last used, by the folder it names, in
+	 * milliseconds since the epoch; a record left out says no time.
+	 */
+	readonly usedAt?: ReadonlyMap<string, number>;
 	/**
 	 * Whether a size here is an upper bound: on a disk that clones
 	 * files, as a Mac's does, a cloned file counts whole each time.
@@ -78,6 +103,8 @@ const CLONED = ", at most: a cloned file counts whole each time";
 /** What a walk of one folder counted, and whether it reached all of it. */
 interface Sized {
 	bytes: number;
+	/** The latest write among what it counted, in milliseconds since the epoch. */
+	newest: number;
 	/** Why it stopped short, where it did. */
 	short?: "time" | "unread";
 }
@@ -111,15 +138,22 @@ function oneLine(said: string): string {
 	return said.split(/\s+/).filter(Boolean).join(" ");
 }
 
+/** A time as a line says it, or nothing where it is no time a clock gives. */
+function dated(ms: number | undefined): string | undefined {
+	const at = new Date(ms ?? Number.NaN);
+	return Number.isNaN(at.getTime()) ? undefined : at.toISOString();
+}
+
 /**
  * Count the folder at `top` as `du` does, a file with several names
  * once, following no link, until `past` says the time is up. An entry
  * gone as it is reached counts nothing: a session works in a live tree.
  */
 function sized(top: string, past: () => boolean): Sized {
-	const counted: Sized = { bytes: 0 };
+	const counted: Sized = { bytes: 0, newest: 0 };
 	const linked = new Set<string>();
 	const count = (seen: Stats): void => {
+		counted.newest = Math.max(counted.newest, seen.mtimeMs);
 		if (!seen.isDirectory() && seen.nlink > 1) {
 			const file = `${seen.dev}:${seen.ino}`;
 			if (linked.has(file)) return;
@@ -168,15 +202,55 @@ function bytesSaid(counted: Sized | undefined, cloned: boolean): string {
 	return `${counted.bytes} bytes${bound}`;
 }
 
+/** What a line says of the newest write under a folder: only one walked whole knows it. */
+function newestSaid(counted: Sized | undefined): string {
+	const at = counted?.short === undefined ? dated(counted?.newest) : undefined;
+	return at === undefined ? "newest write not reached" : `newest write ${at}`;
+}
+
+/**
+ * What a line says of a folder's times: when the disk says it was
+ * made, as no record keeps when its tree was cut, and when a record
+ * naming it was last used, or that none names it. `used` is nothing
+ * where a record names it and its last use isn't known, and `records`
+ * is whether one does, or nothing where they weren't read.
+ */
+function timesSaid(
+	path: string,
+	records: boolean | undefined,
+	used: number | undefined,
+): string {
+	const born = lstatSync(path, { throwIfNoEntry: false })?.birthtimeMs;
+	const at = born === undefined || born <= 0 ? undefined : dated(born);
+	const made =
+		at === undefined ? "made at a time its disk doesn't keep" : `made ${at}`;
+	if (records === undefined) return `${made}; its record not known`;
+	if (!records) return `${made}; no record`;
+	const last = dated(used);
+	return last === undefined
+		? `${made}; a record, its last use not known`
+		: `${made}; record last used ${last}`;
+}
+
+/** What a line says of a tree a rule's memory holds as judged and kept. */
+function ruleSaid(kept: RuleKept): string {
+	const judged = dated(kept.at) ?? "at a time it doesn't keep";
+	return `stays by ${kept.by}, judged ${judged}${
+		kept.why === undefined ? ", which kept no why" : `: ${kept.why}`
+	}`;
+}
+
 /**
  * Whether the folder at `path`, named `name`, is spent, or why it
- * stays, in a sweep's words alone, or that no sweep said either.
+ * stays, in a sweep's words alone, or that no sweep said either. The
+ * last run's own word of a tree goes before a memory's.
  */
 function sweepsWord(
 	path: string,
 	name: string,
 	kept: ReadonlyMap<string, string[]>,
 	said: SweepSaid | string,
+	remembered: ReadonlyMap<string, RuleKept[]>,
 ): string {
 	if (movedAsideToGo(name)) {
 		return "spent: a sweep moved it aside to remove it, and the removal stopped part way";
@@ -189,6 +263,8 @@ function sweepsWord(
 	}
 	const whys = kept.get(name);
 	if (whys !== undefined) return oneLine(`stays: ${whys.join("; and ")}`);
+	const rules = remembered.get(name);
+	if (rules !== undefined) return oneLine(rules.map(ruleSaid).join("; and "));
 	return typeof said === "string"
 		? "unjudged: the last sweep's file of what it kept wasn't read"
 		: "unjudged: the last sweep named it among no tree it kept";
@@ -197,7 +273,8 @@ function sweepsWord(
 /**
  * List every folder under `ask.dir`: a line each, by path, its fields
  * parted by tabs: the path, the holder by kind, spent or why it stays
- * as a sweep said it, and its bytes. The bytes are walked for
+ * as a sweep said it, its bytes, when it was made and its record last
+ * used, and the newest write under it. The bytes are walked for
  * `ask.withinMs` at most, the folders nothing holds first, then those
  * only a record or a claim holds, a live session's last. Nothing is
  * written, moved or removed.
@@ -233,6 +310,11 @@ export function foldersListed(ask: FoldersAsk): FoldersListed {
 			? []
 			: ask.said.kept.map((one) => [one.path, one.why] as const),
 	);
+	const remembered = byFolder(
+		dir,
+		(ask.remembered ?? []).map((one) => [one.path, one] as const),
+	);
+	const used = byFolder(dir, ask.usedAt ?? []);
 	const holderOf = (name: string): { said: string; rank: number } => {
 		if (typeof ask.recorded === "string") return { said: UNKNOWN, rank: 3 };
 		const ids = [...new Set((claimed.get(name) ?? []).flat())].sort();
@@ -260,7 +342,17 @@ export function foldersListed(ask: FoldersAsk): FoldersListed {
 	const words = new Map(
 		names.map((name) => [
 			name,
-			sweepsWord(join(dir, name), name, kept, ask.said),
+			sweepsWord(join(dir, name), name, kept, ask.said, remembered),
+		]),
+	);
+	const times = new Map(
+		names.map((name) => [
+			name,
+			timesSaid(
+				join(dir, name),
+				typeof ask.recorded === "string" ? undefined : recorded.has(name),
+				used.get(name)?.reduce((a, b) => Math.max(a, b)),
+			),
 		]),
 	);
 	const until = clock() + ask.withinMs;
@@ -279,6 +371,8 @@ export function foldersListed(ask: FoldersAsk): FoldersListed {
 			holders.get(name)?.said,
 			words.get(name),
 			bytesSaid(sizes.get(name), ask.cloned),
+			times.get(name),
+			newestSaid(sizes.get(name)),
 		].join("\t"),
 	);
 	return { lines, ending: endingOf(ask, names, entries.length, sizes) };

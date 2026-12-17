@@ -413,7 +413,7 @@ pub fn over(
     // Nothing was judged of the head's counts, whether or not it is
     // let by: no yes of this weighing stands past a move of main,
     // which has them asked again (`weighed/apart.rs`).
-    super::weighed::apart::leant();
+    super::weighed::apart::leant("the counts mycelium/ holds to");
     let Some(newer) = moved() else {
         return told;
     };

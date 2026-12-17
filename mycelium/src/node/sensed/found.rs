@@ -23,6 +23,10 @@ use crate::sense::{Event, Unit};
 /// The field a change ends by, where a line says it.
 const STATE: &str = "state";
 
+/// The field saying when a change was last updated, where a line says
+/// it.
+const UPDATED: &str = "updated";
+
 /// The most refusals one saying is answered, each with why.
 const MOST_REFUSED: usize = 8;
 
@@ -264,12 +268,14 @@ impl Tray {
             let lay = was.is_some_and(|kept| kept.unsensed);
             let (fields, changed) = changes::read(was.map(|kept| &kept.fields), &said.fields);
             let here = by.read_here(was.and_then(|kept| kept.here), now);
-            let was = was.map(|kept| kept.ended);
+            let (was, behind) = (was.map(|kept| kept.ended), older(&said.fields, was));
             // A line that says no state leaves a change that ended as it
             // ended: only a state that goes on opens it again.
             let stateless = !said.fields.contains_key(STATE);
             let ends = said.ends || (stateless && was == Some(true));
-            if changed.is_empty() && was == Some(ends) {
+            // A read older than the one kept is from a copy behind the
+            // last, and says again what was, not what moved.
+            if behind || (changed.is_empty() && was == Some(ends)) {
                 found.same += 1;
                 if let Some(kept) = units.get_mut(&said.unit) {
                     (kept.said, kept.here) = (now, here);
@@ -338,4 +344,19 @@ impl Tray {
         }
         Ok(found)
     }
+}
+
+/// Whether `said` was last updated before what is `kept` was, where
+/// both name when as a time; a line naming none, or one of the same
+/// second, is no older, as is any where nothing is kept.
+fn older(said: &changes::Fields, kept: Option<&Kept>) -> bool {
+    let when = |fields: &changes::Fields| {
+        let [time] = fields.get(UPDATED)?.as_slice() else {
+            return None;
+        };
+        time.parse::<jiff::Timestamp>().ok()
+    };
+    when(said)
+        .zip(kept.and_then(|kept| when(&kept.fields)))
+        .is_some_and(|(said, kept)| said < kept)
 }

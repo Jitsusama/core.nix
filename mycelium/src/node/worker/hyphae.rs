@@ -189,17 +189,17 @@ pub(super) struct Asking {
 
 /// What a reader is told while no look at the store has ended, since
 /// an empty index then says nothing of what the store holds.
-const UNREAD: &str = "this node hasn't read its quest store yet; ask again";
+const UNREAD: &str = "this node hasn't read its store of hyphae yet; ask again";
 
 /// What a reader is told where the last look couldn't read the store,
 /// since what is held then is what an earlier look found, or nothing.
 /// Why goes to the node's log alone.
-const CANT_READ: &str = "this node can't read its quest store now; ask again";
+const CANT_READ: &str = "this node can't read its store of hyphae now; ask again";
 
 /// What a reader is told of a quest this node's index doesn't hold:
 /// the index's word and not the store's, which may hold one made since
 /// the last look, or one past what a look indexes.
-const NO_QUEST: &str = "this node's index holds no such quest";
+const NO_QUEST: &str = "this node's index holds no such hypha";
 
 /// How long the machine a node hangs from is waited on before any
 /// machine beside this one is asked too ([`far`]): long past a
@@ -216,7 +216,7 @@ const MOST_BESIDE: usize = 8;
 /// link here reaches is said to keep copies: nothing says which
 /// was meant, so none was asked.
 const COPIES_OF_MANY: &str = "; and more than one machine a link here reaches is said to keep \
-                              copies of the quests shared with it, so none of them was asked";
+                              copies of the hyphae shared with it, so none of them was asked";
 
 /// Who the node's log says read, of a session in the hold `held`.
 fn session_in(held: &str) -> String {
@@ -324,9 +324,9 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
                 as_of: None,
             }))
         }
-        (None, Some(_), _) => Err("a document is asked for by its quest and its name".to_owned()),
+        (None, Some(_), _) => Err("a document is asked for by its hypha and its name".to_owned()),
         (Some(_), _, Some(_)) => {
-            Err("the index is listed from after an id, and of no one quest".to_owned())
+            Err("the index is listed from after an id, and of no one hypha".to_owned())
         }
     }
 }
@@ -461,11 +461,11 @@ async fn elsewhere<S: Store>(
 ) -> Reply {
     let viewed = document.and_then(View::named) == Some(View::Open);
     if document.is_some_and(|name| !viewed && !names_a_document(name)) {
-        return Err("no quest's hypha names a document so".to_owned());
+        return Err("no hypha's record names a document so".to_owned());
     }
     let Some(_turn) = shared.hyphae.asking().await else {
         return Err(format!(
-            "this node is asking {lender} for as many quests as it asks at once; ask again"
+            "this node is asking {lender} for as many hyphae as it asks at once; ask again"
         ));
     };
     let (by, reader) = (by.by.to_owned(), by.reader);
@@ -474,15 +474,15 @@ async fn elsewhere<S: Store>(
         // and [`unnamed`]'s count say only then.
         let beside = [NOR_BESIDE, NOR_PROVEN, NOR_COPY];
         let refused = if beside.iter().any(|nor| why.contains(nor)) {
-            format!("asked {lender} and the machines beside it for a quest and none answered it")
+            format!("asked {lender} and the machines beside it for a hypha and none answered it")
         } else {
-            format!("asked {lender} for a quest and was refused")
+            format!("asked {lender} for a hypha and was refused")
         };
         shared.hyphae.told_of(&by, &refused);
         if viewed {
             return format!(
-                "a quest's open view is asked of {lender}, the machine this node hangs from, \
-                 which holds the quest whole and knows who works on it: {why}"
+                "a hypha's open view is asked of {lender}, the machine this node hangs from, \
+                 which holds the hypha whole and knows who works on it: {why}"
             );
         }
         // The index's word and not the store's, which may hold a quest
@@ -543,7 +543,7 @@ async fn elsewhere<S: Store>(
     // Nothing else answered for a view's word is one: no view comes to
     // more than a link writes, so none is said too long to.
     if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
-        return Err(unheld(&format!("{} answered no view of the quest", read.0)));
+        return Err(unheld(&format!("{} answered no view of the hypha", read.0)));
     }
     // Read of a copy where any machine but the lender answered a view.
     let copied = Some(lender).filter(|lender| viewed && read.0 != *lender);
@@ -576,7 +576,7 @@ async fn beside_alone<S: Store>(
         return None;
     }
     let Some(_turn) = shared.hyphae.asking().await else {
-        let wait = "this node is asking the machines beside it for as many quests as it asks at \
+        let wait = "this node is asking the machines beside it for as many hyphae as it asks at \
                     once; ask again";
         return Some(Err(wait.to_owned()));
     };
@@ -589,7 +589,7 @@ async fn beside_alone<S: Store>(
             if none.asked == 0 {
                 return None;
             }
-            let refused = "asked the machines beside it for a quest and none answered it";
+            let refused = "asked the machines beside it for a hypha and none answered it";
             shared.hyphae.told_of(&by, refused);
             Some(Err(format!(
                 "this node's index holds no {quest}, and it hangs from no machine{}",
@@ -715,7 +715,7 @@ async fn looked(hyphae: &Arc<Hyphae>) -> Result<(), String> {
             drop(turn);
         })
         .await
-        .map_err(|error| format!("the look at the quest store stopped: {error}"))?;
+        .map_err(|error| format!("the look at the store of hyphae stopped: {error}"))?;
     }
     match hyphae.reading() {
         Reading::Read => Ok(()),
@@ -727,11 +727,11 @@ async fn looked(hyphae: &Arc<Hyphae>) -> Result<(), String> {
 /// A page of the index from after the id `after`, or from its first.
 async fn listed<S: Store>(shared: &Shared<S>, held: &str, after: Option<&str>) -> Reply {
     if after.is_some_and(|after| !forage::is_quest_id(after)) {
-        return Err("the index is listed from after a quest's id".to_owned());
+        return Err("the index is listed from after a hypha's id".to_owned());
     }
     looked(&shared.hyphae).await?;
     let (records, more) = shared.hyphae.after(after, (MOST_LISTED, LISTED_BYTES));
-    let read = format!("read the index of quests: {} records", records.len());
+    let read = format!("read the index of hyphae: {} records", records.len());
     shared.hyphae.told_of(&session_in(held), &read);
     // What this node read of other machines' quests, on the first
     // page alone: few and short ([`Hyphae::elsewhere`]), and none

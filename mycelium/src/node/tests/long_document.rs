@@ -259,7 +259,7 @@ async fn a_piece_is_held_to_every_term_a_document_is_sent_on() {
     assert_eq!(
         kept(piece(&node, 0, None).await),
         Ok(json!({"Kept": "Home"})),
-        "a quest that keeps its documents home sends no piece"
+        "a hypha that keeps its documents home sends no piece"
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -281,7 +281,7 @@ async fn a_piece_is_held_to_every_term_a_document_is_sent_on() {
         let unnamed = answers(&node, json!({"HyphaPiece": asked})).await;
         assert_eq!(
             unnamed,
-            json!({"Err": "the quest's hypha names no such document"}),
+            json!({"Err": "the hypha's record names no such document"}),
             "a piece of {name}, which its hypha doesn't name"
         );
     }

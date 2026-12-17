@@ -502,6 +502,11 @@ session works in. A tree that is named is found among all that are
 held, as before. `tidy` and `reclaim` choose their checkout by their
 own rule, which this leaves alone.
 
+Another package asks the same of the layer it hears on `work:ready:v1`,
+with `ownWorktrees`, rather than reading the records for itself: the
+hypha tool adopts a session's own tree that git reads as a main
+checkout without asking force.
+
 ## Trees It Did Not Cut
 
 A quest cuts its own trees and records them in its own front
@@ -1173,12 +1178,20 @@ stdout, every folder where the broker cuts its trees
 each, its fields parted by tabs: its path; who holds it by kind (a
 live session, a parked record, a hypha's claim with the ids of
 those that list it, nothing, or two of those); whether it is spent or why it
-stays; and its bytes as `du` counts them. It judges nothing: why a
-folder stays is the last run's word in `sweep-kept.json`, spent is
-said only of a folder a sweep moved aside to remove or made again
-where it took a tree, and every other folder reads `unjudged`, an
-idle tree the idle rules kept among them. On a Mac each size says
-it is at most that, since a cloned file counts whole each time.
+stays; its bytes as `du` counts them; when it was made and its
+record last used, or `no record`; and the newest write under it,
+where it was sized whole. It judges nothing: why a folder stays is
+the last run's word in `sweep-kept.json`, or else the rule whose
+memory holds it as kept (`idle-kept.json`, `provided-kept.json`,
+`others-kept.json`, `ended-kept.json`) with when that rule judged
+it, as a verdict may have lapsed since and only git in the tree
+says so. Spent is said only of a folder a sweep moved aside to
+remove or made again where it took a tree, and a folder no rule
+named reads `unjudged`. A parked record is one whose holders
+aren't seen running, and a session that cut its tree in an
+earlier process may read as one: its record's last use, minutes
+old, is what tells it from one left behind. On a Mac each size says it is at most that, since a cloned
+file counts whole each time.
 The sizes are walked for a minute, or the seconds `--within=`
 gives, the folders nothing holds first, so a bound that stops them
 still leaves every folder its line; the last line says what was
@@ -2171,6 +2184,35 @@ host that held the conversation between two sightings and wrote
 nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
+
+At the same moments, and under a look for a call of its own, made
+as it comes to take, it passes
+over the strict sandbox's folders (`sweep-sandbox.ts`,
+`lib/internal/sandbox/folders-pass.ts`): each strict session's
+temporary folder and its folder of gcloud's settings, under
+`~/.cache/pi-sandbox`, and the temporary folder of a process with
+no session. One goes once nothing in it changed for seven days, no
+roster holds its session, no session of its name is on the mesh
+and no process stands in it; what that costs is the temporary
+files of a session resumed after a week it changed none of them
+in. The pass removes through the folder held open, since fenced
+commands may write `~/.cache` and could turn a removal by path. A
+machine takes none until a pass of it has counted a folder that
+may go: that pass says how many and the bytes they hold, and the
+pass a day on takes them, two gibibytes or two hundred thousand
+files at most and for five minutes at most, the longest unchanged
+first; one that stopped there is taken up an hour on. A pass that
+can't stamp its start only counts, since nothing would hold the
+next one off. A session's folder stays where the mesh can't be
+read whole, which is where a realm may be left out, a folder of
+presences can't be listed, or its own presence stands and can't be
+read as one; on a machine no host ever kept a roster on, no roster
+holds it. Its line says what it took and counts what stayed, each
+under why: `sandbox folders: took 3, holding 1048576 bytes; left:
+held by a roster or on the mesh 4;` and so on, naming the first
+folder that wouldn't go, or `sandbox folders: none taken this
+run:` with the reason, as where what the pass asked the machine
+failed.
 
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each

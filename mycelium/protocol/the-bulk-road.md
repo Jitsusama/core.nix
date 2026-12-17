@@ -11,10 +11,10 @@ here as raw bytes over a stream that carries nothing else, while the
 link goes on carrying messages.
 
 What is built is the ask, its two ends, the one that lands and the
-one that sends over one stream after another, and the node that
-sends as it is asked at its socket. The step of a carry that asks it
-is [coming next](coming-next.md#coming-next): until it stands,
-nothing asks a node to send.
+one that sends over one stream after another, the node that sends as
+it is asked at its socket, and the step of a carry that asks it: its
+answer step, once the machine the session goes to holds the done
+file that names the parts (Carrying a Quest).
 
 ### The Ask
 

@@ -7,7 +7,9 @@
 # Where the machine names a gateway, each call is carried there
 # instead of to lend serve: a gateway adds the model key itself and
 # counts each call by its node, so no key is on the machine and no
-# call crosses its maker's own connection (WCJQSG 2bedb132).
+# call crosses its maker's own connection (WCJQSG 2bedb132). Such a
+# gateway trusts a call by where it comes from, so the machine lets
+# only the bridge's account, the node's, dial it.
 {
   config,
   lib,
@@ -34,6 +36,10 @@ let
           RestrictAddressFamilies = "AF_INET";
         };
       };
+  # A line of the table: calls to a place, refused from every account
+  # but one. Refused at once rather than dropped, so a caller fails
+  # fast, not after SYN retries.
+  only = uid: place: "  ${place} meta skuid != ${toString uid} reject with tcp reset";
 in
 {
   options.jitsusama.gcp-node.lend = {
@@ -74,28 +80,35 @@ in
         Where each of worker's model calls is carried: a gateway that
         adds the model key itself, the one address the bridge may then
         reach. With none, each is carried to the node's lend, at
-        `lend.listen`. Only the port on the machine's own address is
-        kept to worker: nothing here keeps another account from
-        calling a gateway at its own address, so a gateway that trusts
-        a call by where it comes from needs a rule of the machine's
-        repository's.
+        `lend.listen`. A gateway trusts a call by where it comes from,
+        so the machine refuses every call to this address and port
+        but the node's account's, which the bridge runs as: no other
+        account reaches a gateway past the port kept to worker, and
+        root's own direct calls are refused too.
       '';
     };
   };
 
   config = {
     # The lend's port answers worker alone, the account pi runs as, so
-    # no other account's process borrows its model calls. Refused at
-    # once rather than dropped, so a caller fails fast, not after SYN
-    # retries.
+    # no other account's process borrows its model calls. A gateway
+    # answers the node's account alone, the one the bridge runs as, so
+    # none borrows them by dialling it past that port either: a build
+    # given the machine's network runs as another account, as does
+    # worker itself.
     networking.nftables.tables.lend-to-worker = {
       family = "inet";
-      content = ''
-        chain output {
-          type filter hook output priority 0; policy accept;
-          ip daddr 127.0.0.0/8 tcp dport ${toString port} meta skuid != ${toString cfg.workerUid} reject with tcp reset
-        }
-      '';
+      content = lib.concatLines (
+        [
+          "chain output {"
+          "  type filter hook output priority 0; policy accept;"
+          (only cfg.workerUid "ip daddr 127.0.0.0/8 tcp dport ${toString port}")
+        ]
+        ++ lib.optional (gateway != null) (
+          only cfg.myceliumUid "ip daddr ${gateway.address} tcp dport ${toString gateway.port}"
+        )
+        ++ [ "}" ]
+      );
     };
 
     systemd.sockets.pi-lend = {

@@ -36,7 +36,7 @@ struct Linked {
 /// What `0e50` says at its `step`, beside `more`, a field and what
 /// it says under it: its holder's process, which is how kestrel's
 /// end finds its hold.
-fn saying(step: &str, more: Option<(&str, Value)>) -> Value {
+pub(super) fn saying(step: &str, more: Option<(&str, Value)>) -> Value {
     let mut body = json!({"session": "0e50", "owner": {"pid": 4242}, "step": step});
     if let Some((field, said)) = more {
         body[field] = said;
@@ -44,12 +44,23 @@ fn saying(step: &str, more: Option<(&str, Value)>) -> Value {
     body
 }
 
-/// Kestrel linked with skiff, kestrel holding `0e50`, which says
-/// `first`, in a hold that counts `joined` terminals, or that says
-/// no count as a holder from before the count does. It ends once
-/// skiff keeps `0e50`, and a pace after that, so a move of what a
-/// far end reads of it is held back no longer.
-async fn kestrel_holding(first: Value, joined: Option<u32>) -> Linked {
+/// Kestrel before its end runs: its store, the record of the hold
+/// `0e50` is kept in, how its end starts, and its node and folder.
+pub(super) struct Holding {
+    /// Kestrel's store, which holds `0e50`.
+    pub kestrel: Memory,
+    /// The record of the hold `0e50` is kept in.
+    pub record: PathBuf,
+    /// How kestrel's end starts, on a link the other end dialled.
+    pub starting: Starting,
+    /// The node kestrel's end asks, and its folder.
+    pub kept: (watch::Sender<Naming>, tempfile::TempDir),
+}
+
+/// Kestrel holding `0e50`, which says `first`, in a hold that
+/// counts `joined` terminals, or that says no count as a holder
+/// from before the count does.
+pub(super) fn holding(first: Value, joined: Option<u32>) -> Holding {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let node = dir.path().join("node.sock");
     let (naming, named_as) = watch::channel(Naming::Nobody);
@@ -76,16 +87,28 @@ async fn kestrel_holding(first: Value, joined: Option<u32>) -> Linked {
     std::fs::write(held.join(format!("{HOLD}.sock")), "").expect("its socket stands");
     let kestrel = Memory::default();
     kestrel.start_here("0e50", first, true);
-    let skiff = Memory::default();
-    let (near, far) = tokio::io::duplex(1 << 16);
-    let near = end(&skiff, "skiff", near);
     let starting = Starting {
         asking: None,
         ..dialled_starting(dir.path(), node)
     };
+    Holding {
+        kestrel,
+        record,
+        starting,
+        kept: (naming, dir),
+    }
+}
+
+/// Runs kestrel's end of a link over `far`, telling what `kestrel`
+/// holds and starting as `starting` says.
+pub(super) fn tells(
+    kestrel: &Memory,
+    starting: Starting,
+    far: DuplexStream,
+) -> tokio::task::JoinHandle<io::Result<()>> {
     let (reading, writing) = tokio::io::split(far);
     let telling = kestrel.clone();
-    let far = tokio::spawn(async move {
+    tokio::spawn(async move {
         let kestrel = realm("kestrel");
         run(
             telling,
@@ -96,14 +119,25 @@ async fn kestrel_holding(first: Value, joined: Option<u32>) -> Linked {
         )
         .await
         .map(|_| ())
-    });
+    })
+}
+
+/// Kestrel linked with skiff, kestrel [`holding`] `0e50`. It ends
+/// once skiff keeps `0e50`, and a pace after that, so a move of
+/// what a far end reads of it is held back no longer.
+async fn kestrel_holding(first: Value, joined: Option<u32>) -> Linked {
+    let held = holding(first, joined);
+    let skiff = Memory::default();
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let near = end(&skiff, "skiff", near);
+    let far = tells(&held.kestrel, held.starting, far);
     until(&skiff, |store| standing(store, "0e50")).await;
     tokio::time::advance(paced::PACE).await;
     Linked {
-        kestrel,
+        kestrel: held.kestrel,
         skiff,
-        record,
-        _kept: ([near, far], naming, dir),
+        record: held.record,
+        _kept: ([near, far], held.kept.0, held.kept.1),
     }
 }
 
