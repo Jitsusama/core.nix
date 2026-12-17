@@ -2524,8 +2524,10 @@ The lines are:
     time its link was let in at and when it first told it over
     that link, by which the node reads a carry as heard. That end keeps
     them under the machine's name, in place of what it kept of it
-    before, only where the link's way in is a worker's and a make
-    of its own node booked that name: no hello chooses whose
+    before, only where the link's way in is a worker's and its own
+    node held the machine to that name before it said one: a make
+    of its booked the name, or its own dial by a provider's program
+    is at a place that is the name. So no hello chooses whose
     carries they are. Each is an object whose `from` is that
     machine's name; one that names another, or none, is refused
     with all told beside it, as more than cross at once are, and
