@@ -301,7 +301,7 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
             |run| run.folder = Some(std::env::temp_dir()),
             "names a folder to run in",
         ),
-        ("naming no quest", |run| run.quest = None, "names no quest"),
+        ("naming no hypha", |run| run.quest = None, "names no hypha"),
         (
             "said asked by the person",
             |run| run.asked_by = Some(By::Person),
@@ -351,17 +351,17 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
             "QEST-20261206-UNSHRD isn't one this machine shares",
         ),
         (
-            "for a quest this machine keeps aside",
+            "for a hypha this machine keeps aside",
             |run| run.quest = Some("QEST-20261206-ASIDES".to_owned()),
             "QEST-20261206-ASIDES isn't one this machine shares",
         ),
         (
-            "for a quest this machine shares only as one above another",
+            "for a hypha this machine shares only as one above another",
             |run| run.quest = Some("QEST-20261206-ABOVES".to_owned()),
             "QEST-20261206-ABOVES isn't one this machine shares",
         ),
         (
-            "for what is no quest's id",
+            "for what is no hypha's id",
             |run| run.quest = Some("../../home".to_owned()),
             "names no hypha's scratch",
         ),

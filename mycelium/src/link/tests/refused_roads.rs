@@ -55,7 +55,7 @@ async fn a_gate_refused_for_how_it_was_asked_says_how_the_same_gate_is_asked_aga
         format!(
             "a gate takes a hypha and a commit, a lend a hypha and an id (arguments): {shaped}"
         ),
-        format!("that names no quest (quest): {shaped}"),
+        format!("that names no hypha (quest): {shaped}"),
         format!("a commit or a lend's id is forty lowercase hex digits (commit): {shaped}"),
         "a gate runs in no folder of the asker's (folder): ask it again naming no folder"
             .to_owned(),
@@ -719,8 +719,8 @@ async fn a_run_refused_a_machine_beside_is_counted_where_that_machine_is_proved(
     let no_folder = "skiff runs nothing for tern: it names a folder to run in: ask it again \
                      naming none, and it runs where this machine's node puts it";
     let unnamed = format!(
-        "skiff runs nothing for tern: it names no quest: {NO_MADE}tern asked skiff a run under \
-         no quest"
+        "skiff runs nothing for tern: it names no hypha: {NO_MADE}tern asked skiff a run under \
+         no hypha"
     );
     assert_eq!(
         failed,

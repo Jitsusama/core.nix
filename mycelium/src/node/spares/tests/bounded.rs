@@ -711,7 +711,7 @@ fn the_nodes_own_records_are_read_whatever_their_folders_mode_and_however_many_t
             folder: machine.tree("many"),
             quests: vec![SHARED.to_owned()],
         }),
-        "a tree its 65 holders all work a shared quest in is spared"
+        "a tree its 65 holders all work a shared hypha in is spared"
     );
 }
 
@@ -731,14 +731,14 @@ fn pis_record_of_a_session_is_read_no_further_than_the_bound() {
     let quested = |why: &String| why.ends_with(", none of which is shared with tern");
     assert!(
         read.as_ref().is_err_and(quested),
-        "one of the very bound is read, so its quest refuses: {read:?}"
+        "one of the very bound is read, so its hypha refuses: {read:?}"
     );
     fs::write(&record, padded((1 << 20) + 1)).expect("written");
     let long = judged(&machine, &trees, &apart);
-    let unquested = |why: &String| why.ends_with(", where pi keeps no quest for s-apart");
+    let unquested = |why: &String| why.ends_with(", where pi keeps no hypha for s-apart");
     assert!(
         long.as_ref().is_err_and(unquested),
-        "and one a byte past it names no quest: {long:?}"
+        "and one a byte past it names no hypha: {long:?}"
     );
 }
 

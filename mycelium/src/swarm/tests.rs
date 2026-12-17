@@ -912,7 +912,7 @@ fn a_name_a_quest_gave_and_that_is_held_back_says_why_it_reaches_no_team() {
     // Nor does another team whose title holds it show in Harbour's place.
     held.teams[2]["title"] = json!("Kelp tide;plan drills");
     assert!(
-        team(&held, "tide;plan", &look()).is_err_and(|why| why.contains("Harbour's quest")),
+        team(&held, "tide;plan", &look()).is_err_and(|why| why.contains("Harbour's hypha")),
         "a held-back name showed a team found by its title"
     );
     assert_eq!(

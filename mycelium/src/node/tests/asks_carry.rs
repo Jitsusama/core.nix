@@ -103,7 +103,7 @@ async fn a_program_at_home_asks_a_machine_to_carry_its_session_beside_and_says_w
 async fn a_programs_carry_is_asked_only_between_machines_made_for_agents() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nskiff\n").await;
-    let persons = "this asks from mover.service, an agent's, so it can't carry a quest: only \
+    let persons = "this asks from mover.service, an agent's, so it can't carry a hypha: only \
                    the person's own login does";
     for (id, to) in [(2, "wren"), (3, "skiff")] {
         tern.client.ask(carry(id, to, WHY)).await;

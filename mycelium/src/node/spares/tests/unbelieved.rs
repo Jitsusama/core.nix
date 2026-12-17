@@ -29,8 +29,8 @@ fn unread_quests(tree: &Path) -> Result<Ground, String> {
 /// `sessions`, for `reason`.
 fn unquested_for(sessions: &Path, reason: &str) -> String {
     format!(
-        "skiff's node reads no session's quest under {}: {reason}. While that holds, each \
-         session holding a work tree reads as working no quest, and a run another \
+        "skiff's node reads no session's hypha under {}: {reason}. While that holds, each \
+         session holding a work tree reads as working no hypha, and a run another \
          machine's agent asks in such a tree is refused. {}",
         sessions.display(),
         MENDS
@@ -190,12 +190,12 @@ fn a_folder_laid_as_a_link_is_not_read() {
     assert_eq!(
         judged(&machine, &trees, &apart),
         unread_quests(&apart),
-        "pi's records behind a link name no quest, which the refusal says"
+        "pi's records behind a link name no hypha, which the refusal says"
     );
     let link = "it can't be opened with no link followed at its name: ";
     let told = said_since(before, "reads no session's hypha");
     let opens = format!(
-        "skiff's node reads no session's quest under {}: {link}",
+        "skiff's node reads no session's hypha under {}: {link}",
         sessions.display()
     );
     assert_eq!(told.len(), 1, "said once: {told:?}");
@@ -233,7 +233,7 @@ fn pis_records_in_a_folder_its_group_may_write_name_no_quest_and_the_log_says_so
     assert_eq!(
         met,
         [unread_quests(&apart), unread_quests(&apart)],
-        "each run is refused as one whose holders' quests are unread"
+        "each run is refused as one whose holders' hyphae are unread"
     );
     let reason = "its group or anyone may write it, as its mode 0775 says, so what lies there \
                   is no one account's word";
@@ -268,7 +268,7 @@ fn pis_records_in_a_folder_another_account_owns_name_no_quest() {
     assert_eq!(
         judged(&machine, &trees, &apart),
         unread_quests(&apart),
-        "the run is refused as one whose holders' quests are unread"
+        "the run is refused as one whose holders' hyphae are unread"
     );
     let reason = "an account other than the one that owns the folder of the work trees' \
                   records owns it, so what lies there is not that account's word";

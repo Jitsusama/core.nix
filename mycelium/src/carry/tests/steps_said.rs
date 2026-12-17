@@ -234,7 +234,7 @@ fn a_machine_that_cant_be_asked_what_it_holds_says_where_each_session_waits_by_n
     assert_eq!(
         failed_at(&mut untold, Step::Share),
         format!(
-            "whether tern holds the done file of BUSY01, NAPS02, s-gone, the quest's own work \
+            "whether tern holds the done file of BUSY01, NAPS02, s-gone, the hypha's own work \
              can't be told (its ledger can't be read: denied), so no session was started on \
              tern; each waits in osprey's handover. Carry again, which goes on from what \
              tern holds by then, or take up again where it ended a session that has ended \

@@ -203,7 +203,7 @@ async fn what_it_is_stuck_on_is_cut_to_one_short_line() {
     );
     assert_eq!(
         stuck(&skiff, "0a52")["of"],
-        "neither it nor its quest seen running on kestrel",
+        "neither it nor its hypha seen running on kestrel",
         "and one of two lines to its first"
     );
 }
