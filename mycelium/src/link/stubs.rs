@@ -17,8 +17,8 @@
 //! added to a presence later crosses unasked: its id, the addresses this
 //! node judged and kept that no other session standing goes by, the machine
 //! it lives on as `relayedFrom`, its state, its title shown as a log line
-//! shows it, and its fence where it is one of [`FENCES`] and the link isn't
-//! one to a worker. It says no `at`: a stub that said the time it was written
+//! shows it, and what only a machine that is no worker is told of it
+//! ([`whole_alone`]). It says no `at`: a stub that said the time it was written
 //! would read at the node it lands on as a session of the machine that
 //! relayed it, by its address or else its id, told again each time that
 //! moved, and a stub is read by what else it says. It is in no group, which
@@ -29,7 +29,7 @@
 //! it. It gives no name the right to speak through the link it went over:
 //! what is said to it still crosses this node, which judges each word as ever.
 //!
-//! A stub says the same to every link told it, but its fence to a worker,
+//! A stub says the same to every link told it, but those fields to a worker,
 //! so it is made once, with it and without, of what its session says and
 //! shared by the links that read it, and one made again that says what it
 //! said is the stub made before: a link sees by that alone that it has
@@ -62,6 +62,7 @@ mod choice;
 mod reach;
 mod spared;
 mod stands;
+mod whole_alone;
 
 use before::{Before, Row, Was};
 use spared::Opening;
@@ -99,15 +100,6 @@ pub const TOLD_MOST: usize = 4096;
 /// The most characters of a title a stub carries.
 const TITLE_MOST: usize = 120;
 
-/// The fences a stub carries, as the harness writes them, so a machine
-/// that is no worker can read what ground a room's lane runs on; any
-/// other word is dropped, since none carries text a session chose. A
-/// worker is told none ([`Stub`]).
-const FENCES: [&str; 3] = ["none", "fence", "strict"];
-
-/// The field a stub says its session's fence in.
-const FENCE: &str = "fence";
-
 /// The field a stub says its session's title in.
 const TITLE: &str = "title";
 
@@ -116,9 +108,9 @@ const TITLE: &str = "title";
 struct Stub {
     /// As a machine that is no worker is told it.
     whole: Arc<Value>,
-    /// As a link reached as a worker is told it, with no fence: a
-    /// worker is lent, and told to one a fence said only which lanes
-    /// of other machines run unfenced. And with no title where its
+    /// As a link reached as a worker is told it, with none of what
+    /// only a machine that is no worker is told ([`whole_alone`]).
+    /// And with no title where its
     /// session works on a quest this machine keeps home, whose title
     /// is said to no room. The same stub as `whole` where that says
     /// neither.
@@ -128,15 +120,15 @@ struct Stub {
 impl Stub {
     /// `whole` with the stub a worker is told of it, `untitled` where
     /// its session's quest is kept home, each the one `before` held
-    /// where that says the same: a fence that moves alone, or a title
+    /// where that says the same: a fence or a want that moves alone, or a title
     /// kept home, makes no worker's stub anew, so a worker's link
     /// still sees by the pointer that nothing it is told moved.
     fn new(whole: Value, untitled: bool, before: Option<&Self>) -> Self {
         let mut bare = whole.clone();
         let less = bare.as_object_mut().is_some_and(|said| {
-            let fenced = said.remove(FENCE).is_some();
+            let shed = whole_alone::shed(said);
             let titled = untitled && said.remove(TITLE).is_some();
-            fenced || titled
+            shed || titled
         });
         let bare = before
             .filter(|was| *was.bare == bare)
@@ -728,7 +720,7 @@ pub fn beside(
             let own = super::shown::row_says(&presence.session, &own);
             let mut stub = stub_of(presence, machine, &own);
             if let Some(said) = stub.as_object_mut() {
-                said.remove(FENCE);
+                whole_alone::shed(said);
             }
             stubs.insert(session.to_owned(), stub);
         }
@@ -1008,13 +1000,7 @@ fn stub_of(presence: &Presence, machine: &str, own: &[String]) -> Value {
     if let Some(title) = body.get("title").and_then(Value::as_str) {
         stub.insert("title".to_owned(), json!(shown(title)));
     }
-    if let Some(fence) = body
-        .get(FENCE)
-        .and_then(Value::as_str)
-        .filter(|fence| FENCES.contains(fence))
-    {
-        stub.insert(FENCE.to_owned(), json!(fence));
-    }
+    whole_alone::lay(body, &mut stub);
     Value::Object(stub)
 }
 
