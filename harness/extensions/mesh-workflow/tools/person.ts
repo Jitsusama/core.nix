@@ -19,6 +19,11 @@
  * daemon tells of, where this machine has one
  * (lib/mesh/to-do-desk.ts). A machine with no such daemon lists them
  * all the same.
+ *
+ * The same list of the node's sessions says which of them it holds
+ * only a relayed record of: an ask of such a session is answered on
+ * the machine it runs on, so it is read as answered there and holds
+ * no answer to give here (lib/mesh/relayed-sessions.ts).
  */
 
 import { stat } from "node:fs/promises";
@@ -40,15 +45,19 @@ import {
 import { oneLine } from "../../../lib/mesh/one-line.ts";
 import {
 	type PersonToDo,
-	TO_DOS_COMMAND,
 	toDosListed,
 } from "../../../lib/mesh/person-to-dos.ts";
+import {
+	answeredElsewhere,
+	relayedSessions,
+} from "../../../lib/mesh/relayed-sessions.ts";
 import {
 	SAID_COMMAND,
 	type SaidTo,
 	saidFrom,
 	unreadSaid,
 } from "../../../lib/mesh/said-to.ts";
+import { SESSIONS_COMMAND } from "../../../lib/mesh/sessions-listed.ts";
 import {
 	type AskDesk,
 	type Desk,
@@ -305,19 +314,22 @@ export async function saidRead(
 	};
 }
 
+/** The node's list of its sessions as it printed it, or why it gave none. */
+type SessionsRead = Read<{ readonly stdout: string }>;
+
 /**
- * Read the to-dos every session says it has waiting on the person,
- * from the node, less those their word stands on: in the file `at`
- * names, or as this machine's to-do daemon tells it. No daemon, or one
- * that answers nothing, takes none off the list and fails nothing.
+ * The to-dos every session says it has waiting on the person, in the
+ * node's list of its sessions as `sessions` read it, less those their
+ * word stands on: in the file `at` names, or as this machine's to-do daemon tells
+ * it. No daemon, or one that answers nothing, takes none off the list
+ * and fails nothing.
  */
-export async function toDosRead(
-	exec: ExtensionAPI["exec"],
+async function toDosRead(
+	sessions: Promise<SessionsRead>,
 	at: ToDosAt = {},
-	signal?: AbortSignal,
 ): Promise<ToDosRead> {
 	const [read, desk] = await Promise.all([
-		myceliumSays(exec, TO_DOS_COMMAND, signal),
+		sessions,
 		at.desk ? deskRead(at.desk).catch(() => undefined) : undefined,
 	]);
 	if (!read.ok) return read;
@@ -341,6 +353,19 @@ export async function toDosRead(
 		answered: listed.length - toDos.length,
 		...(desk ? { desk } : {}),
 	};
+}
+
+/**
+ * `needs`, each ask of a session the node holds only a relayed record
+ * of said as answered on that session's machine. Where the node's
+ * sessions can't be read, every ask stands as it was listed.
+ */
+function elsewhereSaid(needs: NeedsRead, sessions: SessionsRead): NeedsRead {
+	if (!needs.ok || !sessions.ok) return needs;
+	const relayed = relayedSessions(sessions.stdout);
+	return relayed === undefined
+		? needs
+		: { ok: true, needs: answeredElsewhere(needs.needs, relayed) };
 }
 
 /**
@@ -396,15 +421,19 @@ export async function whatWaits(
 	env: NodeJS.ProcessEnv = process.env,
 	toDos: ToDosAt = {},
 ): Promise<WhatWaits> {
+	// The node's sessions are read once, for the to-dos they say and for
+	// which of them the node holds only a relayed record of.
+	const cells = needsRead(exec, signal);
+	const sessions = myceliumSays(exec, SESSIONS_COMMAND, signal);
 	const [needs, said, standing, asked, toDo] = await Promise.all([
-		needsRead(exec, signal),
+		cells,
 		saidRead(exec, now, signal, env),
 		looksRead(looks),
 		asks ? asksRead(asks) : undefined,
-		toDosRead(exec, toDos, signal),
+		toDosRead(sessions, toDos),
 	]);
 	return {
-		needs,
+		needs: elsewhereSaid(needs, await sessions),
 		looks: standing,
 		said,
 		toDos: besideAsks(toDo, asked),
@@ -544,10 +573,18 @@ export function saidLine(said: SaidTo, now: number): string {
  * One cell's want of the person, on a line. It says how long the ask
  * has waited only where the node's line says when the ask began: a
  * line that doesn't says no wait at all, never the age of its session,
- * which would tell the person they kept it waiting for days.
+ * which would tell the person they kept it waiting for days. An ask
+ * of a session the node holds only a relayed record of says the
+ * machine it is answered on, and, `unopened`, that this machine goes
+ * to no window of it.
  */
-export function needLine(need: Need, now: number): string {
-	const where = need.machine ? ` on ${need.machine}` : "";
+export function needLine(need: Need, now: number, unopened = false): string {
+	const elsewhere =
+		need.answeredOn === undefined
+			? ""
+			: ` needs your answer · on ${need.answeredOn}${unopened ? ", not opened from here" : ""}:`;
+	const where =
+		need.machine && need.answeredOn === undefined ? ` on ${need.machine}` : "";
 	const waited =
 		need.askedSince === undefined
 			? ""
@@ -558,7 +595,7 @@ export function needLine(need: Need, now: number): string {
 	const asks = need.asks.startsWith(LOOK_SAID)
 		? `shows you a look, ${need.asks.slice(LOOK_SAID.length)}`
 		: need.asks || "needs you";
-	return `${need.name}${where}${waited}: ${asks}${about}`;
+	return `${need.name}${where}${waited}:${elsewhere} ${asks}${about}`;
 }
 
 /** One look on the person's list, on a line. */
