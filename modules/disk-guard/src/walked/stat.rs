@@ -11,6 +11,11 @@ use std::ffi::OsStr;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
 
+/// What an open failed with, as the kernel says it.
+pub(super) fn told(error: rustix::io::Errno) -> io::Error {
+    error.into()
+}
+
 /// What a walk says of its figures here. No stat says which files
 /// share bytes, so nothing is laid once but a file's own names.
 pub(super) const SAYS: &str = "each class holds what a walk of its roots met, a file of \

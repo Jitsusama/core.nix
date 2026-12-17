@@ -5,7 +5,8 @@ each hour, to the groups `jitsusama.mycelium.tellsPaid` names, from the
 lines `mycelium-balance` keeps each minute, so no node is asked and no
 session's turn is in the path. A machine that asks providers also asks
 each what it rents, once an hour, and says the machines on no list of
-its node's.
+its node's. The same groups are told each hour's moves, each a session
+carried from one machine to another.
 
 | File          | What it holds                                              |
 | ------------- | ---------------------------------------------------------- |
@@ -20,6 +21,8 @@ its node's.
 | `unlisted.sh` | the hourly ask of each provider which machines it rents,   |
 |               | laid against the node's book, and the finding of a machine |
 |               | two hours running on no list                               |
+| `moved.sh`    | the hour's moves in one line: how many, how many software  |
+|               | began, how long they took, and how many landed whole       |
 
 `../home.nix` imports `tells.nix` and makes the units and their timers;
 `../tests/` holds each script to its cases.

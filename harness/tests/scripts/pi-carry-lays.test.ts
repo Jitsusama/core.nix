@@ -82,7 +82,7 @@ describe("pi-carry lays", () => {
 			{ kind: "scratch", session: SESSION, laid: true, files: 1, bytes: 4 },
 		]);
 		expect(laid.stderr).toMatch(
-			/^pi-carry: .*The machine it left still reads that the archive wasn't laid/,
+			/^pi-carry: .*The machine it left hasn't been told the archive was read/,
 		);
 		expect(said.code, said.stderr).toBe(0);
 		expect(linesOf(said.stdout)).toEqual([

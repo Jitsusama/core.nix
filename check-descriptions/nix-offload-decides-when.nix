@@ -35,7 +35,8 @@
   included and untracked ones left, with the branch and index untouched; with
   --print-out-paths, what was built is copied into this store from the builder and only then
   printed, and a copy that fails fails the build;
-  `there --changed` runs a tree's own changed-checks on the lent builder, else only
+  `there --changed` runs a tree's own changed-checks on the lent builder, from a clone kept
+  there whose packs it folds after each fetch, saying and failing nothing, else only
   evaluates on the first evaluator that answers and takes the repository's owner, and
   builds what it names as `there` does, exiting 69 rather than handing it back when no builder
   takes it, else tells changed-checks to run here, and after a run gives the other lent

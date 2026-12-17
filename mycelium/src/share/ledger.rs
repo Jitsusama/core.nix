@@ -386,7 +386,7 @@ impl Ledger {
             .map_or_else(|| key.clone(), |path| path.display().to_string());
         Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            format!("this machine may not read {path}, so not all of the quest is looked at"),
+            format!("this machine may not read {path}, so not all of the hypha is looked at"),
         ))
     }
 
@@ -982,7 +982,7 @@ impl Held {
                 io::Error::new(
                     error.kind(),
                     format!(
-                        "whether a person stopped sharing the quest of {} can't be read, so \
+                        "whether a person stopped sharing the hypha of {} can't be read, so \
                          it isn't kept: {error}",
                         self.path.display()
                     ),
@@ -1352,7 +1352,7 @@ impl Ledgers {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{quest:?} is not a quest's id"),
+                format!("{quest:?} is not a hypha's id"),
             ));
         }
         let path = self.folder.join(format!("{quest}.json"));
@@ -1378,7 +1378,7 @@ impl Ledgers {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{quest:?} is not a quest's id"),
+                format!("{quest:?} is not a hypha's id"),
             ));
         }
         let path = self.folder.join(format!("{quest}.json"));
@@ -1601,7 +1601,7 @@ impl Ledgers {
                 error.kind(),
                 format!(
                     "the mark of a person's stop of {quest}, {}, can't be taken away, \
-                     so the quest stays stopped here, and a ledger written of it is \
+                     so the hypha stays stopped here, and a ledger written of it is \
                      ended at a link's next look: {error}",
                     mark.display()
                 ),
@@ -1670,7 +1670,7 @@ impl Ledgers {
         if !is_quest(quest) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                format!("{quest:?} is not a quest's id"),
+                format!("{quest:?} is not a hypha's id"),
             ));
         }
         fs::create_dir_all(&self.folder)?;
