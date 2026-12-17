@@ -62,6 +62,248 @@ fn asks() -> [(&'static str, Value); 2] {
     ]
 }
 
+/// The most bytes what a session asks may be, as JSON, for a stub
+/// to say it. Said here by hand and not read from where a stub is
+/// built, as each bound below is, so that a bound moved there is a
+/// case red here.
+const WANTS_MOST: usize = 262_144;
+
+/// The most looks a stub says.
+const LOOKS_MOST: usize = 16;
+
+/// The most bytes one look may be, as JSON, for a stub to say its
+/// session's looks.
+const LOOK_MOST: usize = 8_192;
+
+/// `value` with the text it says in `field`, which is none as
+/// given, made as long as has `value` be `bytes` as JSON.
+fn padded(mut value: Value, field: &str, bytes: usize) -> Value {
+    let bare = serde_json::to_vec(&value).map_or(0, |written| written.len());
+    value[field] = json!("x".repeat(bytes - bare));
+    value
+}
+
+/// What a session asks of the person, `bytes` long as JSON.
+fn want_of(bytes: usize) -> Value {
+    let short = json!({
+        "kind": "question", "since": "2026-01-02T03:04:05Z",
+        "said": "The near shore or the far?", "asked": "",
+    });
+    padded(short, "asked", bytes)
+}
+
+/// A look a session laid, `bytes` long as JSON.
+fn look_of(bytes: usize) -> Value {
+    padded(json!({"id": "look-1", "title": ""}), "title", bytes)
+}
+
+/// What gull is told of `lanes`: a machine that is no worker and
+/// isn't known to read all, so it is told each stub bare.
+fn told_gull(lanes: &[Presence]) -> Told {
+    let none = BTreeSet::new();
+    let there = There {
+        name: "gull",
+        worker: false,
+        bare: true,
+        many: false,
+        links: &none,
+        held: &none,
+    };
+    let reading = Reading::new(lanes.to_vec());
+    let now = super::super::super::now();
+    told_of(&reading, there, workers, |_| false, |_, _| false, now)
+}
+
+#[test]
+fn a_machine_that_is_no_worker_is_told_what_a_workers_session_asks_and_its_looks() {
+    // Proves a stub told to a machine that is no worker says what
+    // its session asks of the person and the looks it laid, each as
+    // the presence says it, the want dated as its session dated
+    // it; and that a session saying neither is told as ever.
+    let lanes = [
+        saying("ask-w1", "wren", &asks()),
+        lane("ask-w2", "wren", &[]),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    let stub = &to_tern.stubs["ask-w1"];
+    assert_eq!(
+        stub["wants"], lanes[0].body["wants"],
+        "what it asks crosses as its presence says it: {stub}"
+    );
+    assert_eq!(
+        stub["looks"], lanes[0].body["looks"],
+        "the looks it laid cross as its presence says them: {stub}"
+    );
+    assert_eq!(
+        stub["wants"]["since"], "2026-01-02T03:04:05Z",
+        "the want is dated as its session dated it"
+    );
+    let quiet = &to_tern.stubs["ask-w2"];
+    assert!(
+        quiet.get("wants").is_none() && quiet.get("looks").is_none(),
+        "a session that asks nothing and laid no look is told with one: {quiet}"
+    );
+}
+
+#[test]
+fn a_worker_and_an_end_not_known_to_read_all_are_told_neither() {
+    // Proves what a session asks and the looks it laid go only to
+    // a machine that is no worker and reads all: a worker's stub
+    // and one told bare say all the rest and neither, a worker is
+    // told neither of a peer's session, and a want that moves alone
+    // makes no worker's stub anew while the other kind says it.
+    let lanes = [
+        saying("bare-w1", "wren", &asks()),
+        saying("bare-t1", "tern", &asks()),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+    let to_kestrel = told(&lanes, "kestrel", true, workers, |_| false);
+    let to_gull = told_gull(&lanes);
+
+    assert_eq!(
+        to_tern.stubs["bare-w1"]["wants"], lanes[0].body["wants"],
+        "a machine that is no worker and reads all is told what a worker's session asks"
+    );
+    let mut bare = (*to_tern.stubs["bare-w1"]).clone();
+    for field in ["wants", "looks"] {
+        bare.as_object_mut().expect("a stub").remove(field);
+    }
+    let each = [("a worker", &to_kestrel), ("an end told bare", &to_gull)];
+    for (whom, heard) in each {
+        assert_eq!(
+            *heard.stubs["bare-w1"], bare,
+            "{whom} is told all a stub says but what its session asks and its looks"
+        );
+    }
+    let of_a_peer = &to_kestrel.stubs["bare-t1"];
+    assert!(
+        of_a_peer.get("wants").is_none() && of_a_peer.get("looks").is_none(),
+        "a worker was told what a peer's session asks or its looks: {of_a_peer}"
+    );
+    let mut moved = lanes.clone();
+    Arc::make_mut(&mut moved[0].body)["wants"] = want("The far shore, then?");
+    let after = told(&moved, "kestrel", true, workers, |_| true);
+    assert!(
+        Arc::ptr_eq(&to_kestrel.stubs["bare-w1"], &after.stubs["bare-w1"]),
+        "a want that moved made a worker's stub anew"
+    );
+    let to_tern = told(&moved, "tern", false, workers, |_| true);
+    assert_eq!(
+        to_tern.stubs["bare-w1"]["wants"]["said"], "The far shore, then?",
+        "a machine that is no worker is told the want that moved"
+    );
+}
+
+#[test]
+fn a_stub_says_no_want_that_is_an_answer_and_no_mark_of_one() {
+    // Proves a want crosses without the mark that says whether it
+    // is an answer to a line of the person's, and one that is such
+    // an answer crosses not at all, the looks beside it as ever.
+    let mut asked = want("The near shore or the far?");
+    asked["answer"] = json!(false);
+    let mut answered = want("The far shore it is.");
+    answered["answer"] = json!(true);
+    let lanes = [
+        saying("ans-w1", "wren", &[("wants", asked)]),
+        saying(
+            "ans-w2",
+            "wren",
+            &[("wants", answered), ("looks", looks("The tide table"))],
+        ),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    assert_eq!(
+        to_tern.stubs["ans-w1"]["wants"],
+        want("The near shore or the far?"),
+        "a want crosses as its presence says it but for the mark"
+    );
+    let stub = &to_tern.stubs["ans-w2"];
+    assert!(
+        stub.get("wants").is_none(),
+        "an answer to a line of the person's crossed as a want: {stub}"
+    );
+    assert_eq!(
+        stub["looks"],
+        looks("The tide table"),
+        "the looks beside such an answer cross all the same"
+    );
+}
+
+#[test]
+fn what_a_session_asks_and_its_looks_are_each_told_whole_or_left_out() {
+    // Proves each of the two is told whole up to its bound and left
+    // out whole past it, never cut, alone: the other still crosses,
+    // and the stub goes whatever of it is left out. A want that is
+    // no want, and looks that list none or are no list, are left
+    // out the same.
+    let many = |count: usize| Value::Array(vec![look_of(64); count]);
+    let long = json!([look_of(64), look_of(LOOK_MOST + 1)]);
+    let lanes = [
+        saying(
+            "most-w1",
+            "wren",
+            &[("wants", want_of(WANTS_MOST)), ("looks", many(LOOKS_MOST))],
+        ),
+        saying(
+            "most-w2",
+            "wren",
+            &[
+                ("wants", want_of(WANTS_MOST + 1)),
+                ("looks", json!([look_of(LOOK_MOST)])),
+            ],
+        ),
+        saying(
+            "most-w3",
+            "wren",
+            &[("wants", want_of(128)), ("looks", many(LOOKS_MOST + 1))],
+        ),
+        saying(
+            "most-w4",
+            "wren",
+            &[("wants", json!("a word")), ("looks", long)],
+        ),
+        saying("most-w5", "wren", &[("looks", json!([]))]),
+        saying("most-w6", "wren", &[("looks", json!({"id": "look-1"}))]),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    let stub = |nth: usize| &to_tern.stubs[lanes[nth].session.as_str()];
+    let says = |nth: usize, field: &str| stub(nth).get(field).is_some();
+    for (nth, field, why) in [
+        (0, "wants", "a want at its bound"),
+        (0, "looks", "as many looks as a stub says"),
+        (1, "looks", "a look at its bound, beside a want left out,"),
+        (2, "wants", "a want beside looks left out"),
+    ] {
+        assert_eq!(
+            stub(nth)[field],
+            lanes[nth].body[field],
+            "{why} crosses whole"
+        );
+    }
+    for (nth, field, what) in [
+        (1, "wants", "a want past its bound"),
+        (2, "looks", "more looks than a stub says, or some of them,"),
+        (3, "wants", "a want that is a word"),
+        (3, "looks", "looks with one past its bound, or without it,"),
+        (4, "looks", "looks that list none"),
+        (5, "looks", "looks that are no list"),
+    ] {
+        assert!(!says(nth, field), "{what} crossed: {}", stub(nth));
+    }
+    assert_eq!(
+        to_tern.stubs.len(),
+        lanes.len(),
+        "each session's stub goes, whatever of it is left out"
+    );
+}
+
 #[test]
 fn a_machine_lent_tells_its_maker_neither_what_a_session_asks_nor_its_looks() {
     // Proves the row a machine lent tells the machine that made it
