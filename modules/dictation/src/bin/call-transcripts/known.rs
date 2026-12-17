@@ -19,7 +19,13 @@
 //! A voice is kept from a far end taken to be one person, and only where
 //! it is that far end's one voice (`Largest::alone`): kept from the one
 //! who spoke most of two at a seat, it would later give the other's
-//! name to them.
+//! name to them. One person heard alone is still several groups of
+//! pieces: of the AMI series' twelve, the largest held from a third to
+//! nine tenths of what each said, and the next largest under a tenth
+//! for ten of them. So it's the next largest that tells a second
+//! person, not all that lies outside the largest. Someone who says nine
+//! tenths of a far end named for another is kept as them all the same,
+//! which nothing heard can tell.
 //!
 //! On three AMI series (knowing.rs) a voice was 0.04 to 0.26 from its own
 //! person's kept voice and 0.50 or more from anyone else's, and two
@@ -177,27 +183,34 @@ pub fn of_voices(heard: &[Heard], grouped: &[Option<usize>]) -> Vec<Sound> {
         .collect()
 }
 
-/// A far end's largest voice: how it sounds over its worded pieces, and
-/// how many samples of the far end's worded speech lie `outside` it, `of`
-/// how many in all.
+/// The least of a far end's worded speech its largest voice holds to be
+/// kept as the one person's on it.
+pub const ONE_VOICE: f64 = 0.5;
+
+/// A far end's largest voice: how it sounds over its worded pieces, how
+/// many samples of the far end's worded speech it `holds` and how many
+/// the `next` largest does, `of` how many in all.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Largest {
     pub sound: Sound,
-    pub outside: usize,
+    pub holds: usize,
+    pub next: usize,
     pub of: usize,
 }
 
 impl Largest {
     /// Its sound, to keep under the name of the one person on the far
-    /// end, where it is that far end's one voice: less than `LEAST_SHARE`
-    /// of the worded speech lies outside it, as `voices::group` takes a
-    /// far end to be one person's, and it was heard in `LEAST_PIECES`
-    /// pieces or more. None where more lies outside it, as when two share
-    /// a seat and the other says a tenth of it or more, since whoever
-    /// spoke most there needn't be who the far end is named for.
+    /// end, where it is that far end's one voice: it holds `ONE_VOICE` of
+    /// the worded speech, the next largest holds less than `LEAST_SHARE`
+    /// of it, short of what `voices::group` takes for a voice, and it
+    /// was heard in `LEAST_PIECES` pieces or more. None where the next
+    /// holds more, as when two share a seat and the other says a tenth
+    /// of it or more, since whoever spoke most there needn't be who the
+    /// far end is named for.
     pub fn alone(self) -> Option<Sound> {
-        let one_voice = as_f64(self.outside) < LEAST_SHARE * as_f64(self.of);
-        (one_voice && self.sound.pieces >= LEAST_PIECES).then_some(self.sound)
+        let most = as_f64(self.holds) >= ONE_VOICE * as_f64(self.of);
+        let only = as_f64(self.next) < LEAST_SHARE * as_f64(self.of);
+        (most && only && self.sound.pieces >= LEAST_PIECES).then_some(self.sound)
     }
 }
 
@@ -225,8 +238,9 @@ pub fn largest(heard: &[Heard]) -> Option<Largest> {
             .sum::<usize>()
     };
     let everything: Vec<usize> = (0..heard.len()).collect();
-    let groups = voices::groups(heard);
-    let largest = groups.iter().max_by_key(|group| said(group))?;
+    let mut groups = voices::groups(heard);
+    groups.sort_by_key(|group| std::cmp::Reverse(said(group)));
+    let largest = groups.first()?;
     let all = said(&everything);
     if all == 0 {
         return None;
@@ -238,7 +252,8 @@ pub fn largest(heard: &[Heard]) -> Option<Largest> {
     );
     Some(Largest {
         sound,
-        outside: all - said(largest),
+        holds: said(largest),
+        next: groups.get(1).map_or(0, |group| said(group)),
         of: all,
     })
 }
@@ -436,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn a_far_end_is_kept_only_where_less_than_a_tenth_of_it_lies_outside_one_voice() {
+    fn a_far_end_is_kept_only_where_no_second_voice_holds_a_tenth_of_it() {
         assert_eq!(
             alone(&far_end(&[(&A, 14), (&B, 10)])),
             None,
@@ -445,12 +460,41 @@ mod tests {
         assert_eq!(
             alone(&far_end(&[(&A, 26), (&B, 3)])),
             None,
-            "a far end with 3 pieces of 29 outside its largest voice was kept as one person's"
+            "a far end whose second voice holds 3 pieces of 29 was kept as one person's"
         );
         assert_eq!(
             alone(&far_end(&[(&A, 28), (&B, 3)])),
             Some(sound(&A, 28)),
-            "a far end with 3 pieces of 31 outside its largest voice wasn't kept"
+            "a far end whose second voice holds 3 pieces of 31 wasn't kept"
+        );
+    }
+
+    /// A far end of `pieces` of one voice and thirteen more pieces, each
+    /// a voice of its own that sounds like no other.
+    fn in_pieces(pieces: usize) -> (Vec<Heard>, Sound) {
+        let voice = |at: usize| {
+            let mut voice = vec![0.0_f32; 14];
+            voice[at] = 1.0;
+            voice
+        };
+        let mut heard: Vec<Heard> = (0..pieces).map(|_| self::heard(&voice(0), true)).collect();
+        heard.extend((1..14).map(|at| self::heard(&voice(at), true)));
+        (heard, sound(&voice(0), pieces))
+    }
+
+    #[test]
+    fn a_far_end_in_pieces_is_kept_only_where_its_largest_voice_holds_half_of_it() {
+        let (short, _) = in_pieces(12);
+        assert_eq!(
+            alone(&short),
+            None,
+            "a far end whose largest voice holds 12 pieces of 25 was kept as one person's"
+        );
+        let (half, kept) = in_pieces(14);
+        assert_eq!(
+            alone(&half),
+            Some(kept),
+            "a far end whose largest voice holds 14 pieces of 27, no other a tenth, wasn't kept"
         );
     }
 

@@ -80,9 +80,10 @@ pub fn known(model: &Path, set: &Path, floors: Option<(usize, usize)>) -> Result
                 continue;
             };
             let heard = format!(
-                "its largest voice was heard in {} pieces, with {} of the speech outside it",
+                "its largest voice was heard in {} pieces and holds {} of the speech, the next {}",
                 largest.sound.pieces(),
-                percent(tenths(largest.outside, largest.of)),
+                percent(tenths(largest.holds, largest.of)),
+                percent(tenths(largest.next, largest.of)),
             );
             match largest.alone() {
                 Some(sound) => {
