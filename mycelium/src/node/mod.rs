@@ -194,6 +194,7 @@ mod machines_made;
 mod machines_stopped;
 mod rested;
 mod rests;
+mod stayed_down;
 mod stood;
 pub use network::{Holding, Standing, records as network_records};
 mod run_beside;
@@ -3721,6 +3722,7 @@ async fn linking(
     rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     let (mut hurried, mut ran_out) = (Hurried::by(&refusals), RanOut::default());
+    let mut down = stayed_down::Down::began();
     let here = membership.hello().machine;
     // The machine whose newer link took over the last link this way
     // made: what a way that keeps no name reaches, as far as this
@@ -3768,6 +3770,7 @@ async fn linking(
         // machine go to any other: one turned away as it began, its
         // hello refused, carries nothing however often it is answered.
         carrying = carrying.filter(|_| dialled && !ended.as_ref().is_err_and(link::never_stood));
+        down.noted(dialled, &ended);
         // A way in turns this machine away before any link comes up, so
         // only one that brought none up refuses: once one did, what is
         // said may be the far machine's own words, quoting anything.
@@ -3821,11 +3824,7 @@ async fn linking(
                 }
             }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
-            Err(error) => said!(
-                "the link over {} failed: {}",
-                dial.describe(),
-                link::failure_said(&error)
-            ),
+            Err(error) => down.failed(&dial.describe(), &error),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;

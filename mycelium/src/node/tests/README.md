@@ -1606,6 +1606,9 @@ areas sharing one would hide one from a reader:
 - `addresses_gone.rs`: an address that comes and goes again before
   it has stood wakes no waiting way, and the one back after it has
   each dialled once when it has stood.
+- `addresses_moved/`: what `addresses_moved.rs` keeps apart from
+  itself for its length: what the log says of a way that has stayed
+  down.
 - `drawn_waits.rs`: what a drawn wait may be. No wait is drawn from
   under half of it; a window that asks its turn in the stretch drawn
   after a drop has its machine's link dialled at two seconds; and a
