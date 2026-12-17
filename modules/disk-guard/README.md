@@ -203,13 +203,23 @@ name.
   A plan reads the later of that and one beside the memory, as a guard
   from before leaves after a rollback, and surveys for itself where
   neither is there, as after a boot. A guard whose `--state` is named by
-  hand keeps none for the boot, so one tried beside the machine's own
-  writes nothing where that one reads; a state moved by the environment
-  alone isn't told from the machine's own. Its status is another
-  matter: a guard tried by hand writes the account's where the
-  account's own does, on a Mac whatever the environment says while
-  macOS names the account's folder, unless its config leaves
-  `status_file` off.
+  hand keeps none for the boot and, unless its config leaves
+  `status_file` off, writes its status as `status.json`
+  in the folder named, where the machine's guard so tried listens too,
+  at `socket`: so one tried beside the machine's own writes nothing
+  where that one reads and takes no socket of its. No command reads a
+  status there, which is on a disk and so outlasts the boot, and no
+  account's guard asks a socket there: a machine's guard so tried is
+  spoken for by none, and takes the store's disk up by its own
+  judgement beside the one that runs. An account's guard so tried
+  still asks the machine's own, as the account's own does, so its asks
+  are that guard's to do and share its turn with the account's own.
+  The guard's own folder named by hand is a trial like any other. The
+  socket is opened to every account by its name, so the machine's
+  guard is tried only in a folder no other account can write; one
+  whose socket can't be bound, as where the folder's path is too long
+  for a socket's name, fails at its start, naming the socket. A state
+  moved by the environment alone isn't told from the machine's own.
 - **A tree's stamp is its subvolume's.** A folder that is a Btrfs
   subvolume of its own holding no other, as every tree a broker clones
   is, is stamped by the subvolume's record instead (`subvolume::whole`):
