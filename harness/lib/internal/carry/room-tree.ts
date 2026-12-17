@@ -84,7 +84,7 @@ import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
-import { markedFor, markFolder } from "./tree-mark.ts";
+import { leftUnmarked, markedFor, markFolder } from "./tree-mark.ts";
 import { topLaid } from "./tree-top.ts";
 import { cloneMadeAt } from "./twin.ts";
 
@@ -288,6 +288,8 @@ export async function roomTree(
 	// empty in the shared trees for no longer than the rename takes.
 	const folder = dirname(path);
 	const madeFolder = makes(folder);
+	// Which folder it made, so only that one is later laid whole.
+	const madeAs = madeFolder ? standsAs(folder) : undefined;
 	// What still stands there is the session's earlier tree, judged its
 	// own just now: it makes way whole, and nothing in it is touched.
 	let kept: string | undefined;
@@ -358,15 +360,28 @@ export async function roomTree(
 		// Marked last, once the tree lies there for good, as a cut on the
 		// room marks one: only a folder's src, since a tree lying right in
 		// the shared trees, whatever its name, has no folder of its own.
+		// Where the folder held can't be told from the shared trees, nothing
+		// is written on a guess, and the line says so.
 		const hypha = markedFor(from);
-		const own = basename(path) === ROOM_TREE && !sameFolder(folder, room.trees);
+		const trees = sameFolder(into.at, room.trees);
+		const untold = typeof trees === "string" ? trees : undefined;
+		const own = basename(path) === ROOM_TREE && trees === false;
 		const unmarked =
-			hypha === undefined || !own ? undefined : markFolder(into, hypha);
+			untold !== undefined
+				? leftUnmarked(
+						` or its top laid, since whether it is the room's trees themselves couldn't be told: ${untold}.`,
+					)
+				: hypha === undefined || !own
+					? undefined
+					: markFolder(into, hypha, folder);
 		// Its top, that folder or the tree itself, is laid for the node's
 		// account to stand in (tree-top.ts).
-		const topShut = own
-			? topLaid(into, folder, undefined, madeFolder)
-			: topLaid(into, folder, basename(path), true);
+		const topShut =
+			untold !== undefined
+				? undefined
+				: own
+					? topLaid(into, folder, undefined, madeAs)
+					: topLaid(into, folder, basename(path), stood);
 		return {
 			did: "cloned",
 			...(unmarked === undefined ? {} : { unmarked }),
@@ -415,21 +430,20 @@ function unmade(making: string): string | undefined {
 	return undefined;
 }
 
-/** Makes `folder` where nothing stands; whether this made it. */
 /**
  * Whether `one` and `other` lead to the same folder, however each is
- * reached; where either can't be looked at they are taken as one, so
- * nothing is written on a guess.
+ * reached, or why that can't be told where either can't be looked at.
  */
-function sameFolder(one: string, other: string): boolean {
+function sameFolder(one: string, other: string): boolean | string {
 	try {
 		const [a, b] = [statSync(one), statSync(other)];
 		return a.dev === b.dev && a.ino === b.ino;
-	} catch {
-		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code ?? "it couldn't be looked at";
 	}
 }
 
+/** Makes `folder` where nothing stands; whether this made it. */
 function makes(folder: string): boolean {
 	try {
 		mkdirSync(folder);
