@@ -374,12 +374,13 @@ export async function sweepOutside({
 	let saidHere = false;
 	const refused = async (why: string, hostsToo = "") => {
 		logSweep({ ms: 0, failed: why });
-		// A sweep that failed, as one that threw is (sweep-pain.ts).
-		await saySweepPain("failed");
 		const left = saidHere
 			? "no session sweeps in its place while it starts here, so mend that"
 			: "it says nothing of starting here, so sessions sweep as they did";
 		tell(`didn't sweep: ${why}; ${left}${hostsToo}`);
+		// A sweep that failed, as one that threw is, said once the journal
+		// has its line and in fixed words, never `why` (sweep-pain.ts).
+		await saySweepPain("failed");
 		return { end: "failed" as const, troubles };
 	};
 	// A sweeper that can't work in this place silences no session that
