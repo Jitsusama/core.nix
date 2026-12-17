@@ -521,6 +521,39 @@ def test_he_bounds_frame_by_frame(shell: Shell) -> None:
     scene("the bound frame-by-frame", play)
 
 
+def test_he_bounds_to_each_lone_width(shell: Shell) -> None:
+    """Slowed only: his bound in to a lone half, two thirds and third, and out, several a flight."""
+
+    def shown(at: Json | None) -> bool:
+        return at is not None and at["ledge"]["puppy"] is not None
+
+    def going(at: Json | None) -> bool:
+        return at is not None and at["ledge"]["beat"] == "goes"
+
+    def play() -> None:
+        heard = Heard(shell)
+        shell.as_account(f"niri msg output winit scale {SCALE}")
+        time.sleep(3)
+        lone = shell.opened("the lone column")
+        say_letters(shell, 0)
+        widths = (("r1-half", "50%"), ("r2-two-thirds", "66.667%"), ("r3-third", "33.333%"))
+        for name, wide in widths:
+            shell.as_account(f"niri msg action set-column-width '{wide}'")
+            waited(heard, rests(lone, 0), 60 + 40 * SLOW, f"she sits on the lone column, {name}")
+            time.sleep(2)
+            note(f"{name} windows: " + shell.as_account("niri msg --json windows").strip())
+            say_letters(shell, 1)
+            waited(heard, shown, 30 + 2 * SLOW, "he shows")
+            burst(shell, heard, f"{name}-in", rests(lone, 1), 20 + 20 * SLOW)
+            time.sleep(1.5)
+            say_letters(shell, 0)
+            waited(heard, going, 30 + 6 * SLOW, "he sets off")
+            burst(shell, heard, f"{name}-out", rests(lone, 0), 10 + 10 * SLOW)
+        say_letters(shell, "held")
+
+    scene("each lone width frame-by-frame", play)
+
+
 def test_it_lies_down_in_time(shell: Shell) -> None:
     """At the theme's own pace only: she sits on the upper row until it lies down by the pile."""
 
