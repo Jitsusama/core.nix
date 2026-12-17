@@ -757,7 +757,7 @@ export async function treeExpand(
 	}
 	try {
 		// A provider may say what it left undone, as the work's does on the
-		// desktop, where no dev up runs. Anything else it returns is logged,
+		// desktop, where no setup runs. Anything else it returns is logged,
 		// not said.
 		const said = await expander.call(provider, { path: target.path, zone });
 		logHarnessEntry(state, `Expanded ${target.path} with zone ${zone}.`);

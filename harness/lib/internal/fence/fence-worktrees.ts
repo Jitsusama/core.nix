@@ -3,7 +3,7 @@
  * other it holds. An agent cuts a tree with the work tool and works in it
  * from a command started in its session's folder, so on 15 November,
  * with only the working tree written, git in a held tree could write no
- * index or FETCH_HEAD inside, a World tree couldn't be written at all,
+ * index or FETCH_HEAD inside, a heavy tree couldn't be written at all,
  * and pi's write tool refused them all. Each is now written alike: its
  * files and its own folder in its repository's `worktrees`, with what
  * points it elsewhere read-only (`fence.ts`), and its shared folder

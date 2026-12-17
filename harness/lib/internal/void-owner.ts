@@ -3,7 +3,7 @@
  * attached and from the quests that claim it.
  *
  * The void sent every line whose owner its words didn't name to the
- * orchestrator, though what he attached often named it: a Delta pull
+ * orchestrator, though what he attached often named it: a host's pull
  * request whose author session was on the mesh, a Quick site a quest
  * holds (Joel, 14 November 2026: "why did the void send that to you?
  * you're not the best destination for a lot of this shit."). So a line
@@ -21,7 +21,7 @@
  * about and the orchestrator can see why a line reached it.
  *
  * A tree is claimed by a `url` alias naming it, such as
- * `delta.example/quay/world/tree/main/areas/incubating/cistern`,
+ * `forge.example/quay/basin/tree/main/banks/incubating/cistern`,
  * since a zone's pull requests come and go hourly (WM4KSZ, 14 November
  * 2026); the deepest tree claimed wins.
  */

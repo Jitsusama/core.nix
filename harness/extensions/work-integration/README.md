@@ -66,7 +66,7 @@ forward, when every commit on it is in that start. Staged and unstaged
 changes come along, and one the start would overwrite stops the move
 with nothing changed. A start that isn't a remote's branch moves
 nothing. On 19
-November a World tree's branch, made at a stale main, could never
+November a heavy tree's branch, made at a stale main, could never
 reach the fresh one, since git refused a branch that already existed.
 A branch with commits of its own is left where it is, and the answer
 says to rebase.
@@ -202,8 +202,8 @@ model was sent and edits none of it.
 
 The plain-git provider cuts a `git worktree` and is right for
 almost every repo. It is not right for a repository whose own
-tooling knows how to cut a tree from it, and World is that case:
-`dev tree` understands sparse zones that a plain worktree of the
+tooling knows how to cut a tree from it, as a heavy checkout's does:
+it understands sparse zones that a plain worktree of the
 whole thing would not.
 
 So providers register over the event bus rather than by importing
@@ -488,7 +488,7 @@ refuses it with `quest tree-release` as the way back: one owner,
 one removal path.
 
 A claim may name a folder that holds its checkout rather than the
-checkout: a World tree is cut as a folder with its checkout in
+checkout: a heavy tree is cut as a folder with its checkout in
 `src/`, the quest lists the folder, and git lists the checkout. So
 `tidy` and `reclaim` keep the worktrees inside a claimed or recorded
 folder that git lists as no tree of the repository, down to the first:
@@ -1924,7 +1924,7 @@ no longer read it. Once that quest has finished and the tree's
 sessions have ended, its folder goes too. A tree whose repository
 went any other way is kept.
 
-A tree another provider cut, such as a World dev tree, goes through
+A tree another provider cut, such as a heavy checkout's, goes through
 that provider's own release, and only once the provider says nothing
 would be lost. While it is removed, its record names the sweeping
 session, so no other session is handed it. One a live quest lists
@@ -1936,7 +1936,7 @@ December. Such a one goes only once who works in it has been read
 again, and its quest then lists it no more. A tree whose provider
 can't judge it is kept, and so is a shareable one asked for within a
 day. So is one that moved within a day, its HEAD or, with no git, its
-folder, and its provider isn't asked: on 13 November a World tree, clean on its branch, was taken
+folder, and its provider isn't asked: on 13 November a heavy tree, clean on its branch, was taken
 while the session working on it stood in another folder.
 
 The hourly run ends with the stores it doesn't sweep as trees

@@ -135,7 +135,7 @@ const ASKED_AS: Record<
  * `edit` is the interesting one and is decided per call by
  * {@link intentFor} rather than here, because an edit is only a retarget
  * when it moves the base. Mapping every edit to `retarget` made a title
- * change ask Meteorite whether it could retarget, which it answers by
+ * change ask a provider whether it could retarget, which one answers by
  * explaining that retargeting is a stack operation there: a true
  * sentence, and no reason at all to refuse a new title.
  */

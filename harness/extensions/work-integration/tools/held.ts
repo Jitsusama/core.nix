@@ -66,7 +66,7 @@ export const CLAIMED_PROVIDER = "claimed";
  * here: the holder owns that.
  *
  * Its path is the checkout git runs in, which need not be the claim
- * itself: `quest tree-add` cuts a World tree as a folder holding its
+ * itself: `quest tree-add` cuts a heavy tree as a folder holding its
  * checkout in `src/`, and git run in the folder answered "not a git
  * repository" to every branch and commit (seen 2026-10-14 and again on
  * 2026-10-25).

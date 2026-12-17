@@ -31,7 +31,7 @@
  * a tree with a build in it takes seconds, runs after. A session that
  * then asks for the tree finds no record and no folder, and cuts afresh.
  *
- * A tree another provider cut, such as a World dev tree, goes through
+ * A tree another provider cut, such as a heavy checkout's, goes through
  * that provider, and only once it says nothing would be lost. One whose
  * clone was deleted keeps only its folder, which goes as it is
  * (`sweep-orphan.ts`). One sweep runs at a time (`sweep-lock.ts`).
@@ -2269,7 +2269,7 @@ function lastAsked(
  *
  * A tree that moved within {@link PUSHED_SETTLE_MS} is kept without
  * asking, as a pushed git worktree is: on 13 November a provider called
- * a live World tree spent, clean on its branch, and the sweep took it
+ * a live tree of its own spent, clean on its branch, and the sweep took it
  * while the session working there stood in another folder.
  */
 async function releaseThroughProvider(

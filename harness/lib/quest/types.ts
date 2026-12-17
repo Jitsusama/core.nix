@@ -65,8 +65,8 @@ export interface QuestTree {
 	/**
 	 * Zones loaded into the tree's sparse checkout, when
 	 * the provider supports it. The built-in git-worktree
-	 * provider leaves this empty; the world dev-tree
-	 * provider tracks `tec checkout add` results here.
+	 * provider leaves this empty; a provider of sparse
+	 * trees tracks what it added to one here.
 	 */
 	zones?: string[];
 	/**

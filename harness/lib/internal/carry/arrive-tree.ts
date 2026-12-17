@@ -439,7 +439,7 @@ async function cloneOrigin(
  * at a time.
  *
  * Not a clone of the origin with the twin as a reference: that still
- * asks the origin for every branch, and Delta refused one for World on
+ * asks the origin for every branch, and one host refused such a clone on
  * 23 November, as asking for 519,886 objects at once past its bound of
  * 200,000. A clone from the twin asks the network for nothing.
  *

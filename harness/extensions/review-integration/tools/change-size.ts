@@ -6,7 +6,7 @@
  * A proposal has no change yet, so its size is the checkout's diff from
  * where its base and head part. An edit has one, and its size is what
  * the backend reports, on the change or, where the change leaves it
- * out as Delta's does, from the provider's own count. Either can fail
+ * out as one host's does, from the provider's own count. Either can fail
  * to say, and then the size is unknown with the reason, which the
  * refusal passes on, rather than a guess that would read as "too
  * small".
