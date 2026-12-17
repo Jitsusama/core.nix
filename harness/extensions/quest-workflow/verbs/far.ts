@@ -73,6 +73,7 @@ import { isTag, tagOf } from "../../../lib/core/quest/said.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { isId } from "../../../lib/internal/quest/creation/id.ts";
+import { holding } from "../../../lib/internal/quest/documents/document-search.ts";
 import {
 	farJourney,
 	keptWhy,
@@ -91,7 +92,7 @@ import { count } from "../../../lib/ui/count.ts";
 import { ancestorsOf, getQuestEntry } from "../lookup.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
-import { holding, readText, wordsSought } from "./document.ts";
+import { readText, wordsSought } from "./document.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	ok,
