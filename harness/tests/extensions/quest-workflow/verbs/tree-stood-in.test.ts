@@ -778,4 +778,17 @@ describe("a machine that can't be read whole", () => {
 			`${STANDS}session sess-cell`,
 		);
 	});
+
+	it("marks processes it can't read at all as unseen, and no read that failed", async () => {
+		const apart = { links: { "/proc/self/ns/pid": "pid:[4026532000]" } };
+		const failed = { links: { "/proc/4242/cwd": failing("EMFILE") } };
+
+		expect(await elseStoodIn(tree, machine(apart))).toMatchObject({
+			live: false,
+			unseen: true,
+		});
+		expect(await elseStoodIn(tree, machine(failed))).not.toHaveProperty(
+			"unseen",
+		);
+	});
 });
