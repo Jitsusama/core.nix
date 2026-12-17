@@ -1230,7 +1230,12 @@ that machine's claim: it is taken as from the machine its folder names
 and of the quest whose scratch it came home to, whatever it says, and
 a line that names a quest, a machine, a session or the step it failed
 at by other than letters, digits, dots, dashes and underscores is no
-line. A line stamped more than a minute ahead is of no hour yet.
+line. Where its move went is that machine's word too, and the one
+line is sent on, so it names that machine only where it is the one
+that reads, or one its book (`made.jsonl`) says its realm's node made,
+let go since or not; any other is said as `a machine it doesn't know`.
+A line of its own timings names where its own node carried to. A line
+stamped more than a minute ahead is of no hour yet.
 
 A move took its carry's `ms`, said in seconds to a tenth. Its steps
 are the carry's, two of them opened where a file says what filled
