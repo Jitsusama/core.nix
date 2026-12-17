@@ -117,6 +117,7 @@ import {
 	readFromCopies,
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
+import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -762,6 +763,7 @@ const here = questHere(
 		treeRecords: treeRecordDir(),
 		sessionStore: sessionsDir(home),
 		workspaces,
+		aboveStays: aboveStaysHere(),
 	},
 	{
 		runs: runsHere,

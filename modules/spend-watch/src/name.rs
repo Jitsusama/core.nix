@@ -90,7 +90,7 @@ impl PartialEq<&str> for Name {
 /// Names kept once each: the text asked for comes back as the name
 /// already kept for it, where there is one.
 #[derive(Debug, Default)]
-pub struct Names(HashSet<Name>);
+pub struct Names(HashSet<Name, crate::folded::Fold>);
 
 impl Names {
     /// `text`'s name, kept once however many ask for it.

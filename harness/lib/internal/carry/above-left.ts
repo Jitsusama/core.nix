@@ -5,7 +5,9 @@
  * A carry takes the README of each quest above the one it carries
  * (above.ts), and the chain stops at one that may not go: kept home,
  * longer than a carry takes, naming another quest, naming what is
- * above it by no quest's id, or not on this machine. Until this said
+ * above it by no quest's id, not on this machine, or, leaving a
+ * machine nothing made, not naming its node's realm as its own
+ * (above-realm.ts). Until this said
  * so, such a quest was left out in silence: the session arrived, read
  * no word of that lead's standing rules, and nothing had told it that
  * any were missing.
@@ -28,14 +30,24 @@ import {
 	type AboveLeft,
 	aboveGatheredHere,
 } from "./above.ts";
+import { aboveStaysHere } from "./above-realm.ts";
 
 /**
  * What a carry of `quest` takes and leaves of the quests above it, as
  * this machine's quests hold them, or as an earlier carry brought
- * them here.
+ * them here: each held to the realm of this machine's node where
+ * `env` shows the machine to be one nothing made.
  */
-export function aboveOnThisMachine(quest: string): AboveGathered {
-	return aboveGatheredHere(questsDir(), questWorkspacesRoot(), quest);
+export function aboveOnThisMachine(
+	quest: string,
+	env: NodeJS.ProcessEnv = process.env,
+): AboveGathered {
+	return aboveGatheredHere(
+		questsDir(),
+		questWorkspacesRoot(),
+		quest,
+		aboveStaysHere(env),
+	);
 }
 
 /**

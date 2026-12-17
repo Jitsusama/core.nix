@@ -65,6 +65,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.cadence
           core.homeModules.chrome
           core.homeModules.code-health
+          core.homeModules.gcp-provider
           core.homeModules.health
           core.homeModules.local-sites
           core.homeModules.lock-follows
@@ -79,6 +80,7 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.session-backup
           core.homeModules.slack
           core.homeModules.sudo
+          core.homeModules.trial
           core.homeModules.wifid
           core.homeModules.zoom
         ];

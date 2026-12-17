@@ -604,13 +604,13 @@ async function carriedOut(
 		from,
 	);
 	if (late !== undefined) throw new Error(`${late}.`);
-	// Before its log is carried, so the session reads it where it
-	// arrives, and taken back where the carry then doesn't go, or is
-	// found later never to have left.
+	// Before its log is carried, so the session reads it where it arrives,
+	// and taken back where the carry doesn't go or is found never to have left.
 	return toldWhatStays(
 		{
 			exec: spawnExec(),
 			trees: goesWith(gathered),
+			start: gathered.start,
 			room: roomShared(),
 			to,
 			here: thisMachine(),

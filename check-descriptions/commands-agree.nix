@@ -4,7 +4,8 @@
   --version in one line without starting anything, its help opening with Usage: and the
   line to type and answered within a second; every script a Nix wrapper builds
   exits only with the table's codes, spells no colour and answers --help with its name,
-  within a second; and
+  within a second, a wrapper whose name Nix works out held through the programs it's given
+  of it, or whole where it's given none, and wrappers that spell no name by their file; and
   each command given it sets its help at 60, 80, 100 and 140 columns with no line past the
   edge, no wrap losing its inset or parting a figure from its unit, and none wider than at 80,
   and sets each view it's given, such as disk-guard's bare run and status from a nearly full

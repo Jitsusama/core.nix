@@ -1,0 +1,7 @@
+{
+	"name": "ABOUT_LONGEST_WORD",
+	"where": "lib/mesh/need-start.ts",
+	"number": 32,
+	"unit": "characters",
+	"why": "The longest word of what a need is about that its cell is told. Past it a word is a token, not a word, as routing keeps a need's words."
+}

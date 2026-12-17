@@ -134,6 +134,22 @@ describe("when a presence says its person last wrote", () => {
 		).toEqual({ driven: true, spoken_at: "2026-12-11T12:00:00.000Z" });
 	});
 
+	// A clock set back while the session runs leaves the time held ahead
+	// of it, and a time moves later alone: every line they wrote until
+	// the clock passed it would else leave it standing.
+	it("lets a line move a time held ahead of a clock set back", () => {
+		const ahead = { driven: true, spoken_at: "2026-12-11T13:00:00.000Z" };
+		expect(
+			spokeNow(ahead, Date.parse(LATER), NOW),
+			"held to the clock, which their line is not later than",
+		).toEqual({ driven: true, spoken_at: "2026-12-11T12:00:00.000Z" });
+		const back = NOW + 60_000;
+		expect(
+			spokeNow(ahead, back, back),
+			"their next line, as the clock reads now",
+		).toEqual({ driven: true, spoken_at: "2026-12-11T12:01:00.000Z" });
+	});
+
 	it("carries on from the presence before it, held to its shape", () => {
 		expect(spokeKept({ driven: true, spoken_at: LATER }, NOW)).toEqual({
 			driven: true,

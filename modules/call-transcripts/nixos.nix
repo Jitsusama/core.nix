@@ -35,6 +35,11 @@
 # them. An account that connects every ten minutes costs the machine
 # that cache each time and no more; the summarizer, turned back for
 # another's round, asks its own groups as it did before this.
+#
+# And a room is begun, root's or the account's own, only with the
+# least memory free the machine names here, one figure given to both
+# programs (summarizerLeastFree says what it was measured on and what
+# it costs; modules/dictation's ask.rs holds the makings to it).
 {
   config,
   lib,
@@ -87,6 +92,25 @@ in
     '';
   };
 
+  options.jitsusama.call-transcripts.summarizerLeastFree = lib.mkOption {
+    type = lib.types.ints.unsigned;
+    default = 1340;
+    description = ''
+      The least memory free, in MiB, with which the summarizer's room
+      is begun, by root or by the account's own asks: with less, the
+      making is turned back having asked for nothing, and the summary
+      waits until a look, every five minutes, finds as much. Of four
+      makings by hand on the XPS 14 up to 17 December 2026, the two
+      begun with 630 and 682 MiB free stalled Joel's programs 17,704
+      and 181,927 millionths of a second, and the two begun with 1340
+      and 1707 MiB 1473 and 397; why isn't known, so the figure is the
+      lesser of the two that cost him nothing, and wrong if a call's
+      summary is still owed hours on with every look turned back for
+      it. 0 holds no making back. home.nix gives the account's service
+      the figure from here.
+    '';
+  };
+
   config = lib.mkIf (cfg.summarizerDevice != null) {
     systemd.sockets.summarizer-room = {
       description = "Asks the machine to make the call summarizer's room";
@@ -111,6 +135,9 @@ in
       description = "Makes the call summarizer's room out of the machine's idle cache";
       serviceConfig = {
         ExecStart = "${dictation}/bin/call-transcripts room ${cfg.summarizerModel} /run/${state}/asked";
+        # The least memory free a making begins with, as the account's
+        # service is told it (home.nix).
+        Environment = "SUMMARIZER_LEAST_FREE=${toString cfg.summarizerLeastFree}";
         # What it says to whoever connected is the whole of what they get,
         # and what they say is never read.
         StandardInput = "socket";

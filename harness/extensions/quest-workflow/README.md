@@ -868,6 +868,23 @@ while it waits its turn leaves without running.
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell
   would, so `~` is the home directory and a `cd` counts.
+- A retired quest's drafts: a retire closes each draft the
+  quest's own record names that the account signed in to its host
+  wrote and nobody else reviewed or commented on, and names each
+  one closed, with what opens it again, in its answer and its
+  Journey (`lib/mesh/looks/own-drafts.ts`). A change out of
+  draft, one another account wrote or spoke on, one another live
+  quest's record keeps as open, one an open change is stacked on,
+  and one whose host can't say which it is stay open and are
+  named with why. Where any change the quest proposed can't be
+  read, none is closed, since the row that holds a retire for
+  the person's word says how many drafts close with it and no
+  count then stands. A close its host refuses is said, and the
+  retire goes on. The first close a retire makes from a machine
+  tells its session to send the person's steward the change's
+  link and how its host reads it before another quest is
+  retired. A conclude closes nothing, and the branch of a draft
+  so closed stays.
 - Sharing the machine by quest: the agent's commands and
   subagents carry `PI_QUEST`, the loaded quest's id, and on
   Linux every session keeps `$XDG_RUNTIME_DIR/jobs/quests.json`,
@@ -1061,7 +1078,11 @@ while it waits its turn leaves without running.
   `reason` raises no row: it is refused with the two ways, to
   close what is open or to conclude by the same call with a
   `reason`, since on 16 December two sessions settled what was
-  open within the minute and a row had stood for each. With a
+  open within the minute and a row had stood for each. The
+  second way is said with what it costs: the row rings them and
+  is for work they asked for or took up, and the reason for
+  closing a hypha a cell asked for goes to that cell, with no
+  row. With a
   `reason`, as a retire always has, the act is held on a row of
   the session's own, which says what is open and that reason,
   a later reason in place of an earlier, answered
