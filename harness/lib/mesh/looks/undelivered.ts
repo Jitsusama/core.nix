@@ -41,12 +41,21 @@
  * no point at all, as above; a change is not on a machine that is
  * behind on any ground it is held against, and one a ground of whose
  * no machine holds a point of is not known, and could not be read.
+ *
+ * One want of a point ends by itself: a machine on which no living
+ * session says the code it runs, as with their laptop shut or every
+ * session there parked. MJ1XJC found on 17 December that a conclude
+ * then went on, and dropped a row of theirs, over a change nobody
+ * could say was live, and XL4N3E ruled that day that the seal holds
+ * there as it holds on a merge not delivered. So a change not known
+ * only for want of that code is named with those machines, marked
+ * `unsaid`, and never counted as one that could not be read.
  */
 
 import { count } from "../../ui/count.ts";
 import type { BuiltFrom } from "../built-from.ts";
 import { machinesRunAt } from "../code-run.ts";
-import { groundsOf } from "./grounds.ts";
+import { groundsOf, isCodeGround } from "./grounds.ts";
 import { machineAsked } from "./machine-held.ts";
 import {
 	landingsOf,
@@ -71,6 +80,11 @@ export interface NotOn {
 	readonly machines: readonly string[];
 	/** That it is on none of the machines whose build holds its repository. */
 	readonly nowhere: boolean;
+	/**
+	 * That it is not known on them only because no living session there
+	 * says the code it runs: not behind, and told once one does.
+	 */
+	readonly unsaid?: true;
 }
 
 /** What of a quest's landings is undelivered, and what could not be read. */
@@ -180,12 +194,16 @@ export function undeliveredOf(
 	let unread = 0;
 	const landings = landingsOf(changes).filter(({ at }) => at >= since);
 	const all = machines ?? [];
+	const silent = all
+		.filter((one) => one.noCodeSaid === true)
+		.map((one) => one.machine);
 	const grounds = (landing: (typeof landings)[number]) =>
 		groundsOf(repositoryOf(landing.change.url), landing.change.stands?.moves);
 	for (const landing of landings) {
 		const on = grounds(landing).map((ground) => {
 			const holders = holdersOf(all, ground);
 			return {
+				ground,
 				holders: holders.map(({ machine }) => machine),
 				behind: holders
 					.filter(({ made }) => landing.at > made)
@@ -196,8 +214,23 @@ export function undeliveredOf(
 			};
 		});
 		const behind = new Set(on.flatMap((one) => one.behind));
-		if (behind.size === 0 && on.some((one) => one.holders.length === 0)) {
-			unread += 1;
+		const lacking = on.filter((one) => one.holders.length === 0);
+		if (behind.size === 0 && lacking.length > 0) {
+			// Only the code is not known, and a machine waits on a session
+			// to say it: a later look can tell, so it holds as one behind.
+			if (
+				silent.length > 0 &&
+				lacking.every((one) => isCodeGround(one.ground))
+			) {
+				notOn.push({
+					url: landing.change.url,
+					machines: silent,
+					nowhere: true,
+					unsaid: true,
+				});
+			} else {
+				unread += 1;
+			}
 			continue;
 		}
 		const without = [
@@ -258,25 +291,48 @@ function inOrder(urls: readonly string[]): string[] {
  * landing is on every machine. A change is named short, and no more
  * than {@link MOST_UNDELIVERED_NAMED} unless the caller says, since
  * the phrase is read on a row, which is cut; a session told what
- * holds its hypha open is told every one.
+ * holds its hypha open is told every one. Those not known there only
+ * for want of a living session's code are said apart, as not known
+ * yet, after the rest.
  */
 export function notOnSaid(
-	notOn: readonly Pick<NotOn, "url" | "machines">[],
+	notOn: readonly Pick<NotOn, "url" | "machines" | "unsaid">[],
 	most = MOST_UNDELIVERED_NAMED,
 ): string[] {
-	const byMachines = new Map<string, string[]>();
-	for (const { url, machines } of notOn) {
-		const named = SAID_TOGETHER.format(inOrder(machines));
-		byMachines.set(named, [...(byMachines.get(named) ?? []), url]);
-	}
-	return [...byMachines].map(([machines, urls]) => {
-		const shown = inOrder(urls)
-			.slice(0, most)
-			.map((url) => refOf({ url }, undefined));
-		const more = urls.length - shown.length;
-		const list = `${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
-		return `${count(urls.length, "change")} merged and not yet on ${machines} (${list})`;
-	});
+	const phrases = (unsaid: boolean) => {
+		const byMachines = new Map<string, string[]>();
+		for (const one of notOn) {
+			if ((one.unsaid === true) !== unsaid) continue;
+			const named = SAID_TOGETHER.format(inOrder(one.machines));
+			byMachines.set(named, [...(byMachines.get(named) ?? []), one.url]);
+		}
+		return [...byMachines].map(([machines, urls]) => {
+			const shown = inOrder(urls)
+				.slice(0, most)
+				.map((url) => refOf({ url }, undefined));
+			const more = urls.length - shown.length;
+			const list = `${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
+			return `${count(urls.length, "change")} merged and not ${unsaid ? "known yet" : "yet"} on ${machines} (${list})`;
+		});
+	};
+	return [...phrases(false), ...phrases(true)];
+}
+
+/**
+ * The one line for the changes among `notOn` that are not known only
+ * because no living session on their machines says the code it runs:
+ * the machines first, then the cause, then the way on. Nothing where
+ * there are none.
+ */
+export function unsaidSaid(
+	notOn: readonly Pick<NotOn, "machines" | "unsaid">[],
+): string | undefined {
+	const unsaid = notOn.filter((one) => one.unsaid === true);
+	if (unsaid.length === 0) return undefined;
+	const machines = SAID_TOGETHER.format(
+		inOrder([...new Set(unsaid.flatMap((one) => one.machines))]),
+	);
+	return `On ${machines} no living session says the code it runs, so whether ${count(unsaid.length, "change")} to the harness ${unsaid.length === 1 ? "is" : "are"} live there is not known yet: ask again once a session runs there.`;
 }
 
 /**

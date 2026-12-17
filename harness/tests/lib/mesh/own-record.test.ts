@@ -465,7 +465,7 @@ describe("how far a quest's landings came", () => {
 
 		expect(
 			[against(id, running), against(id, machine("kestrel", KESTREL))],
-			"with a living session running it, and with none saying its code",
+			"with a living session running it, and with none saying its code, which is open as the seal holds on it",
 		).toEqual([
 			{
 				landed: { reached: 1, mergedOnly: 0, unknown: 0 },
@@ -475,7 +475,7 @@ describe("how far a quest's landings came", () => {
 			{
 				landed: { reached: 0, mergedOnly: 0, unknown: 1 },
 				machines: { read: [], unknown: ["kestrel"] },
-				open: 0,
+				open: 1,
 			},
 		]);
 	});

@@ -27,7 +27,10 @@
  *
  * Where no living session on the machine says a commit, it has no
  * point on the code's ground at all, and a landing held there is not
- * known on it.
+ * known on it. That is said of the machine (`noCodeSaid`), since it
+ * ends by itself once a session lives there, where a repository no
+ * machine builds from never does: the seal holds on the first and
+ * lets the second by (undelivered.ts).
  */
 
 import type { BuiltFrom } from "../built-from.ts";
@@ -123,6 +126,7 @@ export function machineKept(
 			...code.flatMap((one) => one.unanswered),
 		],
 		...(running.length > 0 ? { running } : {}),
+		...((built.code ?? []).length === 0 ? { noCodeSaid: true as const } : {}),
 	};
 }
 

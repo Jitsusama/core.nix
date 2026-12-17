@@ -161,6 +161,7 @@ import {
 	type Undelivered,
 	undeliveredAsked,
 	unreadSaid,
+	unsaidSaid,
 } from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -723,8 +724,12 @@ export function sealHeld(
 			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
+		// One not known only for want of a living session's code is told
+		// with its cause and the way on (XL4N3E, 17 December).
+		const unsaid = unsaidSaid(notOn);
+		const notKnown = unsaid === undefined ? "" : ` ${unsaid}`;
 		return refuse(
-			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.${reached}`,
+			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and autolyse by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.${notKnown}${reached}`,
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);

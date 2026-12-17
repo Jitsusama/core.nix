@@ -83,7 +83,7 @@ describe("what a machine holds of each ground", () => {
 		});
 	});
 
-	it("holds no point on the code's ground where no living session says its code", () => {
+	it("holds no point on the code's ground where no living session says its code, and says so", () => {
 		keep(SYSTEM, NOON - 60 * MINUTE);
 
 		expect(
@@ -93,6 +93,7 @@ describe("what a machine holds of each ground", () => {
 			machine: "kestrel",
 			held: [{ repository: WIDGETS, made: NOON - 60 * MINUTE }],
 			unanswered: [],
+			noCodeSaid: true,
 		});
 	});
 

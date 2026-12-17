@@ -23,6 +23,7 @@ import {
 	undeliveredAsked,
 	undeliveredOf,
 	unreadSaid,
+	unsaidSaid,
 } from "../../../../lib/mesh/looks/undelivered.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
 
@@ -219,7 +220,11 @@ describe("what of a quest's changes to the harness is undelivered", () => {
 	/** A change to the harness alone, merged onto main at `at`. */
 	const code = (at: number) => ({ ...merged(at), moves: "code" }) as const;
 
-	/** Kestrel, its system holding the widgets as of `system` and its living sessions' code as of `run`. */
+	/**
+	 * Kestrel, its system holding the widgets as of `system` and its
+	 * living sessions' code as of `run`: with none, no living session
+	 * there says its code.
+	 */
 	const running = (system: number, run?: number): MachineHeld => ({
 		machine: "kestrel",
 		held: [
@@ -229,6 +234,7 @@ describe("what of a quest's changes to the harness is undelivered", () => {
 				: [{ repository: codeGround(WIDGETS), made: run }]),
 		],
 		unanswered: [],
+		...(run === undefined ? { noCodeSaid: true as const } : {}),
 	});
 
 	// The conclude held on a change every session on the laptop ran.
@@ -255,25 +261,64 @@ describe("what of a quest's changes to the harness is undelivered", () => {
 		).toEqual([{ url: pull(1), machines: ["kestrel"], nowhere: true }]);
 	});
 
-	it("counts one as unread where no living session says its code, and holds on nothing", () => {
+	// A conclude went on, and dropped a row of theirs, over a change
+	// nobody could say was live: every session on the laptop was parked.
+	it("names one as not known yet where no living session on the machine says its code", () => {
 		standing(pull(1), code(NOON - 10 * MINUTE));
 
 		expect(
-			undeliveredOf(kept(), [running(NOON - 60 * MINUTE)]),
-			"with no code said and the system behind",
+			undeliveredOf(kept(), [running(NOON)]),
+			"with no code said, whatever the system holds",
 		).toEqual({
-			notOn: [],
-			unread: 1,
+			notOn: [
+				{ url: pull(1), machines: ["kestrel"], nowhere: true, unsaid: true },
+			],
+			unread: 0,
 			landed: 1,
 			machines: { read: [], unknown: ["kestrel"] },
 		});
 	});
 
-	it("names one that moved both where either is behind, and counts it unread where only the code is not known", () => {
+	it("still counts one as unread where sessions live there and no machine holds its repository", () => {
+		standing(pull(1), code(NOON - 10 * MINUTE));
+		const elsewhere: MachineHeld = {
+			machine: "kestrel",
+			held: [{ repository: "github.com/acme/gadgets", made: NOON }],
+			unanswered: [],
+		};
+
+		expect(
+			undeliveredOf(kept(), [elsewhere]),
+			"with living code that is not the widgets', and no build of them",
+		).toMatchObject({ notOn: [], unread: 1 });
+	});
+
+	it("still counts one that moved both as unread where no machine's build holds its repository either", () => {
+		standing(pull(1), { ...merged(NOON - 10 * MINUTE), moves: "both" });
+		const elsewhere: MachineHeld = {
+			machine: "kestrel",
+			held: [{ repository: "github.com/acme/gadgets", made: NOON }],
+			unanswered: [],
+			noCodeSaid: true,
+		};
+
+		expect(
+			undeliveredOf(kept(), [elsewhere]),
+			"with no code said and no build of the widgets: more than the code is not known",
+		).toMatchObject({ notOn: [], unread: 1 });
+	});
+
+	it("names one that moved both where either is behind, and as not known yet where only the code is not known", () => {
 		standing(pull(1), { ...merged(NOON - 10 * MINUTE), moves: "both" });
 		const of = (machine: MachineHeld) => {
 			const { notOn, unread } = undeliveredOf(kept(), [machine]);
-			return [notOn.map((one) => one.machines), unread];
+			return [
+				notOn.map((one) => [
+					...one.machines,
+					...(one.unsaid ? ["unsaid"] : []),
+				]),
+				unread,
+			];
 		};
 
 		expect(
@@ -289,8 +334,28 @@ describe("what of a quest's changes to the harness is undelivered", () => {
 			[[], 0],
 			[[["kestrel"]], 0],
 			[[["kestrel"]], 0],
-			[[], 1],
+			[[["kestrel", "unsaid"]], 0],
 			[[["kestrel"]], 0],
+		]);
+	});
+
+	it("says one not known yet apart from one not on a machine, and the way on, the machine first", () => {
+		const notOn = [
+			{ url: pull(1), machines: ["kestrel"] },
+			{ url: pull(2), machines: ["kestrel"], unsaid: true as const },
+			{ url: pull(3), machines: ["kestrel"], unsaid: true as const },
+		];
+
+		expect(
+			[notOnSaid(notOn), unsaidSaid(notOn), unsaidSaid(notOn.slice(0, 1))],
+			"the phrases for a row, the line for the session, and no line where none is unsaid",
+		).toEqual([
+			[
+				"1 change merged and not yet on kestrel (widgets#1)",
+				"2 changes merged and not known yet on kestrel (widgets#2, widgets#3)",
+			],
+			"On kestrel no living session says the code it runs, so whether 2 changes to the harness are live there is not known yet: ask again once a session runs there.",
+			undefined,
 		]);
 	});
 });

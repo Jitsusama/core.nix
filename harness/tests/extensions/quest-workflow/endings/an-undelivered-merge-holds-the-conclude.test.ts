@@ -67,13 +67,15 @@ const kestrelHolds = (made: number, beside?: string) =>
  * rows are `shown` to them or not, with `changes` of its merged onto
  * main at `mergedAt`, numbered from 51. Its log holds a line of
  * theirs, after the words its start handed it, which a node doubts,
- * unless `wrote` says not.
+ * unless `wrote` says not. Each change is kept with what it `moves`,
+ * where that is said.
  */
 const quest = async (
 	mergedAt: number,
 	shown = true,
 	changes = 1,
 	wrote = true,
+	moves?: "code",
 ) => {
 	const { state, ctx, act, row, picks, startsAgain } = theirSession(
 		place.root(),
@@ -90,6 +92,7 @@ const quest = async (
 			onTrunk: true,
 			base: "main",
 			readAt: NOON,
+			...(moves ? { moves } : {}),
 		});
 	}
 	// It says why unless told not to, which is what raises a row.
@@ -221,6 +224,61 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 			"Whether 1 change it merged is on a machine of the person's could not be read here",
 		);
 		expect(row(), "a row was raised nothing could close").toBeUndefined();
+	});
+});
+
+// MJ1XJC, 17 December: with their laptop shut or every session there
+// parked, a conclude went on, and a row of theirs was dropped, over a
+// change to the harness nobody could say was live.
+describe("concluding a hypha of theirs that merged a change to the harness, where no living session on their machine says its code", () => {
+	it("is held as a merge not delivered is, with no row, saying the machine, the cause and the way on", async () => {
+		await kestrelHolds(NOON);
+		const { state, concludes, row } = await quest(
+			NOON - MINUTE,
+			true,
+			1,
+			true,
+			"code",
+		);
+
+		const held = refusal(await concludes());
+
+		expect(held, "it named no change as not known yet").toContain(
+			"all that is open of it is 1 change merged and not known yet on kestrel (widgets#51)",
+		);
+		expect(held, "it said no cause, or no way on").toContain(
+			"On kestrel no living session says the code it runs, so whether 1 change to the harness is live there is not known yet: ask again once a session runs there.",
+		);
+		expect(row(), "a row was raised over a merge").toBeUndefined();
+		expect(state.questStatus, "it closed on a change not known live").toBe(
+			"active",
+		);
+	});
+
+	it("leaves a row they answered by keeping the hypha open", async () => {
+		await kestrelHolds(NOON);
+		const { state, concludes, proposed, row, picks } = await quest(
+			NOON - MINUTE,
+			true,
+			1,
+			true,
+			"code",
+		);
+		proposed("open");
+		await concludes();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		proposed("closed");
+
+		const held = refusal(await concludes());
+
+		expect(held, "the conclude went on").toContain("not known yet on kestrel");
+		expect(state.questStatus, "it closed over their answer").toBe("active");
+		proposed("open");
+		expect(
+			refusal(await concludes("it waits on a vendor")),
+			"their answer was dropped with the row",
+		).toContain("Keep It Open");
+		expect(row(), "they were asked again inside the half day").toBeUndefined();
 	});
 });
 

@@ -53,6 +53,11 @@ export interface MachineHeld {
 	readonly unanswered: readonly string[];
 	/** The code behind each point it holds on a code's ground; missing where it holds none. */
 	readonly running?: readonly CodeHeld[];
+	/**
+	 * That no living session on it says the code it runs, so nothing
+	 * there can be held on a code's ground until one does.
+	 */
+	readonly noCodeSaid?: true;
 }
 
 /** The machines reach was read on, and those it could not be read on. */
