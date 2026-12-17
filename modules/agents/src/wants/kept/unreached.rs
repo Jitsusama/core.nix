@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 
-use super::{Kept, Reach, Stood, capitals, quoted};
+use super::{Kept, Reach, Stood, capitals, let_go, quoted, raised};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -74,6 +74,27 @@ impl Stood {
     }
 }
 
+impl Stood {
+    /// Lets go his answer just kept for it, at `now_ms`, as one
+    /// pressed on another raising than it stands at now, which the
+    /// node wouldn't hand on for `why`: the ask stands saying when
+    /// he answered and that it was asked again since, his own words
+    /// on it where he typed (`let_go`). Gives the journal's line,
+    /// which ends on who asked, what, and what he chose: no session
+    /// is handed it, so the line and the row are all that say it.
+    fn asked_again(&mut self, why: &str, now_ms: i64) -> String {
+        let bore = self.unborne();
+        let _ = self.let_go(let_go::ASKED_AGAIN, now_ms);
+        format!(
+            "agents: the person's answer to {}, which the node wouldn't hand on ({why}), \
+             found nothing unanswered to be kept for: its session raises that ask anew, \
+             another raising than the one the person answered, so it is asked of them \
+             again{bore}",
+            self.address
+        )
+    }
+}
+
 impl Kept {
     /// Marks as kept for reach each ask kept under one of
     /// `addresses`: those whose sessions the node lists on a machine
@@ -110,6 +131,16 @@ impl Kept {
     /// nowhere, what is kept standing as it did, and the line says
     /// so. Any other answer is kept as `answered` keeps it, with no
     /// line.
+    ///
+    /// Such an answer names the raising it was pressed on (`raised`,
+    /// wants.rs's `answer_told`), which is held nowhere once read:
+    /// what is kept says its ask's raising. The loop lays it a turn
+    /// after the press, and its session may have raised the ask
+    /// again between the two. It is then kept nowhere and handed
+    /// nobody, his answer being to the raising his row showed him,
+    /// and the ask stands saying so (`asked_again`). Before, it was
+    /// kept for the ask at whatever raising it stood by then (a
+    /// council on the kept answer, 2026-12-17).
     #[must_use = "its line is the journal's"]
     pub fn laid(&mut self, address: &str, answer: &Value, now_ms: i64) -> (bool, Option<String>) {
         let Some(why) = answer["unreached"].as_str() else {
@@ -117,9 +148,10 @@ impl Kept {
         };
         let address = capitals(address);
         let mut kept = answer.clone();
-        if let Some(fields) = kept.as_object_mut() {
+        let pressed = kept.as_object_mut().and_then(|fields| {
             fields.remove("unreached");
-        }
+            fields.remove("raised").filter(|on| !on.is_null())
+        });
         let first = |one: &Stood| one.address == address && !one.beside();
         let at = self.asks.iter().position(first);
         let heard = at.map(|at| std::mem::replace(&mut self.asks[at].unheard, true));
@@ -136,12 +168,20 @@ impl Kept {
             );
             return (false, Some(line));
         }
-        self.beyond(std::slice::from_ref(&address));
-        let given = |one: &&Stood| {
+        let given = |one: &Stood| {
             let at = one.answer.as_ref().map(|answer| &answer["at"]);
             one.address == address && at.is_some_and(|at| *at == now_ms)
         };
-        let thing = self.asks.iter().rev().find(given).map(|one| &one.record);
+        let to = self.asks.iter().rposition(given);
+        let other = |to: &usize| pressed.is_some_and(|on| on != *raised(&self.asks[*to].record));
+        if let Some(to) = to.filter(other) {
+            if let Some((at, heard)) = at.zip(heard) {
+                self.asks[at].unheard = heard;
+            }
+            return (false, Some(self.asks[to].asked_again(why, now_ms)));
+        }
+        self.beyond(std::slice::from_ref(&address));
+        let thing = to.map(|to| &self.asks[to].record);
         let said = |field: &str| thing.and_then(|thing| thing[field].as_str()).unwrap_or("");
         let line = format!(
             "agents: kept for a session out of reach: the person's answer to what {address} \
@@ -331,7 +371,10 @@ mod tests {
              when he answered and why it is asked again"
         );
         let (laid, _) = kept.laid("SKIFF", &pressed_on(unreached(), 2), NOON + 2_000);
-        assert!(laid, "an answer pressed on the raising that stands wasn't kept");
+        assert!(
+            laid,
+            "an answer pressed on the raising that stands wasn't kept"
+        );
         let _ = served(&mut kept, &made, Heard::Held, NOON + 3_000);
         assert_eq!(
             kept.to_give(NOON + 3_000)
