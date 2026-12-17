@@ -20,7 +20,8 @@
 //! about every other look finds less, so a first such wait is ordinary
 //! and over in minutes: only a call whose rests for memory have come
 //! to half an hour is said in a notice that opens its transcript,
-//! withdrawn once the summary is made or given up on.
+//! withdrawn once the summary is made or given up on. One turned back
+//! still, six hours after that, the daemon says as its own pain.
 //!
 //! Where there's a program for a smaller model, a call the larger one
 //! has no memory for is given to it at once, so its summary comes the
@@ -122,6 +123,16 @@ const TRIES: u32 = 3;
 /// of a wait that's over in minutes. Half an hour is a round of asks'
 /// rest, past which the summary no longer comes the same hour.
 const TOLD_AFTER: Duration = AFTER_ASKING;
+
+/// How long after Joel is told a call's summary waits for memory the
+/// daemon says, as its own pain (pain.rs), that it waits still. A
+/// making is turned back under a least memory free and where the idle
+/// cache can't be counted on to make its room (ask.rs), each a figure
+/// fitted to a few makings on the XPS 14; a summary those still hold
+/// back this long is the sign they're wrong for the machine, a bound
+/// and no measure. The time a call, the charger or sleep held the
+/// summary meanwhile is counted with the rest.
+const STILL_AFTER: Duration = Duration::from_hours(6);
 
 /// What the summarizer thread is given and shares.
 pub struct Summarizer {
@@ -427,15 +438,17 @@ fn turn(
 
 /// The notice that a call's summary waits for memory, raised once its
 /// rests for memory come to `TOLD_AFTER` and withdrawn once the call
-/// is summed up or given up on, so it never stays saying so; and how
-/// long the call has rested for memory, as this run of the daemon
-/// counts it. The rests are counted and not the time since the first,
-/// so a call held meanwhile by another call or the charger isn't told
-/// at the first look after it.
+/// is summed up or given up on, so it never stays saying so; how long
+/// the call has rested for memory, as this run of the daemon counts
+/// it; and whether this run has said it waits still. The rests are
+/// counted and not the time since the first, so a call held meanwhile
+/// by another call or the charger isn't told at the first look after
+/// it.
 #[derive(Default)]
 struct Waiting {
     rested: Duration,
     shown: Option<notices::Shown>,
+    said_still: bool,
 }
 
 impl Waiting {
@@ -451,10 +464,15 @@ impl Waiting {
         }
     }
 
-    /// Whether the daemon says now that the call still waits: never,
-    /// as it stood before this was asked apart.
-    fn still(&mut self, _told: Option<u64>, _at: u64) -> bool {
-        self.shown.is_some() && self.rested == Duration::MAX
+    /// Whether the daemon says now, at `at`, that a call turned back
+    /// for memory waits still: once a run, where Joel was `told` it
+    /// waits `STILL_AFTER` ago or longer. `told` is kept across runs
+    /// (owed.rs), so a daemon restarted by an update still says it,
+    /// and each run that finds it so says it once.
+    fn still(&mut self, told: Option<u64>, at: u64) -> bool {
+        let long =
+            told.is_some_and(|told| u128::from(at.saturating_sub(told)) >= STILL_AFTER.as_millis());
+        long && !std::mem::replace(&mut self.said_still, true)
     }
 
     /// Whether Joel is told now that `call` waits for memory, as a
