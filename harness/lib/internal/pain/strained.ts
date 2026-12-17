@@ -47,6 +47,9 @@ export function painStrain(pain: Strained): string {
 /** What `sore` is, in the few words a `stands` line says why in. */
 export function soreWhy(sore: Sore): string {
 	const times = `${sore.met} times in a day`;
+	if (sore.counted === true) {
+		return `the program ${sore.tool.slice(PROGRAM_NAMED.length)} counted one pain of its own to its own bar`;
+	}
 	return sore.program === true
 		? `the program ${sore.tool.slice(PROGRAM_NAMED.length)} said one pain of its own ${times}`
 		: `${sore.tool} ${sore.kind} the same way ${times}, in ${sore.sessions} sessions`;

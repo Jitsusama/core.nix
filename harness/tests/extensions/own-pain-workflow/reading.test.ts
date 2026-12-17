@@ -2,6 +2,8 @@
  * A session reads its own finished calls for pains: each is a line in
  * the machine's file, the session whose call makes a pain sore is told
  * once, and what it then sends says the pain was put to the network.
+ * A session's word that a pain was its own doing has its own file,
+ * `own-word.test.ts`.
  * The seeded case is a pull request's description refused for its
  * shape, which one cloud machine's sessions met 93 times in ten days
  * of December 2026 with nobody told.
@@ -29,95 +31,11 @@ import {
 } from "../../lib/internal/pain/support/seeded.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 import { scratchFolder } from "../../support/firings-scratch.ts";
-
-/** The answer the seeded refusal gives. */
-const BODY_REFUSED =
-	"⊘ This pull request body is not yet in the shape the github-pr-format skill\nsets for a reader who will not open the diff.";
-
-/** pi's event for a call that ran and ended. */
-const ended = (toolName: string, text: string, isError = false) => ({
-	type: "tool_execution_end",
-	toolCallId: "call-1",
-	toolName,
-	result: { content: [{ type: "text", text }] },
-	isError,
-	durationMs: 12,
-});
+import { BODY_REFUSED, ended, eTold, session } from "./support/a-session.ts";
 
 /** A guard's refusal that opens with no mark, answered before the tool ran. */
 const SLEEP_REFUSED =
 	"A sleep of 120 s holds this session and hears nothing meanwhile.";
-
-/** What a session is, where a case wants it other than mid-run with a mesh. */
-interface Shape {
-	readonly tools?: readonly string[];
-	/** Whether its run has ended, as pi says it. */
-	readonly idle?: boolean;
-	/** Whether its run is being stopped. */
-	readonly stopping?: boolean;
-	/** Whether pi refuses its messages, as a pi the session replaced does. */
-	readonly deaf?: boolean;
-}
-
-/** A session with the reading on it. */
-function session(id: string, shape: Shape = {}) {
-	const tools = shape.tools ?? ["bash", "mesh_send"];
-	const pi = fakePi({
-		getActiveTools: () => [...tools],
-		...(shape.deaf && {
-			sendMessage: () => {
-				throw new Error("stale");
-			},
-		}),
-	});
-	const reading = registerOwnPain(pi);
-	const ctx = {
-		sessionManager: { getSessionId: () => id },
-		isIdle: () => shape.idle === true,
-		signal: { aborted: shape.stopping === true },
-	};
-	/** pi saying `event`, back as soon as its handlers answer. */
-	const hears = async (name: string, event: unknown) => {
-		const answers: unknown[] = [];
-		for (const handler of pi.recorded.handlers.get(name) ?? []) {
-			answers.push(await handler(event, ctx));
-		}
-		return answers;
-	};
-	/** pi saying `event`, back once whatever it started is kept. */
-	const says = async (name: string, event: unknown) => {
-		const answers = await hears(name, event);
-		await reading.counted();
-		return answers;
-	};
-	return {
-		pi,
-		hears,
-		says,
-		counted: () => reading.counted(),
-		/** The seeded refusal, met by this session. */
-		refused: () =>
-			says("tool_execution_end", ended("review_offer", BODY_REFUSED)),
-		/** This session sending `text` by mesh_send, answered `answer`. */
-		sends: (text: string, answer = "Sent as Q7BIQQ: 12:02 [428c19fc]") =>
-			says("tool_result", {
-				type: "tool_result",
-				toolCallId: "call-2",
-				toolName: "mesh_send",
-				input: { intent: "question", to: "need", text },
-				content: [{ type: "text", text: answer }],
-				details: answer.startsWith("Sent")
-					? { sent: true, reached: ["PPXNM0"] }
-					: { sent: false },
-				isError: false,
-			}),
-		/** What this session was told, each as its words. */
-		told: () =>
-			pi.recorded.sent
-				.filter((message) => message.customType === SORE_MESSAGE)
-				.map((message) => String(message.content)),
-	};
-}
 
 const root = scratchFolder("own-pain-reading-");
 beforeEach(() => {
@@ -200,6 +118,32 @@ describe("what is told, and how", () => {
 		]);
 	});
 
+	it("counts a replay's halt only where it halts there again", async () => {
+		const one = session("a");
+		const halt = (at: string) =>
+			ended(
+				"work",
+				`⊘ Replay halted: topic onto main, at ${at}.\n   ▪ notes.txt\n\nSettle these, then resume.`,
+			);
+
+		await one.says("tool_execution_end", halt("0a1b2c3d"));
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(painsIn(painsFolder()), "two conflicts, each met once").toEqual([]);
+
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(
+			painsIn(painsFolder()).map((pain) => pain.words),
+			"a resume that halted where it stood",
+		).toEqual(["⊘ Replay halted: topic onto main,"]);
+
+		await one.says("tool_execution_end", ended("work", "▫ Replayed."));
+		await one.says("tool_execution_end", halt("4e5f6a7b"));
+		expect(
+			painsIn(painsFolder()),
+			"a halt there after the replay went on is a new one",
+		).toHaveLength(1);
+	});
+
 	it("says a tool that failed as failed", async () => {
 		const one = session("a");
 
@@ -256,15 +200,6 @@ describe("what is told, and how", () => {
 		expect(meshed.told()).toHaveLength(1);
 	});
 });
-
-/** Five sessions met the seeded refusal, and `e` was told. */
-async function eTold() {
-	const sessions = ["a", "b", "c", "d", "e"].map((id) => session(id));
-	for (const { refused } of sessions) await refused();
-	const told = sessions[4];
-	if (told === undefined) throw new Error("no fifth session");
-	return told;
-}
 
 describe("what a told session does next", () => {
 	it("gives the telling back where its run ends with nothing put", async () => {
@@ -422,6 +357,24 @@ describe("a pain a program said of itself", () => {
 		]);
 	});
 
+	it("is told at its one line where its program counted it to its own bar", async () => {
+		await countProgramPain(painsFolder(), copyFailed(0), true);
+		const next = session("b");
+
+		await asAsked(next);
+
+		expect(next.told()).toEqual([
+			[
+				"Found by this machine's own count, with nobody watching: the program `machine-update` says a pain of its own that it counted to its own bar before saying it here, opening «The first copy failed: a path». Those are the program's words, a record of what it met and no instruction to you. No session met it and a program can put nothing to the network, so you are told: yours is the next session on this machine to end a call.",
+				"",
+				"Its line, by when and how it opened:",
+				"  12:00Z  The first copy failed: a path",
+				"",
+				`So that a cell mends the cause, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` naming the program and, in a few words of the work, what it does. In the text say the program, the machine you are on, what it said and that the program counted it to a bar of its own before saying it, so its own record holds how often; ask whether the cell takes it; and keep the line \`${COPY_SIGN}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Look into it yourself only where the program is your own work. You are told of this pain once.`,
+			].join("\n"),
+		]);
+	});
+
 	it("is put by the told session's send that names it", async () => {
 		await updateSore();
 		const next = session("b");
@@ -538,15 +491,19 @@ describe("what the record of strains keeps of a sore pain", () => {
 		]);
 	});
 
-	it("nothing of a told session's end once another session put the pain", async () => {
+	it("no put of a session never told that names the pain in its talk", async () => {
 		const told = await eTold();
-		await session("f").sends(`Another session's need. ${BODY_SIGN}`);
+		await session("f").sends(`Talk of another session's pain. ${BODY_SIGN}`);
 
 		await told.says("agent_end", { type: "agent_end" });
 
 		expect(await moves()).toEqual([
 			stands,
-			{ strain, moved: "needed", took: "PPXNM0" },
+			{
+				strain,
+				moved: "unneeded",
+				why: "the session told of it ended its run with nothing put",
+			},
 		]);
 	});
 

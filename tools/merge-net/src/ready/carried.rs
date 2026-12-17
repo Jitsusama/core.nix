@@ -18,9 +18,9 @@
 //! other test's pass at the head stands while the head is no more than
 //! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
 //! weighs that pass (`first_weighed`): the pace test's, and that of a
-//! test named by its subtests, which is named because it owns a file
-//! the change touched. The net runs each after the merge and holds a
-//! merge it fails at.
+//! test named by its subtests, which owns a file the change touched
+//! or pins a module's source it moved. The net runs each after the
+//! merge and holds a merge it fails at.
 //!
 //! The pace test takes 26 minutes, so it can't pass at the main of
 //! the minute while main moves every seven, and on 7 December a

@@ -362,7 +362,9 @@ export function flowWatch(
 		// neither waits out the half hour.
 		const branch = ctx.sessionManager.getBranch();
 		session = ctx.sessionManager.getSessionId();
-		wokenAt = takeWoken(flow, session, Date.now()) ? Date.now() : undefined;
+		const byNode = workerSocket() !== undefined;
+		const woken = takeWoken(flow, session, Date.now(), byNode);
+		wokenAt = woken ? Date.now() : undefined;
 		const unopened = wokenAt !== undefined || startedItself(branch, Date.now());
 		began = unopened ? 0 : Date.now();
 		timer = setInterval(() => {

@@ -57,6 +57,7 @@
  * reboot on 7 November all 11 markers still stood, and the mesh took
  * their sessions for parked and wrote wakes no holder read. Such a
  * marker counts as no park, and the next session to start clears it.
+ * A marker names its boot by a token no clock moves (park-marker.ts).
  */
 
 import { createHash, randomUUID } from "node:crypto";
@@ -76,13 +77,31 @@ import {
 import { readdir, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { type Booted, machineBooted } from "../machine/booted.ts";
-import { stateDir } from "../paths.ts";
 import { pidNamespaceHere } from "../process/pid-namespace.ts";
 import { isRecord } from "../record.ts";
 import { writeWhole } from "../write-whole.ts";
 import { carriedEnvironment } from "./carried-environment.ts";
 import { type Holding, whatHolds } from "./free.ts";
+import {
+	type JudgedBy,
+	markerAt,
+	markerIn,
+	outlived,
+	type Parked,
+	parkedPath,
+	parkFolder,
+	standsThisBoot,
+	writtenThisBoot,
+} from "./park-marker.ts";
 import { restartProgram } from "./restart-program.ts";
+
+export {
+	type Parked,
+	parkedPath,
+	parkFolder,
+	type WindowsLeft,
+	writeParked,
+} from "./park-marker.ts";
 
 /**
  * The variable that turns parking on (`on`) or keeps it off whatever the
@@ -651,11 +670,6 @@ export function isParking(data: unknown): data is Parking {
 	return typeof session === "string" && Array.isArray(addresses);
 }
 
-/** The folder parking keeps its switch, markers and wake files in. */
-export function parkFolder(): string {
-	return stateDir("park-workflow");
-}
-
 /** The switch that turns parking on while sessions run. */
 export function parkSwitch(folder: string = parkFolder()): string {
 	return join(folder, "switch");
@@ -828,98 +842,22 @@ function switchLines(path: string): string[] {
 	}
 }
 
-/**
- * What became of a parking session's windows: those it closed, and why
- * any stayed open, so a sleeper's window still there says why.
- */
-export interface WindowsLeft {
-	/** The windows closed, by their terminal's id and their class. */
-	readonly closed: readonly { readonly id: string; readonly appId: string }[];
-	/** Why a window stayed open, when one did. */
-	readonly open?: string;
-}
-
-/** What a session's marker says while it is parked. */
-export interface Parked {
-	readonly session: string;
-	/** Its log, which `pi --session` starts it again from. */
-	readonly sessionFile: string;
-	/** Where it ran, which it starts in again. */
-	readonly cwd: string;
-	/** The mesh addresses it answers to, its signature first. */
-	readonly addresses: readonly string[];
-	/** The quest it had loaded, when one. */
-	readonly quest?: string;
-	/** When it parked, as an ISO time. */
-	readonly parkedAt: string;
-	/** The idle limit it parked under, in milliseconds: 0 in a drain. */
-	readonly afterMs?: number;
-	/** The process that parked, gone once it has. */
-	readonly pid: number;
-	/** The file its holder wakes it on, written to by a sender. */
-	readonly wake: string;
-	/** What became of its windows, once it tried to close them. */
-	readonly windows?: WindowsLeft;
-	/** It parked between turns of a run, woken as it parked, to go on in the next start. */
-	readonly goesOn?: boolean;
-}
-
-/** Whether a value reads as a marker. */
-function isParkedMarker(value: unknown): value is Parked {
-	if (typeof value !== "object" || value === null) return false;
-	const { session, wake } = value as Record<string, unknown>;
-	return typeof session === "string" && typeof wake === "string";
-}
-
-/** Where a session's marker is kept while it is parked. */
-export function parkedPath(
-	session: string,
-	folder: string = parkFolder(),
-): string {
-	return join(folder, "parked", `${session}.json`);
-}
-
-/** Say this session is parked. */
-export function writeParked(
-	parked: Parked,
-	folder: string = parkFolder(),
-): void {
-	writeWhole(parkedPath(parked.session, folder), `${JSON.stringify(parked)}\n`);
-}
-
-/**
- * Whether the marker at this path was written in this boot; true where
- * the machine won't say when it booted, since nothing can be judged by
- * it there. False for a marker that isn't there.
- */
-function writtenThisBoot(path: string, booted: Booted): boolean {
-	let written: number;
-	try {
-		written = statSync(path).mtimeMs;
-	} catch {
-		// No marker is no park.
-		return false;
-	}
-	const boot = booted();
-	return boot === undefined || written >= boot;
-}
-
 /** Whether a session is parked, as a marker from this boot says. */
 export function isParked(
 	session: string,
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): boolean {
-	return writtenThisBoot(parkedPath(session, folder), booted);
+	return standsThisBoot(parkedPath(session, folder), by);
 }
 
 /** A parked session's marker, or nothing while it isn't parked. */
 export function readParked(
 	session: string,
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): Parked | undefined {
-	return markerAt(parkedPath(session, folder), booted);
+	return markerAt(parkedPath(session, folder), by);
 }
 
 /**
@@ -957,7 +895,7 @@ export function parkedSessions(folder: string = parkFolder()): string[] {
 export function parkedWithQuest(
 	quest: string,
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): Parked[] {
 	let names: string[];
 	try {
@@ -969,19 +907,23 @@ export function parkedWithQuest(
 	return names
 		.sort()
 		.filter((name) => name.endsWith(".json"))
-		.map((name) => readParked(name.slice(0, -".json".length), folder, booted))
+		.map((name) => readParked(name.slice(0, -".json".length), folder, by))
 		.filter((parked): parked is Parked => parked?.quest === quest);
 }
 
 /**
  * Clear every marker the machine's boot outlived, answering the
- * sessions whose markers went. Nothing goes where the machine won't
- * say when it booted. A marker a gone process left set aside is put
- * back first (recoverSetAside), and judged with the rest.
+ * sessions whose markers went. None goes that the machine can't judge:
+ * one naming a boot while this boot's token won't read, or naming none
+ * where the machine won't say when it booted. A marker a gone process
+ * left set aside is put back first (recoverSetAside), and judged with
+ * the rest. `went` is told each session as its marker goes, with the
+ * other boot's token the marker named, where it named one.
  */
 export function clearOutlivedParks(
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
+	went?: (session: string, boot?: string) => void,
 ): string[] {
 	let names: string[];
 	try {
@@ -999,7 +941,8 @@ export function clearOutlivedParks(
 		if (!name.endsWith(".json")) continue;
 		const session = name.slice(0, -".json".length);
 		const path = parkedPath(session, folder);
-		if (writtenThisBoot(path, booted)) continue;
+		const before = outlived(path, by);
+		if (before === undefined) continue;
 		try {
 			// It may have gone between the listing and now; gone is the aim.
 			rmSync(path, { force: true });
@@ -1009,6 +952,7 @@ export function clearOutlivedParks(
 			continue;
 		}
 		cleared.push(session);
+		went?.(session, before.boot);
 	}
 	return cleared;
 }
@@ -1292,10 +1236,10 @@ export function clearParkedNaming(
 	session: string,
 	wake: string,
 	folder: string = parkFolder(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): Parked | undefined {
 	const path = parkedPath(session, folder);
-	const standing = markerAt(path, booted);
+	const standing = markerAt(path, by);
 	if (standing?.wake !== wake) return standing;
 	// The name says which wake it was taken to clear, so a sweep after
 	// this process dies mid-clear finishes the clear rather than putting
@@ -1307,7 +1251,7 @@ export function clearParkedNaming(
 		if (errorCoded(error, "ENOENT")) return undefined;
 		throw error;
 	}
-	const marker = markerAt(aside, booted);
+	const marker = markerAt(aside, by);
 	if (marker?.wake === wake) {
 		rmSync(aside, { force: true });
 		return undefined;
@@ -1315,7 +1259,7 @@ export function clearParkedNaming(
 	if (!restoreAside(aside, path)) {
 		throw new Error(`${aside} couldn't be put back at ${path}; kept aside`);
 	}
-	return markerAt(path, booted);
+	return markerAt(path, by);
 }
 
 /**
@@ -1357,17 +1301,6 @@ const SET_ASIDE =
 /** Sixteen hex digits of a wake's SHA-256, as a set-aside name holds it. */
 function wakeDigest(wake: string): string {
 	return createHash("sha256").update(wake).digest("hex").slice(0, 16);
-}
-
-/** The marker a file holds, whenever written, or none. */
-function markerIn(path: string): Parked | undefined {
-	try {
-		const value: unknown = JSON.parse(readFileSync(path, "utf8"));
-		return isParkedMarker(value) ? value : undefined;
-	} catch {
-		// None there, or one half written, is no marker.
-		return undefined;
-	}
 }
 
 /**
@@ -1429,18 +1362,6 @@ function processLives(pid: number): boolean {
 	}
 }
 
-/** The marker from this boot at `path`, or nothing where none reads. */
-function markerAt(path: string, booted: Booted): Parked | undefined {
-	if (!writtenThisBoot(path, booted)) return undefined;
-	try {
-		const value: unknown = JSON.parse(readFileSync(path, "utf8"));
-		return isParkedMarker(value) ? value : undefined;
-	} catch {
-		// No marker, or one half written, is a session not parked.
-		return undefined;
-	}
-}
-
 /** Whether `error` is the system's, coded `code`. */
 function errorCoded(error: unknown, code: string): boolean {
 	return error instanceof Error && "code" in error && error.code === code;
@@ -1460,9 +1381,9 @@ export function askWake(
 	messageId: string,
 	folder: string = parkFolder(),
 	now: Date = new Date(),
-	booted: Booted = machineBooted,
+	by: JudgedBy = machineBooted,
 ): boolean {
-	const parked = readParked(session, folder, booted);
+	const parked = readParked(session, folder, by);
 	// A room's seat names no wake file: its node wakes its hold itself.
 	if (!parked || parked.wake === "") return false;
 	// A file created and then written could be read empty between the two.

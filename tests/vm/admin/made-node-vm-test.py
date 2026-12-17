@@ -29,6 +29,11 @@ STARTING = dt.timedelta(minutes=4)
 WORKER = "/run/user/1001"
 # What follows the node running comes within seconds of it: its answer, the lend's socket.
 FOLLOWING = dt.timedelta(minutes=1)
+# How the tests enter the machine from itself: by the key they name alone, asking nothing.
+ENTER = (
+    "ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=no "
+    "-o UserKnownHostsFile=/dev/null -o ConnectTimeout=20"
+)
 
 
 @pytest.fixture(scope="module")
@@ -100,6 +105,110 @@ def test_every_account_runs_the_mycelium_that_follows_the_nodes_take(made: BaseM
     )
     # No take is committed, so each account is answered by the image's own.
     as_account(made, "mycelium --version", account="worker", runtime=WORKER)
+
+
+def test_the_store_is_signed_as_laid_and_kept_by_one_collector(made: BaseMachine) -> None:
+    """What the machine booted is signed by a key its Nix trusts, and root says what it keeps."""
+    made.wait_for_unit("laid-store-signs.service")
+    trusted = made.succeed("cat /var/lib/room-laid-key/trusted.conf").strip()
+    key = trusted.removeprefix("extra-trusted-public-keys = ")
+    assert re.fullmatch(r"room-[0-9a-f]{12}-laid-1:\S+", key), f"no laid key is trusted: {trusted}"
+    nix = "nix --extra-experimental-features nix-command"
+    signed = made.succeed(f"{nix} path-info --sigs /run/booted-system")
+    assert key.split(":")[0] in signed, f"the booted system isn't signed by the laid key: {signed}"
+    kept = made.succeed("cat /run/room-nix-free/free.conf")
+    assert re.fullmatch(r"keep=\d+\nstop=\d+\n", kept), f"root said no floor for the store: {kept}"
+    # A start of the collector ends as its look begins, so a boot, which starts it, waits
+    # on neither the look nor the half minute after it.
+    collector = "systemctl show -P ActiveState room-store-collects.service"
+    made.wait_until_succeeds(f"test $({collector}) = inactive", timeout=FOLLOWING)
+    made.succeed("systemctl start room-store-collects.service")
+    state = made.succeed(collector).strip()
+    assert state != "inactive", "a start of the store's collector waited out its half minute"
+
+
+def test_sessions_and_builds_each_take_a_share_of_the_cores(made: BaseMachine) -> None:
+    """A session's ceiling is half the machine's cores, and the daemon hands its controllers on."""
+    cores = int(made.succeed("nproc --all"))
+    ceiling = made.succeed("cat /run/systemd/user/mycelium-pi-.scope.d/50-cores.conf")
+    assert f"CPUQuota={cores * 50}%" in ceiling, f"a session's ceiling is {ceiling}"
+    made.succeed("nix-store --store daemon -q --hash $(readlink -f /run/booted-system)")
+    group = "/sys/fs/cgroup/system.slice/nix-daemon.service"
+    made.wait_until_succeeds(
+        f"grep -q 'cpu io memory pids' {group}/cgroup.subtree_control", timeout=FOLLOWING
+    )
+    assert made.succeed("sysctl -n kernel.io_uring_disabled").strip() == "1", "io_uring is open"
+
+
+def test_a_run_goes_to_worker_in_a_scope_of_its_own(made: BaseMachine) -> None:
+    """A run a level's launcher is given in the node's account's manager runs as worker."""
+    ran = made.succeed(
+        "systemd-run --user --machine=mycelium@ --pipe --wait --quiet "
+        "/etc/made-launcher -- sh -c 'id -un; cat /proc/self/cgroup'"
+    )
+    who, _, held = ran.partition("\n")
+    assert who == "worker", f"the run ran as {who!r}: {ran}"
+    scope = r"/user@1000\.service/.*/mycelium-run-[0-9a-f]{32}\.scope"
+    assert re.search(scope, held), f"the run is held in no scope of its own: {held}"
+
+
+def test_workers_model_calls_alone_reach_the_nodes_lend(made: BaseMachine) -> None:
+    """A call worker makes at the lend's port is carried to lend serve, and no other account's."""
+    made.wait_until_succeeds("test -S /run/user/1000/lend/agents.sock", timeout=FOLLOWING)
+    call = "curl -q -sS --max-time 5 -o /dev/null http://127.0.0.1:7427/ 2>/dev/null; echo $?"
+    # With no lender reached, lend serve holds a call it can't answer yet, so one carried
+    # to it ends at curl's bound (28); one carried nowhere ends at once, nothing said (52).
+    ended = as_account(made, call, account="worker", runtime=WORKER).strip()
+    assert ended in {"0", "28"}, f"worker's call was carried to nothing that holds it: {ended}"
+    # Another account's is refused before it connects (7), not held as worker's is.
+    other = as_account(made, call, account="mycelium").strip()
+    assert other == "7", f"another account's call was not refused at the port: {other}"
+    # With lend serve away worker's call ends at once, so what held it was lend serve.
+    lend = "systemctl --user --machine=mycelium@ {} mycelium-lend.service"
+    made.succeed(lend.format("stop"))
+    away = as_account(made, call, account="worker", runtime=WORKER).strip()
+    made.succeed(lend.format("start"))
+    made.wait_until_succeeds("test -S /run/user/1000/lend/agents.sock", timeout=FOLLOWING)
+    assert away in {"52", "56"}, f"with no lend serve, worker's call was still held: {away}"
+
+
+def refused(made: BaseMachine, entering: str) -> None:
+    """Fail unless sshd took the connection and then refused what it was shown."""
+    ended, said = made.execute(f"{entering} 2>&1")
+    assert ended, f"sshd let in what it should refuse: {entering}"
+    assert "Permission denied" in said, f"the login failed before sshd refused it: {said}"
+
+
+def test_a_builders_key_reaches_the_nix_daemon_and_nothing_else(made: BaseMachine) -> None:
+    """The key the machine names for a builder opens its Nix daemon, whatever is asked."""
+    made.succeed("install -m 600 /etc/made-key /root/made-key")
+    store = "nix --extra-experimental-features nix-command store info 2>&1 --store"
+    said = made.succeed(
+        f"NIX_SSHOPTS='{ENTER[4:]} -i /root/made-key' {store} ssh-ng://builder@127.0.0.1"
+    )
+    assert "ssh-ng://builder@127.0.0.1" in said, f"the daemon answered no builder: {said}"
+    # A command of the builder's own choosing is not run: the daemon is, and says nothing.
+    asked = made.execute(f"{ENTER} -i /root/made-key builder@127.0.0.1 id -un </dev/null")[1]
+    assert "builder" not in asked, f"a builder's key ran its own command: {asked}"
+    refused(made, f"{ENTER} -i /root/made-key worker@127.0.0.1 true")
+
+
+def test_a_certificate_opens_worker_only_by_the_machines_name(
+    made: BaseMachine, values: dict[str, Any]
+) -> None:
+    """A certificate the signer signed opens worker where it names this machine, and no other."""
+    made.succeed("install -m 600 /etc/made-key /root/made-key")
+    made.succeed("ssh-keygen -q -t ed25519 -N '' -f /root/enters")
+    sign = "ssh-keygen -q -s /root/made-key -I made -V +5m"
+    enter = f"{ENTER} -i /root/enters -o CertificateFile=/root/enters-cert.pub"
+    made.succeed(f"{sign} -n {values['name']} /root/enters.pub")
+    who = made.succeed(f"{enter} worker@127.0.0.1 id -un").strip()
+    assert who == "worker", f"a certificate naming the machine entered as {who!r}"
+    refused(made, f"{enter} mycelium@127.0.0.1 true")
+    # One naming another machine and each account by its own name opens neither account.
+    made.succeed(f"{sign} -n another-machine,worker,mycelium /root/enters.pub")
+    refused(made, f"{enter} worker@127.0.0.1 true")
+    refused(made, f"{enter} mycelium@127.0.0.1 true")
 
 
 def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:

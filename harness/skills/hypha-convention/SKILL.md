@@ -218,10 +218,11 @@ treats the scratch folder and devices as first-class so
 ad-hoc work is never cornered. Writes to a `/dev` node
 (the discard sink, the standard streams) always flow.
 While a session extends a hypha, commands run with
-`TMPDIR` pointing at its scratch folder's `tmp/`, and with
-Go's caches in the scratch folder too. Use `$TMPDIR` or
-`mktemp`, never a path you name in `/tmp`, which is
-refused with that remedy. `autolyse` and `regress` remove
+`TMPDIR` pointing at its scratch folder's `tmp/`, or on a
+cloud room at a folder of its own that no group can write,
+and with Go's caches in the scratch folder too. Use
+`$TMPDIR` or `mktemp`, never a path you name in `/tmp`,
+which is refused with that remedy. `autolyse` and `regress` remove
 the whole scratch folder, so move what's worth keeping
 into `attachments/` first. A write to any hypha's scratch
 folder flows, so a note left in another's flows too. While

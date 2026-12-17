@@ -27,18 +27,20 @@ import {
 	noPersonSaid,
 } from "../../lib/internal/session/no-person.ts";
 import { startUnattended } from "../../lib/mesh/started-own.ts";
+import { replyThatAsked } from "./settle-first.ts";
 
 /** The most of an ask's line that is said back to its session. */
 const MAX_ASKED = 400;
 
 /**
  * What a run that ended asking `asked` of its person is sent back
- * with, in a session started with no person.
+ * with, in a session started with no person; `earlier` where a reply
+ * before its last asked it.
  */
-export function askedOfNobody(asked: string): string {
+export function askedOfNobody(asked: string, earlier = false): string {
 	const line =
 		asked.length > MAX_ASKED ? `${asked.slice(0, MAX_ASKED)}…` : asked;
-	return `Your last reply asks the person: "${line}". ${noPersonSaid("asked")}`;
+	return `${replyThatAsked(earlier)} asks the person: "${line}". ${noPersonSaid("asked")}`;
 }
 
 /** Ask as the session starts, and have each run wait for the answer. */

@@ -24,9 +24,16 @@ test output with tail or head, 13 waited with sleep, and 5 ran
   result says so in one line. Until 2026-12-06 it refused such a call;
   of 546 refusals in the week before, 436 came back with the sleep
   dropped and 71 sent to the background, a turn each spent on what the
-  guard can do itself. Where the call can't be handed off (a subagent,
-  a print or json run, or a session with no job host), it is refused
-  as before, and it is sent back only once the shell's other checks
+  guard can do itself. A call a script makes answers the script, so
+  it can't be handed off: the script is sent to the background in its
+  place, its answer saying a call it made sleeps, and the call runs as
+  written. Until 2026-12-17 such a call was refused, in words that
+  told it to send with `background: true`, which under a script runs
+  in place: five in four sessions on one machine that day, each a
+  short pause before a check. Where nothing can be handed off (a
+  subagent, a print or json run, or a session with no job host), it
+  is refused, in words that name no background and say how long a
+  sleep may be; a call is sent back only once the shell's other checks
   have passed. Set to `block`, it refuses as before. A short
   sleep between polls goes ahead, and so does any sleep in a call
   already sent with `background: true`, which holds nothing: on

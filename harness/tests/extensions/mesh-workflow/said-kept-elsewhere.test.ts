@@ -145,6 +145,7 @@ describe("/needs on a machine that names a worker socket", () => {
 			looks: dir,
 			ui: {
 				select: async () => undefined,
+				confirm: async () => false,
 				notify: (message: string, kind?: string) => {
 					notices.push([message, kind ?? "info"]);
 				},

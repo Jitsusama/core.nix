@@ -2,7 +2,8 @@
 //! this end's holds something: never taken, and let be.
 //!
 //! A file cut to nothing loses what a deleted one does, and a
-//! worker's deletion is never taken. Nor is this end's copy laid
+//! worker's deletion is taken only of a file that only workers
+//! changed ([`super::removed`]). Nor is this end's copy laid
 //! over the worker's in answer. A command whose output goes into a
 //! file empties it as it begins and holds it open until it ends; a
 //! copy that lands over that name meanwhile is renamed into its
@@ -27,9 +28,13 @@ use super::super::ledger::Seen;
 use super::{Deleted, Exchange, Held, Place, Quest, Settled, Shared};
 
 /// What a link said of the files its worker held cut to nothing,
-/// by quest and file, each thing once a file.
+/// by quest and file, each thing once a file, and of those it
+/// removed that stay here, once a quest.
 #[derive(Default)]
 pub(super) struct Said {
+    /// The quests the log was told a file of stays here though the
+    /// worker removed it ([`Exchange::removed_by_worker`]).
+    pub(super) stayed: BTreeSet<String>,
     /// Those the log was told this end let be
     /// ([`Exchange::letting_be`]).
     left: BTreeSet<(String, String)>,
@@ -75,7 +80,7 @@ impl Exchange {
     /// Whether `body`, a worker's copy of the record's file
     /// `shared`, holds nothing where this end's holds something.
     /// A file cut to nothing loses what a deleted one does, and a
-    /// worker's deletion is never taken ([`Self::may_write`]): on
+    /// worker's deletion is no file to take ([`Self::may_write`]): on
     /// 10 December 2026, 58 of a worker's copies, cut to nothing
     /// there after it had said it held this end's, came home as
     /// its writing once it was given the quest to write. One a
@@ -100,16 +105,24 @@ impl Exchange {
     /// again where the write fails, the file being whole in its
     /// place, and where the write is made the log says where the
     /// copy lies and the quest's sessions are told, once a link a
-    /// file ([`Self::said_replaced`]).
+    /// file ([`Self::said_replaced`]). Once a file of the record is
+    /// written that a worker given the quest to write sent, `held`
+    /// keeps whether only workers have changed it
+    /// ([`super::Ledger::taken_of_a_worker`]), while it still holds
+    /// the file as it was before.
     pub(super) fn take_over(
         &mut self,
         (id, key): (&str, &str),
         (quest, shared): (&Quest, &Shared),
-        held: &Held,
-        (body, mode): (Option<&[u8]>, Option<u32>),
+        held: &mut Held,
+        body: Option<&[u8]>,
+        mode: Option<u32>,
     ) -> io::Result<Option<Seen>> {
         let kept = self.keep_replaced((id, key), (quest, shared), held)?;
         let written = self.write_whole((id, key), (quest, shared), body, mode);
+        if written.is_ok() && shared.place == Place::Record && self.writes(id) {
+            held.ledger.taken_of_a_worker(key, &self.machine);
+        }
         match (&written, kept) {
             (Ok(_), Some(kept)) => self.said_replaced((id, key), &kept),
             (Err(_), Some(kept)) => {

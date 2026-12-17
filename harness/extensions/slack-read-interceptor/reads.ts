@@ -5,9 +5,13 @@
  * and 139 of them were one session reading the same one again within
  * ten minutes: a session waiting on a reply by looking. A read is told
  * here by the tool's own arguments, so what it read is known without
- * running anything: the tool gateway's `slack_read_thread` and
- * `slack_read_channel`, called directly, by pi's own MCP name, or
- * run by name through one of the gateway's helpers. A helper's call
+ * running anything: a gateway's `slack_read_thread` and
+ * `slack_read_channel`, called directly, by pi's own MCP name under
+ * whichever server serves them, or run by name through one of a
+ * gateway's helpers. A helper is known by how pi's own MCP surface
+ * names one (`lib/mcp/surface/helpers.ts`): `run_tool` or
+ * `run_read_tool`, alone or after the gateway's own name and a
+ * stroke, so no gateway is named here. A helper's call
  * is read as the helper takes it: its tool as `tool_name` or `name`,
  * its arguments as a record or as JSON text, laid over what stands
  * beside them. A read that is missed is only a session that looks
@@ -47,16 +51,17 @@ export interface SlackRead {
 const READ_THREAD = "slack_read_thread";
 const READ_CHANNEL = "slack_read_channel";
 
-/** What pi's own MCP road puts before a gateway tool's name. */
-const MCP_PREFIX = "mcp__tool_gateway__";
+/**
+ * What pi's own MCP road puts before a served tool's name: `mcp__`,
+ * the server's name, then two strokes.
+ */
+const MCP_PREFIX = /^mcp__[^_]+(?:_[^_]+)*__/;
 
-/** The helpers that run another tool by its name, with its arguments. */
-const RUNNERS: ReadonlySet<string> = new Set([
-	"tool_gateway_run_read_tool",
-	"tool_gateway_run_tool",
-	"run_read_tool",
-	"run_tool",
-]);
+/**
+ * A helper that runs another tool by its name, with its arguments:
+ * the surface's two names, alone or after a gateway's own name.
+ */
+const RUNS_BY_NAME = /(?:^|_)run(?:_read)?_tool$/;
 
 /** A workspace as a unit's part: no slash, and no dash to open it. */
 const WORKSPACE = "[A-Za-z0-9][A-Za-z0-9._-]{0,99}";
@@ -107,7 +112,7 @@ export function readOf(unit: string): SlackRead | undefined {
 
 /** A tool's name with pi's MCP prefix off, where it stands there. */
 function bare(name: string): string {
-	return name.startsWith(MCP_PREFIX) ? name.slice(MCP_PREFIX.length) : name;
+	return name.replace(MCP_PREFIX, "");
 }
 
 /** Whether a field says nothing: left out, null or empty. */
@@ -195,5 +200,5 @@ export function slackReads(
 	if (called === READ_THREAD || called === READ_CHANNEL) {
 		return inRead(called, input, workspace);
 	}
-	return RUNNERS.has(called) ? inRun(input, workspace) : [];
+	return RUNS_BY_NAME.test(called) ? inRun(input, workspace) : [];
 }

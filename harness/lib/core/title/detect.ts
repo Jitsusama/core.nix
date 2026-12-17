@@ -30,9 +30,11 @@ export interface TitleViolation extends Violation {
  * because the lower bound is guidance (short descriptive titles
  * like "Add Dark Mode Toggle" are fine, and the cli convention's
  * own good example is 40 characters). 72 is the hard cap: past it
- * the title truncates in GitHub views and reads badly in logs.
+ * the title truncates in GitHub views and reads badly in logs. A
+ * declaration that tells a session the limit reads it from here, so
+ * what is said and what is refused are one number.
  */
-const MAX_TITLE_LENGTH = 72;
+export const MAX_TITLE_LENGTH = 72;
 
 // The conventional-commit type words. A title that opens with one
 // of these followed by an optional `(scope)`, an optional `!` and

@@ -138,7 +138,7 @@ async function quests() {
 	const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 	const run = (params: Parameters<typeof handle>[3]) =>
 		handle(state, fakePi(intoTheBranch), fakeCtx(), params);
-	succeeded(await run({ action: "create", title: "Delta Work" }));
+	succeeded(await run({ action: "create", title: "Ridge Work" }));
 	const top = state.questId as string;
 	succeeded(
 		await run({
@@ -500,7 +500,7 @@ describe("a quest no folder or parent names a budget for", () => {
 			await run({
 				action: "create",
 				title: "Speed Up walgit Pack Writes",
-				note: "Delta's git server.",
+				note: "Ridge's git server.",
 			}),
 		);
 
@@ -521,7 +521,7 @@ describe("a quest no folder or parent names a budget for", () => {
 		expect(handed).toEqual([
 			{
 				title: "Speed Up walgit Pack Writes",
-				summary: "Delta's git server.",
+				summary: "Ridge's git server.",
 				folder: tmpRoot,
 			},
 		]);
@@ -650,11 +650,11 @@ describe("a quest no folder or parent names a budget for", () => {
 					.then((result) => succeeded(result).details?.id as string);
 			const fans = await made("Laptop Fans");
 			const vague = await made("Something Vague");
-			const sealed = await made("Old Delta Work");
+			const sealed = await made("Old Ridge Work");
 			succeeded(await plain.run({ action: "conclude", id: sealed }));
 			const mine = await made("Mine");
 			succeeded(await plain.run({ action: "budget", id: mine, ref: "none" }));
-			const under = await made("Delta Under Mine", {
+			const under = await made("Ridge Under Mine", {
 				kind: "subquest",
 				parent: mine,
 			});
@@ -663,8 +663,8 @@ describe("a quest no folder or parent names a budget for", () => {
 					"Walgit Packs": ["delta", 0.95],
 					"Laptop Fans": ["none", 0.9],
 					"Something Vague": ["cistern", 0.5],
-					"Old Delta Work": ["delta", 0.99],
-					"Delta Under Mine": ["delta", 0.99],
+					"Old Ridge Work": ["delta", 0.99],
+					"Ridge Under Mine": ["delta", 0.99],
 				},
 			});
 			return { ...sweeper, walgit, fans, vague, sealed, under };
@@ -681,8 +681,8 @@ describe("a quest no folder or parent names a budget for", () => {
 				expect(budgetIn(state.questsRoot, id), id).toBeUndefined();
 			}
 			const titles = asked.map((one) => one.state);
-			expect(titles).not.toContainEqual({ title: "Old Delta Work" });
-			expect(titles).not.toContainEqual({ title: "Delta Under Mine" });
+			expect(titles).not.toContainEqual({ title: "Old Ridge Work" });
+			expect(titles).not.toContainEqual({ title: "Ridge Under Mine" });
 			expect(swept.message.split("\n")[0]).toBe(
 				"Swept 3 live hyphae drawing on no budget: 1 named, 1 judged personal, 1 unsure, 0 unjudged.",
 			);
@@ -734,12 +734,12 @@ describe("a quest no folder or parent names a budget for", () => {
 
 		it("leaves a subquest to the budget it names its parent, judging only the parent", async () => {
 			const plain = judged("none", 0, { registry: false });
-			succeeded(await plain.run({ action: "create", title: "Delta Top" }));
+			succeeded(await plain.run({ action: "create", title: "Ridge Top" }));
 			const top = plain.state.questId as string;
 			const child = succeeded(
 				await plain.run({
 					action: "create",
-					title: "Delta Child",
+					title: "Ridge Child",
 					kind: "subquest",
 					parent: top,
 				}),
@@ -757,7 +757,7 @@ describe("a quest no folder or parent names a budget for", () => {
 
 			expect(budgetIn(state.questsRoot, top)).toBe("delta");
 			expect(budgetIn(state.questsRoot, child)).toBeUndefined();
-			expect(asked.map((one) => one.state)).toEqual([{ title: "Delta Top" }]);
+			expect(asked.map((one) => one.state)).toEqual([{ title: "Ridge Top" }]);
 			expect(swept.message).toContain("1 left to a parent");
 		});
 
@@ -1150,7 +1150,7 @@ describe("the session's budget", () => {
 			await keeper.keep(ui().ctx);
 			expect(process.env[KEY]).toBe("personal");
 
-			answers({ kind: "drawn", env: { [KEY]: "team" }, label: "Delta" });
+			answers({ kind: "drawn", env: { [KEY]: "team" }, label: "Ridge" });
 			clock.at += BUDGET_ASKED_AGAIN_MS;
 			await keeper.keep(ui().ctx);
 
@@ -1176,7 +1176,7 @@ describe("the session's budget", () => {
 			provide(events, "plane", async () => {
 				// Long past the deadline, however loaded the machine.
 				await new Promise((done) => setTimeout(done, 400));
-				return { kind: "drawn", env: { [KEY]: "team" }, label: "Delta" };
+				return { kind: "drawn", env: { [KEY]: "team" }, label: "Ridge" };
 			});
 			await made.run({ action: "load", id: made.top });
 			const seen = ui();
@@ -1216,7 +1216,7 @@ describe("the session's budget", () => {
 			let slow = false;
 			provide(events, "plane", async () => {
 				if (!slow)
-					return { kind: "drawn", env: { [KEY]: "team" }, label: "Delta" };
+					return { kind: "drawn", env: { [KEY]: "team" }, label: "Ridge" };
 				// Long past the deadline, however loaded the machine.
 				await new Promise((done) => setTimeout(done, 400));
 				return { kind: "unavailable", reason: "The token was taken away." };
@@ -1257,7 +1257,7 @@ describe("the session's budget", () => {
 				// Long past the deadline, however loaded the machine.
 				await new Promise((done) => setTimeout(done, 400));
 				answered++;
-				return { kind: "drawn", env: { [KEY]: "team" }, label: "Delta" };
+				return { kind: "drawn", env: { [KEY]: "team" }, label: "Ridge" };
 			});
 			await made.run({ action: "load", id: made.top });
 			await keeper.keep(ui().ctx);
@@ -1365,7 +1365,7 @@ describe("the session's budget", () => {
 
 		it("isn't asked again once it's drawn", async () => {
 			const { keeper, clock, asked, answers } = await onAClock();
-			answers({ kind: "drawn", env: { [KEY]: "team" }, label: "Delta" });
+			answers({ kind: "drawn", env: { [KEY]: "team" }, label: "Ridge" });
 			await keeper.keep(ui().ctx);
 			clock.at += BUDGET_ASKED_AGAIN_MS * 3;
 			await keeper.keep(ui().ctx);
@@ -2046,7 +2046,7 @@ describe("the budget of a session on no quest", () => {
 			const { keeper, ctx, judged } = loose(undefined, "delta");
 			const headless = { ...ctx, mode } as typeof ctx;
 
-			await keeper.keep(headless, { prompt: "Review this Delta change" });
+			await keeper.keep(headless, { prompt: "Review this Ridge change" });
 
 			expect(judged, mode).toEqual([]);
 			expect(process.env[KEY], mode).toBe("personal");
@@ -2057,7 +2057,7 @@ describe("the budget of a session on no quest", () => {
 		process.env.PI_BUDGET_OPTED_OUT = "1";
 		const { keeper, ctx, judged } = loose(tmpRoot, "delta");
 
-		await keeper.keep(ctx, { prompt: "Review this Delta change" });
+		await keeper.keep(ctx, { prompt: "Review this Ridge change" });
 
 		expect(judged).toEqual([]);
 		expect(process.env[KEY], "not its folder's cistern").toBe("personal");
@@ -2204,7 +2204,7 @@ describe("the budget of a session on no quest", () => {
 		process.env.PI_BUDGET = "cistern";
 		const { keeper, ctx, judged } = loose(undefined, "delta");
 
-		await keeper.keep(ctx, { prompt: "Review this Delta change" });
+		await keeper.keep(ctx, { prompt: "Review this Ridge change" });
 
 		expect(judged).toEqual([]);
 		expect(process.env[KEY]).toBe("personal");
@@ -2353,7 +2353,7 @@ describe("the budget in the session's log", () => {
 		const { run, child, events, keeper } = await deltaKept();
 		provide(events, "test", async (name) =>
 			name === "delta"
-				? { kind: "drawn", env: { [KEY]: "team" }, label: "Delta team" }
+				? { kind: "drawn", env: { [KEY]: "team" }, label: "Ridge team" }
 				: { kind: "unknown" },
 		);
 
@@ -2367,7 +2367,7 @@ describe("the budget in the session's log", () => {
 
 		expect(recorded()).toEqual([
 			{ v: 1, name: null },
-			{ v: 1, name: "delta", label: "Delta team", provider: "test" },
+			{ v: 1, name: "delta", label: "Ridge team", provider: "test" },
 			{ v: 1, name: null },
 		]);
 		expect(process.env.PI_BUDGET, "lifted with the budget").toBeUndefined();

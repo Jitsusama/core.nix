@@ -264,7 +264,7 @@ describe("a push waited on", () => {
 	it(
 		"held by World's push gate past the unattended clock, still publishes",
 		async () => {
-			// Only a push of a World tree is read for the gate's words, and
+			// Only a push of a Wharf tree is read for the gate's words, and
 			// World's checkout sits straight under the home.
 			await cloneAt(join(place, "world"));
 			const { started, release } = holdPushes(
