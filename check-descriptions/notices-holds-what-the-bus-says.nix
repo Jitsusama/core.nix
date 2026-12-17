@@ -28,7 +28,9 @@
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there
   and nothing a machine gives, a direct message from a bot that daemon learned being one
-  of the many by its name whole, a refusal, an answer with no name or
+  of the many by its name whole, as one it said before is while it says it's still
+  learning them, through a restart too, but for one it says a person goes by the name
+  of, a refusal, an answer with no name or
   silence being no reading
   of them and leaving the last to stand, as a restart does, the last kept in its state
   folder, a group's direct message being to him whatever he set,
