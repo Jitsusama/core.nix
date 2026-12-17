@@ -99,6 +99,8 @@ import { exitWith } from "../../lib/internal/session/parked-exit.ts";
 import { askQuit } from "../../lib/internal/session/quit-asker.ts";
 import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import {
+	type Carrying,
+	goesAlong,
 	restartCarried,
 	startsAgainOn,
 } from "../../lib/internal/session/restart-carries.ts";
@@ -114,10 +116,6 @@ import {
 	keptWhileHeld,
 	wakeAstray,
 } from "../../lib/internal/session/worker-clock.ts";
-import {
-	isCarriedShell,
-	withinWatch,
-} from "../../lib/internal/shell/carried.ts";
 import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
 import { writeWhole } from "../../lib/internal/write-whole.ts";
 import { findJobHost, type JobHost } from "../../lib/jobs/host.ts";
@@ -204,25 +202,22 @@ function parkingHost(): { park(sessionId: string): void } | undefined {
 /**
  * The jobs that keep a conversation awake, named where its job host can
  * say which. Where its park would carry its bash calls (`carried`), a
- * call out within its watch holds it no longer; one past its time limit
- * or a day old, whose watch would wake it at once, still does, as do any
- * other job and an end not yet said. So does a heavy run (`isHeavy`): a
+ * call out within its watch holds it no longer, nor a wait for word at
+ * a start again (`goesAlong`); one past its time limit or a day old,
+ * whose watch would wake it at once, still does, as do any other job
+ * and an end not yet said. So does a heavy run (`isHeavy`): a
  * drain lists heavy runs only from conversations awake, so a parked
  * one's would be cut by a drained restart. A job host from before
  * `holds` counts every pending job.
  */
 function jobsHolding(
 	jobs: JobHost | undefined,
-	carried: boolean,
+	carried: Carrying,
 	now: number,
 ): Pick<Holding, "jobs" | "heldBy"> {
 	const pending = jobs?.pending?.() ?? 0;
 	if (!jobs?.holds || !jobs.running) return { jobs: pending };
-	const held = jobs.holds(
-		carried
-			? (work) => isCarriedShell(work) && withinWatch(work, now)
-			: () => false,
-	);
+	const held = jobs.holds((work) => goesAlong(work, carried, now));
 	const heavy = jobs
 		.running()
 		.filter(
@@ -749,13 +744,15 @@ export function watch(
 		pendingMessages: ctx.hasPendingMessages(),
 		...jobsHolding(
 			findJobHost(bus),
-			carries ||
-				(inBackgroundHost(options.platform) &&
-					hosted()?.carries?.(session) === true &&
-					// A roll carries them under a window too, since the window
-					// follows the conversation onto its fresh child.
-					(hosted()?.viewed?.(session) !== true ||
-						hosted()?.rolling?.(session) === true)),
+			carries
+				? "start"
+				: inBackgroundHost(options.platform) &&
+						hosted()?.carries?.(session) === true &&
+						// A roll carries them under a window too, since the window
+						// follows the conversation onto its fresh child.
+						(hosted()?.viewed?.(session) !== true ||
+							hosted()?.rolling?.(session) === true) &&
+						"calls",
 			now(),
 		),
 		prompting: prompts > 0,
@@ -1261,8 +1258,8 @@ export function watch(
 		const ask: ParkAsk = { session, refusals: [], restart: true };
 		bus.emit(PARK_ASK, ask);
 		// On the log it runs on, the start reads what this quit writes of
-		// its bash calls and takes them up, so one out within its watch
-		// holds it no longer. A rollover's fresh log is another log, whose
+		// its bash calls and its wait for word and takes them up, so one
+		// out holds it no longer. A rollover's fresh log is another log, whose
 		// start would read nothing of them: there every job holds.
 		// Only where the job workflow on this bus says it carries them:
 		// one loaded from before it would stop them at the quit, unsaid.

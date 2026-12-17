@@ -14,6 +14,14 @@
  * place opens the same log a moment later, so the same carry serves.
  * No move note is written, since a host adopts a session by one.
  *
+ * A wait for word goes with a plain pi's start the same way
+ * ({@link goesAlong}): its quit writes it in the log with what it had
+ * read, and the pi that opens the log waits on from there under the
+ * job's id, so word that came between is told once and none twice. On
+ * 17 December a session that always held one, grown past 1,300 MB, was
+ * refused its start for that wait at a lay and kept what it held. A
+ * park that keeps its bash calls in a host takes no wait with it.
+ *
  * Two things join the park watch, which decides the start, to the job
  * workflow, which carries at the quit:
  *
@@ -62,10 +70,11 @@
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
-import { findJobHost } from "../../jobs/host.ts";
+import { type CarriedWork, findJobHost } from "../../jobs/host.ts";
 import { SENSE_WAIT_WORK } from "../../mesh/sense.ts";
 import { processGlobal } from "../process/process-global.ts";
 import { isRecord } from "../record.ts";
+import { isCarriedShell, withinWatch } from "../shell/carried.ts";
 import type { Holding } from "./free.ts";
 
 /**
@@ -135,6 +144,30 @@ export function answerRestartCarries(
 		if (!isRecord(data) || typeof data.session !== "string") return;
 		if (carries(data.session)) data.carried = true;
 	});
+}
+
+/**
+ * What takes a session's jobs with it: nothing; a park that keeps its
+ * bash calls (`calls`); or a plain pi's start again on the log it runs
+ * on (`start`).
+ */
+export type Carrying = false | "calls" | "start";
+
+/**
+ * Whether `work` goes with its session `by` what carries it at `now`,
+ * rather than holding it: a bash call within its watch by either, and
+ * a wait for word by a start alone, which the pi opened on the log
+ * waits on in its place. Any other work holds, as nothing does where
+ * nothing carries.
+ */
+export function goesAlong(
+	work: CarriedWork,
+	by: Carrying,
+	now: number,
+): boolean {
+	if (by === false) return false;
+	if (isCarriedShell(work) && withinWatch(work, now)) return true;
+	return by === "start" && work.kind === SENSE_WAIT_WORK;
 }
 
 const starting = processGlobal<{ readonly logs: Set<string> }>(
