@@ -18,9 +18,10 @@
 //! and whether root armed it
 //! ([`facts::StopsAndStarts`], through [`Slot`]), judges whether it
 //! is the node to act among those that say the same
-//! ([`facts::acts`]), reads the realm's balance as a follower does
+//! ([`facts::acts`]), reads the realm's balance as a follower does,
+//! or once armed past the machines it may never stop ([`passes`]),
 //! and holds the pack's verdict over its own looks
-//! ([`balance::Watch`]), and keeps a line in that folder of what it
+//! ([`Watch`]), and keeps a line in that folder of what it
 //! would do ([`Line`]). It judges one record of each name, and only
 //! one a link spoke of since this node began ([`judged`]): a record
 //! outlives its node, and a session may write one. And it is the
@@ -71,7 +72,7 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::demand::names_a_machine;
-use crate::balance::{self, Reading, Verdict, Watch, Would};
+use crate::balance::{Reading, Verdict, Watch, Would};
 use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
@@ -112,8 +113,10 @@ const DRY: &str = "dry";
 const WORD_HOLDS: u64 = 16;
 
 /// How many bytes a day's file of kept lines holds at most: a line a
-/// minute is under half of it, and a line past it is let go.
-const DAY_HOLDS: u64 = 1 << 20;
+/// minute of a node armed for forty machines, an entry for each on
+/// it at its longest, is under two thirds of it, and a line past
+/// it is let go.
+const DAY_HOLDS: u64 = 16 << 20;
 
 /// When this node last looked, where it looks, whether root armed
 /// it and the machines it cordons, for its measure to say in its
@@ -614,10 +617,13 @@ impl<S: Store> Shared<S> {
     /// changes ([`Self::acts_by`]). Between two looks, where the last
     /// was armed and the one to act, it reads the realm's balance
     /// each [`needs::READ_EVERY`] and starts what that says is
-    /// wanted now ([`Self::reads_need`]). Where root armed it to ask
-    /// for its own machine's stop, a look that would stop that
-    /// machine judges it and may lay the request
-    /// ([`Self::stops_itself_by`]).
+    /// wanted now ([`Self::reads_need`]). An armed node reads the
+    /// balance past the machines it may never stop, so none of
+    /// them holds back a stop of another ([`passes`]). Where root
+    /// armed it to ask for its own machine's stop, a look that would
+    /// stop that machine judges it and may lay the request
+    /// ([`Self::stops_itself_by`]): never a look of a node armed to
+    /// stop others too, which reads past its own machine.
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
         let (mut arming, mut hands) = (armed::Arming::default(), empties::Hands::default());
         let mut asking = stops_itself::Asking::default();
@@ -662,7 +668,11 @@ impl<S: Store> Shared<S> {
             }
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
-            let reading = balance::read(&machines, &sessions, now);
+            let past = may
+                .as_ref()
+                .map(|may| passes::of(&self.machine, &machines, may));
+            let past = past.unwrap_or_default();
+            let (reading, passed, more) = passes::read(&machines, &sessions, now, &past);
             let lands = empties::landings(&reading);
             let weighing = whys::Weighing::of(&reading);
             let held = unstarted::Held::of(&reading, &hands, &self.others(), Instant::now());
@@ -687,7 +697,8 @@ impl<S: Store> Shared<S> {
             }
             self.stops_itself_by(&line, went, &mut asking, &folder)
                 .await;
-            let (into, line) = (folder.clone(), whys::Said::of(line, machines));
+            let line = whys::Said::of(line, machines).past(passed, more);
+            let into = folder.clone();
             let kept = tokio::task::spawn_blocking(move || line.keep(&into))
                 .await
                 .map_err(|error| error.to_string())

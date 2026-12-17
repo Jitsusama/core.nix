@@ -588,6 +588,21 @@ The harness mesh's messages and presence, carried between machines:
   that is no worker of the node's, and `old` for a record said too
   long ago), or `{"not_ours": WHY}`, or `{"refused": WORDS}` with
   its provider's words. Any doubt leaves the machine up.
+  An armed node reads the balance past each machine it may
+  never stop: its own and each the arming file doesn't name.
+  Each is weighed as any machine and is never the one to go,
+  so the verdict is of the first machine the node may stop,
+  and the look's line says which of them stood before the
+  machine its reading names, as `"passed": [{"machine":
+  "tern", "why": "unarmed"}]`, `why` being `own` or
+  `unarmed`, eight at the most and the rest counted as
+  `passed_more`. A look whose reading names no machine, or
+  none behind one it read past, says neither, and a node that
+  isn't armed reads past none. Where every machine that could go is one the node
+  reads past, its reading names none and says they stay as
+  they are, as where every one is kept. A machine the node
+  asked to stop, and whose stop was refused, is not read past:
+  while it is the emptiest it holds back those behind it.
   A machine its watch would empty is emptied where root says how,
   by a second file at `/etc/mycelium/empties`, held as the arming
   file is, that reads `empties` and then, on its second line, the
@@ -596,7 +611,8 @@ The harness mesh's messages and presence, carried between machines:
   shares no quests, each of which the log says once. A third
   file at `/etc/mycelium/fills`, held and read the same way,
   reads `fills` and then the whole path of the program that
-  fills a machine the node started; no file fills nothing. Where the node is the one to act
+  fills a machine the node started; no file fills nothing. Where
+  the node is the one to act
   and its watch would empty a machine the arming file names, which
   is its to stop, it cordons that machine and moves nothing yet:
   it gives it the mark `cordoned`, which only prefers not, so its
