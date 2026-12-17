@@ -717,7 +717,7 @@ impl Stood {
     fn said_beside(
         &mut self,
         record: &Value,
-        busy: &mut bool,
+        (busy, bore): (&mut bool, &ungiven::Ungiven),
         now_ms: i64,
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
@@ -729,6 +729,7 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() {
+                bore.made(self, unreached::ELSE, now_ms);
                 let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
                 return (false, Some(line));
             }
@@ -1014,6 +1015,7 @@ impl Kept {
             match (one.unheard, one.answer.is_some()) {
                 (_, true) if one.taken => false,
                 (_, true) if one.yes_is_old(now_ms) => {
+                    self.ungiven.made(one, ungiven::OLD_YES, now_ms);
                     lines.push(format!(
                         "agents: his answer kept for {} is let go, never given: his yes to \
                          what it asked at {} is twelve hours old or more, and it raises \
@@ -1025,6 +1027,7 @@ impl Kept {
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
+                    self.ungiven.made(one, unreached::NO_MORE, now_ms);
                     lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
                     false
                 }
@@ -1044,7 +1047,7 @@ impl Kept {
             }
         });
         lines.extend(self.settled(now_ms));
-        lines.extend(self.bounded());
+        lines.extend(self.bounded(now_ms));
         self.unwritten |= self.asks != before;
         self.count_gone(&before, now_ms);
         lines.extend(self.gone.said(now_ms));
@@ -1075,6 +1078,7 @@ impl Kept {
                 return true;
             }
             if one.words >= WORDS_AT_MOST {
+                self.ungiven.made(one, ungiven::NEVER_TAKEN, now_ms);
                 lines.push(format!(
                     "agents: his answer kept for {} wasn't given as words and is let go: \
                      the node was handed it {WORDS_AT_MOST} times and took it none{}",
@@ -1139,7 +1143,7 @@ impl Kept {
             if one.address != address || at == first + 1 {
                 return true;
             }
-            let (stands, line) = one.said_beside(record, &mut busy, now_ms);
+            let (stands, line) = one.said_beside(record, (&mut busy, &self.ungiven), now_ms);
             lines.extend(line);
             stands
         });
@@ -1191,7 +1195,7 @@ impl Kept {
     /// session is heard is made again of its presence, so it costs
     /// him nothing and goes unsaid, as does one kept beside a first
     /// for saying only that he answered before.
-    fn bounded(&mut self) -> Vec<String> {
+    fn bounded(&mut self, now_ms: i64) -> Vec<String> {
         let mut lines = Vec::new();
         while self.asks.len() > AT_MOST {
             let since = |thing: &Value| thing["since"].as_str().unwrap_or("").to_owned();
@@ -1212,6 +1216,9 @@ impl Kept {
             }
             let answered = gone.answer.is_some().then(|| since(&gone.record));
             // His answer goes with it, and no ask is left to say so.
+            if answered.is_some() {
+                self.ungiven.made(&gone, ungiven::PAST_THE_MOST, now_ms);
+            }
             let costs = [
                 (answered, "his answer to it never given", gone.unborne()),
                 (
@@ -1669,7 +1676,12 @@ impl Kept {
             .zip(gave_at)
             .map_or(0, |(told, gave)| told - gave)
             / 1_000;
-        let bore = self.asks.remove(at).unborne();
+        let gone = self.asks.remove(at);
+        if let Some(why) = why {
+            // Let go as it was handed, the last the keep knew of it.
+            self.ungiven.made(&gone, why, gone.tried_at.unwrap_or(0));
+        }
+        let bore = gone.unborne();
         self.unwritten = true;
         Some(why.map_or_else(
             || {
