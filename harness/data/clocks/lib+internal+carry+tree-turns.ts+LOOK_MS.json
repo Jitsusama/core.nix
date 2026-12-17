@@ -1,0 +1,7 @@
+{
+	"name": "LOOK_MS",
+	"where": "lib/internal/carry/tree-turns.ts",
+	"number": 250,
+	"unit": "ms",
+	"why": "How often, at the least, an arrival waiting for a turn at making a tree looks at the turns again; each look waits this and up to as much again, by chance, so arrivals that wait together don't look together."
+}

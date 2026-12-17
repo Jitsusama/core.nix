@@ -85,6 +85,8 @@ for the two forms of pi-carry that only read), arriving
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`tree-turns.ts` for the turns every arrival on a machine takes to
+make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
 `scratch-late.ts` for the archive that lands after its arrival came
