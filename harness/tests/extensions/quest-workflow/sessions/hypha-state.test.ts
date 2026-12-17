@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { countSecondLive } from "../../../../extensions/quest-workflow/peers.ts";
 import {
+	askedOfHome,
 	type HyphaStateSight,
 	hyphaStateLedger,
 	LOOK_EVERY_MS,
@@ -58,13 +59,14 @@ function hypha(
 	tree: string,
 	status = "active",
 	parent?: string,
+	priority = "active",
 ): void {
 	mkdirSync(join(root, id), { recursive: true });
 	writeFileSync(
 		join(root, id, "README.md"),
 		`---\nid: ${id}\nkind: ${parent === undefined ? "quest" : "subquest"}\n` +
 			(parent === undefined ? "" : `parent: ${parent}\n`) +
-			`status: ${status}\npriority: active\n` +
+			`status: ${status}\npriority: ${priority}\n` +
 			"rank: 1\nstarted: 2026-11-01\nupdated: 2026-11-01\nsessions: []\n" +
 			`trees:\n  - path: ${tree}\n    providerId: git-worktree\n` +
 			`    repoRoot: ${tree}\n    origin: adopted\n` +
@@ -75,6 +77,7 @@ function hypha(
 /** What a hypha's home answers of it, its record reading `status`. */
 const homeReads = (id: string, status: string) => ({
 	record: { id, status, documents: [], more: 0 },
+	from: "home",
 });
 
 /**
@@ -138,6 +141,13 @@ describe("a look for hyphae open with nobody alive", () => {
 		expect(await lookAtHyphaState(root, ME, sight({ present }))).toEqual([]);
 	});
 
+	it("says none rested at bench, with a tree and no session for a day", async () => {
+		hypha(idOf(1), "/held/one", "active", undefined, "bench");
+
+		expect(await lookAtHyphaState(root, ME, sight())).toEqual([]);
+		expect(said).toEqual([]);
+	});
+
 	it("says one its home reads open too", async () => {
 		hypha(idOf(1), "/held/one");
 		const home = (id: string) => homeReads(id, "active");
@@ -182,6 +192,49 @@ describe("a look for hyphae open with nobody alive", () => {
 
 		expect(await lookAtHyphaState(root, ME, unheard)).toEqual([]);
 		expect(await lookAtHyphaState(root, ME, heard)).toEqual([idOf(1), idOf(2)]);
+	});
+
+	it("says one its node answers by its own copy, whatever the copy reads", async () => {
+		hypha(idOf(1), "/held/one");
+		const home = (id: string) => ({
+			record: { id, status: "concluded", documents: [], more: 0 },
+		});
+
+		expect(await lookAtHyphaState(root, ME, sight({ home }))).toEqual([
+			idOf(1),
+		]);
+	});
+
+	it("says none a copy beside answers for where home said nothing, and asks at the next", async () => {
+		hypha(idOf(1), "/held/one");
+		const beside = sight({
+			home: (id) => ({
+				...homeReads(id, "concluded"),
+				from: "beside",
+				asked: "home",
+			}),
+		});
+		const heard = sight({
+			home: (id) => homeReads(id, "active"),
+			now: () => NOW + LOOK_EVERY_MS,
+		});
+
+		expect(await lookAtHyphaState(root, ME, beside)).toEqual([]);
+		expect(await lookAtHyphaState(root, ME, heard)).toEqual([idOf(1)]);
+	});
+
+	it("asks its node for the open view, which the machine it hangs from answers", async () => {
+		const asked: unknown[][] = [];
+		const ask = (...of: unknown[]) => {
+			asked.push(of.slice(0, 3));
+			return Promise.resolve(homeReads(idOf(1), "concluded"));
+		};
+
+		expect(await askedOfHome(idOf(1), "/run/node.sock", ask)).toEqual(
+			homeReads(idOf(1), "concluded"),
+		);
+		expect(asked).toEqual([["/run/node.sock", idOf(1), "open"]]);
+		expect(await askedOfHome(idOf(1), undefined, ask)).toBeUndefined();
 	});
 
 	it("says none where the mesh doesn't show this session itself", async () => {

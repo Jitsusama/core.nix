@@ -19,9 +19,14 @@
  *   worker socket holds copies of hyphae kept elsewhere, and a copy
  *   reads `active` for good once its hypha was sealed at home (eight
  *   of ten said on one worker, 17 December), so there the node is
- *   asked what home says first: one home reads as no longer active is
- *   not said, and not asked after again inside {@link SAID_AGAIN_MS};
- *   one the node gave no record of is left for the next look.
+ *   asked what home says first, by the hypha's open view: a node
+ *   answers a record it holds by its own copy, and passes a view to the
+ *   machine it hangs from whatever it holds. One home reads as no
+ *   longer active is not said, and not asked after again inside
+ *   {@link SAID_AGAIN_MS}; one the node gave no record of, or a copy
+ *   on a machine beside where home said nothing, is left for the next
+ *   look; and one the node answers by its own copy is said as the copy
+ *   reads.
  * - **A second live session**, said where a session loading a hypha
  *   finds another's process alive on it (`../peers.ts`), once in
  *   {@link SAID_AGAIN_MS} a hypha. A session attached by hand is meant
@@ -40,8 +45,9 @@
  * each say a hypha, so a count can run one high. A second session
  * started on purpose by a cell on its own hypha reads as any other,
  * since nothing in the record says it was meant. A node from before
- * the ask, or one that refuses a hypha, gives no record, so a hypha
- * truly left is not said on its machine while that lasts. Nothing here
+ * the ask, one that refuses a hypha, or a home that says nothing gives
+ * no word of home's, so a hypha truly left is not said on its machine
+ * while that lasts. Nothing here
  * throws, and no list or load waits on it.
  */
 
@@ -94,6 +100,9 @@ export const MOST_SAID_A_LOOK = 10;
 
 /** How long the node is waited on for what home says of one hypha. */
 const HOME_PATIENCE_MS = 10_000;
+
+/** The word that asks a node for a hypha's open view (mycelium's `OPEN`). */
+const OPEN_VIEW = "open";
 
 /** A cell present on the mesh, and the hypha it has loaded. */
 export interface PresentCell {
@@ -224,11 +233,34 @@ function presentOnMesh(): Promise<readonly PresentCell[]> {
 	return createPresences(join(stateDir("mesh-workflow"), "presence")).listed();
 }
 
-/** What the node at this machine's worker socket says home holds of `id`. */
-async function askedOfHome(id: string): Promise<Hypha | undefined> {
-	const socket = workerSocket();
+/**
+ * What the node at this machine's worker socket answers for `id`'s
+ * open view, which it asks of the machine it hangs from whether or not
+ * it holds the hypha itself; nothing where the machine names no socket.
+ */
+export async function askedOfHome(
+	id: string,
+	socket: string | undefined = workerSocket(),
+	ask: typeof askHypha = askHypha,
+): Promise<Hypha | undefined> {
 	if (socket === undefined) return undefined;
-	return askHypha(socket, id, undefined, HOME_PATIENCE_MS);
+	return ask(socket, id, OPEN_VIEW, HOME_PATIENCE_MS);
+}
+
+/**
+ * What `answer` says of a hypha this machine reads as left: `sealed`
+ * where home's own record is no longer active, `left` where home's
+ * reads active too or the node answered by this machine's own copy,
+ * which says no more than the file read already, and `unheard` where
+ * no word of home's came: no record, one with no status, or a copy on
+ * a machine beside, home having said nothing.
+ */
+function byHome(answer: Hypha): "sealed" | "left" | "unheard" {
+	if (!("record" in answer) || answer.asked !== undefined) return "unheard";
+	if (answer.from === undefined) return "left";
+	const { status } = answer.record;
+	if (status === undefined) return "unheard";
+	return status === "active" ? "left" : "sealed";
 }
 
 /**
@@ -247,7 +279,7 @@ async function everyHypha(
 	const workspaces = defaultWorkspaceRoot();
 	const hyphae: HyphaOpen[] = [];
 	for (const entry of walk.index.quests.values()) {
-		const { id, status, parent, started, sessions, trees } =
+		const { id, status, priority, parent, started, sessions, trees } =
 			entry.doc.frontMatter;
 		const scratch = workspaceDirOf(workspaces, id);
 		const folders =
@@ -264,7 +296,7 @@ async function everyHypha(
 				break;
 			}
 		}
-		hyphae.push({ id, status, parent, started, sessions, holdsHere });
+		hyphae.push({ id, status, priority, parent, started, sessions, holdsHere });
 	}
 	return hyphae;
 }
@@ -317,17 +349,15 @@ export async function lookAtHyphaState(
 		for (const id of left) {
 			if (said.length >= MOST_SAID_A_LOOK) break;
 			if (saidAlready[id] !== undefined) continue;
-			const home = await (sight.home ?? askedOfHome)(id);
-			if (home !== undefined) {
-				// No record of it, by a node that didn't answer, refused or is
-				// from before the ask: a later look asks again, so a node out
-				// of reach hides no hypha for a day.
-				const status = "record" in home ? home.record.status : undefined;
-				if (status === undefined) continue;
-				if (status !== "active") {
-					sealed.push(id);
-					continue;
-				}
+			const home = await (sight.home ?? ((of) => askedOfHome(of)))(id);
+			const read = home === undefined ? "left" : byHome(home);
+			// No word of home's, by a node that didn't answer, refused or is
+			// from before the ask: a later look asks again, so a node out of
+			// reach hides no hypha for a day.
+			if (read === "unheard") continue;
+			if (read === "sealed") {
+				sealed.push(id);
+				continue;
 			}
 			const became = await (sight.say ?? sayProgramPain)(
 				{ kind: "failed", name: PROGRAM, said: NOBODY_ALIVE_SAID },
