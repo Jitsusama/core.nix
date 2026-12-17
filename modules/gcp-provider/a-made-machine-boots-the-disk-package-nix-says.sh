@@ -12,7 +12,9 @@
 # - The create is asked for a data disk of the size and kind
 #   package.nix says for it, which aren't the boot disk's.
 # - The create passes the startup script package.nix names, which that
-#   check's provider, naming none, never passes.
+#   check's provider, naming none, never passes, and after it each file
+#   package.nix names as a key of the machine's metadata, the room's
+#   door among them.
 # - The 96-core room it offers is made as n2-standard-96, standard, on
 #   those disks and with that script, and the 88-core C3 room it offers
 #   as c3-standard-88 the same way, nested virtualization on for both.
@@ -22,18 +24,21 @@
 # - A provider whose disks aren't of one kind makes each of its own,
 #   a data disk made of a snapshot among them.
 # - A provider naming no startup script passes none, whatever script
-#   its caller's environment names.
+#   its caller's environment names, and one naming no metadata file
+#   passes none, whatever file that environment names.
 # - A provider makes no room it doesn't offer, and asks for none,
 #   whether it offers no room or another one.
 # - A provider whose startup script isn't there, is a folder, or has a
-#   comma in its path makes nothing, and asks for no machine.
+#   comma in its path makes nothing, and asks for no machine; nor does
+#   one whose room's door isn't there.
 #
 # Asked through the stand-in gcloud, as that check asks.
 #
 #   bash a-made-machine-boots-the-disk-package-nix-says.sh PROVIDER GIB KIND \
 #     DATA_GIB DATA_KIND ROOM_BAR PROVIDER_OF_NO_BAR \
 #     PROVIDER_OF_TWO_KINDS ITS_KIND ITS_DATA_KIND \
-#     PROVIDER_OF_A_FOLDER_BAR PROVIDER_OF_A_COMMA_BAR
+#     PROVIDER_OF_A_FOLDER_BAR PROVIDER_OF_A_COMMA_BAR \
+#     ROOM_DOOR PROVIDER_OF_NO_DOOR
 set -euo pipefail
 
 provider=$1
@@ -48,6 +53,8 @@ its_kind=$9
 its_data_kind=${10}
 folder_bar=${11}
 comma_bar=${12}
+room_door=${13}
+no_door=${14}
 work=$(mktemp -d)
 export HOME=${work}/home XDG_STATE_HOME=${work}/state CLOUD=${work}/cloud ASKED=${work}/asked
 export LC_ALL=C
@@ -86,8 +93,8 @@ holds_data_and_bar() {
   [[ "${disk}" = "--create-disk=name="*"-data,device-name=data,size=${data_gib}GB,type=${data_kind},auto-delete=yes" ]] ||
     fail "it made ${what} without a data disk of ${data_gib} GiB of ${data_kind}: ${disk}"
   files=$(tr '\t' '\n' <<<"${asked}" | grep '^--metadata-from-file=' || true)
-  [[ "${files}" = "--metadata-from-file=mycelium-link-key="*",mycelium-run-key="*",startup-script=${room_bar}" ]] ||
-    fail "it made ${what} without the startup script ${room_bar}: ${files}"
+  [[ "${files}" = "--metadata-from-file=mycelium-link-key="*",mycelium-run-key="*",startup-script=${room_bar},room-door=${room_door}" ]] ||
+    fail "it made ${what} without the startup script ${room_bar} and the room's door ${room_door}: ${files}"
 }
 holds_data_and_bar "${created}" "the machine"
 
@@ -146,9 +153,10 @@ rm "${state}/data-snapshot"
 # A provider whose two disks aren't of one kind makes each of its own:
 # the provider above builds both of one kind, so a data disk made of
 # the boot disk's kind, or the other way round, would pass there. It
-# names no startup script, so it passes none, though its caller's
-# environment names one.
-GCP_PROVIDER_ROOM_BAR=${room_bar} IMAGE_GIB=${gib} MYCELIUM_ASKER=Disk-Kinds "${two_kinds}" \
+# names no startup script and no metadata file, so it passes neither,
+# though its caller's environment names both.
+GCP_PROVIDER_ROOM_BAR=${room_bar} GCP_PROVIDER_METADATA_FILES=room-door=${room_door} \
+  IMAGE_GIB=${gib} MYCELIUM_ASKER=Disk-Kinds "${two_kinds}" \
   make c3-standard-4-spot --lasting 600 >/dev/null ||
   fail "a provider whose disks are ${its_kind} and ${its_data_kind} refused a make"
 created=$(grep "^compute	instances	create	" "${ASKED}" | tail -n 1)
@@ -159,6 +167,8 @@ disk=$(tr '\t' '\n' <<<"${created}" | grep '^--create-disk=' || true)
   fail "it made a machine whose data disk isn't the ${its_data_kind} package.nix says: ${disk}"
 [[ "${created}" != *startup-script* ]] ||
   fail "a provider naming no startup script passed the one its caller's environment names"
+[[ "${created}" != *room-door* ]] ||
+  fail "a provider naming no metadata file passed the one its caller's environment names"
 # Its data disk made of a snapshot is of its data disk's kind too,
 # not its boot disk's: the line rooms are made on, which the provider
 # above, both of whose disks are one kind, can't tell apart.
@@ -217,6 +227,18 @@ refuses_its_bar() {
 refuses_its_bar "${no_bar}" Disk-Bar diskbar "isn't there"
 refuses_its_bar "${folder_bar}" Disk-Folder diskfolder "is a folder"
 refuses_its_bar "${comma_bar}" Disk-Comma diskcomma "has a comma in its path"
+
+# A room's door that isn't there makes nothing either, rather than a
+# machine whose door is never laid, and nothing is asked for.
+: >"${ASKED}"
+if said=$(IMAGE_GIB=${gib} MYCELIUM_ASKER=Disk-Door "${no_door}" make c3-standard-4-spot --lasting 600 2>&1); then
+  fail "it made a machine though the room's door package.nix names isn't there"
+fi
+[[ "${said}" = *"/var/empty/no-room-door.sh is no file to read as the metadata room-door package.nix names, so nothing is made"* ]] ||
+  fail "its refusal of a room's door that isn't there didn't say so: ${said}"
+[[ ! -s "${ASKED}" ]] || fail "it asked the cloud for something though its room's door isn't there"
+kept=$(find "${XDG_STATE_HOME}" -name 'made-gcp-machine-diskdoor-*' -print -quit)
+[[ -z "${kept}" ]] || fail "it kept a place though its room's door isn't there"
 
 # One a GiB larger doesn't, and nothing is asked for.
 : >"${ASKED}"
