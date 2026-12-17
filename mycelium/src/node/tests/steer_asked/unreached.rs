@@ -5,7 +5,9 @@
 //! anywhere, so whoever asked keeps it and sends it again as it
 //! stands. It is so where the session is listed only as out of
 //! reach, where no link reaches its machine, and where the link
-//! dropped as the steer was put to it.
+//! dropped as the steer was put to it. One that went to a link and
+//! had no answer, and one the far machine's end refused, stay
+//! `refused`.
 
 use super::no_steer::{AFAR, refusing, standing_afar};
 use super::*;
@@ -94,5 +96,37 @@ async fn a_steer_for_a_session_listed_only_as_out_of_reach_is_answered_unreached
     assert!(
         handed.lock().expect("the steers handed on").is_empty(),
         "wanted nothing handed to tern's link for a session listed only as out of reach"
+    );
+}
+
+// A link that takes the steer and drops before it answers may have
+// written it into its session's inbox, so nothing says it was
+// handed nowhere: it is answered `refused`, as it was.
+#[tokio::test]
+async fn a_steer_its_link_took_and_left_unanswered_is_still_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_with_one_afar(&dir);
+    skiff.asks.dropping_unanswered_as("tern");
+    assert_eq!(
+        refusing(&skiff, AFAR, &answer()).await,
+        json!({"code": "refused", "message": "the link to tern dropped before it answered"}),
+        "wanted a steer that went to a link and had no answer refused as it was"
+    );
+}
+
+// What the far machine's end refuses reached that machine, and its
+// words cross the link as words: this node reads nothing of reach
+// in them, so it is answered `refused`, as it was.
+#[tokio::test]
+async fn a_steer_the_far_machine_refuses_is_still_refused() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_with_one_afar(&dir);
+    let _starts = skiff.asks.starting_as("tern", "0c7c7c70");
+    assert_eq!(
+        refusing(&skiff, AFAR, &answer()).await,
+        json!({"code": "refused", "message": "only a start is answered here"}),
+        "wanted a steer the far machine's end refused answered refused, in its words"
     );
 }
