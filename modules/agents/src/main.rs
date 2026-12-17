@@ -72,6 +72,7 @@ use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::turns::{Part, Turns};
+use agents::unreached;
 use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
@@ -351,14 +352,16 @@ fn own(
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(refused) => refused,
+                Err(refused) => unreached::said(said, refused),
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
             }
-            return Some(answered);
+            // One the node wouldn't hand on is kept, never refused him.
+            let on = (now, pressed);
+            return Some(unreached::kept(&wants, said, answered, on, &told));
         }
         acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);

@@ -2507,9 +2507,13 @@ Provider {
             bidShown(choice));
         const chose = Object.assign({ label: choice.label, typed: choice.label, answers: drawn },
             look?.besides === true ? { beside: String(look.title ?? "") } : {});
-        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused) => {
+        agents.answerKept(told.address, fields, chose, (put, why, unheard, refused, held) => {
             if (refused === true)
                 heard(put === true, null, true, String(why ?? ""));
+            else if (held === true)
+                // Kept by the daemon for a session the node couldn't tell just then, and
+                // owed it: heard as one that went.
+                heard(true, null, true);
             else
                 heard(put, put || unheard ? null : { error: { message: String(why ?? "") } },
                     true);
@@ -3928,11 +3932,15 @@ Provider {
             // spoke, which is heard after the node's answer, when the launcher may have
             // shut: it's told as an act's word is, at its next opening then, where said
             // outright it was lost.
-            const answered = (put, why, unheard, refused) => {
+            // One the daemon kept, the node refusing to hand it on just then (Agents.qml's
+            // answerKept's held), says it's kept: it's owed its session, not yet heard by it.
+            const answered = (put, why, unheard, refused, held) => {
                 if (refused === true && put)
                     provider.launcher?.tellOnOpen([[why, ""]], true, address);
                 else if (refused === true)
                     provider.launcher?.say([[why, ""]], true);
+                else if (held === true)
+                    provider.launcher?.say([[filledIn(said.answerKept ?? "", { label }), ""]]);
                 else if (put)
                     provider.launcher?.say([[filledIn(said.answered ?? "", { label }), ""]]);
                 else if (unheard === true)
