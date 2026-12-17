@@ -1,0 +1,3 @@
+| Loop | Owner | Dials | Waits before this page | Jitter | Budget | A try costs the far end |
+|---|---|---|---|---|---|---|
+| The person's stop of agents' starts, and its resume, reaching the worker machines (`src/node/machines_stopped.rs`) | the cell that keeps placement and the door | nothing: one ask over a link that stands, two for a stop (a list, then the stop) | no retry by time: a link is asked once for each stop or resume; one that went unanswered (30 s) or was gone is asked again only as the worker machine next links or at the person's next word there | n/a | one ask at a time a worker machine; every worker machine a link reaches is asked at once at the person's word, each worker machine once | as the row above, once or twice |

@@ -32,9 +32,16 @@ pub(in crate::node::worker) struct Started {
     relayed_from: Option<String>,
     /// Who the node that counted it says asked it, where the book
     /// keeps that of it with the hash of a seed: the node that
-    /// relayed it, or this one of a start whose surface it proved.
+    /// relayed it, its maker's or a worker's beside, or this one of
+    /// a start whose surface it proved.
     #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<SaidAsked>,
+    /// What this node was fed that it asked the start for by itself,
+    /// a cell for a desk that had none, as the book keeps it
+    /// ([`crate::node::starts::Kept::fed`]): what its session was
+    /// told first is of this change. Left out of every other start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fed: Option<crate::node::starts::Fed>,
     /// What the book keeps of its asking ([`super::super::sprout::told`]).
     #[serde(flatten)]
     asking: super::super::sprout::Told,
@@ -42,14 +49,20 @@ pub(in crate::node::worker) struct Started {
 
 /// Who asked a start at the socket of the node that counted it, as
 /// that node said relaying it here and this node's book keeps
-/// ([`crate::node::starts::Kept::asked`]): only of a start this node
-/// took as its maker's, so on the word of the machine that made this
-/// one, over a link whose key proved it. It is there for a session
-/// to tell the seed it was handed by, so none is said of a start
-/// whose line keeps no hash of one: how its asker's hold stood says
-/// who asked that one ([`super::super::sprout::told`]). Of a start
-/// this node counted itself it is said only with the surface this
-/// node proved asked it, and names no machine.
+/// ([`crate::node::starts::Kept::asked`]): of a start this node
+/// took as its maker's, on the word of the machine that made this
+/// one, over a link whose key proved it; and of one a worker beside
+/// relayed, taken as an agent's, the cell alone and never the
+/// person, on the word of that machine's node, over a link whose
+/// key proved the relay as its own end's, where this node listed
+/// the session said to ask on that machine, answering to that cell
+/// ([`crate::node::starts::Kept::asked_told_its_session`]). It is
+/// there for a session to tell the seed it was handed by, so none
+/// is said of a start whose line keeps no hash of one: how its
+/// asker's hold stood says who asked that one
+/// ([`super::super::sprout::told`]). Of a start this node counted
+/// itself it is said only with the surface this node proved asked
+/// it, and names no machine.
 #[derive(Debug, serde::Serialize)]
 struct SaidAsked {
     /// Who asked: `"person"`, or `{"cell": ADDRESS}`.
@@ -62,8 +75,9 @@ struct SaidAsked {
     /// The surface that node proved asked it, where it proved one.
     #[serde(skip_serializing_if = "Option::is_none")]
     surface: Option<String>,
-    /// The machine whose node said so, the one that made this one:
-    /// left out of a start this node counted itself.
+    /// The machine whose node said so, the one that made this one
+    /// or a worker beside it: left out of a start this node counted
+    /// itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
 }
@@ -93,7 +107,8 @@ enum Starter {
 /// the person asked it, which only a node on a machine of the person's
 /// own may say, on proof (the desk's ruling of 7 December); and the node
 /// that relays a start says who asked it at its own socket, which this
-/// one tells only of its maker's relay and answers as `asked`, as it
+/// one tells of its maker's relay, and as a cell alone of a worker
+/// beside's that a link's key proved, and answers as `asked`, as it
 /// does a start it counted itself for a surface it proved, until
 /// the node marks the hold for a process below its program that
 /// asked to name what it starts next, other than its own session
@@ -125,7 +140,7 @@ pub(in crate::node::worker) fn started<S: Store>(
     // marks none ([`super::resumes_its_own`]).
     let marked = shared.is_marked(&held);
     let asked = kept.as_ref().filter(|_| !marked).and_then(|one| {
-        let said = one.asked_to_tell()?.clone();
+        let said = one.asked_told_its_session()?.clone();
         let from = one.relayed_from.clone();
         // Of a start this node counted, only a surface it proved is
         // its to say: who asked alone is its asker's word.
@@ -140,15 +155,20 @@ pub(in crate::node::worker) fn started<S: Store>(
             from,
         })
     });
-    Ok(Said::StartedOwn(Started {
+    // What the node was fed is its own word of a start it asked
+    // itself, and of the hold's first program alone.
+    let fed = kept.as_ref().filter(|_| !marked);
+    let fed = fed.and_then(|one| one.fed.clone());
+    Ok(Said::StartedOwn(Box::new(Started {
         held,
         by,
+        fed,
         unattended: kept.as_ref().is_some_and(|one| one.unattended.said()),
         at: kept.as_ref().map(|one| one.at),
         asking: super::super::sprout::told(kept.as_ref().filter(|_| !marked)),
         relayed_from: kept.and_then(|one| one.relayed_from),
         asked,
-    }))
+    })))
 }
 
 /// Answers `writing`, a connection whose first and only ask is who

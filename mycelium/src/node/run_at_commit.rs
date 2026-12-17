@@ -26,7 +26,7 @@ use base64::engine::general_purpose::STANDARD;
 use tokio::sync::mpsc;
 
 use super::{Shared, refused, temporary_of};
-use crate::declared::Kind;
+use crate::declared::{Kept, Kind};
 use crate::placement::Need;
 use crate::run::at_commit::{self, Commit, KEPT, KEPT_MOST, LAID_WITHIN};
 use crate::store::Store;
@@ -236,24 +236,29 @@ pub(super) fn heard_from(said: mpsc::Receiver<Ran>, machine: &str) -> mpsc::Rece
 
 /// Keeps in a run's record `started` the commit `asked` runs at,
 /// where it runs at one, on each machine it crosses: its repository
-/// and its id, its command being kept as any run's is.
+/// and its id, its command being kept as any run's is. And that it
+/// is a stranger's, where it says so.
 pub(super) fn noted(asked: &Run, started: &mut serde_json::Value) {
     if let Some(commit) = asked.commit.as_deref() {
         started["commit"] = serde_json::json!({"repository": commit.repository, "id": commit.id});
+    }
+    if asked.stranger.is_strangers() {
+        started["stranger"] = serde_json::json!(true);
     }
 }
 
 /// How `asked`, taken as `by` whoever asked it, is fenced: a run at
 /// a commit as a strictly fenced agent's, whoever asks, since what a
-/// commit holds is whatever was pushed there; any other as it was
-/// taken. Who asked it stays who the node judged, so the one judge
+/// commit holds is whatever was pushed there, and a stranger's run
+/// ([`run::stranger`]) so too; any other as it was taken. Who asked it stays who the node judged, so the one judge
 /// of what leaves a machine is asked of them: the person's own run
 /// at a commit is no session's words, and a session's goes where a
 /// run of that session's would ([`Shared::run_may_leave`]).
 pub(super) fn fenced(asked: &Run, by: By) -> By {
-    match asked.commit {
-        Some(_) => By::Agent(Kind::Strict),
-        None => by,
+    if asked.commit.is_some() || asked.stranger.is_strangers() {
+        By::Agent(Kind::Strict)
+    } else {
+        by
     }
 }
 
@@ -305,14 +310,22 @@ impl<S: Store> Shared<S> {
     /// Such a run is told a scratch made for it alone, where this
     /// machine lays its commit first: it then names the folder laid,
     /// as its record `started` keeps, and what this answers beside
-    /// the scratch is held until the run ends ([`ends`]).
+    /// the scratch is held until the run ends ([`ends`]). One a
+    /// worker machine `beside` asked is laid so too, in a scratch of
+    /// its own and never the one of the quest it names, and enters
+    /// the folder laid or nothing ([`super::run_beside::strays`]).
+    /// Where the repository is one others push to, `asked` is a
+    /// stranger's run from here on, whatever it said.
     ///
     /// # Errors
     ///
     /// Of a run at a commit, in words that name this machine first:
-    /// when it was taken as a worker machine `beside`'s, when this
+    /// when this
     /// machine declares no such repository or keeps no scratch, and
-    /// when the commit isn't laid, nothing of it left behind.
+    /// when the commit isn't laid, nothing of it left behind; and
+    /// before anything is laid, when it is a stranger's run and
+    /// this machine takes no words for one
+    /// ([`Self::strangers_launcher`]).
     pub(super) async fn laid_or_told(
         &self,
         by: By,
@@ -324,7 +337,7 @@ impl<S: Store> Shared<S> {
             let told = self.temporary(by, asked, beside, started).await;
             return Ok((told, None));
         };
-        let laid = (self.lays(&commit, beside)).await;
+        let laid = (self.lays(&commit, asked)).await;
         let (temporary, laid) = laid.inspect_err(|why| refused(why))?;
         started["folder"] = serde_json::json!(laid.folder);
         started["temporary"] = serde_json::json!(temporary);
@@ -336,14 +349,20 @@ impl<S: Store> Shared<S> {
     /// that scratch's temporary folder and what holds the commit
     /// laid, in a folder there named for its repository. Ended runs'
     /// scratches past their keeping are let go first ([`let_go`]).
-    async fn lays(&self, commit: &Commit, beside: bool) -> Result<(PathBuf, Laid), String> {
+    /// It marks `asked` a stranger's run where the repository is one
+    /// others push to, and lays nothing for a stranger's run this
+    /// machine has no words for.
+    async fn lays(&self, commit: &Commit, asked: &mut Run) -> Result<(PathBuf, Laid), String> {
         let machine = &self.machine;
-        if beside {
-            return Err(at_commit::not_for_a_worker_beside(machine));
-        }
         let (name, id) = (commit.repository.as_str(), commit.id.as_str());
         let declarers = &self.runs.declarers;
         let declared = repositories::asked(&self.declared, name, declarers, machine)?;
+        if declared.others_push == Kept::Yes {
+            asked.stranger = run::stranger::Whose::Strangers;
+        }
+        if asked.stranger.is_strangers() {
+            self.strangers_launcher(asked.from.as_deref().unwrap_or(machine))?;
+        }
         let scratch = self.scratch.clone();
         let scratch = scratch.ok_or_else(|| at_commit::no_scratch(machine))?;
         let own = format!("{SCRATCH}{}", jiff::Timestamp::now().as_nanosecond());

@@ -722,3 +722,53 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
         );
     }
 }
+
+// A session at home reads any quest home holds; a worker's is
+// refused each its machine wasn't given, unless home's book reads
+// its session as one here. The end is told the same of every such
+// quest and the log's lines are paced, so how often it happens is
+// known only where each is counted as it is refused. One home
+// answers is counted as nothing: asked of a second end whose book
+// reads the session as here, so the case waits on nothing a link
+// does of a quest given while it is up.
+#[tokio::test]
+async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&home.here.state).expect("skiff's own folder");
+    let began = jiff::Timestamp::now().as_second();
+    let runs = json!({"held": HELD, "session": SESSION});
+    assert_eq!(
+        home.answers(1, &json!({})).await,
+        (Err(UNREACHED.to_owned()), Vec::new()),
+        "an ask that names no hold is refused a quest tern wasn't given"
+    );
+    assert_eq!(
+        home.answers(2, &runs).await,
+        (
+            Err(not_as_here("that hold was started strict")),
+            vec![of_the_book(HELD)]
+        ),
+        "as is one of a hold skiff's book started strict"
+    );
+    let counted = |home: &Home| -> Vec<(String, u64)> {
+        let kept = crate::unlike::kept_in(&home.here.state, "work");
+        (crate::unlike::read(&kept, began).kinds.into_iter())
+            .map(|(name, one)| (name, one.count))
+            .collect()
+    };
+    let none: Vec<(String, u64)> = Vec::new();
+    assert_eq!(
+        counted(&home),
+        [("link:quest-read".to_owned(), 2)],
+        "each refusal is counted in skiff's own folder"
+    );
+
+    let mut read = Home::linked(YES, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&read.here.state).expect("skiff's own folder");
+    let (answer, _) = read.answers(1, &runs).await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))),
+        "the quest is answered a session skiff's book reads as here: {answer:?}"
+    );
+    assert_eq!(counted(&read), none, "and an answer is counted as none");
+}

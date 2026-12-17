@@ -6,14 +6,19 @@
 //! Only an ask answered with why is counted here, of an end heard as
 //! a worker: what such an end says that is let go unanswered, a
 //! message, a presence or a word of its node's, is a session's ask of
-//! nothing, and the asks judged as they are answered (a gate's start,
-//! a quest, the run of a worker beside) are counted by no line yet.
+//! nothing. Of the asks judged as they are answered, a gate's start
+//! is counted here by why it was refused, a run a worker this machine
+//! dialled asks where it is refused for what it says, a run a worker
+//! machine beside asks where that machine is proved, and a quest
+//! where it is judged ([`crate::link::hyphae`]).
 
 use std::path::PathBuf;
 
+use crate::gate;
 use crate::link::{End, Frame, Refused, ways};
 use crate::store::Store;
 use crate::unlike::Kind;
+use crate::wire::Run;
 
 /// Which kind the refusal of `frame` is counted as, where `frame` is
 /// an ask a worker is refused whole. An ask added after these is
@@ -35,6 +40,20 @@ const fn asked(frame: &Frame) -> Option<Kind> {
     }
 }
 
+/// Which kind a worker's start is counted as where this machine
+/// answers gates and refused it for `why`: one that is no gate's, or
+/// of a worker whose gates it doesn't answer, is a worker's start
+/// refused as any is, and a gate of a quest it didn't give the worker
+/// is a gate refused. One asked in a shape no gate takes, or while
+/// as many run as may, is refused whoever asks it so.
+const fn gated(why: gate::Refused) -> Option<Kind> {
+    match why {
+        gate::Refused::Unlisted | gate::Refused::Program => Some(Kind::LinkStart),
+        gate::Refused::NotGiven => Some(Kind::LinkGate),
+        _ => None,
+    }
+}
+
 impl<S: Store> End<S> {
     /// `refused`, why the other end's `frame` isn't taken, as it was
     /// given: counted first where it is an ask this end answers no
@@ -45,11 +64,58 @@ impl<S: Store> End<S> {
         if self.hears_a_worker()
             && matches!(refused, Refused::Answered(_))
             && let Some(kind) = asked(frame)
-            && let Some(state) = self.own_folder()
+            && let Some(kept) = self.unlike_kept()
         {
-            crate::unlike::count_in(&crate::unlike::kept_in(&state, &self.realm), kind, None);
+            crate::unlike::count_in(&kept, kind, None);
         }
         refused
+    }
+
+    /// Counts the start of a worker's that this end, which answers
+    /// gates, refused for `why`, where that is a refusal a machine
+    /// made for the person wouldn't meet ([`gated`]).
+    pub(in crate::link) fn counted_gate(&self, why: gate::Refused) {
+        if let (Some(kind), Some(kept)) = (gated(why), self.unlike_kept()) {
+            crate::unlike::count_in(&kept, kind, None);
+        }
+    }
+
+    /// Says in the log that this end refused `run`, which `machine`,
+    /// a worker it dialled, asked, for `why`, and counts it where it
+    /// is fed its asker's input or names a folder: a machine made for
+    /// the person runs either for any session. One refused since this
+    /// link reaches no node is refused whoever asks it.
+    pub(in crate::link) fn refused_its_worker(&self, machine: &str, why: &str, run: &Run) {
+        said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
+        if (run.fed.is_some() || run.folder.is_some())
+            && let Some(kept) = self.unlike_kept()
+        {
+            crate::unlike::count_in(&kept, Kind::LinkRun, None);
+        }
+    }
+
+    /// Says in the log that this end refused, for `why`, the run that
+    /// `machine`, a worker machine beside this one, asked, and counts
+    /// it where the end is proved to be that machine and this link
+    /// reaches a node: the machine that made both is run the same
+    /// here, fed, in a folder it names or under no quest. One refused
+    /// an end nothing proved, or since this link reaches no node, is
+    /// refused whoever asks it.
+    pub(in crate::link) fn refused_beside(&self, machine: &str, why: &str) {
+        said!("run: refused a run {machine}, a sibling room, asked: {why}");
+        if self.hears_a_proven_sibling()
+            && self.node.is_some()
+            && let Some(kept) = self.unlike_kept()
+        {
+            crate::unlike::count_in(&kept, Kind::LinkRun, None);
+        }
+    }
+
+    /// The file this end counts in, of its realm in its machine's
+    /// own folder ([`Self::own_folder`]), or none where it knows no
+    /// such folder.
+    pub(in crate::link) fn unlike_kept(&self) -> Option<PathBuf> {
+        Some(crate::unlike::kept_in(&self.own_folder()?, &self.realm))
     }
 
     /// Mycelium's own folder on this machine, as this end knows it:

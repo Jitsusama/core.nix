@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::process::{Command, Output};
+use std::time::Duration;
 
 use super::{BASE, KEEPING, StandIn, WORKING, text};
 
@@ -288,6 +289,51 @@ fn keeping_main_ends_before_its_next_look_once_another_build_is_installed() {
         text(&ran.stderr).contains("another changed-checks is installed, so this one ends"),
         "it didn't say why it ended: {}",
         text(&ran.stderr)
+    );
+}
+
+#[test]
+fn the_keeper_tells_the_git_it_starts_its_own_clones_git_folder() {
+    // A `commondir` file planted in the keeper's clone sends git to
+    // another folder's config and hooks, unless git is told the clone's
+    // own git folder, which the keeper says for all it starts.
+    use std::os::unix::fs::PermissionsExt;
+    let stand_in = StandIn::new("keeper-common");
+    // Git that writes down what it was asked first and where it was told
+    // a repository's shared files are, and says nothing of main's head.
+    let git = stand_in.path("bin/git");
+    let script = "#!/bin/sh\necho \"$1 ${GIT_COMMON_DIR-untold}\" >>\"$STAND_IN/told\"\n";
+    {
+        let _starting = super::starting();
+        fs::write(&git, script).expect("a stand-in");
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).expect("it runs");
+    }
+    let mut keeper = stand_in.started(&["keep-main"], &[]);
+    // What git wrote down, once it has a whole line, for as long as a
+    // keeper on a busy machine may take to ask: one that asks git
+    // nothing, or ends, fails the case rather than holding it.
+    let timed = test_pace::Timed::start();
+    let told = loop {
+        let told = fs::read_to_string(stand_in.path("told")).unwrap_or_default();
+        let ended = keeper.try_wait().expect("the keeper says whether it ended");
+        if told.ends_with('\n') || ended.is_some() || !timed.within(Duration::from_secs(10)) {
+            break told;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let _ = keeper.kill();
+    let _ = keeper.wait();
+    assert_eq!(
+        told.lines().next(),
+        Some(
+            format!(
+                "ls-remote {}",
+                stand_in.path("state/changed-checks/main/.git").display()
+            )
+            .as_str()
+        ),
+        "the keeper's git isn't told the git folder of the keeper's own clone, so a \
+         commondir planted there sends it to another folder's config and hooks"
     );
 }
 

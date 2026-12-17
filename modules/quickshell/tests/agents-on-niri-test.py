@@ -310,8 +310,8 @@ def closed_side(address: str) -> str:
     return f"closed {ended:%H:%M}" if today else f"closed {ended:%a %H:%M}"
 
 
-def held_by_node() -> list[str]:
-    """Give the sessions the node holds alive, by their keys, asked over its daemon interface."""
+def said_by_node() -> list[Json]:
+    """Give every session's record as the node says it, asked over its daemon interface."""
     with socket.socket(socket.AF_UNIX) as node:
         node.connect(str(NODE))
         node.sendall(b'{"id": 1, "ask": "hello"}\n{"id": 2, "ask": "list", "kind": "session"}\n')
@@ -319,11 +319,12 @@ def held_by_node() -> list[str]:
         while True:
             answer = json.loads(said.readline())
             if answer.get("id") == 2:  # noqa: PLR2004
-                return sorted(
-                    record["key"]
-                    for record in answer.get("records", [])
-                    if record.get("state") != "ended"
-                )
+                return cast("list[Json]", answer.get("records", []))
+
+
+def held_by_node() -> list[str]:
+    """Give the sessions the node holds alive, by their keys."""
+    return sorted(record["key"] for record in said_by_node() if record.get("state") != "ended")
 
 
 @pytest.fixture(scope="module")
@@ -7824,12 +7825,47 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
         left_the_node("s-unsaid")
 
 
+# How long the node is given to let go a session whose presence was taken away: its watch
+# names the file, and it hands a change of presence on within half a second.
+LEAVING = timedelta(seconds=10)
+# How long a session still held then is watched on, only to say what became of it: past the
+# minute at which the node lists its presence folder whole, which reads what no watch named.
+LISTED_WHOLE = timedelta(seconds=65)
+
+
 def left_the_node(session: str) -> None:
     """Wait until the node no longer holds a session laid for one case, as the next begins."""
-    deadline = time.monotonic() + 10
+    began = time.monotonic()
     while f"session:{session}" in held_by_node():
-        assert time.monotonic() < deadline, f"the node still holds {session}"
+        if time.monotonic() - began >= LEAVING.total_seconds():
+            pytest.fail(still_held(session, began))
         time.sleep(0.1)
+
+
+def still_held(session: str, began: float) -> str:
+    """Say what the node holds of a session it never let go, and whether it did a minute on.
+
+    The wait ran out once in a gate that ran its cases no slower than any other, and said
+    only that the node held the session (#13597's second step, 17 December): not whether
+    its presence file was gone, what the node had read of it, or whether the node's own
+    listing of the folder, made each minute, let go what its watch had not. Each is a
+    cause of its own, the case's, the node's judgement or its watch, and a longer wait
+    hides the last two. So it says all three, at the cost of a minute in a run that failed.
+    """
+    key = f"session:{session}"
+    file = PRESENCE / f"{session.removeprefix('s-')}.json"
+    stands = "still stands" if file.exists() else "is gone"
+    record = next((one for one in said_by_node() if one.get("key") == key), {})
+    says = {name: record.get(name) for name in ("state", "standing", "here", "at")}
+    until = began + (LEAVING + LISTED_WHOLE).total_seconds()
+    while (held := key in held_by_node()) and time.monotonic() < until:
+        time.sleep(0.5)
+    waited = f"{time.monotonic() - began:.1f} s after its wait began"
+    became = f"was held still {waited}" if held else f"was let go {waited}"
+    return (
+        f"the node still holds {session} {LEAVING.total_seconds():.0f} s on: its presence "
+        f"file {file.name} {stands}, its record says {says}, and it {became}"
+    )
 
 
 def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> None:

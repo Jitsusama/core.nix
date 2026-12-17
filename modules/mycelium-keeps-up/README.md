@@ -122,7 +122,22 @@ commit's next giving up removes where it can. One that stays is said,
 and so is a put-off that can't be removed, and neither ends the look
 before the giving up is told. Nor does a record that can't be written
 by then: the look says so, tells, and only then ends as any look that
-can't write its record does. A telling whose answer can't be written,
+can't write its record does, so such a giving up is in the log alone,
+its line never written later. An ask that went through is kept before
+its line of the record, and a record that can't take that line, or the
+line of its read, ends the look only once the node is read and a
+silent one told: so the ask is made once, and the read's line is
+written before its telling, which may take a minute. Such an ask's
+line is never written later either, and the looks after it say
+nothing, the commit being asked for already. An ask that can't itself
+be kept is said, its node read all the same, and the next look asks
+again. And a log that
+can't be written ends no look, which then builds, asks and tells with
+nothing said of it but in the record's lines. What is held so
+is a record or a log that fails by itself, as where a folder lies at
+its name: on a volume with no room the giving up's own keeping fails
+first, the look ends there, and the commit is asked for again once
+there is room. A telling whose answer can't be written,
 as where a folder lies at its name, is made all the same and its answer
 kept nowhere, which the look says under the shell's own words for why;
 nothing then says afterwards whether one that ended well was sent. A
@@ -130,7 +145,9 @@ read's words that can't be written are kept nowhere the same way, the
 read made all the same. A build's or an ask's end the look before
 either is run, saying which file: the shell runs no command whose
 words it can't open a file for, and its ending would be kept as a red
-check or a switch that failed. Whether a node that answers the read
+check or a switch that failed. Such a look is told to nobody and keeps
+no line, at every look until the file can be written, and an ask so
+held holds every newer green behind it. Whether a node that answers the read
 can yet deliver a telling is unread: the telling's own ending says. A
 telling that ends 124 or 137, as one
 stopped at its limit does, is said as one that may have been sent, and

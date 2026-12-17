@@ -19,6 +19,10 @@ use crate::store::memory::Memory;
 /// fails rather than hangs.
 const PATIENCE: Duration = Duration::from_secs(10);
 
+/// The longest name a refusal is held to for a machine, in
+/// characters.
+const LONGEST_MACHINE: usize = 34;
+
 /// A connection to the worker socket at `worker` whose first line
 /// said it tends `session`, in the bytes a tender writes, with what
 /// the node answered.
@@ -86,6 +90,12 @@ async fn a_session_tended_at_the_worker_socket_is_refused_a_tender_at_the_nodes_
     let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
     let (first, answered) = said_at(&worker, "s-one").await;
     assert_eq!(answered, json!({"Ok": "Tends"}), "the first is taken");
+    // The node judges its sessions apart from its answer, so the tie
+    // is awaited: only then is a session listed unheld one let go.
+    listed_as(socket.clone(), "s-one", |one| {
+        one.held.as_deref() == Some("5e551011")
+    })
+    .await;
 
     runs_below(dir.path(), P4343);
     let (_, second) = said_tending(&socket, "s-one").await;
@@ -103,8 +113,12 @@ async fn a_session_tended_at_the_worker_socket_is_refused_a_tender_at_the_nodes_
     assert_eq!(let_go.held, None, "the tie goes with its connection");
     let (later, answered) = said_tending(&socket, "s-one").await;
     assert_eq!(answered.as_deref(), Ok("Tends"), "and the session is free");
-    let held = listed_as(socket, "s-one", |one| one.held.is_some()).await;
-    assert_eq!(held.held.as_deref(), Some("b0b0d1ce"), "{held:?}");
+    // A judgement that read the first's word may still be the last
+    // one kept, so the later hold is awaited by its name.
+    listed_as(socket, "s-one", |one| {
+        one.held.as_deref() == Some("b0b0d1ce")
+    })
+    .await;
     drop(later);
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
@@ -156,8 +170,7 @@ async fn a_session_tended_at_the_nodes_own_socket_is_refused_a_tender_at_the_wor
 
 // A session's own command runs in the hold that runs that session,
 // so it is refused as a hold that runs a session is, in a fence as
-// in none, and a word said after a presence is refused on the
-// connection that holds it.
+// in none.
 #[tokio::test]
 async fn a_sessions_own_command_is_refused_at_the_worker_socket_as_its_hold_runs_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -176,12 +189,6 @@ async fn a_sessions_own_command_is_refused_at_the_worker_socket_as_its_hold_runs
         let mut present = Client::connect(&presents).patient(PATIENCE);
         let said = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(said, json!({"Ok": "Present"}));
-        let after = present.ask(&json!({"Tends": {"session": "s-one"}}));
-        assert_eq!(
-            after,
-            json!({"Err": "a tender's word is said on a connection of its own"}),
-            "said after a presence"
-        );
         present
     })
     .await
@@ -195,6 +202,40 @@ async fn a_sessions_own_command_is_refused_at_the_worker_socket_as_its_hold_runs
                        that runs a session tends no other. Say it from a hold that runs none."}),
         "a command of the session that hold runs"
     );
+    let unheld = listed_as(socket, "s-one", |_| true).await;
+    assert_eq!(unheld.held, None, "and a word refused holds nothing");
+    drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A tender's word is a connection's first line. Said after a
+// presence it is refused on the connection that holds the presence,
+// the machine first and what to do last, in under 240 characters
+// however long the machine's name, and it holds nothing.
+#[tokio::test]
+async fn a_tenders_word_after_a_presence_is_refused_naming_the_machine_and_a_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    store.start_here("s-one", hosted("s-one"), true);
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(P4242)));
+    let presents = worker.clone();
+    let (present, after) = tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&presents).patient(PATIENCE);
+        let said = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(said, json!({"Ok": "Present"}));
+        let after = present.ask(&json!({"Tends": {"session": "s-one"}}));
+        (present, after)
+    })
+    .await
+    .expect("the session presents");
+    let refused = "skiff takes a tender's word only as a connection's first line, and this \
+                   connection said a presence first: say it on a connection of its own";
+    assert_eq!(after, json!({"Err": refused}), "said after a presence");
+    let longest = refused.chars().count() - "skiff".len() + LONGEST_MACHINE;
+    assert!(longest < 240, "{longest} characters at the longest name");
     let unheld = listed_as(socket, "s-one", |_| true).await;
     assert_eq!(unheld.held, None, "and a word refused holds nothing");
     drop(present);

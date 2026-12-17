@@ -135,7 +135,9 @@ onLinux {
   # since when the machine has had it. It's told of the realm's map only
   # where the account serves one, so no session offers a place on a map
   # that isn't there. It reads the harness where pi-packages installs it,
-  # so an account told another source for it is followed there.
+  # so an account told another source for it is followed there. Its
+  # manager keeps what it hands it of his answers past a start of its
+  # own, taken from its main process alone (src/wants/kept/owed.rs).
   agents-runs-in-each-account =
     let
       home = account (bareNixos [
@@ -253,6 +255,9 @@ onLinux {
         && socket.Socket.ListenStream == "%t/daemons/agents.sock"
         && service.Unit.Requires == [ "agents.socket" ]
         && service.Unit.X-SwitchMethod == "restart"
+        && service.Service.NotifyAccess == "main"
+        && service.Service.FileDescriptorStoreMax == 2
+        && service.Service.FileDescriptorStorePreserve == "yes"
         && lib.hasInfix "--restore " alone
         && !lib.hasInfix "--node" alone
         && proved.unit == "${service.Service.Slice}/agents.service"

@@ -57,12 +57,12 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
+	listedSaid,
 	looksCross,
 	lowerLook,
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
-	whereSaid,
 } from "./look-want.ts";
 import { sayLookCopy, sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
@@ -93,8 +93,8 @@ import { NEED_GRANTS_NOTHING, NEED_TAKES } from "./tools/need.ts";
 import {
 	type AsksFrom,
 	forAModel,
-	ONLY_THE_PERSON_ACTS,
 	waitingRecords,
+	waitsTrailer,
 	whatWaits,
 	whatWaitsText,
 } from "./tools/person.ts";
@@ -481,11 +481,11 @@ export function registerTools(
 		parameters: Type.Object({
 			kind: StringEnum([...LOOK_KINDS], {
 				description:
-					"What it opens: pr or page (a URL, in their browser), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
+					"What it opens: pr or page (a URL, in their browser; a page may instead be a place of their launcher, by its mycelium: link, as mycelium:footprint), file or diff (a file's absolute path, or a diff's URL, in their editor), terminal (a session's window, taken only with choices, for what you ask them where nothing else opens)",
 			}),
 			target: Type.String({
 				description:
-					"What opens: the URL, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
+					"What opens: the URL, the launcher place's mycelium: link, the file's absolute path, or the session's id; for this session's own terminal, its mesh address",
 			}),
 			title: Type.Optional(
 				Type.String({ description: "What it is, in a few words" }),
@@ -499,7 +499,7 @@ export function registerTools(
 			matters: Type.Optional(
 				Type.String({
 					description:
-						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.'",
+						"Why it matters to him, at most 200 characters, e.g. 'At 76 columns it showed only the folder, so you couldn't see what a session cost.' Where its choices ask a decision, say here which you would choose and why, within the 200 characters.",
 				}),
 			),
 			stake: Type.Optional(
@@ -621,7 +621,7 @@ export function registerTools(
 				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
 						sayLookCopy(at.peer, dir, pointer, look, copy),
 					)
-				: whereSaid(look.title, true);
+				: listedSaid(look);
 			return answer(
 				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
@@ -758,7 +758,7 @@ export function registerTools(
 			return answer(
 				citeListing(openSessionStore(ctx), {
 					view: whatWaitsText(waits, now),
-					trailer: ONLY_THE_PERSON_ACTS,
+					trailer: waitsTrailer(waits),
 					records: waitingRecords(waits),
 					unit: "cells needing the person, their looks, what they said, then what the hyphae have waiting",
 					narrowing:

@@ -7,26 +7,27 @@
 //! each tree holding nothing the carry didn't take, and keeps every one
 //! otherwise, saying why. What it answered is kept beside the carries as a
 //! line of `settles.jsonl`, so no carry is settled twice, even by a node
-//! started afresh. Trees `pi-carry` kept are asked for again a day after,
-//! while the carry is within its week, since what held them, a shell or
-//! an editor standing in one, may have let them go; what the node kept
-//! without asking stays for good, as does one held whose session is seen
-//! back here. Where trees stay, the carried session is told so,
-//! wherever it runs, with why, each time what kept them changes. A line
-//! fades a fortnight after it was kept, twice the week
-//! a carry is looked at for, as another is kept. An answer lost, to a
-//! signal ending the settling or a line that can't be kept, is asked
-//! again only by a node started afresh, which settling allows. A carry
-//! whose session is seen back here isn't due, nor is any but each
-//! session's newest carry, so a session carried back and on again is
-//! settled by its later carry alone.
+//! started afresh. That it saw the arrival is kept there too (`seen`), so
+//! one started afresh settles a carry whose session was carried on since.
+//! Trees `pi-carry` kept are asked for again a day after, while the carry
+//! is within its week, since what held them, a shell or an editor standing
+//! in one, may have let them go; what the node kept without asking stays
+//! for good, as does one held whose session is seen back here. Where trees
+//! stay, the carried session is told so, wherever it runs, with why, each
+//! time what kept them changes. A line fades a fortnight after it was
+//! kept, twice the week a carry is looked at for, as another is kept. An
+//! answer lost, to a signal ending the settling or a line that can't be
+//! kept, is asked again only by a node started afresh, which settling
+//! allows. A carry whose session is seen back here isn't due, nor is any
+//! but each session's newest carry, so a session carried back and on again
+//! is settled by its later carry alone.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -35,6 +36,8 @@ use serde_json::{Value, json};
 
 use super::kept::{self, Kept, State};
 use super::{PI_CARRY, shown};
+
+mod seen;
 
 /// How long the node waits on one settling before it says in its log that
 /// it is waiting on it still.
@@ -98,17 +101,19 @@ impl Outcome {
 /// Whether what settling a carry came to, `said` as its line, still stands
 /// at `now`: trees `pi-carry` kept stand until `ASKED_AGAIN_AFTER` they
 /// were kept, and every other answer stands for good, as does one whose
-/// time can't be read.
+/// time can't be read. A line of an arrival seen (`seen::ARRIVED`) is no
+/// answer and never stands, so its carry's day runs from its order.
 #[must_use]
 pub fn stands_at(said: &Value, now: jiff::Timestamp) -> bool {
     if said["again"] != true {
         return true;
     }
-    said["at"]
-        .as_str()
-        .and_then(|at| at.parse::<jiff::Timestamp>().ok())
-        .and_then(|at| at.checked_add(ASKED_AGAIN_AFTER).ok())
-        .is_none_or(|again| again > now)
+    said["did"] != seen::ARRIVED
+        && said["at"]
+            .as_str()
+            .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+            .and_then(|at| at.checked_add(ASKED_AGAIN_AFTER).ok())
+            .is_none_or(|again| again > now)
 }
 
 /// The lines of `settles.jsonl` at `path`, a character a write cut short
@@ -338,11 +343,11 @@ impl Settler {
     /// its session was seen where it went, though it runs nowhere now, as
     /// when it ended there, until its session is seen back here. A node
     /// started afresh has seen none arrive, but takes one with a line
-    /// `said` of what settling it came to, which was judged arrived then,
-    /// as arrived until its session is seen back here. One seen back whose
-    /// line says `pi-carry` held its trees is kept for good, at each look
-    /// until that is kept, though its session has ended here since, as
-    /// what's seen back is kept only in memory.
+    /// `said`, judged arrived when that was kept, as arrived until its
+    /// session is seen back here; so one arrived with no line is kept as
+    /// seen so. One seen back whose line says `again` is kept for good,
+    /// at each look until that is kept, though its session has ended
+    /// here since, as what's seen back is kept only in memory.
     pub fn stands(&self, carry: &Kept, state: State, said: Option<&Value>) -> State {
         let (stands, closes) = {
             let mut arrived = self.arrived.lock().unwrap_or_else(PoisonError::into_inner);
@@ -372,6 +377,8 @@ impl Settler {
         };
         if closes && said.is_some_and(|line| line["again"] == true) {
             self.close_held(carry);
+        } else if stands == State::Arrived && said.is_none() {
+            self.keep_arrived(carry);
         }
         stands
     }
@@ -477,7 +484,7 @@ impl Settler {
     /// in the log where it doesn't, since it is asked again.
     fn stands_yet(carry: &Kept, said: &Value) -> bool {
         let stands = stands_at(said, jiff::Timestamp::now());
-        if !stands {
+        if !stands && said["did"] != seen::ARRIVED {
             said!(
                 "asking {PI_CARRY} again to settle {}'s carry, a day after it kept its \
                          trees: {}",
@@ -610,28 +617,6 @@ impl Settler {
         }
     }
 
-    /// Keeps `id`'s carry for good, since its session came back here, or
-    /// says in the log that it can't, to be tried again at the next look.
-    /// A look is made on the node's loop, so it waits on the lines' lock
-    /// [`LOCK_WAITED`] and no more; and once one gave up on it, each
-    /// after asks for it once, until one keeps or fails another way, so
-    /// a lock stuck held costs the loop that wait once, not at each
-    /// carry seen back nor at each look.
-    fn close_held(&self, carry: &Kept) {
-        let stuck = self.lock_stuck.load(Ordering::Relaxed);
-        let waited = if stuck { Duration::ZERO } else { LOCK_WAITED };
-        let kept = self.keep_within(&carry.id, &came_back(carry.said("from")), waited);
-        self.lock_stuck
-            .store(kept.as_ref().is_err_and(gave_up), Ordering::Relaxed);
-        if let Err(error) = kept {
-            said!(
-                "{}'s carry, its session back here, can't be kept for good ({error}); it is \
-                 tried again at the next look",
-                carry.said("address").escape_debug()
-            );
-        }
-    }
-
     /// Keeps what settling the carry `id` came to, as a line of its own,
     /// and lets each line kept more than `FADES_AFTER` ago fade (`faded`),
     /// so the file doesn't grow for good. It waits on the lines' lock
@@ -666,8 +651,19 @@ impl Settler {
     /// Keeps as [`Self::keep`] does, giving up ([`gave_up`]) where
     /// another holds the lines' lock for `waited`.
     fn keep_within(&self, id: &str, outcome: &Outcome, waited: Duration) -> io::Result<()> {
+        self.keep_line(id, outcome.said(), waited, |_| true)
+    }
+
+    /// Keeps `line` of the carry `id` as [`Self::keep_within`] keeps what
+    /// a settling came to, unless `fits` says no of the lines held.
+    fn keep_line(
+        &self,
+        id: &str,
+        mut line: Value,
+        waited: Duration,
+        fits: impl Fn(&str) -> bool,
+    ) -> io::Result<()> {
         let now = jiff::Timestamp::now();
-        let mut line = outcome.said();
         if let Some(fields) = line.as_object_mut() {
             fields.insert("carry".to_owned(), Value::from(id));
             fields.insert("at".to_owned(), Value::from(now.to_string()));
@@ -685,6 +681,9 @@ impl Settler {
             Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
             Err(error) => return Err(error),
         };
+        if !fits(&before) {
+            return Ok(());
+        }
         let (mut lines, stuck) = fade(&before, now);
         lines.push_str(&line.to_string());
         lines.push('\n');
@@ -911,6 +910,7 @@ mod tests {
     };
     use crate::carry::kept::{Kept, State};
 
+    mod arrived;
     mod back;
     mod told;
 

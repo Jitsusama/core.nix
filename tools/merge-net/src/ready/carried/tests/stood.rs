@@ -117,6 +117,7 @@ fn a_revert_comes_too_late_for_a_test_named_whole_or_of_an_area_main_moved() {
          pace: shell/* => vm-desktop-keeps-pace\n\
          window: lock:mycelium => vm-window\n\
          runner: runner/* => vm-* there\n\
+         rows: rows/src/* => vm-rows subtests\n\
          every: every/* => vm-*\n",
     )
     .unwrap();
@@ -166,6 +167,14 @@ fn a_revert_comes_too_late_for_a_test_named_whole_or_of_an_area_main_moved() {
         None,
         "a test was held by an area that names every test for what runs them, or by a \
          lock that is no input's alone"
+    );
+    // #13451: a module's source names the tests that pin it by their
+    // subtests, and a revert mends what they find.
+    assert_eq!(
+        by_subtests(&["vm-rows"], &["rows/src/place.rs"]),
+        None,
+        "a test of a module's source, owed by its subtests, was held to main by main's \
+         move of that source"
     );
     // The first area that names the test is one main left alone, and
     // the second path of an area is the one main moved.

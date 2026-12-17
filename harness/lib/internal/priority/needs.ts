@@ -5,6 +5,7 @@
  */
 
 import type { Job } from "./job.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** What a command does, as the harness reads it. */
 export type Kind =
@@ -12,7 +13,7 @@ export type Kind =
 	| "vm-check"
 	| "benchmark"
 	| "build"
-	| "world-walk"
+	| typeof WALK
 	| "stamp"
 	| "timed-run";
 
@@ -37,7 +38,7 @@ export const CLASS_OF: Readonly<Record<Kind, Class>> = {
 	"vm-check": "bulk",
 	benchmark: "timed",
 	build: "bulk",
-	"world-walk": "bulk",
+	[WALK]: "bulk",
 	// A deploy's whole suite, headless Chrome and all, which every
 	// production deploy of two work projects waits on: beside ten
 	// builds at 74% pressure, train 8's took 13 minutes on 7 November
@@ -61,7 +62,7 @@ export const NEEDS_GIB: Readonly<Record<Kind, number>> = {
 	"vm-check": 6,
 	benchmark: 2,
 	build: 4,
-	"world-walk": 6,
+	[WALK]: 6,
 	stamp: 4,
 	"timed-run": 4,
 };

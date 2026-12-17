@@ -8,7 +8,18 @@
  * once; the rest wait their turn, those someone waits on first, and a
  * wait that its caller's time, a host's stop or a give-up ends leaves
  * the queue at once.
+ *
+ * While its machine is short of memory one is let through at a time.
+ * A start builds a whole conversation, and on 17 December what stalled
+ * a laptop was never how many began together but that memory was
+ * already short when they did: its two worst stalls of the night both
+ * began with under 1,340 MiB free. The gate keeps no number for that.
+ * It asks whether the machine's node has an ask to ease standing
+ * (lib/internal/session/ease-stands.ts), the reading the node already
+ * parks idle sessions sooner by.
  */
+
+import { easeStands } from "../../lib/internal/session/ease-stands.ts";
 
 /** What a start waits for its turn with. */
 export interface StartAsk {
@@ -44,10 +55,18 @@ interface Waiting {
 	go(): void;
 }
 
-/** A gate letting `atOnce` starts through at a time. */
-export function startGate(atOnce: number): StartGate {
+/**
+ * A gate letting `atOnce` starts through at a time, and one at a time
+ * while `short` says its machine is short of memory, asked as each
+ * start comes and as each turn is given back.
+ */
+export function startGate(
+	atOnce: number,
+	short: () => boolean = easeStands,
+): StartGate {
 	let running = 0;
 	const waiting: Waiting[] = [];
+	const room = () => running < (short() ? Math.min(atOnce, 1) : atOnce);
 
 	function given(): () => void {
 		running += 1;
@@ -68,7 +87,7 @@ export function startGate(atOnce: number): StartGate {
 	}
 
 	function letNext(): void {
-		while (running < atOnce) {
+		while (room()) {
 			const next = waiting.shift();
 			if (!next) return;
 			next.go();
@@ -82,7 +101,7 @@ export function startGate(atOnce: number): StartGate {
 					reject(ask.signal.reason);
 					return;
 				}
-				if (running < atOnce && waiting.length === 0) {
+				if (waiting.length === 0 && room()) {
 					resolve(given());
 					return;
 				}
