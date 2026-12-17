@@ -190,7 +190,7 @@ describe("the address mesh_sprout says of the session it starts", () => {
 		);
 
 		expect(named(asked)).toEqual([true]);
-		expect(text.endsWith(FOLLOWS)).toBe(true);
+		expect(text.slice(-FOLLOWS.length)).toBe(FOLLOWS);
 	});
 
 	it("is said of a lane begun beside a worker's machine", async () => {
@@ -204,7 +204,7 @@ describe("the address mesh_sprout says of the session it starts", () => {
 		expect(text).toMatch(
 			/^Sprouted on skiff, held there as 221afaaf: a lane of its own starts on the work, /u,
 		);
-		expect(text.endsWith(SAID)).toBe(true);
+		expect(text.slice(-SAID.length)).toBe(SAID);
 	});
 
 	it("is said of a lane that was asked, which it is no proof runs", async () => {
@@ -213,7 +213,7 @@ describe("the address mesh_sprout says of the session it starts", () => {
 		expect(text).toMatch(
 			/^Asked on skiff, held there as 221afaaf: .* so this says it was asked, not that it runs\. The node tells this session in a finding if it ends at once\. /u,
 		);
-		expect(text.endsWith(SAID)).toBe(true);
+		expect(text.slice(-SAID.length)).toBe(SAID);
 	});
 
 	it("is not said where nothing started", async () => {

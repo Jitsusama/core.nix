@@ -84,7 +84,7 @@ describe("the id a sprout names for its session's hypha", () => {
 
 		const answer = await sprout(MINTED, "/", run);
 
-		expect(answer.ok).toBe(true);
+		expect(answer).toMatchObject({ ok: true });
 		expect(answer).not.toHaveProperty("madeAsUnsaid");
 		expect(named(asked)).toEqual([true]);
 	});
@@ -145,7 +145,7 @@ describe("the id a sprout names for its session's hypha", () => {
 
 		const answer = await sprout({ words: "brew tea" }, "/", run);
 
-		expect(answer.ok).toBe(true);
+		expect(answer).toMatchObject({ ok: true });
 		expect(answer).not.toHaveProperty("madeAsUnsaid");
 	});
 
