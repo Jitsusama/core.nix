@@ -14,6 +14,7 @@
 
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ownAnswer } from "../../../extensions/own-pain-workflow/telling.ts";
 import { painsFolder } from "../../../lib/internal/pain/kept.ts";
 import { markKept, PUT_WITHIN_MS } from "../../../lib/internal/pain/sore.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
@@ -146,6 +147,27 @@ describe("a session's word that a pain was its own doing", () => {
 				`This machine's count did not keep your word of ${BODY_SIGN}: no pain of that signature is marked sore here.`,
 			),
 		);
+	});
+
+	it("says so of a pain already put, as the session that put it reads", async () => {
+		const alone = await aTold();
+		await alone.sends(`Does a cell take this? ${BODY_SIGN}`);
+
+		expect(await saysMine(alone)).toEqual(
+			answered(
+				`This machine's count did not keep your word of ${BODY_SIGN}: a session put it to the network already.`,
+			),
+		);
+	});
+
+	it("says so of a program's pain and of a mark that took no write", () => {
+		expect([
+			ownAnswer(BODY_SIGN, "program"),
+			ownAnswer(BODY_SIGN, "unkept"),
+		]).toEqual([
+			`This machine's count did not keep your word of ${BODY_SIGN}: a program said it, so it was no session's doing.`,
+			`This machine's count did not keep your word of ${BODY_SIGN}: its mark could not be written.`,
+		]);
 	});
 
 	it("is read from a command that only echoes it, and from no other", async () => {

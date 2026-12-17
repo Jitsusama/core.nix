@@ -461,7 +461,7 @@ export async function countProgramPain(
 			// Read alone: the program may be saying it twice at once.
 			const mark = await markKept(folder, row.sign);
 			if (mark !== undefined && lives(mark, now)) {
-				if (mark.put === undefined && mark.own === undefined) {
+				if (mark.put === undefined) {
 					await keepMark(folder, { ...mark, met: sore.met, stillAt: row.at });
 				}
 				return { kept };
