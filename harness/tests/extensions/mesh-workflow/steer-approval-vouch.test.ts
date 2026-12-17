@@ -13,16 +13,23 @@
  * they did.
  *
  * His words run no call, so they reach the session as a line of his
- * whatever vouched them and whatever became of the approval. And a
- * pick that named a raising since given way says what is known of it:
- * that the session asks an approval now which still waits, or that
- * nothing here waits for it.
+ * whatever vouched them and whatever became of the approval, a row
+ * held for his word among them: said written to an approval that
+ * still waits where the session asks one, and to one that was over
+ * where it asks none, as in a session opened anew from its log, which
+ * knows nothing of what it asked before. They answer nothing, so what
+ * stands goes on standing for his pick. And a pick that named a
+ * raising since given way says what is known of it: that the session
+ * asks an approval now which still waits, or that nothing here waits
+ * for it.
  */
 
 import { describe, expect, it } from "vitest";
 import {
 	ANSWER_GONE,
 	answerSteered,
+	TO_APPROVAL,
+	TO_APPROVAL_OVER,
 } from "../../../extensions/mesh-workflow/steer.ts";
 import {
 	ANSWER_ASKED_ANEW,
@@ -94,18 +101,28 @@ function pick(heard: readonly WantEvent[], more: Partial<Steer> = {}): Steer {
 	};
 }
 
-/** Give `steer` to the session: what took it, what was told, and his lines handed on. */
+/** Give `steer` to the session: what took it, what was told, his lines handed on and what each was written to. */
 function given(steer: Steer) {
 	const told: (string | undefined)[][] = [];
 	const lines: string[] = [];
+	const written: unknown[] = [];
 	const took = answerSteered(
 		steer,
 		undefined,
 		(text, onTheirList) => told.push([text, onTheirList]),
-		(words) => lines.push(words),
+		(words, to) => {
+			lines.push(words);
+			written.push(to);
+		},
 	);
-	return { took, told, lines };
+	return { took, told, lines, written };
 }
+
+/** His own words, as a steer's answer gives them. */
+const WORDS = {
+	from: FROM_PERSON,
+	given: { other: "Hold on, mend the tests first." },
+};
 
 describe("an answer to a gate said as an approval with no screen", () => {
 	it("is taken where the node vouched he gave it at his own window", async () => {
@@ -154,16 +171,13 @@ describe("an answer to a gate said as an approval with no screen", () => {
 	it("hands his words to the session as a line, vouched or not, and still stands", () => {
 		const { heard } = gateSaid();
 		const want = standingWant(heard);
-		const words = {
-			from: FROM_PERSON,
-			given: { other: "Hold on, mend the tests first." },
-		};
 
-		const byName = given(pick(heard, words));
-		const vouched = given(pick(heard, { ...words, asked: WINDOW }));
+		const byName = given(pick(heard, WORDS));
+		const vouched = given(pick(heard, { ...WORDS, asked: WINDOW }));
 
-		expect(byName.lines, "read by name").toEqual([words.given.other]);
-		expect(vouched.lines, "vouched").toEqual([words.given.other]);
+		expect(byName.lines, "read by name").toEqual([WORDS.given.other]);
+		expect(vouched.lines, "vouched").toEqual([WORDS.given.other]);
+		expect(byName.written, "to an approval that waits").toEqual([TO_APPROVAL]);
 		expect([byName.took, vouched.took], "each taken").toEqual([true, true]);
 		expect([...byName.told, ...vouched.told], "nothing turned back").toEqual(
 			[],
@@ -182,13 +196,134 @@ describe("an answer to a gate said as an approval with no screen", () => {
 		back.abort();
 		await asked;
 
-		const { took, told, lines } = given(late);
+		const { took, told, lines, written } = given(late);
 
 		expect(lines).toEqual(["Never mind, I pushed it myself."]);
+		expect(written).toEqual([TO_APPROVAL_OVER]);
 		expect(took, "taken").toBe(true);
 		expect(told, "nothing turned back").toEqual([]);
 	});
 
+	it("hands on his words that name no raising, and still stands", () => {
+		const { heard } = gateSaid();
+		const want = standingWant(heard);
+		const { raised: _raised, ...unnamed } = pick(heard, WORDS);
+
+		const { took, told, lines, written } = given(unnamed);
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL]);
+		expect(took, "taken").toBe(true);
+		expect(told, "nothing turned back").toEqual([]);
+		expect(standingWant(heard), "words answer no approval").toBe(want);
+	});
+
+	it("takes nothing of words a cell signed", () => {
+		const { heard } = gateSaid();
+
+		const { took, told, lines } = given(
+			pick(heard, { ...WORDS, from: "A1B2C3", asked: WINDOW }),
+		);
+
+		expect(lines, "no line of his").toEqual([]);
+		expect(took, "taken").toBe(false);
+		expect(told).toEqual([[ANSWER_GONE, undefined]]);
+	});
+});
+
+// A session opened anew from its log asks nothing it asked before, and
+// keeps no word of it: his list may still show the approval, and what
+// he writes to it must reach the session (DM2UB0's a897a3c6).
+describe("his words to an approval its session knows nothing of", () => {
+	/** His words to raising 2 of an approval said before this session's wants began. */
+	const EARLIER: Steer = {
+		text: "",
+		act: "answer",
+		want: wantId("approval", "2026-12-17T05:00:00.000Z"),
+		raised: 2,
+		file: "f",
+		...WORDS,
+	};
+
+	it("reach it as a line written to an approval that was over, where it asks none", () => {
+		hearNoScreen();
+
+		const { took, told, lines, written } = given(EARLIER);
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL_OVER]);
+		expect(took, "taken").toBe(true);
+		expect(told, "nothing turned back").toEqual([]);
+	});
+
+	it("reach it as a line written to an approval, where it asks one now, which stands", () => {
+		const { heard } = gateSaid();
+		const want = standingWant(heard);
+
+		const { took, lines, written } = given(EARLIER);
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL]);
+		expect(took, "taken").toBe(true);
+		expect(standingWant(heard), "words answer no approval").toBe(want);
+	});
+
+	it("reach a session pi draws the same way", () => {
+		hearWants();
+
+		const { took, lines, written } = given(EARLIER);
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL_OVER]);
+		expect(took, "taken").toBe(true);
+	});
+
+	it("are taken by nothing where they are a pick", () => {
+		hearNoScreen();
+
+		const { took, told, lines } = given({
+			...EARLIER,
+			given: { value: "approve" },
+			asked: WINDOW,
+		});
+
+		expect(lines).toEqual([]);
+		expect(took, "taken").toBe(false);
+		expect(told).toEqual([[ANSWER_GONE, undefined]]);
+	});
+});
+
+describe("his words to a row held for his word", () => {
+	it("reach the session as a line written to an approval, and the row stands untaken", () => {
+		const heard = hearWants();
+		const taken = asks("approval");
+		const want = standingWant(heard);
+
+		const { took, told, lines, written } = given(pick(heard, WORDS));
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL]);
+		expect(took, "taken").toBe(true);
+		expect(told, "nothing turned back").toEqual([]);
+		expect(taken, "the row took no words").toEqual([]);
+		expect(standingWant(heard), "the row stands").toBe(want);
+	});
+
+	it("reach it as a line written to an approval that was over, once the row is gone", () => {
+		const heard = hearWants();
+		asks("approval");
+		const late = pick(heard, WORDS);
+		sessionWants().end("approval");
+
+		const { took, lines, written } = given(late);
+
+		expect(lines).toEqual([WORDS.given.other]);
+		expect(written).toEqual([TO_APPROVAL_OVER]);
+		expect(took, "taken").toBe(true);
+	});
+});
+
+describe("a pick that named a raising since given way", () => {
 	it("says the approval was asked anew and still waits, of a pick that named the raising before", async () => {
 		const back = new AbortController();
 		const closer = { signal: back.signal, verdict: "taken back" };
