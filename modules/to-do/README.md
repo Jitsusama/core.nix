@@ -94,6 +94,71 @@ these that holds:
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
 
+## Looks That Leave
+
+A look the daemon served as waiting and serves so no more is said to
+the journal once, as information: `to-do: look "ID" left: WHY`
+([`src/history/left.rs`][left]). A look waits as History reads it:
+whole, its file saying `waiting`, not past its `expiresAt` and not three
+days old. ID is its session's word, quoted as handed text; WHY is the
+daemon's own, for how the look's file stands as it leaves, or the clock:
+
+| WHY                        | The look's file, or the clock               |
+| -------------------------- | ------------------------------------------- |
+| `read by the person`       | `opened`, or resolved as `seen`             |
+| `answered by the person`   | resolved as `answered: …`                   |
+| `cleared by the person`    | `cleared`                                   |
+| `its session took it back` | `taken back`, or `its session carried on`   |
+| `it was replaced`          | resolved as `replaced`                      |
+| `its session ended`        | resolved as `its session ended`             |
+| `its hypha ended`          | `its hypha ended`, once `its quest ended`   |
+| `its change merged`        | resolved as `merged`                        |
+| `its change closed`        | resolved as `closed`                        |
+| `its change was reviewed`  | resolved as `reviewed by …`, who unsaid     |
+| `it expired`               | `expired`, or waiting at its `expiresAt`    |
+| `it went quiet`            | waiting three days after it came            |
+| `cause not known`          | gone, no longer whole, or saying else       |
+
+A look pointed at again waits again, and is said again as it leaves.
+It is a line alone: no row, bell or wording moves by it.
+
+What it does not do:
+
+- A look that left while the daemon wasn't running is never said:
+  which looks waited is kept in memory alone, and one already done
+  with as the daemon starts was never served by it as waiting.
+- A look that leaves and waits again between two readings of the
+  folder is not said to have left.
+
+## Rows Drawn
+
+`{"ask": "drawn", "item", "of", "said"}` is the launcher's word that it
+drew the row of a to-do a session on another machine said, `of` and
+`said` as that to-do's record gives them in its acts' asks. It is
+answered `{"drawn": true}`, or refused as an act that names `of` is:
+`unknown-item`, `bad-ask` or `changed`, and then nobody is told.
+
+Only on that word is the to-do's session told that its to-do is laid at
+the person's side ([`src/laid.rs`][laid]): the node is asked to steer
+it with the act `laid`, the to-do's key as `want`, the count of the
+saying drawn as `raised`, `from` the machine and `by` its to-do
+program. A to-do the daemon reads and tells, which no launcher says it
+drew, tells its session nothing.
+
+- Once for each saying in a run of the daemon, however often its row is
+  said drawn; a session that gives no address, no name or no count of
+  its saying is told nothing.
+- One not handed over is sent again with the waits a done has, six
+  times in all, and then no more for that saying.
+- One the node refuses under a code other than `refused` is sent no
+  more at once: it was refused for what it says, as a node from before
+  the act may.
+- It rests while its session has ended, and ends once that session says
+  that saying no longer.
+
+The journal is told of each word handed over and of each given up on.
+A session never told asks the person itself.
+
 ## Retries
 
 His done on a to-do a session on another machine said is handed to that
@@ -162,3 +227,5 @@ What it does not do:
 [acts]: src/acts.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs
+[laid]: src/laid.rs
+[left]: src/history/left.rs

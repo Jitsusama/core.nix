@@ -6,5 +6,6 @@ Each file here is a module of `../room.rs`.
   that a machine pressed on its processors is over them only where
   half its cores are busy over the last minute, since the kernel's
   pressure counts a run held to its share of the cores beside idle
-  ones.
+  ones; and that one whose load of the last minute is at its cores
+  is over them, its processors saturated, whatever its pressure.
 - `tests/`: the room's cases kept apart, with a note of their own.

@@ -92,9 +92,11 @@ are; the commit gate's are not yet.
   lines may be carried as needs, fired where the models that judge it
   answered. `line-need`: held at each line judged to ask beyond its
   session's mission, fired where the mesh took it as a need. Each
-  line names the typed line by the sha256 of its words in `ref`, so
-  the lines the record of them keeps can be counted against the
-  lines judged and carried. That workflow's README says what holds
+  line names the typed line in `ref` by its sum keyed under a secret
+  the machine keeps (`lib/internal/firings/line-ref.ts`), so the
+  lines the record of them keeps can be counted against the lines
+  judged and carried on the machine, and a copy of the file tells
+  nothing of what was typed. That workflow's README says what holds
   nothing.
 
 ## The File
@@ -119,7 +121,8 @@ a home. A line each time a mechanism's condition held:
   character in it.
 - `ref`: only where the holding is counted against another record,
   what names it there: a sum or an id of at most 80 characters, and
-  never words. A typed line's is the sha256 of its words.
+  never words. A typed line's is its keyed sum, never the plain
+  sha256 of its words, which is the words to whoever tries a few.
 
 Past 1 MiB the file moves aside to `firings.jsonl.1`, replacing the
 one there, so at most 2 MiB stays on disk, 7,000 lines or more. Both

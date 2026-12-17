@@ -108,6 +108,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/runs-counted.ts": () => import("../../../scripts/runs-counted.ts"),
 	"scripts/runs-refused-there.ts": () =>
 		import("../../../scripts/runs-refused-there.ts"),
+	"scripts/shed-ledger.ts": () => import("../../../scripts/shed-ledger.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),

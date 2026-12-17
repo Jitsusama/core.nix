@@ -8,9 +8,11 @@
  * whose lines may be carried, and it fires where both models answered.
  * The need: its condition holds at every line judged to ask beyond,
  * and it fires where the mesh took the need. A line's holding names it
- * by the sha256 of its words, so a count of the lines the record keeps
+ * by its sum keyed under the machine's secret (`line-ref.ts`), so a
+ * count of the lines the record keeps
  * (`lib/internal/session/own-lines.ts`) against the lines judged and
- * carried needs no session's log and keeps no word of his here.
+ * carried needs no session's log, keeps no word of his here, and
+ * tells a copy of the file nothing of what he typed.
  *
  * A third count is the node's word of a line: whether the machine's
  * node, asked, holds its mark as typed at a pi's own terminal

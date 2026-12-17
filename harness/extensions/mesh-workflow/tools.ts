@@ -81,7 +81,14 @@ import {
 	tiesText,
 } from "./tools/groups.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
-import { carryingBy, onlyWindowRefusal } from "./tools/look-only-window.ts";
+import {
+	asRead,
+	carryingBy,
+	NO_REAL_CHOICE,
+	offersNoChoice,
+	onlyWindowRefusal,
+	WENT_AS_READ,
+} from "./tools/look-only-window.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
 	NOTICE_KIND_LEFT_OFF,
@@ -454,7 +461,9 @@ export function registerTools(
 			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
-			// No launcher reads such a machine: only the steward's line reaches.
+			// On a worker machine the item is written and nothing confirms it
+			// is at the person's side: the answer says whether their steward
+			// was told, and never that it is kept.
 			const far = at.onARoom === true ? outcome.far : undefined;
 			const text = far
 				? told.reached
@@ -517,7 +526,7 @@ export function registerTools(
 			choices: Type.Optional(
 				Type.Array(Type.String(), {
 					description:
-						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message",
+						"When it wants a word back, its answers as labels in Title Case (at most 4, at most 4 words each, no two alike), e.g. ['Keep It', 'Roll It Back']: the person picks one where they are, and it comes back to this session, or the one on its hypha, as a message. One choice alone, or choices whose `follows` all say the same, gives them nothing to choose: the look then goes as a read, or is refused where a read would be. Where one press would grant something, name the no beside it",
 				}),
 			),
 			follows: Type.Optional(
@@ -566,11 +575,15 @@ export function registerTools(
 					{ withdrawn: took },
 				);
 			}
-			const pointing = pointingSaid(params, target);
+			const said = pointingSaid(params, target);
 			const refused =
-				refusalOf(pointing) ??
-				(looksCross() ? crossingRefusal(pointing, at.peer.session) : undefined);
+				refusalOf(said) ??
+				(looksCross() ? crossingRefusal(said, at.peer.session) : undefined);
 			if (refused) return refusals.answer(refused, at.quests, quest);
+			// Choices that give him nothing to choose ask nothing back, so the
+			// look is judged, and laid, as the read it is.
+			const hollow = offersNoChoice(said);
+			const pointing = hollow ? asRead(said) : said;
 			// Whatever kind it is said as: a page look at the change opens it
 			// all the same.
 			const proposed = [
@@ -601,7 +614,10 @@ export function registerTools(
 				quest,
 				carryingBy(pointing, ctx, quest),
 			);
-			if (windowed) return refusals.answer(windowed, at.quests, quest);
+			if (windowed) {
+				const why = hollow ? `${windowed} ${NO_REAL_CHOICE}` : windowed;
+				return refusals.answer(why, at.quests, quest);
+			}
 			const now = new Date();
 			const pointer = {
 				session: at.peer.session,
@@ -623,7 +639,7 @@ export function registerTools(
 					)
 				: listedSaid(look);
 			return answer(
-				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
+				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${hollow ? ` ${NO_REAL_CHOICE} ${WENT_AS_READ}` : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
 			);
 		}, "shown"),

@@ -49,8 +49,8 @@ src/rejoin/windows.rs 3
 src/share/exchange.rs 10
 src/starts_of.rs 2
 src/steer.rs 1
-src/wire.rs 14
-src/wire/tests/senses.rs 6
+src/wire.rs 6
+src/wire/tests/senses.rs 14
 tests/claims.rs 4
 tests/claims_node/mod.rs 1
 tests/shared.rs 9

@@ -32,8 +32,7 @@ use crate::guarded::{Guarded, Guards};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
-use crate::lend::lender::STOPPING;
-use crate::lend::{Lend, Lent};
+use crate::lend::{Lend, Lent, lender::STOPPING};
 use crate::link::dial::{Dial, Program};
 use crate::link::discovery::{Discovery, Found, Named};
 use crate::link::refused::{self, Refusals};
@@ -113,6 +112,7 @@ mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod cut;
+mod daemon_steers;
 pub mod demand;
 mod eases_a_day;
 use eases_a_day::eases_said;
@@ -239,6 +239,7 @@ pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
 };
+mod laid_run;
 mod run_asked;
 mod run_at_commit;
 mod run_launcher;
@@ -7595,54 +7596,6 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
     }
 }
 
-/// The node steering a session for a client of the daemon interface, as
-/// it does for `Steer`, here or through the link reaching its machine.
-impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
-    async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
-        // The daemon interface's client says no link proved it.
-        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
-            Response::Steered { machine, .. } => Ok(machine),
-            other => Err(format!(
-                "its machine answered {other:?}, not that it was steered"
-            )),
-        }
-    }
-
-    async fn update(&self, machine: &str) -> Result<serde_json::Value, String> {
-        match Shared::update(self, machine).await? {
-            Response::Updated(ending) => Ok(ending),
-            other => Err(format!(
-                "its machine answered {other:?}, not how its update ended"
-            )),
-        }
-    }
-
-    async fn carry(
-        &self,
-        quest: &str,
-        to: &str,
-        why: Option<&str>,
-    ) -> Result<serde_json::Value, String> {
-        let carried = match why {
-            Some(why) => Shared::carry_for_a_program(self, quest, to, why).await,
-            None => Shared::carry_back(self, quest, to).await,
-        };
-        match carried? {
-            Response::Carried(carried) => Ok(carried),
-            other => Err(format!(
-                "its machine answered {other:?}, not where its sessions went"
-            )),
-        }
-    }
-
-    async fn recall(
-        &self,
-        asked: &serde_json::Value,
-    ) -> Result<serde_json::Map<String, serde_json::Value>, String> {
-        Shared::recall(self, asked).await
-    }
-}
-
 /// The sessions among `all` that `name` names, in any case: each listed
 /// by it as its address, and only where none is, each whose own address
 /// it is ([`Session::says_its_own`]). A session says its own address,
@@ -14721,7 +14674,8 @@ impl<S: Store> Shared<S> {
             | Request::Stops(_)
             | Request::StartsOf(_)
             | Request::RelayedEnded(_)
-            | Request::EndedFrom(_) => Err("answered by `of_an_end`".to_owned()),
+            | Request::EndedFrom(_)
+            | Request::RegrowFor(_) => Err("answered by `of_an_end`".to_owned()),
             Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
@@ -23571,11 +23525,9 @@ impl<S: Store> Shared<S> {
             // is counted until this ends, which is once that group is
             // gone, not once it is asked to stop: one that goes on past
             // that word keeps its place until it is killed.
-            tokio::spawn(async move {
-                let told = (session, temporary);
-                run::fed::here(words, folder, told, by, (unset, bounds), input, ran).await;
-                drop(beside);
-            });
+            let run = (words, folder, (session, temporary));
+            let (how, to) = ((by, unset, bounds), (ran, beside));
+            self.begins(asked.laid.take(), run, how, input, to, &mut started);
             run_at_commit::ends(laid, said)
         } else if bounds {
             // Its needs pin it here ([`run_beside::misses`]), where it
@@ -26015,6 +25967,7 @@ mod tests {
     pub(super) use kept_beside::runs_of;
     use kept_beside::{held_of, inboxes, parks_of, procs_of};
     // And a run fed its asker's input at a node's socket.
+    mod laid_run;
     mod run_fed;
     // And a start that waits for a machine to be fed.
     mod fed_wait;
@@ -43545,12 +43498,12 @@ esac
         );
         assert_eq!(
             asked("QEST-20261116-SKIFFS", "memory/chart.md").await,
-            Err("the quest's hypha names no such document".to_owned()),
+            Err("the hypha's record names no such document".to_owned()),
             "a file of its memory is never sent"
         );
         assert_eq!(
             asked("QEST-20261116-ABSENT", "README.md").await,
-            Err("this node holds no such quest".to_owned()),
+            Err("this node holds no such hypha".to_owned()),
         );
         let Ok(Response::Hypha(kept)) = asked("QEST-20261116-TERNS1", "README.md").await else {
             panic!("the node answers with the record alone");
@@ -43561,7 +43514,7 @@ esac
                 &json!("Fish"),
                 &Some(crate::wire::Document::Kept(crate::wire::Kept::Home))
             ),
-            "a quest that keeps its documents home is answered by its record"
+            "a hypha that keeps its documents home is answered by its record"
         );
     }
 

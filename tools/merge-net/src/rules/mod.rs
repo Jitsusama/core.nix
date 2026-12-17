@@ -5,8 +5,11 @@
 //! main's lists have moved (`heard`, `agree`).
 
 pub mod agree;
+mod by_area;
 pub mod heard;
 pub mod lock;
+
+pub use by_area::ByArea;
 
 use crate::watch::Changed;
 
@@ -50,8 +53,23 @@ pub fn areas() -> Vec<Area> {
 }
 
 /// Read areas from lines of `name: path... => test...`, skipping comments
-/// and blank lines, or say which line doesn't read.
+/// and blank lines, or say which line doesn't read. No two share a
+/// name, which is how an area is told from another once read.
 pub fn parse(text: &str) -> Result<Vec<Area>, String> {
+    let areas = lines(text)?;
+    let twice = areas.iter().enumerate().find_map(|(at, area)| {
+        let earlier = &areas[..at];
+        let again = earlier.iter().any(|earlier| earlier.name == area.name);
+        again.then(|| area.name.clone())
+    });
+    match twice {
+        Some(name) => Err(format!("an area is named twice: {name}")),
+        None => Ok(areas),
+    }
+}
+
+/// Each line of `text` as its area, or the first that doesn't read.
+fn lines(text: &str) -> Result<Vec<Area>, String> {
     text.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
@@ -369,6 +387,12 @@ mod tests {
     fn a_line_without_its_tests_is_refused() {
         parse("boot: modules/plymouth/*").expect_err("a line with no `=>` was read");
         parse("boot: => vm-boot-*").expect_err("a line with no paths was read");
+        let twice = parse("boot: a/* => vm-a\nlock: b/* => vm-b\nboot: c/* => vm-c\n");
+        assert_eq!(
+            twice,
+            Err("an area is named twice: boot".to_owned()),
+            "two areas of one name were read, though a name is how one is told from another"
+        );
         parse("# a comment\n\nboot: a/* => vm-a\n")
             .expect("a comment or a blank line was taken for an area");
     }
@@ -553,10 +577,11 @@ mod tests {
                      changed  vm-desktop-looks-rows\n";
         let source = "modules/agents/src/cell_page.rs modules/agents/src/lib.rs \
                       modules/agents/src/networks_place.rs modules/agents/src/rested.rs \
-                      modules/agents/src/started_by.rs modules/agents/src/watching.rs";
+                      modules/agents/src/started_by.rs modules/agents/src/watching.rs \
+                      modules/daemon-serve/src/serve/demand.rs";
         let beside = "check-descriptions/agents-makes-the-launchers-rows.nix \
                       modules/agents/contract/README.md modules/agents/contract/realm.json \
-                      modules/daemon-serve/checks.nix modules/daemon-serve/src/serve/demand.rs";
+                      modules/daemon-serve/checks.nix";
         let found = first(
             &areas(),
             &words(&format!("{beside} {source}")),
@@ -584,15 +609,47 @@ mod tests {
             None,
         );
         assert_eq!(found.subtests, words("vm-desktop-looks"));
-        // A head that moves no file of the source names neither by this
-        // line, whatever of the daemon's else it moves.
+        // The daemon is compiled from more than its own source, and a row
+        // reworded through its lock or a crate it reads is the same
+        // change by another door (the round on #13722). Each pattern of
+        // the line is walked alone, so one taken off it is missed (the
+        // round on #13843: the serving crate's came off and none failed).
+        for compiled in [
+            "modules/agents/Cargo.lock",
+            "modules/agents/Cargo.toml",
+            "modules/agents/src/rested.rs",
+            "modules/daemon-serve/Cargo.toml",
+            "modules/daemon-serve/src/serve/demand.rs",
+            "modules/ready-rows/Cargo.toml",
+            "modules/ready-rows/src/fuzzy.rs",
+            "modules/system/Cargo.toml",
+            "modules/system/src/homes.rs",
+            "modules/terminal-kit/Cargo.toml",
+            "modules/terminal-kit/src/environment.rs",
+        ] {
+            let found = first(&areas(), &words(compiled), Some(moved), None);
+            assert_eq!(found.subtests, pinned, "{compiled} names neither");
+        }
+        // A head that moves nothing the daemon is compiled from names
+        // neither by this line, whatever of the daemon's else it moves.
         let found = first(
             &areas(),
-            &words(&format!("{beside} modules/agents/Cargo.toml")),
+            &words(&format!("{beside} modules/agents/package.nix")),
             Some(moved),
             None,
         );
         assert_eq!(found, Needs::default());
+        // What else it is built with is left to the net, as the line says.
+        let left = "modules/agents/contract/places.json modules/agents/tests/words.json \
+                    modules/quickshell/launcher/words/agents.json \
+                    modules/spend-watch/contract/collection/hold-renting.json \
+                    modules/theme/glyphs.nix";
+        let found = first(&areas(), &words(left), Some(moved), None);
+        assert_eq!(
+            found.subtests,
+            Vec::<String>::new(),
+            "a file the line leaves to the net names one"
+        );
     }
 
     #[test]

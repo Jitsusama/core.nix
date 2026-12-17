@@ -62,6 +62,7 @@ const HEADINGS: &[(&str, &[&str])] = &[
         "Work",
         &[
             "run",
+            "ran",
             "act",
             "lend",
             "forge",

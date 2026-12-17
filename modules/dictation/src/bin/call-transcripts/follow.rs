@@ -156,8 +156,6 @@ pub fn follow(
     let mut on_call: Option<String> = None;
     // Held from a call's start to its end.
     let mut awake: Option<Awake> = None;
-    // The calls Joel stopped, never transcribed again while this runs.
-    let mut stopped: HashSet<String> = HashSet::new();
     // The notice saying the call is being transcribed, withdrawn once it
     // isn't, as the call ends or its transcribing stops.
     let mut offered: Option<notices::Shown> = None;
@@ -173,12 +171,15 @@ pub fn follow(
             Ok(Heard::Graph(array)) => graph.take(&array),
             Ok(Heard::Stop(key)) => {
                 if let Some(mut stopping) = recording.take_if(|now| now.key == key) {
+                    // Said in the book, which holds the calls stopped, before
+                    // the recorders stop: hear is told both sides are done as
+                    // they do, and keeps no voice from a call stopped.
+                    book.lock().stop(&key);
                     stopping.stop();
                     if let Some(said) = offered.take() {
                         said.withdraw();
                     }
                     eprintln!("call-transcripts: transcribing stopped, {key}");
-                    stopped.insert(key);
                 }
             }
             Err(RecvTimeoutError::Timeout) => {}
@@ -195,7 +196,7 @@ pub fn follow(
                 if let Some(held) = Awake::hold() {
                     awake.replace(held);
                 }
-                if stopped.contains(&key) {
+                if book.lock().stopped(&key) {
                     eprintln!("call-transcripts: a call stopped is rejoined, {key}");
                     continue;
                 }

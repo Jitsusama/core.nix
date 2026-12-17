@@ -41,6 +41,15 @@
 //! any of the three commits, a count or a main that can't be read,
 //! another check failing at the merge, or the check failing any other
 //! way leaves the head refused as it was (`held.rs`).
+//!
+//! Such a head is told why its own rise wasn't weighed, in a line
+//! before its refusal. The refusal ends with the room origin's main
+//! has and how many lines to fold, which reads as a rise that fitted
+//! no room: a writer who folds, commits and gates again for a main
+//! nix couldn't read in time pays what the ruling was to spare. And
+//! where a build of the weighing was stopped, killed or never begun,
+//! nothing was learnt of the head, so its no is one that is written
+//! over no yes (`ready/stands.rs`).
 
 use std::path::Path;
 
@@ -64,6 +73,10 @@ const WEIGHS: &str = "the merge fails for a held count, so it is built there twi
 /// What is said after the rises of a head that merges over a figure.
 const AFTER: &str = "Main counts over a figure from this merge until a fold or the figure's \
                      keeper brings it back under";
+
+/// How the line opens that says why a head's own rise wasn't weighed.
+const UNWEIGHED: &str = "this head's own rise wasn't weighed against the room at the main its \
+                         gate was joined on";
 
 /// What the check of held counts said at a commit.
 pub(super) struct There<'a> {
@@ -102,9 +115,23 @@ pub(super) enum Judged {
     /// A rise fits no room: what its refusal goes on to say.
     Short(String),
     /// A count, a figure or a main couldn't be read, or the head
-    /// raises nothing: it is refused as it was.
-    Unread,
+    /// raises nothing: it is refused as it was, and this is why its
+    /// rise wasn't weighed.
+    Unread(String),
 }
+
+/// Why a rise in `name`, held at `figure` at the merge, isn't weighed
+/// by what the check said at `at`, which is `which` commit.
+fn uncounted(name: &str, figure: u64, which: &str, at: &str) -> Judged {
+    Judged::Unread(format!(
+        "what the check of held counts said at {}, {which}, gives no count of {name} held \
+         at {figure}, the figure the merge holds it at",
+        short(at)
+    ))
+}
+
+/// What the main a head's gate was joined on is called.
+const ITS_JOIN: &str = "the main its gate was joined on";
 
 /// How a head stands whose merge the check fails for a count alone,
 /// saying `at_merge` there, by what the check said at origin's `main`
@@ -118,7 +145,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
             .counts(name, held)
             .filter(|(_, mains)| *mains == figure);
         let Some((at_main, _)) = at_main else {
-            return Judged::Unread;
+            return uncounted(name, figure, "origin's main", main.at);
         };
         // A count the head doesn't raise is main's own, over there too.
         let Some(by) = merged.checked_sub(at_main).filter(|by| *by > 0) else {
@@ -128,19 +155,19 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
         // lesser of the rooms at their two mains.
         let mut least: Option<(u64, u64, &str)> = None;
         for join in joins {
-            let Some((counted, joins_figure)) = join.counts(name, held) else {
-                return Judged::Unread;
+            let counts = join
+                .counts(name, held)
+                .filter(|(_, joins)| *joins == figure);
+            let Some((counted, _)) = counts else {
+                return uncounted(name, figure, ITS_JOIN, join.at);
             };
-            if joins_figure != figure {
-                return Judged::Unread;
-            }
             let room = figure.saturating_sub(counted);
             if least.is_none_or(|(least, ..)| room < least) {
                 least = Some((room, counted, join.at));
             }
         }
         let Some((room, counted, at)) = least else {
-            return Judged::Unread;
+            return Judged::Unread(format!("no main was read as {ITS_JOIN}"));
         };
         let rise = Rise {
             name,
@@ -153,7 +180,7 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
         if by <= room {
             fits.push(format!(
                 "{opens}, {} over the figure {figure}, and merges all the same: its rise \
-                 fits the room of {room} at {at}, the main its gate was joined on, the \
+                 fits the room of {room} at {at}, {ITS_JOIN}, the \
                  figure less the {counted} counted there",
                 merged.saturating_sub(figure)
             ));
@@ -171,13 +198,15 @@ pub(super) fn judged(at_merge: &str, main: &There, joins: &[There], held: Held) 
     match (fits.is_empty(), short_of.is_empty()) {
         (_, false) => Judged::Short(short_of.join("; ")),
         (false, true) => Judged::Fits(format!("{}. {AFTER}", fits.join("; "))),
-        (true, true) => Judged::Unread,
+        (true, true) => {
+            Judged::Unread("it raises no count that is over its figure at the merge".to_owned())
+        }
     }
 }
 
 /// Whether nix, saying `said` of a build, names a builder that ended
 /// as code-health does for a count over its figure.
-fn ended_over(said: &str) -> bool {
+pub(super) fn ended_over(said: &str) -> bool {
     said.lines()
         .map(str::trim_start)
         .filter(|line| {
@@ -214,10 +243,73 @@ pub(super) struct Asks<'a> {
     pub logged: &'a dyn Fn(&str) -> Option<String>,
     /// The figure a commit's tree holds a count at.
     pub held: Held<'a>,
-    /// The mains the head's gates were joined on, where they are read.
-    pub joined: &'a dyn Fn() -> Option<Vec<String>>,
+    /// The mains the head's gates were joined on, or why none is read.
+    pub joined: &'a dyn Fn() -> Result<Vec<String>, String>,
     /// Says a line to whoever asked.
     pub say: &'a dyn Fn(&str),
+    /// Marks the no in hand as one that learnt nothing of the head.
+    pub unjudged: &'a dyn Fn(),
+}
+
+/// How a build of `asks` that learnt nothing of its checks `ended`,
+/// which is marked as learning nothing of the head; else `failed`,
+/// where it ended by itself, a check having failed or nix having
+/// said why it built none.
+fn ended_as(ended: Ended, failed: &'static str, asks: &Asks) -> &'static str {
+    let how = match ended {
+        Ended::Itself | Ended::Builder(_) => return failed,
+        Ended::Stopped => "was stopped at its limit",
+        Ended::Killed => "was ended by a signal",
+        Ended::Unrun => "wasn't begun, nix not having run here",
+    };
+    (asks.unjudged)();
+    how
+}
+
+/// What the check of held counts said, built alone at `lands` after
+/// the `rest` of a head's checks were built there without it, where
+/// those pass and it fails as code-health ends for a count over its
+/// figure: else why the head's rise isn't weighed.
+fn alone_at(lands: &str, rest: &[&str], asks: &Asks) -> Result<String, String> {
+    if let Some(Err(unbuilt)) = (!rest.is_empty()).then(|| (asks.build)(lands, rest)) {
+        let failed = "failed, so a count isn't all it fails for";
+        let how = ended_as(unbuilt.ended, failed, asks);
+        return Err(format!("the build of the other checks at the merge {how}"));
+    }
+    let how = match (asks.build)(lands, &[CHECK]) {
+        Err(Unbuilt {
+            ended: Ended::Builder(_),
+            said,
+        }) if ended_over(&said) => return Ok(said),
+        Ok(()) => "passed",
+        Err(unbuilt) => {
+            let failed = "failed another way than for a count over its figure";
+            ended_as(unbuilt.ended, failed, asks)
+        }
+    };
+    Err(format!(
+        "the build of the check of held counts alone at the merge {how}"
+    ))
+}
+
+/// What the check of held counts said at each of `joins`, the mains
+/// a head's gates were joined on, as `asks` reads it: else why the
+/// head's rise isn't weighed, which is marked as learning nothing of
+/// the head, nix having said nothing in the time it had.
+fn logs_of(joins: &[String], asks: &Asks) -> Result<Vec<String>, String> {
+    joins
+        .iter()
+        .map(|join| {
+            (asks.logged)(join).ok_or_else(|| {
+                (asks.unjudged)();
+                format!(
+                    "nix said nothing of the check of held counts at {}, {ITS_JOIN}, by \
+                     its kept log or by building it there",
+                    short(join)
+                )
+            })
+        })
+        .collect()
 }
 
 /// `refused`, the refusal of a head at `lands`, what it lands on
@@ -225,7 +317,8 @@ pub(super) struct Asks<'a> {
 /// what is said beside the yes, where the merge fails for a held
 /// count alone and each rise of the head's own fits the room at the
 /// main its gate was joined on; else ended as [`roomed`] ends it, or
-/// with the room at that main where it is the larger.
+/// with the room at that main where it is the larger. Where the rise
+/// couldn't be weighed against that room, why is said first.
 pub(super) fn fitted_by(
     refused: String,
     (lands, main): (&str, &str),
@@ -236,38 +329,36 @@ pub(super) fn fitted_by(
         return Err(refused);
     }
     let mains = (asks.logged)(main);
-    let as_it_was = |refused: String| roomed(refused, &|| mains.clone());
     let Some(at_main) = mains.as_deref() else {
         return Err(refused);
     };
-    // A head whose gate was joined on origin's main as it stands has
-    // that main's room, which the merge has just been found over.
-    let joins = (asks.joined)().filter(|joins| joins.iter().any(|join| join != main));
-    let Some(joins) = joins else {
-        return Err(as_it_was(refused));
+    let as_it_was = |refused: String, why: &str| {
+        (asks.say)(&format!("{UNWEIGHED}: {why}"));
+        roomed(refused, &|| mains.clone())
     };
+    let joins = match (asks.joined)() {
+        Ok(joins) => joins,
+        Err(why) => return Err(as_it_was(refused, &why)),
+    };
+    // A head whose gate was joined on origin's main as it stands has
+    // that main's room, which the merge has just been found over: it
+    // is weighed, as it was, and so told nothing more.
+    if joins.iter().all(|join| join == main) {
+        return Err(roomed(refused, &|| mains.clone()));
+    }
     (asks.say)(WEIGHS);
     let rest: Vec<&str> = checks
         .iter()
         .copied()
         .filter(|check| *check != CHECK)
         .collect();
-    if !rest.is_empty() && (asks.build)(lands, &rest).is_err() {
-        return Err(as_it_was(refused));
-    }
-    let Err(Unbuilt {
-        ended: Ended::Builder(_),
-        said: at_merge,
-    }) = (asks.build)(lands, &[CHECK])
-    else {
-        return Err(as_it_was(refused));
+    let at_merge = match alone_at(lands, &rest, asks) {
+        Ok(at_merge) => at_merge,
+        Err(why) => return Err(as_it_was(refused, &why)),
     };
-    if !ended_over(&at_merge) {
-        return Err(as_it_was(refused));
-    }
-    let logs: Option<Vec<String>> = joins.iter().map(|join| (asks.logged)(join)).collect();
-    let Some(logs) = logs else {
-        return Err(as_it_was(refused));
+    let logs = match logs_of(&joins, asks) {
+        Ok(logs) => logs,
+        Err(why) => return Err(as_it_was(refused, &why)),
     };
     let theres: Vec<There> = joins
         .iter()
@@ -284,7 +375,7 @@ pub(super) fn fitted_by(
             Ok(())
         }
         Judged::Short(told) => Err(format!("{refused}; {told}")),
-        Judged::Unread => Err(as_it_was(refused)),
+        Judged::Unread(why) => Err(as_it_was(refused, &why)),
     }
 }
 

@@ -143,16 +143,29 @@ const LOGS: usize = 8;
 /// of mycelium's Nix, and the list of checks left to it.
 const GATE: [&str; 3] = ["mycelium/scripts", "mycelium/nix", super::LEFT];
 
-/// The files under [`GATE`]'s folders the gate is not made of: the
-/// scripts that cut and test the pages, which it neither runs nor
-/// reads. Only a check of the pages runs them, in the second step
-/// (`mycelium/nix/checks.nix`). On 17 December 2026 main moved the
-/// second, and every head made again across that was lent no gate
-/// with only pages apart.
+/// Two files under [`GATE`]'s folders, the scripts that cut and test
+/// the pages: the gate is made of neither. Only a check of the pages
+/// runs them, in the second step (`mycelium/nix/checks.nix`). On 17
+/// December 2026 main moved the second, and every head made again
+/// across that was lent no gate with only pages apart. A head whose
+/// own change moves one that main moved too is still lent nothing:
+/// it is a file of the change that is no page ([`unmoved`]).
 const ASIDE: [&str; 2] = [
     "mycelium/scripts/protocol-pages.sh",
     "mycelium/scripts/protocol-pages-test.sh",
 ];
+
+/// Whether `file` is one the writers' gate is made of: [`GATE`]'s
+/// list or a file under one of its folders, and none of [`ASIDE`].
+/// A yes that stands past a move of main asks it too
+/// (`weighed/apart.rs`), so one list says the gate in both places.
+pub(in crate::ready) fn of_the_gate(file: &str) -> bool {
+    let within = |gate: &&str| {
+        let rest = file.strip_prefix(*gate);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    };
+    GATE.iter().any(within) && !ASIDE.contains(&file)
+}
 
 /// The most letters GitHub keeps of a status's description.
 pub(in crate::ready) const DESCRIBED: usize = 140;
@@ -457,8 +470,7 @@ fn regated(repo: &Path, base: &str, branched: &str) -> Result<(), String> {
             super::super::plainly(&why)
         )
     })?;
-    let of_the_gate = |file: &&str| !file.is_empty() && !ASIDE.contains(file);
-    match moved.split('\0').find(of_the_gate) {
+    match moved.split('\0').find(|file| of_the_gate(file)) {
         None => Ok(()),
         Some(file) => Err(format!(
             "main moved {}, which the gate is made of, between that head's base and this \

@@ -158,7 +158,7 @@ fn a_plain_title_is_said_and_one_left_unsaid_is_named_in_the_log() {
         (Value::Null, Value::Null),
         "a title that reads as a header or a key is left unsaid, as its README is kept"
     );
-    let line = "mycelium: a quest's README says a word shaped like a token, which its record \
+    let line = "mycelium: a hypha's README says a word shaped like a token, which its record \
                 leaves unsaid: QEST-20261116-BASICS's title (what a request's header carries), \
                 QEST-20261116-SKLEAR's title (a token told by how it opens)";
     assert_eq!(

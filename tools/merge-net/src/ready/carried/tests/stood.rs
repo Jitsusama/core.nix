@@ -176,6 +176,17 @@ fn a_revert_comes_too_late_for_a_test_named_whole_or_of_an_area_main_moved() {
         "a test of a module's source, owed by its subtests, was held to main by main's \
          move of that source"
     );
+    // It is the area that holds none, not its test: main moving an
+    // area that guards the test beside the source still holds the head.
+    assert_eq!(
+        by_subtests(&["vm-rows"], &["rows/src/place.rs", "every/one"]),
+        Some(
+            "a revert comes too late for vm-rows, a test of the area \"every\", which \
+             main moved (every/one)"
+                .to_owned()
+        ),
+        "a test a module's source names was let stand though main moved an area that guards it"
+    );
     // The first area that names the test is one main left alone, and
     // the second path of an area is the one main moved.
     assert_eq!(

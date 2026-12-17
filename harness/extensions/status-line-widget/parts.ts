@@ -24,8 +24,15 @@
  * extension's status, by its paint (`statusTone` in
  * lib/ui/footer-mark.ts), which its caller reads with the theme.
  *
+ * Three fields say their person sets them by hand, with a key: the
+ * model, how hard it thinks and the panel's height. A presence holds
+ * a line's words to a pace of its own, half a minute, and tells
+ * these with no wait of its own (lib/mesh/presence-pace.ts), since a
+ * key that isn't echoed on the line reads as broken.
+ *
  * `paced` says them no oftener than a presence should be written: the
- * meter moves with every message.
+ * meter moves with every message. It holds a part set by hand as any
+ * other, so one is up to that pace late in reaching the presence.
  */
 
 import { stripVTControlCharacters } from "node:util";
@@ -153,6 +160,10 @@ export function parts(
 	) => {
 		if (text !== "") side.push({ text, rank, ...(tone ? { tone } : {}) });
 	};
+	/** A field its person sets by hand. */
+	const set = (side: SaidPart[], text: string, rank: number) => {
+		if (text !== "") side.push({ text, rank, byHand: true });
+	};
 
 	put(left, place(facts, scrub), RANK.place);
 	if (facts.git) {
@@ -163,9 +174,9 @@ export function parts(
 			facts.git.conflicted ? "alert" : "warning",
 		);
 	}
-	put(left, shortenModel(facts.model), RANK.model);
+	set(left, shortenModel(facts.model), RANK.model);
 	if (facts.thinking !== "" && facts.thinking !== "off") {
-		put(
+		set(
 			left,
 			[facts.marks.thinking, facts.thinking]
 				.filter((word) => word !== "")
@@ -182,7 +193,7 @@ export function parts(
 			toneOf(status),
 		);
 	}
-	if (facts.panel) put(right, plain(facts.panel), RANK.panel);
+	if (facts.panel) set(right, plain(facts.panel), RANK.panel);
 	put(
 		right,
 		[textOf(facts.context), facts.rate ?? ""]

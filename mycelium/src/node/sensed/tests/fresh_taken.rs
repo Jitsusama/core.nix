@@ -3,7 +3,10 @@
 //! read for an earlier asker, and the change may have moved since
 //! with no reader to see it. So the sense is told nothing of it as
 //! it is taken, and how the change stands once a receptor says it
-//! again, by what was read then.
+//! again, by what was read then. A sense of the repository above the
+//! change keeps it no fresher for a sense of the change itself: a
+//! repository's reading says the open changes it is shown, so one
+//! that ended unseen beneath it is said no more.
 
 use super::*;
 
@@ -45,5 +48,46 @@ fn a_sense_newly_taken_is_told_no_head_read_before_anything_sensed_its_change() 
         told[0]["fields"],
         json!({"state": "open", "head": SINCE, "updated": "2026-12-16T11:21:08Z"}),
         "by the head read then"
+    );
+}
+
+// A council's reading of the first fix: a cell that senses the
+// whole repository kept every change beneath it from being marked,
+// though its reading says no change it isn't shown.
+#[test]
+fn a_sense_newly_taken_beneath_a_wider_one_is_told_no_head_the_wider_one_kept() {
+    let tray = tray();
+    let change = format!("{TERN}/12");
+    let sense = format!("{change} on=state,head,conflicts");
+    // One cell senses the repository throughout. Another senses the
+    // change by its number, is told its head, and goes.
+    let wide = ("cccccc", cell("CCCCCC", &[TERN]));
+    let by_number = ("bbbbbb", cell("BBBBBB", &[&sense]));
+    tray.stand(&cells(&[wide.clone(), by_number]), 1_000);
+    found(
+        &tray,
+        &[line(12, json!({"state": "open", "head": BEFORE}))],
+        2,
+    );
+    tray.stand(&cells(std::slice::from_ref(&wide)), 3_000);
+    // The change is merged unseen, so the repository's reading says
+    // it no more. A cell comes to sense it by its number.
+    let newly = ("aaaaaa", cell("AAAAAA", &[&sense]));
+    tray.stand(&cells(&[wide, newly]), 4_000);
+    assert_eq!(
+        read(&tray, 0)[0]["told"],
+        json!([]),
+        "a sense of the change is told no head only a sense of its repository kept"
+    );
+    found(
+        &tray,
+        &[line(12, json!({"state": "merged", "head": SINCE}))],
+        60,
+    );
+    let told = &read(&tray, 0)[0]["told"];
+    assert_eq!(
+        (&told[0]["fields"], &told[0]["changed"]),
+        (&json!({"state": "merged", "head": SINCE}), &json!([])),
+        "once the change is read by its number the sense is told how it stands"
     );
 }

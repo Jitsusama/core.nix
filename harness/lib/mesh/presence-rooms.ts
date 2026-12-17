@@ -37,6 +37,16 @@
  * say, or one no room would refuse. It can't see a room, so it says
  * only what this machine's own folders show, and for a session's own
  * trees the refusal at the ask stays the answer.
+ *
+ * The line is said under two keys. A node reads `refusesCarry` and,
+ * where that is absent or null, `refusesRooms`; a node from before
+ * the first key reads the second alone and weighs a session saying
+ * only the first as one that said nothing (mycelium's
+ * protocol/carrying-a-quest.md). So both are said, the same line
+ * under each, and a presence read here is read newer key first. The
+ * older key goes once nothing a session can stand on reads it alone:
+ * no node, and no harness from before the newer key, which holds
+ * the older alone and writes a presence back so at a park.
  */
 
 import { isAbsolute } from "node:path";
@@ -57,11 +67,46 @@ import { cutWhole, oneLine } from "./one-line.ts";
 /** The most characters of it a presence holds, before the mark of a cut. */
 export const REFUSES_ROOMS_CHARS = 300;
 
-/** What a presence read from disk says of rooms, held to its shape. */
-export function refusesRoomsSaid(value: unknown): { refusesRooms?: string } {
+/** What a presence says of rooms: one line under its two keys, or nothing. */
+export interface RefusesSaid {
+	/**
+	 * Why a carry to any room would be refused for a tree its session
+	 * or its quest holds, on one line; missing while none would, while
+	 * its trees can't be read, and from a peer whose harness doesn't say.
+	 */
+	readonly refusesCarry?: string;
+	/** The same line under its older key, for a node that reads only that. */
+	readonly refusesRooms?: string;
+}
+
+/** `value`, a line a presence says of rooms, held to its shape under both keys. */
+export function refusesRoomsSaid(value: unknown): RefusesSaid {
 	if (typeof value !== "string") return {};
 	const said = cutWhole(oneLine(value), REFUSES_ROOMS_CHARS);
-	return said === "" ? {} : { refusesRooms: said };
+	return said === "" ? {} : { refusesCarry: said, refusesRooms: said };
+}
+
+/**
+ * What a presence read from disk says of rooms: the newer key where
+ * it is a line, the older otherwise.
+ *
+ * A node parts from this in one place. Where the newer key is said
+ * in a shape that is no line (`false`, a number, a blank), a node
+ * reads no older key and keeps the session all the same, its words
+ * unread. What is read here is written back at a park, so holding
+ * nothing there would turn a session a node keeps into one that said
+ * nothing; the older key's line is held instead, which a node reads
+ * as a refusal. With no line under either, nothing is held, as from a
+ * harness before the newer key.
+ */
+export function refusesReadIn(one: {
+	readonly refusesCarry?: unknown;
+	readonly refusesRooms?: unknown;
+}): RefusesSaid {
+	const newer = refusesRoomsSaid(one.refusesCarry);
+	return newer.refusesCarry === undefined
+		? refusesRoomsSaid(one.refusesRooms)
+		: newer;
 }
 
 /** A session's quest as its README was last read. */
@@ -146,14 +191,14 @@ export function roomsRefusedOf(
 	from?: LeavingFrom,
 	now: () => number = Date.now,
 	quest: () => QuestRead | undefined = () => undefined,
-): () => { refusesRooms?: string } {
+): () => RefusesSaid {
 	if (dir === undefined) return () => ({});
 	let judged:
 		| {
 				readonly trees: string;
 				readonly listed: string;
 				readonly at: number;
-				readonly says: Said;
+				readonly says: RefusesSaid;
 		  }
 		| undefined;
 	return () => {
@@ -179,9 +224,6 @@ export function roomsRefusedOf(
 		return judged.says;
 	};
 }
-
-/** What a presence says of rooms: one line, or nothing. */
-type Said = { refusesRooms?: string };
 
 /** How long the same trees stand as judged before they are judged again. */
 const JUDGED_AGAIN_MS = 30_000;

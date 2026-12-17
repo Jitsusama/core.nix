@@ -1,7 +1,8 @@
 //! What the to-do daemon serves in version 1 of the shell's daemon
 //! interface (RSCH-20261029-0E8050, "Daemons: One Interface"), which
-//! daemon-serve speaks for every daemon: its kinds, and its two asks of its
-//! own, Joel's word on a to-do and on a look (acts.rs answers them).
+//! daemon-serve speaks for every daemon: its kinds, and its three asks of
+//! its own, Joel's word on a to-do and on a look, and the launcher's
+//! word that it drew a row (acts.rs answers them).
 
 use daemon_serve::asks::Domain;
 use serde_json::Value;
@@ -73,10 +74,63 @@ pub fn look_settled_of(said: &Value) -> Option<LookSettled> {
     })
 }
 
+/// The launcher's word that it drew the row of a to-do a session on
+/// another machine said: the to-do's identity, who says it and what
+/// its row shows, each as that to-do's record gives them in its acts'
+/// asks. One of the last two said in no words is kept as empty, which
+/// no to-do bears, so the word is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Drawn {
+    pub item: String,
+    pub of: String,
+    pub said: String,
+}
+
+/// The row drawn an ask says, if it's one:
+/// `{"ask": "drawn", "item", "of", "said"}`.
+pub fn drawn_of(said: &Value) -> Option<Drawn> {
+    (said["ask"] == "drawn").then(|| {
+        let field = |name: &str| said[name].as_str().unwrap_or("").to_owned();
+        Drawn {
+            item: field("item"),
+            of: field("of"),
+            said: field("said"),
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_row_said_drawn_is_read_as_its_item_who_says_it_and_what_it_shows() {
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "drawn", "item": "Q:a",
+                "of": "SKIFF1/s-skiff", "said": "2 [\"A\"]"})),
+            Some(Drawn {
+                item: "Q:a".to_owned(),
+                of: "SKIFF1/s-skiff".to_owned(),
+                said: "2 [\"A\"]".to_owned(),
+            }),
+            "the launcher's word that it drew a row"
+        );
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "drawn", "item": "Q:a", "of": 7})),
+            Some(Drawn {
+                item: "Q:a".to_owned(),
+                of: String::new(),
+                said: String::new(),
+            }),
+            "who says it or what it shows said in no words is kept as empty"
+        );
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "act", "act": "done", "item": "Q:a"})),
+            None,
+            "an act is no word that a row is drawn"
+        );
+    }
 
     #[test]
     fn a_to_dos_key_names_its_kind_however_many_colons_it_holds() {

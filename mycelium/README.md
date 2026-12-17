@@ -247,7 +247,11 @@ The harness mesh's messages and presence, carried between machines:
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
   free cores carry nothing of another's; one that takes runs still
-  is weighed and is not named there: the `cores` work
+  is weighed and is not named there. Those of `refusing` that hold a
+  run in hand or a session are named in `laden`, in order, left out
+  when none does, and while it names any the pack never reads
+  `one_fewer`, since their work is on no machine weighed. It says
+  of those weighed the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
   one that says its cores busy, by those and not by what its runs
@@ -328,8 +332,14 @@ The harness mesh's messages and presence, carried between machines:
   `since`, the second the one that has waited longest was first
   turned away: a machine silent, stopped, or whose facts are too
   old to place by, counts as none, so the figure is a floor, and a
-  line leaves it out where none waits. No verdict reads it and
-  nothing is started by it.
+  line leaves it out where none waits. While any is said one fewer
+  is not: a node sent the run nowhere at its last asking. Its cores
+  join no sum a verdict weighs. Where `since` is 900 seconds old
+  and no machine has room, one more says `more` 1 at the least,
+  though the placers' lists are short of none; where a machine has
+  room none is asked for, since a node reads a machine with a run
+  waiting at its door as taken whatever its load, and the sentence
+  says the run is a placer's to mend.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -537,7 +547,10 @@ The harness mesh's messages and presence, carried between machines:
   file is, that reads `empties` and then, on its second line, the
   whole path of the program that empties a machine. No file
   empties nothing, and so does one not taken and a node that
-  shares no quests, each of which the log says once. Where the node is the one to act
+  shares no quests, each of which the log says once. A third
+  file at `/etc/mycelium/fills`, held and read the same way,
+  reads `fills` and then the whole path of the program that
+  fills a machine the node started; no file fills nothing. Where the node is the one to act
   and its watch would empty a machine the arming file names, which
   is its to stop, it keeps new work off that machine by a cordon
   of its own and runs the program over every session there, as
@@ -605,7 +618,46 @@ The harness mesh's messages and presence, carried between machines:
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
   start one is only said, and a new machine is made by whoever
-  asks one. Known of the start: its
+  asks one. Between two looks, a node armed and the one to act
+  at its last reads the realm's balance each five seconds too,
+  and where two readings together say one more it asks stopped
+  machines started at once, not waiting for its watch to hold
+  that: as many as the reading says the realm is short, one
+  where it says no count, less the starts it asked so that are
+  out. The machines are those a look would start, the last
+  stopped first, and one it stopped a second ago is among them:
+  only a stop still under way holds a start of its machine
+  back. Such a start is out from its asking until the machine
+  is weighed among those that say their figures and its own
+  record says a session there would lack nothing, ten minutes
+  at the most, and one its provider didn't start is asked again
+  no sooner than twenty minutes on. Its end is a line as a
+  look's start is, and its log says it was at need. A look
+  begins no start while one of these is out, and these begin
+  none inside ten minutes of a look's start that ended well.
+  A machine the node started, by a look or at need, is filled
+  where root's third file says how: a machine stopped keeps its
+  disks and loses the sign-ins a session there needs, and the
+  node is the first to know it is up. It waits, ten minutes at
+  the most, until its own store says a link with the machine it
+  asked started was let in since, by a key or a dial that proved
+  the name, and then runs the program once as `PROGRAM MACHINE`,
+  given five minutes. The name is the one the node asked
+  started and never a word a link said, and a link let in on
+  its hello's word alone runs nothing. Its end is a line of the
+  day's file, as `{"at": "2026-12-16T09:00:00Z", "machine":
+  "skiff", "word": "armed", "fill": "osprey", "ended":
+  "filled"}`: `ended` is `filled`, `unlinked` or `{"unfilled":
+  {"code": N, "said": WORDS}}`. Nothing is tried again: a
+  machine left unfilled says what it lacks in its own record,
+  and its keeper fills it.
+  Known of the start at need: two readings five seconds apart
+  may say one more of a moment a third would take back, and the
+  machine so started is paid for until a stop's twenty quiet
+  minutes pass; a machine whose node says nothing of what a
+  session there would lack is out the whole ten minutes; and
+  a machine started is filled only where root laid the third
+  file. Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
@@ -724,7 +776,8 @@ The harness mesh's messages and presence, carried between machines:
   and left as it was, so a rule's change isn't read as the weights'.
 - `mycelium vita` says whether the swarm is well, as one count read
   from the node's own records in one ask: its cells alive and how each
-  stands, a cell the node judges stuck counted as stuck; the sessions
+  stands, a cell whose record says it stuck, by its node's word or
+  its own, counted as stuck; the sessions
   that ended in the last day by how the node saw each end; the
   questions unanswered and the oldest; what the cells sent this hour
   and how much of it the busiest five did; the receptors feeding,
@@ -904,7 +957,7 @@ The harness mesh's messages and presence, carried between machines:
   much memory. Each reads
   what the node answers and
   never a quest store, so a document its node keeps isn't read, and
-  why is said: its quest is marked to keep its documents home, it
+  why is said: its hypha is marked to keep its documents home, it
   holds something shaped like a token, or it is longer than an answer
   may be. On a worker machine, where a session has no node's socket, each asks
   the worker socket it is told (`MYCELIUM_WORKER_SOCKET`). A node has
