@@ -9,8 +9,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    DISK_FILLING, Decision, Judgement, Kits, Loads, Machine, Need, Weights, Work, decide_at, first,
-    heard_in_turn, machine, made_carrying, needing, now, place, placed,
+    DISK_FILLING, Decision, Judgement, Kits, Limit, Loads, Machine, Need, Weights, Work, decide_at,
+    first, heard_in_turn, machine, made_carrying, needing, now, over, place, placed,
 };
 use crate::facts::WorkDisk;
 
@@ -117,6 +117,62 @@ fn where_each_machine_heard_with_room_is_filling_the_most_free_takes_the_work_by
         "osprey, with the most of its work disk free of the three heard with room: not \
          kestrel, with twice its memory free, nor tern, as good but for a GiB of disk, nor \
          skiff, under both lines but saturated"
+    );
+}
+
+// A disk short of full is a softer line than a machine that can't
+// run the work well: a machine heard with room takes work before one
+// over a limit, saturated or unheard, its work disk filling or not,
+// so no work piles on a machine that stalls it while disks short of
+// the line that refuses stand idle.
+#[test]
+fn a_filling_machine_heard_with_room_goes_before_one_over_saturated_or_unheard() {
+    let filling = with_work_free(machine("kestrel", "linux", 30, &[]), 370);
+    let under = || with_work_free(machine("tern", "linux", 60, &[]), 900);
+    let mut hot = under();
+    hot.room.as_mut().expect("a room").saturated = Some(true);
+    let mut silent = under();
+    silent.room.as_mut().expect("a room").said_at = "2026-10-29T05:50:00Z".to_owned();
+    let rest = [
+        (over(under(), &[Limit::Cpu]), "over a limit of its queue's"),
+        (hot, "saturated"),
+        (silent, "unheard"),
+    ];
+    for (other, how) in rest {
+        assert_eq!(
+            placed(&place(&needing(Vec::new()), &[other, filling.clone()])),
+            Some("kestrel"),
+            "kestrel, its work disk filling, before tern, under both lines but {how}"
+        );
+    }
+}
+
+// The tier is a work disk's alone. A home's disk its guard says is
+// filling lays the same key, and its guard clears what has waited a
+// while, so it only weighs, and lightly.
+#[test]
+fn a_homes_disk_its_guard_says_is_filling_only_weighs() {
+    let mut guarded = machine("kestrel", "linux", 60, &[]);
+    guarded.disk_band = Some(crate::disk::Band::Filling);
+    let plain = machine("tern", "linux", 30, &[]);
+    assert_eq!(
+        placed(&place(&needing(Vec::new()), &[guarded, plain])),
+        Some("kestrel"),
+        "with twice the memory free it goes first, though its guard says its disk is filling"
+    );
+}
+
+#[test]
+fn work_that_tolerates_a_disk_filling_goes_where_it_would_with_none() {
+    let filling = with_work_free(machine("kestrel", "linux", 60, &[]), 370);
+    let under = with_work_free(machine("tern", "linux", 30, &[]), 371);
+    let mut tolerant = needing(Vec::new());
+    tolerant.tolerates = vec![DISK_FILLING.to_owned()];
+    assert_eq!(
+        placed(&place(&tolerant, &[filling, under])),
+        Some("kestrel"),
+        "the machine with the more headroom, its work disk filling: the key is the work's to \
+         tolerate, and tolerating it lifts the tier with the weight"
     );
 }
 
