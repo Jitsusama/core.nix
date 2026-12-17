@@ -1096,9 +1096,13 @@ onLinux {
   # is run as it is kept, and to those of a branch asked by its name
   # and a ref beside the branches in tests/refs-git-names.sh, the same
   # way: read by that one ls-remote, a named branch that isn't there
-  # said with no commit. Then the program a machine's reader is told
-  # for its word, with the real git, reads a repository made here, at
-  # the path the machine named for it, as each ref's commit
+  # said with no commit, an answer that lists nothing a read that
+  # failed, a unit above a ref beside the branches read as each the
+  # machine names beneath it, and three hundred named branches read by
+  # the same few programs as one. Then the program a machine's reader
+  # is told for its word, with the real git, reads a repository made
+  # here, at the path the machine named for it, as each ref's commit,
+  # and the ref the machine names for a unit above it
   # (tests/refs-reads-a-repository.sh).
   mycelium-refs-git-reads-each-head =
     let
@@ -1109,6 +1113,7 @@ onLinux {
         // {
           senses.open = [ "refs/library" ];
           readers.refs.repositories.library = "library.git";
+          readers.refs.others = [ "judged/main" ];
         }
       );
     in
@@ -6948,10 +6953,13 @@ onLinux {
   # naming none says and reads nothing, so no machine's units change
   # until it names one. One whose nodes are built from a mycelium that
   # reads no name says no branch by its name, which that node would
-  # shut every unit over.
+  # shut every unit over, and is warned at its switch, whether that
+  # source lacks the file or holds the line only in a comment. One
+  # naming the most refs beside the branches says the eight shapes a
+  # table may say of one source, and no more.
   mycelium-refs-reader-reads-the-heads-named =
     holds "mycelium-refs-reader-reads-the-heads-named"
-      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one whose nodes read no name says a branch by its name, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
+      "A Linux machine naming a repository and opening it to its cells' senses doesn't say the refs source as a unit for each word with main, each ref named beside the branches and a branch by a name of one part to four, and a hex head, one naming three refs beside the branches doesn't say eight shapes, one whose nodes read no name says a branch by its name or isn't warned, a ref beside the branches that is no two words, is under heads, is named twice or is a fourth isn't refused, has no reader of its own state on a timer each minute at a second its identity sets, or one naming none says the source or has a reader, one opening none has a reader, a Mac has one, a word no table takes or a URL holding a password or token isn't refused, or an ssh user or a plain URL is, or a minute isn't the least between reads."
       (
         let
           inherit (refsReading.systemd.user) services timers;
@@ -6982,7 +6990,24 @@ onLinux {
               check:
               !check.assertion
               && lib.hasPrefix "jitsusama.mycelium.readers.refs.others names what no table takes as a ref beside the branches: " check.message
-            ) (named (library // { readers.refs.others = others; })).assertions;
+            ) (withOthers others).assertions;
+          # The library's machine naming `others` beside its repository.
+          withOthers =
+            others:
+            named {
+              readers.refs = library.readers.refs // {
+                inherit others;
+              };
+            };
+          fullest = withOthers [
+            "a/b"
+            "c/d"
+            "e-2/f"
+          ];
+          # A machine whose nodes are built from a source that reads no
+          # name: what it says of the library, and whether it is warned.
+          older = name: named (library // { nodeFrom = standIn name; });
+          warned = home: lib.any (lib.hasInfix "reads no level said as `name`") home.warnings;
           typeRefuses =
             refs:
             let
@@ -7010,13 +7035,23 @@ onLinux {
           ++ lib.genList (_: "name") (at + 1)
         ) 4
         &&
-          (named (library // { nodeFrom = standIn "without"; })).jitsusama.mycelium.senses.sources.refs.units
-          == [
+          lib.all
+            (
+              name:
+              (older name).jitsusama.mycelium.senses.sources.refs.units == [
+                [
+                  [ "library" ]
+                  [ "main" ]
+                ]
+              ]
+              && warned (older name)
+            )
             [
-              [ "library" ]
-              [ "main" ]
+              "without"
+              "reads-no-name"
             ]
-          ]
+        && !warned refsReading
+        && !warned bothOn
         && lib.all refusesOthers [
           [ "judged" ]
           [ "judged/main/more" ]
@@ -7033,11 +7068,8 @@ onLinux {
             "g/h"
           ]
         ]
-        && !refusesOthers [
-          "a/b"
-          "c/d"
-          "e-2/f"
-        ]
+        && lib.all (check: check.assertion) fullest.assertions
+        && lib.length fullest.jitsusama.mycelium.senses.sources.refs.units == 8
         && refsReading.jitsusama.mycelium.senses.sources.refs.fields == { head = "hex"; }
         && services.sense-reader-refs.Service.StateDirectory == "sense-reader/refs"
         && lib.hasInfix "sense-reader-refs.json" (toString services.sense-reader-refs.Service.ExecStart)

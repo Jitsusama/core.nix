@@ -1194,7 +1194,7 @@ in
     { inherit (guards) assertions warnings; }
     { inherit (senses) assertions; }
     { inherit (readers) assertions warnings; }
-    { inherit (refs) assertions; }
+    { inherit (refs) assertions warnings; }
     { jitsusama.mycelium.senses.sources = refs.source; }
     { inherit (typed) warnings; }
     { jitsusama.mycelium.senses.sources = typed.source; }
