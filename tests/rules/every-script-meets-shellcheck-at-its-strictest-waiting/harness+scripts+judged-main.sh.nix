@@ -1,1 +1,1 @@
-{ "harness/scripts/judged-main.sh" = 34; }
+{ "harness/scripts/judged-main.sh" = 32; }

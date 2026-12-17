@@ -6,8 +6,8 @@
 # is laid alone as a run folder's run.sh and reads nothing beside it,
 # so no part of it can lie in a file of its own.
 #
-#   HEAD_SHA=SHA BRANCH=NAME [NET=1|MERGED=1] [MAIN_SHA=SHA] \
-#     HGATE_FOLDER=FOLDER bash hgate-run.sh
+#   HEAD_SHA=SHA BRANCH=NAME [NET=1 [SINCE_JUDGED=1]|MERGED=1] \
+#     [MAIN_SHA=SHA] HGATE_FOLDER=FOLDER bash hgate-run.sh
 #
 # gate-there-run.sh answers a merge that is being asked, with a word
 # and an exit. This answers a writer before any merge is asked: each
@@ -25,6 +25,28 @@
 # bare copy of the clone whose main is the commit's first parent: what
 # the landing brought is what is judged, on the main it made. A commit
 # origin's main doesn't hold is no landing, and ends 96.
+#
+# With SINCE_JUDGED=1 beside it, the net judges the commit against
+# the main the judged ref names as the run begins, in place of its
+# first parent, so one net answers for every landing between the two.
+# Main gains landings faster than a net each can end, and the ref,
+# stepped a landing at a time, fell 110 landings behind on 17
+# December. The run reads the ref itself, by the commit's own
+# judged-main.sh as the clone's objects hold it, `read`, before the
+# install: nobody names a base, so the base is a main the ref named,
+# which is a judged one. It ends 96 where the commit holds no such
+# script, where the ref names nothing or couldn't be read, where it
+# names a commit that isn't among origin's main's first parents, and
+# where the commit doesn't hold the main it names; and 0, with nothing
+# judged, where the ref names this commit or a main that holds it. At
+# an end of 0 it tells judged-main.sh the base after the tree, `record
+# TREE SINCE`, by which `move` steps the ref over the landings
+# between; another run that moved the ref past the base meanwhile
+# changes nothing, the base being behind the ref still. Where the
+# package's folder is in the commit as the base left it, nothing is
+# installed or judged, and the tree is recorded since the base all the
+# same: what the base holds there is what a run passed. It is refused
+# without NET=1.
 #
 # With MERGED=1 what is weighed is the tree git makes of origin's
 # main and the head, for a head whose own run passed on a main that
@@ -125,7 +147,8 @@
 #
 # Where main holds scripts/judged-main.sh, it is told: `move` once
 # main's gate is laid, and at an end of 0 `record TREE`, the tree
-# judged, then `move` again. Main's copy is run, in the clone, with
+# judged, with the main it was judged since after it for a net told
+# SINCE_JUDGED, then `move` again. Main's copy is run, in the clone, with
 # JUDGED_MAIN_REMOTE naming the origin the clone was taken from, since
 # a net's own origin is the bare copy. What it says goes to
 # ./out/judged.log and how it ended is said, and neither changes how
@@ -194,6 +217,7 @@ unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}
 BRANCH=${BRANCH:-}
 NET=${NET:-}
+SINCE_JUDGED=${SINCE_JUDGED:-}
 MERGED=${MERGED:-}
 MAIN_SHA=${MAIN_SHA:-}
 ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
@@ -236,6 +260,12 @@ refused() {
 # no net is never read as one.
 [[ -z $NET || $NET == 1 ]] ||
   refused "NET is '$NET', neither 1 nor nothing, so nothing judged $HEAD_SHA, as a head or as a net."
+# A base no run named is a net's alone, and a word that might have
+# meant the main before it is never read as the judged one.
+[[ -z $SINCE_JUDGED || $SINCE_JUDGED == 1 ]] ||
+  refused "SINCE_JUDGED is '$SINCE_JUDGED', neither 1 nor nothing, so nothing judged $HEAD_SHA, since the judged main or the main before it."
+[[ -z $SINCE_JUDGED || -n $NET ]] ||
+  refused "SINCE_JUDGED is 1 without NET=1, and only a net, of a main already made, is judged since the main the judged ref names, so nothing judged $HEAD_SHA."
 # A run is of one thing, and a word that might have meant no merged
 # tree is never read as one.
 [[ -z $MERGED || $MERGED == 1 ]] ||
@@ -376,22 +406,64 @@ judging=$(package_tree HEAD) || {
 on_main() {
   git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
 }
+# The same of a commit the judged ref names, with main read again
+# where it isn't: the ref may name a landing made since the clone.
+named_on_main() {
+  on_main "$1" && return
+  git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
+  on_main "$1"
+}
 
 # A net is of a landing: a commit main holds, with a main before it.
 before=
 unmoved=
+based="the main before it"
 if [[ -n $NET ]]; then
   git merge-base --is-ancestor "$HEAD_SHA" refs/remotes/origin/main 2>> ../out/clone.log || {
     say "stopped: a net is of a commit main holds, and origin's main ${main:-unread} doesn't hold this one"
     ended 96
   }
-  before=$(git rev-parse --verify --quiet "$HEAD_SHA^1")
+  if [[ -n $SINCE_JUDGED ]]; then
+    # The ref is read by the commit's own judged-main.sh, a net's main
+    # being the commit, from the clone's objects: its gate isn't laid
+    # until the install is done, and `read` runs where the file lies
+    # alone.
+    based="the main the judged ref names"
+    git cat-file blob "$judging:scripts/judged-main.sh" > "$T/judged-main.sh" 2>> ../out/clone.log || {
+      say "stopped: main $HEAD_SHA holds no scripts/judged-main.sh${PACKAGE:+ in its folder $PACKAGE}, so nothing reads the judged ref a net told SINCE_JUDGED is judged since"
+      ended 96
+    }
+    before=$(JUDGED_MAIN_REMOTE=$ORIGIN bash "$T/judged-main.sh" read 2>> "$here/out/judged.log") || before=
+    before=${before##*$'\n'}
+    [[ $before =~ ^[0-9a-f]{40}$ ]] || {
+      say "stopped: the judged ref names no main, or couldn't be read (out/judged.log says which), so there is no judged main to judge $HEAD_SHA since: a net told no SINCE_JUDGED judges it against the main before it"
+      ended 96
+    }
+    named_on_main "$before" || {
+      say "stopped: the judged ref names $before, which isn't among origin's main's first parents, so it is no main to judge $HEAD_SHA since"
+      ended 96
+    }
+    reached=
+    [[ $before != "$HEAD_SHA" ]] || reached="is this main"
+    [[ -n $reached ]] || ! git merge-base --is-ancestor "$HEAD_SHA" "$before" 2>> ../out/clone.log ||
+      reached="holds this main"
+    [[ -z $reached ]] || {
+      say "net: the judged ref names $before, which $reached, so nothing was judged"
+      ended 0
+    }
+    git merge-base --is-ancestor "$before" "$HEAD_SHA" 2>> ../out/clone.log || {
+      say "stopped: the judged ref names $before, which $HEAD_SHA doesn't hold: a commit that left main before that main and landed after it is no main to judge since it"
+      ended 96
+    }
+  else
+    before=$(git rev-parse --verify --quiet "$HEAD_SHA^1")
+  fi
   [[ -n $before ]] || {
     say "stopped: the head has no first parent to be judged against"
     ended 96
   }
   was=$(package_tree "$before") || {
-    say "stopped: the main before it, $before, holds no folder $PACKAGE, so what the landing brought there can be judged against nothing"
+    say "stopped: $based, $before, holds no folder $PACKAGE, so what the landing brought there can be judged against nothing"
     ended 96
   }
   # Only a folder can stand unmoved: a commit's own tree is its change.
@@ -712,7 +784,9 @@ fi
 # the harness holds no pnpmfile. The install is the package's
 # install, so it runs where the package is, and not at all for a
 # landing that brought no package of its own.
-if [[ -n $unmoved ]]; then
+if [[ -n $unmoved && -n $SINCE_JUDGED ]]; then
+  say "part install skipped: $PACKAGE is as $based left it"
+elif [[ -n $unmoved ]]; then
   say "part install skipped: the landing moved nothing under $PACKAGE"
 else
   (cd "./$PACKAGE" && pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile --pm-on-fail=error) > ../out/install.log 2>&1
@@ -784,6 +858,16 @@ judged() {
 # so what it names is held to main's first parents, as a follower
 # holds it, and main is read again where the ref names a landing made
 # since the clone.
+#
+# A net told SINCE_JUDGED read the ref as it began and holds the
+# folder as the main it named does: that tree is one a run passed, so
+# it is recorded since that main, by which the ref steps to this one.
+if [[ -n $unmoved && -n $SINCE_JUDGED ]]; then
+  say "net: main $HEAD_SHA holds under $PACKAGE the tree $judging, as $before does, the main the judged ref named as the run began, so nothing new was judged"
+  judged record "$judging" "$before"
+  judged move
+  ended 0
+fi
 if [[ -n $unmoved ]]; then
   names=
   [[ ! -f $gate/judged-main.sh ]] ||
@@ -794,9 +878,7 @@ if [[ -n $unmoved ]]; then
   if [[ -z $names ]]; then
     said="no main, or couldn't be read (out/judged.log says which)"
   else
-    on_main "$names" ||
-      git fetch --quiet --no-tags origin '+refs/heads/main:refs/remotes/origin/main' >> ../out/clone.log 2>&1
-    if on_main "$names"; then
+    if named_on_main "$names"; then
       among=1
       holds=$(package_tree "$names")
       said="$names, which holds ${holds:-no folder} there, not this main's $judging"
@@ -843,7 +925,12 @@ if [[ -n $before ]]; then
   git -C ../before.git config uploadpack.allowAnySHA1InWant true
   git remote set-url origin "$here/before.git"
   git update-ref refs/remotes/origin/main "$before"
-  [[ -z $NET ]] || say "net: main $HEAD_SHA judged against the main before it, $before"
+  if [[ -n $SINCE_JUDGED ]]; then
+    behind=$(git rev-list --count --first-parent "$before..$HEAD_SHA" 2>> ../out/clone.log) || behind=unread
+    say "net: main $HEAD_SHA judged against $before, the main the judged ref named as the run began, $behind landing(s) behind it"
+  elif [[ -n $NET ]]; then
+    say "net: main $HEAD_SHA judged against the main before it, $before"
+  fi
 fi
 
 # A run told MERGED ends here, as main's rules ended over the tree:
@@ -1113,7 +1200,8 @@ if [[ -n $pass ]]; then
 fi
 if [[ $worst == 0 ]]; then
   if [[ -f $gate/judged-main.sh ]]; then
-    judged record "$judging"
+    # A net told SINCE_JUDGED says the main it judged since, too.
+    judged record "$judging" ${SINCE_JUDGED:+"$before"}
     judged move
   else
     say "judged: unrecorded, main's $from holds no scripts/judged-main.sh"
