@@ -502,6 +502,11 @@ session works in. A tree that is named is found among all that are
 held, as before. `tidy` and `reclaim` choose their checkout by their
 own rule, which this leaves alone.
 
+Another package asks the same of the layer it hears on `work:ready:v1`,
+with `ownWorktrees`, rather than reading the records for itself: the
+hypha tool adopts a session's own tree that git reads as a main
+checkout without asking force.
+
 ## Trees It Did Not Cut
 
 A quest cuts its own trees and records them in its own front
