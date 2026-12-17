@@ -188,8 +188,8 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | session | a pi working for Joel on a hypha, in a window of its own | | `agents` in the launcher |
 | carry | moving a hypha's work and its session to another machine; Agents lists the day's in a row of their own, each by its session's title, else its hypha's, how it stands, where it went and when it was ordered, and since a carry asks nothing of Joel, none stands in For You; the session stays the same cell at one address, so while it stands in two places the arriving one is the cell and the leaving one only its shell, never two | | `carry`, `agents:carried` |
 | stuck | the node's word for work standing still: a carry it judges stuck, by its own rule, said in alert in Agents' row of carries with the node's reason, or a network's cell standing paused and wanting nothing at all, which the node counts stuck in that network's counts and its site draws stuck; as a cell's standing, a cell the node says can't go on by itself, said with the node's reason | | a carry's `stuck`, a network's `stuck` count |
-| orchestrator | a session whose hypha holds other hyphae: it hands out their work and gathers what waits on Joel | steward | `orchestrator: true` |
-| orchestration | an orchestrator and every session on a hypha below it | | `#orchestration/<address>` |
+| orchestrator | a session whose hypha bears a mark, set before the mark was retired, that it holds other hyphae; nothing sets the mark now | steward | `orchestrator: true` |
+| orchestration | an orchestrator and every session on a hypha below it; no mesh group holds one | | |
 | talk | Joel's words to an orchestrator or a session, typed in its field from outside its window | steer | `steer/<ADDRESS>/` |
 | offered work | words a page's mycelium: link puts in Start New Work's From a Link, which start only on Joel's own Return once he has checked them; the session the page says they're from is its claim, never vouched for | suggested work | `newWork`, Sprouting.js's `offered` |
 | the Cloud | where Start New Work's In the Cloud starts work: a machine that costs money, one already up with room or one the node's providers make for it, which the node picks | | the need `cloud`, Cloud.js |
@@ -248,13 +248,13 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | ostiole | the one terminal window into the mycelium: one cell's own terminal the full width of the terminal it's opened in, over one line saying how many cells need Joel anywhere and, once he takes the keys from the cell, the mode they are in, with nothing ever beside the cell | portal | `ostiole`, `portal`; `omni mycelium session go` |
 | ostioles daemon | the one address a program asks about ostiole windows: which are open, what each shows, and to show a cell in one | | `ostioles`, `daemons/ostioles.sock`, the `window` kind |
 | address | a peer's own group on the mesh, six letters | | |
-| group | a set of peers a mesh message goes to, such as an orchestration's | | `#quest/<id>` |
+| group | a set of peers a mesh message goes to, such as a hypha's | | `#quest/<id>` |
 | question | a mesh message asking peers for an answer | mesh question | `intent: question` |
 | unanswered question | a question no peer has answered in five minutes | stuck question | |
 | glance | a mesh message given to a peer as one line, since it's another peer's own business | | |
 | hold | a peer asking every other to put something off, such as a switch, until it says it's over | | `intent: hold` |
 | hold-off | a machine refusing another machine's link for up to thirty minutes, lifted at its time or when ended, so the links left can be shown to carry what that one did; apart from a hold, which is a mesh message | | `omni solum machine hold-off`; `mycelium hold-off` |
-| pivot | an orchestrator changing what a session it orchestrates is doing, each answering once it has changed course | | `intent: pivot` |
+| pivot | a mesh message a harness from before pivots were retired sent to change what sessions below its sender were doing; none is sent now, and one received is read as its sender's news, ordering nothing | | `intent: pivot` |
 | fyi | a mesh message given as context only, asking nothing | | `intent: fyi` |
 | hand | a subagent, seen on the mesh as its parent's hands; no cell, it works inside its parent's purpose and ends with its turn, so it counts as none on its parent's hypha | | `hand.ts` |
 | cut | making a tree | scaffold | `work tree` |

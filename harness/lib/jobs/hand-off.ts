@@ -53,6 +53,7 @@ import {
 import { count, verb } from "../ui/count.ts";
 import { firstText } from "../ui/tool-result.ts";
 import { findJobHost, type Job, type JobCarry } from "./host.ts";
+import { onMoveAsked } from "./move-above.ts";
 import { onSteered, steerWaiting } from "./steer.ts";
 
 /** How long a call may hold the session before it is handed off. */
@@ -269,6 +270,19 @@ export async function runOrHandOff<T>(
 	};
 	if (steerWaiting(call.bus)) moveSoon();
 	const unhear = onSteered(call.bus, moveSoon);
+	// A call the work makes may ask it to move now (move-above.ts), for
+	// as long as the work runs: once moved, such a call holds nothing,
+	// and its ask is met as things stand.
+	let asked: string | undefined;
+	if (call.toolCallId !== undefined) {
+		const unasked = onMoveAsked(call.bus, call.toolCallId, (why) => {
+			if (handedOff || asked !== undefined) return;
+			asked = why;
+			clearTimeout(timer);
+			move();
+		});
+		running.then(unasked, unasked);
+	}
 	const first = await Promise.race([
 		running.then(
 			(result) => ({ result }),
@@ -337,6 +351,7 @@ export async function runOrHandOff<T>(
 					jobId: job.id,
 					afterMs: steered ? now() - startedAt : delay,
 					steered,
+					...(asked !== undefined ? { asked } : {}),
 					...shownSoFar(latest, call.input),
 					silentForMs: now() - lastOutputAt,
 				}),
@@ -510,6 +525,8 @@ function handOffText<T>(
 		jobId: string;
 		afterMs: number;
 		steered: boolean;
+		/** Why a call the work made asked it to move, when one did. */
+		asked?: string;
 		output: string;
 		withheld?: string;
 		silentForMs: number;
@@ -519,9 +536,11 @@ function handOffText<T>(
 	const moved = `it now runs as ${call.noun} ${handed.jobId}`;
 	const opening = background
 		? `Running as ${call.noun} ${handed.jobId}.`
-		: handed.steered
-			? `Moved after ${spoken(handed.afterMs)} so the person's new message can be read: ${moved}.`
-			: `Still running after ${spoken(handed.afterMs)}, so ${moved}.`;
+		: handed.asked !== undefined
+			? `${handed.asked}, so ${moved}.`
+			: handed.steered
+				? `Moved after ${spoken(handed.afterMs)} so the person's new message can be read: ${moved}.`
+				: `Still running after ${spoken(handed.afterMs)}, so ${moved}.`;
 	const lines = [
 		`${opening} Its result will arrive as a message of its own when it ends.`,
 		"Carry on with work that does not depend on it. Until then, do not run it again, and do not run anything that needs its result or changes what it is working on.",

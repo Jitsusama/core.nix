@@ -78,6 +78,23 @@ async function arrived(from: string) {
 	return { whole, tree: join(home, "src", "app") };
 }
 
+/**
+ * The index of `tree` as it stands, read by a git told to open no
+ * folder it keeps closed, as pi's git and a carry's are
+ * (sandbox/index-gitlinks.ts): a closed folder is one name ending in
+ * a slash.
+ */
+const indexAsKept = async (tree: string) =>
+	(
+		await git(
+			tree,
+			"-c",
+			"sparse.expectFilesOutsideOfPatterns=true",
+			"ls-files",
+			"--sparse",
+		)
+	).split("\n");
+
 /** Each way git keeps a sparse checkout, by the words that stand a tree in one. */
 const KEPT_AS = [
 	["cones", ["set", "--cone", "zone"]],
@@ -273,6 +290,40 @@ describe("a tree carried from a sparse checkout", () => {
 			readFileSync(join(tree, "elsewhere", "new.txt"), "utf8"),
 			"the file stands where it arrived",
 		).toBe("never added\n");
+	});
+
+	// A folder an index keeps closed that stands in the tree is one
+	// pi's git and a carry onward refuse the tree for (room-git.ts), so
+	// what a tree brings outside its cones arrives in an index that
+	// names each file, as it did before an arrival closed any folder.
+	it.each([
+		["a file never added", { "new.txt": "never added\n" }],
+		["an edit to a tracked file", { "left.txt": "edited by hand\n" }],
+	])(
+		"keeps no folder closed that stands in the tree, where it brings %s its cones leave out",
+		async (_, written) => {
+			const { from } = await carried(undefined, {}, sparseHolding(written));
+
+			const { whole, tree } = await arrived(from);
+
+			expect(whole, "it arrived whole").toBe(true);
+			expect(existsSync(join(tree, "elsewhere")), "the folder stands").toBe(
+				true,
+			);
+			expect(await indexAsKept(tree), "its index names each file").toEqual(
+				expect.arrayContaining(["elsewhere/left.txt", "elsewhere/other.txt"]),
+			);
+			expect(await git(tree, "sparse-checkout", "list")).toBe("zone");
+		},
+	);
+
+	it("keeps the folder its cones leave out closed where it brings nothing there", async () => {
+		const { from } = await carried(undefined, {}, sparseHolding({}));
+
+		const { whole, tree } = await arrived(from);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await indexAsKept(tree)).toContain("elsewhere/");
 	});
 
 	it("records nothing for the files its checkout leaves out and nobody wrote", async () => {

@@ -69,7 +69,7 @@ export const LOOK_ANSWERED =
  * opens so is its start's and nobody's at a keyboard.
  */
 const BRIEF =
-	/No person typed this brief|sprouted this session from (?:its|their) words|quest spawn started this session|^\s*[A-Z0-9]{6}(?: \([^)]{0,200}\))?(?: to [A-Z0-9]{6}[^:]{0,80})?: /;
+	/No person typed this brief|sprouted this session from (?:its|their) words|(?:quest spawn|hypha inoculate) started this session|^\s*[A-Z0-9]{6}(?: \([^)]{0,200}\))?(?: to [A-Z0-9]{6}[^:]{0,80})?: /;
 
 /** One ask a session raised, and what became of it. */
 export interface Ask {

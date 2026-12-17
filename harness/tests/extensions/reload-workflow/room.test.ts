@@ -21,16 +21,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-	RESTARTING_ENTRY,
-	WAITING_ENTRY,
-} from "../../../extensions/reload-workflow/follow.ts";
+import { WAITING_ENTRY } from "../../../extensions/reload-workflow/follow.ts";
 import {
 	AT_ITS_WINDOW_MS,
 	followLaid,
 	RESTS,
 	stopFollowingLaid,
 } from "../../../extensions/reload-workflow/room.ts";
+import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over.ts";
 import { holdForCarry } from "../../../lib/internal/carry/under-way.ts";
 import { sessionFolderOf } from "../../../lib/internal/quest/reopening/carried.ts";
 import {

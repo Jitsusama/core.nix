@@ -36,7 +36,14 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { refHashPrefix, unitsOf } from "../../compaction/selection/units.ts";
 import { REPLY_NOTE_TYPE } from "../../prose/reply-note.ts";
+import { REREAD_TYPE } from "../../prose/reread.ts";
 import { isRecord } from "../record.ts";
+
+/** Messages of the harness that say the same words at every run. */
+const SAID_EVERY_RUN: ReadonlySet<string> = new Set([
+	REPLY_NOTE_TYPE,
+	REREAD_TYPE,
+]);
 
 /** The tool's name, which the summary's note and the tool share. */
 export const RECALL_TOOL = "session_recall";
@@ -246,7 +253,7 @@ export function entryText(
 		case "branch_summary":
 			return typeof entry.summary === "string" ? entry.summary : "";
 		case "custom_message":
-			return entry.customType === REPLY_NOTE_TYPE
+			return SAID_EVERY_RUN.has(entry.customType)
 				? ""
 				: textOfParts(entry.content);
 		default:

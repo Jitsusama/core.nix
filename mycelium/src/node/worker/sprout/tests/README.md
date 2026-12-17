@@ -28,14 +28,24 @@ to an area, each a module of `tests.rs` that shares its helpers:
   toward is left out of its line.
 - `relayed_asker.rs`: which session asked a lane a machine beside
   relays, as the machine that takes it keeps it. Of a relay the
-  link's key proved, asked by that link's own end, its line says
+  link's key proved, asked by that link's own end, naming a
+  session this machine lists on the relaying one, answering to
+  the cell said to ask, its line says
   the session the relaying node said, beside who asked as the
   start's `made_by` says, when and of which words as this
   machine reads them itself, and nothing of how the asking hold
   stood, a name of one letter and of sixty-four both kept; of a
   relay unproved, or asked by no link's end, of one that names
-  its asker in other letters than a session's, and of one whose
-  command is no sprout's own, nothing.
+  its asker in other letters than a session's, of one naming a
+  session this machine lists nowhere, under another cell or on
+  another machine, and of one whose command is no sprout's own,
+  nothing.
+- `relayed_told.rs`: what the session of a lane a worker beside
+  relayed is told of who asked it, from that machine's sprout to
+  this one's answer: the cell whose session asked and the machine
+  whose node said so, of a lane its asker named this machine for
+  and of one begun for a cell's need, which names no machine and
+  is placed here.
 - `beside.rs`: a lane sprouted on a room beside the asker's own. It
   is asked of that room through the link reaching it, to begin in a
   tree cut there for the zone named, booked here toward the asking
