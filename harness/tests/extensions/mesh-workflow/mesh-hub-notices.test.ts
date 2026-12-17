@@ -133,7 +133,7 @@ describe("the mesh's own word, on a quest with no mark", () => {
 		const answer = await send(tools, "orchestrator", "fyi", "The run ended.");
 
 		expect(answer).toContain("Not sent:");
-		expect(answer).toContain("no live cell on a quest above it");
+		expect(answer).toContain("no live cell on a hypha above it");
 		expect(sent()).toHaveLength(1);
 	});
 

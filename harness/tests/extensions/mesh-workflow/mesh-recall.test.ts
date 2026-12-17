@@ -117,7 +117,7 @@ function leftOn(id: string): void {
 }
 
 describe("mesh_recall", () => {
-	it("names the record that holds it, its passage and the cell on its quest now", async () => {
+	it("names the record that holds it, its passage and the cell on its hypha now", async () => {
 		repackQuest();
 		cellOn(REPACK, "5HJZ8Z");
 		const { tools } = await startSession();
@@ -204,7 +204,7 @@ describe("mesh_recall", () => {
 		expect(JSON.parse(keptRecall()).found).toHaveLength(1);
 	});
 
-	it("names the asker's own quest last, in no place among the records and in no line kept", async () => {
+	it("names the asker's own hypha last, in no place among the records and in no line kept", async () => {
 		quest(
 			OWN,
 			"A Web, Not a Funnel",
@@ -227,7 +227,7 @@ describe("mesh_recall", () => {
 		]);
 	});
 
-	it("says so where the asker's own quest alone holds it, and keeps that no record was found", async () => {
+	it("says so where the asker's own hypha alone holds it, and keeps that no record was found", async () => {
 		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
 		const { tools } = await startSession();
 
@@ -288,7 +288,7 @@ describe("mesh_recall", () => {
 		const said = await recalling(tools, "zeppelin mooring");
 
 		expect(said).toContain("No record holds zeppelin mooring in one passage");
-		expect(said).toContain("1 quest's record was read on this machine");
+		expect(said).toContain("1 hypha's record was read on this machine");
 		expect(said).toContain("No record read says zeppelin, mooring.");
 		expect(said).toContain("mesh_send to need");
 	});
@@ -469,7 +469,7 @@ describe("mesh_recall", () => {
 		expect(said).not.toContain("The records hold it");
 	});
 
-	it("adds nothing to a lost need's refusal where its asker's own quest alone holds it", async () => {
+	it("adds nothing to a lost need's refusal where its asker's own hypha alone holds it", async () => {
 		quest(OWN, "A Web, Not a Funnel", "The night repack was stopped here.");
 		const env = await node([asker], []);
 		const { tools } = await startSession(env);

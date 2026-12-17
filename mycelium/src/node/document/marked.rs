@@ -106,7 +106,7 @@ fn mark_now(store: &Path, quest: &str) -> Mark {
         file_in(&folder, "README.md")
     };
     match readme() {
-        Ok(Some(readme)) => match marked_home(readme) {
+        Ok(Some(readme)) => match marked_home(store, readme) {
             Ok(false) => Mark::Open,
             _ => Mark::Home,
         },

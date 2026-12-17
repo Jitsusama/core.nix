@@ -604,7 +604,7 @@ async function notesTaken(
 	} catch (error) {
 		arriving.say({
 			kind: "failed",
-			why: `The quest's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
+			why: `The hypha's ${handover.notes.length} notes weren't taken up: ${messageOf(error)}`,
 		});
 		return false;
 	}

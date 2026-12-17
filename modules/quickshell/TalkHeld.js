@@ -33,3 +33,26 @@ function heldSince(own) {
 function hasIt(own, cell) {
     return Math.max(heldSince(own), cell);
 }
+
+// Who the void's events name, mid-sentence: it writes "Your orchestrator", lower-cased here.
+const YOUR = /^Your /u;
+function midSentence(who) {
+    return String(who ?? "").replace(YOUR, "your ");
+}
+
+// Who an event says has a line, mid-sentence: whoever the void named, and where the
+// program wrote it (TalkVoid.js), the cell by its address and then what it's for, so he
+// reads which cell has his line and not only a name for it (Joel, 2026-12-09, five times
+// in one evening: "give me the cell id"). A cell the program began is its `cell`, and one
+// it sent the line to its `owner`.
+function holder(event) {
+    const cell = event.event === "spawned" ? event.cell : event.owner;
+    const address = event.by === "line" ? String(cell ?? "") : "";
+    return [address, midSentence(event.who)].filter(part => part !== "").join(", ");
+}
+
+// The words a line is said in where its last event ends it (TalkLine.js's ended): undone,
+// let go, or its only cell gone; and where the program found no cell for it, that none
+// has it yet, or why the cell it was starting for it never began.
+const ENDED = { undone: "taken", "let-go": "letGo", ended: "gone", unheld: "unheld",
+    unstarted: "unstarted" };

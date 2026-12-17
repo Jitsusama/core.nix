@@ -2,6 +2,11 @@
 
 What `../../wire.rs`'s cases keep apart from themselves for its length:
 
+- `as_said.rs`: a word under the one name `serde_json` keeps for a
+  word's text, and one nested past what a record says again, refused
+  by an ask or an answer that keeps a word as it was said, and
+  costing a reader that reads a word for what it says that word
+  alone.
 - `asker.rs`: which session asked a start, by its id, as the start
   says it among who asked it, written back as it was read. And that
   a start the person asked says none, whether its line says an id,
@@ -74,6 +79,14 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   socket reads each and writes it back: an ask that names more than
   its session is none, and the hold ended is said only where one
   was.
+
+- `marked.rs`: the person's marks: each ask of one read as it is
+  said and written back the same, a key no build knows passed over
+  in a typed line's; an ask in another shape, or a word one byte
+  past its bound, still read as that ask and written as one of no
+  shape; an address read as its inbox is named; and each answer
+  written with every word said, `null` where it holds none, one
+  left out read as `null`.
 - `relayed_ended.rs`: how the holds of relayed starts ended, as the
   socket reads each and writes it back: the ask for them with the
   machine that relayed the starts or none, a word a later build adds
@@ -84,7 +97,9 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a node that recast it says asked it is written as read, and a run
   no node recast says nothing of it. Where the machine that passes
   it on says it was asked is written as it was read, and a run no
-  node passed on says nothing of it.
+  node passed on says nothing of it. A run at a commit names its
+  command beside the commit and none of its own, and one whose
+  commit says a word no commit holds is no run.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

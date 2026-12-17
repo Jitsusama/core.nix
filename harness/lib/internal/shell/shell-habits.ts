@@ -68,7 +68,7 @@ const STASH_SAVE =
 /** Why a command that stashes work is refused, or nothing. */
 export function stashRefusal(stripped: string): string | undefined {
 	if (!STASH_SAVE.test(stripped)) return undefined;
-	return "git stash keeps work where no other session and no quest can see it, in a list every worktree of the repo shares. Keep it on a branch instead: work's branch action, then record, or copy the file aside into $TMPDIR.";
+	return "git stash keeps work where no other session and no hypha can see it, in a list every worktree of the repo shares. Keep it on a branch instead: work's branch action, then record, or copy the file aside into $TMPDIR.";
 }
 
 /**
@@ -82,7 +82,7 @@ export function stashRefusal(stripped: string): string | undefined {
  * on top of a list every worktree shares.
  */
 export const STASH_SAID =
-	"This command stashes work, which no other session and no quest can see, in a list every worktree of the repo shares. If its output says it saved something and did not bring it back itself, `git stash list` shows which entry it is; the top of the list may be another session's, so bring it back by its entry, `git stash pop stash@{N}`. Work a later session should find belongs on a branch: work's branch action, then record.";
+	"This command stashes work, which no other session and no hypha can see, in a list every worktree of the repo shares. If its output says it saved something and did not bring it back itself, `git stash list` shows which entry it is; the top of the list may be another session's, so bring it back by its entry, `git stash pop stash@{N}`. Work a later session should find belongs on a branch: work's branch action, then record.";
 
 /**
  * The files git tracks that a command rewrites from the shell: the

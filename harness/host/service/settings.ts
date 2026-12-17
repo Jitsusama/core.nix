@@ -263,7 +263,7 @@ export function keyFailedLate(path: string, why: string): string {
 export function keyGaveNone(path: string, why: string, late: boolean): string {
 	const next = late
 		? `The host started told none, so it reads ${path} again at its next request, and a command named wrongly is mended there with no restart`
-		: `The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host`;
+		: "The host was told that command as it started, so it runs it again at each request, and a command named wrongly is mended there and by a restart of the host";
 	return `The launcher's command ${path} names gave no key at a request: ${why}. ${next}. This is said once for each command, until it prints a key.`;
 }
 

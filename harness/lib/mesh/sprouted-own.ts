@@ -320,7 +320,7 @@ export function lanesSaid(outcome: LanesOutcome): string | undefined {
 	const said: string[] = [];
 	if (outcome.ended.length > 0) {
 		said.push(
-			`Ended, as their starter, the lanes this session sprouted whose own quest is ended: ${outcome.ended.map(named).join(", ")}.`,
+			`Ended, as their starter, the lanes this session sprouted whose own hypha is ended: ${outcome.ended.map(named).join(", ")}.`,
 		);
 	}
 	const left: string[] = [];
@@ -328,7 +328,7 @@ export function lanesSaid(outcome: LanesOutcome): string | undefined {
 		left.push(`${named(lane)} has open work on its quest${shown(quest)}`);
 	}
 	for (const lane of outcome.idle ?? []) {
-		left.push(`${named(lane)} has no quest loaded yet`);
+		left.push(`${named(lane)} extends no hypha yet`);
 	}
 	for (const { lane, quest } of outcome.ending ?? []) {
 		left.push(

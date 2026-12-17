@@ -57,6 +57,23 @@ pub enum Kind {
     /// beside this one, as [`Self::RunThere`] says. A session on a
     /// machine made for the person starts one on any machine.
     SproutThere,
+    /// A run of a command on a machine beside this one, asked from a
+    /// hold this node doesn't say it started looser than strict: one
+    /// it started strict, one it said no fence of, or any where its
+    /// sessions run as the node's own account. It is refused before
+    /// any machine is named. A session on a machine made for the
+    /// person asks its node's own socket, which asks no such word of
+    /// its hold.
+    RunFence,
+    /// A session started on a machine beside this one from such a
+    /// hold, as [`Self::RunFence`] says: its lane would be strict, and
+    /// a strict start that names no folder begins nowhere. A session
+    /// on a machine made for the person is asked no such word.
+    SproutFence,
+    /// A session started in a folder that isn't within its asker's
+    /// own tree. A session on a machine made for the person starts
+    /// one in any folder there.
+    SproutFolder,
     /// A start of a session on the machine asked, over a link, that is
     /// no gate, lend or arrival it answers a worker. A machine made
     /// for the person has any machine of its realm start one.
@@ -163,7 +180,7 @@ pub enum Kind {
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 35] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
@@ -172,6 +189,9 @@ impl Kind {
         Self::Steer,
         Self::RunThere,
         Self::SproutThere,
+        Self::RunFence,
+        Self::SproutFence,
+        Self::SproutFolder,
         Self::LinkStart,
         Self::LinkSteer,
         Self::LinkUpdate,
@@ -221,6 +241,9 @@ impl Kind {
             Self::Steer => "socket:steer",
             Self::RunThere => "socket:run-there",
             Self::SproutThere => "socket:sprout-there",
+            Self::RunFence => "socket:run-fence",
+            Self::SproutFence => "socket:sprout-fence",
+            Self::SproutFolder => "socket:sprout-folder",
             Self::LinkStart => "link:start",
             Self::LinkSteer => "link:steer",
             Self::LinkUpdate => "link:update",
@@ -260,6 +283,9 @@ impl Kind {
             Self::Steer => &["message", "steer", "machine", "answer"],
             Self::RunThere => &["run", "command", "machine", "named"],
             Self::SproutThere => &["sprout", "session", "machine", "named"],
+            Self::RunFence => &["run", "command", "fence", "strict"],
+            Self::SproutFence => &["sprout", "session", "fence", "strict"],
+            Self::SproutFolder => &["sprout", "session", "folder", "tree"],
             Self::LinkStart => &["link", "start", "session", "machine"],
             Self::LinkSteer => &["link", "steer", "session"],
             Self::LinkUpdate => &["link", "update", "machine", "build"],

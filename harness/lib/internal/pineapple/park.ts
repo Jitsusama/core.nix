@@ -71,7 +71,7 @@ function parks(reach: Reach, session: Session): string | undefined {
 				: undefined;
 		case "quest":
 			return session.quests.includes(reach.id)
-				? `this session's quest is in ${reach.id}`
+				? `this session's hypha is in ${reach.id}`
 				: undefined;
 		case "repo": {
 			const repo = session.repos.find((one) => sameRepo(reach.repo, one));

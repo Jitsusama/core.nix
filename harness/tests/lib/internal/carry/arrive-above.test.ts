@@ -230,7 +230,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 
 		expect(whole, "it arrived whole").toBe(true);
 		expect(left).toEqual([
-			"Its done file names no README of the quests above QEST-20261107-CARRY1, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.",
+			"Its done file names no README of the hyphae above QEST-20261107-CARRY1, as a harness from before carries took them along writes one: a pi runs the harness it was started or last reloaded with, whatever was laid on its machine since. So none was laid; a carry of it from a machine that holds them, by a pi started or reloaded since, brings them.",
 		]);
 	});
 
@@ -290,7 +290,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 		const { left } = await arrivedTelling(from);
 
 		expect(left).toEqual([
-			expect.stringMatching(/^Its done file names no README of the quests/),
+			expect.stringMatching(/^Its done file names no README of the hyphae/),
 		]);
 	});
 
@@ -304,7 +304,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 
 		expect(whole, "it arrived whole").toBe(true);
 		expect(left).toEqual([
-			expect.stringMatching(/^Its done file names no README of the quests/),
+			expect.stringMatching(/^Its done file names no README of the hyphae/),
 		]);
 	});
 
@@ -317,7 +317,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 		expect(whole, "it arrived whole").toBe(true);
 		expect(existsSync(laid(from, HUB)), "none is laid").toBe(false);
 		expect(left).toEqual([
-			"Its done file names QEST-20261103-OTHERQ, not QEST-20261107-CARRY1 it arrived for, so the READMEs of the quests above it weren't laid.",
+			"Its done file names QEST-20261103-OTHERQ, not QEST-20261107-CARRY1 it arrived for, so the READMEs of the hyphae above it weren't laid.",
 		]);
 	});
 
@@ -332,7 +332,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 		expect(whole, "it arrived whole").toBe(true);
 		expect(left).toEqual([
 			expect.stringMatching(
-				/^The READMEs of the quests above QEST-20261107-CARRY1 weren't laid: .*is a link or no folder/,
+				/^The READMEs of the hyphae above QEST-20261107-CARRY1 weren't laid: .*is a link or no folder/,
 			),
 		]);
 	});
@@ -446,7 +446,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 
 			expect(whole, "it arrived whole").toBe(true);
 			expect(left).toEqual([
-				"Its done file names another quest, by a name that is no quest's id and so isn't said here, not QEST-20261107-CARRY1 it arrived for, so the READMEs of the quests above it weren't laid.",
+				"Its done file names another hypha, by a name that is no hypha's id and so isn't said here, not QEST-20261107-CARRY1 it arrived for, so the READMEs of the hyphae above it weren't laid.",
 			]);
 		},
 	);
@@ -463,7 +463,7 @@ describe("arriving with a session whose quest has quests above it", () => {
 		expect(said.map((line) => line.kind)).toEqual(["tree", "sessions"]);
 		expect(left).toEqual([
 			expect.stringMatching(
-				/^The READMEs of the quests above QEST-20261107-CARRY1 weren't laid: .*is a link or no folder/,
+				/^The READMEs of the hyphae above QEST-20261107-CARRY1 weren't laid: .*is a link or no folder/,
 			),
 		]);
 	});

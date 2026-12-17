@@ -84,7 +84,7 @@ describe("the disk report", () => {
 		);
 		const text = formatHoldings(holdings, 12);
 		expect(text).toContain(
-			"Quests hold 4.0 GB of their own on disk, and 2.0 GB of it could go now",
+			"Hyphae hold 4.0 GB of their own on disk, and 2.0 GB of it could go now",
 		);
 		expect(text).toContain(
 			"- QEST-20261001-AAAAAA Quest QEST-20261001-AAAAAA [concluded]: 2.0 GB, all of it could go (scratch folder 2.0 GB)",
@@ -109,7 +109,7 @@ describe("the disk report", () => {
 		);
 		const text = formatHoldings(holdings, 12);
 		expect(text).toContain("and 3.0 GB of it could go now");
-		expect(text).toContain("Finished quests also left 3.0 GB in trees");
+		expect(text).toContain("Finished hyphae also left 3.0 GB in trees");
 		expect(text).toContain(
 			`6.0 GB, 3.0 GB could go, and a release decides the rest (scratch folder 3.0 GB; a tree it left behind, 3.0 GB, at ${left})`,
 		);
@@ -156,7 +156,7 @@ describe("the disk report", () => {
 			adopted: [],
 		};
 		const [first, second] = formatHoldings(holdings, 12).split("\n");
-		expect(first).toContain("Quests hold at least 7.0 GB");
+		expect(first).toContain("Hyphae hold at least 7.0 GB");
 		expect(second).toBe(
 			"2 of 3 scratch folders weren't measured in full within 60 s, so the true figure is higher; ask again to measure them while the disk's cache is warm.",
 		);
@@ -171,7 +171,7 @@ describe("the disk report", () => {
 			],
 		};
 		expect(formatHoldings(holdings, 12)).toContain(
-			"The 2 trees quests adopted weren't measured within 60 s. Those are your own checkouts",
+			"The 2 trees hyphae adopted weren't measured within 60 s. Those are your own checkouts",
 		);
 	});
 

@@ -482,7 +482,7 @@ function showSessionHint(
 	const lost = lostSessionCount();
 	if (lost > 0) {
 		ctx.ui.notify(
-			`${count(lost, "quest session")} went with a crash or a closed terminal. Run \`quest reopen-sessions\` to see them, or \`quest reopen-sessions force\` to reopen them.`,
+			`${count(lost, "hypha session")} went with a crash or a closed terminal. Run \`hypha reopen-sessions\` to see them, or \`hypha reopen-sessions force\` to reopen them.`,
 			"info",
 		);
 	}
@@ -496,7 +496,7 @@ function showSessionHint(
 		return `- ${h.questId} ${h.title ?? ""}${where}${when}`.trimEnd();
 	});
 	ctx.ui.notify(
-		`Recent quest sessions:\n${lines.join("\n")}\nRun \`quest recent\` for the live view.`,
+		`Recent hypha sessions:\n${lines.join("\n")}\nRun \`hypha recent\` for the live view.`,
 		"info",
 	);
 }

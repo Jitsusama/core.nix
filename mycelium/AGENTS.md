@@ -36,14 +36,11 @@ says what crosses between machines and how clients speak to a node.
   session is a session. «Room» stays only where it is how much more
   a machine can take, where it takes no plural, no article that names
   a machine, and «capacity» could stand in its place. The names that
-  still hold either word leave by their owners' heads and meanwhile
-  only fall: `tests/sources/old.rs` counts them by file against
-  `tests/old-words.txt`, and its opening note says how. A file with
-  more than its line, or with no line, is refused, and the lines' sum
-  never rises, so a head that moves such a name to another file
-  lowers one line as it raises the other. A word that stays is a line
-  of `tests/old-words-kept.txt`, a file, the word and why. Prose is
-  each file's owner's to mend.
+  still hold either word only fall: `tests/sources/old.rs` counts
+  them by file against `tests/old-words.txt`, as its opening note
+  says, and refuses a file past its line and a sum that rises. A word
+  that stays is a line of `tests/old-words-kept.txt`, a file, the
+  word and why. Prose is each file's owner's to mend.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
@@ -51,8 +48,11 @@ says what crosses between machines and how clients speak to a node.
 - A head merges when its checks pass and is read where it landed; a
   finding is a row for its writer's next head and holds nothing.
   Asked of the lead before a push: a new name on the wire that the
-  node reads or says, a refusal taken away, and a new line of
-  `tests/old-words-kept.txt`.
+  node reads or says, a refusal taken away, a new line of
+  `tests/old-words-kept.txt`, and a new sentence a model or the
+  person reads. A line that says a push, a merge, a run's end or a
+  green names the lead never, and by address only a cell whose work
+  it changes.
 - No row is put off to a day the person did not pass in. A known
   wrong in a landing line says «mended now in HEAD», «waits on X»,
   a need's id or «dropped».
@@ -67,13 +67,15 @@ says what crosses between machines and how clients speak to a node.
   row, or under the heading for a keeper with none.
 - `RETRIES.md` holds what waits on, or asks again of, a machine, a
   node or a person. A bound that only ages a figure is said with the
-  figure, and a test that runs itself again gets no row.
+  figure, one bounded ask is a sentence of its page, and a test that
+  runs itself again gets no row.
 - A page or list that main and a head both moved keeps the head's
   gate where git joins them clean and the head's lines are unchanged.
 - A new command names its heading in `HEADINGS`
   (`src/main/helped.rs`).
 - The crate is built on a machine lent for builds, never in a
-  session's scratch beside sessions.
+  session's scratch beside sessions. A run builds with
+  `CARGO_INCREMENTAL=0`; a session's own builds keep the cache.
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`

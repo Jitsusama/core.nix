@@ -8,6 +8,7 @@
 use super::*;
 
 mod away;
+mod made_anew;
 mod said_since;
 mod unnamed;
 

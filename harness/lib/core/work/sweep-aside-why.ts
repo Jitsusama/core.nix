@@ -27,7 +27,7 @@ export const ASIDE_UNPACED =
  * spent is kept from going aside all the same.
  */
 export const ASIDE_CLAIMED =
-	"a quest claimed it, so its work may be wanted still";
+	"a hypha claimed it, so its work may be wanted still";
 
 /** Why not where nothing recorded the tree's cutting. */
 export const ASIDE_UNRECORDED =

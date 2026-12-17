@@ -82,7 +82,7 @@ export function formatHoldings(holdings: Holdings, limit: number): string {
 	const left = sum(quests.map(leftBehindOf));
 	const adopted = sum(holdings.adopted.map((a) => a.size));
 	const lines = [
-		`Quests hold ${formatSize(own)} of their own on disk, and ${formatSize(free)} of it could go now: the scratch folders of finished quests.`,
+		`Hyphae hold ${formatSize(own)} of their own on disk, and ${formatSize(free)} of it could go now: the scratch folders of finished hyphae.`,
 	];
 	const folders = quests.filter((quest) => quest.workspace);
 	const short = folders.filter((quest) => !quest.workspace?.complete).length;
@@ -93,7 +93,7 @@ export function formatHoldings(holdings: Holdings, limit: number): string {
 	}
 	if (left.bytes > 0 || !left.complete) {
 		lines.push(
-			`Finished quests also left ${formatSize(left)} in trees whose release was refused when they ended. Load the quest and run quest tree-release to take each, once its work is merged or saved.`,
+			`Finished hyphae also left ${formatSize(left)} in trees whose release was refused when they ended. Extend the hypha and run hypha tree-release to take each, once its work is merged or saved.`,
 		);
 	}
 	if (holdings.adopted.length > 0) {
@@ -102,7 +102,7 @@ export function formatHoldings(holdings: Holdings, limit: number): string {
 				? `weren't measured within ${MEASURE_DEADLINE_MS / 1000} s.`
 				: `hold ${formatSize(adopted)} more, counted once each.`;
 		lines.push(
-			`The ${holdings.adopted.length} trees quests adopted ${held} Those are your own checkouts, never any quest's to free; work tidy says when one is spent.`,
+			`The ${holdings.adopted.length} trees hyphae adopted ${held} Those are your own checkouts, never any hypha's to free; work tidy says when one is spent.`,
 		);
 	}
 	if (quests.length > 0) {

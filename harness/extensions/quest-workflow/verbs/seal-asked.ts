@@ -150,6 +150,7 @@ import {
 	cellSeededAtBirth,
 } from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
+import { ownDraftsToClose } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
 /** How long one ask of the changes' host may take as a quest concludes. */
@@ -189,7 +190,7 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 const HELD_AS_THEIRS = {
 	asked: {
 		opens: (named: string) => `The person asked for ${named}`,
-		since: "you asked for this quest",
+		since: "you asked for this hypha",
 	},
 	start: {
 		opens: (named: string) =>
@@ -322,9 +323,11 @@ function openOn(
 		open.push(`${count(planUnchecked, "item")} of its plan unchecked`);
 	}
 	if (liveChildren === undefined) {
-		open.push("a folder of quests that can't be read");
+		open.push("a folder of hyphae that can't be read");
 	} else if (liveChildren > 0) {
-		open.push(`${count(liveChildren, "child quest")} still live`);
+		open.push(
+			`${count(liveChildren, "hypha it leads", "hyphae it lead")} still live`,
+		);
 	}
 	if (left === undefined) {
 		open.push("a record of what it proposed that can't be read");
@@ -441,6 +444,32 @@ export async function changesAskedAtSeal(
 }
 
 /**
+ * How many drafts the loaded quest proposed a retire of it would
+ * close (lib/mesh/looks/own-drafts.ts), read on their hosts as
+ * `params` asks to retire it, so the row that holds the retire for
+ * the person's word says it and their yes is a yes to that too.
+ * Nothing for any other call, or where no count can be read.
+ */
+export async function draftsAtRetire(
+	state: QuestState,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+): Promise<number | undefined> {
+	const quest = state.questId;
+	if (
+		action !== "retire" ||
+		!quest ||
+		!(params.id ?? "").split(",").some((id) => id.trim() === quest) ||
+		params.scope === "document" ||
+		params.dryRun === true ||
+		state.questStatus === "retired"
+	) {
+		return undefined;
+	}
+	return ownDraftsToClose(quest, state.questsRoot);
+}
+
+/**
  * What the loaded quest merged that is not on a machine the person
  * works at, asked as `params` asks to conclude it: of this machine's
  * node, what each machine is built from, and of the changes' host,
@@ -530,6 +559,7 @@ export function sealHeld(
 	undelivered?: Undelivered,
 	askedAt?: number,
 	startTheirs = false,
+	closing?: number,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -587,7 +617,7 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
+	const named = state.questTitle ? `the hypha ${state.questTitle}` : quest;
 	const theirs = why.opens(named);
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	if (mergeAlone) {
@@ -619,12 +649,12 @@ export function sealHeld(
 			session,
 			key,
 			action === "conclude"
-				? `concluding ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
-				: `retiring ${named}: ${reason}`,
+				? `autolysing ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
+				: `regressing ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
 			Date.now(),
 			asks
 				? {
-						yes: action === "conclude" ? "Conclude It" : "Retire It",
+						yes: action === "conclude" ? "Autolyse It" : "Regress It",
 						leave: KEEP_IT_OPEN,
 						since: why.since,
 						typed,

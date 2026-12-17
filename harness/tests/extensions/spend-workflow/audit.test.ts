@@ -378,7 +378,7 @@ describe("the audit digest", () => {
 		);
 
 		expect(text).toContain(
-			"Quest files read with read, a share of the 20 sessions active:",
+			"Hypha files read with read, a share of the 20 sessions active:",
 		);
 		expect(text).toContain(
 			"- documents: 260k characters, read in 13 of them, about 13k a session, down 50% on the week before.",
@@ -405,7 +405,7 @@ describe("the audit digest", () => {
 		);
 
 		expect(text).toContain(
-			"Quest files read with read, a share of the 3 sessions active:\n- none",
+			"Hypha files read with read, a share of the 3 sessions active:\n- none",
 		);
 	});
 });
