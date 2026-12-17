@@ -137,7 +137,7 @@ The harness mesh's messages and presence, carried between machines:
   while the other idles, loads spread too far, or facts too old to
   place by. Of each machine over it says too, as `would move`, the
   idle session that would leave it and the machine it would go to:
-  its session idle longest that leads no other, to the next in turn
+  its session idle longest, to the next in turn
   of the machines with room that refuse no work and whose facts are
   fresh, the lightest first, and one new work is kept off only where
   no other has room; where it names no machine, it says which with

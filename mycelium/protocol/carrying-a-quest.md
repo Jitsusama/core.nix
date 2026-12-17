@@ -3032,8 +3032,7 @@ program started again or its pi yet to go, can't be told to be off
 it), written in by the
 person
 (its presence says
-`"driven": true`, and only `false` says not), orchestrating other
-sessions, holding a lease
+`"driven": true`, and only `false` says not), holding a lease
 or a heavy run, or whose quest runs elsewhere too stays. So does one
 it can't tell any of these of, and one parked that neither a holder
 nor a host keeps, since nothing would wake it to be told.
@@ -3515,61 +3514,23 @@ work than cores while OTHER has room`. At the first its line says,
 beside why it does nothing, `and it has had more work than cores for
 1 look, not 2 on end`; a look with less work starts the count again.
 
-A session orchestrates others where this node's record of
-orchestrations holds a claim of its naming a quest, or where the
-quests' record names its quest as another quest's `orchestrator`, or
-where another session says in its presence's `orchestratedBy` an
-address the session goes by, in any case, while that session runs,
-waits parked on this machine this boot, or is out of reach and its
-link dropped within the hour. That hour is of time this node has seen
-it gone, its `unreachableSeenFor` and the time since its
-`unreachableSeen`, each marked on this node's own clock, or the time
-since `unreachableSince` where this run hasn't seen it, so a doubt lets
-the lane go; a clock set behind adds nothing seen. Never from when the
-lane's machine says it wrote it, since that clock may be another's and
-an idle lane leaves it old. What earlier runs saw is kept, so a node
-restarted more often than hourly still lets a gone machine's lanes go.
-An `unreachableSeenFor` below nothing, which no node comes to by
-itself, counts as no time seen wherever a node counts by it, and
-as its stop adds to it.
-A lane parked elsewhere never
-reaches this node, since links send only the sessions that live. A
-machine closed or retired may stay in the realm's records, never
-leaving, so a lane out of reach longer holds its orchestrator no
-more. A lane is parked this boot where its presence names the
-machine's boot; where either names none, as on a Mac, where its
-machine wrote it since the boot began. Where neither can be told, or
-a lane is out of reach since a time no store marked, whether it counts
-can't be told, which keeps its orchestrator here as anything unknown of
-a session does, and the reason line names that lane, after any that
-counts. One that has ended counts no more, and a
-session naming itself orchestrates nobody by it. Where only a lane
-says so, the reason line names the lane and where it stands, one
-running before one parked, and that before one out of reach. A lane
-counts even while the record can't be read. Like `driven` and every
-other reason a presence gives to keep a session here, that word is
-believed unproven, since all it can do is keep a session where it is.
-A claim naming no quest orchestrates nobody, since any session may
-make one of itself, where a lane's word is another session's.
-An orchestrator is never put to sleep either, since asleep it steers
-nothing. While the node's record can't be read, or the node serves no
-quests' record, hasn't read it whole or finds its file or folder not
-there as it was last read, though it be there since, whether any
-session orchestrates can't be told, so none is put to sleep or
-carried, and the line says why as `orchestrators_unknown`. A line is
-kept whenever that why comes, changes or clears, though nothing else
-changed, until the day's file is full. A node with no quests' record
-served therefore never eases, but a made machine: one that serves none,
-reads for itself the machine that made it and runs its sessions as
-another account tells who orchestrates by its own record of
-orchestrations and its lanes' words alone, and each of its lines
-says so as `orchestrators_by`. What that costs: a session that only the
-quests' record at home names as another quest's orchestrator is
-chosen on a made machine as any session is, to be carried. Its look asks
-no session to sleep there: a look that tells who orchestrates so chooses
-no session for a sleep, since that session would sleep as any session
-and a made machine's node wakes a parked session for fewer lines than a
-person's machine wakes one. The harness still parks an idle session by
+No look reads who leads a session: a session that another's presence
+names in `orchestratedBy`, or whose hypha a record names over another
+hypha, is chosen as any session is.
+
+A node that serves a list of hyphae takes a session to carry by the
+hypha the list holds it in. While it hasn't read the list whole, or
+finds its file or folder not there as it was last read, though it be
+there since, its carry would refuse every session, so its look
+carries none and its line says why; a sleep is judged as ever. A node
+that serves no list of hyphae carries none either, and says so, but
+for a made machine's: a node that serves none, reads for itself the
+machine that made it and runs its sessions as another account is one,
+and takes a session by the hypha the session says it runs. A look on
+a node that serves no list of hyphae asks no session to sleep, since
+a made machine's node wakes a parked session for fewer lines than one
+of the person's own machines does. The harness still parks an idle
+session by
 its own rule, and a session an earlier node asked to park stays parked
 until something wakes it, since taking an ask back wakes nobody. Where
 memory held short leaves such a look doing nothing, its line says
@@ -3580,10 +3541,10 @@ that never
 slept. Where its record of its maker can't be read, or names its
 maker and the node doesn't read its maker by it (the mark, or what
 its machine declares not read as a worker's), or its sessions run as
-its own account, who orchestrates can't be told there either, and
-the line says which. A record that names no machine reads as none
-kept, and the line says only that the node serves no quests'
-record.
+its own account, the node is no made machine and carries no session,
+and the line says which. A record that names no machine reads as none
+kept, and the line says only that the node serves no list of
+hyphae.
 
 A machine told to empty says where its sessions would go. It is told
 by the mark `cordoned` among the taints it declares of itself,
@@ -3660,9 +3621,9 @@ asked by quest; that says it would refuse, or whose
 word of that can't be read; and one a carry of this node's has on its
 way, until that lands. One that nothing so keeps stays too while the
 carries kept here can't be read, which say what failed and what is on
-its way. That the person wrote in it or may see it, and that it
-orchestrates, keep none there otherwise. Beside `would_carry_to` the
-look says `driven`, `on_screen` and `orchestrates` as it knows them,
+its way. That the person wrote in it or may see it
+keeps none there otherwise. Beside `would_carry_to` the
+look says `driven` and `on_screen` as it knows them,
 `joined` as the session's holder counts the terminals joined to it,
 and `spoken_at`, when its presence says the person last wrote in it,
 where that reads as a time no later than the look's; each is `null`
