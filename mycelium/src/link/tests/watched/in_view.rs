@@ -148,3 +148,68 @@ async fn an_end_that_named_past_the_bound_keeps_the_minute() {
          dropped whole"
     );
 }
+
+// A session skiff's viewers show is drawn there, whoever is joined
+// to its hold on kestrel: its step goes on the pace, as a joined
+// one's does, and never a minute late onto his screen.
+#[tokio::test(start_paused = true)]
+async fn a_step_of_an_unjoined_session_skiff_shows_keeps_the_pace() {
+    let mut told = kestrel_telling_skiff().await;
+    told.shown(&["0e50"], "lane-2").await;
+    told.steps_after(paced::PACE, "zulu-1").await;
+
+    told.moves_to("writes");
+    assert_eq!(
+        told.steps_after(paced::PACE, "zulu-2").await,
+        ["writes"],
+        "the steps kestrel told skiff of 0e50 a pace after its step moved alone, no \
+         terminal joined to its hold and skiff's viewers showing it"
+    );
+}
+
+// A row that comes into view is named then, and must not read as
+// old as it was let go while nobody looked: naming it takes what
+// was held back as its pace allows.
+#[tokio::test(start_paused = true)]
+async fn a_session_skiff_comes_to_show_takes_the_step_held_back_on_the_pace() {
+    let mut told = kestrel_telling_skiff().await;
+    told.shown(&[], "lane-2").await;
+    told.moves_to("writes");
+    assert_eq!(
+        told.steps_after(paced::PACE, "zulu-1").await,
+        [] as [Value; 0],
+        "the steps kestrel told skiff of 0e50 a pace after its step moved alone, no \
+         terminal joined and skiff's viewers showing none"
+    );
+
+    told.shown(&["0e50"], "lane-3").await;
+    assert_eq!(
+        told.steps_after(paced::PACE, "zulu-2").await,
+        ["writes"],
+        "the steps kestrel told skiff of 0e50 a pace after skiff's viewers came to \
+         show it, its step held back until then"
+    );
+}
+
+// An end that says what its viewers show and names no such session
+// shows it nowhere, and nobody is joined to it here: its step alone
+// goes as to a worker, each ten minutes, since the far machine pays
+// for every file it is told and a minute saves it little. Each
+// minute's keep goes by meanwhile and lets nothing through.
+#[tokio::test(start_paused = true)]
+async fn a_step_of_an_unjoined_session_skiff_says_it_shows_not_waits_ten_minutes() {
+    let mut told = kestrel_telling_skiff().await;
+    told.shown(&[], "lane-2").await;
+    told.moves_to("writes");
+    assert_eq!(
+        told.steps_after(paced::REFRESH, "zulu-1").await,
+        [] as [Value; 0],
+        "the steps kestrel told skiff of 0e50 a minute after its step moved alone, no \
+         terminal joined and skiff having said its viewers show none"
+    );
+    assert_eq!(
+        told.steps_after(paced::WORKER_REFRESH, "zulu-2").await,
+        ["writes"],
+        "the steps kestrel told skiff of 0e50 ten minutes on"
+    );
+}
