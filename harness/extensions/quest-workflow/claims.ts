@@ -35,6 +35,7 @@ import {
 } from "../../lib/core/work/events.ts";
 import { oneLine } from "../../lib/core/work/stranded.ts";
 import { checkoutNamedBy } from "../../lib/core/work/sweep-branches.ts";
+import { SWEEP_NUMBERS } from "../../lib/core/work/sweep-numbers.ts";
 import { everyRealmsDir, whyRealmsUnlisted } from "../../lib/internal/paths.ts";
 import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
@@ -693,7 +694,7 @@ function journalAsides(entry: QuestEntry, asides: readonly SweptAside[]): void {
 			}
 			const journalled = appendJourneyByPath(
 				entry.dir,
-				`The sweep took the ended tree at \`${plain(tree.path)}\` and put the work only it held aside under ${where}. That ref's commit message gives the commands that bring the tree back whole.`,
+				`The sweep took the ended tree at \`${plain(tree.path)}\` and put the work only it held aside under ${where}. That ref's commit message gives the commands that bring the tree back whole. A sweep deletes that ref ${SWEEP_NUMBERS.keptWorkDays} days after it was made, once no hypha that claimed the tree has a session living on this machine.`,
 			);
 			if (!journalled) throw new Error("the hypha has no README");
 		} catch (error) {

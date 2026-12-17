@@ -44,9 +44,41 @@ unread inside it. Such a line runs where it asks nobody: each
 command on it is a `gh pr` that only reads (`view`, `list`,
 `diff`, `checks`, `status`), a `gh` of another kind, or one
 of a short list that runs nothing it is given (`jq`, `grep`,
-`head`, `echo` and the like). A shell, `eval`, `xargs`, a
-variable where a word should be, or a quoted word holding a
-substitution is still asked for in a simple form. It doesn't read
+`head`, `echo` and the like). A shell, `eval`, `xargs` or a
+variable where a word should be is still asked for in a simple
+form.
+
+A line in such a shape whose every `gh` stands where a command
+starts, between the line's `;`, `&&`, `||`, `|` and line ends,
+is read as a line in a simple form is, whatever stands beside
+it: a loop that waits on a file, a `cd`, a `git`. A `gh pr
+ready` in a loop is then refused by name, and a `gh` that only
+reads runs. Not read that way: a `gh` inside a group or behind
+a variable; a `gh pr create` or `gh pr edit`, whose title and
+description the pr guard reads only in a simple form; and a
+line with a comment, a function, a backslash outside its
+quotes, or a program that is a quoted word or a variable.
+
+What a command substitution holds is read as a line of its own,
+in a double-quoted word as outside one, since the shell runs it
+either way. So `url="$(gh pr create --fill)"` and
+`gh pr view "$(gh pr ready 2)"` are refused by name, and
+`h=$(gh pr view 12 --json headRefOid -q .headRefOid); git log -1 $h`
+runs. A bare substitution may stand after the verb of a `gh pr`
+that only reads, as `gh pr view $(git branch --show-current)`;
+ahead of the verb, or among the words of any other `gh pr`, it
+is asked for in a simple form, since what it gives is split into
+words gh may read as the verb or as flags. The words a heredoc's
+opening line holds after its delimiter are read as well. Not
+read: a substitution in a heredoc's body; a double-quoted one
+that gives gh a flag, as `gh pr edit 12 "$(cat flag)"`; one in a
+double-quoted word that holds a `case` whose pattern closes a
+bracket it never opened, on a line in a simple form; and bash
+5.3's `${ ...; }`.
+
+The refusal of a line for its shape names this guard and says
+why it can't read `gh` there, quoting the command, so the `gh`
+can be given a call of its own. It doesn't read
 `gh api` calls, a command quoted for another shell
 (`bash -c '...'`), or gh aliases. It runs before the description panel, so nobody reads
 a description for a create it then refuses.

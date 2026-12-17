@@ -3,6 +3,20 @@
 Tests of `../../exchange.rs` past those in its own `tests`, one file to
 an area, each a module of that `tests` that shares its helpers:
 
+- `above_named.rs`: the quests above a quest a worker writes, as
+  the READMEs on the machine that made it name them, whoever wrote
+  each. A session on a quest a worker began, a gift under one a
+  worker began or writes, and a gift beside a writer whose mark
+  kept nothing, are each served the README alone of what those
+  READMEs name above; a worker that names a quest above one it
+  writes is served that quest's README and nothing else of it; a
+  quest a worker began is served what it names above once its
+  README is on the machine that made the worker, and what it writes
+  of that README stays on it; a quest a person stopped sharing is
+  shared again by no worker that names it; and a quest that keeps
+  its documents home, as the line was kept or since, or names
+  another realm, or any where the machine records none, ends what
+  is served above.
 - `emptied_then_written.rs`: what stands of a record's file a
   worker's writer emptied and wrote after, the two ends talking
   between the two. Home lets the empty copy be, laying nothing
@@ -59,6 +73,10 @@ an area, each a module of that `tests` that shares its helpers:
   soon; and gifts that come faster than looks are read by the one
   look after them, in its round, and by none after that. A quest
   first said a look after its gift is said with who was given it.
+- `known_there.rs`: a copy a worker machine keeps, with no ledger,
+  of a quest the machine that made it holds as its own and never
+  gave it: the maker names it among what it knows, and the worker's
+  node shares it from there no longer.
 - `laid_before.rs`: files an older build laid as their owner's alone
   to write. As a link first says their quest each is given to its
   folder's group where it stands, its time of writing unmoved, and
@@ -145,6 +163,10 @@ an area, each a module of that `tests` that shares its helpers:
   whatever its size, and no other worker is; a name said as a path
   names no file; and a done file that says its scratch in another
   shape still names its trees' bundles.
+- `took_said.rs`: the line of the files an end takes from its
+  worker, said once a minute a link at the most: the first as it is
+  taken, the rest of the minute as how many once the minute has
+  passed, and one left over as a file taken alone is said.
 - `watcher_asked.rs`: what a link's looks ask of the watcher of its
   shared quests, counted by a stand-in watcher. A look puts every
   quest new to it to the watcher together, and what that costs where

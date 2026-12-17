@@ -325,24 +325,33 @@ said `above` carries no mark, so it never stops.
 A worker given a quest to write or as a seat is served, with it, the
 README alone of each quest above it, so a session there reads what
 orchestrates its quest as this machine holds it. Which quests those
-are is this machine's own word, kept as the gift is made in
-`siblings/<worker>/<QUEST>/above` of its state, one id a line, the
-nearest first, 16 at most: the READMEs here are walked up their
-`parent` then, and not again while the gift stands. From the gift on
-the worker writes the quest's README, so a walk made later would serve
-it the README of whatever quest it named there. The walk made then
-ends, for the same reason, at the first quest above that a worker is
-given to write or as a seat, or began: that quest is kept, and past it
-only what was kept above it as its writer was given it, nothing where
-nothing was kept, where a worker began it, or where who began a quest
-can't be read. So a seat under a quest a worker writes whose own gift
-kept nothing is served that quest's README and none above it. For the
-same reason, where another worker is given the quest to write or as a
-seat as this one is given it, as the worker machine a seat is moved from
-is, what was kept for one of them is kept for this one, the first by
-name that kept any, and nothing where none kept any; and of a quest a
-worker began, nothing is kept. A README a worker wrote under a gift
-taken back since is walked as it stands at the next gift. Each quest
+are is kept in `siblings/<worker>/<QUEST>/above` of this machine's
+state, one id a line, the nearest first, 16 at most: the READMEs here
+are walked up their `parent`, whoever wrote each, as the gift is made,
+and again each time the worker sends its README of the quest, by the
+README this machine then holds, so a quest a worker began, which has
+no README here as it is first taken up, is served what it names above
+once that README has come. The walk ends before the first quest that
+says it is none of this machine's realm: one whose README names a
+realm that is not the one this machine's state records, or marks the
+quest to keep its documents home; where the state records no realm, a
+README that names any ends it. A quest whose README names no realm
+and carries no such mark says neither, and is walked. What a quest
+says is asked again at each look, so one that comes to say so while
+its line stands is served no longer, nor is any above it. The walk
+ends too before a quest a person stopped sharing here that nothing
+shares since, so a worker's word shares none again. A quest kept so
+that isn't shared here yet is shared for its README alone, with
+every machine a quest above is shared with, as a share of a quest
+shares those above it. The sessions of a realm read what each other
+reads, so the walk goes through a README a worker wrote as through
+any other. A worker therefore names what is above a quest it writes,
+and is served the README of any quest this machine holds that the
+walk doesn't end before, by naming it there, and never the rest of
+that quest's record: that is more than a link answers a worker that
+asks for a quest, which is nothing above one, and no more than it
+reads a session this machine's node started there whose fence lets
+it read that quest here. Each quest
 kept so is said to the worker in `Shares` among `quests`, never among
 `above`, which a worker takes up nothing of, and is served as a quest
 given it only to read is, its README alone, whoever else shares that
@@ -359,15 +368,19 @@ They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
 machine shares no longer, whatever mark stands, the copy on the worker
-staying as old as that. A quest given a new parent here while the gift
-stands is served the line it had: `mycelium share QEST-... --to
-MACHINE --read`, or `mycelium unshare QEST-... --from MACHINE`, and
-then the gift again, with `--seat` or `--write`, walk the READMEs anew
-once no other worker is given the quest to write or as a seat: while
-one is, what was kept for it is kept again. A mark made by a build
-from before this rule kept nothing, and is served a quest above only
-where that quest is shared with it by name. A worker given a quest
-only to read is served nothing above it.
+staying as old as that. A quest given a new parent by a session of
+this machine while the gift stands, and one above which a README
+names another parent or a parent's record first comes here, is
+served the line it had until the worker next sends the quest's
+README: `mycelium share QEST-...
+--to MACHINE --read`, or `mycelium unshare QEST-... --from MACHINE`,
+and then the gift again, with `--seat` or `--write`, walk the READMEs
+anew at once. A mark made by a build from before this rule kept
+nothing, and is served what stands above its quest once the worker
+next sends that quest's README, which nothing asks of it as this
+build starts. A line that can't be kept anew is said to the log and
+tried again only then too. A worker given a quest only to read is
+served nothing above it.
 
 A worker is served only the quests given to it, with the READMEs
 kept above one as said just above, and nothing it writes of a quest
@@ -768,7 +781,14 @@ or past 16 MiB, inside the 1 GiB a worker and a quest, never its
 deletion, and put beside this machine's copy where that was changed
 apart. The log says `took FILE of QUEST from WORKER, a worker given it
 only to read, its own journal`, and says whose it is so of one put
-beside or stood over. One asked for is waited on at the worker's
+beside or stood over. Of the files an end takes from one worker,
+a writer's as a reader's, it says that line once in 60 s at the
+most: the first as it is taken, and those taken before the 60 s
+have passed as one line once they have, at the next file taken or
+the next look, `took N files from WORKER since this end last said
+what it took, 60s ago or more, the first FILE of QUEST, WORKER being
+a worker given it to write`; one alone is said as the first is.
+One asked for is waited on at the worker's
 leaving as a writer's is; one refused at a bound is not, where a
 writer's is, and the finding of it says the worker is given the quest
 only to read. One the worker sends unasked is said once a link, as any
@@ -929,6 +949,25 @@ more; a walk that shared nothing, and why; and the quests left for
 having ended, eight by name and the rest counted. All but the first
 are said once in six walks of one link while they hold, an hour apart
 at the least, and a link made anew says them again.
+
+A walk judges by the worker's own folders, so a quests' folder that
+outlived its machine's state reads as holding only quests never
+shared, each of which the machine that made the worker may hold as its
+own. That machine takes up none it knows, and only it can say so. So a
+machine names to a worker, with what it shares, in `known` of its
+`Shares`, each quest the worker named as shared on the link that it
+knows and never gave that worker, judged as the worker first names it,
+up to the 1,024 names a link takes. A worker that hears a quest so
+named by the machine kept as having made it stops its own share of
+it, as a share it decides to stop itself stops: nothing of the record
+is written or moved, and the line of a share once stopped is kept, so
+no walk comes to it again. Its log says once a link `ID is kept here
+and MAKER holds it as its own, so it is not shared from here`. A
+quest the same `Shares` names as shared with the worker is left, as
+one its maker gave it since; no other end's `known` is heeded, and an
+end older than `known` reads a `Shares` that carries it as it reads
+any. The walk that first comes to such a quest still shares it once,
+and says so, until the maker's word is heard.
 
 Known wrongs of that walk. Its turn, what it has said and its first
 walk are a standing link's alone: a link made anew walks once it heard
@@ -1577,8 +1616,8 @@ heard by one watch of the folders that hold them. Where that
 watch can't hear them all, no look rests and the log says so
 once. A look rests where its link's last whole
 look said nothing, nothing was heard on the link since, nothing it
-asked, owes or put off is left, no ledger is held back unwritten,
-both that watch and the watch of the quests' files hear, the
+asked, owes or put off is left, no ledger it minds is held back
+unwritten, both that watch and the watch of the quests' files hear, the
 machines the node's links reach are the same, and nothing moved
 since that the link minds: a link with a worker minds any mark
 and the ledgers of the quests it said to that worker or passed
@@ -1725,8 +1764,11 @@ a machine about to leave doesn't say it has handed over (A Link,
 A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
-  "given"}}`: every quest it shares, the other machines given each
-  where the end made the other's machine (`given`, above), the scratch
+  "given", "reaches", "known"}}`: every quest it shares, the other
+  machines given each and those that reach each where the end made
+  the other's machine (`given` and `reaches`, above), the quests that
+  machine named which this end knows and never gave it (`known`,
+  above), the scratch
   folders named of each, by quest, the
   clones in them, each `{"remote", "branch"}` by its path and none
   to a worker given the quest only to read, the quests
@@ -2532,8 +2574,8 @@ machine's node holds the quest, so a session started there after finds
 all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
 said below, and the README of each quest above it that the machine
-is served, which for a worker are those kept as it was given the
-quest to write or as a seat and no other, named by
+is served, which for a worker are those last kept for its gift of
+the quest to write or as a seat and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't

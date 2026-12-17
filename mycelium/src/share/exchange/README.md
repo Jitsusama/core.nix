@@ -3,6 +3,12 @@
 What `../exchange.rs` keeps in files of their own: its tests past those
 in its own `tests`, under `tests/`, and:
 
+- `above_kept.rs`: the quests kept above a quest a worker is given
+  to write or as a session, whose README alone it is served: the
+  READMEs here walked up, whoever wrote each, as far as the first
+  quest that says it is none of the realm's; the line kept of them
+  as the gift is made and again as the worker writes the quest's
+  README; and those of them shared for that README alone.
 - `asked_given.rs`: one machine kept as given one quest on the
   asking of the machine that made this one, which asks a carry only
   to a machine it gave the quest and may ask before it says so:
@@ -38,6 +44,10 @@ in its own `tests`, under `tests/`, and:
   it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
+- `known_there.rs`: the quests a worker names as shared, judged as
+  it first names each: one it began is taken up, and one this
+  machine knows and never gave it is named back to it, which stops
+  the worker's own share of it.
 - `made_here.rs`: the quests a worker machine keeps that nothing
   ever shared, which its node shares itself as its link to the
   machine that made it looks.
@@ -63,3 +73,8 @@ in its own `tests`, under `tests/`, and:
   aside for that end's copy, which the record of a quest reopened
   where it ended never does, and what refuses a share or a carry of
   one that waits.
+- `took_said.rs`: what a link's end says of the files it takes from
+  its worker, one line a minute at the most: the first as it is
+  taken, and those taken before the minute has passed as how many
+  they were, with the first named, at the next file taken or the
+  next look.

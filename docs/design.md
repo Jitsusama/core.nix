@@ -3999,6 +3999,24 @@ What each studio round settled, newest first, with the reason.
   by a hand, each counting from one as it did; from 2094 a setting
   aside counts from one again; and the ids after are eight digits
   long in the journal.
+- **An answer of his outlasts a start of the agents daemon**
+  (2026-12-16). An answer he gave a session that couldn't be reached
+  was held in the daemon's memory alone, since the file of the asks
+  kept is one a program he runs may write. The daemon started six
+  times that day, and each start put every such ask back on his list
+  saying he had answered before, for him to answer twice. The daemon
+  now hands those answers at each change to its service manager as a
+  sealed memory file, which the manager takes from the daemon's main
+  process alone and hands back to the daemon it starts next. An
+  answer is given back only to the ask it was given, by its
+  session's address, its want, the sum of what it said and the count
+  of its raising; one that matches none is dropped and said in the
+  journal, never shown. So a start inside his login shows nothing
+  again: no row, no line, no bell. A file was turned down because
+  anything he runs could write an answer in his name. The manager's
+  store ends with his login, so past a log-out or a reboot the ask
+  still comes back saying when he answered; keeping it across those
+  needs a keeper outside his login and is not built.
 - **What came in a call knocks once as the call ends** (2026-12-16,
   at Joel's word the day before, "silence the bell in calls for
   sure"). A message that came while he was in a call made no sound

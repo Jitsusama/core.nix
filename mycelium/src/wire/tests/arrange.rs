@@ -1,11 +1,14 @@
 //! What a surface asks as the person arranges with an author, and the
 //! arrangement the node answers, as the socket reads each and writes
-//! it back.
+//! it back. The realm's bearing, which a link tells as it tells an
+//! arrangement, is in `arrange/bearing.rs`.
 
 use serde_json::{Value, json};
 
 use crate::record::arrangement::{Arrangement, Mode, State};
 use crate::wire::{Arrange, Request, Response};
+
+mod bearing;
 
 /// The ask a launcher makes as the person arranges to be shown each
 /// review of wren's requests under two folders of a repository.

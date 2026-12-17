@@ -175,9 +175,10 @@ fn headings<'a>(survey: &Survey<'a>) -> Vec<Heading<'a>> {
             heading.shown.push(one);
         }
     }
-    // A shape the node says no network of has no heading, whatever
-    // rested under it: no row that leads to nothing of the node's.
-    headings.retain(|heading| !heading.shown.is_empty() || !heading.folded.is_empty());
+    headings.retain(|heading| {
+        let holds = !heading.shown.is_empty() || !heading.folded.is_empty();
+        holds || !closed(survey, heading.shape).is_empty()
+    });
     fit(&mut headings);
     headings
 }
@@ -761,7 +762,7 @@ mod tests {
     }
 
     #[test]
-    fn a_shape_the_node_says_no_network_of_has_no_heading_though_orchestrators_are_closed() {
+    fn closed_orchestrators_rest_under_their_heading_though_none_is_open() {
         let read = Read::new();
         let closed = closed_orchestrators();
         let mut survey = Survey {
@@ -778,9 +779,19 @@ mod tests {
             .filter_map(|row| row["key"].as_str())
             .collect();
         assert!(
-            keys.iter().all(|key| !key.ends_with(":orchestration")),
-            "Orchestrations leaves the place where the node says no such shape, the \
-             closed alone keeping no heading and no fold: {keys:?}"
+            keys.contains(&"row:networks:heading:orchestration"),
+            "Orchestrations is headed for the closed alone: {keys:?}"
+        );
+        let fold = made
+            .rows
+            .iter()
+            .find(|row| row["key"] == "row:networks:rest:orchestration");
+        let fold = fold.expect("and its fold holds them");
+        assert_eq!(fold["name"], "At Rest", "all of it rests");
+        assert_eq!(
+            fold["side"],
+            json!([{"said": "1 network"}, {"said": "0 cells"}]),
+            "counted as the one it is"
         );
     }
 }

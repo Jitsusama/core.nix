@@ -8,7 +8,8 @@
 //! what a machine reaches and refuses is taken from its maker's word, kept
 //! in its make's line or written with `--via-marks`, so no machine draws
 //! the cells that need a network such as [`WORLD`] by saying it reaches
-//! it.
+//! it. Beside them it keeps the demand no machine carried: the runs
+//! the node turned away for want of cores or memory ([`waited`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -27,6 +28,7 @@ mod cordons;
 mod marked;
 mod name;
 mod taints;
+mod waited;
 
 use marked::Shown;
 pub use marked::marked;
@@ -77,6 +79,8 @@ pub struct Demand {
     taints: Taints,
     /// The machines this node keeps work off of its own accord.
     cordons: cordons::Cordons,
+    /// The runs this node turned away for want of cores or memory.
+    waits: waited::Waits,
 }
 
 /// The marks of each machine made, by name, with the place it was made
@@ -165,6 +169,7 @@ impl Demand {
             makes: Arc::new(Makes::at(given.makes_within, realm).counting(costing)),
             taints: Taints::at(given.taints),
             cordons: cordons::Cordons::default(),
+            waits: waited::Waits::default(),
         }
     }
 

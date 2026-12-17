@@ -142,11 +142,12 @@ def draw(trial: Trial, measure: Measure, count: int) -> dict[str, object]:
             return kept
         # No pair of it stands any more: it is kept under its time with the picks made from
         # it, which the next pick would write over, and another is drawn.
+        # The picks go first: stopped between the two, the set is still theirs.
         stamp = records.stamp()
-        path.rename(path.with_name(f"set.{stamp}.json"))
         picks = path.with_name("picks.json")
         if picks.is_file():
             picks.rename(path.with_name(f"picks.{stamp}.json"))
+        path.rename(path.with_name(f"set.{stamp}.json"))
     every = _candidates(trial)
     if not every:
         says.fail(
