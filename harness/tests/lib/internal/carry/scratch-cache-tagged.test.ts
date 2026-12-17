@@ -82,7 +82,7 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 
 		expect((await packed(at))?.stayed).toEqual([
 			{ path: "target/", why: "build output", needed: false, bytes: 300 },
-			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+			{ path: "tmp/", why: "the hypha's temporary folder", needed: false },
 		]);
 	});
 

@@ -266,6 +266,14 @@ class Measure:
 
 
 @dataclass(frozen=True)
+class Good:
+    """What makes a piece good enough to use: a measure's figure of it, and the least it takes."""
+
+    measure: str
+    at_least: float
+
+
+@dataclass(frozen=True)
 class Trial:
     """A trial whole, as its folder declares it."""
 
@@ -289,6 +297,10 @@ class Trial:
     # The file its models were read from, and the files that frame an item's context.
     models_file: Path
     frame_files: tuple[Path, ...] = ()
+    # What makes a piece good enough, where the trial says: what a good one costs rests on it.
+    good: Good | None = None
+    # Files of the trial's that hold nothing private, which `trial publish` copies out too.
+    public: tuple[str, ...] = ()
 
     @property
     def records(self) -> Path:
@@ -704,6 +716,20 @@ def _names_held(trial: Trial, wrong: list[str]) -> None:
         )
     if trial.primary not in trial.measures:
         wrong.append(f"trial.toml: `primary` names {trial.primary}, which is no measure")
+    _reported_held(trial, wrong)
+
+
+def _reported_held(trial: Trial, wrong: list[str]) -> None:
+    """Hold what a trial says of its report to what it declares: good enough, and public."""
+    judged = trial.measures.get(trial.good.measure) if trial.good else None
+    if trial.good:
+        kind = judged.kind if judged else ""
+        wrong.extend(work.good_wrong(trial.good.measure, kind, trial.good.at_least))
+    wrong.extend(
+        f"trial.toml: `public` names {said}, {why}"
+        for said in trial.public
+        if (why := work.unpublishable(trial, said))
+    )
 
 
 def models_file(folder: Path, said: str | None) -> Path:
@@ -725,6 +751,7 @@ def read(folder: Path, models: str | None = None) -> Trial:
     argued: list[tuple[str, str, str]] = []
     top = sheet(folder / "trial.toml", wrong)
     frame = top.table("frame")
+    good = top.table("good_enough")
     measures = [_measure(one, wrong, argued) for one in top.tables("measure")]
     arms = [_arm(path, folder, wrong) for path in _named(folder / "arms", ".toml", wrong)]
     items = [_item(path, wrong) for path in _named(folder / "items", "", wrong) if path.is_dir()]
@@ -749,7 +776,10 @@ def read(folder: Path, models: str | None = None) -> Trial:
         frame_files=tuple(
             folder / said for said in (frame.text("before", ""), frame.text("after", "")) if said
         ),
+        good=Good(good.text("measure"), good.number("at_least")) if good.held else None,
+        public=top.texts("public"),
     )
+    good.done()
     frame.done()
     top.done()
     if len(measures) != len(trial.measures):

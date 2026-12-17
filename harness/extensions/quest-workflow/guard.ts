@@ -74,7 +74,7 @@ function sayNoted(state: QuestState, paths: readonly string[]): void {
 		guard: GUARDS.questHomeless.name,
 		kind: "fixed",
 		title: "Noting writes outside every git tree",
-		body: `This quest is in build and wrote outside every git tree: ${paths.join(", ")}. Such writes go ahead for the rest of this session, each noted for the quest, and conclude names them. Code belongs in a tree: run tree-add to cut one.`,
+		body: `This hypha's plan is fruiting and it wrote outside every git tree: ${paths.join(", ")}. Such writes go ahead for the rest of this session, each noted for the hypha, and autolyse names them. Code belongs in a tree: run tree-add to cut one.`,
 	});
 }
 
@@ -107,7 +107,7 @@ export function applyQuestGuards(
 					kind: "waved",
 					title: verdict.adopt
 						? `Writing into ${verdict.adopt} without adopting it`
-						: "Quest gate",
+						: "Hypha gate",
 					...(verdict.reason ? { body: verdict.reason } : {}),
 				});
 			}
@@ -121,7 +121,7 @@ export function applyQuestGuards(
 					guard: verdict.guard,
 					kind: "fixed",
 					title: `Adopted ${verdict.adopt}`,
-					body: "The quest now tracks this tree, so writes into it flow. Adopted trees are never pruned.",
+					body: "The hypha now tracks this tree, so writes into it flow. Adopted trees are never pruned.",
 				});
 			} else if (firstRefusal(state, verdict.adopt)) {
 				reportGuard({
@@ -139,8 +139,8 @@ export function applyQuestGuards(
 		}
 		const refusal = refusalUnder(
 			verdict.guard,
-			{ block: true, reason: verdict.reason ?? "Quest gate" },
-			"Quest gate",
+			{ block: true, reason: verdict.reason ?? "Hypha gate" },
+			"Hypha gate",
 			subject(),
 		);
 		if (refusal) return refusal;

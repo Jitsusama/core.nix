@@ -102,7 +102,7 @@ export async function sweepQuests(
 			? swept
 			: {
 					...swept,
-					message: `${swept.message} ${swept.details?.dryRun ? "Would skip" : "Skipped"} ${count(held.length, "quest")} whose record is not whole yet; put these right, then conclude ${held.length === 1 ? "it" : "them"}:\n${describeHeld(held)}`,
+					message: `${swept.message} ${swept.details?.dryRun ? "Would skip" : "Skipped"} ${count(held.length, "hypha", "hyphae")} whose record is not whole yet; put these right, then autolyse ${held.length === 1 ? "it" : "them"}:\n${describeHeld(held)}`,
 					details: { ...swept.details, skipped: [...heldIds] },
 				};
 	const changes = (result.details?.changes ?? []) as { id: string }[];
@@ -219,5 +219,5 @@ function scratchToGo(
 	if (going.length === 0) {
 		return `None has a scratch folder to remove; ${UNDO_KEEPS}.${beyond}`;
 	}
-	return `Run for real, it also removes ${going.length === 1 ? "this scratch folder" : `these ${going.length} scratch folders`}, whole, and ${UNDO_KEEPS}; move what is worth keeping into each quest's attachments/ first:\n${going.join("\n")}${beyond}`;
+	return `Run for real, it also removes ${going.length === 1 ? "this scratch folder" : `these ${going.length} scratch folders`}, whole, and ${UNDO_KEEPS}; move what is worth keeping into each hypha's attachments/ first:\n${going.join("\n")}${beyond}`;
 }

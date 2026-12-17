@@ -109,7 +109,7 @@ function think(state: DocumentLoop, input: TransitionInput): TransitionResult {
 	}
 	if (state.stage === "concluded" || state.stage === "retired") {
 		return refuse(
-			"This document is terminal; thinking would silently reopen it. Draft a fresh document, or reopen the quest if the whole thing is resuming.",
+			"This document is terminal; foraging would silently reopen it. Colonise a fresh document, or regrow the hypha if the whole thing is resuming.",
 		);
 	}
 	return advance("think");

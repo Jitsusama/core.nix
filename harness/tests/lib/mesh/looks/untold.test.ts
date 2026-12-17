@@ -131,7 +131,7 @@ describe("what the net does of a change found on trunk", () => {
 		);
 	});
 
-	it("marks nothing for a change the quest never proposed", () => {
+	it("marks nothing for a change the hypha never proposed", () => {
 		const change = landed(MERGED);
 
 		keepByFault([change], "https://github.com/acme/widgets/pull/8", NOON);
@@ -286,7 +286,7 @@ describe("which changes the net judges", () => {
 		).toEqual({ v: 1, how: "untold", at: NOON });
 	});
 
-	it("leaves the record of what the quest proposed as it was", () => {
+	it("leaves the record of what the hypha proposed as it was", () => {
 		const change = landed(MERGED);
 
 		keepJudged(change.file, "untold", NOON);
@@ -371,7 +371,7 @@ describe("what the net does of a change a carry brought into the record", () => 
 			throw new Error("no landing was said");
 		}
 		const telling = untoldTelling(verdict.landing, true);
-		expect(telling).toContain("widgets#7, widgets#7 merged, which this quest");
+		expect(telling).toContain("widgets#7, widgets#7 merged, which this hypha");
 		expect(telling).not.toContain("Count the Widgets Twice");
 	});
 
@@ -455,7 +455,7 @@ describe("what the reading session is told of an untold landing", () => {
 		}
 
 		expect(untoldTelling(verdict.landing)).toBe(
-			`widgets#7, Count the Widgets Twice, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
+			`widgets#7, Count the Widgets Twice, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
 		);
 	});
 

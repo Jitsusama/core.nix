@@ -18,7 +18,7 @@ mod held_apart;
 mod refused;
 
 /// Where `name` is found on the path, as the store holds it.
-fn stored(name: &str) -> String {
+pub(super) fn stored(name: &str) -> String {
     std::env::split_paths(&std::env::var_os("PATH").expect("a path"))
         .map(|folder| folder.join(name))
         .find(|program| program.exists())

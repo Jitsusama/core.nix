@@ -204,7 +204,8 @@ would miss what another binds over it.
   pi, such as the mycelium node's `runs` prefix: the agent fence, or
   the strict profile inside the fence's bubblewrap root, refusing a
   folder whose writes would reach what runs outside
-  (`scripts/pi-fence.ts`). On a Mac it runs the command under
+  (`scripts/pi-fence.ts`). Its strict run tells what it starts that
+  it is strict, so a pi inside fences each command once more. On a Mac it runs the command under
   sandbox-exec instead.
 - **`fence-child.ts`**: pi-fence's run of that command, in a group
   of its own that ends with pi-fence however pi-fence ends, a caller's

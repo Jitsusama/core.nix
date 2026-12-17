@@ -4,8 +4,15 @@
 //! is counted as, which is counted as none, whom and when a count
 //! says, and what its own harness refused and said by name.
 
+use super::super::Holdings;
+use super::super::sprout::tests::beside::skiff_beside_machines;
+use super::super::sprout::tests::unlike::{counted as summed, keeps_in};
+use super::asker::{asked, present};
 use super::*;
 use crate::unlike::Unlike;
+
+/// The first second of a UTC day, as the epoch counts them.
+const MIDNIGHT: i64 = 1_797_379_200;
 
 /// What a worker's node answers a session present on it as `7WRKR1`
 /// for each message `said` makes of this millisecond, in turn, and
@@ -237,31 +244,59 @@ fn saying(kind: &str) -> Value {
 // by one harness; the saying past that is answered as dropped.
 #[tokio::test]
 async fn a_refusal_a_sessions_harness_says_is_counted_by_name_twice_a_day_a_hold() {
-    let (answered, counted) = asked_for(None, |_| {
-        vec![
-            saying("harness:spawn"),
-            saying("harness:spawn"),
-            saying("harness:spawn"),
-            saying("harness:git"),
-        ]
-    })
-    .await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let state = dir.path().join("state");
+    keeps_in(&mut skiff, &state);
+    // The day is the case's own, told to the count of what each hold
+    // said: the machine's clock decides nothing here.
+    let holdings = Holdings::default();
+    holdings.lock().unlike_said.told_by(|| MIDNIGHT + 5);
+    let mut session = present(&skiff, &holdings, "01c3").await;
+    let mut answered = Vec::new();
+    for kind in [
+        "harness:spawn",
+        "harness:spawn",
+        "harness:spawn",
+        "harness:git",
+    ] {
+        let (asking, answer) = asked(session, saying(kind)).await;
+        session = asking;
+        answered.push(answer);
+    }
     let spawn = json!({"Ok": {"Counted": {"kind": "harness:spawn"}}});
+    let dropped = json!({"Ok": {"Uncounted": {"kind": "harness:spawn", "most": 2}}});
     assert_eq!(
         answered,
         [
             spawn.clone(),
-            spawn,
-            json!({"Ok": {"Uncounted": {"kind": "harness:spawn", "most": 2}}}),
+            spawn.clone(),
+            dropped.clone(),
             json!({"Ok": {"Counted": {"kind": "harness:git"}}}),
         ],
         "the third of a kind from one hold is dropped, and another kind is its own"
     );
-    assert_eq!(counts(&counted), [("harness:git", 1), ("harness:spawn", 2)]);
-    let spawned = counted.kinds.get("harness:spawn");
+    holdings.lock().unlike_said.told_by(|| MIDNIGHT + 86_399);
+    let (session, last) = asked(session, saying("harness:spawn")).await;
+    assert_eq!(last, dropped, "to the last second of its day");
+    holdings.lock().unlike_said.told_by(|| MIDNIGHT + 86_400);
+    let (_, next) = asked(session, saying("harness:spawn")).await;
+    assert_eq!(next, spawn, "and anew the day after");
+    assert_eq!(
+        summed(&state),
+        [
+            ("harness:git".to_owned(), 1),
+            ("harness:spawn".to_owned(), 3)
+        ],
+        "each one answered as counted, and no other"
+    );
+    let now = jiff::Timestamp::now().as_second();
+    let kept = crate::unlike::read(&crate::unlike::kept_in(&state, "work"), now);
+    let before = kept.before.map(|before| before.kinds).unwrap_or_default();
+    let spawned = (kept.kinds.get("harness:spawn")).or_else(|| before.get("harness:spawn"));
     assert_eq!(
         spawned.map(|kind| (kind.about.join(" "), kind.by.as_deref())),
-        Some(("harness spawn session fence".to_owned(), Some("7WRKR1"))),
+        Some(("harness spawn session fence".to_owned(), Some("7WRKR3"))),
         "about what this build says of the kind, by the address the node holds it under"
     );
 }

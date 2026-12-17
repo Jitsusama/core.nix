@@ -129,7 +129,7 @@ it("says the sprout's words once, never the node's prose, and leaves the session
 	expect(pi.recorded.sentAsUser, "said once").toHaveLength(1);
 	const said = String(pi.recorded.sentAsUser[0]);
 	expect(startWordsOf(said), "sent as its start's words").toMatch(
-		/is made and loaded for it/u,
+		/is germinated and extended for it/u,
 	);
 	expect(said).not.toContain("the node's prose");
 	const made = state.questId;

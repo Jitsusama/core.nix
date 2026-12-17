@@ -4,7 +4,10 @@
  * Nothing is posted in the person's name on anyone else's change but
  * through the review tools; the shell was a road round them until 17
  * December. What is read here is which commands of a line post, and
- * what each names; whose the change is, is asked elsewhere.
+ * what each names; whose the change is, is asked elsewhere. A post
+ * is read however its verb is written, and under the other commands
+ * that put words on a change: a comment said as an issue's, a close
+ * or a reopening that carries one, and any edit of a change.
  */
 
 import { describe, expect, it } from "vitest";
@@ -78,6 +81,113 @@ describe("a review typed in the shell", () => {
 	});
 });
 
+describe("a comment or review whose verb is written another way", () => {
+	it.each([
+		["comment", "gh pr -R Harbour/tide comment 12 -b x"],
+		["comment", "gh pr --repo Harbour/tide comment 12 -b x"],
+		["comment", "gh pr --repo=Harbour/tide comment 12 -b x"],
+		["review", "gh pr -R Harbour/tide review 12 --approve"],
+	])("is read past a flag before the verb: a %s by %s", (kind, command) => {
+		expect({ said: mayPostByGh(command), ...postsByGh(command, HOME) }).toEqual(
+			{
+				said: true,
+				posts: [{ kind, change: "12", repo: "Harbour/tide", at: 0 }],
+				read: 1,
+			},
+		);
+	});
+
+	it.each([
+		["comment", "gh pr 'comment' 12 -b x"],
+		["comment", 'gh pr "comment" 12 -b x'],
+		["comment", "gh pr com\\ment 12 -b x"],
+		["comment", "gh 'pr' comment 12 -b x"],
+		["review", "gh pr 're'view 12 --approve"],
+		["comment", "gh pr \\\ncomment 12 -b x"],
+		["review", "gh \\\n  pr \\\n  review 12 --approve"],
+	])(
+		"is read with its verb quoted, escaped or past a line's end: a %s by %s",
+		(kind, command) => {
+			expect({
+				said: mayPostByGh(command),
+				...postsByGh(command, HOME),
+			}).toEqual({
+				said: true,
+				posts: [{ kind, change: "12", at: 0 }],
+				read: 1,
+			});
+		},
+	);
+});
+
+describe("a comment said as an issue's", () => {
+	it.each([
+		["gh issue comment 12 --body x", { change: "12" }],
+		[
+			"gh issue comment 12 -R Harbour/tide -b x",
+			{ change: "12", repo: "Harbour/tide" },
+		],
+		[
+			"gh issue -R Harbour/tide comment 12 -b x",
+			{ change: "12", repo: "Harbour/tide" },
+		],
+	])("is read as a comment that may be on an issue: %s", (command, where) => {
+		expect(postsByGh(command, HOME)).toEqual({
+			posts: [{ kind: "comment", issue: true, ...where, at: 0 }],
+			read: 0,
+		});
+	});
+
+	it("is none where it is the merge's command alone", () => {
+		expect(posts("gh issue comment 12 --body /merge")).toEqual([]);
+	});
+});
+
+describe("a close that carries a comment", () => {
+	it.each([
+		"gh pr close 12 --comment 'Not this way.'",
+		"gh pr close 12 -c 'Not this way.'",
+		"gh pr close -dc 'Not this way.' 12",
+		"gh pr close --comment='Not this way.' 12",
+	])("is read with the change it names: %s", (command) => {
+		expect(postsByGh(command, HOME)).toEqual({
+			posts: [{ kind: "close", change: "12", at: 0 }],
+			read: 0,
+		});
+	});
+});
+
+describe("a reopening that carries a comment", () => {
+	it.each([
+		"gh pr reopen 12 --comment 'Once more.'",
+		"gh pr reopen 12 -c 'Once more.'",
+		"gh pr reopen -R Harbour/tide 12 --comment='Once more.'",
+	])("is read with the change it names: %s", (command) => {
+		expect(posts(command)).toMatchObject([{ kind: "reopen", change: "12" }]);
+	});
+});
+
+describe("an edit of a change", () => {
+	it.each([
+		"gh pr edit 12",
+		"gh pr edit 12 --title 'A title'",
+		"gh pr edit 12 --add-label bug --milestone soon",
+		"gh pr edit --add-reviewer morgan 12",
+		"gh pr edit --base main 12 --remove-assignee morgan",
+		"gh pr edit 12 --body 'Another account of it.'",
+		"gh pr edit 12 -b 'Another account of it.'",
+		"gh pr edit 12 --body-file body.md",
+		"gh pr edit 12 -F body.md",
+		"gh pr edit --title 'A title' 12 --body x",
+		"gh pr edit -t 'A title' --add-label bug -m soon 12 -b x",
+	])("is read with the change it names: %s", (command) => {
+		expect(postsByGh(command, HOME)).toEqual({
+			posts: [{ kind: "edit", change: "12", at: 0 }],
+			read: 0,
+		});
+	});
+});
+
 describe("the merge's command, said alone in a comment", () => {
 	it.each([
 		"gh pr comment 12 --body /merge",
@@ -126,7 +236,7 @@ describe("a line that posts nothing", () => {
 	it.each([
 		"gh pr view 12 --json comments",
 		"gh pr list",
-		"gh issue comment 12 --body x",
+		"gh issue list",
 		"git commit -m 'gh pr'",
 		"gh pr create --draft --title x --body-file body.md",
 	])("is not read at all: %s", (command) => {
@@ -134,6 +244,16 @@ describe("a line that posts nothing", () => {
 			said: mayPostByGh(command),
 			...postsByGh(command, HOME),
 		}).toEqual({ said: false, posts: [], read: 0 });
+	});
+
+	it.each([
+		"gh pr close 12",
+		"gh pr close 12 --delete-branch",
+		"gh pr reopen 12",
+		"gh issue close 12 --comment 'Done.'",
+		"gh issue edit 12 --body x",
+	])("puts no words on a change: %s", (command) => {
+		expect(postsByGh(command, HOME)).toEqual({ posts: [], read: 0 });
 	});
 
 	it.each([

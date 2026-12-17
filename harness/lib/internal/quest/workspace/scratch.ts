@@ -81,7 +81,7 @@ export function ensureQuestScratchDir(
 		const path = questReadme(questDir);
 		const parsed = parseQuestFrontMatter(readFileSync(path, "utf8"));
 		if (!parsed) {
-			throw new Error(`Quest README at ${path} has no parseable front matter.`);
+			throw new Error(`Hypha README at ${path} has no parseable front matter.`);
 		}
 		const recorded = parsed.frontMatter.scratchDir;
 		if (recorded && existsSync(recorded)) return recorded;

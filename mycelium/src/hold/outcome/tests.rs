@@ -159,6 +159,44 @@ fn a_part_written_one_past_its_week_goes() {
     );
 }
 
+// A node keeps who asked a hold's end beside its outcome, under
+// the hold's id. It goes as the outcome does, when a hold starts
+// again under that id and once past its week, so it is never read
+// as the word of who asked a later hold's end, and none lies there
+// for good.
+#[test]
+fn who_asked_an_end_goes_as_its_outcome_does() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let asker = |id: &str| dir.path().join(format!("{id}.asker"));
+    let part = dir.path().join(".left3.asker.part");
+    for id in ["old3", "new3", "kept3"] {
+        write(dir.path(), &ended(id)).expect("its outcome is kept");
+        fs::write(asker(id), b"{}").expect("who asked is kept");
+    }
+    fs::write(&part, b"{").expect("a part written one");
+    let old = SystemTime::now() - KEPT_FOR - Duration::from_secs(60);
+    for aged in [asker("old3"), part.clone()] {
+        fs::File::options()
+            .write(true)
+            .open(aged)
+            .and_then(|file| file.set_modified(old))
+            .expect("it is made a week old");
+    }
+
+    forget(dir.path(), "new3");
+
+    assert!(
+        !asker("new3").exists(),
+        "who asked the end of a hold started again under its id is kept"
+    );
+    assert!(!asker("old3").exists(), "one past its week is kept");
+    assert!(!part.exists(), "one left part written is kept for good");
+    assert!(
+        asker("kept3").exists(),
+        "who asked another hold's end, within its week, went too"
+    );
+}
+
 // Round council-20261202T074457221-000004: what came once a key was
 // typed was kept for a week, its echo among it.
 #[test]

@@ -41,7 +41,7 @@ import { questsDir } from "../../lib/internal/paths.ts";
 import { extractTitle } from "../../lib/internal/quest/documents/quest-doc.ts";
 import { sandboxFor } from "../../lib/internal/sandbox/sandbox.ts";
 import { askHome, homeAskBody } from "../../lib/internal/secrets/ask-home.ts";
-import { REFUSED_UNSEEN } from "../../lib/internal/secrets/room-ask.ts";
+import { REFUSED_UNSEEN } from "../../lib/internal/secrets/machine-ask.ts";
 import {
 	askRoute,
 	isHisNo,

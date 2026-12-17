@@ -42,7 +42,7 @@ function config(...places: (SettledWorkplace | Error)[]) {
 // What else a fault undoes is said beside it; the reader's own cases
 // hold each line whole (told-workplace.test.ts).
 const WARNING =
-	/^No heavy build is refused on this machine(?:, and none of its runs is timed)?: .*, so nothing says whether it is the person's own(?: or which projects are timed)?\. `quest config` names the file\.$/u;
+	/^No heavy build is refused on this machine(?:, and none of its runs is timed)?: .*, so nothing says whether it is the person's own(?: or which projects are timed)?\. `hypha config` names the file\.$/u;
 
 afterEach(() => vi.restoreAllMocks());
 

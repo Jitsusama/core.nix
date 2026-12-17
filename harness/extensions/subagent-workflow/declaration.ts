@@ -22,20 +22,20 @@ export const SUBAGENT_DESCRIPTION =
 	"subagent-fleet-guide skill for when and how. Returns each " +
 	"subagent's final assistant text plus aggregate token/cost " +
 	"figures. Never in a cell's place: a piece of work with an " +
-	"outcome of its own goes to a cell (mesh_sprout, or quest " +
-	"spawn where it starts one), never to a fleet.";
+	"outcome of its own goes to a cell (mesh_sprout, or hypha " +
+	"inoculate where it starts one), never to a fleet.";
 
 /** The tool's line in the system prompt's list of loadable tools. */
 export const SUBAGENT_PROMPT_SNIPPET =
 	"Read one thing several ways with a fleet of pi subagents, a " +
 	"persona each. Never in a cell's place: a piece of work with " +
-	"an outcome of its own goes to a cell (mesh_sprout, quest " +
-	"spawn). The skill teaches when to reach for it.";
+	"an outcome of its own goes to a cell (mesh_sprout, hypha " +
+	"inoculate). The skill teaches when to reach for it.";
 
 /** How to size a fleet and what it runs on. */
 export const SUBAGENT_GUIDELINES = [
 	"Size a fleet to the angles it needs: one job per angle the others do not cover. A fleet past subagent.maxJobs (8 by default) is refused; do not split it into two calls to get under the cap.",
-	"Leave model off every job, and thinkingLevel unless a job needs something different. They are filled, first match winning, from the run's defaults, the loaded quest's and the project's subagent settings, subagent.defaults, then the session's own model at high thinking; the answer says what each job ran on.",
+	"Leave model off every job, and thinkingLevel unless a job needs something different. They are filled, first match winning, from the run's defaults, the extended hypha's and the project's subagent settings, subagent.defaults, then the session's own model at high thinking; the answer says what each job ran on.",
 	"A fleet runs on one model and gets its spread from personas, never from other models. A job or run default naming another model than the fleet would use unnamed is refused, unless the person asked for that model by name.",
 ];
 
@@ -166,7 +166,7 @@ export const SUBAGENT_PARAMETERS = Type.Object({
 			},
 			{
 				description:
-					"Settings for every job in this run that does not set its own: model, thinkingLevel, tools and the two clocks. They come before the quest's, the project's and the config's subagent settings, and the session's model.",
+					"Settings for every job in this run that does not set its own: model, thinkingLevel, tools and the two clocks. They come before the hypha's, the project's and the config's subagent settings, and the session's model.",
 			},
 		),
 	),

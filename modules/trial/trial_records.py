@@ -12,10 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from trial_says import BAD_INPUT, FailedError
+from trial_says import BAD_INPUT, FAILED, FailedError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -80,6 +81,21 @@ def write(path: Path, held: dict[str, object]) -> None:
     beside = path.with_name(f".{path.name}.{os.getpid()}")
     beside.write_text(json.dumps(held, indent=1, ensure_ascii=False) + "\n")
     beside.replace(path)
+
+
+def lay(into: Path, files: dict[str, bytes]) -> None:
+    """Lay a folder whole or not at all: made beside where it goes, and moved there."""
+    beside = into.with_name(f".{into.name}.{os.getpid()}")
+    try:
+        for name, held in files.items():
+            path = beside / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(held)
+        beside.rename(into)
+    except OSError as why:
+        # Half a folder would be taken for a whole one, so what was laid of it goes.
+        shutil.rmtree(beside, ignore_errors=True)
+        raise FailedError(FAILED, f"{into} couldn't be laid", str(why)) from why
 
 
 def set_aside(records: Path, path: Path, held: dict[str, object]) -> Path:

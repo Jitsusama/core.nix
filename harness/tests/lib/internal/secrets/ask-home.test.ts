@@ -13,9 +13,9 @@ import {
 	homeAskBody,
 } from "../../../../lib/internal/secrets/ask-home.ts";
 import {
-	type RoomAsk,
-	roomAskOf,
-} from "../../../../lib/internal/secrets/room-ask.ts";
+	type MachineAsk,
+	machineAskOf,
+} from "../../../../lib/internal/secrets/machine-ask.ts";
 import {
 	ASKED_CHARS,
 	createWants,
@@ -27,7 +27,7 @@ import {
 import { wantFrom } from "../../../../lib/mesh/want.ts";
 
 /** An ask a session makes, with `over` laid on it. */
-function ask(over: Partial<RoomAsk> = {}): RoomAsk {
+function ask(over: Partial<MachineAsk> = {}): MachineAsk {
 	return {
 		item: "op://Work/Registry/token",
 		argv: ["curl", "-H", "Authorization: Bearer $TOKEN", "https://example.com"],
@@ -39,7 +39,7 @@ function ask(over: Partial<RoomAsk> = {}): RoomAsk {
 }
 
 /** The body `asked` gives, failing the case where it gives none. */
-function bodyOf(asked: RoomAsk): string {
+function bodyOf(asked: MachineAsk): string {
 	const made = homeAskBody(asked);
 	if ("refused" in made) throw new Error(`refused: ${made.refused}`);
 	return made.body;
@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe("the body an ask sent home carries", () => {
 	it("is read at home as the ask that was made", () => {
-		expect(roomAskOf(bodyOf(ask()))).toEqual(ask());
+		expect(machineAskOf(bodyOf(ask()))).toEqual(ask());
 	});
 
 	it("is plain ASCII whatever the ask's words hold, and still reads as them", () => {
@@ -82,7 +82,7 @@ describe("the body an ask sent home carries", () => {
 		expect(body, "a character past ASCII went as itself").toMatch(
 			/^[\x20-\x7e]+$/,
 		);
-		expect(roomAskOf(body)).toEqual(asked);
+		expect(machineAskOf(body)).toEqual(asked);
 	});
 
 	it("reaches the other machine's presence as it was said", () => {

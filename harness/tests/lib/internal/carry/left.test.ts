@@ -212,7 +212,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 
 	// A quest's own carry writes a done file named for the quest:
 	// it is no session's.
-	it("reads a quest's own done file as no session's", () => {
+	it("reads a hypha's own done file as no session's", () => {
 		const workspaces = folder(made, "workspaces");
 		const into = join(workspaces, QUEST, "handover", HERE);
 		writtenAt(join(into, `${QUEST}.done.json`), LEFT);
@@ -222,7 +222,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 
 	// It carries the quest's resting sessions in turn, and one it
 	// hasn't reached has nothing staged or handed that names it.
-	it("says a quest's own carry that is under way, since a session it hasn't reached reads no", () => {
+	it("says a hypha's own carry that is under way, since a session it hasn't reached reads no", () => {
 		const workspaces = folder(made, "workspaces");
 		const sessions = folder(made, "sessions");
 		logIn(sessions, LEFT);
@@ -231,12 +231,12 @@ describe("whether each session a machine holds left it by a carry", () => {
 		expect(left(workspaces, sessions)).toEqual({
 			lines: [{ session: SESSION, left: "no", why: NEVER_CARRIED }],
 			unread: [
-				`${QUEST}: a carry of the quest's own is under way, and a session it hasn't reached yet reads no`,
+				`${QUEST}: a carry of the hypha's own is under way, and a session it hasn't reached yet reads no`,
 			],
 		});
 	});
 
-	it("says nothing of a quest's own staged carry whose process is gone from this machine", () => {
+	it("says nothing of a hypha's own staged carry whose process is gone from this machine", () => {
 		const workspaces = folder(made, "workspaces");
 		stagedFor(workspaces, QUEST, { machine: hostname(), pid: NO_PROCESS });
 
@@ -253,7 +253,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 		expect(left(nowhere, sessions)).toEqual({
 			lines: [],
 			unread: [
-				`the quests' scratch folders: none is at ${JSON.stringify(nowhere)}, though pi keeps sessions' logs here`,
+				`the hyphae's scratch folders: none is at ${JSON.stringify(nowhere)}, though pi keeps sessions' logs here`,
 			],
 		});
 	});
@@ -281,7 +281,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 		});
 	});
 
-	describe.skipIf(root)("beside a quest's scratch that can't be read", () => {
+	describe.skipIf(root)("beside a hypha's scratch that can't be read", () => {
 		it("says which, and answers a session gone whose log here is older than its leaving", () => {
 			const workspaces = folder(made, "workspaces");
 			const sessions = folder(made, "sessions");
@@ -323,7 +323,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 
 			expect(said.lines).toEqual([]);
 			expect(said.unread).toEqual([
-				`${SESSION}: its log here was placed since it left, and a quest's scratch that can't be read may hold its arrival back`,
+				`${SESSION}: its log here was placed since it left, and a hypha's scratch that can't be read may hold its arrival back`,
 			]);
 		});
 
@@ -403,7 +403,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 	});
 
 	it.skipIf(root)(
-		"answers nothing where the quests' scratch folders can't be listed",
+		"answers nothing where the hyphae's scratch folders can't be listed",
 		() => {
 			const workspaces = folder(made, "workspaces");
 			done(workspaces, LEFT);
@@ -414,7 +414,7 @@ describe("whether each session a machine holds left it by a carry", () => {
 
 			expect(said.lines).toEqual([]);
 			expect(said.unread).toEqual([
-				`the quests' scratch folders: a carry's record can't be read: EACCES, at ${JSON.stringify(workspaces)}`,
+				`the hyphae's scratch folders: a carry's record can't be read: EACCES, at ${JSON.stringify(workspaces)}`,
 			]);
 		},
 	);
