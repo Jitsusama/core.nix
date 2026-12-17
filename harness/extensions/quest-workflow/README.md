@@ -859,7 +859,13 @@ while it waits its turn leaves without running.
   is the account's alone, and to `/tmp/pi-quest-<ID>` elsewhere: a
   link to the loaded quest's scratch folder's `tmp/`, out of a
   `/tmp` anything may empty, and laid alone in the fence's runtime
-  folder, so nothing fenced plants another. `GOCACHE` and
+  folder, so nothing fenced plants another. Where `PI_QUEST_WORKSPACES`
+  names another store for the scratches, as a cloud room does, that
+  store is its node's group's to write, so the link leads to
+  `quest-temp/<ID>/` in the cache folder instead: a folder of the
+  account's alone that no group can write, nor any folder above it,
+  which conclude and retire remove with the scratch and a carry
+  takes nothing of. `GOCACHE` and
   `GOMODCACHE` lie in the scratch folder's `cache/`. Conclude and retire remove the whole scratch
   folder, unless a process still works in it, which leaves it to the
   disk guard; a path named in system temp is refused with that remedy. Bash targets resolve as the shell

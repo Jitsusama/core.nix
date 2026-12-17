@@ -17,6 +17,13 @@
  * fail past that. The bytes still land in the workspace, where they are
  * counted and cleared, and a write through the link reads as the
  * quest's scratch, since the gate compares real paths.
+ *
+ * Where the machine keeps scratches in a store another account's group
+ * writes, the link leads to the quest's folder among the temporary
+ * folders that lie apart (`questTempsRoot`), the account's alone, and
+ * not into the scratch: what asks who else may write its temporary
+ * folder is answered there as it is on a machine whose scratches are
+ * the cache's own.
  */
 
 import {
@@ -32,7 +39,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { questWorkspace } from "../../lib/core/internal/quest/workspace.ts";
+import {
+	makeQuestTemp,
+	questWorkspace,
+} from "../../lib/core/internal/quest/workspace.ts";
 import { removeTreeOff } from "../../lib/internal/files/remove-tree.ts";
 import {
 	btrfsFolders,
@@ -236,18 +246,28 @@ const QUEST_ENV = "PI_QUEST";
  * stays when the temp folder can't be made, since a command that keeps
  * its files elsewhere still does the quest's work. Where `cacheRoot`
  * names the cache's own workspaces, the quest is named there too
- * ({@link nameUnderCache}).
+ * ({@link nameUnderCache}). Where `tempsRoot` names the root temporary
+ * folders lie apart in, its `TMPDIR` leads there; Go's caches stay in
+ * its workspace.
  */
 export function questCommandEnvironment(
 	workspaceRoot: string,
 	questId: string | null,
 	linkRoot: string = shortLinkRoot(),
 	cacheRoot?: string,
+	tempsRoot?: string,
 ): Record<string, string> | undefined {
 	if (!questId) return undefined;
 	let tmp: string | undefined;
 	try {
-		tmp = questTempDir(workspaceRoot, questId, linkRoot);
+		tmp = questTempDir(
+			workspaceRoot,
+			questId,
+			linkRoot,
+			undefined,
+			undefined,
+			tempsRoot,
+		);
 	} catch {
 		tmp = undefined;
 	}
@@ -299,8 +319,11 @@ function dropLink(link: string, questId: string): void {
 
 /**
  * The `TMPDIR` for a quest's commands, made on first need: a short link
- * to its workspace's `tmp/`, or the `tmp/` itself when the link cannot
- * be made. Undefined for an ID that names no workspace.
+ * to its temporary folder, or that folder itself when the link cannot
+ * be made. The folder is its workspace's `tmp/`, or its own under
+ * `tempsRoot` where temporary folders lie apart; one that can't be had
+ * there is the `tmp/` after all, said once. Undefined for an ID that
+ * names no workspace.
  */
 export function questTempDir(
 	workspaceRoot: string,
@@ -308,18 +331,20 @@ export function questTempDir(
 	linkRoot: string = shortLinkRoot(),
 	folders: WorkspaceFolders = btrfsFolders,
 	jitiCache: string = path.join(tmpdir(), JITI_FOLDER),
+	tempsRoot?: string,
 ): string | undefined {
 	if (!questId || !workspaceDirOf(workspaceRoot, questId)) return undefined;
-	const { dir, tmp } = questWorkspace(workspaceRoot, questId);
+	const { dir } = questWorkspace(workspaceRoot, questId);
 	makeWorkspace(dir, folders);
-	mkdirSync(tmp, { recursive: true });
+	const { tmp, passedOver } = makeQuestTemp(workspaceRoot, questId, tempsRoot);
+	if (tempsRoot) sayApart(questId, tmp, passedOver);
 	shareJitiCache(tmp, jitiCache);
 	const link = path.join(linkRoot, `${TEMP_LINK_PREFIX}${questId}`);
 	try {
 		const made = linkTo(link, tmp);
 		if (made) {
 			// Made again, so a later failure is a new one, and said.
-			saidUnlinked.delete(link);
+			said.delete(link);
 			return made;
 		}
 		sayUnlinked(link, tmp, "something not our link sits there");
@@ -331,8 +356,31 @@ export function questTempDir(
 	return tmp;
 }
 
-/** The links said to be unmade since each was last made, so each failure is said once. */
-const saidUnlinked = new Set<string>();
+/**
+ * What was said of a `TMPDIR` that isn't as it should be, since it last
+ * was: a link's path where the link couldn't be made, and a quest's id
+ * where its folder apart was passed over, so each is said once. One set
+ * for both, since a link's path is never a quest's id.
+ */
+const said = new Set<string>();
+
+/**
+ * Say once on stderr, a host's journal, that a quest's `TMPDIR` leads
+ * into its scratch since its folder apart couldn't be had, so a
+ * machine whose sessions meet a temporary folder a group writes is
+ * seen; made since, it is said again the next time it can't be.
+ */
+function sayApart(questId: string, tmp: string, passedOver?: string): void {
+	if (passedOver === undefined) {
+		said.delete(questId);
+		return;
+	}
+	if (said.has(questId)) return;
+	said.add(questId);
+	process.stderr.write(
+		`[hypha] TMPDIR leads to ${tmp}, in the hypha's scratch, since its folder apart couldn't be had: ${passedOver}\n`,
+	);
+}
 
 /**
  * Say once on stderr, a host's journal, that a quest's `TMPDIR` is its
@@ -340,8 +388,8 @@ const saidUnlinked = new Set<string>();
  * setup is seen: the long path still works, but for sockets.
  */
 function sayUnlinked(link: string, tmp: string, why: unknown): void {
-	if (saidUnlinked.has(link)) return;
-	saidUnlinked.add(link);
+	if (said.has(link)) return;
+	said.add(link);
 	process.stderr.write(
 		`[quest-workflow] TMPDIR is ${tmp} itself, since its link ${link} couldn't be made: ${String(why)}\n`,
 	);

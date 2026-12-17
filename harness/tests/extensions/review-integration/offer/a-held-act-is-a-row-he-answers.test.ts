@@ -14,15 +14,20 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionContext,
+	SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
+import { takeBackWanted } from "../../../../lib/guardian/wanted.ts";
 import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
 import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
-import { session, told, WINDOW } from "../../support/asked-review.ts";
+import { link, session, told, WINDOW } from "../../support/asked-review.ts";
 import {
 	aHomeEachCase,
+	doorIn,
 	processEnds,
 	rowsHeard,
 } from "../../support/held-rows.ts";
@@ -256,6 +261,61 @@ describe("an act on another's change, held for the person's word", () => {
 		expect(fresh.getSessionId()).not.toBe(id);
 		expect(row(), "it came back as another ask, or not at all").toEqual(was);
 		expect(picks("Close Harbour/world#64"), "the pick was taken").toBe(true);
+	});
+
+	// 16 December: an edit of another's change was held, later done by
+	// another road, and its row asked the person for a yes an hour on:
+	// its session had no call that took the row back.
+	it("names in its refusal the door that takes the row back, and by that name the row goes and nothing is done", async () => {
+		const { offer, row, stub, writes } = await over([65], HEADLESS);
+
+		const refused = await offer(65, "merge");
+
+		expect(refused).toContain(
+			`If it stops being wanted, or needs no word of theirs after all, take it back with the away tool (withdraw: "merge:${link(65).toLowerCase()}", sent alone): that only stops asking them, and nothing is done or closed.`,
+		);
+		const taken = takeBackWanted(
+			HEADLESS as unknown as ExtensionContext,
+			doorIn(refused) ?? "",
+		);
+		expect(taken?.what).toBe("merging Harbour/world#65");
+		expect(row(), "the row stood on").toBeUndefined();
+		expect(writes(), "taking it back did something to the change").toEqual([]);
+		expect(stub.sent, "the session was told of a pick").toEqual([]);
+		processEnds();
+		const next = await over([65], HEADLESS);
+		expect(next.row(), "a start raised it again").toBeUndefined();
+	});
+
+	it("names the door in its window's refusal too, once, for an act that shares its yes", async () => {
+		const { offer } = await over([66]);
+
+		const refused = await offer(66, "ready");
+
+		expect(doorIn(refused)).toBe(`tend:${link(66).toLowerCase()}`);
+		expect(refused.split("withdraw:")).toHaveLength(2);
+	});
+
+	it("is asked anew, on one new row, where its session tries the act again after taking it back", async () => {
+		const { offer, row } = await over([67], HEADLESS);
+		takeBackWanted(
+			HEADLESS as unknown as ExtensionContext,
+			doorIn(await offer(67, "close")) ?? "",
+		);
+
+		const again = await offer(67, "close");
+
+		expect(again).toMatch(UNASKED);
+		expect(again).toContain(ON_A_ROW);
+		expect(row()?.said).toBe("Held for your word: closing Harbour/world#67");
+	});
+
+	it("names no door for an act they left on its row", async () => {
+		const { offer, picks } = await over([68], HEADLESS);
+		await offer(68, "merge");
+		picks("Leave It");
+
+		expect(await offer(68, "merge")).not.toContain("withdraw");
 	});
 
 	it("promises no row where the session was started with no person", async () => {
