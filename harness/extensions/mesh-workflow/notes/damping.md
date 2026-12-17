@@ -105,9 +105,14 @@ for want of room.
 A count that only moved lays no presence. The hour under way
 is said when it tells a reader something it acts on: a cell's
 first word of a load, an hour that turned, its room run out or
-back, a bar passed or come back within. Between those, `now`
-is as it stood at the last record laid, which any other change
-to the presence brings up to the minute. On 16 December a cell
+back, a bar passed or come back within. A run's end says it as
+it stands, in the record that end lays anyway. Between those,
+`now` is as last told, and a record laid for any other reason,
+a step or a footer, carries it unmoved: on 17 December `load`
+differed in 15 of 29 writes of one busy session that followed
+each other, so every copy of its record read as changed at each.
+A day read from presences can so trail a cell gone quiet by what
+it heard at rest since its last run. On 16 December a cell
 at rest laid its whole record again for each message it heard,
 and every session on its machine parsed it again: 87 of 225
 records at rest on one machine moved that way in 65 seconds.

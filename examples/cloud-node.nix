@@ -2,22 +2,42 @@
 # repository writes the one its image is built from: it reaches core.nix
 # only through its outputs, and adds to core's part of such a machine
 # (modules/gcp-node) the least a machine needs to be one: what it
-# declares to its realm, a root disk and a boot loader. A real one says
-# far more of itself: what its node runs, its fences and what it keeps.
+# declares to its realm, the mycelium its node is, a kit and a table of
+# senses for it, the budget its model calls are lent by, a root disk
+# and a boot loader. A real one says far more of itself: what its node
+# runs, its fences and what it keeps. The made machine a VM test boots
+# (tests/vm/admin/made-node.nix) says the same of its node.
 { core, nixpkgs }:
 nixpkgs.lib.nixosSystem {
   modules = [
     core.nixosModules.gcp-node
-    {
-      nixpkgs.hostPlatform = "x86_64-linux";
-      networking.hostName = "made";
-      jitsusama.gcp-node.declared.agents = [ ];
-      fileSystems."/" = {
-        device = "/dev/disk/by-label/nixos";
-        fsType = "ext4";
-      };
-      boot.loader.grub.device = "nodev";
-      system.stateVersion = "26.05";
-    }
+    (
+      { pkgs, ... }:
+      {
+        nixpkgs.hostPlatform = "x86_64-linux";
+        networking.hostName = "made";
+        jitsusama.gcp-node = {
+          declared.agents = [ ];
+          mycelium = core.lib.mycelium.packages.x86_64-linux.default;
+          # A link in /etc, root's alone, that each switch repoints to
+          # the kit it lays.
+          kit = "/etc/mycelium/kits/made";
+          # Every unit shut: a table only ever opens.
+          senses = pkgs.writeText "senses.json" (builtins.toJSON { open = [ ]; });
+          lend.budget = "made";
+        };
+        environment.etc."mycelium/kits/made".source = pkgs.buildEnv {
+          name = "mycelium-kit-made";
+          paths = [ pkgs.git ];
+          pathsToLink = [ "/bin" ];
+        };
+        fileSystems."/" = {
+          device = "/dev/disk/by-label/nixos";
+          fsType = "ext4";
+        };
+        boot.loader.grub.device = "nodev";
+        system.stateVersion = "26.05";
+      }
+    )
   ];
 }

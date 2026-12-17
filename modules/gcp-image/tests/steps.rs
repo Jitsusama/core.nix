@@ -342,6 +342,21 @@ fn the_lender_shows_three_refusals_around_the_one_put_that_lands() {
 }
 
 #[test]
+fn a_curl_that_fails_ends_the_send_as_a_program_that_failed() {
+    let run = Run::new();
+    // Planted: curl with no way to the bucket, which prints the status
+    // of no answer and ends as a failure of its own.
+    run.answer_at("status", 1, "000");
+    fs::write(run.0.join("put.1.fails"), "").expect("the failure is planted");
+    let sent = run.send(&signed());
+    assert_eq!(sent.status.code(), Some(69), "{sent:?}");
+    let shown = said(&sent);
+    assert!(shown.contains("curl failed"), "{shown}");
+    assert!(!shown.contains(SIGNATURE), "the URL was printed: {shown}");
+    assert_eq!(run.puts().len(), 1, "a PUT went after curl failed");
+}
+
+#[test]
 fn a_refusal_that_lands_stops_the_send() {
     let run = Run::new();
     run.answer_at("status", 1, "403");
@@ -471,6 +486,16 @@ fn an_image_is_made_from_the_builds_object_and_the_object_deleted() {
     assert_eq!(log[0]["sha256"], SHA256, "{log:?}");
     assert_eq!(log[0]["generation"], "7", "{log:?}");
     assert_eq!(log[0]["landed"], LANDED, "{log:?}");
+    // The line is the one kept beside these tests, but for when it was
+    // written and the tarball's sha256, held above: the provider's check
+    // reads that file as the log a make wrote, so what a make writes
+    // can't change under the provider.
+    let mut kept: serde_json::Value =
+        serde_json::from_str(include_str!("a-make-logged.json")).expect("the kept line is JSON");
+    assert!(log[0]["at"].is_u64(), "{log:?}");
+    kept["at"] = log[0]["at"].clone();
+    kept["sha256"] = SHA256.into();
+    assert_eq!(log[0], kept, "a make's line is no longer the one kept");
     // Main is read from the origin, and the commit walked on its line, before
     // the bucket is.
     assert!(

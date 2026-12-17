@@ -42,7 +42,7 @@ fn full_beside_two_heard(skiff: &Shared<Memory>, cloud: bool) {
 /// in its sessions' home, and `skiff` be a cloud machine that is
 /// full beside two machines heard lately
 /// ([`full_beside_two_heard`]).
-fn at_home_and_full(skiff: &mut Shared<Memory>, home: &Path) {
+pub(super) fn at_home_and_full(skiff: &mut Shared<Memory>, home: &Path) {
     skiff.launches_home = Some(home.to_owned());
     full_beside_two_heard(skiff, true);
 }
@@ -174,7 +174,11 @@ async fn a_lane_naming_nothing_begins_on_its_own_machine_where_none_is_beside_it
 /// What the machine `sprouted` began on was asked, of `tern` and
 /// `wren`, the worker machines beside skiff that a sprout may name:
 /// its one start.
-fn asked_beside(sprouted: &Started, tern: &Mutex<Vec<Start>>, wren: &Mutex<Vec<Start>>) -> Start {
+pub(super) fn asked_beside(
+    sprouted: &Started,
+    tern: &Mutex<Vec<Start>>,
+    wren: &Mutex<Vec<Start>>,
+) -> Start {
     let asked = match sprouted.machine.as_str() {
         "tern" => tern.lock().expect("what tern was asked").clone(),
         "wren" => wren.lock().expect("what wren was asked").clone(),

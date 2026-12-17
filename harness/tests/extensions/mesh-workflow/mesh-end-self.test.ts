@@ -4,13 +4,23 @@
  * answers, and the person's row is laid first where the work is theirs.
  */
 
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
 import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { isRemainsSaid } from "../../../lib/mesh/remains.ts";
-import { settleWaiting, waitingOf } from "../../../lib/mesh/waiting.ts";
+import {
+	addWaiting,
+	settleWaiting,
+	waitingOf,
+} from "../../../lib/mesh/waiting.ts";
 import {
 	cellIn,
 	fixture,
@@ -34,21 +44,29 @@ const ROW = "ends-unfinished-7m6jkg";
 
 /**
  * The session on its quest, what waits on the person kept, and its
- * mesh_end. `log` holds the entries of its branch, and `pending`
- * says whether words wait to be read once its turn ends.
+ * mesh_end. `log` holds the entries of its branch, which can't be
+ * read while `words.unread` is set, and `pending` says whether words
+ * wait to be read once its turn ends.
  */
 async function ending(env?: Parameters<typeof startSession>[0]) {
 	fixture.paths = { ...fixture.paths, waiting: join(fixture.root, "waiting") };
 	const quits: number[] = [];
 	const log: unknown[] = [];
-	const words = { pending: false, typed: "" };
+	const words = { pending: false, typed: "", unread: false };
 	const started = await startSession(env);
 	const ctx = {
 		shutdown: () => quits.push(Date.now()),
 		hasPendingMessages: () => words.pending,
 		hasUI: true,
 		ui: { getEditorText: () => words.typed, notify: () => undefined },
-		sessionManager: { getSessionId: () => session, getBranch: () => log },
+		sessionManager: {
+			getSessionId: () => session,
+			getBranch: () => log,
+			getEntries: () => {
+				if (words.unread) throw new Error("this session's log is gone");
+				return log;
+			},
+		},
 	};
 	const end = async (params: Record<string, unknown> = {}) =>
 		(
@@ -85,6 +103,29 @@ async function answered() {
 		text: "Taken.",
 		re: put?.id ?? "",
 	});
+	return started;
+}
+
+/** The rows that wait on the person from the session's hypha, by name. */
+const rows = () =>
+	waitingOf(fixture.paths.waiting ?? "", QUEST).map((one) => one.id);
+
+/**
+ * The session with its row laid while its record named no asker, and
+ * the record then saying the cell that sprouted it.
+ */
+async function heldThenSplit() {
+	onQuest();
+	const started = await ending(await node([asker], []));
+	await started.end({ undelivered: "The ferry timetable page is not live." });
+	const readme = join(fixture.paths.quests, QUEST, "README.md");
+	writeFileSync(
+		readme,
+		readFileSync(readme, "utf8").replace(
+			"\n---\n#",
+			"\nsplit-from: HARBR1\n---\n#",
+		),
+	);
 	return started;
 }
 
@@ -252,6 +293,55 @@ describe("a session ending itself over the mesh", () => {
 		});
 		expect(journey()).toContain("7M6JKG ended itself with the work unfinished");
 		expect(journey()).toContain("The east route is unchecked.");
+	});
+
+	it("takes back the row it laid once its hypha's record says the cell its work split from", async () => {
+		const { end, fire, quits } = await heldThenSplit();
+		// Another cell ending on the same hypha laid a row of its own.
+		const folder = fixture.paths.waiting ?? "";
+		const [own] = waitingOf(folder, QUEST);
+		if (own) addWaiting(folder, { ...own, id: "ends-unfinished-other1" });
+		expect(rows()).toEqual([ROW, "ends-unfinished-other1"]);
+
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).toMatch(
+			/^The row laid for the person's say at \d\d:\d\dZ is taken back: /u,
+		);
+		expect(rows(), "only its own row is in its reach").toEqual([
+			"ends-unfinished-other1",
+		]);
+		expect(said).toContain("closes once this turn ends");
+		await fire("agent_end");
+		await expect.poll(() => quits.length).toBe(1);
+		expect(fallow().at(-1)).toMatchObject({
+			kind: "end",
+			asker: "cell",
+			his_say: 0,
+		});
+		expect(journey()).toContain("took back the row");
+	});
+
+	it("holds on its row where the person wrote in it, or its log can't be read, whatever its record has come to say", async () => {
+		const { end, quits, log, words } = await heldThenSplit();
+
+		// A log that can't be read may hold their words: the row holds it.
+		words.unread = true;
+		expect(await end()).toMatch(/still waits on the person/u);
+		words.unread = false;
+		// A line of their own, typed in the session whose work split off.
+		log.push({
+			type: "message",
+			timestamp: new Date().toISOString(),
+			message: { role: "user", content: "Is the east route checked yet?" },
+		});
+		const said = await end({ undone: ["The east route is unchecked."] });
+
+		expect(said).toMatch(/still waits on the person/u);
+		expect(said).toContain("the person wrote in this session");
+		expect(rows(), "its row stands").toEqual([ROW]);
+		expect(quits).toEqual([]);
+		expect(journey()).not.toContain("took back the row");
 	});
 
 	it("takes back an end made earlier in the turn when it is asked again", async () => {

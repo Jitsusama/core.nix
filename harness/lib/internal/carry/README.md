@@ -83,10 +83,17 @@ wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
-`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
+`room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
+`earlier-kept.ts` for the trees put aside listed as kept work, which
+a sweep takes thirty days on, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
+`tree-turns.ts` for the turns every arrival on a machine takes to
+make a tree, so their sum is bounded,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
+`scratch-late.ts` for the archive that lands after its arrival came
+on, laid by `pi-carry lays`, which the session's pi asks as a run of
+it begins,
 `scratch-parts-laid.ts` for its parts laid from where the node
 brought them, each counted against its done file's sum before any
 is laid and taken away once it is,

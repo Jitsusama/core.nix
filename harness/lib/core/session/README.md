@@ -53,7 +53,8 @@ module does not change pi-ai's environment-key authentication. Different
 model-provider keys still require the separate host/provider solution.
 
 launchHints(ctxOrId?) consumes Host.hints in a host. Plain pi consumes
-QUEST_WORKFLOW_AUTOLOAD_ID, QUEST_WORKFLOW_ORCHESTRATE (true only at 1)
+QUEST_WORKFLOW_AUTOLOAD_ID, QUEST_WORKFLOW_ORCHESTRATE (taken out of
+the environment and read by nothing, while the launcher still sets it),
 QUEST_WORKFLOW_FIRST_WORDS, QUEST_WORKFLOW_FIRST_TEXT and
 QUEST_WORKFLOW_SPROUT. FIRST_WORDS is a file token, returned as
 firstWordsToken, not prompt text. The existing quest first-words reader

@@ -373,7 +373,7 @@ impl<S: Store> End<S> {
         };
         let (does, what) = match run.act.as_deref() {
             Some(act) => ("ask an act", begins(std::slice::from_ref(&act.name))),
-            None => ("run", begins(&run.command)),
+            None => ("run", begins(crate::run::at_commit::command(&run))),
         };
         said!(
             "run: let {machine}, a worker this machine dialled, {does} as a strictly fenced \
@@ -425,9 +425,7 @@ impl<S: Store> End<S> {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
         if run.fed.is_some() {
-            said!(
-                "run: refused a run {machine}, a sibling room, asked: it is fed its asker's input"
-            );
+            self.refused_beside(&machine, "it is fed its asker's input");
             let refused = Ran::Failed(crate::run::fed::not_for_a_worker_beside(&here));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
@@ -473,10 +471,7 @@ impl<S: Store> End<S> {
                 self.runs_on(node, ask, run);
             }
             Err(unrun) => {
-                said!(
-                    "run: refused a run {machine}, a sibling room, asked: {}",
-                    unrun.why
-                );
+                self.refused_beside(&machine, &unrun.why);
                 let refused = Ran::Failed(unrun.said(&here, &machine));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));

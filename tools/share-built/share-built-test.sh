@@ -3,8 +3,9 @@
 # the store built itself of what another of a main's checks builds on,
 # through a derivation between as well, and of what lies beneath them that
 # the record doesn't name, a keeper's build making one of those, leaving
-# out a download and, counted, one past its largest size; passes over a
-# part its push
+# out a download and, counted, one past its largest size and one whose
+# closure holds such a one, and all of them where the store can't say
+# what their closures hold; passes over a part its push
 # fails and stops at its bound, ending 0 and handing the rest on at the
 # next run; builds first, for a keeper, what the store lacks, and hands
 # on what a failed build did build; and ends 0 with one line where no
@@ -15,80 +16,49 @@ set -euo pipefail
 script=$1
 main=0123456789abcdef0123456789abcdef01234567
 short=0123456789ab
+# shellcheck source=tools/share-built/share-built-test-kit.sh
+source "$(dirname "${BASH_SOURCE[0]}")/share-built-test-kit.sh"
 
-fail() {
-  printf '%s\n' "$1" "share-built said:" >&2
-  sed 's/^/  /' said errors >&2
-  exit 1
-}
-
-# The stand-ins for nix-store, nix and the push, which read how the store
-# stands from the folder SHARE_BUILT_TEST names. Each is run by the bash
-# that runs this, since a check's build holds no /usr/bin/env, and each
-# fails as the real one does when asked of a path the store lacks.
+# The stand-ins for nix-store, which the kit writes, and for nix and the
+# push, which read how the store stands from the folder SHARE_BUILT_TEST
+# names. Each is run by the bash that runs this, since a check's build
+# holds no /usr/bin/env, and each fails as the real one does when asked
+# of a path the store lacks.
 mkdir bin
-printf '#!%s\n' "$BASH" | tee bin/nix-store bin/nix > bin/push
-cat >> bin/nix-store << 'EOF'
-set -euo pipefail
-at=$SHARE_BUILT_TEST
-if [ -e "$at/store-fails" ]; then exit 1; fi
-# Says what the derivation $1 refers to, and all that refers to in turn,
-# a source among it as the store says one.
-beneath() {
-  local path
-  [ -f "$1" ]
-  printf '%s\n' "$1"
-  if [ ! -e "$at/references/${1##*/}" ]; then return; fi
-  while IFS= read -r path; do
-    if [[ $path == *.drv ]]; then beneath "$path"; else printf '%s\n' "$path"; fi
-  done < "$at/references/${1##*/}"
-}
-case "$1 ${2:-}" in
-'--query --references')
-  shift 2
-  for path in "$@"; do
-    [ -f "$path" ]
-    if [ -e "$at/references/${path##*/}" ]; then cat "$at/references/${path##*/}"; fi
-  done
-  ;;
-'--query --requisites')
-  shift 2
-  if [ -e "$at/requisites-fail" ]; then exit 1; fi
-  for path in "$@"; do beneath "$path"; done
-  ;;
-'--query --outputs')
-  shift 2
-  for path in "$@"; do
-    [ -f "$path" ]
-    printf '%s\n' "${path%.drv}-out"
-  done
-  ;;
-'--check-validity --print-invalid')
-  shift 3
-  for path in "$@"; do
-    if [ ! -e "$at/valid/${path##*/}" ]; then printf '%s\n' "$path"; fi
-  done
-  ;;
-*) exit 2 ;;
-esac
-EOF
+store_stands_in
+printf '#!%s\n' "$BASH" | tee bin/nix > bin/push
 cat >> bin/nix << 'EOF'
 set -euo pipefail
 at=$SHARE_BUILT_TEST
 case "$1 $2" in
-'path-info --sigs' | 'path-info --size')
+'path-info --sigs' | 'path-info --size' | 'path-info --recursive')
   # Each path, then what was asked of it, as nix prints them: its bytes
   # set to the right in eleven columns, what a file under sizes says and
   # 1000 where none does, and then how it is signed, two signatures
   # where it was fetched and nothing where one fetched is unsigned.
+  # Asked of their closures, it says each path and all it refers to,
+  # itself or through another, as a file under refers says.
   sized=''
   signed=''
+  closures=''
   shift
   while [[ ${1:-} == --* ]]; do
     if [ "$1" = --size ]; then sized=yes; fi
     if [ "$1" = --sigs ]; then signed=yes; fi
+    if [ "$1" = --recursive ]; then closures=yes; fi
     shift
   done
+  if [ -n "$closures" ]; then
+    if [ -e "$at/closures-fail" ]; then exit 1; fi
+    within() {
+      local path
+      printf '%s\n' "$1"
+      if [ ! -e "$at/refers/${1##*/}" ]; then return; fi
+      while IFS= read -r path; do within "$path"; done < "$at/refers/${1##*/}"
+    }
+    mapfile -t held < <(for path in "$@"; do within "$path"; done | sort -u)
+    set -- "${held[@]}"
+  fi
   for path in "$@"; do
     [ -e "$at/valid/${path##*/}" ]
     printf '%s' "$path"
@@ -146,7 +116,7 @@ if [ -e "$at/push-refuses" ]; then
 fi
 printf '%s\n' "$@" >> "$at/pushed"
 EOF
-chmod +x bin/nix-store bin/nix bin/push
+chmod +x bin/nix bin/push
 PATH=$PWD/bin:$PATH
 store=$PWD/store
 
@@ -192,30 +162,38 @@ deeper() {
   printf '9\n' > at/sizes/a-package-out
 }
 
+# Lays beneath the derivation between two more the record doesn't name,
+# both built here and small: one that refers to the output of a byte past
+# 256 MiB, and one that refers to that one.
+dragging() {
+  mkdir -p at/refers
+  touch store/p-points.drv store/q-through.drv
+  printf '%s\n' "$store/p-points.drv" "$store/q-through.drv" >> at/references/h-between.drv
+  touch at/valid/p-points-out at/valid/q-through-out
+  touch at/built-here/p-points-out at/built-here/q-through-out
+  printf '%s\n' "$store/j-large-out" > at/refers/p-points-out
+  printf '%s\n' "$store/p-points-out" "$store/g-deep-out" > at/refers/q-through-out
+}
+
 # Runs share-built with the words given, keeping what it said, its exit
 # and what the stand-ins were handed.
 run() {
   status=0
   SHARE_BUILT_TEST=$PWD/at XDG_CACHE_HOME=$PWD/cache XDG_STATE_HOME=$PWD/state \
     "$BASH" "$script" "$@" > said 2> errors || status=$?
-  lines=$(wc -l < said)
   pushed=''
   if [ -e at/pushed ]; then pushed=$(tr '\n' ' ' < at/pushed); fi
   asked=''
   if [ -e at/asked-built ]; then asked=$(sort at/asked-built | tr '\n' ' '); fi
 }
 
-# Fails with the third word unless share-built exited $1 and said one
-# line, which began with the second.
-says() {
-  [ "$status" = "$1" ] || fail "share-built exited $status, not $1: $3"
-  [ "$lines" = 1 ] || fail "share-built said $lines lines, not one: $3"
-  grep -q "^share-built: $2" said || fail "$3"
-}
+# What ends each line of a run that asked the store what the closures of
+# the outputs it would hand on hold: the seconds both asks took.
+tail='; closures asked in [0-9]* s'
 
 lay
 run "$main" -- push carried
-says 0 "handed on 2 of $short's outputs this store built$" \
+says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "share-built didn't say the two outputs it handed on"
 [ "$pushed" = "carried $store/a-package-out $store/g-deep-out " ] ||
   fail "the push wasn't given its own words, then the two packages built here: $pushed"
@@ -230,7 +208,7 @@ says 0 "handed on nothing: this store built nothing of $short's that it hasn't h
 lay
 deeper
 run "$main" -- push
-says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB$" \
+says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB$tail$" \
   "share-built didn't say the three it handed on, one unnamed, and the one it left out"
 [ "$pushed" = "$store/a-package-out $store/g-deep-out $store/i-unnamed-out " ] ||
   fail "what lies beneath unnamed and built here wasn't handed on with the two named: $pushed"
@@ -239,13 +217,45 @@ says 0 "handed on nothing: this store built nothing of $short's that it hasn't h
 leaving out 1 past 256 MiB$" \
   "share-built didn't say again the one it leaves out, with nothing new to hand on"
 SHARE_BUILT_LARGEST=257 run "$main" -- push
-says 0 "handed on 1 of $short's outputs this store built$" \
+says 0 "handed on 1 of $short's outputs this store built$tail$" \
   "an output no larger than the size a caller set wasn't handed on"
 
 lay
 deeper
+dragging
+run "$main" -- push
+says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB and 2 \
+whose closure holds an output past 256 MiB$tail$" \
+  "share-built didn't leave out, counted, the two whose closures hold the one past its size"
+[ "$pushed" = "$store/a-package-out $store/g-deep-out $store/i-unnamed-out " ] ||
+  fail "an output that refers to one past the size, or to one that does, was handed on: $pushed"
+run "$main" -- push
+says 0 "handed on nothing: this store built nothing of $short's that it hasn't handed on, \
+leaving out 1 past 256 MiB and 2 whose closure holds an output past 256 MiB$tail$" \
+  "share-built didn't say again the two it leaves out for their closures, with nothing new"
+SHARE_BUILT_LARGEST=257 run "$main" -- push
+says 0 "handed on 3 of $short's outputs this store built$tail$" \
+  "the two weren't handed on, with the third, once a caller's size took in what they refer to"
+
+lay
+deeper
+dragging
+touch at/closures-fail
+run "$main" -- push
+says 0 "handed on nothing: the store didn't say what the closures of $short's 5 outputs hold, \
+so none is handed on, leaving out 1 past 256 MiB$" \
+  "a store that failed asked of their closures didn't leave every output out, and say so"
+[ -z "$pushed" ] || fail "an output was handed on though the store never said its closure: $pushed"
+rm at/closures-fail
+run "$main" -- push
+says 0 "handed on 3 of $short's outputs this store built, leaving out 1 past 256 MiB and 2 \
+whose closure holds an output past 256 MiB$tail$" \
+  "the outputs a failed ask left out weren't handed on once the store answered"
+
+lay
+deeper
 run --build "$main" -- push
-says 0 "handed on 5 of $short's outputs this store built, leaving out 1 past 256 MiB$" \
+says 0 "handed on 5 of $short's outputs this store built, leaving out 1 past 256 MiB$tail$" \
   "a keeper didn't hand on what its build of a named one made beneath it"
 wanted="$store/a-package.drv^* $store/b-fetched.drv^* $store/c-lacking.drv^* "
 [ "$asked" = "$wanted$store/g-deep.drv^* " ] ||
@@ -259,7 +269,7 @@ deeper
 touch at/push-fails
 run "$main" -- push
 says 0 "handed on 0 of $short's 3 outputs this store built; push ended 3, so the rest are \
-dropped until a later run, leaving out 1 past 256 MiB$" \
+dropped until a later run, leaving out 1 past 256 MiB$tail$" \
   "share-built didn't say, of a push that failed, the one it leaves out as well"
 
 lay
@@ -277,7 +287,7 @@ says 0 "handed on 0 of $short's 2 outputs this store built; push ended 3, so the
   "share-built didn't say the push failed and what was dropped"
 rm at/push-fails
 run "$main" -- push
-says 0 "handed on 2 of $short's outputs this store built$" \
+says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "the outputs a failed push dropped weren't handed on by the next run"
 
 lay
@@ -288,7 +298,7 @@ says 0 "handed on 0 of $short's 2 outputs this store built; push didn't end with
 [ -z "$pushed" ] || fail "a push ended at its bound still carried: $pushed"
 rm at/push-sleeps
 run "$main" -- push
-says 0 "handed on 2 of $short's outputs this store built$" \
+says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "the outputs a push dropped at its bound weren't handed on by the next run"
 
 lay
@@ -303,7 +313,7 @@ wanted="$store/a-package.drv^* $store/b-fetched.drv^* $store/c-lacking.drv^* "
   fail "the parts beside the one the push failed weren't each carried alone: $pushed"
 rm at/push-refuses
 run "$main" -- push
-says 0 "handed on 1 of $short's outputs this store built$" \
+says 0 "handed on 1 of $short's outputs this store built$tail$" \
   "the part a failed push dropped wasn't handed on, alone, by the next run"
 [ "$pushed" = "$store/a-package-out $store/g-deep-out $store/c-lacking-out " ] ||
   fail "a part carried before was handed on again, or the dropped part wasn't: $pushed"
@@ -311,7 +321,7 @@ says 0 "handed on 1 of $short's outputs this store built$" \
 lay
 touch at/build-fails
 run --build "$main" -- push
-says 0 "handed on 2 of $short's outputs this store built$" \
+says 0 "handed on 2 of $short's outputs this store built$tail$" \
   "share-built didn't hand on what a build that failed in part did build"
 grep -q "^share-built: not all of $short built (nix build ended 1)" errors ||
   fail "share-built didn't say, beside its line, that the build failed"
