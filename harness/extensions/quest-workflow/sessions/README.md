@@ -30,6 +30,9 @@ of every session is here.
   and, on a machine with no node to ask, on its sprout's seed.
   Also whether the node may say the person asked the start, read
   as a hypha that names nobody closes.
+- `wrote-on-hypha.ts`: whether the person wrote in a session on a
+  hypha, read as it closes: the closing session's own log, then
+  the logs of the sessions its record lists.
 - `split-at-birth.ts`: the cell the first quest a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's

@@ -133,7 +133,6 @@ import {
 	askerRead,
 	askerSaid,
 } from "../../../lib/internal/quest/fields/asker.ts";
-import { wroteInAnother } from "../../../lib/internal/quest/sessions/wrote-in-another.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
@@ -163,14 +162,10 @@ import {
 	cellSeededAtBirth,
 	personAskedAtSeal,
 } from "../sessions/cell-asked-at-birth.ts";
+import { wroteOnHypha } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
-import {
-	currentSessionId,
-	type QuestResult,
-	type QuestToolParams,
-	refuse,
-} from "./shared.ts";
+import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
 /** How long one ask of the changes' host may take as a quest concludes. */
 const HOST_PATIENCE_MS = 15_000;
@@ -276,37 +271,6 @@ export async function askerAtBirth(
 function askedByPerson(questsRoot: string, id: string): boolean {
 	const said = askerSaid(discoverQuests(questsRoot).index, id);
 	return said === undefined || said === FROM_PERSON;
-}
-
-/**
- * Why the hypha `quest`, one a cell asked for, is the person's by
- * what they wrote, as `session` closes it: a line of their own
- * stands in its log, or in the log of another session on the hypha;
- * or one of those sessions has no log this machine can read, which
- * may hold one. Nothing where every session on it can be read and
- * none holds a line of theirs. The other sessions' logs are read
- * only where its own holds none. Where `onIt` is false the session
- * is none of the hypha's own, as one that closes it by id is
- * (../endings/held-by-id.ts): its log is then no log of the hypha's
- * and is read only where the hypha's record lists it, with the rest.
- */
-function theirsByWriting(
-	state: QuestState,
-	quest: string,
-	session: ExtensionContext,
-	onIt: boolean,
-): (typeof HELD_AS_THEIRS)["wrote" | "unread"] | undefined {
-	if (onIt && personSpokeIn(logOf(session))) return HELD_AS_THEIRS.wrote;
-	if (!state.questDir) return undefined;
-	const listed =
-		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter
-			.sessions ?? [];
-	const another = wroteInAnother(
-		state.questDir,
-		listed,
-		onIt ? currentSessionId(session, undefined) : undefined,
-	);
-	return another === undefined ? undefined : HELD_AS_THEIRS[another];
 }
 
 /**
@@ -630,7 +594,7 @@ export function saidWithSeal(
  * the seal would refuse it anyway, where a conclude finds nothing
  * open, where the quest is a session's, no line of the person's
  * stands in the log of any session on it and each of those logs can
- * be read ({@link theirsByWriting}), where their yes stands, and
+ * be read ({@link wroteOnHypha}), where their yes stands, and
  * where nothing shows the session's rows to them. What the quest
  * merged that is `undelivered` is open with the rest, where the
  * caller asked ({@link undeliveredAtSeal}), and the changes it
@@ -707,7 +671,10 @@ export function sealHeld(
 	// while its record named the person: but not one whose start they
 	// may have asked, or one they wrote in a session of, since work they
 	// took up is not closed without them. The logs are read last.
-	const written = () => theirsByWriting(state, quest, session, onIt);
+	const written = () => {
+		const by = wroteOnHypha(state, quest, session, onIt);
+		return by === undefined ? undefined : HELD_AS_THEIRS[by];
+	};
 	// One that names nobody is theirs only by a line of theirs that can
 	// be read: its node was asked, and didn't say they asked its start.
 	const nobodys = start === "nobodys" && written() !== HELD_AS_THEIRS.wrote;
