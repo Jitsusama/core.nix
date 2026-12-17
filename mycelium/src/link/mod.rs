@@ -5317,6 +5317,7 @@ impl<S: Store> End<S> {
             || self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
+            || self.linked.unsaid.due()
             || self.parks_ended.moved(self.held.as_deref())
         {
             self.send_presence(writing).await?;
@@ -5529,6 +5530,8 @@ impl<S: Store> End<S> {
             said.talked = None;
         }
         let relinked = links != self.linked.there;
+        let tells = self.tells_maker();
+        self.linked.unsaid.keep(tells, &self.linked.there, &links);
         self.linked.there = links;
         // What it told of a machine it links no longer leaves the
         // list, whatever else becomes of these facts, but for one
@@ -6769,7 +6772,8 @@ impl<S: Store> End<S> {
         if !self.tells_maker() {
             return HashSet::new();
         }
-        let (stubs, left) = stubs::beside(reading, &self.other, &self.linked.there);
+        let theirs = self.linked.unsaid.with(&self.linked.there);
+        let (stubs, left) = stubs::beside(reading, &self.other, &theirs);
         if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
             said!(
                 "{} is told of {} sessions living on machines {} links itself, and of \

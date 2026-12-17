@@ -6879,8 +6879,13 @@ Three seams shape a link:
   that drops such a word whole where they are more than eight, so a
   worker cuts its list; a maker since keeps eight of it, so a
   session shows there whichever end is the older. It ends one as any
-  session it told, and tells them anew at once as the maker's
-  `links` move.
+  session it told, at once as the maker's `links` come to name its
+  machine. Those of a machine the maker's `links` name no longer it
+  tells anew only 122 seconds after: the maker may hold that
+  machine's sessions itself, out of reach, for as long as a stub
+  told of one stands (Stubs, above), and drops a worker's word of a
+  session it holds. Of a machine the maker names again meanwhile it
+  tells none.
   Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever
