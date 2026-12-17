@@ -116,13 +116,13 @@ import ./host-checks.nix args
   # after them however many blank lines they begin or end with, and
   # the standards whole after that; notes of blank lines alone are
   # none, and notes that name a store path keep it as something the
-  # text needs. A repository built on core is given the same text, for
-  # a machine with no such account. The file is written over what
-  # stands there, and the
-  # step that keeps a hand's notes (pi-keeps-the-notes-a-hand-laid runs
-  # it) is handed the declared file, after the switch's checks and
-  # before its links. It proves what a switch lays, not that a pi reads
-  # the file or heeds it.
+  # text needs, in what a switch lays and in what a repository is
+  # given. A repository built on core is given the same text, for a
+  # machine with no such account. The file is written over what stands
+  # there, and the step that keeps a hand's notes
+  # (pi-keeps-the-notes-a-hand-laid runs it) is handed the declared
+  # file, after the switch's checks and before its links. It proves
+  # what a switch lays, not that a pi reads the file or heeds it.
   pi-s-own-notes-are-the-kept-standards =
     let
       notes = home: home.home.file.".pi/agent/AGENTS.md";
@@ -130,7 +130,11 @@ import ./host-checks.nix args
       speaking = builtins.readFile ./speaking-to-joel.txt;
       held = builtins.readFile ./repository-standard.txt;
       kept = speaking + "\n" + held;
-      own = "Source lives under ~/src here.\nA second line of its own.";
+      # A machine's own notes, which name a file of the store, and
+      # whether a text needs that file: equal texts can differ in it.
+      own = "Source lives under ~/src here.\nRead ${./keeps-notes.sh} first.";
+      named = builtins.unsafeDiscardStringContext "${./keeps-notes.sh}";
+      needs = text: builtins.getContext text ? ${named};
       # The account of `machine` saying `said` as its own notes.
       saying =
         machine: said:
@@ -139,6 +143,7 @@ import ./host-checks.nix args
             modules = [ { home-manager.users.someone.jitsusama.pi.notes = said; } ];
           }
         );
+      ownAccount = saying workstation own;
       # What the keeping step is handed: the program the other check
       # runs, the account's notes file and the file the switch declares.
       handed =
@@ -160,13 +165,14 @@ import ./host-checks.nix args
       (
         lays (account workstation) kept
         && lays (account macWorkstation) kept
-        && lays (saying workstation own) (own + "\n\n" + kept)
+        && lays ownAccount (own + "\n\n" + kept)
+        && needs (notes ownAccount).text
         && lays (saying macWorkstation (own + "\n")) (own + "\n\n" + kept)
         && lays (saying workstation ("\n\n" + own + "\n\n\n")) (own + "\n\n" + kept)
         && lays (saying macWorkstation "\n \n") kept
         && self.lib.piNotes "" == kept
         && self.lib.piNotes ("\n" + own + "\n\n") == own + "\n\n" + kept
-        && builtins.hasContext (self.lib.piNotes "\nRead ${./keeps-notes.sh} first.\n")
+        && needs (self.lib.piNotes ("\n" + own + "\n\n"))
         && lib.hasSuffix "\n" speaking
         && !lib.hasSuffix "\n\n" speaking
         && lib.hasPrefix "## Speaking to Joel\n" speaking

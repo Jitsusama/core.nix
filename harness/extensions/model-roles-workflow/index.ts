@@ -1,50 +1,43 @@
 /**
  * Model Roles Workflow extension.
  *
- * Registers `/model-roles`, which derives premium, primary and light
- * per provider from the live model registry, and names every model
- * that a same-family, cheaper-or-equal, newer sibling has made
- * redundant.
+ * Registers each kind of work as a model, `role/find`, and moves a
+ * session started on one onto the model this machine's roles table
+ * names for it (started.ts). A session started on a plain model is
+ * left alone.
  *
- * Reads `ctx.modelRegistry` in process rather than pi's settings file
- * on disk, so this always answers for what is actually installed and
- * priced right now, not for a snapshot somebody wrote down once. This
- * only derives and reports: nothing here selects a model for anything,
- * so there is nothing live-behaviour-changing to gate.
+ * Registers `/model-roles`, which shows what each kind of work runs on
+ * here, derives premium, primary and light per provider from the live
+ * model registry, and names every model that a same-family,
+ * cheaper-or-equal, newer sibling has made redundant (reading.ts).
+ *
+ * The derivation reads `ctx.modelRegistry` in process rather than pi's
+ * settings file on disk, so it always answers for what is actually
+ * installed and priced right now, not for a snapshot somebody wrote
+ * down once.
  */
 
 import type { ExtensionAPI, Theme } from "@earendil-works/pi-coding-agent";
-import {
-	deriveRoles,
-	findArchaic,
-	type RoleModel,
-} from "../../lib/roles/index.ts";
 import { view } from "../../lib/ui/panel.ts";
-import { renderRoles } from "./render.ts";
+import { readModelRoles } from "./reading.ts";
+import { renderRoles, renderWorkRoles } from "./render.ts";
+import { registerWorkRoles } from "./started.ts";
 
 export default function modelRolesWorkflow(pi: ExtensionAPI) {
+	registerWorkRoles(pi);
+
 	pi.registerCommand("model-roles", {
 		description:
-			"Show premium, primary and light per provider, and which models an archaic audit found redundant.",
+			"Show what each kind of work runs on here, premium, primary and light per provider, and which models an archaic audit found redundant.",
 		handler: async (_args, ctx) => {
-			const models: RoleModel[] = ctx.modelRegistry
-				.getAvailable()
-				.map((model) => ({
-					id: model.id,
-					provider: model.provider,
-					cost: model.cost,
-				}));
-
-			const archaic = findArchaic(models);
-			const archaicIds = new Set(archaic.map((finding) => finding.id));
-			const roles = deriveRoles(
-				models.filter((model) => !archaicIds.has(model.id)),
-			);
+			const { work, warning, roles, archaic } = await readModelRoles(ctx);
 
 			await view(ctx, {
 				title: "Model Roles",
-				content: (theme: Theme, _width: number) =>
-					renderRoles(roles, archaic, theme),
+				content: (theme: Theme, _width: number) => [
+					...renderWorkRoles(work, warning, theme),
+					...renderRoles(roles, archaic, theme),
+				],
 			});
 		},
 	});

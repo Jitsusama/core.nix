@@ -5,13 +5,14 @@
 //! It is answered only down the judge a quest asked for such a
 //! session is ([`super::reach`]): the asking end is this machine's
 //! worker or a machine its node made, its node says the hold the
-//! session runs in, this end takes that word of it, and this
-//! machine's node says of its own book of starts that the hold reads
-//! as here. A worker beside this one, its name proved by its link,
-//! is answered the same way for a hold its node says, since a worker
-//! asks those beside it while the machine that made them all says
-//! nothing. Any other end its link proves is answered for a hold
-//! its node says too, and this machine gave such an end nothing: its
+//! session runs in, or the session it proved asks in none, this end
+//! takes that word of it, and this machine's node says of its own
+//! book of starts that it reads as here. A worker beside this one,
+//! its name proved by its link, is answered the same way for a
+//! session its node says so, since a worker asks those beside it
+//! while the machine that made them all says nothing. Any other end
+//! its link proves is answered for a session its node says so too,
+//! and this machine gave such an end nothing: its
 //! node is asked of the quests whose README names this machine's
 //! realm and of no other (`of_realm`), whatever the ask itself said
 //! of that. Who asks, and the ask's own bounds, are judged before
@@ -305,10 +306,10 @@ fn lets(stands: &Stands, between: &Between, sought: &Sought) -> Result<PathBuf, 
     if let Some(why) = &stands.unanswered {
         return Err(refused(why.clone()));
     }
-    if sought.reader.hold().is_none() {
+    if !sought.reader.judged() {
         return Err(refused(format!(
-            "{here} answers a chemosense for a session of {other}'s that runs in a hold, and \
-             this ask names no hold"
+            "{here} answers a chemosense for a session of {other}'s that its ask names, and \
+             this ask names none"
         )));
     }
     if let Some(why) = &stands.untaken {

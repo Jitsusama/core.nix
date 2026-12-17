@@ -509,6 +509,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "niri-off-cpu-as-root" ../../modules/niri-off-cpu/off-cpu-as-root.sh
             { };
         niri-off-cpu-begun = script "niri-off-cpu-begun" ../../modules/niri-off-cpu/off-cpu-begun.sh { };
+        open-page = script "open-page" ../../modules/desktop-acts/open-page.sh { };
         option-rom-check = script "option-rom-check" ../../modules/lanzaboote/option-rom-check.sh { };
         own-subvolumes = script "own-subvolumes" ../../modules/subvolumes/own-subvolumes.sh { };
         pi-agent-proxy-os-login =

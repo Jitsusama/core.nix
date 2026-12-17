@@ -7,7 +7,8 @@
 
 - [The page](index.html): the map, walked by keyboard or pointer, each
   cell opened where it lies to what it is for, how far its plans have
-  come, who made it, whom it talks with and its ways out, and the same
+  come, who made it, whom it talks with and its ways out, the day played
+  back from a scale at its edge, and the same
   cells as an outline, the realm's balance drawn at its end as a line a
   machine. New work typed there is
   handed to the launcher's Start New Work as a `mycelium:sprout` link,

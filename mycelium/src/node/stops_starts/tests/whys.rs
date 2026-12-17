@@ -249,6 +249,37 @@ fn the_machine_that_would_go_first_with_work_in_hand_is_said_at_work() {
     );
 }
 
+// One look that reads a core taken on a machine that says no run in
+// hand is carried by the watch, and its line says both: that it
+// read at work, and the count that stands, which the next look
+// goes on from.
+#[test]
+fn one_look_at_work_by_its_cores_alone_says_so_beside_the_count_that_stands() {
+    let busy_at_twelve = |minute| {
+        let mut first = osprey_first(0, Some(0));
+        if minute == 12 {
+            first.cores_taken = 1.0;
+        }
+        (alone(), one_fewer(minute, first))
+    };
+    assert_eq!(
+        at_look(&["osprey"], 12, busy_at_twelve),
+        json!([{
+            "machine": "osprey", "sessions": 0, "in_hand": 0,
+            "why": "at-work", "quiet": 180,
+        }]),
+        "osprey, counted three minutes, with a core read as taken at this look alone"
+    );
+    assert_eq!(
+        at_look(&["osprey"], 13, busy_at_twelve),
+        json!([{
+            "machine": "osprey", "sessions": 0, "in_hand": 0,
+            "why": "quiet", "quiet": 240,
+        }]),
+        "the look after it"
+    );
+}
+
 // An armed look's line carries an entry for each machine root
 // names, so a day of them is far more than a day of a node that
 // only looks: forty machines, named at the length a maker of

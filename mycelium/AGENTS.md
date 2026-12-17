@@ -500,7 +500,13 @@ How this repository keeps Joel's repository standard:
   the step's words. A process a test started in a group of its own
   is not ended and stays on the machine. Run a test it names alone, at
   the head and at main: one that hangs at main too is main's fault,
-  said with that file to whoever keeps main's merge rules. It runs
+  said with that file to whoever keeps main's merge rules. Each test
+  program of a step runs with the home `/homeless-shelter`, which
+  nothing can open, and on Linux barred from gaining privileges, as
+  a build of the tests under nix has one stand, so a case that reads
+  its home or starts a program that would gain some is red here and
+  not first on main: a line that opens `BUILT IS RED` says where a
+  step's programs didn't stand so. It runs
   no lint and no build in nix: those are checks of the repository's
   flake (`mycelium-rust-is-formatted`, `mycelium-passes-clippy`,
   `mycelium-type-checks-for-a-mac`, `mycelium-counts-only-fall`,

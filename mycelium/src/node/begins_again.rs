@@ -764,6 +764,7 @@ impl<S: Store> Shared<S> {
     fn let_go(&self, kept: &Kept, line: &Line, (short, why): Gone) {
         let session = line.session.escape_debug();
         self.held_here_before(kept, line);
+        self.tree_due(kept, line);
         match kept.take_away(&line.id) {
             Ok(()) => {
                 said!(

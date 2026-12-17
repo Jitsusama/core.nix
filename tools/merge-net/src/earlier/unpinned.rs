@@ -74,6 +74,15 @@ const LONGEST: usize = "conflict-marker-size".len();
 /// (`diff=NAME`) reaches no merge, whatever the config says of it:
 /// the merge reads no such driver's keys.
 fn marks(line: &[u8]) -> bool {
+    marked_by(line, reaches)
+}
+
+/// [`marks`], with `reaches` asked of each word in the place of
+/// [`reaches`]. It is handed no more of a word than is looked through
+/// for a mark ([`near`]), the whole of it and what follows each of its
+/// quotes, so what a line costs to weigh is what is handed over here,
+/// and a case counts it (council 000078, A).
+fn marked_by(line: &[u8], mut reaches: impl FnMut(&[u8]) -> bool) -> bool {
     let line = line.split(|byte| *byte == 0).next().unwrap_or(line);
     let blank = |byte: &u8| matches!(*byte, b' ' | b'\t' | b'\r');
     let from = line.iter().position(|byte| !blank(byte));
@@ -84,30 +93,36 @@ fn marks(line: &[u8]) -> bool {
     line.starts_with(b"[attr]")
         || line.split(blank).any(|word| {
             let quotes = word.iter().enumerate().filter(|(_, byte)| **byte == b'"');
-            let mut glued = quotes.map(|(quote, _)| &word[quote + 1..]);
-            let whole = reaches(word);
-            whole || glued.any(reaches)
+            let mut glued = quotes.map(|(quote, _)| near(&word[quote + 1..]));
+            let whole = reaches(near(word));
+            whole || glued.any(&mut reaches)
         })
 }
 
 /// Whether `word` of a line of the list, read as a file's mark, can
 /// reach a merge. A `diff` does where it is set with nothing named
 /// or unset, and git reads a mark as unset by the `-` before it
-/// whatever is written after its name. Where the name ends is looked
-/// for only as far as the longest name reaches, so a word costs no
-/// more to weigh for being long, nor a line for its quotes (council
-/// 000076, B).
+/// whatever is written after its name. It is handed no more of a
+/// word than a sign, the longest name and the byte after it
+/// ([`near`]), so a word costs no more to weigh for being long, nor a
+/// line for its quotes (council 000076, B): what is cut off could
+/// end no name that reaches a merge.
 fn reaches(word: &[u8]) -> bool {
     let (sign, word) = match word {
         [sign @ (b'!' | b'-'), rest @ ..] => (*sign, rest),
         word => (b'+', word),
     };
-    let near = &word[..word.len().min(LONGEST + 1)];
-    let ends = near.iter().position(|byte| *byte == b'=');
+    let ends = word.iter().position(|byte| *byte == b'=');
     let name = ends.map_or(word, |ends| &word[..ends]);
     let unset = sign == b'-' && name == b"diff";
     let bare = sign == b'+' && word == b"diff";
     matches!(name, b"merge" | b"binary" | b"conflict-marker-size") || unset || bare
+}
+
+/// As much of `word` as is looked through for a mark: a sign, the
+/// longest name and the byte after it.
+fn near(word: &[u8]) -> &[u8] {
+    &word[..word.len().min(LONGEST + 2)]
 }
 
 /// Why no plain merge is made in the repository at `repo`, where none
@@ -120,16 +135,28 @@ fn reaches(word: &[u8]) -> bool {
 /// The harness's join asks here too (`ready/harness/join.rs`): it
 /// pins the two keys that reach every file, and no more than that.
 pub fn refused(repo: &Path) -> Result<(), String> {
+    match reaching(repo) {
+        Ok(None) => Ok(()),
+        Ok(Some(why)) | Err(why) => Err(why),
+    }
+}
+
+/// [`refused`], with what stands in the repository told apart from
+/// what couldn't be read: what reaches a plain merge there and how it
+/// is taken out, none where nothing does, and why where git or the
+/// list couldn't be read, which names nothing to take out and may
+/// read the next time it is asked (council 000078, D).
+pub fn reaching(repo: &Path) -> Result<Option<String>, String> {
     let mut git = crate::gits::git();
     git.arg("-C").arg(repo);
     let named = set(&mut git, "a key under merge.text", &["--get-regexp", NAMED])?;
     if let Some(named) = named {
         let key = named.split_whitespace().next().unwrap_or("merge.text");
-        return Err(format!(
+        return Ok(Some(format!(
             "this tree's git sets {key}, a setting of the driver the plain merge merges \
              text by, under which git starts a program or makes no merge; git config \
              --show-origin --get {key} names the file to take it out of"
-        ));
+        )));
     }
     let list = crate::git_at(repo, &["rev-parse", "--git-path", "info/attributes"])?;
     // What git said was read as text, so a folder whose name isn't
@@ -142,22 +169,22 @@ pub fn refused(repo: &Path) -> Result<(), String> {
     let list = repo.join(list);
     let lines = match fs::read(&list) {
         Ok(lines) => lines,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(format!("reading {}: {error}", list.display())),
     };
     // Git passes over a byte-order mark at the head of the list.
     let lines = lines.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&lines);
     if let Some(at) = lines.split(|byte| *byte == b'\n').position(marks) {
-        return Err(format!(
+        return Ok(Some(format!(
             "this tree's repository marks how a file merges, or whether it is text, in \
              line {} of its own list of attributes ({}), which the plain merge reads \
              whatever it is told; take the line out of it, or put the mark in a \
              .gitattributes of the tree",
             at + 1,
             list.display()
-        ));
+        )));
     }
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -165,7 +192,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::{marks, refused};
+    use super::{LONGEST, marked_by, marks, reaches, refused};
     use crate::gits::{asked_tree, plain};
     use crate::tests::{commit, git_in, scratch};
 
@@ -234,7 +261,7 @@ mod tests {
         (
             "unpinned-unmerged",
             (&[], "# by no line\nw -merge\n"),
-            Some("info/attributes"),
+            Some("in line 2 of its own list of attributes"),
         ),
         // Council 000071, D: a mark that stands for `-merge`, and one
         // the list makes of its own, reach a merge as `-merge` does.
@@ -429,6 +456,31 @@ mod tests {
         );
     }
 
+    // Councils 000076, B, and 000077, C: a word is weighed again from
+    // after each quote in it, and each weighing looked the whole rest
+    // through for where a name ends, so a list with one long word of
+    // quotes held every plain merge for as long as its writer liked.
+    // The looks are counted, not timed: a builder that stalls decides
+    // no case. Council 000078, A: they are counted where the line is
+    // weighed, as the bytes it hands over to be looked through, and
+    // not on a loop of the case's own.
+    #[test]
+    fn a_word_of_quotes_costs_no_more_to_weigh_for_each_quote_in_it() {
+        let word = "\"".repeat(1000);
+        let most = (word.len() + 1) * (LONGEST + 2);
+        let mut handed = 0;
+        let mark = marked_by(word.as_bytes(), |part| {
+            handed += part.len();
+            reaches(part)
+        });
+        assert!(
+            !mark && handed <= most,
+            "a word of a thousand quotes was read as a mark, or weighing it looked \
+             through {handed} bytes, more than the {most} of the longest name once for \
+             the word and once for each of its quotes"
+        );
+    }
+
     // Council 000074, C: a file marked as no text is weighed with its
     // carriage returns where a merge looks for what a renamed file
     // was, so the mark has the plain merge make another tree. Main
@@ -477,10 +529,22 @@ mod tests {
         // show a file by, or the one git shows every other file by,
         // which the config says is no text, is read by no merge: the
         // rename is seen all the same, so such a line refuses nothing.
+        // Council 000077, C: with no line at all, so that the driver
+        // for every other file is the one asked; and what follows a
+        // NUL, which git reads none of, held to git as what stands
+        // before one is.
         git_in(&repo, &["config", "diff.count.binary", "true"]);
         git_in(&repo, &["config", "diff.default.binary", "true"]);
-        fs::write(&list, "w diff=count\nv diff=count\n").unwrap();
-        let named = (merged(plain(&repo)), refused(&repo));
+        let lets = [
+            "",
+            "w diff=count\nv diff=count\n",
+            "w\0 -diff\nv\0 -diff\n",
+            "\0w -diff\n\0v -diff\n",
+        ];
+        let named = lets.map(|lines| {
+            fs::write(&list, lines).unwrap();
+            (merged(plain(&repo)), refused(&repo))
+        });
         let marked = hides.into_iter().zip(unguarded).map(|(lines, git)| {
             fs::write(&list, lines).unwrap();
             (merged(git), refused(&repo).is_err())
@@ -489,11 +553,12 @@ mod tests {
         let refusal = refused(&repo).err();
         fs::remove_dir_all(&repo).unwrap();
         assert_eq!(
-            named,
-            (Some(0), Ok(())),
-            "a driver a line names to show a file by, said to be no text in the config, \
-             hid a rename from the plain merge, so its line reaches a merge and must \
-             refuse; or the line was refused though it reaches none"
+            named.to_vec(),
+            vec![(Some(0), Ok(())); 4],
+            "a driver said to be no text in the config, the one git shows every file by \
+             or one a line names, or a mark written after a NUL, hid a rename from the \
+             plain merge, so it reaches a merge and must refuse; or one of those lists \
+             was refused though it reaches none"
         );
         assert_eq!(
             (unmarked, marked),

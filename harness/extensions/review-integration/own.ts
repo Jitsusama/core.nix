@@ -84,9 +84,36 @@ export async function isOwnRepository(
  * corner listed with a slip waits like any other and nothing says why.
  */
 export async function withOwnListUnread(waits: string): Promise<string> {
+	const unread = await ownListUnread();
+	return unread === undefined ? waits : `${waits} ${unread}`;
+}
+
+/**
+ * What to say of the person's list of their own repositories where it
+ * didn't read, or nothing where it did. A problem with another key of
+ * the section leaves the list read; one that names no key (the file
+ * or the whole section didn't read) took the list with it.
+ */
+export async function ownListUnread(): Promise<string | undefined> {
 	const { problems } = await loadReviewConfig();
-	const unread = problems.find((problem) => problem.startsWith("review.own "));
+	const unread = problems.find(
+		(problem) =>
+			problem.startsWith("review.own ") || !problem.startsWith("review."),
+	);
 	return unread === undefined
-		? waits
-		: `${waits} Note: ${unread} It was read as none, so nothing it lists is read as the person's own.`;
+		? undefined
+		: `Note: ${unread} It was read as none, so nothing it lists is read as the person's own.`;
+}
+
+/**
+ * The folders the person's list keeps `bound`'s repository to, none
+ * where it lists the whole of it or none of it. A change wholly under
+ * them is their own once it is put up, whatever it waited on before.
+ */
+export async function ownCorners(bound: BoundTarget): Promise<string[]> {
+	const key = bound.repo.key;
+	const { config } = await loadReviewConfig();
+	return (config.own ?? [])
+		.filter((own) => same(own.repo, key) || same(own.repo, nameOf(key)))
+		.flatMap((own) => own.paths ?? []);
 }

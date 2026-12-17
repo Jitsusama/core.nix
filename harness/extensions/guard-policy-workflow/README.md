@@ -56,6 +56,12 @@ since the panel's own record stands in the transcript: one entry in
 the session's file says which gate asked, how long its panel stood
 and how it was answered, and `/guards` counts it.
 
+A session whose reply ended on a `Needs you:` line is told the second
+you answer an approval of its own, and which way, so a line that
+asked only for that answer leaves your list then and not when the
+session next runs. A session with no such line is told nothing more
+than its call's result.
+
 ## Defaults
 
 The rule behind the defaults is that a guard blocks only where a
