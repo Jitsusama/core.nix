@@ -128,7 +128,7 @@ class Layer {
   readonly #blank: () => HTMLCanvasElement;
   /** How many strokes, and then marks, are painted so far, and whether the rings are. */
   #at = 0;
-  #ringed: boolean = false;
+  #ringed: boolean;
   /** Its lines with the lit ones over them, and the same with its marks, each for one cell lit. */
   #lit: Kept | undefined;
   #one: Kept | undefined;
@@ -137,6 +137,7 @@ class Layer {
   constructor(ground: Ground, paints: Paints, blank: () => HTMLCanvasElement) {
     this.ground = ground;
     this.#paints = paints;
+    this.#ringed = false;
     [this.scene, this.shown] = [paints.scene, paints.shown];
     this.#blank = () => {
       const canvas = blank();

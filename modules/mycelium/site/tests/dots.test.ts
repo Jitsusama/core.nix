@@ -311,7 +311,9 @@ it("reaches past everything a mark wears, on a receptor's corner too", () => {
       const reach = reachOf(dot({ r, drawn: way, worn }), 3.6);
       // Every number of a path is a place on it or a size no larger than it reaches.
       const furthest = Math.max(
-        ...worn.flatMap((each) => (each.d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)).map(Math.abs),
+        ...worn
+          .flatMap((each) => (each.d.match(/-?\d+(\.\d+)?/gu) ?? []).map(Number))
+          .map(Math.abs),
       );
       assert.ok(reach >= furthest * Math.SQRT2, `${way} of ${r}: ${reach} < ${furthest}`);
     }

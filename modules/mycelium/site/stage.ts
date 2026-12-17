@@ -99,7 +99,7 @@ class Stage {
   #cleared = "";
   /** The web as it is painted where its marks are too many to be elements, and whether they are. */
   readonly #painted: Painted;
-  #paints: boolean = false;
+  #paints: boolean;
   /** Where the glide under way goes, once its first drawing was asked for. */
   #toward: View | undefined;
   /** What is told once a drawing left unfinished is whole. */
@@ -113,6 +113,7 @@ class Stage {
     const canvas: SaysLines = parts.canvas;
     canvas.lines = () => said(parts.canvas, this.#painting);
     this.#painted = new Painted(parts.canvas, () => this.#whole());
+    this.#paints = false;
     this.#labels = new Labels(parts.names, parts.measure);
   }
 
