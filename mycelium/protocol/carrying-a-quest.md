@@ -1143,8 +1143,9 @@ address that ordered it: a session's, or the node's own name,
 `node@<machine>`, where a program asked the carry of it or it eased
 its machine, so a carry software began is told from one a cell
 asked. `sessions` says each session it carried: `{"session", "asked",
-"told", "handover", "arrive"}`. `asked` is when the carry was asked, before the session
-was told, as an RFC 3339 time to the millisecond. `handover` is what
+"told", "handover", "arrive"}`. `asked` is when the carry was asked,
+before the session was told, as an RFC 3339 time to the millisecond.
+`handover` is what
 the session's done file says its handover took, under `timed`, as
 `pi-carry` writes it: `{"ms", "steps", "failed"}`, the steps and
 `failed` as a line's own. `told` is how many milliseconds after
@@ -1183,6 +1184,54 @@ than 14 before it are let go. `mycelium timings`
 says, over the last day (`--hours` for more), how many of each act there
 were, how many failed, how long they took at the middle, the ninetieth
 and the worst, the same for each step, and the slowest step.
+
+`mycelium timings --moves` says the moves of those hours instead, a
+move being one session carried from one machine to another, as the
+machine that made the others holds them: the `carry` lines its own
+timings keep, and the newest 8 lines of each `carried.jsonl` in an
+`outbox.from-<machine>/` of a quest's scratch. A line laid there is
+that machine's claim: it is taken as from the machine its folder names
+and of the quest whose scratch it came home to, whatever it says, and
+a line that names a quest, a machine, a session or the step it failed
+at by other than letters, digits, dots, dashes and underscores is no
+line. A line stamped more than a minute ahead is of no hour yet.
+
+A move took its carry's `ms`, said in seconds to a tenth. Its steps
+are the carry's, two of them opened where a file says what filled
+them: `push` as `push.told` and a `push.<step>` for each step of the
+handover, and `answer` as an `answer.<step>` for each step of the
+arrival and `answer.pi`, the pi's start: the close and the answer
+less the arrival, which begins as its start is answered. The arrival
+is read from the file the session sent home,
+`<session>.arrival.json` in `outbox.from-<machine>/` of the machine it
+went to, or from `arrivals/<session>.json` where it landed on the
+machine that reads, and only one stamped from a minute before the
+carry was asked until a minute after it ended. A move landed `whole`
+where that file says `whole`, and of a scratch that it was laid with
+nothing needed left; `short` where it says otherwise or says
+`scratchLate`, a scratch laid only after; and `unknown` where it says
+`arriving` or no file of this carry is there. Software began a move
+whose line's `by` opens `node@`; any other was asked.
+
+It prints one line, then a line a move, the oldest first, and nothing
+where there were none:
+
+```text
+3 moves in the last hour, 2 begun by software and 1 asked: median
+40.8 s, slowest 40.8 s (<quest> <from> to <to>, its answer.tree
+21.9 s); 1 whole, 1 not, 1 not known
+clock kind=move of=<session> at=<asked> whole=40.8
+slowest=answer.tree:21.9 steps=find:0.0,push.told:1.9,... end=ok
+by=software landed=whole
+```
+
+Each is one line, wrapped here. The middle and the slowest are of the
+moves seen to run where they went; the first line ends `; N failed`
+and `; N whose end wasn't said` where there were any, the second a
+line laid as the answer step began with none after it. In a move's
+line `whole` is how long the whole of it took, `end` is `ok`,
+`failed:<step>` or `unsaid`, `by` is `software` or `asked`, and a
+step that didn't happen is left out.
 
 ### A Carry an Orchestrator Orders
 
