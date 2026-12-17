@@ -69,11 +69,61 @@ impl Rows {
     /// account isn't known, as at the node's own socket, where a row
     /// that names it is kept.
     pub(in crate::node) fn read(said: &Value, node: u32, sessions: Option<u32>) -> Self {
-        // A stand-in, so the cases of what a declaration gives build
-        // and fail for want of the reading.
-        let _ = (said, node, sessions, ROWS_MOST);
-        let _ = (Row::of, Self::leave);
-        todo!()
+        let mut rows = Self::default();
+        if said.is_null() {
+            return rows;
+        }
+        let Some(list) = said.as_array() else {
+            rows.leave("\"programs\" is no list of rows, so it declares none".to_owned());
+            return rows;
+        };
+        if list.len() > ROWS_MOST {
+            rows.leave(format!(
+                "\"programs\" holds {} rows, and each past the first {ROWS_MOST} is left out",
+                list.len()
+            ));
+        }
+        let mut twice = BTreeSet::new();
+        for (at, row) in list.iter().take(ROWS_MOST).enumerate() {
+            let row = match Row::of(row, node, sessions) {
+                Ok(row) => row,
+                Err(Unkept { why, labels }) => {
+                    rows.leave(format!("row {} of \"programs\" is left out: {why}", at + 1));
+                    let Some((account, labels)) = labels else {
+                        continue;
+                    };
+                    for label in labels {
+                        rows.named.entry(label).or_insert(account);
+                    }
+                    continue;
+                }
+            };
+            for why in row.left {
+                rows.leave(format!("row {} of \"programs\" {why}", at + 1));
+            }
+            for label in row.labels {
+                match rows.named.get(&label) {
+                    Some(other) if *other != row.account => {
+                        twice.insert(label);
+                    }
+                    _ => {
+                        rows.named.insert(label.clone(), row.account);
+                        rows.says.entry(row.account).or_default().insert(label);
+                    }
+                }
+            }
+        }
+        for label in twice {
+            for labels in rows.says.values_mut() {
+                labels.remove(&label);
+            }
+            rows.leave(format!(
+                "the label {label:?} of \"programs\" is named for two accounts, so it is left \
+                 out of both"
+            ));
+        }
+        rows.says.retain(|_, labels| !labels.is_empty());
+        rows
     }
 
     /// Keeps `why` among what is left out.
