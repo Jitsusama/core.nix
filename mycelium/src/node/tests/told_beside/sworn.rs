@@ -419,6 +419,60 @@ async fn a_line_sworn_for_a_machine_the_book_keeps_no_make_of_gives_nothing() {
     );
 }
 
+// The make a line is judged by is the newest whole line of skiff's
+// own in its book. A make of the name that another realm's node
+// kept in the same book is no make of skiff's, and one a crash cut
+// short names no machine skiff could have dialled: each is read
+// past, so the line gives under the key of the make before them
+// and under no key of theirs.
+#[tokio::test]
+async fn a_line_is_judged_by_the_newest_whole_make_its_own_realm_kept() {
+    const ANOTHER_REALMS: &str = "QEST-20261115-MOORED";
+    const CUT_SHORT: &str = "QEST-20261115-ANCHOR";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _store, shares) = skiff_whose_tern_is_gone(dir.path());
+    for quest in [ANOTHER_REALMS, CUT_SHORT] {
+        shares_a_quest(&shares, quest);
+        shares.give_to_write("tern", quest).expect("given to tern");
+    }
+    let book = dir.path().join("made.jsonl");
+    let elsewhere = made_at("tern", "tern-elsewhere");
+    let anothers = Book::at(book.clone()).of_realm("elsewhere");
+    anothers.made(&elsewhere).expect("its make is kept");
+    // A make of tern's whose line ends straight after its place.
+    let torn = made_at("tern", "tern-torn");
+    let whole = json!({ "at": torn.until, "made": torn }).to_string();
+    let cut = whole
+        .find("\"tern-torn\"")
+        .expect("the line says its place")
+        + 11;
+    let kept = fs::read_to_string(&book).expect("the book reads");
+    fs::write(&book, format!("{kept}{}\n", &whole[..cut])).expect("the line is cut short");
+    let told = [
+        ("tern-elsewhere", ANOTHER_REALMS),
+        ("tern-torn", CUT_SHORT),
+        ("tern-place", LAST),
+    ]
+    .map(|(place, quest)| {
+        let key = key_said(SECRET, "tern", &way_to(place));
+        sworn_by(&key, "tern", "osprey", quest)
+    });
+    tells_sworn(&shares, "osprey", &told);
+    a_minute_until(&skiff, || shares.given_a_session("osprey", LAST)).await;
+    for (quest, what) in [
+        (
+            ANOTHER_REALMS,
+            "a line sworn under the key of another realm's make",
+        ),
+        (CUT_SHORT, "a line sworn under the key of a make cut short"),
+    ] {
+        assert!(
+            !given(&shares, "osprey", quest),
+            "{what} gives osprey nothing of it"
+        );
+    }
+}
+
 // The key a worker is said is of the way its link's own dial went
 // over, and the key its line is judged under is of the way the
 // book's make of it is dialled over. For one make the two must be
