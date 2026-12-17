@@ -27,7 +27,7 @@ mod withdrawn;
 use held_off::{BY_A_WORD_ON, HELD_OFF_UNTIL};
 pub use held_off::{HELD_OFF_MOST, HOLD_OFF, HeldOff, held_off_until};
 pub use keeps_copies::{KeepsCopies, said_to_keep_copies};
-pub use passers::names_a_passer;
+pub use passers::{PassedOnBy, names_a_passer};
 pub(crate) use withdrawn::withdrawn;
 
 /// What this end of a link speaks; an end refuses one that speaks another.
@@ -741,52 +741,6 @@ impl<M: Membership> Membership for FromAWay<M> {
 
     fn withdrawn(&self) -> Option<String> {
         self.0.withdrawn()
-    }
-}
-
-/// A membership whose far end's key was pinned from a way passed on
-/// ([`FromAWay`]), where what started this end named the machine
-/// that passed the way on, as the line of the file of keys that
-/// lets a link in says it. The name is the word of whatever wrote
-/// that line, read from whom the way was heard, and proves nothing
-/// by itself: a reader holds it to the machine it trusts, letter
-/// for letter ([`Membership::passed_on_by`]). All else it admits,
-/// proves and pins as [`FromAWay`] does.
-#[derive(Debug, Clone)]
-pub struct PassedOnBy<M> {
-    /// What it otherwise admits by.
-    pub by: M,
-    /// The machine said to have passed the way on.
-    pub passer: String,
-}
-
-impl<M: Membership> Membership for PassedOnBy<M> {
-    fn hello(&self) -> Hello {
-        self.by.hello()
-    }
-
-    fn admit(&self, other: &Hello) -> Result<(), String> {
-        self.by.admit(other)
-    }
-
-    fn proves(&self) -> bool {
-        self.by.proves()
-    }
-
-    fn pinned(&self) -> Pinned {
-        Pinned::FromAWay
-    }
-
-    fn keyed_to(&self) -> Option<&str> {
-        self.by.keyed_to()
-    }
-
-    fn passed_on_by(&self) -> Option<&str> {
-        Some(&self.passer)
-    }
-
-    fn withdrawn(&self) -> Option<String> {
-        self.by.withdrawn()
     }
 }
 
