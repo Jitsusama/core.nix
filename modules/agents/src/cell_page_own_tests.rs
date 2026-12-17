@@ -219,11 +219,14 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
     let now = contract::now_ms();
     let running = using("s-skif01", counted(now + 60_000));
     let plain = contract::inputs();
-    // Harbour's other cells spent four dollars more today, which the
-    // watch says; the cell's own is counted beside it.
-    for (place, today) in [
-        ("machine/harbour", "its cells about $198+"),
-        ("network/repo.charts", "about $194+ today"),
+    // The watch says what another of harbour's cells spent over each
+    // span, and nothing of any cell of the charts' network: the cell's
+    // own is counted beside the one and alone in the other.
+    let harbour = ["its cells about $198+", "about $5.40+", "about $841+"];
+    let charts = ["about $194+ today", "about $4.50+", "about $810+"];
+    for (place, floors) in [
+        ("machine/harbour", harbour),
+        ("network/repo.charts", charts),
     ] {
         let (made, before) = (
             contract::made_of(&running, place, &[]),
@@ -240,12 +243,8 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
             said.as_str().unwrap_or_default().to_owned()
         };
         assert_eq!(
-            (said("spend"), said("spend:hour"), said("spend:week")),
-            (
-                vec![today.to_owned()],
-                vec!["about $4.50+".to_owned()],
-                vec!["about $810+".to_owned()]
-            ),
+            ["spend", "spend:hour", "spend:week"].map(said),
+            floors.map(|floor| vec![floor.to_owned()]),
             "{place}: today and each span the cell says count its floor"
         );
         for id in ["spend", "spend:hour", "spend:week"] {
