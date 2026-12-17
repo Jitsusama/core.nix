@@ -1,7 +1,7 @@
 //! A sprout nobody named a machine for, asked on one of the person's
 //! own machines outside the cloud.
 //!
-//! Such a machine is where its person works, and work a session
+//! Such a machine is where the person works, and work a session
 //! there starts for itself is not what it is for. A sprout that names
 //! a machine, or needs something of one, says where it may go. One
 //! that says neither would begin on the machine its asker sits on,
