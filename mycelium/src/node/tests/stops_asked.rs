@@ -1,8 +1,10 @@
 //! The tests of a stop's record asked where the person works: the
 //! node there hands the ask to the link that reaches the room now,
-//! for the person alone, dials nothing and waits for no link, and
-//! tells each way the ask ends apart. What the room's node does with
-//! it is beside ([`super::stops`]).
+//! for the person and for no agent in a fence, dials nothing and
+//! waits for no link, and tells each way the ask ends apart. What
+//! that machine's node does with it is beside ([`super::stops`]),
+//! and so is what an agent shown unfenced has kept and dropped
+//! ([`super::machines_stopped::by_agents`]).
 
 use super::carried::{asks_to_carry, carried, handed, heard, node, said};
 use super::stops::WORDS;
@@ -12,18 +14,29 @@ use crate::declared::Kind;
 /// The node of the machine the person works at, its asker judged as
 /// `by`.
 pub(super) fn home(dir: &Path, by: By) -> Shared<Memory> {
+    home_asked_by(dir, by, false)
+}
+
+/// The node of the machine the person works at, its asker judged as
+/// `by`, and shown unfenced by the second reading where `unfenced`.
+pub(super) fn home_asked_by(dir: &Path, by: By, unfenced: bool) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.vouched = Some(Arc::new(Vouched {
         by,
         charged: None,
-        unfenced: None,
+        unfenced: unfenced.then(|| vec![("s-osprey".to_owned(), Value::Null)]),
         sprouted_from: None,
     }));
     shared
 }
 
+/// What a refusal says of an agent the second reading doesn't show
+/// unfenced.
+pub(super) const NOT_SHOWN: &str = "the agent that asks isn't shown unfenced, by each session \
+                                    claiming it and by the kernel";
+
 #[tokio::test]
-async fn a_stop_asked_of_a_machine_goes_to_the_link_that_is_up_and_only_from_the_person() {
+async fn a_stop_asked_of_a_machine_goes_to_the_link_that_is_up_and_from_no_agent_in_a_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = home(dir.path(), By::Person);
     let newer = json!({"Carry": {"machine": "wren", "reopens": true, "stops": true}});
@@ -81,23 +94,30 @@ async fn a_stop_asked_of_a_machine_goes_to_the_link_that_is_up_and_only_from_the
         }}}}}),
         "an id no file is named by is refused here, and says nothing of the room"
     );
-    // An agent's ask crosses no link.
-    let agent = home(dir.path(), By::Agent(Kind::Fence));
-    let (mut lines, _writing) = carried(&agent, &newer).await;
-    let asked = json!({"Stops": {"machine": "wren", "act": {"keep": record}}});
-    let refused = tokio::select! {
-        biased;
-        handed = heard(&mut lines) => panic!("an agent's ask was handed on: {handed}"),
-        refused = asks_to_carry(&agent, &asked) => refused,
-    };
-    assert_eq!(
-        refused,
-        json!({"Ok": {"Stops": {"machine": "wren", "ended": {"unasked": {"why":
-            "only the person has a stop's record kept or dropped on a room, and this asks \
-             as a fenced agent"
-        }}}}}),
-        "a stop is the person's to say, and the room was asked nothing"
-    );
+    // The ask of an agent that isn't shown unfenced crosses no link,
+    // nor a strictly fenced agent's, whatever is shown of it.
+    for (judged, shown, why) in [
+        (Kind::Fence, false, NOT_SHOWN),
+        (Kind::None, false, NOT_SHOWN),
+        (Kind::Strict, true, "this asks as a strictly fenced agent"),
+    ] {
+        let agent = home_asked_by(dir.path(), By::Agent(judged), shown);
+        let (mut lines, _writing) = carried(&agent, &newer).await;
+        let asked = json!({"Stops": {"machine": "wren", "act": {"keep": record}}});
+        let refused = tokio::select! {
+            biased;
+            handed = heard(&mut lines) => panic!("an agent's ask was handed on: {handed}"),
+            refused = asks_to_carry(&agent, &asked) => refused,
+        };
+        assert_eq!(
+            refused,
+            json!({"Ok": {"Stops": {"machine": "wren", "ended": {"unasked": {"why": format!(
+                "only the person or an unfenced agent has a stop's record kept or dropped \
+                 on a machine, and {why}; ask from a session begun outside every fence"
+            )}}}}}),
+            "an agent the judge names {judged} is refused, and wren asked nothing"
+        );
+    }
 }
 
 #[tokio::test]
