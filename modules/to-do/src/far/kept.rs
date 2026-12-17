@@ -82,10 +82,11 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use super::{MOST_IN_ALL, NAME_MOST, Sayer, laid, names, shaped};
-use crate::acts::{Answered, sayer};
+use crate::acts::{Answered, Turned, sayer};
 use crate::todo::ToDo;
 
 mod stands;
+mod turned;
 use stands::{Quiet, Stands};
 
 /// The most to-dos kept that no session says.
@@ -129,6 +130,8 @@ struct Kept {
     carried: bool,
     /// His done on it, where he gave one that still stands.
     done: Option<Answered>,
+    /// That its session turned his done back, while it stands so.
+    turned: Option<Turned>,
 }
 
 /// Why a to-do kept leaves the list.
@@ -398,6 +401,7 @@ impl Book {
                     began,
                     carried: false,
                     done: None,
+                    turned: None,
                 };
                 self.kept.insert(todo.key.clone(), kept);
             }
@@ -516,6 +520,9 @@ impl Book {
                     one["done"] = json!({"of": done.of, "raised": done.raised,
                         "said": done.said, "at": done.at, "owed": done.owed,
                         "rests": done.rests});
+                }
+                if let Some(mark) = &kept.turned {
+                    one["turned"] = turned::written(mark);
                 }
                 (key.clone(), one)
             })
@@ -666,6 +673,8 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
         let done = one
             .get("done")
             .and_then(|done| done_in(done, key, &todo.item));
+        let mark = one.get("turned");
+        let turned = mark.and_then(|mark| turned::read(mark, key, &todo.item));
         let one = Kept {
             item: todo.item,
             unsaid: unsaid.map(|unsaid| unsaid.min(turn)),
@@ -673,6 +682,7 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
             began: began.map(str::to_owned),
             carried: one.get("carried") == Some(&json!(true)),
             done,
+            turned,
         };
         kept.insert(key.clone(), one);
     }
@@ -689,7 +699,9 @@ fn done_in(done: &Value, key: &str, item: &Value) -> Option<Answered> {
         return None;
     }
     let flag = |name: &str| done.get(name).and_then(Value::as_bool).unwrap_or(false);
+    let id = done.get("id").and_then(Value::as_str);
     Some(Answered {
+        id: id.filter(|id| id.len() <= PLAIN_MOST).map(str::to_owned),
         key: key.to_owned(),
         of: of.to_owned(),
         raised: done.get("raised")?.as_u64()?,

@@ -68,7 +68,7 @@ use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{blanked, spaced};
 
-use crate::acts::{Answered, Holds};
+use crate::acts::{Answered, Holds, Turned};
 use crate::todo::{self, Signal, ToDo, signal_of};
 
 mod holds;
@@ -368,6 +368,17 @@ impl Said {
     /// Each done of his kept from before the daemon started.
     pub fn dones(&self) -> Vec<Answered> {
         self.kept.dones()
+    }
+
+    /// Keeps `marks`, each of these to-dos whose session turned his
+    /// done back, beside its to-do (kept/turned.rs).
+    pub fn turned(&mut self, marks: &[Turned]) {
+        self.kept.turned(marks);
+    }
+
+    /// Each such mark kept from before the daemon started.
+    pub fn marks(&self) -> Vec<Turned> {
+        self.kept.marks()
     }
 
     /// What there is to tell the journal since this was last asked: a

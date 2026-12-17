@@ -350,6 +350,7 @@ fn his_done_on_one_is_kept_beside_it_and_read_back_as_the_daemon_starts() {
         at: 1_797_000_000_000,
         owed: true,
         rests: false,
+        id: None,
     };
     let anothers = Answered {
         of: "YAWL02/s-YAWL02".to_owned(),

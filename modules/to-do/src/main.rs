@@ -162,6 +162,9 @@ enum Woken {
     /// on another machine says, since a session's presence is written
     /// every few seconds.
     Far(far::Heard),
+    /// What the node's watch of its talks said: read only for how a
+    /// session answered a done handed to it (acts/turned.rs).
+    Talked(serde_json::Value),
     Signal,
     Journal(String),
     Ran {
@@ -824,6 +827,18 @@ impl Daemon {
         moved
     }
 
+    /// Takes an answer of the node's watch of its talks: each session's
+    /// word on a done handed to it, taken or turned back, which wakes
+    /// the loop itself where a row stands again by it.
+    fn heard_talks(&self, answer: &serde_json::Value) {
+        let Some((_, acts)) = &self.shared else {
+            return;
+        };
+        for (address, id, receipt) in acts::receipts(answer) {
+            acts.receipt(&address, &id, &receipt);
+        }
+    }
+
     /// Tells the journal what there is to tell of the to-dos said on
     /// other machines: what went wrong at warning, and each that came,
     /// is kept or went as news.
@@ -882,6 +897,9 @@ impl Daemon {
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts.tell(&mut records, &afar);
+        // After the telling, which forgets each mark whose to-do stands
+        // turned back no longer.
+        self.far.turned(&acts.turned());
         shared.change(records, sources);
         // Once the to-dos are told, so what rests is as that telling
         // left it.
@@ -892,7 +910,7 @@ impl Daemon {
         {
             self.counted = Some(at);
             let now = u64::try_from(now_ms()).unwrap_or_default();
-            for line in acts.resting(&afar, now) {
+            for line in (acts.resting(&afar, now).into_iter()).chain(acts.awaiting(now)) {
                 eprintln!("{line}");
             }
         }
@@ -1110,6 +1128,11 @@ fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
     }
     let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
     watch::follow(node.clone(), "session", sessions, tell.clone());
+    // Its talks, where a session says how it took a done handed to it:
+    // followed only where his done is sent at all.
+    if acts.is_some() {
+        watch::follow(node.clone(), "talk", Woken::Talked, tell.clone());
+    }
     // Its machines are said whole once and then only as one comes,
     // goes or is named otherwise, which is all that says which of
     // them this one is: a machine's measures move each few seconds,
@@ -1201,7 +1224,7 @@ fn run(
     // His done on one of them is his word again before the first is
     // told, so a row he answered never comes back with a start.
     if let Some((_, acts)) = &shared {
-        acts.restore(&far.dones());
+        acts.restored(&far.dones(), far.marks());
     }
     let mut daemon = Daemon {
         paths,
@@ -1317,7 +1340,7 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
                 other => other,
             };
             judge |= match &woke {
-                Woken::Said | Woken::Caught => false,
+                Woken::Said | Woken::Caught | Woken::Talked(_) => false,
                 Woken::Beside(folder) => daemon.waited.contains(folder),
                 _ => true,
             };
@@ -1327,6 +1350,10 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
                 Woken::Journal(line) => daemon.follower.read(&line),
                 Woken::Signal => true,
                 Woken::Changed | Woken::Said | Woken::Beside(_) | Woken::Caught | Woken::Far(_) => {
+                    false
+                }
+                Woken::Talked(answer) => {
+                    daemon.heard_talks(&answer);
                     false
                 }
                 Woken::Ran { key, check, run } => {

@@ -30,7 +30,8 @@
 //! handed to it through the node (sends.rs, owed.rs). One still not
 //! handed over a minute on is told as his word no longer: its to-do
 //! waits again, its record saying the done is `owed`, and a done there
-//! sends it anew.
+//! sends it anew. One handed over awaits its session's word, and one
+//! that session turns back waits again too, saying why (acts/turned.rs).
 //!
 //! The launcher says here, too, each row of such a to-do it drew
 //! (`drawn`), by the same names its acts bear, and only on that word is
@@ -84,8 +85,9 @@ impl Far {
 /// His done on a to-do a session on another machine said, as it is kept
 /// beside that to-do on this machine's disk (far/kept.rs), so it holds
 /// through the daemon starting again: which saying it was given on, in
-/// what words, when, and whether it is still `owed` its session and
-/// `rests`, that session having ended.
+/// what words, when, whether it is still `owed` its session and
+/// `rests`, that session having ended, and the `id` its send bore
+/// where it was handed over and awaits its session's word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Answered {
     pub key: String,
@@ -95,6 +97,7 @@ pub struct Answered {
     pub at: u64,
     pub owed: bool,
     pub rests: bool,
+    pub id: Option<String>,
 }
 
 /// Owes `done` its session through `sends`, resting where that session
@@ -140,6 +143,9 @@ pub struct Acts {
     /// Which session has each hypha loaded, as last given
     /// (acts/passed.rs): a done isn't laid to rest while one does.
     holds: Mutex<Holds>,
+    /// Each to-do whose session turned his done back and that waits on
+    /// him again for it (acts/turned.rs).
+    turned: Mutex<Vec<Turned>>,
     wake: Wake,
 }
 
@@ -253,6 +259,7 @@ impl Acts {
             sends: OnceLock::new(),
             lays: OnceLock::new(),
             holds: Mutex::default(),
+            turned: Mutex::default(),
             wake,
         })
     }
@@ -286,11 +293,15 @@ impl Acts {
     pub fn answered(&self) -> Vec<Answered> {
         let owed = self.sends.get().map(|sends| sends.owed());
         let owed = owed.unwrap_or_default();
+        let awaited = self.sends.get().map(|sends| sends.awaited());
+        let awaited = awaited.unwrap_or_default();
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let dones = far.iter().filter(|(_, word)| word.field == "done");
         let answered = dones.map(|((key, of), word)| {
             let its = |(done, _): &&(Done, bool)| (&done.key, &done.of) == (key, of);
             let rests = owed.iter().find(its).map(|(_, rests)| *rests);
+            let awaits = |(done, _): &&(Done, String)| (&done.key, &done.of) == (key, of);
+            let id = awaited.iter().find(awaits).map(|(_, id)| id.clone());
             Answered {
                 key: key.clone(),
                 of: of.clone(),
@@ -299,6 +310,7 @@ impl Acts {
                 at: word.at,
                 owed: rests.is_some(),
                 rests: rests.unwrap_or(false),
+                id,
             }
         });
         answered.collect()
@@ -307,7 +319,8 @@ impl Acts {
     /// Takes his dones kept from before the daemon started: each is his
     /// word again, and one that was still owed its session is owed it
     /// again, resting until the to-dos are next told, which says whose
-    /// session has ended and whose is sent to.
+    /// session has ended and whose is sent to; one that was handed over
+    /// awaits its session's word again.
     pub fn restore(&self, answered: &[Answered]) {
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         for one in answered {
@@ -319,8 +332,13 @@ impl Acts {
             };
             let done = word.done(&one.key, &one.of);
             far.insert((one.key.clone(), one.of.clone()), word);
-            if let Some(sends) = self.sends.get().filter(|_| one.owed) {
-                owe(&mut far, sends, done, true);
+            let Some(sends) = self.sends.get() else {
+                continue;
+            };
+            match &one.id {
+                _ if one.owed => owe(&mut far, sends, done, true),
+                Some(id) => sends.awaits(done, id.clone()),
+                None => {}
             }
         }
     }
@@ -375,6 +393,7 @@ impl Acts {
     pub fn tell(&self, records: &mut [Value], afar: &Afar) {
         marked(records, afar);
         self.owing(records, afar);
+        self.turning(records);
         self.told(records, afar);
     }
 
@@ -723,7 +742,9 @@ fn now_ms() -> u64 {
 }
 
 mod passed;
+mod turned;
 pub use passed::Holds;
+pub use turned::{Turned, receipts};
 
 #[cfg(test)]
 mod tests;

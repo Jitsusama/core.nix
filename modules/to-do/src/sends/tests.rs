@@ -24,7 +24,8 @@ fn done(raised: u64) -> Done {
 pub(crate) type During = Arc<Mutex<Vec<Box<dyn FnOnce() + Send>>>>;
 
 /// What a test holds of a [`Sends`]: the time it reads, which a test
-/// moves; every done its hand was given; whether its hand hands over;
+/// moves; every done its hand was given, and the id each send bore;
+/// whether its hand hands over;
 /// how often it woke the loop, and how often it had by each send; and
 /// how long each send takes, by the time a test reads; and what is done
 /// while a send is awaited.
@@ -32,6 +33,7 @@ pub(crate) struct Stood {
     pub(crate) sends: Arc<Sends>,
     now: Arc<Mutex<Instant>>,
     pub(crate) given: Arc<Mutex<Vec<Done>>>,
+    pub(crate) named: Arc<Mutex<Vec<String>>>,
     pub(crate) hands: Arc<Mutex<Result<(), String>>>,
     woken: Arc<AtomicUsize>,
     woken_by: Arc<Mutex<Vec<usize>>>,
@@ -45,6 +47,8 @@ impl Stood {
     pub(crate) fn refusing(why: &str) -> Stood {
         let now = Arc::new(Mutex::new(Instant::now()));
         let given = Arc::new(Mutex::new(Vec::new()));
+        let named = Arc::new(Mutex::new(Vec::new()));
+        let ids = Arc::clone(&named);
         let hands = Arc::new(Mutex::new(Err(why.to_owned())));
         let woken = Arc::new(AtomicUsize::new(0));
         let woken_by = Arc::new(Mutex::new(Vec::new()));
@@ -63,8 +67,9 @@ impl Stood {
             Arc::clone(&takes),
             Arc::clone(&now),
         );
-        let hand: Hand = Box::new(move |done| {
+        let hand: Hand = Box::new(move |done, id| {
             seen.lock().expect("the given").push(done.clone());
+            ids.lock().expect("the ids").push(id.to_owned());
             (by.lock().expect("the wakes")).push(counted.load(Ordering::SeqCst));
             *moved.lock().expect("the time") += *long.lock().expect("how long");
             let meanwhile = awaited.lock().expect("what is done meanwhile").pop();
@@ -84,6 +89,7 @@ impl Stood {
             sends: Sends::new(hand, (wake, say), clock),
             now,
             given,
+            named,
             hands,
             woken,
             woken_by,
@@ -116,14 +122,15 @@ impl Stood {
 #[test]
 fn the_node_is_asked_to_steer_the_session_with_an_answer_of_done_to_its_to_do() {
     assert_eq!(
-        steer_of(&done(2)),
+        steer_of(&done(2), "answer-7-1000001"),
         json!({"id": 2, "ask": "steer", "address": "SKIFF1", "steer": {
             "act": "answer", "want": "to-do:Q:a", "from": "joel", "value": "done",
-            "at": "2026-12-14T03:31:00.000Z", "raised": 2}}),
-        "the session's address, the to-do's key, when he gave it and which saying"
+            "id": "answer-7-1000001", "at": "2026-12-14T03:31:00.000Z", "raised": 2}}),
+        "the session's address, the to-do's key, when he gave it, which saying, and the \
+         name of the talk its session says how it went on"
     );
     assert_eq!(
-        steer_of(&done(0))["steer"].get("raised"),
+        steer_of(&done(0), "answer-7-1000001")["steer"].get("raised"),
         None,
         "a session that gives no count is sent none"
     );
@@ -158,7 +165,7 @@ fn a_node_that_steers_hands_it_over_and_one_that_refuses_or_hangs_up_says_why() 
         writeln!(&silent.0, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
         (asked, silent)
     });
-    let ask = steer_of(&done(1));
+    let ask = steer_of(&done(1), "answer-7-1000001");
     let mut heard: Vec<_> = (0..5).map(|_| steered(&socket, &ask, PATIENCE)).collect();
     heard.push(steered(&socket, &ask, Duration::from_millis(50)));
     assert_eq!(
@@ -357,7 +364,11 @@ fn a_node_that_keeps_writing_and_never_answers_is_given_up_on_in_the_time_given(
             );
         });
         assert_eq!(
-            steered(&socket, &steer_of(&done(1)), Duration::from_millis(50)),
+            steered(
+                &socket,
+                &steer_of(&done(1), "answer-7-1000001"),
+                Duration::from_millis(50)
+            ),
             Err("the node gave no answer in time".to_owned()),
             "the patience is for the answer, however many lines come before it and \
              whether or not what comes ends a line: the node wrote {written:?}"
@@ -477,6 +488,63 @@ fn a_telling_that_ends_or_rests_one_said_late_wakes_the_loop_to_tell_again() {
 }
 
 #[test]
+fn each_send_bears_a_name_of_its_own_and_a_done_handed_over_awaits_under_it() {
+    assert_eq!(
+        minted(1_797_219_060_000, 1),
+        "answer-1797219060000-1000001",
+        "the launcher's shape for an answer's talk, counted from a million"
+    );
+    let stood = Stood::refusing("harbour is out of reach");
+    stood.sends.owe(done(1), false);
+    stood.turned_after(0);
+    assert_eq!(
+        stood.sends.awaited(),
+        [],
+        "one the node refused awaits nothing"
+    );
+    *stood.hands.lock().expect("the answer") = Ok(());
+    stood.turned_after(5);
+    let named = stood.named.lock().expect("the ids").clone();
+    assert_eq!(
+        (
+            named.len(),
+            named.first() == named.last(),
+            stood.sends.awaited()
+        ),
+        (2, false, vec![(done(1), named[1].clone())]),
+        "each send is named anew, and the one handed over awaits under its own: {named:?}"
+    );
+    stood.sends.owe(done(2), false);
+    let (sends, ids) = (Arc::clone(&stood.sends), Arc::clone(&stood.named));
+    let early = Arc::new(Mutex::new(None));
+    let heard = Arc::clone(&early);
+    let meanwhile: Box<dyn FnOnce() + Send> = Box::new(move || {
+        let id = ids
+            .lock()
+            .expect("the ids")
+            .last()
+            .cloned()
+            .unwrap_or_default();
+        *heard.lock().expect("the word") = sends.answered("SKIFF1", &id);
+    });
+    stood
+        .during
+        .lock()
+        .expect("what is done meanwhile")
+        .push(meanwhile);
+    stood.turned_after(0);
+    assert_eq!(
+        (
+            early.lock().expect("the word").clone(),
+            stood.sends.owed(),
+            stood.sends.awaited()
+        ),
+        (Some(done(2)), Vec::new(), Vec::new()),
+        "a session's word that comes while the node is still asked is taken, and ends it"
+    );
+}
+
+#[test]
 fn a_node_whose_answer_runs_on_with_no_lines_end_is_given_up_on_and_said_so() {
     let folder = tempfile::tempdir().expect("a folder");
     let socket = folder.path().join("node.sock");
@@ -488,7 +556,7 @@ fn a_node_whose_answer_runs_on_with_no_lines_end_is_given_up_on_and_said_so() {
         let _ = stream.write_all(&vec![b'{'; 2 * LINE_MOST]);
     });
     assert_eq!(
-        steered(&socket, &steer_of(&done(1)), PATIENCE),
+        steered(&socket, &steer_of(&done(1), "answer-7-1000001"), PATIENCE),
         Err("the node couldn't be asked or heard: its answer ran on with no line's end".to_owned()),
         "what it writes is taken only so far, though its time isn't out"
     );

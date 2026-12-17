@@ -58,7 +58,7 @@ fn ago(at: u64, now: u64) -> String {
 /// How many `dones` there are, then the first [`NAMED_MOST`] of them,
 /// each by its to-do's key, the session it was given for and how long
 /// ago at `now` he gave it.
-fn named(dones: &[&Done], now: u64) -> String {
+pub(super) fn named(dones: &[&Done], now: u64) -> String {
     let name = |done: &&Done| {
         let of = done.of.split('/').next().unwrap_or_default();
         format!("{:?} for {of}, given {} ago", done.key, ago(done.at, now))

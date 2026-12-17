@@ -15,13 +15,20 @@
 //! owns, of that saying: a session that says another's address has his
 //! done put in that other's inbox, where it changes nothing unless that
 //! other owns a to-do of the key at that count.
+//!
+//! Each send names a talk by an id minted for it ([`minted`]), as the
+//! launcher names one for an answer to an ask, and the session says on
+//! that talk's record whether it took the done or why not, which the
+//! node carries home. So one the node put is handed, not taken: it
+//! awaits its session's word under that id (owed.rs), and acts/turned.rs
+//! reads that word.
 
 use std::io::{self, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::watch::spoken;
 use serde_json::{Value, json};
@@ -69,8 +76,25 @@ fn failed(why: &io::Error) -> Unsteered {
     })
 }
 
-/// What hands a done to its session, or says why it couldn't.
-pub type Hand = Box<dyn Fn(&Done) -> Result<(), String> + Send + Sync>;
+/// What hands a done to its session under the id its send bears, or
+/// says why it couldn't.
+pub type Hand = Box<dyn Fn(&Done, &str) -> Result<(), String> + Send + Sync>;
+
+/// Where the count in this daemon's ids begins, so one of its own is
+/// told in a journal from one the launcher minted in the same
+/// millisecond for an answer to that session's ask, which counts from
+/// nought, and the two never name one talk.
+const MINTED_FROM: u64 = 1_000_000;
+
+/// The id of the talk the `nth` send of this run names, made at `ms`
+/// of the epoch: `answer-<ms>-<n>`, each a whole number written as
+/// itself, the shape the launcher mints for an answer to an ask
+/// (launcher/AnswerIds.js) and the only one the agents daemon passes
+/// over as no talk of his (modules/agents' receipts.rs), so a done's
+/// record is never listed as words he typed.
+pub fn minted(ms: u64, nth: u64) -> String {
+    format!("answer-{ms}-{}", MINTED_FROM.saturating_add(nth))
+}
 
 /// What tells the journal a line.
 pub type Say = Box<dyn Fn(&str) + Send + Sync>;
@@ -86,6 +110,8 @@ struct Held {
     book: Book,
     late: Vec<(String, String)>,
     stirred: bool,
+    /// How many sends this run has named.
+    named: u64,
 }
 
 /// What sends his done on to its session, and again while it is owed.
@@ -99,12 +125,14 @@ pub struct Sends {
 }
 
 /// The node's ask that hands `done` to its session: a steer by the
-/// address the session goes by, bearing the answer. The count of the
+/// address the session goes by, bearing the answer and `id`, the name
+/// of the talk its session says how it went on. The count of the
 /// saying is left out where the session gives none, as the harness
 /// reads none as its first.
-pub fn steer_of(done: &Done) -> Value {
+pub fn steer_of(done: &Done, id: &str) -> Value {
     let mut answer = json!({"act": "answer", "want": format!("to-do:{}", done.key),
         "from": "joel", "value": "done"});
+    let _ = id;
     let at = iso(i64::try_from(done.at).unwrap_or(i64::MAX));
     if !at.is_empty() {
         answer["at"] = json!(at);
@@ -298,7 +326,7 @@ impl Sends {
 
     /// What sends through the node at `node`, on a thread of its own.
     pub fn through(node: PathBuf, wake: Wake) -> Arc<Self> {
-        let hand: Hand = Box::new(move |done| steered(&node, &steer_of(done), PATIENCE));
+        let hand: Hand = Box::new(move |done, id| steered(&node, &steer_of(done, id), PATIENCE));
         let say: Say = Box::new(|line| eprintln!("{line}"));
         let sends = Self::new(hand, (wake, say), Box::new(Instant::now));
         let turning = Arc::clone(&sends);
@@ -348,6 +376,39 @@ impl Sends {
     /// session having ended.
     pub fn owed(&self) -> Vec<(Done, bool)> {
         self.held().book.owed()
+    }
+
+    /// Each done handed to its session that awaits that session's word,
+    /// with the id its send bore.
+    pub fn awaited(&self) -> Vec<(Done, String)> {
+        self.held().book.awaited()
+    }
+
+    /// Has `done` await its session's word under `id` again, as one
+    /// kept from before the daemon started.
+    pub fn awaits(&self, done: Done, id: String) {
+        self.held().book.awaits(done, id);
+    }
+
+    /// Takes that the session going by `address` said how the send
+    /// named `id` went, and gives the done that awaited that word, none
+    /// where none did.
+    pub fn answered(&self, address: &str, id: &str) -> Option<Done> {
+        let mut held = self.held();
+        let done = held.book.answered(address, id)?;
+        self.stirred(held);
+        Some(done)
+    }
+
+    /// The id the next send bears.
+    fn named(&self) -> String {
+        let ms = SystemTime::now().duration_since(UNIX_EPOCH);
+        let ms = ms.map_or(0, |since| {
+            u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+        });
+        let mut held = self.held();
+        held.named = held.named.saturating_add(1);
+        minted(ms, held.named)
     }
 
     /// Keeps only what `told` says is still owed, and gives those let
@@ -407,8 +468,17 @@ impl Sends {
     pub fn turn(&self) -> Option<Instant> {
         let mut tried: Vec<Done> = Vec::new();
         while let Some(done) = self.next_due(&tried) {
-            let handed = (self.hand)(&done);
-            let misses = (self.held().book).sent(&done, (self.clock)(), handed.is_ok());
+            // Awaited from before it is sent, so its session's word is
+            // taken however soon it comes.
+            let id = self.named();
+            self.held().book.awaits(done.clone(), id.clone());
+            let handed = (self.hand)(&done, &id);
+            let mut held = self.held();
+            if handed.is_err() {
+                held.book.unawaited(&id);
+            }
+            let misses = held.book.sent(&done, (self.clock)(), handed.is_ok());
+            drop(held);
             match (misses, &handed) {
                 (Some(1), Err(why)) => (self.say)(&missed(&done, why)),
                 (Some(misses @ 1..), Ok(())) => (self.say)(&reached(&done, misses)),

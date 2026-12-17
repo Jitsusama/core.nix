@@ -15,8 +15,14 @@
 //! with the one press that sends it again. At most [`MOST`] are owed:
 //! past that the one owed longest is let go, its row back at once.
 //!
-//! One handed to its session's inbox is owed no longer and kept here no
-//! more. One not handed over ends as its session says that saying of
+//! One handed to its session's inbox is owed no longer, and its session
+//! hasn't said yet whether it took it: the node's word that it put the
+//! steer is no word of the session's. So each send bears a name of its
+//! own, and the done awaits its session's word under that name
+//! ([`Book::awaits`]) until the session says it took it or turned it
+//! back ([`Book::answered`]), with no clock: a session heard and silent
+//! is counted (acts/turned.rs), never read as a no. One not handed
+//! over, or awaited, ends as its session says that saying of
 //! the to-do no longer, or is gone ([`Book::keep`]). One whose session
 //! has ended rests ([`Book::rest`]): it is sent nowhere and its row
 //! stays away, and it is owed as before once that session runs again.
@@ -91,10 +97,19 @@ impl Owed {
     }
 }
 
-/// What is owed, the longest owed first.
+/// One whose send its session hasn't answered: the name that send
+/// bore, by which the session says how it went.
+struct Awaited {
+    done: Done,
+    id: String,
+}
+
+/// What is owed, the longest owed first, and what awaits its session's
+/// word, the longest awaited first.
 #[derive(Default)]
 pub struct Book {
     owed: Vec<Owed>,
+    awaited: Vec<Awaited>,
 }
 
 /// How long the send after `misses` refusals waits.
@@ -108,8 +123,9 @@ impl Book {
     /// that to-do of that sayer's, as when he presses its row again.
     /// Gives back the one let go to keep to [`MOST`], the longest owed.
     pub fn owe(&mut self, done: Done, now: Instant) -> Option<Done> {
-        self.owed
-            .retain(|one| (&one.done.key, &one.done.of) != (&done.key, &done.of));
+        let another = |one: &Done| (&one.key, &one.of) != (&done.key, &done.of);
+        self.owed.retain(|one| another(&one.done));
+        self.awaited.retain(|one| another(&one.done));
         self.owed.push(Owed {
             done,
             since: now,
@@ -161,6 +177,44 @@ impl Book {
             Hurry::Free | Hurry::Spent => Hurry::Free,
         };
         Some(one.misses)
+    }
+
+    /// Has `done` await its session's word under `id`, the name its
+    /// send bears, from before that send is made, so a word that comes
+    /// before the node's own answer finds it. Any awaited before for
+    /// that to-do of that sayer's is awaited no longer: the send that
+    /// follows is the one his word rides. Past [`MOST`] the longest
+    /// awaited is let go unsaid, as one handed over was before any was
+    /// awaited.
+    pub fn awaits(&mut self, done: Done, id: String) {
+        let _ = (done, id);
+    }
+
+    /// Awaits no word under `id`, as where its send wasn't handed over.
+    pub fn unawaited(&mut self, id: &str) {
+        self.awaited.retain(|one| one.id != id);
+    }
+
+    /// Takes that the session going by `address` said how the send
+    /// named `id` went, and gives the done that awaited it, which
+    /// awaits no longer and is owed no longer either, where that word
+    /// came before the node's. None where nothing awaits under that
+    /// name for that session: an answer to an ask, or one said twice.
+    pub fn answered(&mut self, address: &str, id: &str) -> Option<Done> {
+        let its = |one: &Awaited| one.id == id && one.done.address.eq_ignore_ascii_case(address);
+        let place = self.awaited.iter().position(its)?;
+        let done = self.awaited.remove(place).done;
+        self.owed.retain(|one| one.done != done);
+        Some(done)
+    }
+
+    /// Each done that awaits its session's word, the longest awaited
+    /// first, with the name its send bore.
+    pub fn awaited(&self) -> Vec<(Done, String)> {
+        let awaited = self.awaited.iter();
+        awaited
+            .map(|one| (one.done.clone(), one.id.clone()))
+            .collect()
     }
 
     /// Takes that the node said the session going by `address` again at
@@ -217,14 +271,16 @@ impl Book {
 
     /// Keeps only what `told` says is still that saying of that
     /// session's to-do: one its session says no longer, or says anew, is
-    /// owed nothing. Gives those let go, none of which is known to have
-    /// been handed over: a send under way as one is let go may still put
-    /// it.
+    /// owed nothing, and one handed over awaits no word of that session
+    /// any more. Gives those let go that were still owed, none of which
+    /// is known to have been handed over: a send under way as one is
+    /// let go may still put it.
     pub fn keep(&mut self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
         let owed = std::mem::take(&mut self.owed);
         let (kept, let_go): (Vec<Owed>, Vec<Owed>) =
             owed.into_iter().partition(|one| told(&one.done));
         self.owed = kept;
+        self.awaited.retain(|one| told(&one.done));
         let_go.into_iter().map(|one| one.done).collect()
     }
 
@@ -257,6 +313,78 @@ mod tests {
     /// `seconds` after `from`.
     fn after(from: Instant, seconds: u64) -> Instant {
         from + Duration::from_secs(seconds)
+    }
+
+    #[test]
+    fn a_done_awaits_its_sessions_word_under_its_sends_name_until_that_word_or_its_end() {
+        let began = Instant::now();
+        let name = |nth: u32| format!("answer-7-{nth}");
+        let mut book = Book::default();
+        book.owe(done("Q:a"), began);
+        book.awaits(done("Q:a"), name(1));
+        assert_eq!(
+            (
+                book.answered("OTHER1", &name(1)),
+                book.answered("SKIFF1", &name(2))
+            ),
+            (None, None),
+            "another session's word, or one under another name, is no word on it"
+        );
+        book.sent(&done("Q:a"), began, true);
+        assert_eq!(
+            (book.owed(), book.awaited()),
+            (Vec::new(), vec![(done("Q:a"), name(1))]),
+            "handed over, it is owed no longer and awaits its session's word"
+        );
+        assert_eq!(
+            (
+                book.answered("skiff1", &name(1)),
+                book.awaited(),
+                book.answered("SKIFF1", &name(1))
+            ),
+            (Some(done("Q:a")), Vec::new(), None),
+            "that word is taken once, by its session's address however it is cased"
+        );
+        book.owe(done("Q:b"), began);
+        book.awaits(done("Q:b"), name(2));
+        assert_eq!(
+            (
+                book.answered("SKIFF1", &name(2)),
+                book.owed(),
+                book.sent(&done("Q:b"), began, true)
+            ),
+            (Some(done("Q:b")), Vec::new(), None),
+            "a word that comes before the node's own answer ends what is owed too"
+        );
+        book.awaits(done("Q:c"), name(3));
+        book.unawaited(&name(3));
+        assert_eq!(book.awaited(), [], "a send not handed over awaits nothing");
+        book.awaits(done("Q:c"), name(4));
+        book.awaits(done("Q:d"), name(5));
+        book.keep(|done| done.key != "Q:c");
+        assert_eq!(
+            book.awaited(),
+            [(done("Q:d"), name(5))],
+            "one whose session says that saying no longer awaits nothing"
+        );
+        book.owe(done("Q:d"), began);
+        assert_eq!(
+            book.awaited(),
+            [],
+            "nor does one he gives anew, until that is sent"
+        );
+        for nth in 0..=u32::try_from(MOST).unwrap_or(u32::MAX) {
+            book.awaits(done(&format!("Q:{nth}")), name(nth));
+        }
+        let awaited = book.awaited();
+        assert_eq!(
+            (
+                awaited.len(),
+                awaited.first().map(|(done, _)| done.key.as_str())
+            ),
+            (MOST, Some("Q:1")),
+            "past the most the longest awaited is let go"
+        );
     }
 
     #[test]

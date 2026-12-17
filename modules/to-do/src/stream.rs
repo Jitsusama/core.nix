@@ -226,7 +226,7 @@ pub fn done_word(item: &Value) -> Option<String> {
 /// same; nothing where what was kept can't be read. A put-off that
 /// names no way its to-do was known done, as one kept before his word
 /// held to the ask, or a to-do that names none, counts as unchanged.
-fn asks_otherwise(put: &Value, item: &Value) -> Option<Vec<&'static str>> {
+pub(crate) fn asks_otherwise(put: &Value, item: &Value) -> Option<Vec<&'static str>> {
     let was = put.get("said").and_then(Value::as_str)?;
     let was = serde_json::from_str::<Vec<Value>>(was).ok()?;
     let written = |field: Option<&Value>| field.map_or(Value::Null, as_javascript).to_string();
