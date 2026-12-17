@@ -12,12 +12,12 @@ rustPlatform.buildRustPackage rec {
   src = lib.fileset.toSource {
     root = ../.;
     fileset = lib.fileset.unions [
+      ../terminal-kit/Cargo.toml
+      ../terminal-kit/src
       ./Cargo.toml
       ./Cargo.lock
       ./src
       ./tests
-      ../terminal-kit/Cargo.toml
-      ../terminal-kit/src
     ];
   };
   sourceRoot = "${src.name}/gcp-image";

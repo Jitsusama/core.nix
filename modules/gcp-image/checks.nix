@@ -3,7 +3,6 @@
 {
   bareNixos,
   holds,
-  lib,
   onLinux,
   passesClippy,
   pkgs,
@@ -67,7 +66,7 @@ onLinux {
       "core.lib.gcpImagePublished names an image ${published.name} and publishes ${published.publish}, not the prefix with twelve letters of the image's build, then that build and its hashes' build as plain words"
       (
         builtins.match "made-gcp-machine-node-[0-9a-z]{12}" published.name != null
-        && lib.hasInfix (lib.removePrefix "made-gcp-machine-node-" published.name) published.image.drvPath
+        && pkgs.lib.hasInfix (pkgs.lib.removePrefix "made-gcp-machine-node-" published.name) published.image.drvPath
         && builtins.getContext published.publish == { }
         &&
           published.publish
