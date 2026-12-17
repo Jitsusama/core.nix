@@ -6287,21 +6287,30 @@ Three seams shape a link:
   to 120 characters, with `fence` where it is `none`, `fence` or
   `strict` and the machine told isn't linked as a worker, so a
   machine that lasts can read what ground a worker machine's lane runs
-  on. To such a machine a stub says two fields more, each where its
-  session's presence says it. `wants` is what the session asks of
-  the person, as the presence says it but for `answer`, which is
-  taken off, and it is left out where the want is an answer to a
-  line of the person's. `looks` is the looks it laid for them. Each
-  is told whole or left out: `wants` is left out past 262,144 bytes
-  as JSON, and `looks` where it is no list, lists none, lists more
-  than 16 or holds one past 8,192 bytes. The `since` a stub's
-  `wants` says is its session's own, so the machine told dates the
-  want as the session's own machine does.
+  on. To such a machine a stub says two fields of its session's
+  presence more, each where the presence says it. `wants` is what
+  the session asks of the person, as the presence says it but for
+  `answer`, which is taken off, and it is left out where the want
+  is an answer to a line of the person's. `looks` is the looks it
+  laid for them. Each is told whole or left out: `wants` is left
+  out past 262,144 bytes as JSON, and `looks` where it is no list,
+  lists none, lists more than 16 or holds one past 8,192 bytes.
+  The `since` a stub's `wants` says is its session's own, so the
+  machine told dates the want as the session's own machine does.
+  To such a machine a stub says the hold that joins its session
+  too, as `joins`: an object whose `held` is the id the session's
+  holder keeps it by on the machine it lives on, 1 to 64 letters
+  and digits, so the machine told can give the words that open the
+  session's window. It is left out of a session no holder keeps,
+  and where the id is no such word. It is no `heldAs`, which says
+  a hold of the machine at the link's far end and which an end
+  takes off whatever it hears.
   A machine linked as a worker, by its way in, is told no `fence`,
-  `wants` or `looks` of a session living through another link: it
-  is lent, `fence` told it only which lanes of other machines run
-  unfenced, and what a session asks of the person and lays for them
-  is theirs to read and no worker's. This
+  `wants`, `looks` or `joins` of a session living through another
+  link: it is lent, `fence` told it only which lanes of other
+  machines run unfenced, and what a session asks of the person and
+  lays for them is theirs to read and no worker's, as the opening
+  of the session's window is theirs to do. This
   node's own sessions go to it without theirs too, whole or cut
   to who they are. Nor is it told the `title` of a session living
   through another link on a quest this node keeps home, as it is

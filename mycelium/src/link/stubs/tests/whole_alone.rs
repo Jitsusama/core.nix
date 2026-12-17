@@ -1,5 +1,6 @@
-//! What a stub says of what its session asks of the person and of
-//! the looks it laid for them, and to whom.
+//! What a stub says of what its session asks of the person, of
+//! the looks it laid for them and of the hold that joins it, and
+//! to whom.
 //!
 //! A session a worker runs asks the person by the `wants` of its
 //! presence and lays looks on their list by its `looks`, and the
@@ -8,7 +9,9 @@
 //! stub alone, so an ask laid on a worker rose at one machine of
 //! the person's and at no other. These cases hold a stub to saying
 //! both as the presence says them, whole or not at all, to a
-//! machine that is no worker and reads all, and to no other end.
+//! machine that is no worker and reads all, and to no other end;
+//! and to saying beside them the id the session's holder keeps it
+//! by, so that machine can open the session's window.
 //!
 //! A module of `../../stubs.rs`'s tests, kept apart since that file
 //! is past the length a file may have.
@@ -95,6 +98,19 @@ fn want_of(bytes: usize) -> Value {
 /// A look a session laid, `bytes` long as JSON.
 fn look_of(bytes: usize) -> Value {
     padded(json!({"id": "look-1", "title": ""}), "title", bytes)
+}
+
+/// The id a holder keeps a session by, as the link that carried
+/// its presence here wrote it.
+const HELD: &str = "5e55ab01";
+
+/// The most letters and digits a hold's id may be for a stub to
+/// say it joins its session.
+const HELD_MOST: usize = 64;
+
+/// What a stub says joins a session its holder keeps by `id`.
+fn joined(id: &str) -> Value {
+    json!({"held": id})
 }
 
 /// What gull is told of `lanes`: a machine that is no worker and
@@ -334,5 +350,142 @@ fn a_stub_that_says_what_its_session_asks_is_told_to_no_link() {
         let on = told(kept, there, worker, workers, |_| false);
 
         assert!(on.stubs.is_empty(), "a stub was told on to {there}: {on:?}");
+    }
+}
+
+#[test]
+fn a_machine_lent_tells_its_maker_nothing_of_what_joins_a_session() {
+    // Proves the row a machine lent tells the machine that made it
+    // says nothing of the hold that joins a session: its maker
+    // hears that of the session's own presence, and refuses whole
+    // a row that says anything but who a session is.
+    let held = [saying("join-k1", "kestrel", &[("heldAs", json!(HELD))])];
+    let quiet = [lane("join-k1", "kestrel", &[])];
+
+    let (to_a_maker, _) = beside(&held, "osprey", &BTreeSet::new());
+    let (as_ever, _) = beside(&quiet, "osprey", &BTreeSet::new());
+
+    assert_eq!(
+        to_a_maker, as_ever,
+        "a machine lent told its maker what joins a session it holds"
+    );
+}
+
+#[test]
+fn a_machine_that_is_no_worker_is_told_the_hold_that_joins_a_workers_session() {
+    // Proves a stub told to a machine that is no worker says what
+    // joins its session, the id its holder keeps it by as the link
+    // that carried its presence wrote it, under a word of its own
+    // and never as a presence says a hold; and that a session in
+    // no hold is told with no such word, whatever host it names.
+    let hosted = json!({"host": "work-background", "conversation": "c-01a1"});
+    let lanes = [
+        saying("join-w1", "wren", &[("heldAs", json!(HELD))]),
+        saying("join-w2", "wren", &[("hosted", hosted)]),
+        lane("join-w3", "wren", &[]),
+    ];
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    let stub = &to_tern.stubs["join-w1"];
+    assert_eq!(
+        stub["joins"],
+        joined(HELD),
+        "what joins it crosses as its hold's id: {stub}"
+    );
+    assert!(
+        stub.get("heldAs").is_none(),
+        "a stub said its hold as a presence carried here does: {stub}"
+    );
+    for unheld in ["join-w2", "join-w3"] {
+        let stub = &to_tern.stubs[unheld];
+        assert!(
+            stub.get("joins").is_none() && stub.get("hosted").is_none(),
+            "a session in no hold is told with what joins it: {stub}"
+        );
+    }
+}
+
+#[test]
+fn what_joins_a_session_goes_only_to_a_machine_that_is_no_worker_and_reads_all() {
+    // Proves the hold that joins a session is told with what the
+    // session asks: to a machine that is no worker and reads all,
+    // and neither to a worker nor to an end told bare, whose stubs
+    // say all the rest; nor is a worker told it of a peer's.
+    let held = ("heldAs", json!(HELD));
+    let lanes = [
+        saying("held-w1", "wren", std::slice::from_ref(&held)),
+        saying("held-t1", "tern", std::slice::from_ref(&held)),
+    ];
+
+    let whole = told(&lanes, "tern", false, workers, |_| false);
+    let lent = told(&lanes, "kestrel", true, workers, |_| false);
+    let unread = told_gull(&lanes);
+
+    let mut without = (*whole.stubs["held-w1"]).clone();
+    let said = without
+        .as_object_mut()
+        .and_then(|stub| stub.remove("joins"));
+    assert_eq!(
+        said,
+        Some(joined(HELD)),
+        "a machine that is no worker and reads all is told what joins it"
+    );
+    assert_eq!(
+        (&*lent.stubs["held-w1"], &*unread.stubs["held-w1"]),
+        (&without, &without),
+        "a worker and an end told bare are each told all the rest and no join"
+    );
+    let of_a_peer = &lent.stubs["held-t1"];
+    assert!(
+        of_a_peer.get("joins").is_none(),
+        "a worker was told what joins a peer's session: {of_a_peer}"
+    );
+}
+
+#[test]
+fn the_hold_that_joins_a_session_is_told_as_an_id_or_left_out() {
+    // Proves what joins a session is told only where the hold a
+    // link wrote is an id a holder could have, letters and digits
+    // up to the bound and never the word a hold says of itself,
+    // and is left out otherwise, never cut or reworded, the stub
+    // going all the same with what its session asks.
+    let longest = "a".repeat(HELD_MOST);
+    let said = [
+        json!(longest),
+        json!("a".repeat(HELD_MOST + 1)),
+        json!("self"),
+        json!("5e55 ab01"),
+        json!("--on"),
+        json!(""),
+        json!(7),
+        joined(HELD),
+    ];
+    let asks = want("The near shore or the far?");
+    let lane_of = |(nth, held): (usize, &Value)| {
+        let says = [("heldAs", held.clone()), ("wants", asks.clone())];
+        saying(&format!("id-w{nth}"), "wren", &says)
+    };
+    let lanes: Vec<Presence> = said.iter().enumerate().map(lane_of).collect();
+
+    let to_tern = told(&lanes, "tern", false, workers, |_| false);
+
+    let stub = |nth: usize| &to_tern.stubs[lanes[nth].session.as_str()];
+    assert_eq!(
+        stub(0)["joins"],
+        joined(&longest),
+        "a hold's id at its bound crosses whole"
+    );
+    for (nth, held) in said.iter().enumerate().skip(1) {
+        assert!(
+            stub(nth).get("joins").is_none(),
+            "a hold said as {held} crossed as what joins its session: {}",
+            stub(nth)
+        );
+        assert_eq!(
+            stub(nth)["wants"],
+            asks,
+            "what a session asks goes beside a hold left out"
+        );
     }
 }
