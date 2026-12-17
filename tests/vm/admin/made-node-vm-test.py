@@ -135,6 +135,28 @@ def test_sessions_and_builds_each_take_a_share_of_the_cores(made: BaseMachine) -
     assert made.succeed("sysctl -n kernel.io_uring_disabled").strip() == "1", "io_uring is open"
 
 
+def test_a_run_goes_to_worker_in_a_scope_of_its_own(made: BaseMachine) -> None:
+    """A run a level's launcher is given in the node's account's manager runs as worker."""
+    ran = made.succeed(
+        "systemd-run --user --machine=mycelium@ --pipe --wait --quiet "
+        "/etc/made-launcher -- sh -c 'id -un; cat /proc/self/cgroup'"
+    )
+    who, _, held = ran.partition("\n")
+    assert who == "worker", f"the run ran as {who!r}: {ran}"
+    scope = r"/user@1000\.service/.*/mycelium-run-[0-9a-f]{32}\.scope"
+    assert re.search(scope, held), f"the run is held in no scope of its own: {held}"
+
+
+def test_workers_model_calls_alone_reach_the_nodes_lend(made: BaseMachine) -> None:
+    """A call worker makes at the lend's port is carried to lend serve, and no other account's."""
+    call = "curl -q -sS --max-time 5 -o /dev/null http://127.0.0.1:7427/ 2>/dev/null"
+    # With no lender reached, lend serve holds a call it can't answer yet, so one carried
+    # to it ends at curl's bound (28); one carried nowhere ends at once, nothing said (52).
+    ended = as_account(made, f"{call}; echo $?", account="worker", runtime=WORKER).strip()
+    assert ended in {"0", "28"}, f"worker's call was carried to nothing that holds it: {ended}"
+    as_account(made, call, account="mycelium", succeed=False)
+
+
 def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:
     """No unit of root's or of the node's account's has failed once the node runs."""
     failed = made.succeed("systemctl --failed --no-legend --plain")

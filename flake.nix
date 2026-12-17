@@ -692,6 +692,12 @@
         pkgs: settings: import ./modules/gcp-node/node-starts.nix ({ inherit pkgs; } // settings);
       lib.nodeStartsWrittenIn = ./modules/gcp-node/node-starts.sh;
 
+      # When the kit such a machine's node is given says it was made:
+      # `core.lib.kitMade [ input ... ]` is the newest date among the
+      # locked sources its programs are built from, in seconds, refused
+      # where none says a date (modules/gcp-node/kit-made.nix).
+      lib.kitMade = sources: import ./modules/gcp-node/kit-made.nix { inherit sources; };
+
       # How a repository built on core reads what the provider of cloud
       # machines is written to make, to hold it to a table of its own, as
       # a price for each machine type and kind of disk: the files

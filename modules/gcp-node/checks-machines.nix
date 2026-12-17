@@ -59,6 +59,22 @@ let
         takeKey = "made-up-key";
         taints = "/var/lib/mycelium-taints/vias-taints";
         lend.budget = "made";
+        lend.gateway = {
+          address = "192.0.2.7";
+          port = 7428;
+        };
+        worker = {
+          trees = "/srv/trees";
+          stops = "/var/lib/pineapple/stops";
+        };
+        signer = ./checks.nix;
+        builders = {
+          keys = [
+            "ssh-ed25519 AAAAmade first-builder"
+            "ssh-ed25519 AAAAalso second-builder"
+          ];
+          from = "192.0.2.0/24";
+        };
       };
     }
   ];
