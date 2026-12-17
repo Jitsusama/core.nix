@@ -130,7 +130,6 @@ import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
-	noteWanted,
 	takeBackDoor,
 	waitsOnWord,
 	yesTo,
@@ -177,6 +176,7 @@ import {
 	askedAnew,
 	backRefused,
 	closeOnTypedYes,
+	heldAgain,
 	KEEP_IT_OPEN,
 	leftRefused,
 	yesForWhatItShowed,
@@ -770,12 +770,11 @@ export function sealHeld(
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
 	// for the life of the session by one answer.
-	const fresh =
-		(asks || typed) && noteWanted(session, key, what, Date.now(), row);
+	const fresh = (asks || typed) && heldAgain(state, session, key, what, row);
 	// A row that stood again and asks another thing now says so, counted.
 	if (fresh) askedAnew(state, session, key, asked);
 	if (!fresh && leftOnItsRow(session, key)) {
-		return leftRefused(state, session, key, action, named);
+		return leftRefused(state, session, key, action, named, asked);
 	}
 	if (!asks) {
 		return refuse(
