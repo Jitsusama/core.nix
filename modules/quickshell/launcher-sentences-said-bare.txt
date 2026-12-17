@@ -185,6 +185,8 @@ launcher/Agents.qml number 1 heard
 launcher/Agents.qml number 2 late
 launcher/Agents.qml number 1 outside
 launcher/Agents.qml number 1 took
+launcher/Agents.qml number 1 turnedBack.all
+launcher/Agents.qml number 1 turnedBack.shown
 launcher/Agents.qml quoted 4 heldSaid(one)
 launcher/Agents.qml words 1 Sprouting.reach(how, sproutWords()).journal
 launcher/Agents.qml words 1 doing.refused
