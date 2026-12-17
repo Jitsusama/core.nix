@@ -3489,16 +3489,30 @@ that is no whole path is left out alone, and the machine cuts its
 trees still; a build from before the word reads none.
 Beside those, `trees` may give `fell`, as `"fell": "/bin/tree-down"`:
 a whole path to the program that takes down a tree `cut` made. Run as
-`FELL NAME` as the session's account, within its launcher, reading
-nothing, it takes down the tree called `NAME` that this machine's
-`cut` made and prints nothing; or ends non-zero, saying why, and the
-tree is left. It refuses, itself, a tree a session holds and one that
-holds work its repository doesn't, since it alone can see the tree. A
-node of this build reads `fell` and says it again, and runs it
-nowhere, so a tree cut for a start that began no session stands as it
-did. A `fell` that is no whole path is left out alone, and the machine
-cuts its trees and makes its sprouts' folders still; a build from
-before the word reads none.
+`FELL NAME` as the session's account, within its launcher, with
+nothing on its terminal, it takes down the tree called `NAME` that
+this machine's `cut` made and prints nothing; or ends non-zero, saying
+why, and the tree is left. It refuses, itself, a tree a session holds
+and one that holds work its repository doesn't, since it alone can see
+the tree. The node runs it for a tree it cut when nothing may begin in
+that tree again: the hold it was cut for lies there no longer, nothing
+the node keeps of a hold names the tree, and no carry that took its
+session from there is on its way. So a tree stands while its hold is
+parked, for the day in which a hold that ended with nobody asking may
+be regrown, and until a carry of its session has landed. The node runs
+it once for a tree, within the launcher of the fence its session ran
+in; where it ends non-zero the tree stands. Where it fails any way
+but one, the node's log says why and the node runs it for that tree
+no more. One end is run again: where the program ends 75, as one that
+can't judge the tree now does, the node runs it for that tree again,
+ten minutes on at the soonest, and the node's log says why at the
+first such end alone. Known wrong: a tree cut for a start whose
+session never stood in its hold is taken down by nothing; and a node
+stopped between taking away what is due and the program's end leaves
+that tree standing, with nothing due of it. A `fell` that is no whole
+path is left out alone, and the machine cuts its trees and makes its
+sprouts' folders still; a build from before the word reads none, and a
+machine that gives none has no tree taken down.
 Beside those, `trees` may give `repository`, as `"repository":
 "/bin/repository-tree"`: a whole path to the program that cuts a tree
 of a repository this machine has a checkout of. A start whose `zone`
