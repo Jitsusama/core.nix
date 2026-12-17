@@ -5,11 +5,13 @@
 //! daemon interface's `update`, that what the node there says it
 //! asked is printed as it is, that its refusal is said in the node's
 //! own words, and that the ask is refused nothing before it is made
-//! where the node is another account's.
+//! where the node is another account's. One typed where a node's own
+//! socket is asks that socket as ever, which is the way a refusal
+//! here ends on.
 
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, MetadataExt as _};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -114,6 +116,53 @@ fn a_refusal_of_a_sessions_update_is_said_in_the_nodes_own_words() {
         node.join().expect("the worker socket answered").len(),
         2,
         "asked the hello and the update"
+    );
+}
+
+#[test]
+fn an_update_typed_where_a_nodes_own_socket_is_asks_that_socket_as_ever() {
+    let home = home();
+    let runtime = home.path().join("r/mycelium");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&runtime)
+        .expect("its runtime folder is made");
+    let listener = UnixListener::bind(runtime.join("work.sock")).expect("a node's socket");
+    let node = std::thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("an asker connects");
+        let mut asked = String::new();
+        BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("its ask is read");
+        (&stream)
+            .write_all(b"{\"Ok\":{\"Updated\":{\"step\":\"unchanged\"}}}\n")
+            .expect("the answer is written");
+        asked
+    });
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "update", "skiff"])
+        .env("HOME", home.path())
+        .env("XDG_RUNTIME_DIR", home.path().join("r"))
+        .env("XDG_STATE_HOME", home.path().join("s"))
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("MYCELIUM_REALM")
+        .stdin(Stdio::null())
+        .output()
+        .expect("mycelium runs");
+    // Judged before the socket's own end is waited for, as above.
+    assert_eq!(ran.status.code(), Some(0), "it ends well: {}", said(&ran));
+    assert_eq!(
+        node.join().expect("the node answered"),
+        "{\"Update\":{\"machine\":\"skiff\"}}\n",
+        "the node's own socket is asked the update, in its own words"
+    );
+    let printed: Value = serde_json::from_slice(&ran.stdout).expect("a line of JSON is printed");
+    assert_eq!(
+        printed,
+        json!({"Ok": {"Updated": {"step": "unchanged"}}}),
+        "and how its updater ended is printed as it answered"
     );
 }
 

@@ -235,3 +235,23 @@ async fn a_record_that_cant_be_read_is_said_no_longer_than_a_refusal_is() {
     );
     assert!(!ask_in(dir.path()).exists(), "and no ask is laid");
 }
+
+#[tokio::test]
+async fn an_update_of_another_machine_or_where_no_follower_is_stays_refused_and_lays_no_ask() {
+    for (machine, follows) in [("tern", true), ("skiff", false)] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = skiff(dir.path(), BEFORE);
+        if follows {
+            judged(dir.path());
+        }
+        let answer = updating(&node, machine).await;
+        assert_eq!(
+            answer["error"]["code"], "refused",
+            "{machine}'s update, a follower here {follows}: {answer}"
+        );
+        assert!(
+            !ask_in(dir.path()).exists(),
+            "and no ask is laid for {machine}'s, a follower here {follows}"
+        );
+    }
+}

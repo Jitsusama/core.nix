@@ -4,8 +4,9 @@
 //! its own line, so only this shows that a run told it was asked takes
 //! a build of mycelium inside the hour a node is otherwise left on the
 //! last it took, that the word goes past nothing else a run holds a
-//! build by, and that such a run ends in a way of its own where its
-//! node may be on trial on the build, so whoever ran it keeps the ask.
+//! build by, that such a run ends in a way of its own where its node
+//! may be on trial on the build, so whoever ran it keeps the ask, and
+//! that a run not told so holds the build as ever.
 
 use std::path::Path;
 use std::process::{Command, Output};
@@ -123,6 +124,28 @@ fn a_run_told_it_was_asked_ends_apart_where_its_node_may_be_on_trial() {
             &json!("its node hasn't said how its start on it ended")
         ),
         "nothing is asked of a build its node restarts on, and the run says so apart: {said}"
+    );
+    assert_eq!(
+        node.join().expect("the node ends"),
+        [json!("Machine")],
+        "its node is asked for no take"
+    );
+}
+
+#[test]
+fn a_run_not_told_it_was_asked_holds_the_build_inside_the_hour() {
+    let home = tempfile::tempdir().expect("a temporary folder");
+    let home = home.path();
+    names(home);
+    let node = node(&home.join("node.sock"), vec![took_lately()]);
+    let ran = follows(home, &[]);
+    let said = line(&ran);
+    let why = said["why"].as_str().unwrap_or_default();
+    assert!(
+        ran.status.code() == Some(0)
+            && said["did"] == "nothing"
+            && why.ends_with("takes the next no sooner than 60 after"),
+        "a timer's run leaves its node on the build it took ten minutes ago: {said}"
     );
     assert_eq!(
         node.join().expect("the node ends"),
