@@ -41,6 +41,7 @@
 //! up at its stop.
 
 use std::path::Path;
+use std::time::Duration;
 
 use jiff::Timestamp;
 use serde_json::json;
@@ -61,6 +62,9 @@ use crate::store::Store;
 /// ([`Shared::keeps_up`]).
 const MAY_RUN: [&str; 5] = ["lasting", "unheard", OLD, "runs", "untold"];
 
+/// How long a cordon stands on a machine before its stop is asked.
+pub(super) const STANDS_FIRST: Duration = Duration::from_secs(180);
+
 impl<S: Store> Shared<S> {
     /// Whether `machine` says, in its own record said now, that it
     /// has no heavy run in hand, running or waiting: judged as a
@@ -69,6 +73,19 @@ impl<S: Store> Shared<S> {
     pub(super) fn none_in_hand(&self, machine: &str) -> bool {
         let keeps = self.keeps_up(machine, Timestamp::now());
         !keeps.iter().any(|one| MAY_RUN.contains(&one.as_str()))
+    }
+
+    /// Stands in for the cordon a stop waits on: a machine a look
+    /// would stop is asked at once, as before, unless it is held as
+    /// cordoned to stop, which nothing does yet.
+    pub(super) async fn stood_aside(
+        &self,
+        machine: &str,
+        _outside: Option<Outside>,
+        hands: &Hands,
+        _at: (&Path, Instant),
+    ) -> bool {
+        !hands.aside.holds(machine)
     }
 
     /// What one look of an armed node does of cordons, by its `line`,

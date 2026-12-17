@@ -428,6 +428,9 @@ pub(super) struct Hands {
     pub(super) emptying: Acting,
     /// The machines emptied that it has yet to stop.
     pub(super) emptied: Emptied,
+    /// The machines it cordons to stop where they stand, nothing
+    /// being on them, each with when its cordon was laid.
+    pub(super) aside: Emptied,
     /// Its starts of the machines it stopped.
     pub(super) starting: Starting,
     /// Why it empties nothing though root's file stands, as its log
