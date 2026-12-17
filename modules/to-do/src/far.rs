@@ -68,9 +68,10 @@ use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{blanked, spaced};
 
-use crate::acts::Answered;
+use crate::acts::{Answered, Holds};
 use crate::todo::{self, Signal, ToDo, signal_of};
 
+mod holds;
 mod kept;
 
 /// What an item says as a waiting file's item does, each laid as
@@ -160,6 +161,9 @@ pub struct Said {
     /// Whether the node has said its sessions whole yet: until it has,
     /// nothing is known of the session of any to-do kept.
     whole: bool,
+    /// Which session has each hypha loaded, as the sessions last said
+    /// it (holds.rs).
+    holds: Holds,
 }
 
 impl Said {
@@ -203,7 +207,31 @@ impl Said {
         let spoke: BTreeSet<String> = keys.map(str::to_owned).collect();
         self.whole |= answer.get("records").is_some_and(Value::is_array);
         let moved = self.sessions.took_moving(answer);
-        (moved || self.kept.awaits(&spoke)) && self.weighed(&spoke)
+        let read = (moved || self.kept.awaits(&spoke)) && self.weighed(&spoke);
+        // Weighed first, so a to-do whose session ended by this answer
+        // is among those whose hypha is asked after.
+        let held = moved && self.held_anew();
+        read || held
+    }
+
+    /// Takes which session has each hypha loaded now, and says whether
+    /// that moved for the hypha of a to-do whose session has ended: a
+    /// session that takes such a hypha up says no to-do of it, so no
+    /// to-do reads otherwise by it, and his done on that to-do is owed
+    /// it all the same (acts/passed.rs).
+    fn held_anew(&mut self) -> bool {
+        let holds = holds::of(self.sessions.records().map(|(_, session)| session));
+        let ended = |todo: &&ToDo| todo.item["owner"]["state"] == "ended";
+        let hyphae = self.todos.iter().filter(ended);
+        let mut hyphae = hyphae.filter_map(|todo| Some(todo.key.split_once(':')?.0));
+        let moved = hyphae.any(|hypha| holds.get(hypha) != self.holds.get(hypha));
+        self.holds = holds;
+        moved
+    }
+
+    /// Which session has each hypha loaded, as last heard.
+    pub fn holds(&self) -> &Holds {
+        &self.holds
     }
 
     /// The addresses of the sessions on other machines that `heard`, an
