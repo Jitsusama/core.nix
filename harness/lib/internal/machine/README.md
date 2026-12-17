@@ -88,7 +88,7 @@ Every reader of a marker's boot, and what it judges by:
 | A log-out's spare (`../session-ending/here.ts`)                 | Token, else time; known only |
 | A host's rest at its start (`host/engine/given-up.ts`)          | Token, else time; known only |
 | The node's wake (`mycelium/src/wake.rs`), outside the harness   | Time alone                   |
-| The disk guard (`modules/disk-guard/src/parks.rs`), outside it  | Token on Linux, else time    |
+| The disk guard (`modules/disk-guard/src/parks.rs`), outside it  | Time alone                   |
 
 "Known only" readers take a marker only where what judges it reads
 now: a marker naming a token while this boot's can't be read, or
@@ -101,11 +101,9 @@ nothing can be judged by it. A marker that a fault of the moment
 keeps from being read, as in a process out of file handles, is of a
 boot untold for that one ask, and nothing is remembered of the read.
 
-The two outside the harness read the same file. The disk guard reads
-its `boot` on Linux, where a marker naming a token while this boot's
-can't be read holds; on a Mac it judges by time alone. The node's
-wake can read `boot` too; until it does, a stepped clock still hides
-a live park from it.
+The two outside the harness read the same file and can read its
+`boot`; until they do, a stepped clock still hides a live park from
+the node's wake and from the disk guard's holds.
 
 What else a boot's time is read for is no park marker's boot: the
 day a parked session keeps its trees past a boot
