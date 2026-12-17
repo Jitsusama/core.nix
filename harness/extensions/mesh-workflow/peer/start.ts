@@ -30,6 +30,7 @@ import { createReadFront } from "../../../lib/mesh/reading.ts";
 import { markCarriedStill } from "../carrying.ts";
 import { type Entry, leftToIn } from "../glances.ts";
 import { keptOffIn, quietIn } from "../quiet.ts";
+import { hearTypedSay } from "../typed-say.ts";
 import { uncountedToldIn } from "../uncounted-told.ts";
 import { tellBegunAgain } from "./again.ts";
 import { carryLooks, carryOwnChanges } from "./bus.ts";
@@ -124,6 +125,8 @@ export function onSessionStart(
 		// it over the old log.
 		if (carriedAway(m.env, started, event.reason === "reload")) return;
 		m.ctx = started;
+		// A plain yes they type is their done on the row its own end laid.
+		hearTypedSay(m, started, event.reason === "reload");
 		// A front of its own before anything here waits, so a catch-up an
 		// earlier start left reading knows itself overtaken from now on,
 		// and neither takes nor says it caught up for this one.

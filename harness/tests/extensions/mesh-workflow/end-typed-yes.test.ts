@@ -316,17 +316,35 @@ describe("a session whose end no row holds", () => {
 });
 
 describe("a session on a worker machine whose ask for their say stands", () => {
-	it("is told its ask says a plain yes typed there ends it, never that no typed word can", async () => {
+	it("is told an end comes on their plain yes, and its standing ask offers none", async () => {
 		const { end } = await held(false);
 
 		const again = await end();
 
+		// The ask stands word for word through later replies, where a yes
+		// is awaited no longer: the yes is said apart, and once.
 		expect(again).toContain(
-			"that a plain yes typed there as their next line ends it",
+			"it says nothing of a yes typed there, which is said to them apart and once",
 		);
 		expect(again).toContain(
-			"an end comes on that yes, which the harness reads itself, or once the row is answered at their side",
+			"an end comes on their plain yes where the harness reads one, or once the row is answered at their side",
+		);
+		expect(again).toContain(
+			"a plain yes typed here as their next line is taken as their done on the row",
 		);
 		expect(again).not.toMatch(/cannot end on a word typed there/u);
+	});
+
+	it("says of a line that took nothing that the row is pressed only once at their side", async () => {
+		const { end, runEnds, types } = await held(false);
+		await runEnds();
+		types("hm");
+
+		const again = await end();
+
+		expect(again).toContain(
+			"marking the row done, once it stands at their side, lets this session stop",
+		);
+		expect(again).not.toContain("for their press");
 	});
 });
