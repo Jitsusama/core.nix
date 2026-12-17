@@ -21,11 +21,13 @@ import {
 	type Stands,
 	standsFrom,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import { standsSaid } from "../../../../lib/mesh/looks/stands-kept.ts";
 import {
 	judge,
 	type Landed,
 	UNTOLD_LINE,
 } from "../../../../lib/mesh/looks/untold.ts";
+import { writtenByIn } from "../../../../lib/mesh/looks/written-by.ts";
 
 const QUEST = "QEST-20261201-ABC123";
 const NOON = Date.parse("2026-12-16T12:00:00Z");
@@ -293,6 +295,78 @@ describe("what the net does of a change a keeper's loop merged", () => {
 		expect(judge(change, { said: true }, NOON)).toEqual({ judged: "said" });
 		expect(judge(change, { said: false }, NOON + DAY)).toEqual({
 			judged: "old",
+		});
+	});
+});
+
+// A carried change's row keeps its title only where the signed-in
+// account wrote the change (untold.ts): a fenced command holds none
+// of its credentials, so it can only name a change another wrote.
+describe("GitHub's word of who wrote a change", () => {
+	it("keeps who wrote the change, and that it is the signed-in account's own in its own repository", () => {
+		expect(read(WITH_LINE, { viewer: "Acme" })).toMatchObject({
+			author: "acme",
+			own: true,
+		});
+	});
+
+	// The keepers of another's repository can rewrite a change's title,
+	// and nobody signed in is no match of names.
+	it.each([
+		["another account wrote the change", { author: "others" }, "others"],
+		["the repository is another's", { owner: "others" }, "acme"],
+		["its host doesn't say who is signed in", { viewer: "" }, "acme"],
+	])("keeps the writer alone where %s", (_where, whose, author) => {
+		const stands = read(WITH_LINE, whose);
+
+		expect(stands.author).toBe(author);
+		expect(stands).not.toHaveProperty("own");
+	});
+
+	it("keeps no writer where its host names none, whoever is signed in", () => {
+		const stands = read(WITH_LINE, { author: "" });
+
+		expect(stands).not.toHaveProperty("author");
+		expect(stands).not.toHaveProperty("own");
+	});
+
+	// What another machine wrote of a change is text a reader can't
+	// trust: whose account was signed in there is that machine's to know.
+	it("takes no word from another machine's file that the change is this account's own", () => {
+		const said = { state: "merged", readAt: NOON, author: "acme" };
+
+		expect(standsSaid({ ...said, own: true })).toEqual(said);
+	});
+
+	it("reads the writer back from the change's file as it was kept", () => {
+		const change = landed(read(loopMessage()));
+
+		expect(change.stands).toMatchObject({ author: "acme", own: true });
+	});
+
+	// A file is whatever was written to it: nothing in it makes a
+	// change the account's own that names no writer a host could give.
+	it.each([
+		["it names no writer", { own: true }],
+		["its writer is no name", { author: 7, own: true }],
+		[
+			"its writer is more than one word",
+			{ author: "acme and others", own: true },
+		],
+		[
+			"its writer runs past a name's length",
+			{ author: "a".repeat(101), own: true },
+		],
+	])(
+		"reads no writer and nothing its own from a file where %s",
+		(_where, kept) => {
+			expect(writtenByIn(kept)).toEqual({});
+		},
+	);
+
+	it("reads the change as its own only where the file says so outright", () => {
+		expect(writtenByIn({ author: "Acme", own: "true" })).toEqual({
+			author: "acme",
 		});
 	});
 });

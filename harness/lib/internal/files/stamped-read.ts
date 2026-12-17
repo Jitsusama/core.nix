@@ -9,6 +9,12 @@
  * torn file is read again only once it changes. Unlike `parsedFiles`
  * (lib/internal/quest/documents/parsed-file.ts), these files are small and their
  * caller says when to forget the rest, so the map is the caller's.
+ *
+ * A stamp moves when the file's time alone does, as when a node vouches
+ * for a far session by touching its presence. So where the inode and
+ * size held, a read is handed what the file read as before: one that
+ * knows the words for the ones it parsed then answers that parse
+ * (reread.ts). A file renamed in or of another size is read anew.
  */
 
 import { statSync } from "node:fs";
@@ -29,14 +35,42 @@ export function stampOf(of: {
 	return `${of.ino}:${of.mtimeMs}:${of.size}`;
 }
 
+/** Whether two stamps are of one file at one size, so only its time moved. */
+function timeAlone(was: string, now: string): boolean {
+	const [inode, , size] = was.split(":");
+	const [inodeNow, , sizeNow] = now.split(":");
+	return inode === inodeNow && size === sizeNow;
+}
+
+/** What a kept file read as, for a read to weigh, where only its time moved since. */
+function readAs<T>(was: Stamped<T> | undefined, stamp: string): T | undefined {
+	return was !== undefined && timeAlone(was.stamp, stamp)
+		? was.value
+		: undefined;
+}
+
+/**
+ * The stamp of the file at `path`, or nothing once it is gone or is
+ * not this account's to stat.
+ */
+export function stampAt(path: string): string | undefined {
+	try {
+		return stampOf(statSync(path));
+	} catch {
+		// Gone, or not ours to stat: no file to say which it is.
+		return undefined;
+	}
+}
+
 /**
  * The file at `path` as `read` parses it, kept in `kept` while its stamp
- * stays as it was; a file gone is forgotten.
+ * stays as it was; a file gone is forgotten. `read` is handed what the
+ * file read as before, where only its time has moved since.
  */
 export function readStamped<T>(
 	kept: Map<string, Stamped<T>>,
 	path: string,
-	read: (path: string) => T | undefined,
+	read: (path: string, was?: T) => T | undefined,
 ): T | undefined {
 	let stamp: string;
 	try {
@@ -48,7 +82,7 @@ export function readStamped<T>(
 	}
 	const was = kept.get(path);
 	if (was?.stamp === stamp) return was.value;
-	const value = read(path);
+	const value = read(path, readAs(was, stamp));
 	kept.set(path, { stamp, value });
 	return value;
 }
@@ -57,7 +91,7 @@ export function readStamped<T>(
 export async function readStampedOff<T>(
 	kept: Map<string, Stamped<T>>,
 	path: string,
-	read: (path: string) => Promise<T | undefined>,
+	read: (path: string, was?: T) => Promise<T | undefined>,
 ): Promise<T | undefined> {
 	let stamp: string;
 	try {
@@ -69,7 +103,7 @@ export async function readStampedOff<T>(
 	}
 	const was = kept.get(path);
 	if (was?.stamp === stamp) return was.value;
-	const value = await read(path);
+	const value = await read(path, readAs(was, stamp));
 	kept.set(path, { stamp, value });
 	return value;
 }

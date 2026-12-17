@@ -644,7 +644,7 @@ describe("withQuestLock on the login's runtime folder", () => {
 			withQuestLock(questDir, () => {
 				atomicWriteFile(join(questDir, "ok.txt"), "y");
 			}),
-		).toThrow(`Timed out acquiring the lock of quest ${questDir}`);
+		).toThrow(`Timed out acquiring the lock of hypha ${questDir}`);
 		expect(existsSync(join(questDir, "ok.txt")), "ok.txt not written").toBe(
 			false,
 		);

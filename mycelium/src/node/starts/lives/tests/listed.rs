@@ -3,6 +3,9 @@
 //! hold's id, and what tells the kind's watchers.
 
 use std::collections::BTreeMap;
+use std::pin::pin;
+use std::sync::{Arc, Mutex, TryLockError};
+use std::task::{Context, Wake, Waker};
 
 use serde_json::{Value, json};
 use tokio::sync::watch;
@@ -57,6 +60,46 @@ fn left_ended(starts: &Starts) -> Option<Value> {
 fn failed(starts: &Starts, asked: Kept) {
     let admitted = starts.admit(asked).expect("it may start");
     starts.keep(admitted, Err("no holder began".to_owned()), 0);
+}
+
+/// One of the kind's watchers that reads, as it is told, whether
+/// the book is held.
+struct Reads {
+    /// The book it watches.
+    starts: Arc<Starts>,
+    /// What it read as it was told, none until then.
+    held: Mutex<Option<bool>>,
+}
+
+impl Wake for Reads {
+    // A watcher is woken inside the telling, on the thread that
+    // tells, so the book is read here as the telling found it.
+    fn wake(self: Arc<Self>) {
+        let held = matches!(self.starts.book.try_lock(), Err(TryLockError::WouldBlock));
+        *self.held.lock().expect("no reading panicked") = Some(held);
+    }
+}
+
+/// Whether the book of `starts` was held as its kind's watchers
+/// were told while `acts` ran, none where nobody was told: a
+/// watcher that has heard all so far waits to be told, and reads
+/// the book the moment it is ([`Reads`]). The one place these
+/// tests ask it.
+pub(super) fn held_as_told(starts: &Arc<Starts>, acts: impl FnOnce(&Starts)) -> Option<bool> {
+    let reads = Arc::new(Reads {
+        starts: Arc::clone(starts),
+        held: Mutex::default(),
+    });
+    let waker = Waker::from(Arc::clone(&reads));
+    let mut watch = watching(starts);
+    let mut changed = pin!(watch.changed());
+    let waits = changed.as_mut().poll(&mut Context::from_waker(&waker));
+    assert!(
+        waits.is_pending(),
+        "a watcher that has heard all was told with nothing done: {waits:?}"
+    );
+    acts(starts);
+    *reads.held.lock().expect("no reading panicked")
 }
 
 // A program that began a hold could hear what became of it only by
@@ -265,5 +308,83 @@ fn the_kinds_watchers_are_told_as_the_book_lets_a_holds_newest_start_go() {
         listed(&starts).get("start:tern/h-gone"),
         None,
         "and the start is listed no more"
+    );
+}
+
+// A watcher that is told reads the records again, and is told of
+// each change once. Were it told with the book let go before the
+// change is kept, its reading could come first, and it would hold
+// the records as they were until something else moved one. So the
+// book is held from the telling until the start is kept, and the
+// reading waits for it.
+#[test]
+fn a_start_that_lands_is_told_while_the_book_is_held() {
+    let (_dir, starts) = book();
+    let starts = Arc::new(starts);
+
+    let held = held_as_told(&starts, |starts| {
+        started(starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+    });
+
+    assert_eq!(
+        held,
+        Some(true),
+        "a start that landed was told to nobody (none), or with the book let go \
+         (false), so a reading could come before the start is kept"
+    );
+    assert!(
+        listed(&starts).contains_key(LEFT_KEY),
+        "and the reading that follows the telling holds no such start"
+    );
+}
+
+// How a hold ended is told as a start is: with the book held, so
+// no watcher reads the record as it stood before the end.
+#[test]
+fn how_a_hold_ended_is_told_while_the_book_is_held() {
+    let (_dir, starts) = book();
+    let starts = Arc::new(starts);
+    started(&starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+
+    let held = held_as_told(&starts, |starts| ends(starts, LEFT));
+
+    assert_eq!(
+        held,
+        Some(true),
+        "how the hold ended was told to nobody (none), or with the book let go \
+         (false), so a reading could come before the end is kept"
+    );
+    assert_eq!(
+        left_ended(&starts),
+        Some(json!({"after_ms": 4_000, "exit": 78})),
+        "and the reading that follows the telling says no such end"
+    );
+}
+
+// And so is a hold's newest start going from the book: a watcher
+// told with the book let go could read the record that is about to
+// go, and hold it until some other start landed.
+#[test]
+fn a_start_the_book_lets_go_is_told_while_the_book_is_held() {
+    let (_dir, starts) = book();
+    let starts = Arc::new(starts);
+    started(&starts, asked(By::Person, NOW), GONE.0, GONE.1);
+    crowded(&starts);
+    lives(&starts, &[], LATER);
+
+    let held = held_as_told(&starts, |starts| {
+        lives(starts, &[], NOW + DAY);
+    });
+
+    assert_eq!(
+        held,
+        Some(true),
+        "a start let go was told to nobody (none), or with the book let go (false), \
+         so a reading could come while the book lists it still"
+    );
+    assert_eq!(
+        listed(&starts).get("start:tern/h-gone"),
+        None,
+        "and the reading that follows the telling lists the start still"
     );
 }

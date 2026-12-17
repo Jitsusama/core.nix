@@ -49,6 +49,7 @@ import {
 	describeLoaded,
 	type Loaded,
 } from "../../lib/internal/reload/loaded.ts";
+import { noteReload, noteRun } from "../../lib/internal/reload/rest.ts";
 import { piPackageSettings } from "../../lib/internal/reload/settings.ts";
 import { reloadSlot } from "../../lib/internal/reload/slot.ts";
 import { spareStaleRejections } from "../../lib/internal/reload/stale-rejections.ts";
@@ -86,6 +87,7 @@ import {
 } from "./lifecycle.ts";
 import { keepMcpServersAcrossReloads } from "./mcp.ts";
 import { followLaid, type RoomFollower, stopFollowingLaid } from "./room.ts";
+import { reloadRules, settingsNameAPackage } from "./rules.ts";
 import {
 	COMMAND,
 	callOff,
@@ -167,7 +169,13 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 	// reload's slot: a room's seat never quits under them (room.ts), and
 	// the runtime a reload starts has heard no key.
 	let unhearPresent: (() => void) | undefined;
-	pi.on("agent_start", started);
+	// A run made is noted with the session, for a session at rest: one
+	// that has made none since it last reloaded leaves a lay an hour
+	// (lib/internal/reload/rest.ts).
+	pi.on("agent_start", (_event, ctx) => {
+		started();
+		noteRun(ctx);
+	});
 	pi.on("turn_start", started);
 	pi.on("tool_execution_start", started);
 	// It never starts a turn: the agent reads it with its next.
@@ -238,6 +246,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 	});
 
 	pi.on("session_start", async (event, ctx) => {
+		// A reload in place is noted with the session, whoever asked: its
+		// rest counts runs from it (lib/internal/reload/rest.ts).
+		if (event.reason === "reload") noteReload(ctx);
 		tellPiPackages(settings);
 		void sayHeldOnce(held, ctx, {
 			fault: faultsInto(
@@ -358,11 +369,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 			"Reload this session's extensions, onto a worktree of this harness or back onto its install, once the current run ends. A tree is loaded in a pi of its own first and refused if it does not load. When the reload lands, a message says which code runs, and the run carries on.",
 		promptSnippet:
 			"Reload the session onto a harness worktree, or its install, and carry on.",
-		promptGuidelines: [
-			"When you change this harness's extensions, call reload with onto set to the worktree, then exercise the change yourself; do not ask the user to reload, and do not fire the changed code path before the reload lands.",
-			"After calling reload, end your turn with no further calls; the reload runs when the run ends, and a message starts the next turn.",
-			`Reload onto "${INSTALLED}" once the change is merged and the install updated, so the session stops running the tree.`,
-		],
+		// By whether this pi's settings name an install to swap a tree for:
+		// where they name none, the rules say what tries a tree instead.
+		promptGuidelines: reloadRules(settingsNameAPackage(), INSTALLED),
 		parameters: Type.Object({
 			reason: Type.String({
 				description:

@@ -927,6 +927,8 @@ mod tests {
             quest: Some(quest.into()),
             orchestrated_by: Some("WCJQSG".into()),
             orchestrates: false,
+            driven: None,
+            spoke: None,
             listening: true,
             running: true,
             turned: Some(0),

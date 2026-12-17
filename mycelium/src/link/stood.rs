@@ -7,7 +7,10 @@
 //! machine its link proved, by the key it came in by or by this
 //! node's own dial of that machine, and for no other: of two rooms
 //! only one dials, so the key alone would have the room that dialled
-//! answer the other nothing.
+//! answer the other nothing. And it asks for a machine this node
+//! dialled by a provider's program, which proves no name: a machine
+//! so made is reached by that program alone, so its maker would
+//! answer it nothing ([`End::answers_a_take_to`]).
 //!
 //! Asking the other way is narrower, so of two rooms only the one
 //! the other dialled asks it, and the machine that keeps the rooms
@@ -143,17 +146,31 @@ impl<S: Store> End<S> {
         ))
     }
 
+    /// Whether the other end is answered how this machine's take
+    /// went: its link proved it ([`End::proved`]), or this node
+    /// dialled it by a provider's program ([`Dialled::Program`],
+    /// [`Dialled::Placed`]). That dial proves no name, and is this
+    /// node's own, at a place this node was told: what is answered
+    /// names no session, so the most a wrong machine there learns
+    /// is how this one's take went. A line's far end that the ways
+    /// kept speak against is neither ([`Dialled::Unpinned`]), and an
+    /// end that dialled this machine is answered only by its key.
+    const fn answers_a_take_to(&self) -> bool {
+        self.proved() || matches!(self.dialled, Dialled::Program | Dialled::Placed)
+    }
+
     /// Asks this machine's node how the take of the build it runs
     /// went, for the other end, and answers as the node does. It is
-    /// asked only where the link proved the other end
-    /// ([`End::proved`]), whatever that machine is to this one: the
-    /// answer holds no session's id and nothing the other end chose,
-    /// and changes nothing here. One past [`AT_ONCE`] that wait on the
-    /// node is refused. The first refusal over a link is said in this
-    /// end's log, in its own words, and none after it.
+    /// asked only where the link proved the other end or this node's
+    /// program dialled it ([`End::answers_a_take_to`]), whatever that
+    /// machine is to this one: the answer holds no session's id and
+    /// nothing the other end chose, and changes nothing here. One
+    /// past [`AT_ONCE`] that wait on the node is refused. The first
+    /// refusal over a link is said in this end's log, in its own
+    /// words, and none after it.
     pub(super) fn stood(&mut self, ask: u64) {
         let (here, other) = (&self.here, &self.other);
-        let handed = if self.proved() {
+        let handed = if self.answers_a_take_to() {
             let turn = Arc::clone(&self.stood.at_once).try_acquire_owned();
             match (self.node.clone(), turn) {
                 (None, _) => Err(format!("{here} says how its take went over no link")),

@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # The writers' gate's watch of a step of tests: how one is run in a
-# group of its own and ended where it falls silent. The gate reads it
+# group of its own, with the folder for temporary files a link to a
+# folder, and ended where it falls silent. The gate reads it
 # from origin's main, as the gate itself is read, once it holds the
 # head, its log, the folder its steps say their words in, the bound
 # a silent step is ended at and this machine's name, and
@@ -57,12 +58,28 @@ watch() {
 # read, so a step whose words stop for the bound is ended with its
 # group and is red, its log naming each test cargo said ran long that
 # never ended. A process a test started in a group of its own stays.
+# The step's folder for temporary files is a link to a folder, both
+# made under the one the run was handed and gone at the step's end: a
+# case that awaits a temporary folder's path as it is named, where
+# the code says it as it leads, is red here, and not first on a
+# machine that hands its sessions a linked one. The link's name is
+# short, since a case's socket lies under it. The log says the link
+# and where it leads, so a step that ran under none is seen.
 tests() {
-  local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow
+  local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow led tmp=${TMPDIR:-/tmp}
   shift 2
   rm -f "${out}/${name}.silent" "${out}/${name}.threads"
+  if led=$(mktemp -d "${tmp}/wgXXXX" 2>> "${out}/said.tmp") &&
+    ln -s "${led}" "${led}l" 2>> "${out}/said.tmp"; then
+    tmp=${led}l
+    echo "the step ${name} runs with the folder for temporary files a link, ${tmp}, which" \
+      "leads to ${led}" >> "${L}"
+  else
+    echo "the step ${name} runs with the folder for temporary files it was handed, ${tmp}:" \
+      "no link to a folder could be made under it" >> "${L}"
+  fi
   set -m
-  CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
+  CARGO_TARGET_DIR=${target} TMPDIR=${tmp} "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
   run=$!
   watch "${name}" "${run}" > /dev/null 2>&1 &
   eye=$!
@@ -87,6 +104,7 @@ tests() {
     kill -- "-${eye}" 2> /dev/null
     wait "${eye}" 2> /dev/null
   fi
+  [[ -z ${led} ]] || rm -rf "${led}" "${led}l"
   ended=$(date -u +%T)
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"

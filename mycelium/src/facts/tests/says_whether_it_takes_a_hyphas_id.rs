@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use super::hears_a_word_of_any_shape::named;
 use super::hears_each_key_in_any_shape::kept_by_each;
+use super::notes_what_it_reads_as_none::noted;
 use crate::facts::{Machine, Sources, TakesHyph, measure};
 use crate::share::ledger::is_quest;
 
@@ -108,7 +109,9 @@ fn a_measure_says_what_its_sources_hold_as_true_or_as_nothing() {
 // record is read by, the ones that hold it whole first among them:
 // a record that says nothing, false, or a word in another shape,
 // the private name's map over true or over its text among those, is
-// read as no, and the rest of the record is read with it.
+// read as no, and the rest of the record is read with it. Each word
+// that is no yes, no and nothing is noted too, so the log is told
+// of the shapes nearest a yes that a newer node may say.
 #[test]
 fn only_true_is_heard_as_a_yes() {
     for (reader, kept) in kept_by_each(KEY, "true") {
@@ -120,6 +123,12 @@ fn only_true_is_heard_as_a_yes() {
         for (reader, kept) in kept_by_each(KEY, word) {
             assert_eq!(kept, Value::Null, "{word} read from {reader} is no yes");
         }
+        let odd = !["false", "null"].contains(&word);
+        assert_eq!(
+            noted(KEY, word),
+            if odd { vec![KEY] } else { Vec::new() },
+            "{word} is noted where it is a word not read, and not where it is a no or nothing"
+        );
     }
     let mut nothing = serde_json::to_value(measure("tern", &Sources::nowhere())).expect("a record");
     let said = nothing.as_object_mut().expect("a record is one object");

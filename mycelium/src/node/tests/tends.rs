@@ -6,6 +6,10 @@
 
 use super::*;
 
+// Kept apart as cases of their own: the same word said at the worker
+// socket, which a worker machine's sessions reach their node by.
+mod worker_socket;
+
 /// A presence of `session` on this machine that says a pi host holds
 /// it, as its host writes one.
 fn hosted(session: &str) -> Value {

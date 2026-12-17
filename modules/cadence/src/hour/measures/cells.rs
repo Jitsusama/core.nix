@@ -16,6 +16,7 @@ use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
 use crate::idle::{dated, resting, routes, step_due, wait_holds};
 use crate::mesh::{ORCHESTRATION, Rosters, led_by};
+use crate::said;
 
 mod classes;
 
@@ -447,23 +448,23 @@ pub fn cells_since(
         ),
         (
             "cells-parked-done",
-            "cells parked on a hypha already concluded or retired",
+            "cells parked on a hypha already autolysed or regressed",
             parked_done,
         ),
         (
             UNTAKEN,
-            "driving and active hyphae no cell has taken up, a parent's children as one \
+            "apical and vegetative hyphae no cell has taken up, a parent's children as one \
              line, each to start, bench or close",
             never,
         ),
         (
             "quests-cells-ended",
-            "driving and active hyphae whose every cell has ended, one not parked",
+            "apical and vegetative hyphae whose every cell has ended, one not parked",
             ended,
         ),
         (
             "quests-parked-past-start",
-            "driving and active hyphae whose cells all parked past a step's start",
+            "apical and vegetative hyphae whose cells all parked past a step's start",
             past_start,
         ),
     ]
@@ -786,8 +787,9 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
                 .or(c.quest_status)?;
             matches!(status, "concluded" | "retired").then(|| {
                 format!(
-                    "{} parked, its hypha {status} · {}",
+                    "{} parked, its hypha {} · {}",
                     c.address,
+                    said::status(status),
                     owners.of_cell(c)
                 )
             })
@@ -906,7 +908,7 @@ fn unrun(
             // it knows of none, not that none ever ran.
             never.push(format!(
                 "{named} {}, no cell the node knows · {}",
-                q.priority,
+                said::priority(&q.priority),
                 owner(q, None)
             ));
         } else if asleep {
@@ -914,7 +916,7 @@ fn unrun(
             if let Some((stuck, next)) = stuck.and_then(|c| c.next.map(|next| (c, next))) {
                 parked.push(format!(
                     "{named} {}, parked past its start: {} · {}",
-                    q.priority,
+                    said::priority(&q.priority),
                     short(next),
                     owner(q, Some(stuck))
                 ));
@@ -928,7 +930,7 @@ fn unrun(
                 .or_else(|| sleeper(&of_quest, now));
             ended.push(format!(
                 "{named} {}, every cell ended · {}",
-                q.priority,
+                said::priority(&q.priority),
                 owner(q, stuck)
             ));
         }
@@ -1001,7 +1003,7 @@ pub(in crate::hour) const UNTAKEN: &str = "quests-without-cells";
 
 /// What opens the names on a line of a parent's children no cell took
 /// up, after their count and the parent.
-const CHILDLESS: &str = " active with no cell: ";
+const CHILDLESS: &str = " growing with no cell: ";
 
 /// The one line of the quests `of` under `parent` that no cell took up,
 /// laid to `to`. A child leaves it once a cell takes it up, it is
@@ -1015,7 +1017,7 @@ fn childless(parent: &str, of: &[&Quest], to: &str) -> String {
         .map(|q| {
             let named = short_id(&q.id);
             if q.priority == "driving" {
-                format!("{named} driving")
+                format!("{named} {}", said::priority(&q.priority))
             } else {
                 named.to_owned()
             }
@@ -1532,15 +1534,15 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             [
-                "BBBBBB driving, every cell ended · ORCH",
-                "DDDDDD driving, every cell ended · ORCH",
-                "WWWWWW active, every cell ended · ORCH",
-                "FFFFFF driving, every cell ended · ORCH",
-                "GGGGGG driving, every cell ended · ORCH",
-                "MMMMMM active, every cell ended · ORCH",
-                "NNNNNN active, every cell ended · ORCH",
-                "HHHHHH driving, every cell ended · ORCH",
-                "PPPPPP driving, every cell ended · ORCH",
+                "BBBBBB apical, every cell ended · ORCH",
+                "DDDDDD apical, every cell ended · ORCH",
+                "WWWWWW vegetative, every cell ended · ORCH",
+                "FFFFFF apical, every cell ended · ORCH",
+                "GGGGGG apical, every cell ended · ORCH",
+                "MMMMMM vegetative, every cell ended · ORCH",
+                "NNNNNN vegetative, every cell ended · ORCH",
+                "HHHHHH apical, every cell ended · ORCH",
+                "PPPPPP apical, every cell ended · ORCH",
             ],
             "a hypha a sidequest's live cell carries, one or two deep or by a short id, \
              counted, or one a subquest's, an ended, concluded, benched or other realm's \
@@ -1851,8 +1853,8 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
             [
-                "AAAAAA parked, its hypha concluded · PARENT",
-                "BBBBBB parked, its hypha retired · FALLBACK"
+                "AAAAAA parked, its hypha autolysed · PARENT",
+                "BBBBBB parked, its hypha regressed · FALLBACK"
             ],
             "a parked cell on a hypha still open counted, or an owner was wrong"
         );
@@ -1881,13 +1883,13 @@ pub(super) mod tests {
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
-            ["1 child of PARENT active with no cell: AAAAAA driving · PARENT"],
+            ["1 child of PARENT growing with no cell: AAAAAA apical · PARENT"],
             "a hypha with no cell was missed, or one benched, running, done or in a \
              realm not read counted"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["BBBBBB active, every cell ended · ORCH"],
+            ["BBBBBB vegetative, every cell ended · ORCH"],
             "a hypha whose cells all ended was missed, or not given its orchestrator"
         );
     }
@@ -1958,22 +1960,22 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
-            ["FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · FFFFFF"],
+            ["FFFFFF apical, parked past its start: Judge it at Fri 15 02:30 · FFFFFF"],
             "a cell parked a minute ago past its step's start was taken as waking, or \
              wasn't asked of it itself where no cell goes by its orchestrator"
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             [
-                "CCCCCC driving, every cell ended · ORCH",
-                "DDDDDD driving, every cell ended · ORCH",
-                "HHHHHH driving, every cell ended · ORCH",
-                "JJJJJJ driving, every cell ended · ORCH",
-                "KKKKKK driving, every cell ended · ORCH",
-                "MMMMMM driving, every cell ended · ORCH",
-                "NNNNNN driving, every cell ended · ORCH",
-                "PPPPPP driving, every cell ended · ORCH",
-                "QQQQQQ driving, every cell ended · ORCH",
+                "CCCCCC apical, every cell ended · ORCH",
+                "DDDDDD apical, every cell ended · ORCH",
+                "HHHHHH apical, every cell ended · ORCH",
+                "JJJJJJ apical, every cell ended · ORCH",
+                "KKKKKK apical, every cell ended · ORCH",
+                "MMMMMM apical, every cell ended · ORCH",
+                "NNNNNN apical, every cell ended · ORCH",
+                "PPPPPP apical, every cell ended · ORCH",
+                "QQQQQQ apical, every cell ended · ORCH",
             ],
             "a hosted cell waking or parking, its presence saying it runs and written \
              in the last quarter hour, was said ended, the node's own shape included; \
@@ -2005,7 +2007,7 @@ pub(super) mod tests {
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBACK");
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
-            ["BBBBBB driving, no cell the node knows · FALLBACK"],
+            ["BBBBBB apical, no cell the node knows · FALLBACK"],
             "a hypha a live session is attached to was named untaken, or one whose \
              session detached counted as taken"
         );
@@ -2084,12 +2086,12 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, UNTAKEN).behind,
             [
-                "LLLLLL driving, no cell the node knows · FALLBK",
-                "RRRRRR driving, no cell the node knows · FALLBK",
-                "TTTTTT driving, no cell the node knows · FALLBK",
-                "UUUUUU driving, no cell the node knows · FALLBK",
-                "1 child of OTHERP active with no cell: GGGGGG · OTHERP",
-                "3 children of PARENT active with no cell: AAAAAA driving, BBBBBB, IIIIII \
+                "LLLLLL apical, no cell the node knows · FALLBK",
+                "RRRRRR apical, no cell the node knows · FALLBK",
+                "TTTTTT apical, no cell the node knows · FALLBK",
+                "UUUUUU apical, no cell the node knows · FALLBK",
+                "1 child of OTHERP growing with no cell: GGGGGG · OTHERP",
+                "3 children of PARENT growing with no cell: AAAAAA apical, BBBBBB, IIIIII \
                  · PARENT",
             ],
             "a parent's children weren't one line to its cell, a driving one saying so, \
@@ -2107,13 +2109,13 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["OOOOOO driving, every cell ended · FALLBK"],
+            ["OOOOOO apical, every cell ended · FALLBK"],
             "a hypha whose cell ended while it was in a move, or beside a cell at \
              work that keeps its name, was said, or one out of its move wasn't"
         );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
-            ["PPPPPP driving, parked past its start: Judge it at Fri 15 02:30 · FALLBK"],
+            ["PPPPPP apical, parked past its start: Judge it at Fri 15 02:30 · FALLBK"],
             "a hypha parked past its start went unsaid for a README written lately"
         );
     }
@@ -2137,7 +2139,7 @@ pub(super) mod tests {
             let all = cells_after(&answers, &quests, cell_less);
             [UNTAKEN, "quests-cells-ended"].map(|key| measure(&all, key).behind.clone())
         };
-        let ended = vec!["AAAAAA driving, every cell ended · F".to_owned()];
+        let ended = vec!["AAAAAA apical, every cell ended · F".to_owned()];
         let mut cell_less = vec!["QEST-20261116-AAAAAA".to_owned()];
         assert_eq!(
             read(&mut cell_less),
@@ -2154,7 +2156,7 @@ pub(super) mod tests {
         assert_eq!(
             read(&mut cell_less),
             [
-                vec!["BBBBBB driving, no cell the node knows · F".to_owned()],
+                vec!["BBBBBB apical, no cell the node knows · F".to_owned()],
                 ended
             ],
             "a hypha spared at the last read was spared again"
@@ -2185,7 +2187,7 @@ pub(super) mod tests {
             let all = cells_since(&answers, Some(&quests), &here(), &zone(), NOW, "F", since);
             measure(&all, UNTAKEN).behind.clone()
         };
-        let said = |short: &str| format!("{short} driving, no cell the node knows · F");
+        let said = |short: &str| format!("{short} apical, no cell the node knows · F");
         let (mut cell_less, mut with) = (Vec::new(), Vec::new());
         assert_eq!(
             (read(&seated, &mut cell_less, &mut with), with.clone()),
@@ -2329,7 +2331,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             read(&ended, &mut cell_less),
-            ["AAAAAA driving, every cell ended · F"],
+            ["AAAAAA apical, every cell ended · F"],
             "a hypha spared at the last read was spared again"
         );
     }
@@ -2372,7 +2374,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             read(&mixed, &mut cell_less),
-            ["AAAAAA driving, every cell ended · AAAAA1"],
+            ["AAAAAA apical, every cell ended · AAAAA1"],
             "a hypha with a cell ended beside one parked was spared again, or its line \
              left the parked cell"
         );
@@ -2422,10 +2424,10 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
             [
-                "AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · AAAAAA",
-                "FFFFFF driving, parked past its start: Judge it at Sun 27 09:00 · FFFFFF",
-                "HHHHHH driving, parked past its start: Judge it at Fri 15 03:00 · HHHHHH",
-                "JJJJJJ driving, parked past its start: Judge it at Fri 15 01:00 · JJJJJ2",
+                "AAAAAA apical, parked past its start: Judge it at Fri 15 02:30 · AAAAAA",
+                "FFFFFF apical, parked past its start: Judge it at Sun 27 09:00 · FFFFFF",
+                "HHHHHH apical, parked past its start: Judge it at Fri 15 03:00 · HHHHHH",
+                "JJJJJJ apical, parked past its start: Judge it at Fri 15 01:00 · JJJJJ2",
             ],
             "a parked hypha counted before its step started, with no dated step, on a \
              step waiting on Joel or beside a cell that ended; or one was missed whose \
@@ -2435,9 +2437,9 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
             [
-                "GGGGGG driving, every cell ended · GGGGG1",
-                "KKKKKK driving, every cell ended · KKKKK1",
-                "LLLLLL driving, every cell ended · LLLLL2",
+                "GGGGGG apical, every cell ended · GGGGG1",
+                "KKKKKK apical, every cell ended · KKKKK1",
+                "LLLLLL apical, every cell ended · LLLLL2",
             ],
             "a hypha whose cells are all parked was said ended, or one with a cell \
              ended and not parked was missed; or, no cell going by its orchestrator, \
@@ -2493,7 +2495,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             behind("quests-cells-ended"),
-            ["DDDDDD driving, every cell ended · ORCH"],
+            ["DDDDDD apical, every cell ended · ORCH"],
             "a hypha with a cell ended and not parked was missed, or a parked or busy one \
              was said ended"
         );
@@ -2504,12 +2506,12 @@ pub(super) mod tests {
         );
         assert_eq!(
             behind("quests-parked-past-start"),
-            ["AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
+            ["AAAAAA apical, parked past its start: Judge it at Fri 15 02:30 · ORCH"],
             "a hypha parked past its start went unnamed while its cells were called idle"
         );
         assert_eq!(
             behind("cells-parked-done"),
-            ["CCCCCC parked, its hypha concluded · ORCH"],
+            ["CCCCCC parked, its hypha autolysed · ORCH"],
             "a cell parked on a hypha done went unnamed while it was called idle"
         );
     }
@@ -2611,8 +2613,8 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
             [
-                "AAAAAA parked, its hypha concluded · F",
-                "BBBBBB parked, its hypha retired · F"
+                "AAAAAA parked, its hypha autolysed · F",
+                "BBBBBB parked, its hypha regressed · F"
             ],
             "a hypha concluded after its cell parked was read from the cell's old status, \
              or a cell's word went unheard where no README speaks"
@@ -2650,7 +2652,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["BBBBBB driving, every cell ended · NOCELL"],
+            ["BBBBBB apical, every cell ended · NOCELL"],
             "an empty orchestrator was taken as one"
         );
         // Listed ended first and live after, the live listing is the cell.
@@ -2770,14 +2772,14 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
-            ["EEEEEE parked, its hypha concluded · EEEEEE"],
+            ["EEEEEE parked, its hypha autolysed · EEEEEE"],
             "a parked cell's line went to a name no cell goes by"
         );
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
             [
-                "1LABEL active, no cell the node knows · FALLBK",
-                "1 child of LABEL active with no cell: ZZZZZZ driving · LABEL",
+                "1LABEL vegetative, no cell the node knows · FALLBK",
+                "1 child of LABEL growing with no cell: ZZZZZZ apical · LABEL",
             ],
             "a hypha with no cell to ask left the name its tree gives it, or one nothing \
              names left the hour's orchestrator"
@@ -2882,7 +2884,7 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["ZZZZZZ driving, every cell ended · GONE99"],
+            ["ZZZZZZ apical, every cell ended · GONE99"],
             "a hypha whose ended cell heard an orchestration no cell goes by wasn't laid \
              to its name, in capitals as an address is written"
         );
@@ -3146,17 +3148,17 @@ pub(super) mod tests {
         );
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["XXXXXX driving, every cell ended · TOPPPP"],
+            ["XXXXXX apical, every cell ended · TOPPPP"],
             "a hypha's line stayed with a label though a cell is above it"
         );
         assert_eq!(
             measure(&all, "quests-without-cells").behind,
-            ["1 child of MIDDLE active with no cell: YYYYYY driving · TOPPPP"],
+            ["1 child of MIDDLE growing with no cell: YYYYYY apical · TOPPPP"],
             "a hypha's line didn't climb to the cell two hyphae up"
         );
         assert_eq!(
             measure(&all, "cells-parked-done").behind,
-            ["LLLLLL parked, its hypha concluded · FALLBK"],
+            ["LLLLLL parked, its hypha autolysed · FALLBK"],
             "a cell on a machine the node lost was asked of itself"
         );
     }
@@ -3323,14 +3325,14 @@ pub(super) mod tests {
         assert_eq!(
             measure(&all, UNTAKEN).behind,
             [
-                "1 child of SEATA1 active with no cell: CHLDA1 · FORKA1",
-                "1 child of SEATB1 active with no cell: CHLDB1 · FORKB1",
-                "1 child of SEATC1 active with no cell: CHLDC1 · SEATC1",
-                "1 child of SEATD1 active with no cell: CHLDD1 · SEATD1",
-                "1 child of SEATE1 active with no cell: CHLDE1 · SEATE1",
-                "1 child of SEATF1 active with no cell: CHLDF1 · SEATF1",
-                "1 child of SEATG1 active with no cell: CHLDG1 · SEATG1",
-                "1 child of SEATH1 active with no cell: CHLDH1 · SEATH1",
+                "1 child of SEATA1 growing with no cell: CHLDA1 · FORKA1",
+                "1 child of SEATB1 growing with no cell: CHLDB1 · FORKB1",
+                "1 child of SEATC1 growing with no cell: CHLDC1 · SEATC1",
+                "1 child of SEATD1 growing with no cell: CHLDD1 · SEATD1",
+                "1 child of SEATE1 growing with no cell: CHLDE1 · SEATE1",
+                "1 child of SEATF1 growing with no cell: CHLDF1 · SEATF1",
+                "1 child of SEATG1 growing with no cell: CHLDG1 · SEATG1",
+                "1 child of SEATH1 growing with no cell: CHLDH1 · SEATH1",
             ],
             "a line laid to a name woke its parked cell though a cell beside it on its \
              hypha runs, or went to the earlier of two that run, or left the named \
@@ -3394,19 +3396,19 @@ pub(super) mod tests {
         let all = cells(&answers, Some(&quests), HERE, &zone(), NOW, "FALLBK");
         assert_eq!(
             measure(&all, "quests-cells-ended").behind,
-            ["GGGGGG driving, every cell ended · GGGGG2"],
+            ["GGGGGG apical, every cell ended · GGGGG2"],
             "beside an ended cell, a parked cell on a machine the node lost, its step \
              started, was picked over a parked one with no step that is there"
         );
         assert_eq!(
             measure(&all, "quests-parked-past-start").behind,
             [
-                "AAAAAA driving, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
-                "BBBBBB driving, parked past its start: Judge it at Fri 15 02:30 · BBBBB2",
-                "CCCCCC driving, parked past its start: Judge it at Fri 15 02:30 · FALLBK",
-                "DDDDDD driving, parked past its start: Judge it at Fri 15 02:30 · LABEL",
-                "EEEEEE driving, parked past its start: Judge it at Fri 15 02:30 · EEEEE2",
-                "FFFFFF driving, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
+                "AAAAAA apical, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
+                "BBBBBB apical, parked past its start: Judge it at Fri 15 02:30 · BBBBB2",
+                "CCCCCC apical, parked past its start: Judge it at Fri 15 02:30 · FALLBK",
+                "DDDDDD apical, parked past its start: Judge it at Fri 15 02:30 · LABEL",
+                "EEEEEE apical, parked past its start: Judge it at Fri 15 02:30 · EEEEE2",
+                "FFFFFF apical, parked past its start: Judge it at Fri 15 02:30 · TOPPPP",
             ],
             "a hypha's line went to a cell of its own by a name that cell keeps or its \
              own address, left the parked cell whose step started where only a label is \
@@ -3546,7 +3548,7 @@ pub(super) mod tests {
             );
             assert_eq!(
                 measure(&resuming, "quests-without-cells").behind,
-                ["1 child of PARENT active with no cell: AAAAAA driving · PARENT"],
+                ["1 child of PARENT growing with no cell: AAAAAA apical · PARENT"],
                 "mid_resume changed a measure's lines rather than only its judgment"
             );
         }

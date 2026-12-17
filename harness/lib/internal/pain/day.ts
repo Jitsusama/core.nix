@@ -17,10 +17,9 @@
  * as reaching the network whatever the cell then did with it.
  */
 
-import { readdir } from "node:fs/promises";
-import { painsSince } from "./kept.ts";
+import { PROGRAM, painsSince } from "./kept.ts";
 import type { PainKind } from "./met.ts";
-import { type Mark, markKept } from "./sore.ts";
+import { type Mark, marksKept } from "./sore.ts";
 
 const DAY_MS = 24 * 60 * 60_000;
 const MINUTE_MS = 60_000;
@@ -35,6 +34,7 @@ export interface KindOfDay {
 	readonly tool: string;
 	readonly words: string;
 	readonly met: number;
+	/** In how many sessions; none where a program said it of itself. */
 	readonly sessions: number;
 }
 
@@ -62,7 +62,10 @@ export interface PainDay {
 	readonly met: number;
 	readonly refused: number;
 	readonly failed: number;
+	/** How many sessions met one; a program is none. */
 	readonly sessions: number;
+	/** How many of the day's lines a program said of itself. */
+	readonly programs: number;
 	/** How many signatures were met, and the most met of them. */
 	readonly signatures: number;
 	readonly kinds: readonly KindOfDay[];
@@ -104,18 +107,6 @@ function foundOf(mark: Mark): FoundOfDay {
 	};
 }
 
-/** Every mark kept in `folder` that reads as one. */
-async function marksIn(folder: string): Promise<Mark[]> {
-	const names = await readdir(folder).catch(() => [] as string[]);
-	const marks: Mark[] = [];
-	for (const name of names.sort()) {
-		if (!name.endsWith(".sore")) continue;
-		const mark = await markKept(folder, name.slice(0, -".sore".length));
-		if (mark !== undefined) marks.push(mark);
-	}
-	return marks;
-}
-
 /**
  * The pains kept in `folder` for the UTC day `day` (`YYYY-MM-DD`), or
  * nothing where `day` names no day. A folder that isn't there counts
@@ -139,7 +130,7 @@ export async function painDay(
 			kind: { ...row, met: 0, sessions: 0 },
 			sessions: new Set<string>(),
 		};
-		held.sessions.add(row.session);
+		if (row.session !== PROGRAM) held.sessions.add(row.session);
 		bySign.set(row.sign, {
 			kind: {
 				sign: row.sign,
@@ -152,7 +143,7 @@ export async function painDay(
 			sessions: held.sessions,
 		});
 	}
-	const found = (await marksIn(folder))
+	const found = (await marksKept(folder))
 		.filter((mark) => {
 			const at = Date.parse(mark.soreAt);
 			return at >= from && at < to;
@@ -166,7 +157,10 @@ export async function painDay(
 		met: rows.length,
 		refused: rows.filter((row) => row.kind === "refused").length,
 		failed: rows.filter((row) => row.kind === "failed").length,
-		sessions: new Set(rows.map((row) => row.session)).size,
+		sessions: new Set(
+			rows.flatMap((row) => (row.session === PROGRAM ? [] : row.session)),
+		).size,
+		programs: rows.filter((row) => row.session === PROGRAM).length,
 		signatures: bySign.size,
 		kinds: [...bySign.values()]
 			.map((held) => held.kind)

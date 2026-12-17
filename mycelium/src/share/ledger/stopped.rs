@@ -3,15 +3,28 @@
 //! live is held against, and the state of every other file of its
 //! record. A quest shared from here again starts each from it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use super::super::tree::Place;
-use super::{Entry, Ledger, Ledgers, README, State, Stopped, is_quest, shared_of};
+use super::{Entry, Ledger, Ledgers, README, State, is_quest, shared_of};
+
+/// What is kept of a quest as this machine stops sharing it
+/// ([`Ledgers::stop`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Stopped {
+    /// The state its README stood at.
+    #[serde(flatten)]
+    pub readme: State,
+    /// The machines that had said they held the README so: one of them
+    /// holding another since changed it after the end.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub held: BTreeSet<String>,
+}
 
 /// The other files of a quest's record, as they are kept beside what
 /// its README stood at ([`Stopped`]): each by the name a ledger gives
@@ -140,6 +153,21 @@ impl Ledgers {
                 None
             }
         }
+    }
+
+    /// The machine `quest`, ended here and shared here again, is
+    /// shared for ([`Ledger::ends_for`]), where it is and its ledger
+    /// can be looked at: a quest shared for none, shared no longer,
+    /// or whose ledger can't be read is owed to none, and stops as
+    /// any ended quest does.
+    #[must_use]
+    pub fn owes_end(&self, quest: &str) -> Option<String> {
+        if !self.shares(quest) {
+            return None;
+        }
+        // One that can't be looked at is owed to none here: the look
+        // that stops it holds it, fails at it and says so.
+        self.look(quest).ok()?.ends_for.clone()
     }
 
     /// Starts the README of `ledger`, `quest`'s, from what it stood at

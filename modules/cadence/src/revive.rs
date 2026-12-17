@@ -17,6 +17,7 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::mesh::Rosters;
+use crate::said;
 
 /// No second start of one session within this long, so a slow start
 /// isn't doubled.
@@ -516,7 +517,7 @@ pub fn judge(
         return Verdict::Left("it has no hypha".into());
     };
     if !matches!(quest.status.as_str(), "active" | "paused" | "blocked") {
-        return Verdict::Left(format!("its hypha is {}", quest.status));
+        return Verdict::Left(format!("its hypha is {}", said::status(&quest.status)));
     }
     let Some(entry) = quest.sessions.iter().find(|e| e.id == seen.session) else {
         // A session the README never held is listed by a machine's own
@@ -1390,7 +1391,7 @@ mod tests {
         let done = quest_with("concluded", "active", None);
         assert_eq!(
             judge(&gone, Some(&done), |_| false, false),
-            Verdict::Left("its hypha is concluded".into())
+            Verdict::Left("its hypha is autolysed".into())
         );
         let forged = Seen {
             session: "s-A-1; rm -rf ~".into(),
@@ -1501,7 +1502,7 @@ mod tests {
         let done = quest_with("concluded", "active", None);
         assert_eq!(
             judge(&hosted(false, false), Some(&done), |_| false, false),
-            Verdict::Left("its hypha is concluded".into()),
+            Verdict::Left("its hypha is autolysed".into()),
             "one that would be left anyway isn't reported"
         );
         let earlier = Seen {

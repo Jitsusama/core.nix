@@ -198,12 +198,14 @@ function count(stands) {
 // their drawings to: its `steps`, how it stands `now`, the theme's `slow`
 // and how far out her top `ends` on the pile's side and how far `back` on
 // her other, which of those is `closed`, no end to go by, and how far
-// off the `screen`'s edges are (Letters.laid). A step is the ledge for its `ms`,
-// with the gesture's name as its `beat`; one it may stop at, the puppy at
-// rest, says `rest`.
+// off the `screen`'s edges are (Letters.laid), and the `glass` its run
+// is scaled to (Trots.far). A step is the ledge for its `ms`, with the
+// gesture's name as its `beat`; one it may stop at, the puppy at rest,
+// says `rest`.
 function script(from, at) {
     return { steps: [], now: copied(from), slow: at.slowdown ?? 1, ends: at.ends,
-        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen };
+        back: at.back ?? 0, closed: at.closed ?? { ends: false, back: false }, screen: at.screen,
+        roll: at.roll, glass: at.glass ?? 1 };
 }
 
 // Adds a drawing held `frames`: what `sets` it apart from the one before.
@@ -367,18 +369,22 @@ function shoved(total) {
 
 // Shoves of its nose along the ground, each as far as `spans` says, on the
 // letters from `from` on, which move only while its nose does: it gathers,
-// shoves two pixels a drawing with no hold between, and eases off it for
-// a breath after each, its nose drawn back and its tail down a row; the
-// script may stop at the last.
+// shoves two pixels a drawing with no hold between, a long shove slower
+// in its first drawing and over its last two pixels, a pixel each, so it
+// eases in and out, and eases off it for a breath after each, its nose
+// drawn back and its tail down a row; the script may stop at the last.
 function pushes(to, spans, from) {
     let { x } = to.now.puppy;
     spans.forEach((span, push) => {
         show(to, HELD.gathers[Math.min(push, 1)] - (push > 0 ? HELD.eases : 0), "nudges",
             { puppy: posed(DRAWN.noses[0], x, "nosing") });
+        const long = span >= 3 * PUSH;
         for (let done = 0; done < span;) {
-            const by = Math.min(PUSH, span - done);
+            const by = long && span - done <= PUSH ? 1 : Math.min(PUSH, span - done);
             done += by;
-            show(to, done < span ? HELD.shoves : HELD.pushes, "nudges", {
+            const frames = done === span ? HELD.pushes
+                : long && done > by ? HELD.slides : HELD.shoves;
+            show(to, frames, "nudges", {
                 puppy: posed(DRAWN.noses[1], x + PUSH - done, "nosing"),
                 lie: to.now.lie.map((out, under) => (under < from ? out : out - by))
             });
@@ -480,21 +486,4 @@ function lays(to) {
         lie: to.now.lie.concat([stop - JAWS]) });
     crouches(to, "crouches", BACKS);
     pushes(to, shoved(PUSH * nudges), under);
-}
-
-// Where it has stopped on its feet, one drawing of follow-through, its
-// tail the other way, so no stop is a dead halt: stood with nothing in
-// its jaws, or with its bag on, and a letter too. With a letter and no
-// bag it has none, since what it does next with the letter begins at once.
-function halts(to, beat, sets) {
-    const { x, faces, set } = to.now.puppy;
-    const laden = set === "laden";
-    if (to.now.held !== null && !laden) {
-        return;
-    }
-    const pose = laden ? (to.now.held === null ? DRAWN.halts.bag : DRAWN.halts.both)
-        : DRAWN.halts.none;
-    const still = to.now.puppy.pose;
-    show(to, HELD.halts, beat, { puppy: posed(pose, x, set, faces) });
-    show(to, HELD.halts, beat, Object.assign({ puppy: posed(still, x, set, faces) }, sets));
 }

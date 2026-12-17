@@ -19,11 +19,8 @@
  */
 
 import { withSession } from "../../lib/core/session/index.ts";
-import {
-	CLOSED,
-	RELEASED,
-	ViewerTerminal,
-} from "../../lib/core/viewer/terminal.ts";
+import { CLOSED, RELEASED, STOPPED } from "../../lib/core/viewer/last-words.ts";
+import { ViewerTerminal } from "../../lib/core/viewer/terminal.ts";
 import { gatesDocked, gatesWaiting } from "../../lib/ui/gate/screen-gates.ts";
 import type { StartupDiagnostic } from "../engine/index.ts";
 import type { ViewerBridge } from "../service/server.ts";
@@ -66,8 +63,15 @@ export interface EngineScreens {
 	/** Settles once the screen has started and takes input, before the first words. */
 	opened(view: HostedView, signals?: ScreenSignals): void | Promise<void>;
 	rebound(view: HostedView, previousId: string): void | Promise<void>;
-	/** Its conversation closed, for `why` as the close gave it. */
-	closed(sessionId: string, why?: string): void | Promise<void>;
+	/**
+	 * Its conversation closed, for `why` as the close gave it; `forGood`
+	 * is false when it only left this host and hasn't ended.
+	 */
+	closed(
+		sessionId: string,
+		why?: string,
+		forGood?: boolean,
+	): void | Promise<void>;
 	/**
 	 * Park a conversation's screen: pi's screen stops, its viewers stay,
 	 * shown it is parked, and what they type is kept for the screen it
@@ -478,10 +482,14 @@ export function hostScreens(options: {
 		await withSession(sessionId, () => mode.handleReloadCommand?.());
 	}
 
-	async function closed(sessionId: string, why?: string): Promise<void> {
-		// A release hands it back to plain pi, which its windows start; any
-		// other end just ends them.
-		const told = why?.startsWith("released") ? RELEASED : CLOSED;
+	async function closed(
+		sessionId: string,
+		why?: string,
+		forGood = true,
+	): Promise<void> {
+		// A release hands it back to plain pi, which its windows start; an
+		// end for good ends them; any other is waited out and joined again.
+		const told = toldAt(why, forGood);
 		const held = early.get(sessionId) ?? asleep.get(sessionId);
 		if (held) {
 			early.delete(sessionId);
@@ -515,7 +523,8 @@ export function hostScreens(options: {
 		wake: () => Promise<void>,
 	): Promise<void> {
 		const screen = live.get(sessionId);
-		if (!screen) return closed(sessionId);
+		// No screen to keep its viewers on: they go, told it hasn't ended.
+		if (!screen) return closed(sessionId, undefined, false);
 		live.delete(sessionId);
 		const { terminal } = screen;
 		const kept: Faults = { faults: screen.faults };
@@ -528,7 +537,7 @@ export function hostScreens(options: {
 		try {
 			if (!quitting) await stopScreen(screen.mode);
 		} catch (error) {
-			terminal.dispose();
+			terminal.dispose(STOPPED);
 			throw error;
 		}
 		screen.held.repaint = () => showParked(terminal);
@@ -620,6 +629,13 @@ function noGates(sessionId: string): boolean {
 		sessionId,
 		() => gatesDocked() === 0 && gatesWaiting() === 0,
 	);
+}
+
+// What a conversation's viewers are told as it goes: released back to
+// plain pi, as its close's reason says, ended for good, or neither.
+function toldAt(why: string | undefined, forGood: boolean): string {
+	if (why?.startsWith("released")) return RELEASED;
+	return forGood ? CLOSED : STOPPED;
 }
 
 // A parked conversation's whole screen: the line saying so, at its top,

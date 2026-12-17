@@ -88,7 +88,8 @@
 //! asking again after the count it holds. What that count doesn't
 //! cover is the asker's to know: a worker that comes to ask of a unit
 //! it didn't ask of before, or whose link opened anew, asks after
-//! nought, and is told all the node holds of what it asks of. The
+//! nought, and is told all the node holds of what it asks of, but for
+//! a unit that lay unsensed, until it is said ([`super::unsensed`]). The
 //! five minutes pass as time awake does, so an asker asks more
 //! often than that for what it asks of to go on being read. Nothing
 //! of a worker rests. An ask that would tell nothing is held, over
@@ -579,6 +580,7 @@ impl Tray {
             drop(held);
             return Err(self.lanes_tell_no_machine(machine));
         }
+        held.lay_asked(&open);
         if let Err(past) = held.machines.keep((machine, source), &open) {
             let line = self.past_a_bound(machine, &past, &held.machines);
             drop(held);
@@ -588,15 +590,7 @@ impl Tray {
             return Err(past.why);
         }
         let after = if after > held.seq { 0 } else { after };
-        // By the count each moved at, which no two share, so a unit
-        // beneath two of those asked is told once.
-        let mut moved = BTreeMap::new();
-        for asked in &open {
-            let beneath = held.units.range(asked..);
-            let beneath = beneath.take_while(|(unit, _)| asked.holds(unit));
-            let untold = beneath.filter(|(_, kept)| kept.moved > after);
-            moved.extend(untold.map(|(unit, kept)| (kept.moved, (unit, kept))));
-        }
+        let moved = held.told_beneath(&open, after);
         Ok(answered(moved, shut, held.seq, ends))
     }
 

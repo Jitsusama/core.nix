@@ -11,6 +11,17 @@
  * this harness packed holds no such entry, so the rest is trusted no
  * further. What was laid before it stays laid.
  *
+ * A folder that brings a cache's tag is the one thing passed over
+ * and laid on from. This harness packs none its session's list
+ * doesn't keep, but one from before the tag was known packs such a
+ * folder under any name no rule knew, and machines hold different
+ * harnesses for days; a build may write its tag while the pack
+ * walks, too. A tag marks what is made again and is no way to run
+ * a laid file, so nothing wants the laying stopped: the folder is
+ * named as staying, made again, and nothing of it from its tag on
+ * is laid. What sorted before the tag there is laid
+ * already, and stays.
+ *
  * What stands in the scratch already is the landing machine's to
  * keep. Nothing is written or read through a link standing there, on
  * the way or at the last name. A fenced command of the quest may
@@ -29,6 +40,10 @@
  * own word. Each file takes the mode this account's files take,
  * whatever the archive says of it.
  *
+ * No file is held whole: one is read from the archive a piece at a
+ * time, whether it is weighed against what stands or written, so a
+ * file of any size is laid in the room a small one takes.
+ *
  * It is read and written on the caller's thread: an arrival is a
  * program of its own, with no session beside it.
  */
@@ -39,6 +54,7 @@ import {
 	constants,
 	existsSync,
 	fstatSync,
+	fsyncSync,
 	futimesSync,
 	lstatSync,
 	mkdirSync,
@@ -64,7 +80,16 @@ import {
 	WHY,
 	whyNotLaid,
 } from "./scratch-goes.ts";
+import {
+	KEEP_NAME,
+	KEEP_READ,
+	KEEPS_NONE,
+	type Keep,
+	keepOf,
+} from "./scratch-keep.ts";
+import type { Stands } from "./scratch-laid-stands.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
+import { opensAsTag, TAG_NAME, TAG_READ } from "./scratch-tagged.ts";
 import {
 	BLOCK,
 	paddingAfter,
@@ -88,6 +113,8 @@ export interface ScratchLaid extends StayedSaid {
 	 * counts the needed of both.
 	 */
 	readonly packed?: StayedNames;
+	/** Set where what wasn't laid lies in parts that stay here. */
+	readonly partsHere?: true;
 }
 
 /** What laying an archive needs. */
@@ -100,6 +127,15 @@ export interface Laying {
 	readonly now: number;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
+	/** Why it wasn't laid where it isn't there, in its arrival's words. */
+	readonly absent?: string;
+	/**
+	 * What its done file says went beside the archive and wasn't
+	 * laid, as parts it names too (scratch-parts-laid.ts): said with
+	 * what stayed, and the scratch then isn't laid whole whatever the
+	 * archive held.
+	 */
+	readonly unlaid?: readonly Stayed[];
 }
 
 /**
@@ -149,16 +185,20 @@ export function withPacked(laid: ScratchLaid, handover: Handover): ScratchLaid {
  * What an arrival says on its own streams of `laid`, or nothing where
  * the archive was laid and nothing stayed. One that wasn't laid whole
  * ends on where the rest is: on `from`, the machine that carried it,
- * while that machine stands.
+ * while that machine stands, or in the parts that stay here.
  */
 export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 	if (laid.laid && laid.stayed.length === 0) return undefined;
 	const named = laid.stayed.map(({ path, why }) => `${path} (${why})`);
 	const more = laid.more === undefined ? "" : `, and ${laid.more} more`;
 	const stayed = `${named.join("; ")}${more}`;
-	return laid.laid
-		? `its quest's scratch was laid but for these, which stay as they stand here: ${stayed}`
-		: `its quest's scratch wasn't laid whole: ${stayed}; what wasn't laid is on ${from} while that machine stands`;
+	if (laid.laid) {
+		return `its hypha's scratch was laid but for these, which stay as they stand here: ${stayed}`;
+	}
+	const rest = laid.partsHere
+		? "is in the parts that stay here, and an arrival of it asked again lays on from them"
+		: `is on ${from} while that machine stands`;
+	return `its hypha's scratch wasn't laid whole: ${stayed}; what wasn't laid ${rest}`;
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */
@@ -188,6 +228,73 @@ const NOT_LOOKED_AT = "its folder here is not the one the laying looked at";
 /** The most of an entry's path said where the laying ends at it. */
 const PATH_SAID = 120;
 
+/** How many bytes of a file are read from the archive at once. */
+const READ_AT_ONCE = 1024 * 1024;
+
+/** An archive held open, and the bytes it holds. */
+interface Opened {
+	readonly fd: number;
+	readonly size: number;
+}
+
+/** Where archives are laid, when, and the bounds each is held to. */
+interface Into {
+	readonly scratch: string;
+	readonly now: number;
+	readonly bounds: Bounds;
+	/**
+	 * Set where each file is flushed to the disk before it takes its
+	 * name: what it came in is taken away, so it is the only copy.
+	 */
+	readonly durable?: true;
+}
+
+/** A scratch being laid into, an archive at a time. */
+interface LaidInto {
+	/**
+	 * Lays the archive held open as the next of the scratch's;
+	 * answers why it ended before its end.
+	 */
+	readonly lay: (archive: Opened) => string | undefined;
+	/**
+	 * Lets the scratch go and says what was laid and what stayed,
+	 * `ended` with it: laid whole only where nothing ended it, and
+	 * `also` with it, which ends nothing.
+	 */
+	readonly said: (
+		ended: readonly Stayed[],
+		also?: readonly Stayed[],
+	) => ScratchLaid;
+	/** Where the laying stands, to be taken up from (scratch-laid-stands.ts). */
+	readonly stands: () => Stands;
+}
+
+/** A file's bytes, where they lie in an archive held open. */
+interface Body {
+	readonly fd: number;
+	readonly at: number;
+	readonly size: number;
+}
+
+/** A folder a tag marked, and what came of it that was not laid. */
+interface Cache {
+	readonly path: string;
+	/** The bytes of its tag and of each file passed over since. */
+	bytes: number;
+}
+
+/** What a laying holds from one archive of a scratch to the next. */
+interface Reading {
+	/** Which archive is read, counted from one. */
+	archive: number;
+	/** The session's list, once the first archive brought one. */
+	keep: Keep;
+	/** That list as it was read. */
+	list?: Buffer;
+	/** Each folder a tag marked, of which nothing more is laid. */
+	readonly caches: Cache[];
+}
+
 /** A folder of the scratch held open. */
 interface Held {
 	readonly fd: number;
@@ -208,6 +315,8 @@ interface Laid {
 	readonly held: Map<string, Held>;
 	/** Whether a held folder has a path of its own to go by. */
 	readonly byHeld: boolean;
+	/** Whether each file is flushed before it takes its name. */
+	readonly durable: boolean;
 }
 
 /**
@@ -216,35 +325,93 @@ interface Laid {
  * why; an arrival is never stopped by one.
  */
 export function layScratch(laying: Laying): ScratchLaid {
-	const laid: Laid = {
-		files: 0,
-		bytes: 0,
-		stayed: [],
-		stays: new Set(),
-		held: new Map(),
-		byHeld: existsSync(HELD_PATHS),
-	};
-	const ended = readInto(laying, laid);
-	if (ended !== undefined) {
-		laid.stayed.push({ path: basename(laying.archive), why: ended });
-	}
-	return {
-		laid: ended === undefined,
-		files: laid.files,
-		bytes: laid.bytes,
-		...saidOf(laid.stayed),
-	};
+	const { scratch, now } = laying;
+	const bounds = laying.bounds ?? BOUNDS;
+	const into = layingInto({ scratch, now, bounds });
+	const why = readInto(laying, bounds, into);
+	const ended =
+		why === undefined ? [] : [{ path: basename(laying.archive), why }];
+	return into.said([...ended, ...(laying.unlaid ?? [])]);
 }
 
-/** Reads the archive into `laid`; answers why it ended before its end. */
-function readInto(laying: Laying, laid: Laid): string | undefined {
-	const bounds = laying.bounds ?? BOUNDS;
+/**
+ * The scratch `into` names, to lay archives into as one scratch:
+ * the session's list is the first archive's first entry, and a
+ * folder a tag marked in one is passed over in each after it. An
+ * archive that can't be laid is answered with why and stops
+ * nothing. It is taken up from `from`, where an earlier laying
+ * of the same archives stood.
+ */
+export function layingInto(into: Into, from?: Stands): LaidInto {
+	const laid: Laid = {
+		files: from?.files ?? 0,
+		bytes: from?.bytes ?? 0,
+		stayed: [...(from?.stayed ?? [])],
+		stays: new Set(from?.stays),
+		held: new Map(),
+		byHeld: existsSync(HELD_PATHS),
+		durable: into.durable === true,
+	};
+	const list =
+		from?.keep === undefined ? undefined : Buffer.from(from.keep, "base64");
+	const reading: Reading = {
+		archive: from?.archives ?? 0,
+		keep: list === undefined ? KEEPS_NONE : keepOf(list),
+		caches: (from?.caches ?? []).map((one) => ({ ...one })),
+		...(list === undefined ? {} : { list }),
+	};
+	const lay = (archive: Opened) => {
+		try {
+			if (!laid.held.has("")) {
+				const root = heldAt(into.scratch);
+				if (root === undefined) return "the scratch here is no folder";
+				laid.held.set("", root);
+			}
+			reading.archive += 1;
+			return readEntries(archive, into, laid, reading);
+		} catch (error) {
+			return `the laying failed (${messageOf(error)})`;
+		}
+	};
+	const said = (ended: readonly Stayed[], also: readonly Stayed[] = []) => {
+		letGo(laid, true);
+		const caches = reading.caches.map(cacheSaid);
+		return {
+			laid: ended.length === 0,
+			files: laid.files,
+			bytes: laid.bytes,
+			...saidOf([...laid.stayed, ...caches, ...ended, ...also]),
+		};
+	};
+	const stands = (): Stands => ({
+		archives: reading.archive,
+		files: laid.files,
+		bytes: laid.bytes,
+		stayed: [...laid.stayed],
+		stays: [...laid.stays],
+		caches: reading.caches.map((one) => ({ ...one })),
+		...(reading.list && { keep: reading.list.toString("base64") }),
+	});
+	return { lay, said, stands };
+}
+
+/** A folder passed over for its tag, as one that stayed. */
+function cacheSaid({ path, bytes }: Cache): Stayed {
+	return { path: `${path}/`, why: WHY.cache, needed: false, bytes };
+}
+
+/** Lays the archive `into` names; answers why it ended before its end. */
+function readInto(
+	laying: Laying,
+	bounds: Bounds,
+	into: LaidInto,
+): string | undefined {
 	let archive: number;
 	try {
 		archive = openSync(laying.archive, READ_AS_FILE);
 	} catch (error) {
 		return errnoOf(error) === "ENOENT"
-			? "the archive isn't here"
+			? (laying.absent ?? "the archive isn't here")
 			: `the archive couldn't be opened (${errnoOf(error) ?? messageOf(error)})`;
 	}
 	try {
@@ -253,58 +420,128 @@ function readInto(laying: Laying, laid: Laid): string | undefined {
 		if (stood.size > bounds.archiveBytes) {
 			return `the archive is ${WHY.pastBytes(bounds)}`;
 		}
-		const root = heldAt(laying.scratch);
-		if (root === undefined) return "the scratch here is no folder";
-		laid.held.set("", root);
-		return readEntries(archive, laying, laid, bounds);
+		return into.lay({ fd: archive, size: stood.size });
 	} catch (error) {
 		return `the laying failed (${messageOf(error)})`;
 	} finally {
 		closeSync(archive);
-		letGo(laid, true);
 	}
 }
 
 /** Reads each entry of `archive` and lays it; answers why it ended early. */
 function readEntries(
-	archive: number,
-	laying: Laying,
+	archive: Opened,
+	into: Into,
 	laid: Laid,
-	bounds: Bounds,
+	reading: Reading,
 ): string | undefined {
+	const { caches } = reading;
 	let at = 0;
 	for (let entries = 1; ; entries += 1) {
 		const block = Buffer.alloc(BLOCK);
-		const got = readSync(archive, block, 0, BLOCK, at);
+		const got = readSync(archive.fd, block, 0, BLOCK, at);
 		const read = readHeader(block.subarray(0, got));
 		if (read.kind === "end") return undefined;
 		if (read.kind === "refused") return endedAt(entries, read.why);
 		const { entry } = read;
-		const why = whyNot(entry, entries, bounds);
-		if (why !== undefined) return endedAt(entries, why, entry.path);
+		const kept = reading.keep.holds(entry.path);
+		const passed = caches.find((one) => entry.path.startsWith(`${one.path}/`));
+		const why = whyNot(entry, entries, into.bounds, passed ? undefined : kept);
+		if (why !== undefined) {
+			return endedAt(entries, why, passed ? undefined : entry.path);
+		}
 		at += BLOCK;
+		if (at + entry.size > archive.size) {
+			const named = passed ? undefined : entry.path;
+			return endedAt(entries, "it ends inside a file", named);
+		}
+		if (passed) {
+			if (entry.folder) continue;
+			passed.bytes += entry.size;
+			at += entry.size + paddingAfter(entry.size);
+			continue;
+		}
 		if (entry.folder) {
 			folderFor(entry.path, laid);
 			continue;
 		}
-		const held = Buffer.alloc(entry.size);
-		if (readSync(archive, held, 0, entry.size, at) !== entry.size) {
-			return endedAt(entries, "it ends inside a file", entry.path);
-		}
+		const body = { fd: archive.fd, at, size: entry.size };
 		at += entry.size + paddingAfter(entry.size);
-		layFile(entry, held, laying.now, laid);
+		// A carry packs its session's list first, so it is read only there.
+		if (reading.archive === 1 && entries === 1 && entry.path === KEEP_NAME) {
+			reading.list = openingOf(body, KEEP_READ);
+			reading.keep = keepOf(reading.list);
+		}
+		const cache = kept ? undefined : cacheTaggedBy(entry, body);
+		if (cache !== undefined) {
+			caches.push({ path: cache, bytes: entry.size });
+			continue;
+		}
+		layFile(entry, body, into.now, laid);
 	}
 }
 
-/** Why the entry numbered `entries` ends the laying, by a bound or its name. */
+/**
+ * Fills `into` from the archive held as `fd`, from `at` on. One
+ * that ends first was shortened since it was looked at, and ends
+ * the laying.
+ */
+function filled(fd: number, into: Buffer, at: number): Buffer {
+	for (let read = 0; read < into.length; ) {
+		const got = readSync(fd, into, read, into.length - read, at + read);
+		if (got === 0) throw new Error("the archive ended inside a file");
+		read += got;
+	}
+	return into;
+}
+
+/** The first bytes of `body`, `most` of them at most. */
+function openingOf(body: Body, most: number): Buffer {
+	return filled(body.fd, Buffer.alloc(Math.min(body.size, most)), body.at);
+}
+
+/**
+ * The bytes of `body` a piece at a time, each read over the one
+ * before it: a piece is its taker's only until the next is asked.
+ */
+function* piecesOf(body: Body): Generator<Buffer> {
+	const held = Buffer.alloc(Math.min(body.size, READ_AT_ONCE));
+	for (let at = 0; at < body.size; at += held.length) {
+		const piece = held.subarray(0, Math.min(held.length, body.size - at));
+		yield filled(body.fd, piece, body.at + at);
+	}
+}
+
+/**
+ * The folder the file `entry`, whose bytes are `body`, marks as a
+ * cache: the one it lies in, where it is a tag. Nothing for a tag
+ * right in the scratch, which a carry packs as any plain file, the
+ * scratch being no folder it leaves.
+ */
+function cacheTaggedBy(entry: TarEntry, body: Body): string | undefined {
+	if (basename(entry.path) !== TAG_NAME || !entry.path.includes("/")) {
+		return undefined;
+	}
+	return opensAsTag(openingOf(body, TAG_READ))
+		? dirname(entry.path)
+		: undefined;
+}
+
+/**
+ * Why the entry numbered `entries` ends the laying, by a bound or its
+ * name, `kept` saying the archive's own list names it. One that is
+ * passed over, `kept` left out, is held to the bounds alone: it is
+ * laid under no name.
+ */
 function whyNot(
 	entry: TarEntry,
 	entries: number,
 	bounds: Bounds,
+	kept: boolean | undefined,
 ): string | undefined {
 	if (entries > bounds.entries) return WHY.pastEntries(bounds);
 	if (entry.size > bounds.fileBytes) return WHY.large(bounds);
-	return whyNotLaid(entry.path);
+	return kept === undefined ? undefined : whyNotLaid(entry.path, kept);
 }
 
 /** Why the laying ended at the entry numbered `entry`, naming its path. */
@@ -433,27 +670,27 @@ function makeFolder(at: string): void {
 }
 
 /**
- * Lays the file `entry` holding `held`, unless its folder stays or
- * what stands at its name is to be kept.
+ * Lays the file `entry`, whose bytes are `body`, unless its folder
+ * stays or what stands at its name is to be kept.
  */
-function layFile(entry: TarEntry, held: Buffer, now: number, laid: Laid): void {
+function layFile(entry: TarEntry, body: Body, now: number, laid: Laid): void {
 	const { path } = entry;
 	const within = path.includes("/") ? dirname(path) : "";
 	const folder = folderFor(within, laid);
 	if (folder === undefined) return;
 	const name = basename(path);
-	const kept = whyKept(nameIn(folder, name, laid), entry, held, now);
+	const kept = whyKept(nameIn(folder, name, laid), entry, body, now);
 	if (typeof kept === "string") {
 		laid.stayed.push({ path, why: kept });
 		return;
 	}
 	const modified = Math.min(entry.modified * 1000, now);
-	if (!(kept || writeBeside({ folder, name, held, now, modified }, laid))) {
+	if (!(kept || writeBeside({ folder, name, body, now, modified }, laid))) {
 		moved(within, laid);
 		return;
 	}
 	laid.files += 1;
-	laid.bytes += held.length;
+	laid.bytes += body.size;
 }
 
 /**
@@ -465,7 +702,7 @@ function layFile(entry: TarEntry, held: Buffer, now: number, laid: Laid): void {
 function whyKept(
 	at: string,
 	entry: TarEntry,
-	held: Buffer,
+	body: Body,
 	now: number,
 ): string | boolean {
 	const stood = lstatSync(at, { throwIfNoEntry: false });
@@ -473,17 +710,18 @@ function whyKept(
 	if (stood.isSymbolicLink()) return "a link stands at its name here";
 	if (stood.isDirectory()) return "a folder stands at its name here";
 	if (!stood.isFile()) return `what stands at its name here is ${WHY.other}`;
-	if (stood.size === held.length && holds(at, held)) return true;
+	if (stood.size === body.size && holds(at, body)) return true;
 	const comes = entry.modified * 1000;
 	if (comes > now) return WHY.ahead;
 	return stood.mtimeMs > comes ? WHY.newer : false;
 }
 
 /**
- * Whether the plain file at `at` holds `held`, read through no link
- * and waiting on no pipe, whatever was put there since the look.
+ * Whether the plain file at `at` holds the bytes of `body`, read
+ * through no link and waiting on no pipe, whatever was put there
+ * since the look.
  */
-function holds(at: string, held: Buffer): boolean {
+function holds(at: string, body: Body): boolean {
 	let file: number;
 	try {
 		file = openSync(at, READ_AS_FILE);
@@ -492,12 +730,16 @@ function holds(at: string, held: Buffer): boolean {
 	}
 	try {
 		const stood = fstatSync(file);
-		if (!stood.isFile() || stood.size !== held.length) return false;
-		const read = Buffer.alloc(held.length);
-		return (
-			readSync(file, read, 0, held.length, 0) === held.length &&
-			read.equals(held)
-		);
+		if (!stood.isFile() || stood.size !== body.size) return false;
+		const here = Buffer.alloc(Math.min(body.size, READ_AT_ONCE));
+		let at = 0;
+		for (const comes of piecesOf(body)) {
+			const stands = here.subarray(0, comes.length);
+			const got = readSync(file, stands, 0, comes.length, at);
+			if (got !== comes.length || !stands.equals(comes)) return false;
+			at += got;
+		}
+		return true;
 	} finally {
 		closeSync(file);
 	}
@@ -507,27 +749,30 @@ function holds(at: string, held: Buffer): boolean {
 interface Writing {
 	readonly folder: Held;
 	readonly name: string;
-	readonly held: Buffer;
+	readonly body: Body;
 	readonly now: number;
 	readonly modified: number;
 }
 
 /**
- * Writes `held` under a name beside its own and renames it there, so
+ * Writes `body` under a name beside its own and renames it there, so
  * a laying that is killed leaves no half of a file under its name,
  * and one whose write fails leaves none beside it. Answers false,
  * nothing renamed, where its folder is gone by path and no longer
  * stands where it was opened.
  */
 function writeBeside(writing: Writing, laid: Laid): boolean {
-	const { folder, name, held, now, modified } = writing;
+	const { folder, name, body, now, modified } = writing;
 	const beside = nameIn(folder, `${name}.laying-${randomUUID()}`, laid);
 	const file = openSync(beside, WRITE_NEW, 0o666);
 	try {
-		for (let wrote = 0; wrote < held.length; ) {
-			wrote += writeSync(file, held, wrote);
+		for (const piece of piecesOf(body)) {
+			for (let wrote = 0; wrote < piece.length; ) {
+				wrote += writeSync(file, piece, wrote);
+			}
 		}
 		futimesSync(file, now / 1000, modified / 1000);
+		if (laid.durable) fsyncSync(file);
 	} catch (error) {
 		rmSync(beside, { force: true });
 		throw error;

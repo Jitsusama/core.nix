@@ -7,7 +7,10 @@
 use super::super::worker::tests::presence;
 use super::*;
 
+mod chosen;
+mod documents;
 mod lines;
+mod runs;
 
 /// The quests the sessions of [`harbour_dialling`]'s node are on,
 /// HARBOR's last.

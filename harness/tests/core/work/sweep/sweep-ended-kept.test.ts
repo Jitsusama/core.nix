@@ -40,6 +40,9 @@ import {
 	settle,
 	settleWork,
 	setUp,
+	UNCOMMITTED_KEPT,
+	UNHELD_KEPT,
+	UNPACED,
 } from "../support/sweep-live.ts";
 
 afterEach(disposeAll);
@@ -47,17 +50,6 @@ afterEach(disposeAll);
 /** Why an ended tree on a branch no remote holds is kept. */
 const UNPUSHED_KEPT =
 	"no remote holds its branch, and git can't show its branch holds all it has";
-
-/** Why an ended tree holding a change is kept. */
-const UNCOMMITTED_KEPT = "it has uncommitted changes, which exist nowhere else";
-
-/** Why an ended tree at a commit nothing else holds is kept. */
-const UNHELD_KEPT =
-	"nothing holds it, but no branch or tag holds the commit it sits at, so the tree may be all that keeps that commit";
-
-/** What a keep says after its reason where the sweep paces no removals. */
-const UNPACED =
-	"; not put aside: this sweep paces no removals, as one inside a session's host doesn't";
 
 /** An exec counting the statuses asked of `tree`. */
 function countingStatuses(tree: string): { exec: Exec; asked: () => number } {

@@ -76,9 +76,8 @@ async function listed(
 const WORTH =
 	" This is the harness's reading, one thing it judges an act in their name by: no proof of who asked, and no word of what they asked for.";
 
-/** What it says where nobody is behind, whichever way that was read. */
-const NONE =
-	"Person behind: none, as the harness reads it now. It finds no line of theirs in this session's log and no word of its node that they asked its start, or it runs for another session, or its node says its start has no person. A node not asked, or one that gave no answer, reads the same, and a later call may read otherwise.";
+/** What every no opens with: that it is the harness's reading, as of now. */
+const NONE = "Person behind: none, as the harness reads it now.";
 
 describe("what mesh_groups lists last, of who is behind its session", () => {
 	useStandInNode();
@@ -119,6 +118,27 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 		);
 	});
 
+	// The command is no program they hold in hand as a launcher is,
+	// so the line says what asked in the command's own name.
+	it("names the sprout command where the node proved it asked", async () => {
+		const { last } = await listed(
+			[],
+			kept({
+				asked: {
+					by: "person",
+					at: AT,
+					words: HASH,
+					from: "home",
+					surface: "command",
+				},
+			}),
+		);
+
+		expect(last).toBe(
+			`Person behind: yes. The node of home says they asked this session's start, by the mycelium sprout command.${WORTH}`,
+		);
+	});
+
 	// The word of the session that asked its start, which goes one
 	// start and no further (sprout-hands-on.test.ts).
 	it("says a person is by one start alone, where only its starter's word says so", async () => {
@@ -138,24 +158,30 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 	it("says no person is, where its log holds no line of theirs and its node names nobody", async () => {
 		const { last, asked } = await listed([], kept());
 
-		expect(last).toBe(NONE);
+		expect(last).toBe(
+			`${NONE} Nobody is behind this session: its log holds no line of the person's, and its node says neither that they asked its start nor that the session that asked it said they were behind it.`,
+		);
 		expect(asked, "asks of its node").toBe(1);
 	});
 
 	// A hold its node keeps no line of answers as a start still going,
 	// for good. A session's first reads wait one out; a listing asks
 	// once, or each would cost three seconds and some fifteen asks.
-	it("asks its node once, where the node keeps no line of its start", async () => {
+	it("asks its node once where the node keeps no line of its start, and says the node has not said", async () => {
 		const { last, asked } = await listed([], { by: "unknown" });
 
-		expect(last).toBe(NONE);
+		expect(last).toBe(
+			`${NONE} Whether a person is behind this session is not read yet: its log holds no line of theirs, and its node says its start is still going, so it has not said who asked it. A later call may read otherwise.`,
+		);
 		expect(asked, "asks of its node").toBe(1);
 	});
 
-	it("says the same no, where it has no node to ask", async () => {
+	it("says no node was asked, where it has none to ask", async () => {
 		const { last } = await listed([]);
 
-		expect(last).toBe(NONE);
+		expect(last).toBe(
+			`${NONE} Nothing says a person is behind this session: its log holds no line of theirs, and no node was asked who asked its start, since this machine names no worker socket to ask one at.`,
+		);
 	});
 
 	it("lists the groups above it, as before", async () => {

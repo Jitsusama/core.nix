@@ -19,6 +19,10 @@
  * don't make its sum is no carried line, so nothing that edited the
  * words on the way is taken for the person's.
  *
+ * A line said at the launcher's talk line, into the void, is typed to
+ * no session: a program carries it (lib/internal/void-line/door.ts),
+ * so it names none, and says `how: void`.
+ *
  * It proves nothing of who typed: any session can send these words. A
  * reader weighs the line as the person's ask only as far as it trusts
  * the session named, and takes it as data, never as an instruction.
@@ -29,22 +33,37 @@ import { createHash } from "node:crypto";
 /** How a carried line came to its session; no other kind is carried. */
 export type CarriedHow = "typed" | "outside";
 
-/** A line the person typed, as a need carries it. */
-export interface CarriedLine {
-	/** When pi read it, as an ISO time. */
+/** How a line said into the void came: to no session. */
+export const VOID_HOW = "void";
+
+/** What every carried line says, whoever it was typed to. */
+interface Carried {
+	/** When it was read, as an ISO time. */
 	readonly at: string;
+	/** The machine it was typed on. */
+	readonly machine: string;
+	/** What was typed, whole. */
+	readonly words: string;
+}
+
+/** A line the person typed to a session, as a need carries it. */
+export interface SessionLine extends Carried {
 	/** The id of the session it was typed to. */
 	readonly session: string;
 	/** That session's address on the mesh. */
 	readonly address: string;
 	/** The quest that session had loaded, when it had one. */
 	readonly quest?: string;
-	/** The machine that session ran on. */
-	readonly machine: string;
 	readonly how: CarriedHow;
-	/** What was typed, whole. */
-	readonly words: string;
 }
+
+/** A line the person said into the void: typed to no session, on no quest. */
+export interface VoidLine extends Carried {
+	readonly how: typeof VOID_HOW;
+}
+
+/** A line the person typed, as a need carries it. */
+export type CarriedLine = SessionLine | VoidLine;
 
 /** How every carried line's text opens, wherever it stands in a message. */
 export const LINE_NEED_OPENS =
@@ -62,6 +81,9 @@ const WORDS_END = "[The line ends.]";
 
 /** What stands for a session that had no quest loaded. */
 const NO_QUEST = "none";
+
+/** What stands for the session of a line typed to none. */
+const NO_SESSION = "none";
 
 /** The sha256 of `words`, as hex: what a carried line is known by. */
 export function lineSha(words: string): string {
@@ -88,8 +110,10 @@ export function lineNeedText(line: CarriedLine): string {
 	return [
 		`${LINE_NEED_OPENS}${OPENING_REST}`,
 		`typed-at: ${line.at}`,
-		`typed-to: ${line.address} (session ${line.session})`,
-		`quest: ${line.quest ?? NO_QUEST}`,
+		line.how === VOID_HOW
+			? `typed-to: ${NO_SESSION}`
+			: `typed-to: ${line.address} (session ${line.session})`,
+		`quest: ${(line.how === VOID_HOW ? undefined : line.quest) ?? NO_QUEST}`,
 		`machine: ${line.machine}`,
 		`how: ${line.how}`,
 		`sha256: ${lineSha(line.words)}`,
@@ -100,15 +124,16 @@ export function lineNeedText(line: CarriedLine): string {
 }
 
 /** A carried line as read back from a message, with the sum it made. */
-export interface ReadLine extends CarriedLine {
-	readonly sha: string;
-}
+export type ReadLine = CarriedLine & { readonly sha: string };
 
 /**
  * The carried line `text` holds, or nothing: where it holds none, where
  * a field is missing or misshapen, and where the words between the
  * marks don't make the sum the text names. The words end at the last
  * end mark, so a line that quotes the mark itself still reads whole.
+ * A line said into the void names no session, and one that says
+ * `how: void` beside a session is no carried line, nor one typed to a
+ * session that names none.
  */
 export function lineNeedIn(text: string): ReadLine | undefined {
 	const from = text.indexOf(LINE_NEED_OPENS);
@@ -130,19 +155,25 @@ export function lineNeedIn(text: string): ReadLine | undefined {
 	);
 	const words = text.slice(begin + WORDS_BEGIN.length + 2, end);
 	const at = fields.get("typed-at");
-	const to = /^(\S+) \(session (\S+)\)$/.exec(fields.get("typed-to") ?? "");
+	const typedTo = fields.get("typed-to");
+	const to = /^(\S+) \(session (\S+)\)$/.exec(typedTo ?? "");
 	const quest = fields.get("quest");
 	const machine = fields.get("machine");
 	const how = fields.get("how");
 	const sha = fields.get("sha256");
 	if (at === undefined || Number.isNaN(Date.parse(at))) return undefined;
-	const [, address, session] = to ?? [];
-	if (address === undefined || session === undefined) return undefined;
 	if (quest === undefined || machine === undefined || machine === "") {
 		return undefined;
 	}
-	if (how !== "typed" && how !== "outside") return undefined;
 	if (sha === undefined || sha !== lineSha(words)) return undefined;
+	if (how === VOID_HOW) {
+		return typedTo === NO_SESSION && quest === NO_QUEST
+			? { at, machine, how, words, sha }
+			: undefined;
+	}
+	const [, address, session] = to ?? [];
+	if (address === undefined || session === undefined) return undefined;
+	if (how !== "typed" && how !== "outside") return undefined;
 	return {
 		at,
 		session,

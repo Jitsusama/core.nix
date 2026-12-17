@@ -74,8 +74,17 @@ fn kept_lines(folder: &Path) -> Vec<Value> {
 }
 
 /// The last line of the day's file in `folder`.
-pub(super) fn kept_line(folder: &Path) -> Value {
+fn kept_line(folder: &Path) -> Value {
     kept_lines(folder).pop().expect("one line at the least")
+}
+
+/// The one line of the day's file in `folder`, for an act that keeps
+/// its end alone: a line beside it is a red, where the last line
+/// read by itself would pass over it.
+pub(super) fn only_kept_line(folder: &Path) -> Value {
+    let mut lines = kept_lines(folder);
+    assert_eq!(lines.len(), 1, "one line and no other: {lines:?}");
+    lines.remove(0)
 }
 
 /// Whether `skiff`'s node keeps work off osprey by a cordon of its
@@ -453,11 +462,9 @@ async fn a_program_that_ends_badly_lifts_the_cordon_and_says_its_last_words() {
     let later = Instant::now() + SETTLED_AFTER;
     assert_eq!(emptied.waiting(&may, later), Vec::<String>::new());
     let line = kept_line(&folder);
-    assert_eq!(
-        kept_lines(&folder)[0]["began"],
-        json!(true),
-        "a line as it began"
-    );
+    let lines = kept_lines(&folder);
+    assert_eq!(lines.len(), 2, "a line as it begins and one as it ends");
+    assert_eq!(lines[0]["began"], json!(true), "a line as it began");
     assert_eq!(line["ended"]["unemptied"]["code"], json!(1), "{line}");
     assert!(
         (line["ended"]["unemptied"]["said"].as_str())
@@ -551,7 +558,7 @@ async fn a_machine_emptied_is_stopped_once_nothing_is_there() {
                 folder.clone(),
             )
             .await;
-        let line = kept_line(&folder);
+        let line = only_kept_line(&folder);
         assert_eq!(
             (&line["stop"], &line["ended"]),
             (&json!("osprey"), &ends),
@@ -583,7 +590,10 @@ async fn a_machine_a_needed_path_stayed_on_is_left_up() {
     (skiff.clone())
         .asks_stop(("osprey".to_owned(), None), acting, folder.clone())
         .await;
-    assert_eq!(kept_line(&folder)["ended"], json!({"kept": ["stayed"]}));
+    assert_eq!(
+        only_kept_line(&folder)["ended"],
+        json!({"kept": ["stayed"]})
+    );
     assert_eq!(
         super::acts::asked(dir.path()),
         None,

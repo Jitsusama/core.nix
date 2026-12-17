@@ -295,7 +295,9 @@ onLinux {
   # with its cell, none drawn or asked in a browser not proven, a key
   # pausing the open cell as a steer from him, a stop and a close each
   # asked at its second press, a press with the pointer, the node's
-  # refusal in its own words, and no act drawn or asked where none may be.
+  # refusal in its own words, a pick of a choice the open cell offers
+  # asked of the launcher's daemon at a digit's second press, and no act
+  # drawn or asked where none may be.
   # And his looks (looks-live-test.py), beside a stand-in to-do daemon:
   # the foot counting one that waits and leading to its cell, the cell
   # opening to it as words that lead nowhere, and it gone once opened.

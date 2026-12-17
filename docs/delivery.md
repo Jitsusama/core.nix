@@ -85,7 +85,7 @@ orchestrator and every orchestrator's session whose pi died, on its own
 log, puts its window back and tells the orchestrator. An orchestrator is one
 named, or one with none above it that hears its own `#orchestration/`
 group or that another session names, gone or running. A session whose pi
-ended on purpose, by quitting or by a signal such as `mesh_end`'s,
+ended on purpose, by quitting, as `mesh_end` on its own address has it do, or by a signal,
 as pi's own record of the session says, or whose quest is done, stays down, and so does one a boot
 ended, its pi last running in an earlier boot: Joel reopens those when he
 asks. On 2026-11-07 a harness

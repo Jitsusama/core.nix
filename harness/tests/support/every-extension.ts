@@ -12,12 +12,14 @@
  * loader does, so each conversation gets its own module instances; its
  * factory runs and its `session_start` handlers fire inside that
  * conversation. pi is faked: what an extension registers is kept, and
- * anything else it calls answers nothing.
+ * anything else it calls answers nothing. The report also names the
+ * tools so registered that a session declares as it starts.
  */
 
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import type { ToolLoadout } from "@earendil-works/pi-coding-agent";
 import { installHost, withSession } from "../../lib/core/session/index.ts";
 import { type FakePi, fakePi } from "./fake-pi.ts";
 import { sessionHost } from "./session-host.ts";
@@ -30,6 +32,11 @@ export interface Loaded {
 	readonly added: Record<string, number>;
 	/** An extension whose load or start threw, with what it said. */
 	readonly failed: readonly string[];
+	/**
+	 * The tools a session declares as it starts, by name: those
+	 * registering activates, less any a tool's loadout hides.
+	 */
+	readonly declared: readonly string[];
 }
 
 const ROOT = join(import.meta.dirname, "..", "..");
@@ -99,6 +106,33 @@ function lenientPi(): FakePi {
 	});
 }
 
+/** The exposures pi activates a tool for as it is registered. */
+const ACTIVE_WHEN_REGISTERED = new Set(["direct", "model-only"]);
+
+/**
+ * The tools pi declares to the model as a session starts, of those an
+ * extension registered: each whose exposure registering activates,
+ * less those a tool's `prepareLoadout` hides. The loadout a hook is
+ * handed answers nothing, since the hooks here hide by name alone.
+ */
+function declaredAtStart(tools: FakePi["recorded"]["tools"]): string[] {
+	const active = tools.filter(
+		(tool) =>
+			ACTIVE_WHEN_REGISTERED.has(tool.exposure ?? "direct") &&
+			tool.defaultActive !== false,
+	);
+	const hidden = new Set(
+		active.flatMap(
+			(tool) =>
+				tool.prepareLoadout?.(nothing() as ToolLoadout)?.hiddenDeclarations ??
+				[],
+		),
+	);
+	return [...new Set(active.map((tool) => tool.name))]
+		.filter((name) => !hidden.has(name))
+		.sort();
+}
+
 /** The context a conversation's hooks get, for conversation `id`. */
 function contextFor(id: string, cwd: string): unknown {
 	const known: Record<string, unknown> = {
@@ -153,6 +187,7 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 	await import("@earendil-works/pi-coding-agent");
 	const before = listeners();
 	const failed: string[] = [];
+	const tools: FakePi["recorded"]["tools"] = [];
 	for (const id of conversations) {
 		const pi = lenientPi();
 		const { handlers } = pi.recorded;
@@ -178,6 +213,7 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 				failed.push(`session_start: ${String(error)}`);
 			}
 		}
+		tools.push(...pi.recorded.tools);
 	}
 	const after = listeners();
 	const added: Record<string, number> = {};
@@ -185,7 +221,12 @@ async function loadEveryExtension(hosted: boolean): Promise<Loaded> {
 		const grown = count - (before.get(name) ?? 0);
 		if (grown > 0) added[name] = grown;
 	}
-	return { extensions: entries.length, added, failed };
+	return {
+		extensions: entries.length,
+		added,
+		failed,
+		declared: declaredAtStart(tools),
+	};
 }
 
 const loaded = await loadEveryExtension(

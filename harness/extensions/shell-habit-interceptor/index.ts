@@ -48,7 +48,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { mendUnder, refusalUnder, sayUnder } from "../../lib/guardian/apply.ts";
 import { declareGuards, GUARDS } from "../../lib/internal/guardian/guards.ts";
-import { timedProjectsFor } from "../../lib/internal/priority/told-workplace.ts";
+import { toldByConfig } from "../../lib/internal/priority/told-workplace.ts";
 import {
 	mixedTurnRefusal,
 	STASH_SAID,
@@ -101,9 +101,9 @@ export default function shellHabitInterceptor(pi: ExtensionAPI) {
 				);
 				if (refused) return refused;
 			}
-			// A timed run is known by the words this machine's config tells,
-			// read for a command that may be one.
-			const mixed = mixedTurnRefusal(command, await timedProjectsFor(command));
+			// A timed run and a place's own builder are known by what this
+			// machine's config tells, read for each command.
+			const mixed = mixedTurnRefusal(command, await toldByConfig());
 			if (mixed) {
 				const refused = refusalUnder(
 					GUARDS.mixedTurn.name,

@@ -1,11 +1,12 @@
 //! The tests of how long a machine's measure waits for its reading
-//! of the link its sessions' harness stands at: the wait it is
-//! handed, for a reading on a thread of its own, and for no second
-//! reading while one is out. The reading that is held is held until
-//! its case frees it, by no clock, and gives up aloud where half a
-//! minute frees it of nothing; its end is told by its own thread,
-//! so the case asks once after it; one that is to answer is waited
-//! for half a minute, so a busy machine reds no case.
+//! of the link its sessions' harness stands at: the wait its
+//! sources say, for a reading on a thread of its own, and for no
+//! second reading while one is out. The reading that is held is
+//! held until its case frees it, by no clock, and gives up aloud
+//! where half a minute frees it of nothing; its end is told by its
+//! own thread, so the case asks once after it; one that is to
+//! answer is waited for half a minute, so a busy machine reds no
+//! case.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -17,7 +18,7 @@ use serde_json::Value;
 use super::super::super::built_from::Looked;
 use super::super::super::{BuiltFrom, Sources};
 use super::super::says_its_work_disk::gives_up::until_freed;
-use super::{COMMIT, measured, pointed_at, profile};
+use super::{COMMIT, a_machine_whose_profile_is, measured, pointed_at, profile};
 
 /// What the log knows the link a measure reads as.
 const HARNESS: &str = "the link of this machine's sessions' harness";
@@ -102,4 +103,42 @@ fn a_link_not_read_in_time_says_nothing_until_that_reading_ends_and_begins_no_ot
         told,
         "the log is told of the outage and of its end, once each"
     );
+}
+
+// The wait its sources say is the one the reading of the link is
+// held to, at the seam a measure reads through: a reading that
+// answers nothing until its case frees it is said as not done
+// within that wait, so the wait itself decides nothing here. That
+// a measure hands this seam its own sources is one line no case
+// asks, as with its work disk's.
+#[test]
+fn the_seam_a_measure_reads_its_harness_link_through_waits_as_long_as_its_sources_say() {
+    let home = tempfile::tempdir().expect("a folder");
+    pointed_at(home.path(), COMMIT, None);
+    let link = profile(home.path());
+    let sources = Sources {
+        reads_within: Duration::from_millis(3),
+        ..a_machine_whose_profile_is(&link)
+    };
+    let (free, wait) = until_freed();
+    let held = move |link: &Path| {
+        wait();
+        Looked::at(link)
+    };
+
+    assert_eq!(
+        BuiltFrom::starts_under_from(&sources, held).map(|read| read.commit),
+        None,
+        "a link whose reading answers nothing until it is freed is none said"
+    );
+    let at = link.display();
+    assert_eq!(
+        crate::lines::said_holding(HARNESS),
+        [format!(
+            "{HARNESS} at {at} wasn't read within 3 ms, so its measure says none of it and \
+             begins no other read until that one ends"
+        )],
+        "and the log is told the wait its sources said, never a machine's own second"
+    );
+    free.ended();
 }

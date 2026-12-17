@@ -53,7 +53,10 @@ import {
 	stampedAt,
 	writeAtomically,
 } from "./transport.ts";
+import { type TypedSayer, typedAnswered } from "./typed-mark.ts";
+import { givenUpText } from "./worker-given-up.ts";
 import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
+import { lines } from "./worker-lines.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
 import { uncountedIn, uncountedText } from "./worker-uncounted.ts";
@@ -194,6 +197,8 @@ export interface WorkerLink {
 	leasesChanged(): void;
 	/** Whether the node takes the session's leases, as far as it has answered. */
 	leasesTaken(): boolean;
+	/** Say a line of the held session's typed, on the presence's connection. */
+	readonly typed: TypedSayer;
 	/**
 	 * What the session was last told of groups the node doesn't count,
 	 * as its log says, so a reload tells it nothing it has been told:
@@ -213,6 +218,7 @@ type Awaited =
 	| { readonly kind: "leases" }
 	| { readonly kind: "tidies" }
 	| { readonly kind: "unlike"; readonly said: UnlikeKind }
+	| { readonly kind: "typed"; readonly heard: (line?: string) => void }
 	| { readonly kind: "send"; readonly message: Message };
 
 /** Opens a session's link to its node's worker socket. */
@@ -338,6 +344,18 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 	};
 	unlikeSaidBy(sayUnlike);
 
+	/** A line said typed: after the presence, and of its session alone. */
+	const sayTyped: TypedSayer = (said) =>
+		new Promise((answered) => {
+			const heard = (line?: string) => answered(typedAnswered(line));
+			if (closed || !holding || held === undefined) return heard();
+			if (said.session !== presence?.session) {
+				return heard('{"Err":"this link holds another session\'s presence"}');
+			}
+			awaited.push({ kind: "typed", heard });
+			write(held, { Typed: said });
+		});
+
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
 		write(socket, { Send: { message } });
@@ -371,6 +389,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			return tell(() => options.tidies?.(kinds));
 		}
 		if (asked.kind === "unlike") return unlike.answered(asked.said, line);
+		if (asked.kind === "typed") return asked.heard(line);
 		if (asked.kind === "presence") {
 			if (reply.ok) {
 				retries.hold = firstRetry;
@@ -474,6 +493,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			leases.dropped();
 			unlike.dropped();
 			watching?.destroy();
+			for (const one of awaited) if (one.kind === "typed") one.heard();
 			const unanswered = awaited
 				.splice(0)
 				.flatMap((one) => (one.kind === "send" ? [one.message] : []));
@@ -605,6 +625,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		},
 		leasesChanged: leases.changed,
 		leasesTaken: leases.takes,
+		typed: sayTyped,
 		relay(message) {
 			if (closed) {
 				refuse({
@@ -688,7 +709,10 @@ export function refusalText(refusal: Refused): string {
 		case "unsettled":
 			return `Message ${refusal.id ?? "(no id)"} was answered for by the node, but this session couldn't note it, so its own reading of that send may be stale: ${refusal.why}`;
 		case "presence":
-			return `The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`;
+			return (
+				givenUpText(refusal) ??
+				`The node refused this session's presence, so peers elsewhere can't find it: ${refusal.why}`
+			);
 		case "watch":
 			return `The node refused this session's watch, so messages from elsewhere don't reach it: ${refusal.why}`;
 		case "leases":
@@ -696,93 +720,4 @@ export function refusalText(refusal: Refused): string {
 		default:
 			return `The node refused something: ${refusal.why}`;
 	}
-}
-
-/**
- * Calls back with each whole line a socket's text holds, as it comes.
- * A line that throws is told through `refuse`, as of the connection
- * `what` names, and the next read: a throw out of a socket's listener is
- * an uncaught exception, which ends pi. A line past `most`, its end
- * come or not, is told and held no longer, so a node gone wrong can't
- * fill pi's memory, and no tail of it is read as a line. The presence's
- * connection hangs up, since a tail there would answer the wrong request,
- * and opens again as after any drop, what went unanswered going again.
- * The watch (`skipsOverlong`) drops that one line through its end and
- * reads on: hung up, it would ask again from where it took up and hear
- * the same line, again and again, and nothing after it.
- *
- * A line comes in pieces, each searched for its end alone and all
- * joined once: joined and searched whole at every piece, a line near
- * the most would cost the square of its length (`hearAt`, node.ts).
- */
-function lines(
-	socket: Socket,
-	each: (line: string) => void,
-	refuse: (refusal: Refused) => void,
-	reads: {
-		readonly what: "presence" | "watch";
-		readonly most: number;
-		readonly skipsOverlong?: boolean;
-	},
-): (chunk: string) => void {
-	const { what, most } = reads;
-	// The line that hasn't ended yet, as it came, and how long it is.
-	let pieces: string[] = [];
-	let length = 0;
-	// Whether what comes until the next end of line belongs to one dropped.
-	let skipping = false;
-	const forget = () => {
-		pieces = [];
-		length = 0;
-	};
-	/** Tells a line past the most, answering whether the reading goes on. */
-	const overlong = (): boolean => {
-		forget();
-		if (reads.skipsOverlong === true) {
-			refuse({
-				what: "unkept",
-				why: `the node said it in a line over ${most} characters, which was dropped`,
-			});
-			return true;
-		}
-		refuse({ what, why: `it said a line over ${most} characters` });
-		socket.destroy();
-		return false;
-	};
-	const hear = (line: string) => {
-		if (line.trim() === "") return;
-		try {
-			each(line);
-		} catch (error) {
-			refuse({ what, why: `a line it heard failed: ${String(error)}` });
-		}
-	};
-	return (chunk) => {
-		if (socket.destroyed) return;
-		let from = 0;
-		for (
-			let end = chunk.indexOf("\n");
-			end >= 0;
-			end = chunk.indexOf("\n", from)
-		) {
-			const ended = length + end - from;
-			pieces.push(chunk.slice(from, end));
-			from = end + 1;
-			if (skipping) {
-				skipping = false;
-				forget();
-			} else if (ended > most) {
-				if (!overlong()) return;
-			} else {
-				const line = pieces.join("");
-				forget();
-				hear(line);
-			}
-		}
-		if (skipping || from >= chunk.length) return;
-		pieces.push(chunk.slice(from));
-		length += chunk.length - from;
-		// Past the most with no end yet: held no longer, its tail no line.
-		if (length > most) skipping = overlong();
-	};
 }

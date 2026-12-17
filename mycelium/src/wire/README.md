@@ -34,6 +34,11 @@ What `../wire.rs` keeps apart from itself for its length:
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
+- `marked.rs`: the person's marks: a pi's word that a line was typed
+  in it, the ask whether one was, a session's ask of a steer it took
+  and a link's end asking one that crossed be marked, each read
+  whatever its shape with the words it is refused in, and what a
+  node answers of a mark it holds.
 - `model.rs`: the model a sprout's session runs on, as a socket is
   told it.
 - `none_joined.rs`: what a start says of the terminals that ever
@@ -48,11 +53,18 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `returned.rs`: what a session's own machine's node says of its
+  return after a boot and of the holds it stood in before, read so
+  that a word this build can't read costs that word alone and is
+  noted by its key.
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
 - `sprout.rs`: new work to start a session on, as a socket is asked
-  for it.
+  for it, and what it says of the screen its session has.
+- `stands.rs`: how a session stands on the machine asked, as its
+  node says it of an id, the bounds of an ask for it and how it is
+  said in a terminal.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
 - `starts_act.rs`: what a node's book of starts is asked to do.
@@ -75,3 +87,7 @@ What `../wire.rs` keeps apart from itself for its length:
   it began no session, and the most bytes such an ask may name.
 - `watch.rs`: what a watch asks for, as a socket is asked for one:
   which groups' messages, how many first, and whether sessions too.
+- `words.rs`: a word another program said, read by the crate's one
+  reader of a heard word: one read for what it says, and one an ask
+  or an answer keeps as it was said, alone, or none, in a list or in
+  an object, refused where a record would pass it on to no reader.

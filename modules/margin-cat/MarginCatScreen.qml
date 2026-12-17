@@ -874,6 +874,12 @@ PanelWindow {
     // goes by other tops where her own way is a climb.
     property var bound: null
     property var crossed: null
+    // Those tiles whatever she does, sat too, where `bound` is null, and never null: her
+    // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
+    // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
+    // top"). A binding of its own, so it's worked out as a tile moves and not as she does.
+    readonly property var glass: Shown.glass(Paths.columns(tilesOf(space?.id), 0),
+        modelData?.width ?? 0)
     function binds(): void {
         const walks = moving === null;
         const said = !walks ? (movingTo === null ? null
@@ -2280,6 +2286,7 @@ PanelWindow {
             sitting: window.going === null,
             departing: window.departing,
             bound: window.bound,
+            tiles: window.glass,
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,

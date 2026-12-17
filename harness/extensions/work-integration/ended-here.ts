@@ -33,7 +33,8 @@ function parkedOf(parks: string | undefined): ReadonlySet<string> | undefined {
 /**
  * The sign: why each session asked of can't be counted ended here.
  * `live` names the sessions on the mesh now and those nobody closed,
- * as the sweep's own sign of them does.
+ * by this machine's records alone: the sweep's own sign leaves out
+ * one the node says ended, which is no word of this machine's.
  */
 export function endedHereSign(
 	live: () => Promise<ReadonlySet<string>>,

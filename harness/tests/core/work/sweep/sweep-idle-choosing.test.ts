@@ -24,6 +24,30 @@ const IDLE = IDLE_HELD_MS + 60_000;
 const HOUR = 60 * 60 * 1000;
 
 /**
+ * What git was asked by `args`, past the options before its command:
+ * the tree, the settings and the locks it is told to leave. That each
+ * read goes with the file monitor off is the live cases' to prove.
+ */
+function wordsTo(args: readonly string[]): string {
+	let at = 0;
+	while (args[at]?.startsWith("-")) {
+		at += args[at] === "-C" || args[at] === "-c" ? 2 : 1;
+	}
+	return args.slice(at).join(" ");
+}
+
+/**
+ * What git is made to answer of a snapshot clean at `commit`, by what
+ * it is asked past its options, as {@link wordsTo} reads them.
+ */
+const cleanAt = (commit: string): Record<string, string> => ({
+	"rev-parse HEAD": commit,
+	"reflog --format=%H HEAD": commit,
+	"rev-parse --absolute-git-dir": "/nowhere/.git",
+	"status --porcelain=v1 --untracked-files=all": "",
+});
+
+/**
  * `count` snapshots at paths nothing stands at, each idle an hour longer
  * than the next and clean by what git is made to answer, with a choice
  * that records where git was asked, so choosing is seen without a disk.
@@ -38,12 +62,7 @@ function idleFakes(count: number) {
 		owners: [RUNNING],
 		usedAt: now - IDLE - at * HOUR,
 	}));
-	const answers: Record<string, string> = {
-		"rev-parse HEAD": commit,
-		"reflog --format=%H HEAD": commit,
-		"rev-parse --absolute-git-dir": "/nowhere/.git",
-		"status --porcelain=v1 --untracked-files=all": "",
-	};
+	const answers = cleanAt(commit);
 	const judgedIn = new Set<string>();
 	const asked = new Map(trees.map((tree) => [tree.path, tree.usedAt]));
 	const choice: IdleChoice = {
@@ -52,7 +71,7 @@ function idleFakes(count: number) {
 			if (where !== undefined) judgedIn.add(where);
 			return {
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			};
 		},
@@ -113,17 +132,12 @@ describe("choosing the snapshots to take", () => {
 		const asked = new Map(
 			[...busy, ...free].map((tree) => [tree.path, tree.usedAt]),
 		);
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([...busy, ...free], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],
@@ -291,17 +305,12 @@ describe("choosing the snapshots to take", () => {
 		});
 		const dated = snapshot("dated");
 		const undated = snapshot("undated");
-		const answers: Record<string, string> = {
-			"rev-parse HEAD": commit,
-			"reflog --format=%H HEAD": commit,
-			"rev-parse --absolute-git-dir": "/nowhere/.git",
-			"status --porcelain=v1 --untracked-files=all": "",
-		};
+		const answers = cleanAt(commit);
 
 		const chosen = await idleSnapshots([undated, dated], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],

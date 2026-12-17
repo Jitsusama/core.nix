@@ -48,6 +48,7 @@ import {
 import { namesChange, proposedKey } from "../../mesh/looks/own-changes.ts";
 import type { Stands } from "../../mesh/looks/own-landed.ts";
 import { standsSaid } from "../../mesh/looks/stands-kept.ts";
+import { saidAfar } from "../../mesh/looks/written-by.ts";
 import { isRecord } from "../record.ts";
 import {
 	AHEAD_MOST_MS,
@@ -187,7 +188,7 @@ function sharedChangesIn(
 	if (parsed === undefined) return "it isn't a JSON object";
 	const { written, more, changes } = parsed;
 	const at = writtenAt(written);
-	if (parsed.quest !== quest) return "it names another quest, or none";
+	if (parsed.quest !== quest) return "it names another hypha, or none";
 	if (parsed.machine !== machine) {
 		return "it names another machine than its name does, or none";
 	}
@@ -308,7 +309,11 @@ export function keepSharedChanges(kept: KeptHere): boolean {
 			: sharedChangesIn(seen, kept.quest, kept.machine, kept.now);
 	const before = typeof read === "string" ? undefined : read;
 	const newest = kept.changes
-		.map((one) => ({ ...one, url: one.url.trim() }))
+		// Said as a reader takes it, so the file reads back as written.
+		.map(({ url, stands }) => ({
+			url: url.trim(),
+			...(stands === undefined ? {} : { stands: saidAfar(stands) }),
+		}))
 		.filter((one) => mayBeSaid(one.url))
 		.sort((a, b) => readAt(b) - readAt(a));
 	const changes = newest.slice(0, SHARED_CHANGES_MOST);
@@ -371,7 +376,7 @@ export function sharedChangesFrom(
 	for (const name of files.slice(SHARED_CHANGE_FILES_MOST)) {
 		unread.push({
 			name,
-			why: `it is past the ${SHARED_CHANGE_FILES_MOST} files read for a quest`,
+			why: `it is past the ${SHARED_CHANGE_FILES_MOST} files read for a hypha`,
 		});
 	}
 	for (const name of files.slice(0, SHARED_CHANGE_FILES_MOST)) {

@@ -9,6 +9,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::asker::asked;
+use super::super::presence;
 use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
@@ -595,6 +596,91 @@ async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none(
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = unheld(dir.path());
     assert!(marks_its_hold(&machine, &old).await, "before any look");
+}
+
+// A sprout's pi makes its own id, so its hold's command names none,
+// and it names itself again as its first run starts: inside the
+// minute before the node's next look. Held as its hold's own only
+// at a look, it marked the hold it was started for, which was told
+// of no asker from then on, so a harness named a sprout's first pi
+// nothing, and one started again came back on a new record. The
+// node keeps its presence on this socket, in the hold its process
+// runs in, before it can name anything: it is that hold's from then.
+#[tokio::test]
+async fn a_session_present_as_it_begins_is_its_holds_own_before_any_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let its = minted(jiff::Timestamp::now(), 1);
+    let said = json!({"Presence": {"presence": presence(&its, "7WRKR1")}});
+    let (_present, kept) = asked(client_with(&machine, &Holdings::default()), said).await;
+    assert_eq!(kept, json!({"Ok": "Present"}), "its presence is kept");
+    let after = told_once_named(&machine, &its).await;
+    still_told(&machine, &after, "present as it begins, with no look yet");
+    assert_eq!(
+        machine.in_holds.first_of("5e551011").as_deref(),
+        Some(&*its),
+        "and it is the hold's first"
+    );
+}
+
+// A pi can't tell a node that takes a session at its presence from
+// one before it, which marks the hold for good on a naming inside
+// the first minute, so its harness named a sprout's first pi
+// nothing on either. The record a hold's process reads of its own
+// hold says the session the node holds as that hold's own, beside
+// what its holder keeps, and says no such word while it holds none.
+#[tokio::test]
+async fn a_holds_own_record_says_the_session_its_node_holds_as_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let record = json!({"HeldOwn": {}});
+    let client = client_with(&machine, &Holdings::default());
+    let (_, before) = asked(client, record.clone()).await;
+    let said = before.pointer("/Ok/HeldOwn").and_then(Value::as_object);
+    assert!(
+        said.is_some_and(|said| said.contains_key("id") && !said.contains_key("own_session")),
+        "its record, and no session held yet: {before}"
+    );
+    let its = minted(jiff::Timestamp::now(), 1);
+    let present = json!({"Presence": {"presence": presence(&its, "7WRKR1")}});
+    let (_present, kept) = asked(client_with(&machine, &Holdings::default()), present).await;
+    assert_eq!(kept, json!({"Ok": "Present"}), "its presence is kept");
+    let (_, after) = asked(client_with(&machine, &Holdings::default()), record).await;
+    assert_eq!(
+        after.pointer("/Ok/HeldOwn/own_session"),
+        Some(&json!(its)),
+        "the session held as its own: {after}"
+    );
+}
+
+// What a presence takes is held to what a look takes of one seen
+// as it begins. A session the node first sees long after its id
+// says it began is no hold's by its presence, and one present
+// after the hold's first is not that hold's own: each marks the
+// hold by naming itself, as it did before a presence took any.
+#[tokio::test]
+async fn a_presence_takes_no_session_begun_long_before_nor_one_after_its_holds_first() {
+    let now = jiff::Timestamp::now();
+    let kept = |machine: &Shared<Memory>, session: &str, address: &str| {
+        let said = json!({"Presence": {"presence": presence(session, address)}});
+        asked(client_with(machine, &Holdings::default()), said)
+    };
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let old = minted(now - jiff::SignedDuration::from_hours(1), 1);
+    let (_present, said) = kept(&machine, &old, "7WRKR1").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "its presence is kept");
+    assert!(marks_its_hold(&machine, &old).await, "begun long before");
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = unheld(dir.path());
+    let (its, later) = (minted(now, 1), minted(now, 2));
+    let (_first, said) = kept(&machine, &its, "7WRKR1").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "the first is kept");
+    let (_second, said) = kept(&machine, &later, "7WRKR2").await;
+    assert_eq!(said, json!({"Ok": "Present"}), "and the one after it");
+    assert!(marks_its_hold(&machine, &later).await, "after the first");
 }
 
 // The same round (000112 F5 and F11): «at any look» rested on seats

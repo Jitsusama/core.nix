@@ -29,6 +29,7 @@ import {
 import { type Exec, spawnExec } from "../../../lib/core/exec/index.ts";
 import { queueFolder } from "../../../lib/internal/priority/folder.ts";
 import { whatOf } from "../../../lib/internal/priority/queue.ts";
+import { BEFORE_TOLD } from "../../../lib/internal/priority/told-before.ts";
 import { queueHeavyWork } from "../../../lib/internal/priority/turn.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 import {
@@ -59,6 +60,7 @@ beforeEach(() => {
 			cgroupOf: () => undefined,
 		}),
 		session: "session-a",
+		told: () => BEFORE_TOLD,
 		room: () => ({
 			availableGib: 40,
 			memoryPressure: 0,

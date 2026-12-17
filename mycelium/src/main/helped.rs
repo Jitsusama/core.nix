@@ -1,5 +1,7 @@
-//! What `mycelium --help`, each command's own help and bare `mycelium`
-//! say. Every help is laid in the order core.nix's docs/commands.md
+//! What `mycelium --help` and each command's own help say, and where
+//! a command typed with none of those under it, bare `mycelium` among
+//! them, prints that help: on stdout, ending done, since only a leaf
+//! acts. Every help is laid in the order core.nix's docs/commands.md
 //! gives one at every level: the line to type, one line saying what it
 //! is for, what it takes or lists, an example, its options, and a
 //! closing line that names the next help to run. The root sets its
@@ -19,6 +21,7 @@ use std::process::ExitCode;
 use clap::builder::{Resettable, Styles};
 use clap::{CommandFactory as _, FromArgMatches as _, Parser as _};
 use terminal_kit::layout::wrapped;
+use terminal_kit::{Colour, Environment, Ink, Pen};
 
 use super::{Action, HELP_WIDTH, tabled};
 
@@ -151,9 +154,11 @@ pub(super) fn every_help_laid(root: clap::Command) -> clap::Command {
 /// options, and a closing line. What its help says at length past the
 /// first line, which clap sets ahead of the line to type, stands under
 /// its options where `--help` asks for it whole, every word as it is
-/// declared. The options every command takes are left out of it, since
-/// the root lists them once and the closing line names where. The
-/// commands under it are laid the same.
+/// declared. Where it declares options its short help leaves out, that
+/// help closes by naming the one that lists them. The options every
+/// command takes are left out of it, since the root lists them once
+/// and the closing line names where. The commands under it are laid
+/// the same.
 fn below(command: clap::Command) -> clap::Command {
     // clap's own `help`, which a command that lists commands is given.
     if command.get_name() == "help" {
@@ -182,6 +187,17 @@ fn below(command: clap::Command) -> clap::Command {
     } else {
         CLOSING_BELOW.to_owned()
     };
+    // A short help that leaves options to the one asked at length
+    // closes on that one, the next to run.
+    let brief = if command
+        .get_arguments()
+        .any(clap::Arg::is_hide_short_help_set)
+    {
+        let typed = command.get_bin_name().unwrap_or_else(|| command.get_name());
+        format!("Run '{typed} --help' for every option.")
+    } else {
+        closing.clone()
+    };
     // Its first line as `--help` says it, full stop and all, and the
     // rest of what it says at length.
     let at_length = command
@@ -202,11 +218,11 @@ fn below(command: clap::Command) -> clap::Command {
             command = command.long_about(first);
             format!("{rest}\n\n{closing}")
         }
-        None => closing.clone(),
+        None => closing,
     };
     command
         .help_template(template)
-        .after_help(closing)
+        .after_help(brief)
         .after_long_help(whole)
         .mut_args(|option| {
             if option.is_global_set() {
@@ -239,9 +255,15 @@ fn may_be_asked() -> bool {
 /// for help, since laying it reads every command's declaration a second
 /// time, which every other line typed would pay for and never see.
 pub(super) fn template() -> String {
-    if !may_be_asked() {
-        return AS_CLAP_HAS_IT.to_owned();
+    if may_be_asked() {
+        headed()
+    } else {
+        AS_CLAP_HAS_IT.to_owned()
     }
+}
+
+/// The template of the root's help, its commands under their headings.
+fn headed() -> String {
     let commands = <Action as clap::Subcommand>::augment_subcommands(clap::Command::new("m"));
     let said: Vec<(&str, String)> = commands
         .get_subcommands()
@@ -306,14 +328,38 @@ fn laid(said: &[(&str, String)], cells: usize) -> String {
     drawn
 }
 
-/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
-/// command say where it has no state of its own to show: what it is for,
-/// an example and where its help is. It changes nothing, so it ends done.
+/// What bare `mycelium` says: the help `-h` draws, as core.nix's
+/// docs/commands.md has a command with commands under it say typed
+/// with none of them.
 pub(super) fn bare() -> ExitCode {
-    let said = "mycelium: a nimble core for agent networks\n\n\
-                Example:\n  mycelium networks\n\n\
-                Every command: mycelium --help\n";
-    // Said where nobody reads any more, it has still been answered.
+    let root = super::Command::command().help_template(headed());
+    group(&mut every_help_laid(root), &Environment::here())
+}
+
+/// Ends with the help of `group`, a command typed alone, with none of
+/// its own and nothing after it. It is what was asked: on stdout, inked
+/// where the kit would ink stdout, ending done, since only a leaf acts
+/// and a help starts nothing.
+pub(super) fn group(group: &mut clap::Command, environment: &Environment) -> ExitCode {
+    let said = drawn(group, environment.stdout, environment);
+    // Said where nobody reads any more, it was still answered.
     let _ = io::stdout().lock().write_all(said.as_bytes());
     ExitCode::SUCCESS
+}
+
+/// The help of `group`, a command typed with none of its own, as it is
+/// said where `terminal` says whether one reads it: inked where the kit
+/// would ink there. A group whose line went on and still named none
+/// asked wrongly, and the command says this where its mistakes go.
+pub(super) fn drawn(
+    group: &mut clap::Command,
+    terminal: bool,
+    environment: &Environment,
+) -> String {
+    let help = group.render_help();
+    if Pen::new(Ink::decide(terminal, Colour::Auto, environment), None).inks() {
+        help.ansi().to_string()
+    } else {
+        help.to_string()
+    }
 }

@@ -44,7 +44,7 @@ fn record(dir: &Path, source: &str) -> Option<Value> {
 
 /// Runs `case` against a worker machine's node in `dir` whose start
 /// line `opens` what cells sense, ending the node after.
-async fn on_a_node(dir: &Path, opens: bool, case: impl FnOnce(&Path) + Send + 'static) {
+pub(super) async fn on_a_node(dir: &Path, opens: bool, case: impl FnOnce(&Path) + Send + 'static) {
     let socket = dir.join("mycelium").join("work.sock");
     let store = Memory::default();
     let worker = dir.join("worker").join("socket");

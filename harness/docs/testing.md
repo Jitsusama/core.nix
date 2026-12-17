@@ -376,8 +376,13 @@ only that origin's branches say its commit has moved: one that names
 another origin, or none, lies out its seven days unless main holds its
 commit. So `here/` holds the last three hours' runs and the heads
 still standing unmerged. The gate's store beside it holds origin's
-history once, as any clone does, and grows only as the repository
-does.
+history once, as any clone does, and the heads its gates named in the
+last fourteen days (`GATE_STORE_KEPT_DAYS`). `merge-gate.sh` takes a
+commit no gate has named since as its own work ends, never one its
+run named, and has git collect what such commits alone held, once in
+a day (`scripts/gate-store-kept.sh`). A commit that went is fetched
+again by the gate next asked for it, so the store grows only as the
+repository does.
 
 The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
@@ -496,8 +501,8 @@ no failing test again, so a red there may be main's own.
 
 A path both moved is passed over where main's own
 `scripts/both-moved-by-rules.txt` names it: a `README.md`, a list
-under `tests/package`, and a data file named singly that nothing
-but those rules reads. Each line of the list is a path under the
+under `tests/package`, a rule there that holds its rows itself,
+and a data file named singly that nothing but those rules reads. Each line of the list is a path under the
 package, and one that could name a path outside it leaves the whole
 list unread. Git must still join the two, and the result
 names each path passed so on a line opening `by-rules `. Any other

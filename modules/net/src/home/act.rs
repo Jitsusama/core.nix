@@ -26,13 +26,13 @@ use serde_json::{Value, json};
 use terminal_kit::{Context, Environment, Exit, Failure};
 
 use super::{POWER, told};
-use crate::homekit;
 use crate::homekit::heard::Reading;
 use crate::model::{Device, Network, ScreenApp, Television};
 use crate::serve::{Mend, Served, Vouched};
 use crate::television::apps::open::{self as app_acts, Patience};
 use crate::television::apps::plain_id;
 use crate::television::power::{self, Set};
+use crate::{companion, homekit};
 
 /// What a row's act asks by, the daemon's own ask.
 pub const ASK: &str = "home";
@@ -211,6 +211,11 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             control: "power",
             to,
         } => {
+            // An Apple TV's power is its line's, asked as it's set, and the
+            // record holds none of it to mend.
+            if let Ok(apple_tv) = found(&network, device, "TV", companion::is_apple_tv) {
+                return powered_apple_tv(apple_tv, to);
+            }
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             let heard = powered(to, || (acting.power)(&network, television, to))?;
             // A wake nobody heard asks for no mend: the TV stays as the
@@ -237,7 +242,9 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
             Ok(())
         }
         Asked::Press { device, key } => {
-            let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
+            let television = found(&network, device, "TV", |listed| {
+                listed.television.is_some() || companion::is_apple_tv(listed)
+            })?;
             // By its id, which the command's lookup takes first: a TV's is
             // its hardware address, one to a device, so no name another
             // device shares can turn the press aside.
@@ -391,19 +398,33 @@ fn found<'a>(
         .ok_or_else(|| ("no-device", format!("net knows no {kind} {id}")))
 }
 
+/// Sets an Apple TV's power to `to` by running `home devices ID power`,
+/// which presses its sleep or wake key and asks until it stands so. A
+/// word no row offers is refused before anything runs.
+fn powered_apple_tv(apple_tv: &Device, to: &str) -> Result<(), Refusal> {
+    power_word(to)?;
+    ran(&apple_tv.id, &["devices", &apple_tv.id, "power", to])
+}
+
 /// Sets the TV's power to `to` by `power`, the step `home devices NAME
 /// power` takes, which asks the TV now, under a turn of its own, before
 /// its power key, which turns it either way, is pressed: what the record
 /// last said decides nothing. It answers what was heard of the TV. A word
 /// no row offers is refused before anything runs.
 fn powered(to: &str, power: impl FnOnce() -> Result<Set, Refusal>) -> Result<Heard, Refusal> {
-    if !POWER.contains(&to) {
-        return Err((
-            "bad-ask",
-            format!("a TV's power is {}, not {to}", POWER.join(" or ")),
-        ));
-    }
+    power_word(to)?;
     Ok(Heard::of(&power()?))
+}
+
+/// Refuses a power word no row offers.
+fn power_word(to: &str) -> Result<(), Refusal> {
+    if POWER.contains(&to) {
+        return Ok(());
+    }
+    Err((
+        "bad-ask",
+        format!("a TV's power is {}, not {to}", POWER.join(" or ")),
+    ))
 }
 
 /// Sets `television`'s power to `to` by the step `home devices NAME power`

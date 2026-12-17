@@ -68,6 +68,10 @@ describe("the web section's token rules", () => {
 			"a word no command can be started with",
 			{ host: "a.example", command: ["mint", "a\0b"] },
 		],
+		[
+			"a browser that is a word",
+			{ host: "a.example", browser: "yes", command: MINT },
+		],
 		["a path that starts nowhere", { ...DOCS, path: "docs" }],
 		["a path that is the whole host", { ...DOCS, path: "/" }],
 		["a path that climbs", { ...DOCS, path: "/docs/../all" }],
@@ -88,6 +92,14 @@ describe("the web section's token rules", () => {
 		});
 
 		expect(read).toEqual([DOCS, { ...DOCS, path: "/guides/first-steps" }]);
+	});
+
+	it("takes a rule's word that a browser may be lent its token", () => {
+		const rule = { host: "pages.example", browser: true, command: MINT };
+
+		const read = taken({ tokens: [rule, { ...rule, browser: false }] });
+
+		expect(read).toEqual([rule, { host: "pages.example", command: MINT }]);
 	});
 
 	it("takes a program by its name or by its whole path", () => {
@@ -173,6 +185,35 @@ describe("the rule a read goes by", () => {
 			const rule = ruleFor([DOCS, whole], "https://docs.example/all");
 
 			expect(rule).toBe(whole);
+		});
+	});
+
+	describe("where a browser asks", () => {
+		const open: TokenRule = {
+			host: "open.example",
+			browser: true,
+			command: MINT,
+		};
+		const lent: readonly TokenRule[] = [open, ...rules];
+
+		it("is a rule that says a browser may be lent its token", () => {
+			expect(ruleFor(lent, "https://open.example/a", "browser")).toBe(open);
+		});
+
+		it("is none for a rule that doesn't say so, which a read still goes by", () => {
+			const address = "https://data.example/a";
+
+			expect(ruleFor(lent, address, "browser")).toBeUndefined();
+			expect(ruleFor(lent, address, "read")).toBe(rules[1]);
+			expect(ruleFor(lent, address)).toBe(rules[1]);
+		});
+
+		it("passes over a rule that doesn't say so for a later one that does", () => {
+			const reads: TokenRule = { host: "open.example", command: ["reads"] };
+			const address = "https://open.example/a";
+
+			expect(ruleFor([reads, open], address, "browser")).toBe(open);
+			expect(ruleFor([reads, open], address)).toBe(reads);
 		});
 	});
 

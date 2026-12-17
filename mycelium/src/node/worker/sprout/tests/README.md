@@ -220,7 +220,23 @@ to an area, each a module of `tests.rs` that shares its helpers:
   at its worker socket shows: none the judge counts nothing of, a
   session presents in, parked or inside its bound, and the one run
   not presenting for that bound, its session begun by its line in
-  the line's fence and told what was ended and who asked.
+  the line's fence and told what was ended and who asked. And the
+  regrow the node asks of itself past a judgement: of a program
+  that has used no processor for thirty seconds, never of one that
+  used some within them; of one the kernel says nothing of only
+  once it is shown still, however long that takes; of one that
+  works past its judgement only once it stands still; refused,
+  once, of a session that ended itself and of a hold that holds
+  its session no longer.
+- `regrows_refused.rs`: what such a regrow is refused in and what
+  a refusal leaves. The refusal of a hold still counted is one
+  line under 240 characters where its session's name is 128
+  letters, said by its two ends. A hold whose session the node
+  before this one left is ended for no regrow until thirty seconds
+  past its judgement, and for the first asked from then. And where
+  a regrow ended a hold and its begin was then refused, the look
+  after keeps the line and lays it aside two minutes on, and the
+  regrow asked again goes by it.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
@@ -237,7 +253,20 @@ to an area, each a module of `tests.rs` that shares its helpers:
   anything refused, and none told on a connection that holds a
   presence. It holds the helper that asks one connection several
   asks in turn, each answer waited for ten minutes, past the five
-  a sprout's asker is kept.
+  a sprout's asker is kept. An ask from a hold that lists no one
+  session is refused in one line that names no act, ending on
+  asking again only where no session says the hold; the book is
+  held once for an answer, and each lane's end is looked for apart
+  from the node's thread.
+- `told_own.rs`: the edges of that telling, each time handed: a
+  hold named by what is no id is no lane; of two under one id the
+  later dated is told, on either machine; a lane beside with no
+  session listed, or none living, is told with no address; one
+  here that can't be looked for is taken to live; a starter named
+  in small letters is the asking cell; the read writes nothing in
+  the book or the log; a lane whose end was relayed, answered or
+  not, is told as any other two days on; and the lanes come by
+  machine and then by hold.
 - `start_behind.rs`: what the line of a plain start a cell's session
   asks at the node's own socket keeps of who asked it. Nothing, of
   one that says nothing of the person, the log told nothing. Of one
@@ -290,10 +319,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   read, as off Linux they never can; and a session that says how its
   own hold stood is refused. The cases that read a start kept at the
   node's own socket are held to Linux.
-- `unlike.rs`: what a sprout refused the machine it names is counted
-  as. Each such refusal is counted in the file of the node's realm
-  as a difference from a machine made for the person, and a sprout
-  that begins as none; the helpers a run's cases count by are here.
+- `unlike.rs`: what a sprout refused the machine it names, one
+  refused for its hold's fence and one refused a folder outside its
+  hold's tree are counted as. Each such refusal is counted in the
+  file of the node's realm as a difference from a machine made for
+  the person, and a sprout that begins, or names what is no folder,
+  as none; the helpers a run's cases count by are here.
 - `what_works.rs`: what a sprout refused for its asker's own fault
   ends on, held whole: words past the most a lane is told say how
   many they were, and a folder named that isn't there, isn't a folder

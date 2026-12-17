@@ -66,6 +66,15 @@ describe("a sprout's arguments", () => {
 		]);
 	});
 
+	it("names the cell that asks where one does, never beside the person's word, and never from a worker's session", () => {
+		expect(
+			sproutArguments({ words: "tea", asker: "42P0R4", behind: true }),
+		).toEqual(["sprout", "-o", "json", "--asker=42P0R4", "--", "tea"]);
+		expect(
+			sproutArguments({ words: "tea", asker: "42P0R4", worker: true }),
+		).toEqual(["sprout", "-o", "json", "--", "tea"]);
+	});
+
 	it("leaves out a folder or machine given as blank", () => {
 		expect(sproutArguments({ words: "tea", folder: " ", on: "" })).toEqual([
 			"sprout",

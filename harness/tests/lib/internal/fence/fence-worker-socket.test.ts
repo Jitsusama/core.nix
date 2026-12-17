@@ -260,7 +260,6 @@ describe("a strict command on a machine whose node serves a worker socket", () =
 	const strict = (served = false): Extract<Sandbox, { kind: "strict" }> => ({
 		kind: "strict",
 		landrun: "/bin/landrun",
-		workerSockets: diskWith({ sockets: [WORKER] }),
 		grants: GRANTING_NONE,
 		...(served ? { served } : {}),
 	});
@@ -275,16 +274,16 @@ describe("a strict command on a machine whose node serves a worker socket", () =
 		return wrap ? wrap("true") : "";
 	};
 
-	it("is handed where the socket is, and Landlock lets it reach the folder", () => {
+	// Strict is the fence for a stranger's text, and the socket leads to
+	// the mesh: a strict command on a cloud machine listed the mesh's
+	// sessions through it on 16 December 2026.
+	it("is a session's own command handed nothing of it, and Landlock told of no folder", () => {
 		const made = text(WORKER);
-		expect(made, "the strict command wasn't handed the socket").toContain(
-			`MYCELIUM_WORKER_SOCKET='${WORKER}'`,
+		expect(made, "the strict command was handed the socket").not.toContain(
+			"MYCELIUM_WORKER_SOCKET",
 		);
-		expect(made, "landrun wasn't told to hand it on").toContain(
-			"--env MYCELIUM_WORKER_SOCKET",
-		);
-		expect(made, "Landlock wasn't told of the folder").toContain(
-			`--unix '${WORKER_SOCKET_FOLDER}'`,
+		expect(made, "Landlock was told of the folder").not.toContain(
+			WORKER_SOCKET_FOLDER,
 		);
 	});
 

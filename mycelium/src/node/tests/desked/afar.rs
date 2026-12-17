@@ -6,6 +6,7 @@
 //! with a cell running anywhere wakes none parked here.
 
 use super::woken::{parked, woken_for};
+use super::words::held_beside;
 use super::*;
 
 /// The desk's quest listing `s-far`, whose cell `DESK04` runs on
@@ -18,22 +19,8 @@ fn desk_afar() -> Machine {
 }
 
 /// The node's question to the desk's cell on `osprey`, in `words`.
-fn asks_afar(words: String) -> Line {
+pub(super) fn asks_afar(words: String) -> Line {
     line("mycelium@skiff", "@DESK04", "question", words)
-}
-
-/// The `words` a desk's cell on another machine is fed of a change,
-/// as the start of its turn, naming each of `changes` held beside it.
-fn held_beside(words: &str, changes: &[&str]) -> String {
-    words.replacen(
-        ". The node feeds",
-        &format!(
-            ". Held beside it and said in this line alone, each as much your desk's as \
-             this: {}. The node feeds",
-            changes.join(", ")
-        ),
-        1,
-    )
 }
 
 // A desk kept on a worker machine was fed nothing: the node fed a

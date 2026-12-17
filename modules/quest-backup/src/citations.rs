@@ -24,8 +24,12 @@ static MENTION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"[^\s\x1c-\x1f`'"()<>\[\]|,;]*attachments/[^\s\x1c-\x1f`'"()<>\[\]|,;]*"#)
         .expect("the mention pattern is valid")
 });
-static QUEST_ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"QEST-\d{8}-[0-9A-Z]{6}").expect("the quest id pattern is valid"));
+// A quest's id opens with QEST, or with HYPH as a hypha's does once
+// its record is named in the mycelium's words; a mention under either
+// names its owner.
+static QUEST_ID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?:QEST|HYPH)-\d{8}-[0-9A-Z]{6}").expect("the quest id pattern is valid")
+});
 
 /// Which of a quest's attachments its documents' texts cite.
 pub fn cited_attachments(
@@ -191,6 +195,16 @@ mod tests {
         assert_eq!(
             cited(&format!("`../{QUEST}/attachments/a.md`"), &files),
             ["attachments/a.md"]
+        );
+    }
+
+    #[test]
+    fn test_a_mention_of_another_record_named_as_a_hypha_cites_nothing() {
+        let files = ["attachments/a.md"];
+        assert_eq!(
+            cited("see HYPH-20260924-BBBBBB/attachments/a.md", &files),
+            Vec::<String>::new(),
+            "another record's attachment, named under HYPH, was read as this one's"
         );
     }
 
