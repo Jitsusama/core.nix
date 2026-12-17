@@ -2320,7 +2320,9 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
 
     The margin asks for letters yet and the report before had the puppy there: it may be gone
     only by a way it's drawn leaving by, its spring off her top into the air (the ledge's
-    `goes`), or with the workspace she moves from, which takes the whole row. Anything else is
+    `goes`), with the workspace she moves from, which takes the whole row, or wholly off the
+    glass already, where her window took the row with her sat by it, a scroll's doing or a
+    column's opened beside hers, and nobody saw it go. Anything else is
     the pile and the puppy vanishing, to be brought again from the screen's top: her screen
     says no seat for her for a report as the keys go to another window, and the ledge took
     the ground for gone (Joel, 2026-12-16 19:24Z: "the puppy is not racing across the screen,
@@ -2330,6 +2332,13 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
     said, _ = shell.said_since(since)
     sat = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     seen = [at for at in sat if at is not None]
+    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
+
+    def in_sight(at: Json) -> bool:
+        """Say whether any of the puppy's drawing in this report is on the glass."""
+        left = at["ledge"]["puppy"]["x"]
+        return bool(left < across and left + at["size"] > 0)
+
     return [
         f"after {before['ledge']}: {after}"
         for before, after in itertools.pairwise(seen)
@@ -2338,6 +2347,7 @@ def gone_with_no_going(shell: Shell, since: int) -> list[str]:
         and after["ledge"]["asked"] > 0
         and before["ledge"]["beat"] != "goes"
         and not (before.get("move") or after.get("move"))
+        and in_sight(before)
     ]
 
 

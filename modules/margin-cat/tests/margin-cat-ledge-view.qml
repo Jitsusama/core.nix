@@ -759,14 +759,16 @@ ShellRoot {
     // glass, her walk is caught and she rides off over it, as a real niri
     // had it on 2026-12-17: sat for a report on the window the keys went
     // to, then held short on the one she walked to, riding, and her ride
-    // done 70 ms before she walks in at the glass's edge. He rides off
-    // with the strip, drawn, and as she walks on to the window after he
-    // runs after her into sight along the tops, never gone or dropped.
+    // done 70 ms before she walks in at the glass's edge, which her screen
+    // says as no level way. He rides off with the strip, drawn, and as
+    // she walks on to the window after he runs after her into sight along
+    // the tops from the one he packed on, never gone or dropped.
     function tapsOut(): void {
         const over = one => Object.assign({}, one, { left: one.left - 376 });
         const [sat, rode] = [home, { x: home.x - 376, y: home.y }];
         const walks = (place, way) => does({ sitting: false, departing: true, place,
-            tiles: [west, east], bound: Object.assign({ y: 336, left: 2500 }, way) });
+            tiles: [west, east],
+            bound: Object.assign({ y: 336, left: 2500, tiles: [west, east] }, way) });
         tile = { id: 1, column: 1, row: 1, left: west.left, top: 400, width: 344, height: 200 };
         doing = walks(home, { x: 600, column: east, tops: [west, east] });
         until("his packing as she sets off", () => ledge.showing !== null, () => {
@@ -785,7 +787,7 @@ ShellRoot {
                 after(230, () => {
                     doing = does({ place: rode, tiles: [west, east] });
                     after(70, () => tapsIn(rode.x, walks({ x: -32, y: 336 },
-                        { x: 600, column: east, tops: [over(west), west, east] })));
+                        { x: 600, column: east, tops: null })));
                 });
             });
         });

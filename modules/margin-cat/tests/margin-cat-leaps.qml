@@ -377,6 +377,25 @@ QtObject {
             [{ x: -606.5, y: 2 }, null, top(-672.5), null, 5, [-606.5, 900, -672.5],
                 [31.5, -672.5], null, { to: "-606.5,2", hops: 1 }, "", "-606.5,2",
                 JSON.stringify({ laid: false, along: "-606.5,2 waits" }), ""]);
+        // His laptop's halves after a scroll: the window she left off the
+        // glass, the one she's over and the one she's bound for.
+        const [left, mid, right] = [top(-656), top(64), top(784)];
+        const to = { x: 1112, y: 2, column: right, tiles: [mid, right] };
+        const lower = { left: 784, top: 450, width: 688 };
+        expect("the top he packs on is ground to run from: before hers where it's a leap from "
+            + "them, with the tiles between where none are said, and never by a climb, a "
+            + "gap too wide or to a window that floats",
+            [Waits.grounds([mid, right], left, to, 1),
+                Waits.grounds([left, mid, right], left, to, 1),
+                Waits.grounds(null, left, to, 1), Waits.grounds([right], left, to, 1),
+                Waits.grounds(null, left, Object.assign({}, to, { tiles: [right] }), 1),
+                Waits.grounds(null, left, Object.assign({}, to, { column: lower }), 1),
+                Waits.grounds(null, right, to, 1), Waits.grounds(null, null, to, 1),
+                Waits.grounds(null, left, Object.assign({}, to,
+                    { column: Object.assign({ floats: true }, right) }), 1),
+                Waits.grounds(null, right, Object.assign({}, to, { column: left }), 1)],
+            [[left, mid, right], [left, mid, right], [left, mid, right], [right], null, null,
+                null, null, null, [left, mid, right]]);
         const whole = { wide: 32, across: 1440, part: false };
         const part = { wide: 32, across: 1440, part: true };
         expect("a seat's name is one though two sums of it differ in the last place; and he's "

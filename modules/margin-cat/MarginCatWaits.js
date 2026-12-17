@@ -207,6 +207,39 @@ function scrolled(was, now) {
     return kept && Math.abs(now.left - was.left) >= 0.5 ? now.left - was.left : 0;
 }
 
+// The tops it may run after her on, from those her way crosses as her
+// screen said them (`tops`, null where her way isn't all level) and the
+// top it stands on, its `perch`, each a tile's { left, top, width }. A
+// scroll takes her from over the window she left and her way is said
+// anew from the top she's over by then, or as a walk in from the glass's
+// edge, which is no level way (a real niri, 2026-12-17): the top it
+// packs on is none of them, and it had no way to her but the air. Its
+// own top goes before hers where it's level with them and a leap from
+// the nearest; and where none are said, they're its own, the `column`
+// of her seat `to` be and each of the `tiles` said with it between the
+// two, all level and a leap apart at the most (Rounds.LEAPS of its
+// `pixel`s, as the strip's gaps are). As they were said where there's
+// no such run.
+function grounds(tops, perch, to, pixel) {
+    if (!perch || !to?.column || to.column.floats) {
+        return tops;
+    }
+    const level = one => !one.floats && Math.abs(one.top - perch.top) < 1;
+    const ends = one => one.left + one.width;
+    const apart = (one, other) => Math.max(one.left - ends(other), other.left - ends(one));
+    const leapt = gap => gap > -0.5 && gap <= Rounds.LEAPS * pixel + 0.5;
+    if (tops) {
+        const near = Math.min.apply(null, tops.map(one => apart(one, perch)));
+        return level(tops[0]) && leapt(near) ? [perch].concat(tops) : tops;
+    }
+    const [low, high] = perch.left < to.column.left ? [perch, to.column] : [to.column, perch];
+    const run = [low].concat((to.tiles ?? []).filter(one => level(one) && one.left > low.left + 0.5
+        && one.left < high.left - 0.5).sort((one, other) => one.left - other.left), [high]);
+    const whole = level(to.column) && high.left - low.left >= 0.5
+        && run.every((one, nth) => nth === 0 || leapt(apart(one, run[nth - 1])));
+    return whole ? run.map(one => ({ left: one.left, top: one.top, width: one.width })) : tops;
+}
+
 // How far across a seat is, as its name begins (named()).
 const ACROSS = /^-?[\d.]+/;
 
