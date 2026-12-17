@@ -25,7 +25,10 @@ import { LOOKS_KEPT } from "../../../../extensions/mesh-workflow/look-copy.ts";
 import { enforceQuest } from "../../../../extensions/quest-workflow/enforce.ts";
 import { RecordWatch } from "../../../../extensions/quest-workflow/record-watch.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
-import { auditQuestRecord } from "../../../../lib/core/internal/quest/record-audit.ts";
+import {
+	auditQuestRecord,
+	isRecordSound,
+} from "../../../../lib/core/internal/quest/record-audit.ts";
 import { sharedChangesPath } from "../../../../lib/internal/carry/shared-changes.ts";
 import { sharedNotesPath } from "../../../../lib/internal/carry/shared-notes.ts";
 import { sharedRunsPath } from "../../../../lib/internal/carry/shared-runs.ts";
@@ -115,15 +118,20 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 describe("a hypha's folder holding only what the harness writes there", () => {
-	it("is in shape to the audit, with nothing left for a document to cite", () => {
+	// The seal asks the audit whether the record is whole: three cells
+	// had an autolyse refused for the overlaps file alone.
+	it("is whole to the audit, so it seals, with nothing left for a document to cite", () => {
 		layAll();
 
-		expect(auditQuestRecord(questDir)).toEqual({
+		const audit = auditQuestRecord(questDir);
+
+		expect(audit).toEqual({
 			strays: [],
 			attachments: [],
 			broken: [],
 			uncited: [],
 		});
+		expect(isRecordSound(audit), "the seal's own question").toBe(true);
 	});
 
 	it("is in shape after a call during which the harness wrote them", () => {
