@@ -102,6 +102,39 @@ def test_every_account_runs_the_mycelium_that_follows_the_nodes_take(made: BaseM
     as_account(made, "mycelium --version", account="worker", runtime=WORKER)
 
 
+def test_the_store_is_signed_as_laid_and_kept_by_one_collector(made: BaseMachine) -> None:
+    """What the machine booted is signed by a key its Nix trusts, and root says what it keeps."""
+    made.wait_for_unit("laid-store-signs.service")
+    trusted = made.succeed("cat /var/lib/room-laid-key/trusted.conf").strip()
+    key = trusted.removeprefix("extra-trusted-public-keys = ")
+    assert re.fullmatch(r"room-[0-9a-f]{12}-laid-1:\S+", key), f"no laid key is trusted: {trusted}"
+    nix = "nix --extra-experimental-features nix-command"
+    signed = made.succeed(f"{nix} path-info --sigs /run/booted-system")
+    assert key.split(":")[0] in signed, f"the booted system isn't signed by the laid key: {signed}"
+    kept = made.succeed("cat /run/room-nix-free/free.conf")
+    assert re.fullmatch(r"keep=\d+\nstop=\d+\n", kept), f"root said no floor for the store: {kept}"
+    # A start of the collector ends as its look begins, so a boot, which starts it, waits
+    # on neither the look nor the half minute after it.
+    collector = "systemctl show -P ActiveState room-store-collects.service"
+    made.wait_until_succeeds(f"test $({collector}) = inactive", timeout=FOLLOWING)
+    made.succeed("systemctl start room-store-collects.service")
+    state = made.succeed(collector).strip()
+    assert state != "inactive", "a start of the store's collector waited out its half minute"
+
+
+def test_sessions_and_builds_each_take_a_share_of_the_cores(made: BaseMachine) -> None:
+    """A session's ceiling is half the machine's cores, and the daemon hands its controllers on."""
+    cores = int(made.succeed("nproc --all"))
+    ceiling = made.succeed("cat /run/systemd/user/mycelium-pi-.scope.d/50-cores.conf")
+    assert f"CPUQuota={cores * 50}%" in ceiling, f"a session's ceiling is {ceiling}"
+    made.succeed("nix-store --store daemon -q --hash $(readlink -f /run/booted-system)")
+    group = "/sys/fs/cgroup/system.slice/nix-daemon.service"
+    made.wait_until_succeeds(
+        f"grep -q 'cpu io memory pids' {group}/cgroup.subtree_control", timeout=FOLLOWING
+    )
+    assert made.succeed("sysctl -n kernel.io_uring_disabled").strip() == "1", "io_uring is open"
+
+
 def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:
     """No unit of root's or of the node's account's has failed once the node runs."""
     failed = made.succeed("systemctl --failed --no-legend --plain")
