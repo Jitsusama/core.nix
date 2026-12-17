@@ -5,7 +5,7 @@
 use terminal_kit::{Exit, Failure, Help};
 
 /// Every flag the sorter takes, each with a value, as its units give it.
-const FLAGS: [(&str, &str); 35] = [
+const FLAGS: [(&str, &str); 36] = [
     (
         "--under SLICE[=CGROUP]",
         "a slice of terminals it watches, and where their busy work goes; app.slice",
@@ -92,6 +92,10 @@ const FLAGS: [(&str, &str); 35] = [
     (
         "--door CGROUP",
         "a cgroup whose new Nix work waits while memory is short",
+    ),
+    (
+        "--evaluator PROGRAM=VERB[,VERB]",
+        "a program of a place's own whose verbs wait as Nix work, with --door",
     ),
     (
         "--ceiling SLICE=PERCENT",

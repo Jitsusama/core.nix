@@ -24,7 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
-pub use crate::link::hyphae::reader::{AskedFor, Reader};
+pub use crate::link::hyphae::reader::{AskedFor, NONE_HELD, Reader};
 use crate::link::node_away::no_node_there;
 use crate::placement::Need;
 use crate::run::fed::Pieces;

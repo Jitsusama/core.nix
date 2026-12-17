@@ -2,11 +2,14 @@
 
 What `../since.rs` keeps in files of their own:
 
-- `journal.rs`: the one journal a node may keep of what moved of
-  all its ledgers, as this build reads it and writes none: how a
-  line names its quest, the whole it follows and its count, what
-  a process keeps of the journal it read, and which of a ledger's
-  lines there a read lays.
+- `heard.rs`: which ledgers the journal gained lines of since a
+  watch last heard it move, the journal's own name naming none.
+- `journal.rs`: the one journal a node keeps of what moved of
+  all its ledgers: how a line names its quest, the whole it
+  follows and its count, how a keep adds one under the journal's
+  lock, the link a ledger's first line lays under the name of a
+  file of lines, what a process keeps of the journal it read,
+  and which of a ledger's lines there a read lays.
 - `keys.rs`: what moved under the keys of one of a ledger's maps
   between two keeps, and how a read makes it in the map again.
 - `number.rs`: the number a whole names itself by: read from a
@@ -15,5 +18,7 @@ What `../since.rs` keeps in files of their own:
   The log is told once a whole of those an older mycelium's whole
   orphaned; and where a line doesn't read, the file it and those
   after it stood in is kept, one a quest, and the log told of it;
-  of lines the journal keeps that are passed over, the log is
-  told as the whole is written, and they stand where they were.
+  lines the journal keeps that are passed over are kept so too
+  as the whole is written, and the log told of them.
+- `turn.rs`: the journal written anew, holding the lines that
+  still follow a whole, once it is past its bound.

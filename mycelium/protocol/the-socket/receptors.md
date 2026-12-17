@@ -612,7 +612,8 @@ parked or not.
 Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
-park marker, this account's and written since the machine started,
+park marker, this account's and made this boot, by the boot it names
+or, naming none, by its file's time,
 names its session, answers to its address and names a wake file of
 one of two kinds, its folder this account's alone to write. A
 holder's, in a holders' folder beside the node's own, whose holder

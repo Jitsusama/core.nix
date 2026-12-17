@@ -66,6 +66,13 @@
  * in such a checkout would never leave. One lying inside the checkout
  * and never added is named, so the patch of its changes leaves it out.
  *
+ * Told when the session asked for began, a file never added counts
+ * only where it was made or changed since (older-files.ts): an older
+ * one is the person's, named for the patch to leave out, and set
+ * against nothing the share carries, unless the commit checked out
+ * holds it, as it does one the session moved. Whoever asks of a folder and no
+ * session is told no start, and every such file counts.
+ *
  * The program that asks runs for each idle session again and again.
  * So the read writes nothing and is bounded: git is told to ask no
  * filesystem monitor, to look for hooks nowhere, to take no lock and
@@ -95,7 +102,7 @@ import {
 	type ExecResult,
 	spawnExec,
 } from "../../core/exec/index.ts";
-import { codesShown } from "../../mesh/one-line.ts";
+import { plainQuotes } from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
@@ -103,6 +110,14 @@ import { ROOM_TREES_LINK } from "./arrival-place.ts";
 import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import {
+	type Began,
+	byAge,
+	lostAgain,
+	named,
+	OLDER_MOST,
+	type Older,
+} from "./older-files.ts";
 import { sparseOf } from "./sparse.ts";
 
 /** How long one git may take to read a start folder. */
@@ -114,9 +129,6 @@ const START_READ_WHOLE_MS = 60_000;
 /** How many repositories inside a start folder are read; one with more is refused. */
 const SUBMODULES_READ = 20;
 
-/** The longest name read from a checkout that is said whole. */
-const NAME_SAID = 120;
-
 /** The folders a start folder is judged against. */
 export interface StartPlaces {
 	readonly home: string;
@@ -124,6 +136,8 @@ export interface StartPlaces {
 	readonly trees: string;
 	/** The largest file the share takes; `SHARE_TAKES` unless a test names one. */
 	readonly largest?: number;
+	/** When the session asked for began; left out where a folder is asked of and no session. */
+	readonly began?: Began;
 }
 
 /** What a session's own carry would do with the folder it was started in. */
@@ -138,6 +152,8 @@ export type StartFolder =
 			readonly inside: readonly string[];
 			/** How many files in it were never added, which go in its patch. */
 			readonly added: number;
+			/** Those never added that stay for their age; absent where none does. */
+			readonly older?: Older;
 	  }
 	| {
 			/**
@@ -159,6 +175,12 @@ export type StartFolder =
 			 */
 			readonly kind: "clean" | "apart" | "refused" | "unread";
 			readonly why: string;
+			/**
+			 * Of a `clean` checkout holding files never added that stay
+			 * for their age: its top and those files, for its session to
+			 * be told of.
+			 */
+			readonly left?: Older & { readonly folder: string };
 	  };
 
 /**
@@ -208,12 +230,6 @@ function leadsTo(path: string): string | undefined {
 		// Gone or out of reach: it leads nowhere that can be told.
 		return undefined;
 	}
-}
-
-/** A name read from a checkout, as a line says it: its codes shown, and cut where it is long. */
-function named(name: string): string {
-	const shown = codesShown(name);
-	return shown.length > NAME_SAID ? `${shown.slice(0, NAME_SAID)}…` : shown;
 }
 
 /**
@@ -470,10 +486,12 @@ async function submodulesWhole(
 interface Held {
 	/** Whether a commit no remote has, or a file never added, is among it. */
 	readonly any: boolean;
-	/** How many files in it were never added. */
+	/** How many files in it were never added and go. */
 	readonly added: number;
 	/** The worktrees linked to it lying inside it and never added. */
 	readonly inside: readonly string[];
+	/** The files never added that stay for their age; absent where none does. */
+	readonly older?: Older;
 }
 
 /**
@@ -484,12 +502,16 @@ interface Held {
  * which a patch names and can't carry. A worktree linked to this very
  * checkout that lies inside it is no such repository: it stays, as
  * every linked worktree does, and is named for the patch to leave out.
+ * So is a file never added that is older than `began`, which counts
+ * toward nothing; more of those than a patch leaves out by name
+ * refuses it.
  */
 async function heldWithin(
 	asks: Asks,
 	real: string,
 	dotGit: string,
 	largest: number,
+	began: Began | undefined,
 ): Promise<Held> {
 	const ahead = numberSaid(
 		await asks(
@@ -523,7 +545,25 @@ async function heldWithin(
 			`It holds another repository, ${named(nested)}, never added and not ignored, which a patch names and can't carry: have git ignore it, or move it out, first.`,
 		);
 	}
-	const files = others.filter((name) => !name.endsWith("/"));
+	const weighed = byAge(
+		real,
+		others.filter((name) => !name.endsWith("/")),
+		began,
+	);
+	const [unnamed] = weighed.unnamed;
+	if (unnamed !== undefined) {
+		throw new Refused(
+			`It holds a file never added whose name is no text, read here as "${plainQuotes(named(unnamed))}", which a carry can neither weigh against its session's start nor leave out by name: name it anew, or move it out, first.`,
+		);
+	}
+	if (weighed.older.length > OLDER_MOST) {
+		throw new Refused(
+			`It holds ${count(weighed.older.length, "file")} never added that ${began === "unknown" ? "can't be weighed, since nothing says when its session began" : "lay there before its session began"}, more than the ${OLDER_MOST} a carry leaves out by name: have git ignore them, or move them out, first.`,
+		);
+	}
+	const back = await lostAgain(asks, real, weighed.older, largest);
+	const files = [...weighed.going, ...back];
+	const older = weighed.older.filter((name) => !back.has(name));
 	let added = 0;
 	for (const name of files) {
 		try {
@@ -537,7 +577,14 @@ async function heldWithin(
 			`Its files never added take ${sized(added)}, over the ${sized(largest)} the share carries in one file: have git ignore what needn't go, or move it out, first.`,
 		);
 	}
-	return { any: ahead > 0 || files.length > 0, added: files.length, inside };
+	return {
+		any: ahead > 0 || files.length > 0,
+		added: files.length,
+		inside,
+		...(older.length === 0 || began === undefined
+			? {}
+			: { older: { count: older.length, names: older, since: began } }),
+	};
 }
 
 /** How many worktrees git keeps linked to the repository whose folder is `dotGit`, by its folder's listing: no git is asked. */
@@ -558,6 +605,7 @@ async function gitRead(
 	real: string,
 	dotGit: string,
 	largest: number,
+	began: Began | undefined,
 ): Promise<StartFolder> {
 	const until = Date.now() + START_READ_WHOLE_MS;
 	const asks = asking(exec, dotGit, real, until);
@@ -593,7 +641,7 @@ async function gitRead(
 	);
 	if (sparse !== undefined && "why" in sparse) throw new Refused(sparse.why);
 	await submodulesWhole(exec, asks, real, dotGit, until);
-	const held = await heldWithin(asks, real, dotGit, largest);
+	const held = await heldWithin(asks, real, dotGit, largest, began);
 	// Staged or not; a repository inside is asked only where it stands,
 	// so no git is started in one.
 	const changed =
@@ -604,6 +652,13 @@ async function gitRead(
 			"HEAD",
 		)) === undefined;
 	if (!held.any && !changed) {
+		if (held.older !== undefined) {
+			return {
+				kind: "clean",
+				why: `It holds nothing of its session's own: a remote has every commit of its branch, no file git tracks in it is changed, and its ${count(held.older.count, "file")} never added ${held.older.since === "unknown" ? "can't be weighed against a start nothing says" : "lay there before its session began"}.`,
+				left: { ...held.older, folder: real },
+			};
+		}
 		return {
 			kind: "clean",
 			why: "It holds nothing of its own: a remote has every commit of its branch, and no file in it is changed or new.",
@@ -615,6 +670,7 @@ async function gitRead(
 		linked: linkedTo(dotGit),
 		inside: held.inside,
 		added: held.added,
+		...(held.older === undefined ? {} : { older: held.older }),
 	};
 }
 
@@ -642,12 +698,15 @@ function noneHalfDone(dotGit: string): void {
  * `top`, read through `exec` as the note above says and wherever it
  * lies: for whoever has judged where it lies, which is this file's
  * own read of a checkout the fence keeps and the read of any other
- * made inside a session's fence (fenced-forms.ts). It never throws.
+ * made inside a session's fence (fenced-forms.ts). Told when the
+ * session asked for `began`, it weighs each file never added against
+ * it. It never throws.
  */
 export async function checkoutRead(
 	exec: Exec,
 	top: string,
 	largest: number = SHARE_TAKES,
+	began?: Began,
 ): Promise<StartFolder> {
 	try {
 		const dotGit = join(top, ".git");
@@ -655,7 +714,7 @@ export async function checkoutRead(
 			return { kind: "apart", why: "It is no checkout of its own." };
 		}
 		noneHalfDone(dotGit);
-		return await gitRead(exec, top, dotGit, largest);
+		return await gitRead(exec, top, dotGit, largest, began);
 	} catch (error) {
 		return thrownAs(error);
 	}
@@ -703,7 +762,7 @@ export async function startFolderRead(
 			noneHalfDone(dotGit);
 			return { kind: "fenced", folder: top };
 		}
-		return await checkoutRead(exec, top, places.largest);
+		return await checkoutRead(exec, top, places.largest, places.began);
 	} catch (error) {
 		return thrownAs(error);
 	}

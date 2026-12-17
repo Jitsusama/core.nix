@@ -145,7 +145,7 @@ mod tests {
             "--id",
             "09b57f72",
             "--folder",
-            "/home/j/world",
+            "/home/j/basin",
             "--",
             "pi",
             "--session-id",

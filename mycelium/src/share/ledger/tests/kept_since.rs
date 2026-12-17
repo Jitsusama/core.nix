@@ -1,6 +1,7 @@
 //! What moved of a ledger since it was last written whole, kept as
-//! lines in a file beside it: what a keep writes, what a read takes
-//! of the two files, and where the ledger is written whole again.
+//! lines: what a keep writes, what a read takes of a whole and of
+//! the file of lines a build from before the node's journal left
+//! beside it, and where the ledger is written whole again.
 
 use std::path::PathBuf;
 
@@ -23,9 +24,15 @@ fn whole_at(dir: &Path) -> PathBuf {
     dir.join("shared").join(format!("{QUEST}.json"))
 }
 
-/// Where the ledger's lines stand under `dir`.
+/// Where the file of lines a build from before the node's journal
+/// kept beside the ledger stands under `dir`.
 fn lines_at(dir: &Path) -> PathBuf {
     dir.join("shared").join(format!("{QUEST}.since"))
+}
+
+/// Where the node's journal stands under `dir`.
+fn journal_at(dir: &Path) -> PathBuf {
+    dir.join("shared").join("ledgers.since")
 }
 
 /// Where the one file of lines passed over that the quest keeps
@@ -249,8 +256,19 @@ fn number_in<'a>(text: &'a str, opens: &str) -> Option<&'a str> {
     rest.split(|byte: char| !byte.is_ascii_digit()).next()
 }
 
-/// Adds to the quest's lines under `dir`, as another process would,
-/// one saying that [`NOTES`] now holds `text`.
+/// Lays beside the quest's whole under `dir` a file of lines that
+/// follows it, as a build from before the node's journal left one,
+/// its one line saying that [`NOTES`] now holds `text`.
+fn left_beside(dir: &Path, text: &str) {
+    let whole = fs::read_to_string(whole_at(dir)).expect("the whole read");
+    let number = number_in(&whole, "{\"whole\":").expect("the whole names a number");
+    fs::write(lines_at(dir), format!("{{\"follows\":{number}}}\n")).expect("the lines laid");
+    line_added(dir, text);
+}
+
+/// Adds to the file of lines beside the quest's whole under `dir`,
+/// as a process of such a build would, one saying that [`NOTES`]
+/// now holds `text`.
 fn line_added(dir: &Path, text: &str) {
     use std::io::Write as _;
     let held = serde_json::to_string(&holding(text)).expect("an entry is written as JSON");
@@ -260,14 +278,17 @@ fn line_added(dir: &Path, text: &str) {
     lines.write_all(line.as_bytes()).expect("a line added");
 }
 
-/// Keeps one change of a ledger written whole just before, which
-/// is kept as a line.
+/// Keeps the quest's ledger whole, lays a file of one line beside
+/// it ([`left_beside`]), and has this process read the two, as
+/// one that kept the line would have.
 fn kept_with_a_line(ledgers: &Ledgers, dir: &Path) {
     kept_notes(ledgers, "one");
-    kept_notes(ledgers, "two");
-    assert!(
-        lines_at(dir).exists(),
-        "a change of one file is kept as a line beside the whole"
+    left_beside(dir, "two");
+    let read = ledgers.look(QUEST).expect("looked");
+    assert_eq!(
+        read.files.get(NOTES),
+        Some(&holding("two")),
+        "a line of a file beside the whole is read"
     );
 }
 
@@ -288,24 +309,22 @@ fn a_keep_of_one_files_change_adds_a_line_and_leaves_the_whole_as_it_stood() {
         after, whole,
         "the whole is written by no change of one file"
     );
-    let lines = fs::read_to_string(lines_at(dir.path())).expect("the lines read");
-    let mut lines = lines.lines();
+    let journal = fs::read_to_string(journal_at(dir.path())).unwrap_or_default();
+    let mut lines = journal.lines().filter(|line| !line.is_empty());
     let named = number_in(&whole, "{\"whole\":");
     assert!(
         named.is_some(),
         "the whole names itself by a number: {whole}"
     );
-    assert_eq!(
-        lines
-            .next()
-            .and_then(|first| number_in(first, "{\"follows\":")),
-        named,
-        "the lines open with the number of the whole they follow"
-    );
     let line = lines.next().unwrap_or_default();
+    assert_eq!(
+        number_in(line, &format!("{{\"quest\":\"{QUEST}\",\"follows\":")),
+        named,
+        "the node's journal gains a line that names the quest and the whole it follows: {line}"
+    );
     assert!(
-        line.contains(NOTES),
-        "the one line after holds the file that moved: {line}"
+        line.contains("\"line\":1,") && line.contains(NOTES),
+        "the first to follow it, holding the file that moved: {line}"
     );
     assert!(line.len() < 1024, "and little else: {line}");
     assert_eq!(lines.next(), None, "and no line more");
@@ -339,7 +358,7 @@ fn passed_and_said(lines: usize, passed: &str) {
     let ledgers = Ledgers::in_state(dir.path());
     kept_with_a_line(&ledgers, dir.path());
     for n in 1..lines {
-        kept_notes(&ledgers, &format!("more-{n}"));
+        line_added(dir.path(), &format!("more-{n}"));
     }
     // It writes the whole from the whole before, without the lines.
     let mut older = Ledger::default();
@@ -401,11 +420,7 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = Ledgers::in_state(dir.path());
     kept_with_a_line(&ledgers, dir.path());
-    kept(&ledgers, |ledger| {
-        ledger
-            .files
-            .insert("record/README.md".to_owned(), holding("late"));
-    });
+    line_added(dir.path(), "late");
     // The machine stops as the second line is written.
     let lines = fs::OpenOptions::new()
         .write(true)
@@ -420,12 +435,7 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
     assert_eq!(
         read.files.get(NOTES),
         Some(&holding("two")),
-        "the whole line before it is read"
-    );
-    assert_eq!(
-        read.files.get("record/README.md"),
-        None,
-        "the line cut short is passed over"
+        "the whole line before it is read, and the line cut short passed over"
     );
     kept(&ledgers, |ledger| {
         ledger
@@ -440,19 +450,9 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
         !aside_at(other.path()).exists(),
         "and keeps no file of a line that was never whole"
     );
-    let whole = fs::read_to_string(whole_at(other.path())).expect("the whole read");
     kept(&ledgers, |ledger| {
         ledger.files.insert(NOTES.to_owned(), holding("three"));
     });
-    let lines = fs::read_to_string(lines_at(other.path())).expect("the lines read");
-    assert_eq!(
-        lines
-            .lines()
-            .next()
-            .and_then(|first| number_in(first, "{\"follows\":")),
-        number_in(&whole, "{\"whole\":"),
-        "and the keep after it begins the lines anew, following the whole it wrote"
-    );
     let anew = on_disk(other.path(), QUEST);
     assert_eq!(
         (anew.files.get(NOTES), anew.files.get("record/PLAN.md")),
@@ -465,15 +465,17 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
 fn lines_past_half_the_whole_are_written_into_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let ledgers = Ledgers::in_state(dir.path());
-    kept_with_a_line(&ledgers, dir.path());
+    kept_notes(&ledgers, "one");
+    kept_notes(&ledgers, "two");
     kept(&ledgers, |ledger| {
         for n in 0..2_000 {
             let key = format!("record/attachments/{n}.md");
             ledger.files.insert(key, holding("one"));
         }
     });
+    let whole = fs::read_to_string(whole_at(dir.path())).expect("the whole read");
     assert!(
-        !lines_at(dir.path()).exists(),
+        whole.contains("record/attachments/1999.md"),
         "a change larger than half the whole, and than 64 KiB, is kept as no line"
     );
     let anew = on_disk(dir.path(), QUEST);

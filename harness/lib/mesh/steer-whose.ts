@@ -8,7 +8,9 @@
 import { automatedReasonOf, isAutomatedText } from "../internal/automated.ts";
 import { FROM_PERSON } from "./address.ts";
 import {
+	ANSWERED_A_LOOK,
 	ASKING_FROM_OUTSIDE,
+	FROM_A_PAGE,
 	MACHINE_SAYS,
 	NOT_THE_PERSONS_STEER,
 } from "./steer.ts";
@@ -57,6 +59,28 @@ export function isProgramsLineAsPerson(text: string): boolean {
 		PERSON_ASKERS.has(frame.asker) &&
 		isAutomatedText(frame.words)
 	);
+}
+
+/**
+ * Whether `text`, as a session is given it, is the person's words as
+ * a page said them: in the person's frame over a talk or an answer
+ * to a look, which says so after who asks or answers
+ * (extensions/mesh-workflow/steer.ts). A page proves no key of
+ * theirs, so the words are theirs to the session and no line of
+ * theirs for an act in their name
+ * (lib/internal/session/person-behind.ts). The frame is written by
+ * whoever wrote the line, and saying it only takes away.
+ */
+export function isPageLine(text: string): boolean {
+	if (!text.startsWith("[")) return false;
+	return [ASKING_FROM_OUTSIDE, ANSWERED_A_LOOK].some((says) => {
+		const at = text.indexOf(says);
+		return (
+			at > 0 &&
+			PERSON_ASKERS.has(text.slice(1, at).toLowerCase()) &&
+			text.startsWith(FROM_A_PAGE, at + says.length)
+		);
+	});
 }
 
 /**
