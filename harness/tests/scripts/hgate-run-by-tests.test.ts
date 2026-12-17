@@ -3,7 +3,7 @@
  * the tests that reach it, as a run told MERGED=1: once main's rules
  * have passed over the tree git makes of the two, the run runs there
  * every test that reaches such a path, and leaves its line only where
- * they passed. Run as hgate-run-merged.test.ts runs the script, with
+ * they passed, the line counting the test files that did. Run as hgate-run-merged.test.ts runs the script, with
  * a stand-in pnpm (hgate-run-related.sh) whose vitest says what it
  * was asked and reports what the checkout tells it to.
  */
@@ -122,10 +122,33 @@ describe(
 			expect(read(join(on.run, "out", "related.log"))).toBe(
 				"the stand-in's tests ran\n",
 			);
+			const ruledBy = await rules(on, main);
 			expect(line(on, head)).toBe(
-				`head ${head} main ${main} merged ${tree}\nrules ${await rules(on, main)}\nrc=0\n`,
+				`head ${head} main ${main} merged ${tree}\nrules ${ruledBy}\ntests 1 rc=0\nrc=0\n`,
+			);
+			expect(result).toContain(
+				`\nmerged-${head.slice(0, 8)}.log: head ${head} main ${main} merged ${tree} rules ${ruledBy} tests 1\n`,
 			);
 			expect(lines.at(-1)).toMatch(endedAs(0));
+		});
+
+		it("counts in its line each test file that passed", async () => {
+			const path = "tests/support/machines.ts";
+			const on = await testing([path], {
+				relates:
+					"passed tests/a.test.ts\npassed tests/b.test.ts\npassed tests/c.test.ts\n",
+			});
+			const { head } = await bothWrote(on, path);
+
+			const { code, result } = await tested(on, head);
+
+			expect(code).toBe(0);
+			expect(result).toContain(
+				"related: 3 test file(s) that reach the 1 path(s) both moved passed over what git made of the two\n",
+			);
+			expect(line(on, head)).toMatch(
+				/\nrules [0-9a-f]{40}\ntests 3 rc=0\nrc=0\n$/,
+			);
 		});
 
 		it.each([
@@ -144,6 +167,7 @@ describe(
 				expect(result).toContain(`${theirs(main, 1)}by-tests ${path}\n`);
 				expect(read(asked(on))).toContain(`${words(on, [path])}\n`);
 				expect(line(on, head)).toContain(`head ${head} main ${main} merged `);
+				expect(line(on, head)).toMatch(/\ntests 1 rc=0\nrc=0\n$/);
 			},
 		);
 
@@ -202,6 +226,7 @@ describe(
 			expect(result).toContain(`${theirs(main, 1)}by-tests ${test}\n`);
 			expect(result).not.toContain(`by-tests ${names}`);
 			expect(read(asked(on))).toContain(`${words(on, [test])}\n`);
+			expect(line(on, head)).toMatch(/\ntests 1 rc=0\nrc=0\n$/);
 		});
 
 		it.each(["/tests/a.test.ts", "tests/../lib/**"])(
@@ -222,7 +247,7 @@ describe(
 			},
 		);
 
-		it("runs no test where both took the path away, and leaves its line", async () => {
+		it("ends 90 where both took the path away, no test having a file to run over", async () => {
 			const path = "tests/gone.test.ts";
 			const on = await testing([path]);
 			/** Takes the path away and brings `brought`, so the two trees differ. */
@@ -230,22 +255,16 @@ describe(
 				await git(checkout, "rm", "-q", path);
 				writeFileSync(join(checkout, brought), "its own\n");
 			};
-			const { head, main, tree } = await parted(
-				on,
-				gone("change.txt"),
-				gone("main.txt"),
-			);
+			const { head } = await parted(on, gone("change.txt"), gone("main.txt"));
 
 			const { code, result } = await tested(on, head);
 
-			expect(code).toBe(0);
+			expect(code).toBe(90);
 			expect(result).toContain(
-				`related: what git made of the two holds none of the 1 path(s) main's ${LIST} gives to the tests that reach them, both having taken each away, so no test was run for them\n`,
+				`related: what git made of the two holds none of the 1 path(s) main's ${LIST} gives to the tests that reach them, both having taken each away, so no test had a file to run over, the line can count none and none is left: the head is made again on main and run whole\n`,
 			);
 			expect(existsSync(asked(on)), "no test was run").toBe(false);
-			expect(line(on, head)).toContain(
-				`head ${head} main ${main} merged ${tree}\n`,
-			);
+			expect(line(on, head)).toBe("");
 		});
 	},
 );
@@ -390,6 +409,7 @@ describe(
 				`${words(on, ["tests/a.test.ts"], PACKAGE)}\nin inner over ${tree} after the rules\nworkers untold\n`,
 			);
 			expect(line(on, head)).toContain(`head ${head} main ${main} merged `);
+			expect(line(on, head)).toMatch(/\ntests 1 rc=0\nrc=0\n$/);
 		});
 
 		it("ends 96 where both moved a rule of the package there", async () => {
