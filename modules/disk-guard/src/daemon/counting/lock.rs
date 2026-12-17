@@ -164,12 +164,12 @@ mod tests {
             "refused",
             "nothing, through one"
         );
-        let said = |asked: Result<Under, Busy>| match asked {
+        let said = |asked: &Result<Under, Busy>| match asked {
             Ok(Under::Refused(error)) => error.to_string(),
-            other => is(&other).to_owned(),
+            other => is(other).to_owned(),
         };
         assert_eq!(
-            (said(ask(&link)), said(ask(&aside.join("file")))),
+            (said(&ask(&link)), said(&ask(&aside.join("file")))),
             (LINKED.to_owned(), LINKED.to_owned()),
             "a link and a path through one weren't said as that, in the guard's words"
         );
