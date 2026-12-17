@@ -171,12 +171,10 @@ export type CarriedContext = Pick<
 >;
 
 /** Where carrying looks, given in tests. */
-export interface CarryingPlaces extends StandsFrom {
+export interface CarryingPlaces extends StandsFrom, Pick<StartedIn, "reads"> {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
 	readonly trees?: string;
-	/** The read its carry makes for a credential; this machine's by default. */
-	readonly reads?: StartedIn["reads"];
 	readonly windDownMs?: number;
 	/** The session's environment, whose `PI_SANDBOX` says its fence. */
 	readonly env?: NodeJS.ProcessEnv;
