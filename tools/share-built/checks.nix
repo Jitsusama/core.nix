@@ -15,4 +15,18 @@
         ${lib.getExe pkgs.bash} ${./share-built-test.sh} ${./share-built.sh}
         touch $out
       '';
+
+  # share-built, asked to bound a folder its push filled, lists what no
+  # main kept within its hours names and takes nothing, or hands a
+  # command the narinfos that go and, at a later run, the nars none
+  # names any more, striking each path that went from what was handed on
+  # (share-built-bound-test.sh, over stand-ins for nix-store and the
+  # command). util-linux gives it flock, as above.
+  share-built-takes-what-no-kept-main-names =
+    pkgs.runCommandLocal "share-built-takes-what-no-kept-main-names"
+      { nativeBuildInputs = [ pkgs.util-linux ]; }
+      ''
+        ${lib.getExe pkgs.bash} ${./share-built-bound-test.sh} ${./share-built.sh}
+        touch $out
+      '';
 }
