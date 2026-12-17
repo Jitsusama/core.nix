@@ -79,9 +79,17 @@ impl Said {
     /// nothing readable: a place's name holds no colon and a key does
     /// (ready.rs), and either left out, null or empty is none.
     fn read(said: &Value) -> Result<Self, String> {
-        // Not built yet: every line reads as nothing shown.
-        let _ = said;
-        Ok(Self::default())
+        let named = |field: &str, keyed: bool| match &said[field] {
+            Value::Null => Ok(None),
+            Value::String(name) if name.is_empty() => Ok(None),
+            Value::String(name) if name.contains(':') == keyed => Ok(Some(name.clone())),
+            _ if keyed => Err(format!("a {ASK} names a `{field}` that is no key")),
+            _ => Err(format!("a {ASK} names a `{field}` that is no place's name")),
+        };
+        Ok(Self {
+            place: named("place", false)?,
+            drawer: named("drawer", true)?,
+        })
     }
 
     /// Whether it says nothing is shown.
@@ -120,9 +128,34 @@ fn keys<'a>(
     listed: &[(i64, String)],
     sessions: impl Iterator<Item = (&'a str, &'a Value)>,
 ) -> (Vec<String>, usize) {
-    // Not built yet: none is named.
-    let _ = (cells, listed, sessions.count());
-    (Vec::new(), 0)
+    let orders: HashMap<&str, i64> = listed
+        .iter()
+        .map(|(order, session)| (session.as_str(), *order))
+        .collect();
+    let mut shown: Vec<(bool, i64, &str)> = sessions
+        .filter_map(|(key, record)| {
+            let session = Session(record);
+            let address = session.address();
+            let own = !address.is_empty()
+                && session.lives() != Lives::Closed
+                && cells.contains(&capitals(address));
+            let order = if own {
+                Some(i64::MIN)
+            } else {
+                orders.get(session.id()).copied()
+            };
+            Some((session.here(), order?, key))
+        })
+        .collect();
+    let all = shown.len();
+    shown.sort_unstable();
+    shown.truncate(MOST);
+    let mut keys: Vec<String> = shown
+        .into_iter()
+        .map(|(_, _, key)| key.to_owned())
+        .collect();
+    keys.sort_unstable();
+    (keys, all)
 }
 
 /// What the keys are worked out from, beside the loop: the sessions it
@@ -269,7 +302,9 @@ impl InView {
     }
 
     fn wake(&self) {
-        // Not built yet: nothing is woken.
+        if let Some(to) = &self.to {
+            let _ = to.send(Event::Moved);
+        }
     }
 }
 
@@ -383,8 +418,23 @@ impl Teller<'_> {
     /// dialled, not to be dialled again for `again`, and says `shown` on
     /// it unless that is what it was last said or it refused an ask.
     fn settle(&mut self, shown: &[String], again: Duration) {
-        // Not built yet: the node is never dialled.
-        let _ = (shown, again);
+        if self.line.is_none() && Instant::now() >= self.dial {
+            self.dial = Instant::now() + again;
+            self.line = self.open();
+        }
+        let Some(line) = &mut self.line else {
+            return;
+        };
+        if line.deaf || line.said.as_deref() == Some(shown) {
+            return;
+        }
+        line.asked += 1;
+        let ask = json!({"id": line.asked, "ask": SHOWS, "keys": shown});
+        if writeln!(line.stream, "{ask}").is_ok() {
+            line.said = Some(shown.to_vec());
+        } else {
+            self.line = None;
+        }
     }
 
     /// A connection to the node that said hello, read on a thread of
@@ -427,8 +477,8 @@ impl Teller<'_> {
         };
         held.deaf = true;
         say(&format!(
-            "agents: the node at {} refused to be said which sessions the launcher shows ({}), \
-             so it is said no more of them until it hangs up and is reached again",
+            "agents: the node at {} refused to hear which sessions the launcher shows ({}), \
+             so it is told no more of them until it hangs up and is reached again",
             self.node.display(),
             code(error)
         ));
@@ -437,8 +487,14 @@ impl Teller<'_> {
     /// Says, once as it begins, that `all` sessions are shown and fewer
     /// are said.
     fn cut(&mut self, all: usize, say: &mut dyn FnMut(&str)) {
-        // Not built yet: nothing is said.
-        let _ = (all, say);
+        let cut = all > MOST;
+        if cut && !self.cut {
+            say(&format!(
+                "agents: the launcher shows {all} sessions and a node takes {MOST} at once, so \
+                 those on this machine and the lowest rows are left out of what it is told"
+            ));
+        }
+        self.cut = cut;
     }
 }
 
@@ -447,7 +503,7 @@ impl Teller<'_> {
 fn code(error: &Value) -> String {
     let code = error["code"].as_str().unwrap_or("");
     let plain = |one: &char| one.is_ascii_alphanumeric() || *one == '-';
-    let code: String = code.chars().take(32).filter(plain).collect();
+    let code: String = code.chars().filter(plain).take(32).collect();
     if code.is_empty() {
         "with no code".to_owned()
     } else {

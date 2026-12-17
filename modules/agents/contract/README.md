@@ -653,6 +653,23 @@ The asks Cells answers, each on the daemon's socket:
   as one: only a plain file named for its day, a megabyte a look at the
   most, a line only where it names a cell's address and a moment not
   ahead of the clock.
+- `{"ask": "shown", "place": "cells", "drawer": "drawer:cell:TIDE01"}`
+  is the shell saying what the launcher shows, which only it knows,
+  since it watches places ahead of the one on screen: the place shown,
+  by the name its watch says, and the key of a drawer out on a row that
+  place doesn't list. Whole each time, in place of what it said before,
+  either left out where there is none and both while the launcher is
+  shut; said as the pair changes and once on each new connection, never
+  for a scroll. Answered `{"shown": {"place": "cells", "drawer":
+  "drawer:cell:TIDE01"}}` as taken; a place that reads as a key, or a
+  drawer that reads as none, is `not-an-ask` and changes nothing. It
+  makes no row and wakes no loop. The daemon tells its node the sessions
+  it names (`shows`, in mycelium's daemon interface): those the shown
+  place's rows hold as `held.session`, the cell of a `cell/…` page and
+  the cell of a `drawer:cell:…` out, each only while a watch still holds
+  that place or that key, so a shell that hung up shows nothing. The
+  node tells a session on another machine that no viewer shows home
+  far more seldom.
 
 ## A Page
 

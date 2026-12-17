@@ -1,6 +1,7 @@
 //! The asks the mycelium's places answer of their own, beside the
 //! daemon's: Favourite and its taking back, the shell saying he went to
-//! a cell, and Cells' search. With them it keeps the desk (desk.rs): a
+//! a cell, the shell saying which place and drawer the launcher shows
+//! (`in_view.rs`), and Cells' search. With them it keeps the desk (desk.rs): a
 //! star as it's given, and whom he was with as he speaks to a cell,
 //! answers one, goes to one or has a portal show one, each written to
 //! its file as it changes so a daemon started again says them as they
@@ -31,7 +32,7 @@ use serde_json::{Value, json};
 
 use crate::address;
 use crate::desk::{self, Desk};
-use crate::in_view::InView;
+use crate::in_view::{self, InView};
 use crate::named;
 use crate::peered::Answers;
 use crate::sources::Heard;
@@ -268,6 +269,11 @@ impl Asks {
         // Both are answered from a realm made for them, on this thread.
         if ask == "search" || ask == named::ASK {
             return Some(self.search(said, SEARCH_WAITS));
+        }
+        // What the launcher shows is no doing of his that a row reads,
+        // so it wakes no loop: only what says it on to the node.
+        if ask == in_view::ASK {
+            return Some(self.in_view.asked(said));
         }
         if !matches!(ask, "favourite" | "unfavourite" | "went") {
             return None;

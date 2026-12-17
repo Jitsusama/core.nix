@@ -272,9 +272,15 @@ impl Ready {
     /// last told, by pi's id for it, beside that row's order; none of a
     /// place not held.
     pub fn sessions(&self, name: &str) -> Vec<(i64, String)> {
-        // Not built yet: none is named.
-        let _ = name;
-        Vec::new()
+        let records = self.places.get(name).into_iter().flat_map(Kept::all);
+        let sessions = records.filter_map(|record| {
+            let row = &record["row"];
+            let session = row["held"]["session"].as_str()?;
+            Some((row["order"].as_i64()?, session.to_owned()))
+        });
+        sessions
+            .filter(|(_, session)| !session.is_empty())
+            .collect()
     }
 
     /// Claims the place `name` for a watch beginning on it, so the one

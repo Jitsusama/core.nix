@@ -43,7 +43,7 @@ use crate::rested::Rested;
 use crate::session::Session;
 use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
-use crate::{cells_search, clock, named, portals};
+use crate::{cells_search, clock, in_view, named, portals};
 
 /// How long a watch beginning waits for what it names to be made,
 /// whoever makes it. A place is made in a few milliseconds; past this
@@ -456,6 +456,11 @@ impl Places {
         };
         let first: First = Box::new(move |names, waits| beside.made(names, waits));
         let _ = self.watching.first.set(first);
+        self.asks.in_view().reads(in_view::Reads {
+            inputs: Arc::clone(&held),
+            ready: Arc::clone(&self.ready),
+            told: Weak::clone(&self.told),
+        });
         held
     }
 
@@ -574,6 +579,7 @@ impl Places {
             told = !moved.is_empty();
             if told {
                 shared.mend(moved.changed, &moved.gone, json!({}));
+                self.asks.in_view().moved();
             }
         }
         // Said once the watches are told, so one waiting is answered
@@ -637,8 +643,12 @@ pub fn follow(shared: &Arc<Shared>, to: Sender<Heard>, asks: Arc<Asks>, steer: &
     let his = move |names: &[String]| {
         let _ = to.send(Heard::Stepped(names.to_vec()));
     };
+    let view = Arc::clone(&asks);
     let stir = move || {
         let _ = stirred.send(Heard::Files(Vec::new()));
+        // What the shell says the launcher shows is believed while a
+        // watch holds it, so a watch held or ended may move it.
+        view.in_view().moved();
     };
     heard_by(shared, &watching, WAITS, his, stir);
     Places {
