@@ -10,8 +10,11 @@
 //!
 //! So the machine that made the two gives each worker it made a key,
 //! over its own dial of that worker, which only the two hold: its one
-//! secret ([`SECRET`]) hashed with the worker's name, so it keeps
-//! nothing of a worker and can judge the word of one long gone. The
+//! secret ([`SECRET`]) hashed with the worker's name and the way its
+//! make booked it over, so it keeps nothing of a worker beside its
+//! book of makes and can judge the word of one long gone, and a
+//! machine made again under a name at another place holds another
+//! key than the one before it. The
 //! worker a session leaves says the worker it goes to the carry's
 //! line with its hash under that key ([`swear`]). That worker keeps
 //! the line ([`Places::keep_sworn`]) and tells the machine that made
@@ -54,7 +57,8 @@ const KEPT: &str = "sworn";
 const TOLD: &str = "sworn-told";
 
 /// What the key a worker's key is hashed under is derived for.
-const CONTEXT: &str = "mycelium 2026-12-17 the key a made worker swears its carries by";
+const CONTEXT: &str =
+    "mycelium 2026-12-17 the key a made worker swears its carries by, of its name and its way";
 
 /// How many sworn lines a machine keeps of one worker beside it.
 pub const KEPT_OF_ONE: usize = 32;
@@ -103,9 +107,11 @@ fn key_read(text: &str) -> Option<[u8; 32]> {
     (text.len() == 64).then(|| *hash.as_bytes())
 }
 
-/// The key of worker `name` under a maker's `secret`.
-fn key_of(secret: &[u8; 32], name: &str) -> [u8; 32] {
-    *blake3::keyed_hash(&blake3::derive_key(CONTEXT, secret), name.as_bytes()).as_bytes()
+/// The key of worker `name`, which a make booked over `way`, under
+/// a maker's `secret`: the two hashed as a line's words are
+/// ([`hashed`]), so no make of the name at another place shares it.
+fn key_of(secret: &[u8; 32], name: &str, way: &str) -> [u8; 32] {
+    *hashed(&blake3::derive_key(CONTEXT, secret), &[name, way]).as_bytes()
 }
 
 /// The five words `line` says ([`SAID`]), where it says each as text
@@ -131,9 +137,10 @@ fn of_a_carry([from, to, quest, session, at]: [&str; 5]) -> bool {
 }
 
 /// The hash of `words` under `key`: each word's length in eight
-/// bytes, least first, and then the word, in the order of [`SAID`],
-/// so no letter moves from one word to the next unseen.
-fn hashed(key: &[u8; 32], words: [&str; 5]) -> blake3::Hash {
+/// bytes, least first, and then the word, in their order, which
+/// for a line is that of [`SAID`], so no letter moves from one word
+/// to the next unseen.
+fn hashed(key: &[u8; 32], words: &[&str]) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new_keyed(key);
     for word in words {
         hasher.update(&(word.len() as u64).to_le_bytes());
@@ -149,7 +156,7 @@ fn hashed(key: &[u8; 32], words: [&str; 5]) -> blake3::Hash {
 #[must_use]
 pub fn swear(key: &SwornBy, carry: &Value) -> Option<Value> {
     let (words, key) = (said(carry)?, key.bytes()?);
-    of_a_carry(words).then(|| line_of(words, &hashed(&key, words).to_hex()))
+    of_a_carry(words).then(|| line_of(words, &hashed(&key, &words).to_hex()))
 }
 
 /// A sworn line of `words` and their hash `sworn`, and nothing else.
@@ -277,8 +284,9 @@ impl Places {
         }
     }
 
-    /// The key this machine gives `worker`, one it made, to swear
-    /// its carries by: its one secret hashed with the worker's name.
+    /// The key this machine gives `worker`, one a make of its booked
+    /// over `way`, to swear its carries by: its one secret hashed
+    /// with the worker's name and that way.
     /// A machine that keeps no secret makes one first, drawn from
     /// the system and laid whole, so two links that open at once
     /// read the same. One that lost its secret makes another, and
@@ -287,12 +295,12 @@ impl Places {
     /// # Errors
     ///
     /// When the secret can't be read, drawn or laid.
-    pub fn swears_by(&self, worker: &str) -> io::Result<SwornBy> {
+    pub fn swears_by(&self, worker: &str, way: &str) -> io::Result<SwornBy> {
         let secret = match self.sworn_secret()? {
             Some(secret) => secret,
             None => self.sworn_secret_made()?,
         };
-        let key = blake3::Hash::from_bytes(key_of(&secret, worker));
+        let key = blake3::Hash::from_bytes(key_of(&secret, worker, way));
         Ok(SwornBy(key.to_hex().to_string()))
     }
 
@@ -359,19 +367,20 @@ impl Places {
 
     /// Whether `line`, a sworn line a worker this machine made told
     /// it of, bears the hash of its words under the key this machine
-    /// gave the worker the line says the session left: so that
-    /// worker swore it, or one that holds its key. Never where this
-    /// machine keeps no secret.
+    /// gave the worker the line says the session left, one a make
+    /// booked over `way`: so that worker swore it, or one that holds
+    /// its key, and no machine made under its name over another way.
+    /// Never where this machine keeps no secret.
     ///
     /// # Errors
     ///
     /// When the secret can't be read.
-    pub fn sworn_holds(&self, line: &Value) -> io::Result<bool> {
+    pub fn sworn_holds(&self, line: &Value, way: &str) -> io::Result<bool> {
         let (Some(words), Some(secret)) = (said(line), self.sworn_secret()?) else {
             return Ok(false);
         };
         let sworn = blake3::Hash::from_hex(says(line, SWORN)).ok();
-        let under = hashed(&key_of(&secret, words[0]), words);
+        let under = hashed(&key_of(&secret, words[0], way), &words);
         // A hash is compared in time that tells nothing of where two
         // differ.
         Ok(sworn.is_some_and(|sworn| sworn == under))

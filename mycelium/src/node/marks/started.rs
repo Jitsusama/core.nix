@@ -7,7 +7,11 @@
 //! process of the person's account starts a pi handed words that say
 //! the person sprouted it. The mark is laid on what the node itself
 //! saw: which login asked the sprout, which surface it proved, and
-//! the words it handed on, by their sum. It is laid before the start
+//! the words it handed on, by their sum. That those words were typed
+//! is kept of less: a process of the account arranges what tells it
+//! as the person's login, so a sprout says so only from a session
+//! signed in to at the machine's own screen and keys, and is
+//! refused from anywhere else. It is laid before the start
 //! is asked, so a session quick to ask finds it, and taken back
 //! where the start began nothing on this machine: a start a link
 //! takes to another machine bears none.
@@ -19,7 +23,8 @@ use crate::wire::marked::SteerMark;
 use crate::wire::{Answer, By, Response, Sprout};
 
 /// Why a sprout is refused that says its words were typed, where
-/// the node can't see the person's own login ask it. It says no
+/// the node can't see the person's own login ask it, or sees it ask
+/// from no session signed in to at the machine itself. It says no
 /// more of what asks, so it stays one line whatever asks.
 const UNSEEN: &str = "`typed_here` says the person typed a sprout's words where it was \
                       asked, which only the person's own login says, and the node can't see \
@@ -47,17 +52,20 @@ pub(in crate::node) fn of_a_link(sprout: &Sprout) -> Option<&'static str> {
 /// What the node saw of who asks a sprout, with whether the sprout
 /// says its words were typed where it was asked.
 pub(in crate::node) struct Login {
-    /// Whether the sprout says so.
-    typed_here: bool,
     /// That the node sees the person's own login ask it, or why a
     /// sprout that says its words were typed is refused.
     seen: Result<(), &'static str>,
+    /// Whether the sprout says its words were typed, or why it is
+    /// refused for saying so.
+    typed: Result<bool, &'static str>,
 }
 
 impl Login {
     /// Reads it of `sprout`: its asker judged `by` the person, and
     /// the process `client` at its connection told so by
-    /// `processes`.
+    /// `processes`. That its words were typed is taken of a login
+    /// seen so that asks from a session signed in to at the machine
+    /// itself ([`asker::signed_in`]), and of no other.
     pub(in crate::node) fn of(
         sprout: &Sprout,
         by: By,
@@ -68,18 +76,20 @@ impl Login {
             By::Agent(_) => Err(AN_AGENTS),
             By::Person => asker::persons_own(client, processes, "").map_err(|_| UNSEEN),
         };
-        Self {
-            typed_here: sprout.typed_here,
-            seen,
-        }
+        let typed = match seen {
+            _ if !sprout.typed_here => Ok(false),
+            Ok(()) if asker::signed_in(client, processes) => Ok(true),
+            Ok(()) => Err(UNSEEN),
+            Err(why) => Err(why),
+        };
+        Self { seen, typed }
     }
 
     /// What the sprout is refused with, where it says its words
     /// were typed and the node doesn't see the person's own login
-    /// ask it.
+    /// ask it from such a session.
     pub(in crate::node) fn refused(&self) -> Option<Answer> {
-        let why = self.seen.err().filter(|_| self.typed_here)?;
-        Some(Answer::Err(why.to_owned()))
+        Some(Answer::Err(self.typed.err()?.to_owned()))
     }
 }
 
@@ -106,7 +116,7 @@ impl Marks {
         let mark = SteerMark {
             surface,
             at: jiff::Timestamp::now().as_millisecond(),
-            typed: login.typed_here,
+            typed: login.typed == Ok(true),
         };
         let sum = crate::steer::sum(first.as_bytes());
         Some(Laid(self.started(&sum, mark)))

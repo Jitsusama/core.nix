@@ -32,6 +32,7 @@ import type {
 	MergeRequest,
 	SetEdit,
 } from "../../provider.ts";
+import { askedAgain, type Wait, waited } from "./again.ts";
 import { githubChange, ownerRepoFromKey } from "./claims.ts";
 import { labelsAndAssignees } from "./fields.ts";
 import {
@@ -51,8 +52,14 @@ function slugOf(repo: RepoLocator): string {
 	return `${owned.owner}/${owned.repo}`;
 }
 
-/** Build the authoring facet. */
-export function githubAuthoring(exec: Exec): AuthoringFacet {
+/**
+ * Build the authoring facet. `wait` is the wait left before a write
+ * the host failed on is asked again, a test's to shorten.
+ */
+export function githubAuthoring(
+	exec: Exec,
+	wait: Wait = waited,
+): AuthoringFacet {
 	/**
 	 * One API call carrying a JSON body.
 	 *
@@ -308,6 +315,24 @@ export function githubAuthoring(exec: Exec): AuthoringFacet {
 		return stdout.trim();
 	}
 
+	/**
+	 * Whether the pull request is a draft or not, as `draft` says, read
+	 * back for a move the host failed on: true where it is, and nothing
+	 * where it isn't yet.
+	 */
+	async function movedTo(
+		ref: ChangeRef,
+		draft: boolean,
+	): Promise<true | undefined> {
+		const stdout = await run(
+			exec,
+			"gh",
+			["api", `repos/${slugOf(ref.repo)}/pulls/${ref.id}`, "--jq", ".draft"],
+			`reading whether pull request ${ref.id} is a draft`,
+		);
+		return stdout.trim() === String(draft) ? true : undefined;
+	}
+
 	return {
 		async propose(draft: ChangeDraft): Promise<Change> {
 			const create = () =>
@@ -327,7 +352,13 @@ export function githubAuthoring(exec: Exec): AuthoringFacet {
 					},
 					`proposing ${draft.head} onto ${draft.base}`,
 				);
-			const raw = await create();
+			// A host that breaks on a create may have made the pull request
+			// all the same, so the open one from the head is looked for
+			// before the create is asked again.
+			const raw = await askedAgain(create, {
+				wait,
+				took: () => openFrom(draft),
+			});
 			const proposed = proposalFrom(
 				draft.repo,
 				raw.trim() === "" ? await afterNoAnswer(draft, create) : raw,
@@ -402,11 +433,19 @@ export function githubAuthoring(exec: Exec): AuthoringFacet {
 			// Not a field on the pull request. GitHub moves a change
 			// between draft and ready only through these two mutations,
 			// which is why this is its own method rather than part of edit.
-			const id = await nodeId(ref);
-			await mutate(
-				draft ? CONVERT_TO_DRAFT : MARK_READY,
-				id,
-				`${draft ? "returning" : "readying"} pull request ${ref.id}`,
+			// A host that breaks on one is asked again, once the pull
+			// request reads as not moved: on 17 December GitHub's GraphQL
+			// died on this five times in two minutes for one pull request.
+			await askedAgain(
+				async () => {
+					await mutate(
+						draft ? CONVERT_TO_DRAFT : MARK_READY,
+						await nodeId(ref),
+						`${draft ? "returning" : "readying"} pull request ${ref.id}`,
+					);
+					return true as const;
+				},
+				{ wait, took: () => movedTo(ref, draft) },
 			);
 		},
 

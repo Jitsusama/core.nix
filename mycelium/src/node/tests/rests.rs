@@ -76,6 +76,17 @@ pub(in crate::node) fn under_its_limits(
     machine
 }
 
+/// `machine` saying that some work waited on a processor for `cpu`
+/// percent of the ten seconds before it measured itself, with no
+/// memory free for more and nothing in hand.
+pub(in crate::node) fn waited_on_a_processor(machine: facts::Machine, cpu: f64) -> facts::Machine {
+    let mut machine = under_its_limits(machine, 0, 0, false);
+    if let Some(room) = machine.room.as_mut() {
+        room.pressure.cpu = cpu;
+    }
+    machine
+}
+
 /// `machine` saying that a session started there would lack `lacks`,
 /// or saying none of it.
 pub(in crate::node) fn lacking(

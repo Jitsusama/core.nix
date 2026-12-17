@@ -156,6 +156,83 @@ raising named, so the three can be counted; a log that can't be
 written costs the count and never the words. The talk is said
 taken in all three.
 
+An answer that names no raising, for a want that has said one
+ask, is taken as an answer to that ask. For a want that has
+said more than one under its id, nothing shows which of them
+the person read, so none takes it
+([`lib/internal/session/wants.ts`](../../../lib/internal/session/wants.ts)).
+A pick, and words under the person's name that are blank or not
+their own, are then given to nothing: the want stands as it
+was, nothing rings, the window says the answer named none of
+the asks, and its talk is said failed with why, that it named
+none of them and the question still waits as it now reads, so
+whoever gave it can show that and offer the ask again. Each is
+written to the session's log as a `mesh-answer-named-no-asking`
+entry with the want and whether it gave a `pick` or `words`. A
+pick for a want that says no ask now is told as one that came
+for a question no longer asked, and an answer a peer signed
+reaches no want, as before. An answer the machine's daemon
+sends with the raising it knows standing, where its asker
+named none, names a raising here and is judged as one that
+does: this rule sees only what reaches the session naming
+none.
+
+The person's own words are handed on all the same, as
+`unshown`: the frame tells the session that the line names no
+ask of its own, quotes what it asks now, and has it judge by
+the words which ask they answer, act on an earlier ask's
+answer only where nothing it has learned since changes what
+that ask rested on, act on nothing where it can't tell, and
+tell them first which ask it took the line for. A bare yes
+plainly answers whatever is asked now, so one written to an
+earlier ask can still be taken for it: the session's reading
+decides, where a count would have. The clock closes the case
+it can tell: where what the want says now was first said less
+than a minute before their line came, or before their steer
+says it was written, nothing shows they read it, so the frame
+quotes the ask the want said last before it too and has the
+session hold a line that would answer both alike to neither,
+tell them which two asks it could mean and ask anew, once.
+The words that come next for that want are held to that no
+more, whether the session asked anew in place or under
+another count, so a bare yes is turned back once and not
+again; the words after those are held as the first were. Such
+a line is counted with its `asking` as
+`unshown-in-the-minute`, once it is handed on. An ask said
+again, in place or from beneath another, keeps the time it
+was first said. A page's words are told the same and neither
+spend that once nor are spared by it. What the minute rests
+on is kept with the askings above, so a reload loses it: an
+ask the peer first hears after one has no ask before it to be
+held against, and words in its minute go on unheld. The words
+that come next are spared whatever they answer and however
+much later they come, so where the session took the held line
+as an answer and asked something else, a bare yes within that
+ask's minute is not held. They mark
+and end no ask, lift no pause, end no absence and answer no
+held row, a look said beside them included; in the log they
+are a line the person said from the launcher, as a talk is.
+They are counted with the three above, as a
+`mesh-words-to-earlier-asking` entry whose `asking` is
+`unshown` or, within that minute, `unshown-in-the-minute`,
+and never under the refusal's entry. Where a panel
+that takes words is what the want says, the words wait behind
+it, since the run is held on that panel, and their talk reads
+taken meanwhile.
+
+The asks counted are those a want has said on a bus under one
+id, the same ask said again in place counting once and one
+raised while bound to no bus not at all. They are kept by the
+id, so a want that ends and is said again from its old start
+has said them still, and in memory: a session that starts
+counts from none. The wants a session holds outlive a reload,
+so one reloaded onto this rule from before it takes an answer
+naming none as it did until its process starts again, and one
+reloaded back to before it loses such words of the person's,
+said as come for a question no longer asked, until it does. A
+block said again in place with another line keeps its raising,
+so it counts once however often its line changes.
+
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
 
@@ -200,7 +277,14 @@ steer, or nothing. What the answer is read as:
   a steer whose mark was lost on its way, so its talk is marked
   failed, with a why that says it still waits and to answer it
   again, and his list never reads a pick as taken that no session
-  took. A close or a line so read is dropped, and only logged.
+  took. A close or a line so read is dropped, and only logged. An
+  answer that names no talk, as a to-do he marks done is steered,
+  has none to be turned back under. On a worker, until every answer
+  of his names one, it is read by the name its file claims, as
+  before a worker's node was asked, and logged with a `read` of
+  `by-name-no-id`: a file laid by hand there can so still answer in
+  his name, as any could before, but his own done is never dropped
+  unsaid. At home such an answer is not taken, as it never was.
 - **The word refused as unknown**, by a node from before it, or a
   machine that names no node: the steer is read by the name its file
   claims, as before the word. The log says so once a session.

@@ -15,6 +15,7 @@
 
 import { isRecord } from "../internal/record.ts";
 import { askAt, NODE_PATIENCE_MS } from "./node.ts";
+import { meshGroupOf, nodeGroupOf } from "./node-group.ts";
 
 /**
  * How long a crossing has to answer: the node hands it to the other
@@ -167,22 +168,4 @@ export function crossedFrom(line: string): CrossAnswer {
 		code: "unanswered",
 		why: `the node answered what this harness can't read: ${line.slice(0, 200)}`,
 	};
-}
-
-/**
- * The node's name for a mesh group: a peer's `@4UHC5Q` is
- * `peer.4uhc5q`, and `#quest/4uhc5q` is `quest.4uhc5q`.
- */
-export function nodeGroupOf(group: string): string {
-	return group.startsWith("@")
-		? `peer.${group.slice(1).toLowerCase()}`
-		: group.replace(/^#/, "").replaceAll("/", ".").toLowerCase();
-}
-
-/** The mesh's name for a node group, the other way from {@link nodeGroupOf}. */
-export function meshGroupOf(group: string): string {
-	const address = group.startsWith("peer.") ? group.slice(5) : undefined;
-	return address !== undefined && !address.includes(".")
-		? `@${address.toUpperCase()}`
-		: `#${group.replaceAll(".", "/")}`;
 }

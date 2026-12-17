@@ -1,8 +1,11 @@
 //! The unit of the person's service manager a process runs in, as
 //! the kernel's control group of that process names it, whether it
 //! is one the machine runs its agents in, and whether a command had
-//! that manager start it.
+//! that manager start it. And the login a process runs in outside
+//! that manager's tree, with what the machine keeps of how that
+//! login was made.
 
+use std::fs;
 use std::path::Path;
 
 /// How the names of the units the machine runs its agents in begin,
@@ -78,4 +81,42 @@ pub(super) fn started_by_a_command(run: &Path, user: &str, unit: &str) -> bool {
         .join("systemd")
         .join("transient");
     kept.join(unit).symlink_metadata().is_ok()
+}
+
+/// The login that one `line` of a process's `cgroup` file names, by
+/// its id: the scope the machine made for a session its user signed
+/// in to, where the process runs in that scope itself. Such a scope
+/// stands outside the tree of that user's service manager, and the
+/// machine alone puts a process in it, as that manager's units are
+/// the account's to make. None of a line that names any other
+/// group, a group below such a scope among them.
+pub(super) fn login(line: &str) -> Option<&str> {
+    let path = line.strip_prefix("0::/user.slice/user-")?;
+    let (user, scope) = path.split_once(".slice/")?;
+    let session = scope.strip_prefix("session-")?.strip_suffix(".scope")?;
+    let numbered = !user.is_empty() && user.bytes().all(|digit| digit.is_ascii_digit());
+    let plain = !session.is_empty() && session.bytes().all(|letter| letter.is_ascii_alphanumeric());
+    (numbered && plain).then_some(session)
+}
+
+/// Whether the login `session` was made at the machine's own screen
+/// and keys, by a person and from no other machine, as the record
+/// the machine keeps of each login under `run` says, in a folder no
+/// process of the account writes: it names the console of the
+/// machine that the login sits at, by its number (`VTNR`), is of
+/// the kind a person's is (`CLASS`) and came from no other machine
+/// (`REMOTE`). A login made over a link names no console, even one
+/// made from this machine to itself, which the record doesn't say
+/// is from another; and one the machine made to run a command by
+/// the clock is of another kind. Not so where the record can't be
+/// read or leaves any of the three unsaid.
+pub(super) fn made_at_the_machine(run: &Path, session: &str) -> bool {
+    let kept = run.join("systemd").join("sessions").join(session);
+    // A record that can't be read says none of the three, so its
+    // login is held as one not made here: the unread fails closed.
+    let record = fs::read_to_string(kept).unwrap_or_default();
+    let says = |key: &str| record.lines().find_map(|line| line.strip_prefix(key));
+    let console = says("VTNR=").and_then(|number| number.parse::<u32>().ok());
+    let sits = console.is_some_and(|number| number > 0);
+    sits && says("CLASS=") == Some("user") && says("REMOTE=") == Some("0")
 }

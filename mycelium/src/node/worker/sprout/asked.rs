@@ -329,7 +329,8 @@ pub(super) type Named<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 /// of what that command hands its session. The lane is told first
 /// that a cell sprouted it ([`first_words`]), and after that that it
 /// has no repository where it is one of its `own`. It runs a bare
-/// `pi` told so here, or a sprout's own command `beside`, and after
+/// `pi` told so here, or a sprout's own command where its machine is
+/// to tell it apart ([`told_apart`]), and after
 /// either the `model` named, if any: a machine keeps a fence looser
 /// than strict only for a session it can tell, as it can a sprout's
 /// own command word for word, whose guard ends it where it would
@@ -356,7 +357,7 @@ pub(super) fn lane(
     (hold, address): (&str, &str),
     (from, quest, under): Named<'_>,
     words: &str,
-    (own, beside): (bool, bool),
+    (own, told_apart): (bool, bool),
     (model, models): (Option<&Model>, &PersonsModel),
 ) -> (Vec<String>, String) {
     let note = own.then_some(crate::sprout::NO_REPOSITORY);
@@ -391,7 +392,7 @@ pub(super) fn lane(
     let hashed = hashed.unwrap_or_else(|| crate::sprout::hash_of(&first, ""));
     let mut command = match seeded {
         Some(seeded) => seeded,
-        None if beside => crate::sprout::command(&first, None),
+        None if told_apart => crate::sprout::command(&first, None),
         None => vec!["pi".to_owned(), first],
     };
     if let Some(model) = model {
@@ -417,3 +418,15 @@ pub(super) fn a_quests_id<'a>(quest: &'a str, realm: &str) -> Result<&'a str, St
 /// asked: the one sentence a sprout at the node's own socket says
 /// too, where its asker says a cell asks it.
 pub(super) use crate::sprout::cells_first as first_words;
+
+/// Whether the lane `session` sprouts is one its machine tells
+/// apart by its command: one begun `beside`, or one begun here whose
+/// asker's presence says a starter chose its realm
+/// ([`crate::node::document::chosen::by_a_starter`]). Only a sprout's
+/// own command says a sprout chose its session's realm, which the
+/// node has it say as it begins here
+/// ([`crate::node::Shared::tells_its_realm`]), so such a lane runs
+/// one here as beside.
+pub(super) fn told_apart<S: Store>(shared: &Shared<S>, session: &str, beside: bool) -> bool {
+    beside || crate::node::document::chosen::by_a_starter(&shared.store.reading(), session)
+}

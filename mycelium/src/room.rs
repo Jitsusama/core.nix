@@ -89,7 +89,7 @@ use serde::{Deserialize, Serialize};
 
 mod felt;
 
-pub use felt::felt;
+pub use felt::{felt, work_stalled};
 
 /// The room a machine has, as its queue last said it, or as its node
 /// felt it ([`felt`]).

@@ -81,18 +81,24 @@ export interface AskedOfNode {
  * What asking the node came to: its vouch; nothing, from a node that
  * knows the word and holds no mark; unanswered, by a node that knew
  * the word for an earlier steer and, asked again, said nothing of this
- * one; a node from before the word; or no node answering. On the last
- * two a steer is read by the name its file claims.
+ * one; no talk, where a worker's node left an answer that names none
+ * unvouched (`namesNoTalk`); a node from before the word; or no node
+ * answering. On the last three a steer is read by the name its file
+ * claims.
  */
 export type Vouching =
 	| { readonly kind: "vouched"; readonly vouch: SteerVouch }
 	| { readonly kind: "nothing" }
 	| { readonly kind: "unanswered" }
+	| { readonly kind: "no-talk" }
 	| { readonly kind: "older" }
 	| { readonly kind: "unreached" };
 
 /** Asks this machine's node whether it laid a steer. */
-export type AsksSteered = (asked: AskedOfNode) => Promise<Vouching>;
+export type AsksSteered = (
+	asked: AskedOfNode,
+	noTalk?: boolean,
+) => Promise<Vouching>;
 
 /**
  * Asks a worker's node whether it laid a steer, on the link that holds
@@ -119,6 +125,23 @@ export const ANSWER_UNVOUCHED =
 export function steerSha(raw: string): string {
 	return createHash("sha256").update(raw, "utf8").digest("hex");
 }
+
+/** What a session asks its node of the file `name` in `address`'s inbox, its bytes `raw`. */
+export const askedOf = (
+	address: string,
+	name: string,
+	raw: string,
+): AskedOfNode => ({ address, name, sha: steerSha(raw) });
+
+/**
+ * Whether `steer` is an answer that names no talk, as a to-do he
+ * marks done is steered: unvouched, it has no talk to be turned back
+ * under, and dropped it would be an answer of his untaken and unsaid.
+ * So on a worker it is read by the name its file claims, as before a
+ * worker's node was asked, until every answer of his names a talk.
+ */
+export const namesNoTalk = (steer: Steer): boolean =>
+	steer.act === "answer" && steer.id === undefined;
 
 /**
  * Whether `steer` is one the node is asked about: it claims the person
@@ -191,7 +214,8 @@ function saysPage(raw: string | undefined): boolean {
  * it: his, with what the node laid; a writer's no node vouched for,
  * where a node that knows the word says nothing or leaves it
  * unanswered, an answer among them turned back; and read by its
- * name where the node is from before the word or none answered. It
+ * name where the node is from before the word or none answered, or
+ * where it is a worker's answer that names no talk. It
  * is a page's where the node vouched that surface, or, read by its
  * name, where `raw`, its file's bytes, says so.
  */

@@ -1,12 +1,14 @@
 /**
  * The messages a send may not answer: one that crossed from another
- * realm, and a question a machine's node signed. Nobody who said
- * either reads what is said back, so an answer is refused with why
- * and what to do in its place, never written where nobody reads it.
+ * realm, and a question signed with a name no cell goes by, as a
+ * machine's node's. Nobody who said either reads what is said back, so
+ * an answer is refused with why and what to do in its place, never
+ * written where nobody reads it.
  */
 
-import { saidByNode } from "../../../lib/mesh/address.ts";
+import { namesNoCell } from "../../../lib/mesh/address.ts";
 import { type Message, shortId } from "../../../lib/mesh/message.ts";
+import { saidByNode } from "../../../lib/mesh/node-word.ts";
 import { type Answer, answer, type Local } from "./local.ts";
 import type { SendDetails } from "./send.ts";
 
@@ -28,23 +30,34 @@ export function crossedAnswerRefused(
 }
 
 /**
- * Why a send may not answer `asked`, a question a machine's node
- * signed, where the send names nowhere a peer hears. The node asks
+ * Why a send may not answer `asked`, a question signed as a machine's
+ * node, where the send names nowhere a peer hears. The node asks
  * only to start its session's turn and reads nothing said back, and
  * its name can be no address. On 16 December 2026 such an answer,
  * with the node's name left out, went to a group the mesh picked for
  * it: 66 peers on another's work. One that names a peer or a group
  * goes there as its sender chose.
+ *
+ * The refusal goes by the name, since it is the name an answer can't
+ * reach, whoever wrote it. Only its words go by the node's vouch
+ * (node-word.ts): that the node said it, and so that none is owed, is
+ * said of a question the node vouched for, and of one only signed so
+ * just that its name is no address.
  */
 export function nodeAnswerRefused(
 	asked: Message | undefined,
 	nowhere: boolean,
 ): Answer | undefined {
-	if (!nowhere || asked?.intent !== "question" || !saidByNode(asked.from)) {
+	if (!nowhere || asked?.intent !== "question" || !namesNoCell(asked.from)) {
 		return undefined;
 	}
-	return answer(
-		`Not sent: [${shortId(asked)}] was said by a machine's node, which reads no answer, so none is owed. Act on what it says and carry on; to tell a peer of it, name the peer in to.`,
-		{ sent: false } satisfies SendDetails,
-	);
+	// One only signed so may have asked nothing at all, so its refusal
+	// ends on both ways on: a peer named, or nothing said (KP0L6A,
+	// 16 December 2026).
+	const why = saidByNode(asked)
+		? "was said by a machine's node, which reads no answer, so none is owed. Act on what it says and carry on; to tell a peer of it, name the peer in to."
+		: "is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody; name the peer it is for in to, or say nothing if it asked nothing of you.";
+	return answer(`Not sent: [${shortId(asked)}] ${why}`, {
+		sent: false,
+	} satisfies SendDetails);
 }

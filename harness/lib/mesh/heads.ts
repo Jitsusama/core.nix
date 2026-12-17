@@ -26,6 +26,13 @@
  * nothing of, since nothing is theirs to settle. The same asking says
  * where the trunk itself has moved under the session's head.
  *
+ * A path either head can't join with the trunk is left out of their
+ * clash: it is that head's to mend against main whoever else changed
+ * it, and its own cell is told so. The first session a harness told
+ * (17 December) was named two cells whose heads stood 383 and 4,009
+ * commits behind main, on one page neither could join main on; every
+ * head that touched that page would have been named the same two.
+ *
  * Nothing is stopped and nobody rules: the note names the cells, their
  * branches and the paths, and the rule they apply themselves. Only a
  * pushed head is seen, and a session with nothing unmerged asks the
@@ -181,7 +188,9 @@ const linesOf = (text: string) =>
 /**
  * What a pair of heads was found to clash on, kept by the two commits'
  * ids with a colon between, so an asking weighs again only a head that
- * moved; and, with a plus between, the paths the two both changed.
+ * moved; with a plus between, the paths the two both changed; and,
+ * with the trunk's id after an at sign, those of the pair's paths the
+ * other head can't join with that trunk.
  */
 export type KeptClashes = Map<string, readonly string[]>;
 
@@ -266,13 +275,17 @@ export async function headsFound(
 		return said.code === 0 ? new Set(linesOf(said.stdout)) : new Set<string>();
 	};
 	// The paths git can't join of two commits, among `among`.
-	const unjoined = async (other: string, among: ReadonlySet<string>) => {
+	const unjoined = async (
+		one: string,
+		other: string,
+		among: ReadonlySet<string>,
+	) => {
 		const said = await git(
 			"merge-tree",
 			"--write-tree",
 			"--name-only",
 			"--no-messages",
-			mine,
+			one,
 			other,
 		);
 		if (said.code !== 1) return [];
@@ -284,7 +297,7 @@ export async function headsFound(
 
 	const own = await changedBy(mine);
 	if (own.size === 0) return joins;
-	const behind = await unjoined(trunk, own);
+	const behind = await unjoined(mine, trunk, own);
 	const clashes: HeadClash[] = [];
 	const shared: SharedHead[] = [];
 	for (const other of others) {
@@ -302,10 +315,21 @@ export async function headsFound(
 		const pair = `${mine}:${head}`;
 		let paths = kept.get(pair);
 		if (paths === undefined) {
-			paths = await unjoined(head, new Set(both));
+			paths = await unjoined(mine, head, new Set(both));
 			kept.set(pair, paths);
 		}
-		if (paths.length > 0) clashes.push({ ...other, paths });
+		if (paths.length === 0) continue;
+		// Where the other head can't join the trunk itself, weighed once
+		// for the pair while the trunk stands.
+		const stale = `${pair}@${trunk}`;
+		let stuck = kept.get(stale);
+		if (stuck === undefined) {
+			stuck = await unjoined(trunk, head, new Set(paths));
+			kept.set(stale, stuck);
+		}
+		const mains = new Set([...behind, ...stuck]);
+		const between = paths.filter((path) => !mains.has(path));
+		if (between.length > 0) clashes.push({ ...other, paths: between });
 	}
 	return { ...joins, trunk, behind, clashes, shared };
 }
