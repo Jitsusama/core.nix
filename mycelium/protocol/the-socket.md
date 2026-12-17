@@ -9950,12 +9950,12 @@ MACHINE ID`, a line each in `stopped-by-name.whose` in its state
 folder; the person's word stands over an agent's, and a drop that
 ended `dropped` takes the line away. An agent's drop of a record no
 line says an agent's word kept is ended `unasked`, `HOME keeps no
-agent's word as what kept ID on MACHINE, so it is held as the
-person's, which no agent lifts; keep what you need under another
+agent's word as what kept that record on MACHINE, so it is held as
+the person's, which no agent lifts; keep what you need under another
 id`. An agent's keep under an id the person's word kept is ended
-`unasked` too, since a copy can say the stop resumed: `HOME keeps the person's word
-as what kept ID on MACHINE, and an agent writes over no stop the
-person laid; keep it under another id`.
+`unasked` too, since a copy can say the stop resumed: `HOME keeps
+the person's word as what kept that record on MACHINE, and an agent
+writes over no stop the person laid; keep it under another id`.
 
 Known wrong: a record the person's word kept through a node that
 kept no such line, or by a command run on the machine itself, has no
@@ -10154,6 +10154,8 @@ word stands over an agent's, and a resume by name that let them go
 takes the line away. An agent's `stop` asks the machine a `list`
 first, and where its starts are stopped already the stop is handed
 on and kept as no agent's word: whoever stopped them resumes them.
+Where that `list` ends otherwise, no stop is handed on and the ask
+ends as the list did.
 An agent's `resume` is handed on only where a line says an agent's
 word stopped them, and else ended `unasked`, `HOME keeps no agent's
 word as what stopped MACHINE's starts by name, so the stop is held
