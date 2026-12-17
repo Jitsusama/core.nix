@@ -26,7 +26,8 @@
 //!
 //! Each answer that didn't go says a line in the journal, so what he
 //! was refused is counted from the daemon and not from a shell's
-//! reports.
+//! reports. One the node never answered says that it may have gone,
+//! since the keep takes it as gone and hands it no more ([`gave`]).
 
 use std::sync::mpsc;
 
@@ -36,7 +37,7 @@ use crate::address::asked_by;
 use crate::by_page;
 use crate::sources::Heard;
 use crate::wants::Wants;
-use crate::wants::kept::Gave;
+use crate::wants::kept::{Gave, quoted, said_why};
 
 /// The code a steer the node understood and wouldn't hand on is
 /// refused under, by the node's interface and by the daemon speaking
@@ -83,17 +84,24 @@ pub fn gave(answered: &Value) -> Gave {
 
 /// The journal's line of the answer `asked` that didn't go, as
 /// `answered` says it didn't: whom it was to, by an address of an
-/// address's shape alone, the code it was refused under and why. None
-/// of one that went. It says nothing of what he answered.
+/// address's shape alone, the code it was refused under and why,
+/// each another's text and so on the one line (`quoted`). One sent
+/// and never answered is said to may have gone. None of one that
+/// went. It says nothing of what he answered.
 #[must_use]
 pub fn line(asked: &Value, answered: &Value) -> Option<String> {
     let error = answered.get("error")?;
     let to = asked_by("answer", &asked["address"])
         .unwrap_or_else(|_| "a name that is no address".to_owned());
+    let code = quoted(error["code"].as_str().unwrap_or("no code"));
+    let went = if code == "unanswered" {
+        "was sent and never answered, so it may have gone"
+    } else {
+        "didn't go"
+    };
+    let why = said_why(error["message"].as_str().unwrap_or(""));
     Some(format!(
-        "agents: the person's answer to {to} didn't go ({}): {}",
-        error["code"].as_str().unwrap_or("no code"),
-        error["message"].as_str().unwrap_or("")
+        "agents: the person's answer to {to} {went} ({code}): {why}"
     ))
 }
 

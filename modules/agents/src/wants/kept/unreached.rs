@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 
-use super::{Kept, Reach, Stood, capitals, quoted};
+use super::{Kept, Reach, Stood, capitals, quoted, said_why};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -101,11 +101,15 @@ impl Kept {
     /// session then, so the answer is kept as [`Kept::answered`] keeps
     /// any and goes to the node again as that session says the ask
     /// anew (`Stood::said_again`), until the node takes it, and what
-    /// is kept under its address is marked kept for reach. The why is
-    /// kept nowhere but in the line, which names the ask the answer is
-    /// kept for. The daemon steers an answer only at a thing served
-    /// unanswered, so one that finds nothing unanswered here met a
-    /// keep that moved since: another answer of his to that ask was
+    /// is kept under its address is marked kept for reach. Its first
+    /// is held so only for the keeping: where the answer is to a
+    /// thing beside it, or is kept nowhere, the first reads again as
+    /// its session did. The why is kept nowhere but in the line,
+    /// which names the ask the answer is kept for; it and what the
+    /// session says of that ask stay on the one line (`quoted`). The
+    /// daemon steers an answer only at a thing served unanswered, so
+    /// one that finds nothing unanswered here met a keep that moved
+    /// since: another answer of his to that ask was
     /// laid first, or its session asks it no more. It is then kept
     /// nowhere, what is kept standing as it did, and the line says
     /// so. Any other answer is kept as `answered` keeps it, with no
@@ -123,10 +127,16 @@ impl Kept {
         let first = |one: &Stood| one.address == address && !one.beside();
         let at = self.asks.iter().position(first);
         let heard = at.map(|at| std::mem::replace(&mut self.asks[at].unheard, true));
-        if !self.answered(&address, &kept, now_ms) {
-            if let Some((at, heard)) = at.zip(heard) {
+        let laid = self.answered(&address, &kept, now_ms);
+        if let Some((at, heard)) = at.zip(heard) {
+            let given = self.asks[at].answer.as_ref().map(|answer| &answer["at"]);
+            if !laid || given.is_none_or(|at| *at != now_ms) {
+                // Not the first's: it stands as its session reads.
                 self.asks[at].unheard = heard;
             }
+        }
+        let why = said_why(why);
+        if !laid {
             let line = format!(
                 "agents: the person's answer to {address}, which the node wouldn't hand on \
                  ({why}), found nothing unanswered to be kept for: an answer of the person's \
@@ -142,7 +152,7 @@ impl Kept {
             one.address == address && at.is_some_and(|at| *at == now_ms)
         };
         let thing = self.asks.iter().rev().find(given).map(|one| &one.record);
-        let said = |field: &str| thing.and_then(|thing| thing[field].as_str()).unwrap_or("");
+        let said = |field: &str| quoted(thing.and_then(|one| one[field].as_str()).unwrap_or(""));
         let line = format!(
             "agents: kept for a session out of reach: the person's answer to what {address} \
              asked ({}) at {}, which the node wouldn't hand on ({why}). It is owed, and is \
