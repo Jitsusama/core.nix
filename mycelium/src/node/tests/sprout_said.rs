@@ -6,6 +6,7 @@
 
 use super::*;
 
+mod alone;
 mod fenced;
 mod its_cell;
 mod off_home;
