@@ -249,15 +249,17 @@ describe("a call that names no tree, on a machine holding many", () => {
 // A cloud room's session is a plain pi, whose row names its process
 // and the conversation it ran. Started again, as onto a newly laid
 // harness, it is a new process, and the record still says whose the
-// tree is (five refusals in four sessions in the day to 17 December).
+// tree is. One such session, with one worktree, was told on 17
+// December that none was its own.
 describe("a call that names no tree, from a session that started again", () => {
 	it.each<[string, () => object]>([
 		["ran for this conversation", () => ({ ran: session() })],
 		["held as this conversation in a host", () => ({ session: session() })],
 	])("uses the one worktree an earlier process %s", async (_what, row) => {
 		const { key } = await cut();
-		sharedMachine();
 		startedAgain(row());
+		// Filed after, so only the session's own record names it.
+		sharedMachine();
 
 		const answer = await work({ action: "status" });
 
