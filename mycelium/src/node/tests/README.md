@@ -527,6 +527,13 @@ areas sharing one would hide one from a reader:
   that says none; what this node finds of the session stands over
   it; and what this node finds is said to its store as the record
   says it, taken back once the session runs again.
+  `said_stuck/by_session.rs` holds a session's own word of itself,
+  the `stuck` of its presence. One that says none, or a word in any
+  shape but a session's own, is said stuck in no way, nor is one
+  that ended or parked with the word in its last presence; one
+  another machine runs is read by no word of its own body here, and
+  what that machine's node says the session said is said here
+  whole, for each cause a session names.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was

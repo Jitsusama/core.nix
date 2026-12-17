@@ -316,7 +316,8 @@ module:
   from its node tells what a watch of the node's records says of
   the sessions that run here, keeps none past that node, and takes
   the next node's first answer whole. A key named `stuck` in a
-  session's own body is read as no node's word.
+  session's own body is read as no node's word. A word a node says
+  as the session's own crosses whole beside its presence.
 - `stands.rs`: how sessions stand on this machine, asked over its
   link. An end hands the ask to its own node as any asker's at its
   socket, only for an end something proved and only where it names no
