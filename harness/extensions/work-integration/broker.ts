@@ -76,6 +76,7 @@ import {
 	treeRecordDir,
 } from "../../lib/internal/work-records.ts";
 import { createFleetLedger } from "../../lib/subagent/fleet.ts";
+import { repositoryHomesHere } from "./repository-homes.ts";
 import { logSweep } from "./sweep.ts";
 import { useSigns } from "./use-signs.ts";
 
@@ -104,6 +105,7 @@ export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
 			execFor: treeExec,
 			stateDir,
 			confined: roomConfinement(stateDir),
+			homes: repositoryHomesHere,
 			// A machine that can't say who stands where keeps the folders.
 			standsIn: async (folders) =>
 				((await useSigns().busyAmong?.(folders.map(resolvedPath)))?.size ?? 1) >
