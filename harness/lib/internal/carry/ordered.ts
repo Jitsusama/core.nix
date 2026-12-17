@@ -1,8 +1,7 @@
 /**
- * The harness's files in a carry an orchestrator orders, a machine's
- * node chooses to ease it, or a session asks of itself, as mycelium
- * reads them (its PROTOCOL.md, A Carry an Orchestrator Orders and A
- * Session Carrying Itself).
+ * The harness's files in a carry a machine's node chooses to ease it
+ * or a session asks of itself, as mycelium reads them (its PROTOCOL.md,
+ * A Session Carrying Itself).
  *
  * A session the node steers `ordered-carry` may refuse, saying why, as
  * ISXEG8's condition 4 asks (15 November): it writes
@@ -15,10 +14,12 @@
  * as condition 3 asks, by a steer of its own from the machine's
  * pi-carry, never as the person: `pi-carry arrive --by --why` writes it
  * once the session's work is in place. A carry the node of the machine
- * it left chose is said as that node's, never as an orchestrator's, and
- * one the session asked of itself, which the node stamps with the
- * address the session goes by, its quest's where it is on one and its
- * own otherwise, as its own.
+ * it left chose is said as that node's, and one the session asked of
+ * itself, which the node stamps with the address the session goes by,
+ * its quest's where it is on one and its own otherwise, as its own. A
+ * session carries only itself, so only a node from before that rule
+ * arrives one stamped with another session's address, which is said
+ * as that session's asking.
  */
 
 import { join } from "node:path";
@@ -107,16 +108,16 @@ export interface CarriedBy {
 	readonly session: string;
 	/**
 	 * The quest it was carried for, whose address it goes by where it
-	 * signs for that quest. An orchestrator's quest lies above this one,
-	 * so only a carry it asked of itself is stamped with this address.
+	 * signs for that quest: a carry it asked of itself is stamped with
+	 * this address.
 	 */
 	readonly quest?: string;
 	/** The machine it left. */
 	readonly from: string;
 	/**
-	 * The orchestrator's address that ordered it, the one the session
-	 * goes by for a carry it asked of itself, or `node@<from>` for a
-	 * carry the node of the machine it left chose ([`carriedBy`]).
+	 * The address the session goes by for a carry it asked of itself,
+	 * or `node@<from>` for a carry the node of the machine it left chose
+	 * ([`carriedBy`]).
 	 */
 	readonly by: string;
 	readonly why: string;
@@ -124,8 +125,8 @@ export interface CarriedBy {
 
 /**
  * Who an arrival from the machine `from` says carried it, as given
- * `by`: an address in capitals, an orchestrator's or the session's own
- * for a carry it asked of itself, or `node@<from>` as written, since
+ * `by`: an address in capitals, the session's own for a carry it
+ * asked of itself, or `node@<from>` as written, since
  * only the node of the machine a session left chose to carry it;
  * nothing otherwise.
  */
@@ -162,7 +163,7 @@ interface Said {
 /**
  * How `carried` is said to the session that goes by `own`. One carried
  * by its own address, or by its quest's where the quest is given, asked
- * the carry itself, so no orchestrator is named for it. A node's carry
+ * the carry itself. A node's carry
  * whose reason opens with the program that asked it is that program's
  * asking, the node having chosen nothing; any other is the node's own.
  * The node believes the machine such an ask comes from and takes the
@@ -179,7 +180,7 @@ function saidOf(carried: CarriedBy, own: string): Said {
 			how: "at its own asking",
 			why,
 			whose:
-				"The person didn't carry it, and no orchestrator ordered it: this session asked to be carried itself, and the mycelium node checked that it was the one asking.",
+				"The person didn't carry it: this session asked to be carried itself, and the mycelium node checked that it was the one asking.",
 		};
 	}
 	const node = nodeMachine(carried.by);
@@ -187,7 +188,7 @@ function saidOf(carried: CarriedBy, own: string): Said {
 		return {
 			how: `by ${carried.by}`,
 			why,
-			whose: `The person didn't carry it: ${carried.by}, the orchestrator above its hypha, ordered it, and the mycelium node checked that it may.`,
+			whose: `The person didn't carry it: ${carried.by} asked the mycelium node to, and the node checked that it may.`,
 		};
 	}
 	const [, unit, machine, words] = ASKED_BY.exec(why) ?? [];
@@ -195,13 +196,13 @@ function saidOf(carried: CarriedBy, own: string): Said {
 		return {
 			how: `by ${carried.by}`,
 			why,
-			whose: `The person didn't carry it, and no orchestrator ordered it: the mycelium node on ${node} chose to, on its own.`,
+			whose: `The person didn't carry it: the mycelium node on ${node} chose to, on its own.`,
 		};
 	}
 	return {
 		how: `at the asking of ${unit} on ${machine}`,
 		why: words,
-		whose: `The person didn't carry it, and no orchestrator ordered it: a program on ${machine} that gave its name as ${unit} asked the mycelium node on ${node} to, and the node checked that the ask came from ${machine} and that it may.`,
+		whose: `The person didn't carry it: a program on ${machine} that gave its name as ${unit} asked the mycelium node on ${node} to, and the node checked that the ask came from ${machine} and that it may.`,
 	};
 }
 

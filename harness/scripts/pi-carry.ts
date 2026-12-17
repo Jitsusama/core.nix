@@ -44,8 +44,8 @@
  * quest's carried notes this machine's memory lacks, and appends how
  * long each step took, whole or failed, to mycelium's timings log
  * (lib/internal/carry/timings.ts). Given `--by` and `--why`, which
- * the mycelium node passes only for a carry an orchestrator ordered,
- * one the session asked of itself (the address it goes by), or one the node
+ * the mycelium node passes only for a carry
+ * the session asked of itself (the address it goes by), or one the node
  * of the machine it left chose (`node@<that machine>`), it
  * then tells the session, by a steer from this machine's pi-carry, who
  * carried it and why (lib/internal/carry/ordered.ts), so it never takes
@@ -374,7 +374,7 @@ if (arriving) {
 		(carrier === undefined || why === undefined || why.trim() === "")
 	) {
 		refuse(
-			"Say who carried it and why together, with --by <the address of the orchestrator that ordered it, or the session's own where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
+			"Say who carried it and why together, with --by <the address the session goes by, where it asked the carry itself> or --by node@<the machine it left>, and --why <reason>, or neither.",
 		);
 	}
 	const handover = handoverOf(workspaces, quest, from);

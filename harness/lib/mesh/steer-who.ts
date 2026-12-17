@@ -1,7 +1,7 @@
 /**
- * Who a steer says it comes from: the person, the machine, an
- * orchestrator that ordered a carry, a session that asked its own, or
- * this machine's node that chose one, and this machine's name as its
+ * Who a steer says it comes from: the person, the machine, a session
+ * that asked its own carry, or this machine's node that chose one,
+ * and this machine's name as its
  * record says, read only for a node's carry. Split from steer.ts, which reads and takes the inbox,
  * since what a carry's `by` may name changes for its own reasons
  * (ISXEG8's conditions, 15 November).
@@ -27,8 +27,8 @@ import { zonedTimeOf } from "./zoned-time.ts";
 export { FROM_MACHINE, FROM_PERSON, isAddress };
 
 /**
- * The act a carry an orchestrator ordered or this machine's node chose
- * is written with, apart from STEER_ACTS.
+ * The act a carry a session asked of itself or this machine's node
+ * chose is written with, apart from STEER_ACTS.
  */
 export const ORDERED_CARRY = "ordered-carry";
 
@@ -54,19 +54,20 @@ export function nodeMachine(by: string): string | undefined {
 const MOST_WHY = 500;
 
 /**
- * A carry an orchestrator ordered, a session asked of itself, or a
- * machine's node chose to ease it, as the node stamped it.
+ * A carry a session asked of itself, or a machine's node chose to
+ * ease it, as the node stamped it.
  */
 export interface OrderedCarry {
 	/** The machine it goes to, as it names itself. */
 	readonly to: string;
-	/** Why, in the words of whoever ordered, asked or chose it. */
+	/** Why, in the words of whoever asked or chose it. */
 	readonly why: string;
 	/**
-	 * Who the steer claims carries it: the address of an orchestrator that
-	 * ordered it, the one the session goes by for a carry it asked of
-	 * itself (its quest's where it is on one, else its own), or
-	 * `node@<machine>` for a carry this machine's node chose. Anything
+	 * Who the steer claims carries it: the address the session goes by
+	 * for a carry it asked of itself (its quest's where it is on one,
+	 * else its own), or `node@<machine>` for a carry this machine's node
+	 * chose. Another session's address is read and turned down as it is
+	 * taken (extensions/mesh-workflow/ordered-carry.ts). Anything
 	 * running as the person that reaches the inbox can write any of them,
 	 * so it says whom the steer claims, never who wrote it.
 	 */
@@ -187,7 +188,7 @@ export function isFromPerson(from: string | undefined): boolean {
 
 /**
  * The ordered carry a steer holds, or nothing unless it is whole and
- * from an orchestrator or `here`'s node: `from` and `by` one address,
+ * from a session or `here`'s node: `from` and `by` one address,
  * or both `node@<here>` as written, never the person or the machine, a
  * machine's name to go to, and a reason. With no `here`, a node's carry
  * is none. Where it holds a `takes`, the word of the room it goes to
@@ -282,9 +283,9 @@ export function orderedAsWritten(
  * address as who carries it, and as it was read otherwise. The node
  * puts a carry a session asked of itself in the inbox of the address
  * the session goes by, its quest's where it is on one, stamped with
- * that address (mycelium's PROTOCOL.md, A Session Carrying Itself). An
- * orchestrator's order is stamped with the orchestrator's, a quest
- * above, so it never names the inbox it lies in. The mark changes only
+ * that address (mycelium's PROTOCOL.md, A Session Carrying Itself). One
+ * stamped with another session's address never names the inbox it
+ * lies in, and is turned down unmarked. The mark changes
  * what is said of the carry, and says whom the steer claims, as `by`
  * does: whatever writes the inbox can write either.
  */
@@ -295,9 +296,9 @@ export function takenFrom(ordered: OrderedCarry, inbox: string): OrderedCarry {
 }
 
 /**
- * Who a steer from `from` says carries it: the address of an
- * orchestrator that ordered it, or the session's own where it asked the
- * carry itself, in capitals, from that address in any letters, or
+ * Who a steer from `from` says carries it: an address, the session's
+ * own where it asked the carry itself and any other's to be turned
+ * down, in capitals, from that address in any letters, or
  * `here`'s node, which chose it, as `node@<here>`, as written, from
  * exactly that; nothing otherwise. Only this machine's node runs its sessions, so no other
  * node's name is taken, and none at all where `here` isn't given: the
