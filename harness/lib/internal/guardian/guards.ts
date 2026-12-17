@@ -22,12 +22,13 @@
  * That is where the quest's write gates sit, since most of what they
  * refused since June was work that was fine.
  *
- * Five guards say `atWindow`: the production cloud guard, Slack's and
- * the review tools' three. A yes to one can't be put back or goes out
- * in the person's name, so each is answered at its session's window
- * alone until real picks from the person's list have been read raw
- * (DM2UB0 8a7f24f4, 17 December 2026). Taking the line off a guard
- * opens its row there.
+ * Six guards say `atWindow`: the production cloud guard, Slack's, the
+ * mail and calendar guard, which can't tell a mail from a calendar
+ * change, and the review tools' three. A yes to one can't be put back
+ * or goes out in the person's name, so each is answered at its
+ * session's window alone until real picks from the person's list have
+ * been read raw (DM2UB0 8a7f24f4 and a25df92a, 17 December 2026).
+ * Taking the line off a guard opens its row there.
  */
 
 import { declareGuard, type GuardDeclaration } from "../../guardian/policy.ts";
@@ -293,6 +294,7 @@ export const GUARDS = {
 		description: "Asks before mail is sent or the calendar changes",
 		defaultMode: "block",
 		groups: ["send"],
+		atWindow: true,
 	}),
 	// Agents outside the fence hold the person's own cloud sign-in, which
 	// may change or delete production projects, so a delete or an access
