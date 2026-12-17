@@ -265,12 +265,12 @@ fn a_workers_line_that_names_a_program_is_refused() {
 #[test]
 fn a_worker_invites_to_any_group_it_may_say_to_and_keeps_nothing_else_it_said() {
     let mut invite = message(NOW, &["@P9R1KI"], "fyi");
-    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a"] {
+    for group in ["#quest/wcjqsg", "#true-mycelium", "#quest/kp0l6a", "#quest"] {
         invite["invite"] = json!(group);
         let (_, body) = rebuilt(&invite, &holding(), PID, NOW).expect("a group it may say to");
         assert_eq!(body["invite"], group);
     }
-    for beyond in ["#machine", "#quest", "#outside/github", "harness"] {
+    for beyond in ["#machine", "#outside/github", "harness"] {
         invite["invite"] = json!(beyond);
         let refused = rebuilt(&invite, &holding(), PID, NOW).expect_err("an invite beyond it");
         let said = rebuilt(&message(NOW, &[beyond], "fyi"), &holding(), PID, NOW);
@@ -390,8 +390,8 @@ async fn a_worker_is_present_and_speaks_within_its_reach_through_the_node() {
             "{again}"
         );
         let refused =
-            present.ask(&json!({"Send": {"message": message(now + 1, &["@P9R1KI"], "hold")}}));
-        assert!(refused["Err"].is_string(), "a worker held: {refused}");
+            present.ask(&json!({"Send": {"message": message(now + 1, &["@P9R1KI"], "pivot")}}));
+        assert!(refused["Err"].is_string(), "a worker pivoted: {refused}");
 
         let mut to_it = message(now + 2, &["#quest/kp0l6a"], "fyi");
         let omni = json!({"ask": {"title": "Review it", "choices": ["Keep It"]}});

@@ -24632,9 +24632,9 @@ mod tests {
     }
 
     // Our round on #819 (F41): a worker's own node refuses its sessions
-    // every group of a kind at once, the receptors' network, and
-    // withdrawing what another said, and the home end of its link took
-    // each, so the rule held only against a node that kept it.
+    // the receptors' network and withdrawing what another said, and the
+    // home end of its link took each, so the rule held only against a
+    // node that kept it. Every group of a kind at once is its to say.
     #[tokio::test]
     async fn a_workers_message_beyond_a_worker_is_let_go_by_the_home_end_too() {
         let skiff = Memory::default();
@@ -24679,8 +24679,8 @@ mod tests {
         .await;
         until(&skiff, |store| store.message(&plain).is_some()).await;
         assert!(
-            skiff.message(&kind).is_none(),
-            "one to every quest's group at once is taken"
+            skiff.message(&kind).is_some(),
+            "one to every quest's group at once isn't taken"
         );
         assert!(
             skiff.message(&outside).is_none(),
@@ -40716,13 +40716,13 @@ mod tests {
         let mut frames = said_by(tern_opening(Some(declares(true))), &message);
         // Said ahead of its plain word, so it is weighed by the time
         // that one is kept.
-        let hold = Frame::Message {
+        let pivot = Frame::Message {
             id: steers.clone(),
-            body: json!({"id": steers, "from": "SAK9FZ", "to": ["@WCJQSG"], "intent": "hold",
-                         "text": "wait"}),
+            body: json!({"id": steers, "from": "SAK9FZ", "to": ["@WCJQSG"], "intent": "pivot",
+                         "text": "turn"}),
             path: Vec::new(),
         };
-        frames.insert(frames.len() - 7, hold);
+        frames.insert(frames.len() - 7, pivot);
         says(&mut far_writing, &frames).await;
         let (answers, ran) = answers_to(&mut lines, &[1, 2, 3, 5, 6]).await;
         assert_eq!(
@@ -40763,7 +40763,7 @@ mod tests {
         );
         assert!(
             skiff.message(&steers).is_none(),
-            "nor does its session hold skiff's sessions"
+            "nor does its session turn skiff's sessions"
         );
 
         // An end that declares itself no worker is asked of as ever: its
