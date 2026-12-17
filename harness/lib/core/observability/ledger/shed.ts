@@ -23,10 +23,16 @@
  * A table's mark is moved to the time rows were shed before where it
  * held such rows, and from then a row older than the mark is not
  * written again (shed-guards.sql), whichever log gives it.
+ *
+ * A ledger whose sessions are numbers (numbered.ts) is shed the same
+ * way, from the tables its rows stand in. There a dropped call's mark
+ * stands on its call's row and goes with the call; only a mark that
+ * stands alone is aged by its own time.
  */
 
 import { type Db, openDb } from "../../internal/sqlite/db.ts";
 import { sqlFile } from "../../internal/sqlite/sql-file.ts";
+import { NUMBERED_SHAPE, onRows, ROWS, shapeOf } from "./numbered.ts";
 import {
 	agree,
 	copiedColumns,
@@ -102,6 +108,8 @@ export interface Shed {
 /** How one table is shed. */
 interface Walk {
 	readonly table: ShedTableName;
+	/** The table its rows stand in: itself, but in a numbered ledger. */
+	readonly rows: string;
 	/** The column a row's age is read from. */
 	readonly stamp: string;
 	/** The mark its rows are held to. */
@@ -118,25 +126,56 @@ const sql = (name: string): string =>
 const WALKS: readonly Walk[] = [
 	{
 		table: "tool_calls",
+		rows: "tool_calls",
 		stamp: "timestamp",
 		mark: "calls",
 		leaves: sql("shed-calls"),
 	},
 	{
 		table: "inner_calls",
+		rows: "inner_calls",
 		stamp: "timestamp",
 		mark: "calls",
 		leaves: sql("shed-inner"),
 	},
-	{ table: "dropped_calls", stamp: "dropped_at_timestamp", mark: "calls" },
+	{
+		table: "dropped_calls",
+		rows: "dropped_calls",
+		stamp: "dropped_at_timestamp",
+		mark: "calls",
+	},
 	{
 		table: "turns",
+		rows: "turns",
 		stamp: "timestamp",
 		mark: "turns",
 		leaves: sql("roll-turns"),
 		rolls: true,
 	},
 ];
+
+/**
+ * What a chunk's old rows leave behind in a numbered ledger: the same
+ * statement over the tables the rows stand in, a turn's session its
+ * number, and its text, which a rolled row is named by, read from the
+ * session's row.
+ */
+const numberedLeaves = (leaves: string): string =>
+	onRows(leaves)
+		.replaceAll("session_id", "session")
+		.replace(
+			"|| session ||",
+			"|| (SELECT session_id FROM old.sessions WHERE id = session) ||",
+		);
+
+/** How each table of a numbered ledger is shed. */
+const NUMBERED_WALKS: readonly Walk[] = WALKS.map((plan) => ({
+	...plan,
+	rows: ROWS[plan.table],
+	...(plan.leaves === undefined
+		? {}
+		: { leaves: numberedLeaves(plan.leaves) }),
+}));
 
 /** The tables a walk writes as it goes, so copied before any walk. */
 const WRITTEN_BY_WALKS: readonly string[] = ["calls_shed", "shed_marks"];
@@ -183,7 +222,7 @@ async function copyKept(
 	pause: () => Promise<string | undefined>,
 ): Promise<number | string> {
 	const size = options.pieceRows ?? PIECE_ROWS;
-	const ends = await endsOf(db, plan.table);
+	const ends = await endsOf(db, plan.rows);
 	if (ends === undefined) return 0;
 	const [lo, top] = ends;
 	const within = "rowid >= ?1 AND rowid <= ?2";
@@ -193,15 +232,15 @@ async function copyKept(
 	for (let from = lo; from <= top; from += size) {
 		const range = [from, from + size - 1, before];
 		const [counted] = await db.all<{ n: number }>(
-			`SELECT COUNT(*) AS n FROM old.${plan.table}
+			`SELECT COUNT(*) AS n FROM old.${plan.rows}
 				WHERE ${within} AND ${taken(plan)}`,
 			range,
 		);
 		// A time that reads as nothing makes the test null, not false,
 		// and such a row is kept.
 		await db.run(
-			`INSERT INTO main.${plan.table} (${columns})
-				SELECT ${columns} FROM old.${plan.table}
+			`INSERT INTO main.${plan.rows} (${columns})
+				SELECT ${columns} FROM old.${plan.rows}
 				WHERE ${within} AND NOT COALESCE(${taken(plan)}, 0)`,
 			range,
 		);
@@ -239,7 +278,7 @@ async function copyKept(
 interface Built {
 	readonly tables: ShedTable[];
 	/** Each shed table's highest rowid in the old ledger as it was read. */
-	readonly tops: Map<ShedTableName, number | null>;
+	readonly tops: Map<string, number | null>;
 }
 
 /**
@@ -253,18 +292,21 @@ async function build(
 	options: ShedOptions,
 	pause: () => Promise<string | undefined>,
 ): Promise<Built | string> {
+	const walks =
+		(await shapeOf(db, "old")) === NUMBERED_SHAPE ? NUMBERED_WALKS : WALKS;
+	const turns = walks.find((plan) => plan.table === "turns")?.rows ?? "turns";
 	const tables = made.filter((thing) => thing.type === "table");
 	const shedding = (name: string): boolean =>
-		WALKS.some((plan) => plan.table === name);
+		walks.some((plan) => plan.rows === name);
 	for (const table of tables) await db.exec(table.sql);
 	for (const table of tables) {
 		if (WRITTEN_BY_WALKS.includes(table.name)) await copyWhole(db, table);
 	}
 	const built: Built = { tables: [], tops: new Map() };
-	for (const plan of WALKS) {
-		const table = tables.find((thing) => thing.name === plan.table);
+	for (const plan of walks) {
+		const table = tables.find((thing) => thing.name === plan.rows);
 		if (table === undefined) continue;
-		built.tops.set(plan.table, await topOf(db, plan.table));
+		built.tops.set(plan.rows, await topOf(db, plan.rows));
 		const shed = await copyKept(
 			db,
 			plan,
@@ -282,7 +324,7 @@ async function build(
 		const paused = await pause();
 		if (paused !== undefined) return paused;
 	}
-	await agree(db, "turns", "turns");
+	await agree(db, turns, turns);
 	// Last, so that what a session wrote there meanwhile, as its own
 	// row is, comes too. The guards after them: a kept row is no
 	// insert to turn away.
