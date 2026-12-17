@@ -383,12 +383,32 @@ it("keeps what a living hypha's tree is named as, and says why", async () => {
 	expect(existsSync(folder), `${folder} stands`).toBe(true);
 });
 
-it("says nothing and logs nothing on a machine that keeps none, past its first reading of the log", async () => {
-	await run();
-	logged = [];
+it("says nothing and logs nothing on a machine that keeps none, at its first reading of a log that names no checkout and after", async () => {
+	// A sweep's one run writes one line in its log, which the
+	// sweeper's own cases hold: a reading that noted nothing adds none.
+	expect(await firstRun()).toEqual([]);
+	expect(logged, "the first reading of the log").toEqual([]);
 
 	expect(await run()).toEqual([]);
-	expect(logged).toEqual([]);
+	expect(logged, "a run after it").toEqual([]);
+});
+
+it("logs how many checkouts its first reading of the log noted, where it noted one", async () => {
+	// A checkout whose folder is gone with the folder it lay in, as on
+	// a disk not mounted this hour: its note waits and nothing is read.
+	writeFileSync(
+		join(state, "sweep.log"),
+		`${JSON.stringify({ taken: [{ asideIn: join(root, "gone", "kestrel") }] })}\n`,
+	);
+
+	expect(await firstRun()).toEqual([]);
+
+	expect(logged).toEqual([
+		{
+			keptWork: expect.objectContaining({ stands: 0 }),
+			keptWorkNotedFromLog: 1,
+		},
+	]);
 });
 
 it("says a repository git couldn't list, takes nothing of it, and fails no run", async () => {
