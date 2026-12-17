@@ -33,14 +33,17 @@ in
 
   # A machine repository reads core by the flake's outputs, never by a path
   # into its source (docs/architecture.md), while core's own modules call
-  # the files beside them. So nothing else here reads the three outputs
-  # given for what such a repository read by a path, the helper for VM
-  # tests in this folder among them, and one could break with every other
-  # check passing, seen first when that repository next moved its lock.
+  # the files beside them. So nothing else here reads the outputs given
+  # for what such a repository read by a path, the helper for VM tests in
+  # this folder among them, and one could break with every other check
+  # passing, seen first when that repository next moved its lock.
   # Nothing is built: the command is compared as a derivation with the one
   # modules/calls builds, the kit's folder is listed beside the one it's
   # cut from, so a file the crate gains is given or named here as core's
   # alone, and the helper is handed a test, whose name and script are read.
+  # What `pi-carry brings` says is held to the files that word it and to
+  # the words a machine's unit believes each by, so a harness that moves
+  # or rewords one fails here, before that unit stops believing it.
   the-flake-gives-what-machines-read =
     let
       built = pkgs.callPackage ../../modules/calls/package.nix { };
@@ -60,6 +63,15 @@ in
       };
       script = test.config.testScriptString;
       inherit (pkgs.lib) getExe hasInfix hasSuffix;
+      brings = self.lib.carryBrings;
+      # A word a machine's unit believes `pi-carry brings` by, and that the
+      # part of the output it is worded in holds it: a row each, so a
+      # failure names the word that went. That the command prints each is
+      # held by the harness's own tests of it.
+      believed = part: word: {
+        name = "lib.carryBrings.${part} holds what a unit believes: ${word}";
+        value = hasInfix word brings.${part};
+      };
       # Each thing the outputs say of themselves, by whether it's so, so a
       # failure names the ones that aren't.
       said = {
@@ -70,7 +82,22 @@ in
           == removeAttrs (builtins.readDir ../../modules/terminal-kit) coresAlone;
         "lib.pytestVmTest of a package set, handed a test, is that test running its file" =
           test.name == "vm-test-run-given" && hasInfix "-vm-pytest-test.py\")" script;
-      };
+        "lib.carryBrings gives three texts: says, ends and folder" =
+          builtins.attrNames brings == [
+            "ends"
+            "folder"
+            "says"
+          ];
+      }
+      // builtins.listToAttrs [
+        (believed "says" "brings its checkout, ")
+        (believed "says" "leaves nothing of it behind. ")
+        (believed "says" "No carry brings ")
+        (believed "says" "would not bring it, and is refused for it. ")
+        (believed "ends" "export const BRINGS_UNREAD = 66;")
+        (believed "ends" "export const BRINGS_BY_FENCE = 2;")
+        (believed "folder" "never added among them")
+      ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in
     holds "the-flake-gives-what-machines-read"
