@@ -55,11 +55,11 @@ const THEY_WROTE =
 	"The person wrote in this session after the row that held this rose";
 
 /** What a close is told once its row is back saying what it asks now. */
-const ASKS_NOW = "saying what the conclude asks now";
+const ASKS_NOW = "saying what the autolyse asks now";
 
 /** What a close is told where it asks another thing than they were shown. */
 const NOT_SHOWN =
-	"What this conclude asks changed since the person was last shown or told it";
+	"What this autolyse asks changed since the person was last shown or told it";
 
 /** What a close is told where a yes as their next line is awaited. */
 const YES_NEXT = "a yes as their next line here closes it";

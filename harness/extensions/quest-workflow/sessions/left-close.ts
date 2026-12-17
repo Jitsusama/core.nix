@@ -190,7 +190,7 @@ export function leftRefused(
 			: "";
 	if (leftNotShown(session, key)) {
 		return refuse(
-			`What this ${action} asks changed since the person was last shown or told it, so no answer of theirs stands for it as it asks now: ${named} stays open and this call raises no row. Tell them in one plain line what changed, and that the entry comes back for their press at their next line here. Don't ask them to type a yes, and when they next write here make this same call again.${once}`,
+			`What this ${saidSeal(action)} asks changed since the person was last shown or told it, so no answer of theirs stands for it as it asks now: ${named} stays open and this call raises no row. Tell them in one plain line what changed, and that the entry comes back for their press at their next line here. Don't ask them to type a yes, and when they next write here make this same call again.${once}`,
 		);
 	}
 	const byLine = leftByTheirLine(session, key);
