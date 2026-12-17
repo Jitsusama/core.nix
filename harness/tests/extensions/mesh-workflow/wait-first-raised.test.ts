@@ -166,52 +166,50 @@ describe("an item that says again one another session raised", () => {
 		);
 	});
 
-	// An item said under today's time before this could be said keeps
-	// its name: said again with what it says again, its time is mended.
-	it("mends the time of an item already kept, and never moves it later", () => {
-		addWaiting(folder, raisedBefore());
-		waitOnPerson(waiting(), saying(), false, NOW);
-		expect(kept()?.raisedAt, "said first with no word of it").toBe(
-			NOW.toISOString(),
-		);
+	// The person's word on an item at their side (done, put off) holds
+	// only while the item's time is the one they answered. A time moved
+	// under the same words would put back a row whose ask didn't change.
+	it.each([
+		["later than the item it names", {}, NOW.toISOString()],
+		[
+			"earlier than the item it names",
+			{ saysAgain: "gone", firstRaisedAt: "2026-10-01T09:00:00.000Z" },
+			"2026-10-01T09:00:00.000Z",
+		],
+	])(
+		"keeps the time of an item that stands, raised %s, and says so",
+		(_when, first, stood) => {
+			addWaiting(folder, raisedBefore());
+			waitOnPerson(waiting(), saying(first), false, NOW);
+			expect(kept()?.raisedAt, "as it was first said").toBe(stood);
 
-		waitOnPerson(
-			waiting(),
-			saying({ saysAgain: `${OTHER}:rule-on-it` }),
-			false,
-			new Date(NOW.getTime() + 60_000),
-		);
-		expect(kept()?.raisedAt, "mended").toBe(FIRST);
+			const said = waitOnPerson(
+				waiting(),
+				saying({ saysAgain: `${OTHER}:rule-on-it` }),
+				false,
+				new Date(NOW.getTime() + 60_000),
+			);
 
-		waitOnPerson(waiting(), saying(), false, new Date(NOW.getTime() + 120_000));
-		expect(kept()?.raisedAt, "and kept as it is said again").toBe(FIRST);
-		expect(kept()?.saysAgain).toBe(`${OTHER}:rule-on-it`);
-	});
+			expect(kept()?.raisedAt, "said again with the item it says again").toBe(
+				stood,
+			);
+			expect(kept()?.saysAgain).toBe(`${OTHER}:rule-on-it`);
+			expect(said.text).toContain(
+				`It waits since ${stood} as before: an item that stands keeps its time, since the person's word on it holds only while that time does. That it says again ${OTHER}:rule-on-it, first raised at ${FIRST}, was kept beside it. Say that time in its why where the person should read it.`,
+			);
 
-	// What is said back is the time kept, not the named item's own
-	// where the item bore an earlier one.
-	it("says back the time it keeps where the item bore an earlier one", () => {
-		addWaiting(folder, raisedBefore());
-		const older = "2026-10-01T09:00:00.000Z";
-		waitOnPerson(
-			waiting(),
-			saying({ saysAgain: "gone", firstRaisedAt: older }),
-			false,
-			NOW,
-		);
-
-		const said = waitOnPerson(
-			waiting(),
-			saying({ saysAgain: `${OTHER}:rule-on-it` }),
-			false,
-			new Date(NOW.getTime() + 60_000),
-		);
-
-		expect(kept()?.raisedAt).toBe(older);
-		expect(said.text).toContain(
-			`It waits since ${older}, the time it bore already, which is earlier than the ${FIRST} at which ${OTHER}:rule-on-it was first raised.`,
-		);
-	});
+			waitOnPerson(
+				waiting(),
+				saying(),
+				false,
+				new Date(NOW.getTime() + 120_000),
+			);
+			expect(kept()?.raisedAt, "and as it is said again with no word").toBe(
+				stood,
+			);
+			expect(kept()?.saysAgain).toBe(`${OTHER}:rule-on-it`);
+		},
+	);
 
 	it("takes a first raising left empty as one not given", () => {
 		addWaiting(folder, raisedBefore());
