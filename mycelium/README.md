@@ -537,7 +537,10 @@ The harness mesh's messages and presence, carried between machines:
   file is, that reads `empties` and then, on its second line, the
   whole path of the program that empties a machine. No file
   empties nothing, and so does one not taken and a node that
-  shares no quests, each of which the log says once. Where the node is the one to act
+  shares no quests, each of which the log says once. A third
+  file at `/etc/mycelium/fills`, held and read the same way,
+  reads `fills` and then the whole path of the program that
+  fills a machine the node started; no file fills nothing. Where the node is the one to act
   and its watch would empty a machine the arming file names, which
   is its to stop, it keeps new work off that machine by a cordon
   of its own and runs the program over every session there, as
@@ -605,7 +608,46 @@ The harness mesh's messages and presence, carried between machines:
   and is kept as stopped no longer. It makes no machine: where
   none the arming file names is stopped, a watch that would
   start one is only said, and a new machine is made by whoever
-  asks one. Known of the start: its
+  asks one. Between two looks, a node armed and the one to act
+  at its last reads the realm's balance each five seconds too,
+  and where two readings together say one more it asks stopped
+  machines started at once, not waiting for its watch to hold
+  that: as many as the reading says the realm is short, one
+  where it says no count, less the starts it asked so that are
+  out. The machines are those a look would start, the last
+  stopped first, and one it stopped a second ago is among them:
+  only a stop still under way holds a start of its machine
+  back. Such a start is out from its asking until the machine
+  is weighed among those that say their figures and its own
+  record says a session there would lack nothing, ten minutes
+  at the most, and one its provider didn't start is asked again
+  no sooner than twenty minutes on. Its end is a line as a
+  look's start is, and its log says it was at need. A look
+  begins no start while one of these is out, and these begin
+  none inside ten minutes of a look's start that ended well.
+  A machine the node started, by a look or at need, is filled
+  where root's third file says how: a machine stopped keeps its
+  disks and loses the sign-ins a session there needs, and the
+  node is the first to know it is up. It waits, ten minutes at
+  the most, until its own store says a link with the machine it
+  asked started was let in since, by a key or a dial that proved
+  the name, and then runs the program once as `PROGRAM MACHINE`,
+  given five minutes. The name is the one the node asked
+  started and never a word a link said, and a link let in on
+  its hello's word alone runs nothing. Its end is a line of the
+  day's file, as `{"at": "2026-12-16T09:00:00Z", "machine":
+  "skiff", "word": "armed", "fill": "osprey", "ended":
+  "filled"}`: `ended` is `filled`, `unlinked` or `{"unfilled":
+  {"code": N, "said": WORDS}}`. Nothing is tried again: a
+  machine left unfilled says what it lacks in its own record,
+  and its keeper fills it.
+  Known of the start at need: two readings five seconds apart
+  may say one more of a moment a third would take back, and the
+  machine so started is paid for until a stop's twenty quiet
+  minutes pass; a machine whose node says nothing of what a
+  session there would lack is out the whole ten minutes; and
+  a machine started is filled only where root laid the third
+  file. Known of the start: its
   watch names no machine to start, so the last stopped is
   started whatever its size; a machine a person stopped by hand
   and means to keep stopped is started all the same while the
