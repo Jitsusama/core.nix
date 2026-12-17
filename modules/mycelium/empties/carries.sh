@@ -34,6 +34,21 @@ arriving_within=3600
 out=()
 declare -A out_address=() out_quest=() out_began=() out_before=()
 declare -A out_waited=() out_bound=() out_under=()
+# The quests whose carry was asked with no gift: one that ended,
+# which this machine shares no longer (a-machine.sh). No arrival's
+# file comes here of such a quest, so its sessions are read back by
+# the list alone.
+declare -A ungiven=()
+
+# Notes a quest whose giving ended saying it ended (`reason`,
+# `ended`) as given to no machine, and says so. Its session isn't
+# passed over: the carry is asked with no gift, which the machine
+# left makes on its own word.
+gives_none() {
+	ungiven[$1]=1
+	say "gives nothing of $1 to $to: it ended, and this machine shares it no longer, so" \
+		"its carry is asked with no gift"
+}
 
 # How many seconds the order of a carry stands through its session's
 # refusal (RETRIES.md), and whether the node's answer to the carry
@@ -328,7 +343,7 @@ looks_at() {
 		ends_one "$id" "$stood" "$its"
 		return
 	fi
-	if [[ -n "$arrivals" ]]; then
+	if [[ -n "$arrivals" && -z "${ungiven[${out_quest[$id]}]-}" ]]; then
 		whole=$(came_whole "${out_quest[$id]}" "$id" "${out_began[$id]}")
 		case "$whole" in
 		"still says it is under way"*)
@@ -408,7 +423,11 @@ ends_one() {
 		return
 	fi
 	whole="not read, since no folder of arrivals was named"
-	if [[ -n "$arrivals" ]]; then
+	if [[ -n "${ungiven[$quest]-}" ]]; then
+		whole="none comes of a quest this machine shares no longer, so it is read back"
+		whole+=" by the list alone"
+		brought=(ended)
+	elif [[ -n "$arrivals" ]]; then
 		whole=$(read_whole "$quest" "$id" "$began")
 		if [[ "$whole" != whole ]]; then
 			say "STOPS: $address stands on $to after $took s, and its arrival's file $whole"
@@ -473,6 +492,12 @@ ends_one() {
 		unsaid=$((unsaid + 1))
 		say "of $address's scratch its arrival's file says nothing"
 		keeps_all "$address" "$quest" "not told" "its arrival's file says nothing of it"
+		;;
+	ended)
+		# Nothing of it is one that may be needed: a quest's end takes
+		# its scratch away where it ended, so none was there to stay.
+		say "of $address's scratch no row is kept: its quest ended, which takes its" \
+			"scratch away where it ended"
 		;;
 	*)
 		keeps_all "$address" "$quest" "not told" \
