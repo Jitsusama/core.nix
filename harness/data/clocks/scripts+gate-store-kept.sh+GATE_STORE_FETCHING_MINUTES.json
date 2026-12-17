@@ -1,0 +1,7 @@
+{
+	"name": "GATE_STORE_FETCHING_MINUTES",
+	"where": "scripts/gate-store-kept.sh",
+	"number": 180,
+	"unit": "min",
+	"why": "How long a commit a gate named and the store doesn't hold yet counts as one a gate is fetching, during which the store is not collected: twice the 90 minutes a room's gate is given, so a fetch under way is never collected under, and a fetch that failed holds a collection off no longer than that."
+}

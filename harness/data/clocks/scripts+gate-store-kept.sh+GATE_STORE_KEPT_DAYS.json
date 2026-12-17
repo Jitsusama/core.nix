@@ -1,0 +1,7 @@
+{
+	"name": "GATE_STORE_KEPT_DAYS",
+	"where": "scripts/gate-store-kept.sh",
+	"number": 14,
+	"unit": "d",
+	"why": "How long the gates' store keeps a commit that no gate has named since, as its main or its head: a head still asked about is named again well inside it, and one that goes is fetched again from origin by the gate next asked for it."
+}
