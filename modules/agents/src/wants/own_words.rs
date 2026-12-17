@@ -20,12 +20,25 @@ pub(super) fn takes(ask: &Value) -> bool {
 }
 
 /// What such a want offers, under the id its session knows it by: no
-/// choices and his own words. None for any other ask. It names no
-/// raising: its session finds the want by that id alone (LNDDM0,
-/// 2026-12-16), and a count here would make it another raising to
-/// what is kept of it (kept.rs's `same`).
+/// choices and his own words. None for any other ask.
+///
+/// Where its ask counts its raising it says the count as `ownRaised`,
+/// for his words to name as the raising their row showed (`answer_of`
+/// passes it on, and refuses no words for it). Never as `raised`, which
+/// a listed ask says: the keep (kept.rs's `same`), the bell and his
+/// row's hold (the shell's `WantRaisings.js` and `TalkAnswers.js`)
+/// each take two of those for two asks, and a raising of such a line
+/// moves where the line does not, so under that name it would ring
+/// anew, let go what is kept of it and hold his Return back (VV0WMB's
+/// and DM2UB0's rulings, 2026-12-17).
 pub(super) fn offered(ask: &Value, want: &str) -> Option<Value> {
-    takes(ask).then(|| json!({"want": want, "choices": [], "own": true}))
+    takes(ask).then(|| {
+        let mut offered = json!({"want": want, "choices": [], "own": true});
+        if let Some(raised) = super::raising(&ask["raised"]) {
+            offered["ownRaised"] = json!(raised);
+        }
+        offered
+    })
 }
 
 /// Why an answer that picks a `value` is refused where what it is for
@@ -46,6 +59,7 @@ pub(super) fn picked(offered: &Value, said: &Value, address: &str) -> Option<Str
 mod tests {
     use serde_json::{Value, json};
 
+    use super::super::kept::{Heard, Kept};
     use super::super::{PutOff, answer_of, asks};
 
     /// A question with no choices that takes his words offers them from
@@ -71,9 +85,19 @@ mod tests {
         );
         assert_eq!(
             asking(json!({"choices": [], "allowOther": true, "raised": 3}))["answers"],
-            takes["answers"],
-            "and names no raising, its session finding the want by that id alone"
+            json!({"want": "question@2026-12-16T11:00:00.000Z", "choices": [], "own": true,
+                "ownRaised": 3}),
+            "the count of its raising isn't served for his words to name, or is served \
+             as `raised`, which the keep, the bell and his row's hold tell two asks by"
         );
+        for none in [json!("3"), json!(0), json!(1.5)] {
+            let ask = json!({"choices": [], "allowOther": true, "raised": none});
+            assert_eq!(
+                asking(ask)["answers"],
+                takes["answers"],
+                "{none} is no count"
+            );
+        }
         for ask in [
             json!({"choices": []}),
             json!({"choices": [], "allowOther": false}),
@@ -122,5 +146,112 @@ mod tests {
                 "an answer of {none} wasn't refused"
             );
         }
+    }
+
+    /// His words name the raising their row showed and go on naming it,
+    /// whatever its session's ask counts by then: which ask they answer
+    /// is the session's to read, by the count beside what it asked, and
+    /// words turned back here for a count that moved under an ask that
+    /// did not were words of his lost (VV0WMB's ruling, 2026-12-17). A
+    /// pick naming another raising than the one standing is refused as
+    /// ever, and so is a count that is none.
+    #[test]
+    fn his_words_go_naming_the_raising_they_were_shown_whatever_stands_now() {
+        let record = |ask: Value| {
+            let wants = json!({"kind": "question", "said": "which trip?",
+                "since": "2026-12-16T11:00:00.000Z", "ask": ask});
+            let mut record = asks("SKIFF", &wants, (&PutOff::default(), 0));
+            record["address"] = json!("SKIFF");
+            record
+        };
+        let words_alone = record(json!({"choices": [], "allowOther": true, "raised": 3}));
+        let beside_choices = record(json!({"choices": [{"value": "first"}],
+            "allowOther": true, "raised": 3}));
+        let named = |record: &Value, fields: Value| {
+            let mut said = json!({"ask": "answer", "address": "SKIFF"});
+            for (part, value) in fields.as_object().into_iter().flatten() {
+                said[part] = value.clone();
+            }
+            answer_of(&said, std::slice::from_ref(record), 0)
+                .map(|sent| sent.map(|ask| ask["steer"].get("raised").cloned()))
+        };
+        for record in [&words_alone, &beside_choices] {
+            for (raised, goes) in [(json!(2), Some(json!(2))), (json!(3), Some(json!(3)))] {
+                assert_eq!(
+                    named(record, json!({"other": "the first", "raised": raised})),
+                    Some(Ok(goes)),
+                    "his words naming {raised} weren't steered naming it: {record}"
+                );
+            }
+            assert_eq!(
+                named(record, json!({"other": "the first"})),
+                Some(Ok(None)),
+                "his words naming no raising were steered naming one: {record}"
+            );
+            assert!(
+                matches!(
+                    named(record, json!({"other": "the first", "raised": "3"})),
+                    Some(Err(_))
+                ),
+                "words naming a raising that's no count went on: {record}"
+            );
+        }
+        assert_eq!(
+            named(&beside_choices, json!({"value": "first", "raised": 2})),
+            Some(Err("SKIFF asks something else now".to_owned())),
+            "a pick naming a raising since replaced wasn't refused"
+        );
+    }
+
+    /// The count served here is no part of which ask the keep holds his
+    /// words for (DM2UB0's ruling, 2026-12-17): words kept for such a
+    /// line while its session was unheard are handed when it says the
+    /// line again under a later raising, as a session started again
+    /// does, and the line he answered is shown no more. Unheard, it is
+    /// served naming no raising, the keep's own offer of his words.
+    #[test]
+    fn words_kept_for_a_line_are_handed_when_it_is_said_again_under_a_later_raising() {
+        const NOON: i64 = 1_797_336_000_000;
+        let want = "question@2026-12-16T11:00:00.000Z";
+        let said = |raised: u64| {
+            let wants = json!({"kind": "question", "said": "which trip?",
+                "since": "2026-12-16T11:00:00.000Z",
+                "ask": {"choices": [], "allowOther": true, "raised": raised}});
+            let mut record = asks("SKIFF", &wants, (&PutOff::default(), 0));
+            record["address"] = json!("SKIFF");
+            record
+        };
+        assert_eq!(said(3)["answers"]["ownRaised"], 3, "the line says no count");
+        let mut kept = Kept::default();
+        let _ = kept.heard(&[said(3)], |_| Heard::Without, NOON);
+        let _ = kept.heard(&[], |_| Heard::Unheard, NOON + 1);
+        assert_eq!(
+            kept.standing(Vec::new())[0]["answers"],
+            json!({"want": want, "choices": [], "own": true}),
+            "unheard, the line wasn't served taking his words and naming no raising"
+        );
+        let words = json!({"want": want, "other": "the first trip"});
+        assert!(
+            kept.answered("SKIFF", &words, NOON + 2),
+            "his words weren't kept"
+        );
+        let lines = kept.heard(&[said(4)], |_| Heard::Without, NOON + 1_000);
+        let handed: Vec<Value> = kept
+            .to_give(NOON + 1_000)
+            .into_iter()
+            .map(|give| give.ask)
+            .collect();
+        assert_eq!(
+            (lines, kept.standing(vec![said(4)]), handed),
+            (
+                Vec::new(),
+                Vec::new(),
+                vec![
+                    json!({"ask": "talk", "address": "SKIFF", "text": "the first trip",
+                    "at": crate::clock::text_of(NOON + 2)})
+                ]
+            ),
+            "his words were let go, shown again or not handed as the talk they are"
+        );
     }
 }
