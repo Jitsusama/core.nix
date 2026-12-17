@@ -205,7 +205,7 @@ mod tests {
             item: "op://Private/Release Test/password".to_owned(),
             why: "To try the line.".to_owned(),
             argv: vec!["npm".to_owned(), "publish".to_owned(), String::new()],
-            tree: "/world/trees/core".to_owned(),
+            tree: "/rooms/trees/core".to_owned(),
             given: "NPM_TOKEN".to_owned(),
             minutes: 1,
             from: Some("room-8".to_owned()),
@@ -288,7 +288,7 @@ mod tests {
         let mut bound = b"secret-ask sealed v1".to_vec();
         bound.extend(b"\0\0\0\x22op://Private/Release Test/password");
         bound.extend(b"\0\0\0\x09NPM_TOKEN");
-        bound.extend(b"\0\0\0\x11/world/trees/core");
+        bound.extend(b"\0\0\0\x11/rooms/trees/core");
         bound.extend(b"\0\0\0\x03npm\0\0\0\x07publish\0\0\0\0");
         assert_eq!(info(&ask()), bound, "the info is other bytes");
     }
@@ -319,7 +319,7 @@ mod tests {
         let mut moved = ask();
         moved.argv = vec!["npm".to_owned(), "publis".to_owned(), "h".to_owned()];
         let mut elsewhere = ask();
-        elsewhere.tree = "/world/trees/other".to_owned();
+        elsewhere.tree = "/rooms/trees/other".to_owned();
         let mut renamed = ask();
         renamed.given = "NPM_TOKEN2".to_owned();
         let mut another = ask();

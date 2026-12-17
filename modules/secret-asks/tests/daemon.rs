@@ -1211,7 +1211,7 @@ fn an_ask_to_run_on_its_own_machine_is_refused_unseen_by_a_daemon_that_seals_not
     let other = "5e".repeat(16);
     said["id"] = json!(other);
     said["from"] = json!("room-8");
-    said["tree"] = json!("/world/trees/core.nix");
+    said["tree"] = json!("/rooms/trees/core.nix");
     said["sealed_to"] = json!("QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio");
     let aside = setting.folder.join("asks").join(".sealed.writing");
     std::fs::write(&aside, said.to_string()).expect("the ask is written");
