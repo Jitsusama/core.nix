@@ -26,6 +26,7 @@ function workRoleSaid(one: RunsOn): {
 				? ["this machine's default model"]
 				: []),
 			...(one.passed.length > 0 ? [`not here: ${one.passed.join(", ")}`] : []),
+			...(model === undefined && one.unread !== undefined ? [one.unread] : []),
 		],
 	};
 }

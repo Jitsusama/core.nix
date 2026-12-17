@@ -34,6 +34,7 @@ const deps: RolesDeps = {
 
 const ctx = {
 	cwd: "/work",
+	isProjectTrusted: () => true,
 	modelRegistry: { getAvailable: () => MODELS },
 } as never;
 

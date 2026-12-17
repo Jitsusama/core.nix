@@ -57,7 +57,15 @@ describe("spawnModelOf", () => {
 		);
 	});
 
-	it("runs a role at its table's effort, not the asking session's, unless the spawn names one", () => {
+	it("hands a role on bare from a session still on one, whatever level it is at", () => {
+		const onRole = { model: finding, thinkingLevel: "high" };
+		const result = spawnModelOf({}, models, onRole);
+		if (!result.ok) throw new Error(result.refusal);
+		expect(modelWords(result)).toBe("role/find");
+		expect(result.said).toBeUndefined();
+	});
+
+	it("carries no level of the asking session's onto a role, only one the spawn names", () => {
 		const bare = chosen({ model: "role/find" });
 		expect(modelWords(bare), "no level is carried").toBe("role/find");
 		expect(bare.said).toBe("It runs on role/find, as the spawn named.");

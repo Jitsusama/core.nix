@@ -37,17 +37,57 @@ describe("the model a machine starts a session on", () => {
 			defaultProvider: "anthropic",
 			defaultModel: "claude-opus-5-5",
 		});
-		expect(machineDefault(cwd, agentDir)).toEqual({
+		expect(machineDefault(cwd, true, agentDir)).toEqual({
+			provider: "anthropic",
+			id: "claude-opus-5-5",
+		});
+	});
+
+	it("takes the folder's own over the account's only where the folder is trusted", () => {
+		settingsIn(agentDir, {
+			defaultProvider: "anthropic",
+			defaultModel: "claude-opus-5-5",
+		});
+		settingsIn(join(cwd, ".pi"), {
+			defaultProvider: "elsewhere",
+			defaultModel: "its-own",
+		});
+		expect(machineDefault(cwd, true, agentDir), "trusted").toEqual({
+			provider: "elsewhere",
+			id: "its-own",
+		});
+		expect(machineDefault(cwd, false, agentDir), "not trusted").toEqual({
+			provider: "anthropic",
+			id: "claude-opus-5-5",
+		});
+	});
+
+	it("throws where the account's settings can't be read, rather than naming none", () => {
+		writeFileSync(join(agentDir, "settings.json"), "{ not json");
+		expect(() => machineDefault(cwd, true, agentDir, [1])).toThrow(
+			"pi's settings couldn't be read: ",
+		);
+	});
+
+	it("leaves out a folder's own that can't be read, as pi does", () => {
+		settingsIn(agentDir, {
+			defaultProvider: "anthropic",
+			defaultModel: "claude-opus-5-5",
+		});
+		mkdirSync(join(cwd, ".pi"));
+		writeFileSync(join(cwd, ".pi", "settings.json"), "{ not json");
+		expect(machineDefault(cwd, true, agentDir)).toEqual({
 			provider: "anthropic",
 			id: "claude-opus-5-5",
 		});
 	});
 
 	it("is nothing where the settings name no default, or only half of one", () => {
-		expect(machineDefault(cwd, agentDir), "no settings at all").toBeUndefined();
+		const read = () => machineDefault(cwd, true, agentDir);
+		expect(read(), "no settings at all").toBeUndefined();
 		settingsIn(agentDir, { defaultModel: "claude-opus-5-5" });
-		expect(machineDefault(cwd, agentDir), "a model alone").toBeUndefined();
+		expect(read(), "a model alone").toBeUndefined();
 		settingsIn(agentDir, { defaultProvider: "anthropic" });
-		expect(machineDefault(cwd, agentDir), "a provider alone").toBeUndefined();
+		expect(read(), "a provider alone").toBeUndefined();
 	});
 });

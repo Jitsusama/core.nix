@@ -150,6 +150,20 @@ describe("a fleet naming another model than its usual one", () => {
 		expect(flag(started[0], "--model")).toBe("openai/gpt-5.5");
 	});
 
+	it("holds a kind of work to its whole word, since its id is one nearly any line holds", async () => {
+		const loose = await fleet(
+			{ runId: "f10", jobs: [job("a", { model: "role/find" })] },
+			"find out why the build is red",
+		);
+		expect(loose).toContain("Job a: role/find is refused");
+		expect(started).toEqual([]);
+		await fleet(
+			{ runId: "f11", jobs: [job("a", { model: "role/find" })] },
+			"run one on role/find",
+		);
+		expect(flag(started[0], "--model")).toBe("role/find");
+	});
+
 	it("runs when the job names the usual model itself", async () => {
 		await fleet({
 			runId: "f9",

@@ -12,6 +12,17 @@ describe("the effort a start itself named", () => {
 		expect(levelAsked(argv)).toBe("high");
 	});
 
+	it("reads a flag's last saying, which is the one pi takes", () => {
+		expect(
+			levelAsked(["--thinking", "low", "--thinking=high"]),
+			"--thinking twice",
+		).toBe("high");
+		expect(
+			levelAsked(["--model", "role/find:low", "--model", "role/find"]),
+			"--model twice, the last bare",
+		).toBeUndefined();
+	});
+
 	it("reads none from a role named bare, so the table's stands", () => {
 		expect(levelAsked(["--model", "role/find"]), "a bare role").toBeUndefined();
 		expect(levelAsked([]), "no words").toBeUndefined();

@@ -1,8 +1,8 @@
 /**
  * A session started on a role: the models registered for the roles,
  * the one move onto what the role runs on here, the machine's default
- * where the table names nothing it can ask, and the move on to the
- * next candidate where the first can't be asked at the first call.
+ * where the table names nothing it can ask, and the way back onto the
+ * model that answered a session started again.
  */
 
 import { describe, expect, it } from "vitest";
@@ -11,11 +11,13 @@ import {
 	type RolesDeps,
 	registerWorkRoles,
 	resolvedHere,
-	saysCannotAsk,
 } from "../../../extensions/model-roles-workflow/started.ts";
-import { parseRolesTable, WORK_ROLE_NAMES } from "../../../lib/roles/index.ts";
+import {
+	parseRolesTable,
+	type SettledRoles,
+	WORK_ROLE_NAMES,
+} from "../../../lib/roles/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
-import { endTurn } from "../../support/turn-end.ts";
 
 interface Model {
 	provider: string;
@@ -39,7 +41,7 @@ const NEON = { provider: "google", id: "neon" };
 const FIND = { provider: "role", id: "find" };
 
 /** A machine's table: finding on Astra then Opus, reports on Fable, nothing else. */
-function settled() {
+function settled(): Promise<SettledRoles> {
 	const parsed = parseRolesTable(
 		{
 			table: {
@@ -59,12 +61,20 @@ interface Given {
 	readonly argv?: readonly string[];
 	/** The model the machine's settings start a session on. */
 	readonly machine?: Model | (() => never);
-	/** The messages the session's branch already holds. */
+	/** The entries the session's branch already holds. */
 	readonly branch?: readonly object[];
 	/** The models pi refuses to move the session onto. */
 	readonly refuses?: readonly Model[];
 	/** The level pi started the session at; xhigh where a test names none. */
 	readonly startedAt?: string;
+	/** The models pi can ask only once their provider's credentials are settled. */
+	readonly settles?: readonly Model[];
+	/** Why the machine's own rows aren't read. */
+	readonly warning?: string;
+	/** The highest level pi holds a session to, whatever is asked. */
+	readonly holdsTo?: string;
+	/** Whether the session has no window to say a warning in. */
+	readonly headless?: boolean;
 }
 
 /** The level pi's own move leaves a session at: its settings' default. */
@@ -75,54 +85,85 @@ function session(has: readonly Model[], given: Given = {}) {
 	const moved: Model[] = [];
 	const levels: string[] = [];
 	const virtual: Virtual[] = [];
+	const settledProviders: string[][] = [];
+	const notices: string[] = [];
+	const trusts: boolean[] = [];
+	let asks = [...has];
 	let level = given.startedAt ?? "xhigh";
 	const pi = fakePi({
 		registerVirtualModel: ((model: Virtual) => {
 			virtual.push(model);
 		}) as never,
-		// As pi's own: a move sets the level its settings name over the session's.
+		// As pi's own: a move is refused onto a model it can't ask, and sets
+		// the level its settings name over the session's.
 		setModel: (async (model: Model) => {
-			if (given.refuses?.includes(model)) return false;
+			if (given.refuses?.includes(model) || !asks.includes(model)) return false;
 			moved.push(model);
 			level = SETTINGS_LEVEL;
 			return true;
 		}) as never,
 		getThinkingLevel: (() => level) as never,
+		// As pi's own: a level the model doesn't have is held to one it has.
 		setThinkingLevel: ((to: string) => {
-			level = to;
+			level = given.holdsTo ?? to;
 			levels.push(to);
 		}) as never,
 	});
 	const deps: RolesDeps = {
-		settled,
+		settled: async () => ({
+			...(await settled()),
+			...(given.warning === undefined ? {} : { warning: given.warning }),
+		}),
 		argv: () => given.argv ?? [],
-		machineDefault: () =>
-			typeof given.machine === "function" ? given.machine() : given.machine,
+		machineDefault: (_cwd, trusted) => {
+			trusts.push(trusted);
+			return typeof given.machine === "function"
+				? given.machine()
+				: given.machine;
+		},
 	};
 	registerWorkRoles(pi, deps);
+	const all = [...has, ...(given.settles ?? [])];
 	const ctx = (on: Model | undefined) => ({
 		model: on,
 		cwd: "/work",
+		hasUI: given.headless !== true,
+		ui: { notify: (text: string) => notices.push(text) },
+		isProjectTrusted: () => false,
 		modelRegistry: {
-			getAvailable: () => has,
+			getAvailable: () => asks,
 			find: (provider: string, id: string) =>
-				has.find((model) => model.provider === provider && model.id === id),
+				all.find((model) => model.provider === provider && model.id === id),
+			refresh: async (options: { providers: string[] }) => {
+				settledProviders.push(options.providers);
+				asks = [
+					...asks,
+					...(given.settles ?? []).filter(
+						(model) =>
+							options.providers.includes(model.provider) &&
+							!asks.includes(model),
+					),
+				];
+				return { aborted: false, errors: new Map() };
+			},
 		},
 		sessionManager: { getBranch: () => given.branch ?? [] },
 	});
-	const fire = async (event: string, payload: unknown, to: unknown) => {
-		for (const handler of pi.recorded.handlers.get(event) ?? []) {
-			await handler(payload, to);
-		}
-	};
 	return {
 		pi,
 		deps,
 		moved,
 		levels,
 		virtual,
+		settledProviders,
+		notices,
+		trusts,
 		ctx,
-		start: (on: Model) => fire("session_start", {}, ctx(on)),
+		start: async (on: Model) => {
+			for (const handler of pi.recorded.handlers.get("session_start") ?? []) {
+				await handler({}, ctx(on));
+			}
+		},
 		/** What the role `id` routes a request to, made as `request` says. */
 		route: (id: string, request: object = {}) => {
 			const model = virtual.find((one) => one.id === id);
@@ -132,24 +173,25 @@ function session(has: readonly Model[], given: Given = {}) {
 				ctx(FIND),
 			);
 		},
-		/** A turn that ended in `error`, or answered where none is given. */
-		turn: (error?: string) =>
-			endTurn(
-				fire,
-				{
-					message: {
-						stopReason: error === undefined ? "stop" : "error",
-						...(error === undefined ? {} : { errorMessage: error }),
-					},
-				},
-				ctx(undefined),
-				{ boundary: true },
-			),
 	};
 }
 
-const REFUSED = "Connection error.: connect ECONNREFUSED 127.0.0.1:1";
-const ANSWER = { type: "message", message: { role: "assistant" } };
+/** An answer `model` gave, as a branch keeps it. */
+const answer = (model: Model, stopReason = "stop") => ({
+	type: "message",
+	message: {
+		role: "assistant",
+		provider: model.provider,
+		model: model.id,
+		stopReason,
+	},
+});
+
+/** The session's level changed, as a branch keeps it. */
+const levelled = (thinkingLevel: string) => ({
+	type: "thinking_level_change",
+	thinkingLevel,
+});
 
 describe("roles as models", () => {
 	it("registers every role under the provider role, at any effort", () => {
@@ -167,11 +209,26 @@ describe("roles as models", () => {
 			"max",
 		]);
 	});
+
+	it("registers nothing, and listens for nothing, on a pi with no virtual models", () => {
+		const pi = fakePi({ registerVirtualModel: undefined as never });
+		expect(() => registerWorkRoles(pi)).not.toThrow();
+		expect([...pi.recorded.handlers.keys()]).toEqual([]);
+	});
+
+	it("listens for a session's start alone, so no session pays for it at each turn", () => {
+		const { pi } = session([FABLE]);
+		expect([...pi.recorded.handlers.keys()]).toEqual(["session_start"]);
+	});
 });
 
 describe("a session started on a role", () => {
 	it("is moved onto the role's first candidate at the table's effort, and its log says so", async () => {
-		const { pi, moved, levels, start } = session([ASTRA, OPUS, FABLE]);
+		const { pi, moved, levels, settledProviders, notices, start } = session([
+			ASTRA,
+			OPUS,
+			FABLE,
+		]);
 		await start(FIND);
 		expect(moved).toEqual([ASTRA]);
 		expect(levels).toEqual(["high"]);
@@ -181,6 +238,8 @@ describe("a session started on a role", () => {
 				data: { role: "find", model: "openai/astra:high", rank: 0, passed: [] },
 			},
 		]);
+		expect(settledProviders, "nothing to settle").toEqual([]);
+		expect(notices, "nothing to warn of").toEqual([]);
 	});
 
 	it("passes over a candidate this machine can't ask, and its log names it", async () => {
@@ -192,6 +251,21 @@ describe("a session started on a role", () => {
 			rank: 1,
 			passed: ["openai/astra:high"],
 		});
+	});
+
+	it("settles a passed candidate's credentials before it passes it for good", async () => {
+		const { pi, moved, settledProviders, start } = session([OPUS], {
+			settles: [ASTRA],
+			machine: NEON,
+		});
+		await start(FIND);
+		expect(settledProviders, "the passed one's and the default's").toEqual([
+			["openai", "google"],
+		]);
+		expect(moved, "the first choice, once pi knew it could ask it").toEqual([
+			ASTRA,
+		]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({ rank: 0, passed: [] });
 	});
 
 	it("keeps the effort the start itself named over the table's", async () => {
@@ -215,8 +289,19 @@ describe("a session started on a role", () => {
 		});
 	});
 
+	it("says in its log the level pi held it to, not the one asked for", async () => {
+		const { pi, levels, start } = session([ASTRA], { holdsTo: "medium" });
+		await start(FIND);
+		expect(levels, "the table's was asked for").toEqual(["high"]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({
+			model: "openai/astra:medium",
+		});
+	});
+
 	it("is moved onto the machine's default model where it can ask none of the role's", async () => {
-		const { pi, moved, levels, start } = session([NEON], { machine: NEON });
+		const { pi, moved, levels, trusts, start } = session([NEON], {
+			machine: NEON,
+		});
 		await start(FIND);
 		expect(moved).toEqual([NEON]);
 		expect(levels, "the level pi started it at stands").toEqual(["xhigh"]);
@@ -226,6 +311,10 @@ describe("a session started on a role", () => {
 			rank: -1,
 			passed: ["openai/astra:high", "anthropic/opus:medium"],
 		});
+		expect(
+			trusts.every((trusted) => !trusted),
+			"the folder's own settings are read as the session trusts it",
+		).toBe(true);
 	});
 
 	it("is moved onto the machine's default for a role the table leaves out", async () => {
@@ -257,91 +346,109 @@ describe("a session started on a role", () => {
 		expect(pi.recorded.entries).toEqual([]);
 	});
 
-	it("is never moved once its branch holds an answer, which a move would write to a new cache", async () => {
-		const { pi, moved, start } = session([ASTRA, OPUS], { branch: [ANSWER] });
+	it("is told, and its log keeps, why the machine's own rows aren't read", async () => {
+		const warning = "the roles section of /etc/config.json is not read: odd";
+		const { pi, notices, start } = session([ASTRA], { warning });
 		await start(FIND);
-		expect(moved).toEqual([]);
-		expect(pi.recorded.entries).toEqual([]);
+		expect(notices).toEqual([
+			`role/find runs as the package ships it, since this machine's own rows are not read: ${warning}`,
+		]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({ warning });
 	});
 
-	it("is moved where its branch holds only what came before an answer", async () => {
-		const { moved, start } = session([ASTRA], {
+	it("keeps the warning in its log where it has no window to say it in", async () => {
+		const { pi, notices, start } = session([ASTRA], {
+			warning: "odd",
+			headless: true,
+		});
+		await start(FIND);
+		expect(notices).toEqual([]);
+		expect(pi.recorded.entries[0]?.data).toMatchObject({ warning: "odd" });
+	});
+});
+
+describe("a session started again on its role", () => {
+	it("goes back onto the model that answered it last, at the effort it was asked at, whatever the table says now", async () => {
+		const { pi, moved, levels, start } = session([ASTRA, OPUS], {
+			branch: [levelled("high"), answer(ASTRA), levelled("low"), answer(OPUS)],
+			startedAt: "max",
+		});
+		await start(FIND);
+		expect(moved, "not the table's first").toEqual([OPUS]);
+		expect(levels).toEqual(["low"]);
+		expect(pi.recorded.entries, "its first start's entry stands").toEqual([]);
+	});
+
+	it("takes the effort its restart named over the one it was asked at", async () => {
+		const { levels, start } = session([OPUS], {
+			branch: [levelled("low"), answer(OPUS)],
+			argv: ["--model", "role/find:high"],
+		});
+		await start(FIND);
+		expect(levels).toEqual(["high"]);
+	});
+
+	it("settles the credentials of the model that answered it before giving it up", async () => {
+		const { moved, settledProviders, start } = session([ASTRA], {
+			branch: [answer(OPUS)],
+			settles: [OPUS],
+		});
+		await start(FIND);
+		expect(settledProviders).toEqual([["anthropic"]]);
+		expect(moved, "not the table's first, which it could ask at once").toEqual([
+			OPUS,
+		]);
+	});
+
+	it("is resolved as a fresh start is where the model that answered it is gone or refused", async () => {
+		const gone = session([ASTRA], { branch: [answer(NEON)] });
+		await gone.start(FIND);
+		expect(gone.moved, "a model pi no longer has").toEqual([ASTRA]);
+
+		const refused = session([ASTRA, OPUS], {
+			branch: [answer(OPUS)],
+			refuses: [OPUS],
+		});
+		await refused.start(FIND);
+		expect(refused.settledProviders, "asked once more, settled").toEqual([
+			["anthropic"],
+		]);
+		expect(refused.moved, "a model pi won't move it to").toEqual([ASTRA]);
+		expect(refused.pi.recorded.entries).toHaveLength(1);
+	});
+
+	it("counts a call that failed or was stopped as no answer", async () => {
+		const { moved, levels, start } = session([ASTRA, OPUS], {
 			branch: [
 				{ type: "model_change" },
 				{ type: "message", message: { role: "user" } },
+				answer(OPUS, "error"),
+				answer(OPUS, "aborted"),
 			],
 		});
 		await start(FIND);
-		expect(moved).toEqual([ASTRA]);
+		expect(moved, "resolved by the table").toEqual([ASTRA]);
+		expect(levels).toEqual(["high"]);
 	});
 });
 
 describe("a session started on a plain model", () => {
-	it("is left alone, at its start and when its first call fails", async () => {
-		const { pi, moved, levels, start, turn } = session([ASTRA, OPUS, FABLE], {
-			machine: FABLE,
-		});
+	it("is left alone", async () => {
+		const { pi, moved, levels, settledProviders, start } = session(
+			[ASTRA, OPUS, FABLE],
+			{ machine: FABLE, branch: [answer(ASTRA)] },
+		);
 		await start(OPUS);
-		await turn(REFUSED);
 		expect(moved).toEqual([]);
 		expect(levels).toEqual([]);
+		expect(settledProviders).toEqual([]);
 		expect(pi.recorded.entries).toEqual([]);
 	});
 
 	it("is left alone on a model of a provider named role that is no role", async () => {
-		const { moved, start } = session([ASTRA]);
+		const { moved, start } = session([ASTRA, NEON], { machine: NEON });
 		await start({ provider: "role", id: "ponder" });
 		expect(moved).toEqual([]);
-	});
-});
-
-describe("a role whose model can't be asked at the first call", () => {
-	it("moves to the next candidate, then the machine's default, and never back to one that failed", async () => {
-		const { pi, moved, levels, start, turn } = session([ASTRA, OPUS, FABLE], {
-			machine: FABLE,
-		});
-		await start(FIND);
-		await turn(REFUSED);
-		await turn(REFUSED);
-		await turn(REFUSED);
-		await turn(REFUSED);
-		expect(moved).toEqual([ASTRA, OPUS, FABLE]);
-		expect(
-			levels,
-			"each candidate at its own effort, the default at the level the session was started at",
-		).toEqual(["high", "medium", "xhigh"]);
-		expect(
-			pi.recorded.entries.map((entry) => (entry.data as { rank: number }).rank),
-		).toEqual([0, 1, -1]);
-	});
-
-	it("moves on from a model its provider doesn't serve this machine", async () => {
-		const { moved, start, turn } = session([ASTRA, OPUS]);
-		await start(FIND);
-		await turn('404 {"type":"not_found_error","message":"model: astra"}');
-		expect(moved).toEqual([ASTRA, OPUS]);
-	});
-
-	it("stays where the machine's default is the model that just failed", async () => {
-		const { moved, start, turn } = session([FABLE], { machine: FABLE });
-		await start({ provider: "role", id: "report" });
-		await turn(REFUSED);
-		expect(moved).toEqual([FABLE]);
-	});
-
-	it("stays after its first answer, whatever fails later", async () => {
-		const { moved, start, turn } = session([ASTRA, OPUS, FABLE]);
-		await start(FIND);
-		await turn();
-		await turn(REFUSED);
-		expect(moved).toEqual([ASTRA]);
-	});
-
-	it("stays on an error that says the request is wrong, not that nobody answers", async () => {
-		const { moved, start, turn } = session([ASTRA, OPUS, FABLE]);
-		await start(FIND);
-		await turn("400 invalid_request_error: max_tokens too large");
-		expect(moved).toEqual([ASTRA]);
 	});
 });
 
@@ -390,15 +497,28 @@ describe("a request made while the session is still on a role", () => {
 	it("fails saying which candidates it passed and what to do where there is no model to ask", async () => {
 		const { route } = session([NEON]);
 		await expect(route("find")).rejects.toThrow(
-			/role\/find names no model this machine can ask.*openai\/astra:high, anthropic\/opus:medium.*roles section/u,
+			/role\/find names no model this machine can ask.*openai\/astra:high, anthropic\/opus:medium.*pi's settings name no default model.*roles section/u,
 		);
 		await expect(route("watch")).rejects.toThrow("the table names none");
+	});
+
+	it("fails saying its settings couldn't be read, where that is why it has no default", async () => {
+		const { route } = session([NEON], {
+			machine: () => {
+				throw new Error("pi's settings couldn't be read: held");
+			},
+		});
+		await expect(route("find")).rejects.toThrow(
+			"no default model is known to take their place (pi's settings couldn't be read: held)",
+		);
 	});
 });
 
 describe("how every role resolves in a session", () => {
 	it("says each role's model, its rank and what it passed, in the order the roles are said", async () => {
-		const { deps, ctx } = session([OPUS, FABLE], { machine: FABLE });
+		const { deps, ctx, settledProviders } = session([OPUS, FABLE], {
+			machine: FABLE,
+		});
 		const { resolved, warning } = await resolvedHere(
 			ctx(undefined) as never,
 			deps,
@@ -416,39 +536,12 @@ describe("how every role resolves in a session", () => {
 			resolved.find((one) => one.role === "watch"),
 			"a role the table leaves out runs on the machine's default",
 		).toEqual({ role: "watch", model: FABLE, rank: -1, passed: [] });
+		expect(settledProviders, "a reading settles nothing").toEqual([]);
 	});
 
 	it("hands on why the machine's own rows aren't read", async () => {
-		const { deps, ctx } = session([OPUS]);
-		const { warning } = await resolvedHere(ctx(undefined) as never, {
-			...deps,
-			settled: async () => ({ table: {}, warning: "the roles section is odd" }),
-		});
-		expect(warning).toBe("the roles section is odd");
-	});
-});
-
-describe("what says a model can't be asked from here", () => {
-	it("reads a refused connection, an overload, a gateway's 502 and a model not served so", () => {
-		for (const error of [
-			REFUSED,
-			"529 overloaded_error",
-			"502 Bad Gateway",
-			"404 model_not_found",
-			"The model `astra` does not exist",
-		]) {
-			expect(saysCannotAsk(error), error).toBe(true);
-		}
-	});
-
-	it("reads a refused key, a rate limit, a spent cap and no error otherwise", () => {
-		for (const error of [
-			"401 invalid x-api-key",
-			"429 rate_limit_error",
-			"403 forbidden: budget exceeded",
-			undefined,
-		]) {
-			expect(saysCannotAsk(error), String(error)).toBe(false);
-		}
+		const { deps, ctx } = session([OPUS], { warning: "the section is odd" });
+		const { warning } = await resolvedHere(ctx(undefined) as never, deps);
+		expect(warning).toBe("the section is odd");
 	});
 });

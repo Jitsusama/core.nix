@@ -48,13 +48,23 @@ starts on says what that kind runs on there.
 A session started on one is moved, once and before its first request,
 onto the first model its machine's roles table names for the role that
 the session can ask, which is the first whose provider this machine
-has credentials for. Where it can ask none of them it is moved onto
+has credentials for. A fresh pi fills its record of those as each
+provider's resolve, so where a candidate reads as one it can't ask,
+that provider's are settled and the role is read once more before the
+candidate is passed over. Where it can ask none of them it is moved onto
 the machine's default model, the one pi's settings start a session on
 with no model named, so naming a role never leaves a start worse off
-than naming nothing. From there it is a plain session on that model:
+than naming nothing. The folder's own settings count for that only
+where the session trusts the folder. From there it is a plain session on that model:
 its prices, its window, its cache and its compaction read what they
 always did. Its log keeps a `started-on-role` entry saying the role,
-the model and which candidates were passed over.
+the model, the effort it ended at and which candidates were passed
+over.
+
+A config or a `roles` section that can't be read lays nothing over the
+shipped table, and neither does a `roles` written beside `sections`.
+A session started on a role is then told so as it starts, its entry
+keeps why, and `/model-roles` says it above the rows.
 
 The table is the one the package ships, `data/roles.json`, with each
 row this machine's config names laid over it (`lib/roles/settled.ts`):
@@ -67,24 +77,34 @@ row this machine's config names laid over it (`lib/roles/settled.ts`):
 A candidate names an effort after a colon, and the session is set to
 it; on the machine's default model, which the table names no effort
 for, it keeps the level it was started at. The start's own effort wins
-over the table's: `--thinking low`, or `role/find:low`. It is read from the words pi was started with, so in
-a shared pi host, where a conversation has no command line of its own,
+over the table's: `--thinking low`, or `role/find:low`. It is read
+from the words pi was started with, so in a shared pi host, where a conversation has no command line of its own,
 an opening's effort isn't seen and the table's stands. A spawn that
 names a role carries an effort only where the spawn itself names one
 (`quest-workflow/verbs/spawn-model.ts`), since the asking session's
 own, carried along as it is for a plain model, would read as the
 caller's choice and beat the table's.
 
-The move is once. A model changed under a live session writes its whole
-context to the new model's cache, so a table that changes reaches only
-sessions started after it, and a session that already holds an answer
-is never moved: one that chose a role from `/model`, or was reloaded
-or resumed on one, goes on asking the model that answered it last. The
-one exception is a first call that says its model can't be asked from
-here: its provider can't be reached, or doesn't serve the model to
-this machine's credentials. The session has no cache to lose yet, so
-it is moved to the role's next candidate, then the machine's default,
-never to a model that already failed it.
+The model is chosen once, at the start, and never again. A model
+changed under a live session writes its whole context to the new
+model's cache, so a table that changes reaches only sessions started
+after it, and nothing moves a session whose model fails a call: pi's
+own retries stand, as for any session. A session started again with
+its role named, as a parked, reloaded or resumed one is, holds answers
+already, so it is put back on the model that answered it last, at the
+effort it was asked at, whatever the table says by then; only where pi
+no longer has that model, or won't move to it, is it resolved as a
+fresh start is.
+
+A session that takes a role from `/model` part way through is not
+moved. It stays on the virtual model, which goes on asking the model
+that answered it last, and reads the virtual model's price card and
+window until it is started again.
+
+A fleet or a review round runs another model than its usual one only
+where the person named it, by its id or a word of it. A role's id is
+an everyday word, so a role is held to its whole word, `role/find`
+(`lib/roles/named.ts`).
 
 A machine that can ask none of a role's candidates, and whose settings
 name no default model it can ask, leaves a session started on the role
@@ -95,8 +115,8 @@ do. `/model-roles` shows such a role before any session meets it.
 
 - `index.ts`: registration and the command handler.
 - `started.ts`: the roles as models, what each runs on in a session,
-  the move at a session's start and the move on from a first choice
-  that can't be asked.
+  the move at a session's start and the way back for a session started
+  again.
 - `machine-default.ts`: the model pi's settings start a session on
   where its start names none.
 - `reading.ts`: what `/model-roles` reads of a session, the roles

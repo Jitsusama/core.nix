@@ -71,12 +71,29 @@ describe("a machine's roles table", () => {
 
 	it("keeps the shipped table and says why where the section can't be read", async () => {
 		const { table, warning } = await settledRoles(
-			holding({ roles: { table: { ponder: ["a/b"] } } }),
+			holding({
+				roles: { table: { watch: ["anthropic/opus:low"], ponder: ["a/b"] } },
+			}),
 			shipped,
 		);
-		expect(table).toEqual(shipped());
+		expect(table, "its good row goes with its bad one").toEqual(shipped());
 		expect(warning).toBe(
 			"the roles section of /etc/config.json is not read: roles.table names ponder, which is none of build, find, lead, config, report, list, watch",
+		);
+	});
+
+	it("says a roles written beside sections, which nothing reads", async () => {
+		const beside = async (): Promise<ConfigLoadResult> => ({
+			ok: true,
+			path: "/etc/config.json",
+			config: { version: 1, sections: {} },
+			strays: ["roles"],
+			strayValues: { roles: { table: { watch: ["anthropic/opus:low"] } } },
+		});
+		const { table, warning } = await settledRoles(beside, shipped);
+		expect(table).toEqual(shipped());
+		expect(warning).toBe(
+			"/etc/config.json holds roles beside sections, where nothing reads it: write it inside sections",
 		);
 	});
 

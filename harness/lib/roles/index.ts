@@ -16,6 +16,7 @@ export {
 	type RoleAssignment,
 } from "./derive.ts";
 export type { RoleModel } from "./model.ts";
+export { unnamedRole } from "./named.ts";
 export {
 	type SettledRoles,
 	settledRoles,

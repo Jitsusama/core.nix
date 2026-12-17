@@ -85,4 +85,22 @@ describe("what each kind of work runs on here, as the panel says it", () => {
 			"    lead  no model this machine can ask  (not here: anthropic/opus:high)",
 		]);
 	});
+
+	it("says settings that couldn't be read, where that is why a role has no default to run on", () => {
+		const lines = renderWorkRoles(
+			[
+				{
+					role: "lead",
+					rank: -1,
+					passed: [],
+					unread: "pi's settings couldn't be read: held",
+				},
+			],
+			undefined,
+			plain,
+		);
+		expect(lines[2]).toBe(
+			"    lead  no model this machine can ask  (pi's settings couldn't be read: held)",
+		);
+	});
 });

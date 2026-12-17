@@ -11,14 +11,18 @@
 import { isThinkingLevel, type ThinkingLevel } from "../thinking/index.ts";
 import { candidateFrom, ROLE_PROVIDER } from "./work.ts";
 
-/** The value of `flag` among `argv`, joined by `=` or as the next word. */
+/**
+ * The value of `flag` among `argv`, joined by `=` or as the next word:
+ * its last saying, which is the one pi takes.
+ */
 function flagged(argv: readonly string[], flag: string): string | undefined {
+	let value: string | undefined;
 	for (const [at, word] of argv.entries()) {
-		if (word === "--") return undefined;
-		if (word === flag) return argv[at + 1];
-		if (word.startsWith(`${flag}=`)) return word.slice(flag.length + 1);
+		if (word === "--") break;
+		if (word === flag) value = argv[at + 1];
+		else if (word.startsWith(`${flag}=`)) value = word.slice(flag.length + 1);
 	}
-	return undefined;
+	return value;
 }
 
 /**

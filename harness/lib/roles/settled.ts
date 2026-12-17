@@ -58,6 +58,8 @@ export interface SettledRoles {
  * The shipped table under the rows the package's config holds. A
  * config or a section that can't be read lays nothing over it and is
  * said as a warning, so a role still resolves as the package ships it.
+ * So is a `roles` written at the config's root, beside `sections`,
+ * which nothing reads.
  * Both files are read at each ask, which a session makes as it starts
  * on a role and when it is asked what the roles run on.
  */
@@ -69,9 +71,17 @@ export async function settledRoles(
 	if (!loaded.ok) return { table: shipped(), warning: loaded.error };
 	const section = getSection(loaded.config, ROLES_SECTION, parseRolesSettings);
 	const table = { ...shipped(), ...section.value };
-	if (section.warning === undefined) return { table };
-	return {
-		table,
-		warning: `the ${ROLES_SECTION} section of ${loaded.path} is not read: ${section.warning}`,
-	};
+	if (section.warning !== undefined) {
+		return {
+			table,
+			warning: `the ${ROLES_SECTION} section of ${loaded.path} is not read: ${section.warning}`,
+		};
+	}
+	if (loaded.strays?.includes(ROLES_SECTION)) {
+		return {
+			table,
+			warning: `${loaded.path} holds ${ROLES_SECTION} beside sections, where nothing reads it: write it inside sections`,
+		};
+	}
+	return { table };
 }

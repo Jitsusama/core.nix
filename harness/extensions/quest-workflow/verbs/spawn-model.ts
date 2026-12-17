@@ -65,7 +65,11 @@ export function spawnModelOf(
 	const given = asked.model?.trim() || undefined;
 	const thinking = asked.thinking?.trim() || undefined;
 	if (given === undefined && thinking === undefined) {
-		return { ok: true, ...current };
+		// A session still on a role hands the role on, and with it the say
+		// over its effort to the table of the machine it starts on.
+		return current.model?.provider === ROLE_PROVIDER
+			? { ok: true, model: current.model }
+			: { ok: true, ...current };
 	}
 	if (asked.command?.trim()) {
 		return {

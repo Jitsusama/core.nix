@@ -7,6 +7,14 @@
  * nothing. Settings that name no default, or only half of one, give
  * nothing: pi then chooses by its own order of providers, which
  * nothing here can ask it for.
+ *
+ * pi takes a lock to read its settings, gives up after about 200 ms and
+ * then hands back none, saying so only in its errors. Sessions started
+ * together read them together, so a read pi says failed is tried again,
+ * and one that still fails is thrown: settings that couldn't be read
+ * are never taken for settings that name no default. Only the
+ * account's count: a folder's own that can't be read are left out, as
+ * pi leaves them out.
  */
 
 import { getAgentDir, SettingsManager } from "@earendil-works/pi-coding-agent";
@@ -17,18 +25,43 @@ export interface NamedModel {
 	readonly id: string;
 }
 
+/** How long to wait before each further try at settings pi couldn't read. */
+const READ_PAUSES_MS = [50, 100, 200] as const;
+
+/** Waits `ms` without yielding, since the settings are read synchronously. */
+function pause(ms: number): void {
+	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 /**
- * The default model the settings a pi started in `cwd` reads name, its
- * project's laid over the account's as pi lays them.
+ * The default model the settings a pi started in `cwd` reads name: the
+ * account's, with the folder's own laid over them only where the
+ * folder is `trusted`, as pi lays them.
  */
 export function machineDefault(
 	cwd: string,
+	trusted: boolean,
 	agentDir: string = getAgentDir(),
+	pauses: readonly number[] = READ_PAUSES_MS,
 ): NamedModel | undefined {
-	const settings = SettingsManager.create(cwd, agentDir);
-	const provider = settings.getDefaultProvider();
-	const id = settings.getDefaultModel();
-	return provider !== undefined && id !== undefined
-		? { provider, id }
-		: undefined;
+	let failure = "";
+	for (const wait of [0, ...pauses]) {
+		if (wait > 0) pause(wait);
+		const settings = SettingsManager.create(cwd, agentDir, {
+			projectTrusted: trusted,
+		});
+		const unread = settings
+			.drainErrors()
+			.find((error) => error.scope === "global");
+		if (unread !== undefined) {
+			failure = unread.error.message;
+			continue;
+		}
+		const provider = settings.getDefaultProvider();
+		const id = settings.getDefaultModel();
+		return provider !== undefined && id !== undefined
+			? { provider, id }
+			: undefined;
+	}
+	throw new Error(`pi's settings couldn't be read: ${failure}`);
 }
