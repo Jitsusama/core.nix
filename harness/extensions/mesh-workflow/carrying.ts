@@ -96,6 +96,7 @@ import {
 } from "../../lib/internal/carry/notes.ts";
 import {
 	alongTaken,
+	type StartedIn,
 	startGoesFor,
 	type Taken,
 	type TreeLeft,
@@ -173,6 +174,8 @@ export interface CarryingPlaces extends StandsFrom {
 	readonly home?: string;
 	/** Where the broker cuts this machine's trees; its own folder by default. */
 	readonly trees?: string;
+	/** The read its carry makes for a credential; this machine's by default. */
+	readonly reads?: StartedIn["reads"];
 	readonly windDownMs?: number;
 	/** The session's environment, whose `PI_SANDBOX` says its fence. */
 	readonly env?: NodeJS.ProcessEnv;
@@ -697,7 +700,7 @@ async function gatheredFor(
 				quest,
 				places.home ?? homedir(),
 				handoverOf(questWorkspacesRoot(), quest, thisMachine()),
-				{ by: ctx.sessionManager, trees: leavingFrom(places).trees },
+				{ by: ctx.sessionManager, ...leavingFrom(places), reads: places.reads },
 			);
 			const along = await alongTaken(taken.along, refuses);
 			const above = (places.above ?? aboveOnThisMachine)(quest);

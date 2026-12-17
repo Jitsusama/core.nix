@@ -48,6 +48,7 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE, branchesAlong } from "./branches-along.ts";
 import { patchChanges } from "./changes.ts";
+import { neverAddedSaid } from "./credential-files.ts";
 import type { RanBehind } from "./current-code.ts";
 import {
 	doneFileOf,
@@ -325,6 +326,7 @@ async function carryAll(
 		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
+		...neverAddedSaid(start?.went),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),

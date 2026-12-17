@@ -79,6 +79,7 @@ import {
 } from "../quest/sessions/session-registry.ts";
 import { rostersRead, unreadRostersSaid } from "../session/host-holds.ts";
 import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
+import { type ReadsCredentials, readsHere } from "./credential-files.ts";
 import { doneFileOf, doneNames, readHandover } from "./handover.ts";
 import { folderNamed } from "./held-once.ts";
 import { messageOf } from "./message.ts";
@@ -129,6 +130,8 @@ export interface StartedBy {
 export interface StartedIn {
 	readonly by: StartedBy;
 	readonly trees: string;
+	/** The read its carry makes of each file never added that would go, nothing where it makes none; this machine's (credential-files.ts) where left out. */
+	readonly reads?: (() => ReadsCredentials | undefined) | undefined;
 }
 
 /** Where the trees that go along are read from. */
@@ -189,11 +192,12 @@ export async function treesTakenBy(
 	if (started === undefined) return { own, along };
 	const { by, trees } = started;
 	const began = sessionBegan(session, by.getSessionFile());
+	const reads = (started.reads ?? readsHere)();
 	const start = await startTakenBy(
 		session,
 		by.getCwd(),
 		[...own, ...along.go],
-		{ home, trees, began },
+		{ home, trees, began, ...(reads === undefined ? {} : { reads }) },
 	);
 	return { own, along, start };
 }

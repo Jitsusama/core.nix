@@ -70,6 +70,7 @@ import {
 import { isRecord } from "../record.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import { WRITING } from "../write-whole.ts";
+import type { Kept } from "./credential-files.ts";
 import { EXIT_UNKEPT } from "./fenced-ran.ts";
 import {
 	flagIn,
@@ -80,8 +81,9 @@ import {
 } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
-import type { Began, Older } from "./older-files.ts";
+import type { Older } from "./older-files.ts";
 import { linkedTo, type StartFolder } from "./start-folder.ts";
+import { leftClean } from "./start-left.ts";
 import type { FencedFor } from "./start-placed.ts";
 
 /**
@@ -120,9 +122,12 @@ const PI_CARRY_SCRIPT = fileURLToPath(
 /** The kinds a read answers that say why and nothing else. */
 const SAYS_WHY: readonly string[] = ["clean", "apart", "refused", "unread"];
 
-/** The shell text that runs pi-carry's `form` on the checkout at `top`, told when its session `began` where the runs hold that. */
-function asked(form: "reads" | "packs", top: string, began?: Began): string {
-	const since = began === undefined ? [] : [String(began)];
+/** The shell text that runs pi-carry's `form` on the checkout at `top`, told what `runs` holds: when its session began, and after it that its carry reads for a credential. */
+function asked(form: "reads" | "packs", top: string, runs: FencedFor): string {
+	const since =
+		runs.began === undefined
+			? []
+			: [String(runs.began), ...(runs.reads ? ["credentials"] : [])];
 	return [process.execPath, PI_CARRY_SCRIPT, form, top, ...since]
 		.map(quoted)
 		.join(" ");
@@ -134,6 +139,22 @@ function stayed(runs: FencedFor, count: unknown): Older | undefined {
 	return runs.began === undefined || said === undefined || said === 0
 		? undefined
 		: { count: said, names: [], since: runs.began };
+}
+
+/**
+ * The files never added that a read made by `runs` said would go and
+ * stay, by the counts in `said`: read as holding a credential, or
+ * read by nothing. It names none, and why none was read is said in
+ * this package's words; nothing where it said none or its carry
+ * reads none.
+ */
+function keptBack(runs: FencedFor, said: unknown): Kept | undefined {
+	if (runs.reads !== true || !isRecord(said)) return undefined;
+	const matched = countIn(said.matched) ?? 0;
+	const unread = countIn(said.unread) ?? 0;
+	if (matched + unread === 0) return undefined;
+	const why = "its read, run inside this session's fence, read none of them";
+	return { matched, unread, ...(unread === 0 ? {} : { why }), names: [] };
 }
 
 /** How a run that didn't end 0 ended, in this package's words and none of its own. */
@@ -196,7 +217,7 @@ export async function fencedRead(
 ): Promise<StartFolder> {
 	const unread = (why: string): StartFolder => ({ kind: "unread", why });
 	const limits = { size: SAID_MOST, clockMs: FENCED_READ_MS };
-	const ran = await runs.said(asked("reads", top, runs.began), limits);
+	const ran = await runs.said(asked("reads", top, runs), limits);
 	if (ran.code !== 0) {
 		return unread(
 			`Its read, run inside this session's fence, ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,
@@ -205,6 +226,7 @@ export async function fencedRead(
 	const said = objectIn(ran.said);
 	const added = countIn(said?.added);
 	const older = stayed(runs, said?.older);
+	const kept = keptBack(runs, said?.kept);
 	if (said?.kind === "brought" && added !== undefined) {
 		return {
 			kind: "brought",
@@ -214,15 +236,15 @@ export async function fencedRead(
 			inside: [],
 			added,
 			...(older === undefined ? {} : { older }),
+			...(kept === undefined ? {} : { kept }),
 		};
 	}
 	if (typeof said?.kind === "string" && SAYS_WHY.includes(said.kind)) {
+		const left = leftClean(top, older, kept)?.left;
 		return {
 			kind: said.kind as "clean" | "apart" | "refused" | "unread",
 			why: whySaid(said.why),
-			...(said.kind !== "clean" || older === undefined
-				? {}
-				: { left: { ...older, folder: top } }),
+			...(said.kind !== "clean" || left === undefined ? {} : { left }),
 		};
 	}
 	return unread(
@@ -301,7 +323,7 @@ export async function packedAway(
 	);
 	const limits = { size: SAID_MOST + 2 * largest, clockMs: FENCED_PACK_MS };
 	try {
-		const ran = await runs.into(asked("packs", top, runs.began), whole, limits);
+		const ran = await runs.into(asked("packs", top, runs), whole, limits);
 		if (ran.code !== 0) {
 			return no(
 				`${made} weren't taken: the run ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,

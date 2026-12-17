@@ -37,14 +37,16 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
+import type { Went } from "./credential-files.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { type HandedTree, underHome, withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 import type { Began } from "./older-files.ts";
 
-/** The runs inside a session's fence, and when that session began where its carry weighs a file never added by it (older-files.ts). */
+/** The runs inside a session's fence, when that session began where its carry weighs a file never added by it (older-files.ts), and whether its carry reads one that would go for a credential (credential-files.ts). */
 export interface FencedFor extends Fenced {
 	readonly began?: Began;
+	readonly reads?: true;
 }
 
 /** The checkout a session was started in, and the place its tree is named at. */
@@ -55,8 +57,10 @@ export interface StartPlaced {
 	readonly place: string;
 	/**
 	 * What lies inside it that its patch leaves out, each named from
-	 * its top: the worktrees linked to it, never added, and the files
-	 * never added that are older than its session (older-files.ts).
+	 * its top: the worktrees linked to it, never added, the files
+	 * never added that are older than its session (older-files.ts),
+	 * and those read as holding a credential or read by nothing
+	 * (credential-files.ts).
 	 */
 	readonly inside?: readonly string[];
 	/**
@@ -66,6 +70,12 @@ export interface StartPlaced {
 	 * started in it (start-fenced.ts).
 	 */
 	readonly fenced?: FencedFor;
+	/**
+	 * Each file never added that goes with it, with its bytes, for
+	 * its done file to name (credential-files.ts); absent where it
+	 * was read inside a fence, which names none.
+	 */
+	readonly went?: readonly Went[];
 }
 
 /**
