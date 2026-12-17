@@ -478,8 +478,8 @@ is which backend you are on:
 - **Blocking.** The backend knows the change is queued. The
   push is refused and says what to do first.
 - **A caution.** The backend knows it ejects a queued change
-  and cannot tell whether this one is queued. Meteorite is
-  exactly this: the merge queue is a separate service and the pull
+  and cannot tell whether this one is queued. A backend whose
+  merge queue is a separate service is exactly this: its pull
   route carries no posture. The push goes ahead and the caution
   is printed beside the result.
 

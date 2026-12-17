@@ -18,8 +18,8 @@ writing the review rather than reading the change.
 Six tools cover the whole arc, from a branch to a merge. They
 speak one vocabulary
 regardless of what hosts the change, so the same phrasing
-works on a GitHub pull request, a Meteorite change and a
-stack of local branches.
+works on a GitHub pull request, a change on another host and
+a stack of local branches.
 
 They are split by what you are trying to do, not by what you
 are doing it to. The subject is nearly always the change, so
@@ -1027,9 +1027,9 @@ That caution is not decoration. `changed` comes from the
 backend saying an anchor no longer describes the change, and
 the backends do not mean the same thing by its absence.
 GitHub's flag tracks whether the diff hunk is still there, so
-absence does correlate with unchanged code. Meteorite reports
-it absent **always**, because its server keeps the witness
-commit reachable and an anchor there can never strand. So a
+absence does correlate with unchanged code. A backend whose
+server keeps the witness commit reachable reports it absent
+**always**, since an anchor there can never strand. So a
 positive signal is evidence and its absence is not evidence of
 the opposite, which is why the reception never claims nothing
 moved and the wording says which backend you are looking at.
