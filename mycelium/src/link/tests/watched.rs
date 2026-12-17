@@ -358,50 +358,54 @@ async fn a_name_past_128_bytes_names_no_session() {
     told_with_no_footer(&named, &long, "gull, which named it by 129 bytes,");
 }
 
-// A name left out is still one the frame said: eight names and one
-// past 128 bytes are nine, and the frame is dropped whole.
+/// `count` names no session of skiff's goes by, numbered from `from`.
+fn unheld(from: usize, count: usize) -> Vec<String> {
+    (from..from + count).map(|n| format!("s{n}")).collect()
+}
+
+/// `first`, then each of `rest`, as the names of one frame.
+fn names<'a>(first: &[&'a str], rest: &'a [String]) -> Vec<&'a str> {
+    let mut names = first.to_vec();
+    names.extend(rest.iter().map(String::as_str));
+    names
+}
+
+// A name left out is still one the frame said: sixty-four names and
+// one past 128 bytes are sixty-five, and the frame is dropped whole.
 #[tokio::test(start_paused = true)]
-async fn a_name_past_128_bytes_counts_toward_the_eight() {
+async fn a_name_past_128_bytes_counts_toward_the_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = Memory::default();
     let (_end, mut lines, mut writing) = skiff_telling_gull(&skiff, dir.path()).await;
     shows(&skiff, &mut writing, &["tide01"], "lane-3").await;
     told_by(&skiff, &mut lines, "zulu-1").await;
 
-    let long = "s".repeat(129);
-    let nine = [
-        "tide02",
-        "s2",
-        "s3",
-        "s4",
-        "s5",
-        "s6",
-        "s7",
-        "s8",
-        long.as_str(),
-    ];
+    let long = vec!["s".repeat(129)];
+    let more = unheld(2, 63);
+    let mut past = names(&["tide02"], &more);
+    past.extend(names(&[], &long));
     let before = crate::lines::said().len();
-    shows(&skiff, &mut writing, &nine, "lane-4").await;
+    shows(&skiff, &mut writing, &past, "lane-4").await;
     stands(&skiff, "tide01", KEPT_OPEN, "second");
     stands(&skiff, "tide02", KEPT_OPEN, "second");
     let after = told_by(&skiff, &mut lines, "zulu-2").await;
     assert_eq!(
         footers(&after, "tide01"),
         [Some(footer("second"))],
-        "what skiff told gull of tide01, named in the frame before one of eight names \
-         and a ninth of 129 bytes"
+        "what skiff told gull of tide01, named in the frame before one of sixty-four \
+         names and one more of 129 bytes"
     );
     assert_eq!(
         footers(&after, "tide02"),
         [],
-        "what skiff told gull of tide02, named only in a frame of eight names and a \
-         ninth of 129 bytes"
+        "what skiff told gull of tide02, named only in a frame of sixty-four names and \
+         one more of 129 bytes"
     );
-    let said = said_past(before, "gull said it shows 9 of skiff's sessions");
+    let said = said_past(before, "gull said it shows 65 of skiff's sessions");
     assert_eq!(
         said.len(),
         1,
-        "how often skiff's log says it dropped a frame whose ninth name is left out: \
+        "how often skiff's log says it dropped a frame whose last name is left out: \
          {said:?}"
     );
 }
