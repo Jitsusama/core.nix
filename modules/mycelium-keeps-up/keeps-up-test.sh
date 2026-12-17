@@ -1352,6 +1352,36 @@ look "a giving up whose earlier second answer can't be removed" 0 \
   "${state}/logs/${one}.again.tell.log, couldn't be removed" "${bin}/tell" -- "${bin}/answers"
 grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
   fail "a giving up wasn't told past a second answer that couldn't be removed"
+# Nor does that folder cost the second telling, whose answer would be
+# written where it lies: the shell runs no command whose answer it
+# can't open, so the telling is made with its answer kept nowhere,
+# and the look says so. The stand-in fails the giving up's first
+# telling alone. And a put-off that can't be removed is said as the
+# second answer is, the giving up told past it.
+stand_in tell "
+read -r first
+case \"\${first}\" in
+update-to-main*) exit 3 ;;
+*) echo \"\${first}\" >>${world}/told ;;
+esac"
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 99 >"${world}/answers-at"
+echo 126 >"${world}/answers-ends"
+look "a switch that failed, before a second answer that can't be written" 0 \
+  "and is asked once more" "${bin}/tell" -- "${bin}/answers"
+mkdir -p "${state}/logs/${one}.again.tell.log/held" "${state}/put-off/held"
+look "a giving up told again past a second answer that can't be written" 0 \
+  "can't be kept in ${state}/logs/${one}.again.tell.log, so it is kept nowhere" \
+  "${bin}/tell" -- "${bin}/answers"
+lines "is told a second time though its answer can't be kept" "${world}/told" \
+  "told a second time, the first telling having ended 3: update-to-main" 1
+grep -qF "that second telling ended well; its answer could be kept nowhere" "${world}/said" ||
+  fail "a second telling kept nowhere wasn't said so: $(<"${world}/said")"
+grep -qF "what was put off, ${state}/put-off, couldn't be removed" "${world}/said" ||
+  fail "a put-off that couldn't be removed wasn't said: $(<"${world}/said")"
+recorded "a giving up past a put-off that stays is kept" '"step":"refused"' 1
 # Where nothing reads the node nothing waited for it, and where no
 # switch began no node was started, so neither is told again.
 stand_in tell "cat >/dev/null; exit 3"
