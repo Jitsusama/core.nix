@@ -194,10 +194,11 @@ fn where_the_watch_says_a_figure_it_alone_speaks_and_a_shared_screen_is_told_no_
         "while the screen is shared no amount is said, a floor and a turn neither"
     );
     // A usage that counts no cost is of a harness older than a turn's.
+    let costless = using("s-skif01", json!({"context": {"used": 1, "limit": 2}}));
     assert_eq!(
         (
-            sides(&contract::inputs(), "TIDE01")[5].clone(),
-            drawn(&contract::inputs(), "TIDE01", "spend:turn"),
+            sides(&costless, "SKIF01")[5].clone(),
+            drawn(&costless, "SKIF01", "spend:turn"),
             drawn(&contract::inputs(), "SKIF01", "spend:turn"),
         ),
         (
@@ -218,7 +219,12 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
     let now = contract::now_ms();
     let running = using("s-skif01", counted(now + 60_000));
     let plain = contract::inputs();
-    for place in ["machine/harbour", "network/repo.charts"] {
+    // Harbour's other cells spent four dollars more today, which the
+    // watch says; the cell's own is counted beside it.
+    for (place, today) in [
+        ("machine/harbour", "its cells about $198+"),
+        ("network/repo.charts", "about $194+ today"),
+    ] {
         let (made, before) = (
             contract::made_of(&running, place, &[]),
             contract::made_of(&plain, place, &[]),
@@ -233,20 +239,14 @@ fn a_sum_counts_what_a_cell_says_its_own_calls_cost_as_a_floor_and_says_so() {
             let said = row(id)["drawer"]["facts"][0]["said"].clone();
             said.as_str().unwrap_or_default().to_owned()
         };
-        assert!(
-            said("spend")
-                .iter()
-                .any(|said| said.contains("about $194+")),
-            "{place}'s AI Spend says today's floor: {:?}",
-            said("spend")
-        );
         assert_eq!(
-            (said("spend:hour"), said("spend:week")),
+            (said("spend"), said("spend:hour"), said("spend:week")),
             (
+                vec![today.to_owned()],
                 vec!["about $4.50+".to_owned()],
                 vec!["about $810+".to_owned()]
             ),
-            "{place}: a span the cell says is that floor"
+            "{place}: today and each span the cell says count its floor"
         );
         for id in ["spend", "spend:hour", "spend:week"] {
             assert!(

@@ -596,6 +596,9 @@
             "gen_ai.usage.cache_read.input_tokens": 1128000,
             "gen_ai.usage.output_tokens": 38000
           },
+          "pi.cost.usd": {
+            "last": 0.1637
+          },
           "turns": {
             "today": 61,
             "last": {

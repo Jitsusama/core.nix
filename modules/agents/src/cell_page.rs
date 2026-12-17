@@ -867,12 +867,11 @@ impl<'a> Page<'_, 'a> {
                     Says::words(runs)
                 }
             }
-            // A Today unread says why itself, and its runs wait on the
-            // same, as do those of a Today its own harness says, which
+            // A Today the watch says nothing of leaves its runs waiting
+            // on the watch, whatever the cell's own harness says, which
             // counts no run; one read by a watch with no such book
             // waits on that.
-            (Says::Waits(cause), _) => unseen(cause.clone()),
-            (Says::Noted(..), _) => unseen(self.unspent()),
+            (Says::Waits(_) | Says::Noted(..), _) => unseen(self.unspent()),
             _ => unseen(words.spend.word("runsUnkept").to_owned()),
         };
         let budget = inputs.budgets.as_ref().and_then(|budgets| {

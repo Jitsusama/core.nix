@@ -79,9 +79,17 @@ pub struct Sum {
     /// How many cells the book says no figure of say what their own
     /// calls cost, which is in `spent` as a floor.
     own: usize,
-    /// Whether no book is held, or none that read a day: each cell is
-    /// then unread, whatever its own harness says.
-    unheld: bool,
+    /// What it is summed over.
+    over: Over,
+}
+
+/// What a sum is over: the watch's book, with what the cells it says
+/// no figure of say themselves, or what the cells say alone, where no
+/// book is held, or none that read a day, so each cell is unread.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Over {
+    Book,
+    Cells,
 }
 
 impl Sum {
@@ -130,11 +138,10 @@ impl Sum {
         }
         let (read, count) = (self.read.to_string(), self.of.to_string());
         let said = |held: bool, word: &str| held.then(|| spoken.word(word));
-        let short = if self.unheld {
-            said(true, "agents:spend/noReading")
-        } else {
-            (self.read != self.of)
-                .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)]))
+        let short = match self.over {
+            Over::Cells => said(true, "agents:spend/noReading"),
+            Over::Book => (self.read != self.of)
+                .then(|| spoken.say("agents:spend/readOf", &[("read", &read), ("count", &count)])),
         };
         let cause = self.cause.map(|cause| spoken.word(cause));
         let elsewhere = said(self.elsewhere, "agents:spend/elsewhere");
@@ -162,7 +169,7 @@ impl Sum {
             elsewhere: false,
             earlier: false,
             own: 0,
-            unheld: false,
+            over: Over::Book,
         }
     }
 
@@ -184,7 +191,7 @@ impl Sum {
 #[must_use]
 pub fn owned(cells: &[&Cell], span: &str, now: i64) -> Option<Sum> {
     let mut sum = Sum::none_of(cells.len());
-    sum.unheld = true;
+    sum.over = Over::Cells;
     for cell in cells {
         sum.adds_own(cell, span, now);
     }
