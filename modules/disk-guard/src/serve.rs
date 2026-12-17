@@ -358,6 +358,7 @@ pub fn steps(
     loop {
         let stepped = crate::sys::tick().and_then(|tick| {
             let before = told_by.get_or_insert_with(|| guard.status(tick.wall));
+            desk.heed();
             let read = desk.power();
             if let Some(why) = unread.said(read.as_ref().map(|_| ()).map_err(Clone::clone)) {
                 let _ = writeln!(
@@ -745,6 +746,11 @@ fn block(signals: &[i32]) -> io::Result<libc::sigset_t> {
 pub trait Desk {
     fn saving(&mut self) -> bool;
     fn tell(&mut self, change: &Change) -> Result<(), String>;
+
+    /// Takes in what the desktop said since the last step, where it
+    /// says anything, waiting for nothing: what a desk hears between
+    /// two tellings it would otherwise hold unread until the next.
+    fn heed(&mut self) {}
 
     /// Where the machine's power comes from at this look, read from it
     /// unless the desk says otherwise, as a test's does. The loop weighs

@@ -4,9 +4,13 @@
 use crate::dial::Dialler;
 use crate::notices::{Change, Urgency};
 use std::collections::HashMap;
+use std::pin::Pin;
+use std::task::{Context, Poll, Waker};
 use std::time::{Duration, Instant};
-use zbus::blocking::Connection;
+use zbus::MessageStream;
 use zbus::blocking::connection::Builder;
+use zbus::blocking::{Connection, MessageIterator};
+use zbus::export::futures_core::Stream as _;
 use zbus::zvariant::{OwnedValue, Value};
 
 /// How long any call waits for its answer. D-Bus calls otherwise wait for
@@ -127,6 +131,12 @@ impl Buses {
 }
 
 impl crate::serve::Desk for Buses {
+    fn heed(&mut self) {
+        if let Some(notifier) = &mut self.notifier {
+            notifier.heed();
+        }
+    }
+
     fn saving(&mut self) -> bool {
         if let Some((at, saving)) = self.profile
             && at.elapsed() < self.fresh
@@ -163,12 +173,32 @@ impl crate::serve::Desk for Buses {
 
 const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
 
+/// The server's word that a notice closed, whoever's it was.
+const CLOSED: &str =
+    "type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'";
+
+/// Why a server says a notice closed that its person put away.
+const PUT_AWAY: u32 = 2;
+
+/// What a notice told, a pass's figures aside.
+type Told = (String, Urgency);
+
 /// Shows, replaces and withdraws one notice, so the person is never left
-/// a pile of stale ones.
+/// a pile of stale ones, and shows none again that they put away until
+/// there is something else to tell: on a disk left critically full the
+/// notice came back at each finished pass, a minute after it was put
+/// away, with nothing changed but a pass's figures.
 pub struct Notifier {
     connection: Connection,
-    /// The notice showing, by the id the server gave it.
-    shown: Option<u32>,
+    /// The notice showing, by the id the server gave it, and what it
+    /// told.
+    shown: Option<(u32, Told)>,
+    /// The server's word of notices closed, listened for from the
+    /// first telling.
+    closes: Option<MessageStream>,
+    /// What the person put away, until something else is told or it
+    /// is withdrawn.
+    put_away: Option<Told>,
 }
 
 impl Notifier {
@@ -176,12 +206,52 @@ impl Notifier {
         Notifier {
             connection,
             shown: None,
+            closes: None,
+            put_away: None,
+        }
+    }
+
+    /// Takes in what the server said of notices closed, waiting for
+    /// none: one of the guard's that closed shows no longer, and one
+    /// its person put away is kept as that. It is asked at each step
+    /// and not only at a telling, since every notice closed on the
+    /// desktop is said here, any program's, and the connection reads
+    /// nothing more, an answer to the guard included, once more of
+    /// them wait unread than it queues.
+    pub fn heed(&mut self) {
+        let Some(closes) = self.closes.as_mut() else {
+            return;
+        };
+        let mut context = Context::from_waker(Waker::noop());
+        while let Poll::Ready(Some(closed)) = Pin::new(&mut *closes).poll_next(&mut context) {
+            // A connection that failed says nothing more worth taking.
+            let Ok(closed) = closed else {
+                break;
+            };
+            let Ok((id, why)) = closed.body().deserialize::<(u32, u32)>() else {
+                continue;
+            };
+            if self.shown.as_ref().is_some_and(|(shown, _)| *shown == id) {
+                let told = self.shown.take().map(|(_, told)| told);
+                if why == PUT_AWAY {
+                    self.put_away = told;
+                }
+            }
         }
     }
 
     pub fn tell(&mut self, change: &Change) -> zbus::Result<()> {
+        if self.closes.is_none() {
+            let closes = MessageIterator::for_match_rule(CLOSED, &self.connection, None)?;
+            self.closes = Some(closes.into_inner());
+        }
+        self.heed();
         match change {
             Change::Show(notice) => {
+                let told = (notice.matter.clone(), notice.urgency);
+                if self.put_away.as_ref() == Some(&told) {
+                    return Ok(());
+                }
                 let urgency: u8 = match notice.urgency {
                     Urgency::Normal => 1,
                     Urgency::Critical => 2,
@@ -194,7 +264,7 @@ impl Notifier {
                     "Notify",
                     &(
                         "Disk guard",
-                        self.shown.unwrap_or(0),
+                        self.shown.as_ref().map_or(0, |(id, _)| *id),
                         "drive-harddisk",
                         notice.summary.as_str(),
                         notice.body.as_str(),
@@ -203,10 +273,12 @@ impl Notifier {
                         -1i32,
                     ),
                 )?;
-                self.shown = Some(reply.body().deserialize()?);
+                self.shown = Some((reply.body().deserialize()?, told));
+                self.put_away = None;
             }
             Change::Withdraw => {
-                if let Some(id) = self.shown.take() {
+                self.put_away = None;
+                if let Some((id, _)) = self.shown.take() {
                     self.connection.call_method(
                         Some(NOTIFICATIONS),
                         "/org/freedesktop/Notifications",

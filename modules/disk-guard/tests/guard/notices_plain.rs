@@ -455,3 +455,58 @@ fn a_pass_that_gave_way_from_nearly_full_is_due_at_once_and_asks_help_only_criti
         "Delete something you don't need meanwhile; disk-guard plan lists what's left.",
     );
 }
+
+// A notice its person put away is shown again only once what it is
+// about changes. So that holds through a pass's figures and through
+// passes that ask nothing in different words, and turns as the guard
+// starts asking its person to delete something or to read its journal:
+// about its summary alone, a disk left critically full by passes that
+// rested never said the guard had run out of things to clear.
+#[test]
+fn a_notice_is_about_its_summary_and_what_it_asks_and_not_a_pass_s_figures() {
+    use crate::notices::{pass, shown, status};
+    use disk_guard::band::Band;
+    use disk_guard::notices::change;
+    let about = |band: Band, end: &str, freed| {
+        let disk = [("/", band, 1)];
+        let after = status(&disk, Some(pass(3.0, band, end, freed)));
+        shown(change(&status(&disk, None), &after)).matter
+    };
+    let critical = |end: &str| about(Band::CriticallyFull, end, 1);
+    let rested = critical("stalled");
+    assert_eq!(
+        rested,
+        about(Band::CriticallyFull, "stalled", 9),
+        "what a pass freed changed what its notice is about"
+    );
+    for end in ["waiting", "unfinished"] {
+        assert_eq!(rested, critical(end), "a pass left {end} asks something");
+    }
+    let asks = critical("exhausted");
+    assert_ne!(
+        rested, asks,
+        "a pass asking for help is about what one resting is"
+    );
+    let listing = disk_guard::pass::RELISTING;
+    assert_eq!(
+        asks,
+        critical(listing),
+        "a listing owed on a critical disk asks no help"
+    );
+    let nearly = |end: &str| about(Band::NearlyFull, end, 1);
+    assert_eq!(
+        nearly("stalled"),
+        nearly(listing),
+        "a listing owed on a nearly full disk asks something"
+    );
+    let failed = critical("deleting failed");
+    assert!(
+        failed != rested && failed != asks,
+        "a pass that failed is about what one resting or asking for help is: {failed}"
+    );
+    assert_ne!(
+        rested,
+        nearly("stalled"),
+        "two bands' notices are about one thing"
+    );
+}

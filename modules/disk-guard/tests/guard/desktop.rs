@@ -1,6 +1,8 @@
+use disk_guard::daemon::Senses;
 use disk_guard::desktop::{Buses, Notifier, patient, saver};
+use disk_guard::moments::Power;
 use disk_guard::notices::{Change, Notice, Urgency};
-use disk_guard::serve::Desk;
+use disk_guard::serve::{Desk, steps};
 use std::collections::HashMap;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -12,6 +14,17 @@ use zbus::zvariant::OwnedValue;
 
 /// A connection to a peer serving `serve`'s objects, kept alive with it.
 fn peer(serve: impl FnOnce(Builder<'static>) -> Builder<'static> + Send + 'static) -> Connection {
+    let (client, server) = served(serve);
+    // The peer lives as long as the test, answering on its own threads.
+    std::mem::forget(server);
+    client
+}
+
+/// A connection to a peer serving `serve`'s objects, and the peer's own
+/// end of it.
+fn served(
+    serve: impl FnOnce(Builder<'static>) -> Builder<'static> + Send + 'static,
+) -> (Connection, Connection) {
     let (ours, theirs) = UnixStream::pair().unwrap();
     let server = std::thread::spawn(move || {
         let builder = Builder::async_io_unix_stream(theirs)
@@ -21,10 +34,7 @@ fn peer(serve: impl FnOnce(Builder<'static>) -> Builder<'static> + Send + 'stati
         serve(builder).build().unwrap()
     });
     let client = patient(Builder::async_io_unix_stream(ours).p2p()).unwrap();
-    let server = server.join().unwrap();
-    // The peer lives as long as the test, answering on its own threads.
-    std::mem::forget(server);
-    client
+    (client, server.join().unwrap())
 }
 
 struct Profiles(&'static str);
@@ -293,26 +303,89 @@ impl Notifications {
     fn close_notification(&self, id: u32) {
         self.heard.lock().unwrap().push(Heard::Close(id));
     }
+
+    /// Asked by a case alone: its answer comes after all the server
+    /// said before it.
+    fn get_capabilities(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
+
+const NOTIFICATIONS: &str = "org.freedesktop.Notifications";
+const AT: &str = "/org/freedesktop/Notifications";
 
 /// A connection to a notification server, with what it heard.
 fn notifications() -> (Connection, Arc<Mutex<Vec<Heard>>>) {
-    let server = Notifications::default();
-    let heard = server.heard.clone();
-    let connection = peer(move |builder| {
-        builder
-            .serve_at("/org/freedesktop/Notifications", server)
-            .unwrap()
-    });
+    let (connection, heard, server) = closing();
+    // The server lives as long as the test, answering on its own threads.
+    std::mem::forget(server);
     (connection, heard)
 }
 
+/// A connection to a notification server, with what it heard and its
+/// own end, which says a notice closed.
+fn closing() -> (Connection, Arc<Mutex<Vec<Heard>>>, Connection) {
+    let serving = Notifications::default();
+    let heard = serving.heard.clone();
+    let (connection, server) = served(move |builder| builder.serve_at(AT, serving).unwrap());
+    (connection, heard, server)
+}
+
+/// Why a server says a notice closed: it lapsed, or its person put it
+/// away.
+const LAPSED: u32 = 1;
+const PUT_AWAY: u32 = 2;
+
+/// Has `server` say each of the notices `ids` closed for `why`, and
+/// asks it a question over `client`: answered after them, it returns
+/// once the client's end has read them all, so a case waits on no
+/// clock. Its end reads no further than it queues, so a question past
+/// that goes unanswered.
+fn closed(server: &Connection, client: &Connection, ids: impl IntoIterator<Item = u32>, why: u32) {
+    for id in ids {
+        server
+            .emit_signal(
+                None::<&str>,
+                AT,
+                NOTIFICATIONS,
+                "NotificationClosed",
+                &(id, why),
+            )
+            .unwrap();
+    }
+    client
+        .call_method(
+            Some(NOTIFICATIONS),
+            AT,
+            Some(NOTIFICATIONS),
+            "GetCapabilities",
+            &(),
+        )
+        .expect("the server's answer not read behind the closes it said");
+}
+
 fn show(summary: &str, urgency: Urgency) -> Change {
+    about(summary, "body", urgency)
+}
+
+/// A notice about `matter`, said with a pass's `figures`.
+fn about(matter: &str, figures: &str, urgency: Urgency) -> Change {
     Change::Show(Notice {
-        summary: summary.to_owned(),
-        body: "body".to_owned(),
+        summary: matter.to_owned(),
+        body: figures.to_owned(),
         urgency,
+        matter: matter.to_owned(),
     })
+}
+
+/// A notice as the server heard it, shown in the place of `replaces`.
+fn notified(replaces: u32, summary: &str, body: &str, urgency: u8) -> Heard {
+    Heard::Notify {
+        replaces,
+        summary: summary.to_owned(),
+        body: body.to_owned(),
+        urgency: Some(urgency),
+    }
 }
 
 #[test]
@@ -339,5 +412,173 @@ fn one_notice_is_replaced_in_place_and_withdrawn() {
             Heard::Close(41),
             notify(0, "again", 1),
         ]
+    );
+}
+
+// On a disk left critically full the notice came back at each finished
+// pass, a minute after its person put it away, with nothing changed but
+// the pass's figures: the guard sent the next under the id of the one
+// put away, which a server shows anew. What is put away stays away
+// until the guard has something else to tell, or more urgently.
+#[test]
+fn a_notice_put_away_is_shown_again_only_once_it_tells_something_else() {
+    let (connection, heard, server) = closing();
+    let mut notifier = Notifier::new(connection.clone());
+    let (full, failing) = ("still critically full: nothing", "Clearing is failing");
+    let mut tell = |matter: &str, figures: &str, urgency| {
+        notifier.tell(&about(matter, figures, urgency)).unwrap();
+    };
+    tell(full, "1 GiB free", Urgency::Critical);
+    closed(&server, &connection, [41], PUT_AWAY);
+    tell(full, "2 GiB free", Urgency::Critical);
+    tell(failing, "none cleared", Urgency::Normal);
+    tell(full, "3 GiB free", Urgency::Critical);
+    closed(&server, &connection, [42], PUT_AWAY);
+    tell(failing, "none again", Urgency::Normal);
+    closed(&server, &connection, [44], PUT_AWAY);
+    tell(failing, "still none", Urgency::Normal);
+    tell(failing, "critical now", Urgency::Critical);
+    tell(failing, "and again", Urgency::Critical);
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            notified(0, full, "1 GiB free", 2),
+            notified(0, failing, "none cleared", 1),
+            notified(42, full, "3 GiB free", 2),
+            notified(0, failing, "none again", 1),
+            notified(0, failing, "critical now", 2),
+            notified(45, failing, "and again", 2),
+        ],
+        "a notice put away came back for a pass's figures, or one about something \
+         else, more urgent or never put away was kept back or shown in a closed one's place"
+    );
+}
+
+// Only its person's putting it away keeps a notice back, and only the
+// guard's own: one that lapsed is shown again, as a notice anew since
+// the one it would replace is gone, and another program's closing
+// leaves the guard's replaced in place.
+#[test]
+fn a_notice_that_lapsed_is_shown_anew_and_anothers_closing_changes_nothing() {
+    let (connection, heard, server) = closing();
+    let mut notifier = Notifier::new(connection.clone());
+    let mut tell = |figures: &str| {
+        let told = about("nearly full", figures, Urgency::Normal);
+        notifier.tell(&told).unwrap();
+    };
+    tell("3 GiB free");
+    closed(&server, &connection, [7], PUT_AWAY);
+    tell("2 GiB free");
+    closed(&server, &connection, [41], LAPSED);
+    tell("1 GiB free");
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            notified(0, "nearly full", "3 GiB free", 1),
+            notified(41, "nearly full", "2 GiB free", 1),
+            notified(0, "nearly full", "1 GiB free", 1),
+        ],
+        "another program's notice closing kept the guard's back, or one that lapsed \
+         was kept back or sent in its own place"
+    );
+}
+
+// A notice withdrawn is over: the server isn't asked to close one its
+// person put away already, which it would refuse, and the same notice
+// is shown the next time there is cause.
+#[test]
+fn a_notice_put_away_is_asked_closed_by_no_withdrawal_and_shown_at_the_next_cause() {
+    let (connection, heard, server) = closing();
+    let mut notifier = Notifier::new(connection.clone());
+    let full = about("critically full", "1 GiB free", Urgency::Critical);
+    notifier.tell(&full).unwrap();
+    closed(&server, &connection, [41], PUT_AWAY);
+    notifier.tell(&Change::Withdraw).unwrap();
+    notifier.tell(&full).unwrap();
+    let shown = notified(0, "critically full", "1 GiB free", 2);
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [shown.clone(), shown],
+        "a notice put away was asked closed, or kept back after it was withdrawn"
+    );
+}
+
+// Every notice closed on the desktop is said to the guard, any
+// program's, and its connection reads nothing more once more of them
+// wait unread than it queues, an answer to the guard included: left
+// unread between two tellings days apart, they failed the next. Each
+// step takes them in.
+#[test]
+fn closes_past_what_a_connection_queues_hold_no_telling_up_where_each_step_heeds() {
+    let (connection, heard, server) = closing();
+    let (session, _) = answering(vec![Ok(connection.clone())]);
+    let (system, _) = answering(Vec::new());
+    let mut desk = Buses::by(true, system, session);
+    desk.tell(&show("first", Urgency::Normal)).unwrap();
+    for batch in 0..4 {
+        let others = (0..60).map(|other| 1000 + batch * 60 + other);
+        closed(&server, &connection, others, PUT_AWAY);
+        desk.heed();
+    }
+    desk.tell(&show("second", Urgency::Normal)).unwrap();
+    assert_eq!(
+        *heard.lock().unwrap(),
+        [
+            notified(0, "first", "body", 1),
+            notified(41, "second", "body", 1)
+        ],
+        "the guard's notice wasn't replaced in place after other programs' closed"
+    );
+}
+
+/// A desk that counts how often it is had take in what the desktop
+/// said.
+#[derive(Default)]
+struct Heeding(usize);
+
+impl Desk for Heeding {
+    fn saving(&mut self) -> bool {
+        false
+    }
+
+    fn tell(&mut self, _: &Change) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn heed(&mut self) {
+        self.0 += 1;
+    }
+
+    fn power(&mut self) -> Result<Power, String> {
+        Ok(crate::daemon::CALM.power)
+    }
+
+    fn senses(&mut self, power: Power) -> Senses {
+        Senses {
+            power,
+            ..crate::daemon::CALM
+        }
+    }
+}
+
+#[test]
+fn the_loop_has_its_desk_take_in_what_the_desktop_said_at_each_step() {
+    let home = crate::daemon::Home::new();
+    let mut guard = home.guard(home.config("0%", "0%"));
+    let (mut desk, mut left) = (Heeding::default(), 3);
+    let stop = |_: Duration| {
+        left -= 1;
+        left == 0
+    };
+    steps(
+        &mut guard,
+        Duration::ZERO,
+        stop,
+        &mut desk,
+        &mut Vec::<u8>::new(),
+    );
+    assert_eq!(
+        desk.0, 3,
+        "the desk didn't take in the desktop's word once a step"
     );
 }

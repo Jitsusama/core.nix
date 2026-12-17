@@ -3939,7 +3939,23 @@ name.
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is or a newer change takes its
   place, a writer still frozen told before that change, since a
-  freeze is told only at the step that makes it. What stands to be told now, once
+  freeze is told only at the step that makes it. A notice its person
+  put away isn't shown again until the guard has something else to
+  tell: until what it is about changes, which is its summary and what
+  a pass left short asks of them (to delete something, to read the
+  journal, or nothing yet), or its urgency does. On a disk left
+  critically full it came back at each finished pass, with nothing
+  changed but the pass's figures. The guard listens for the server's
+  word that a notice closed (`NotificationClosed`) and takes it in at
+  each step, since a connection left with more of them unread than it
+  queues reads no answer either; a notice that lapsed, or that the
+  server closed for another cause, is shown anew at the next telling,
+  and one withdrawn is over, so the same is shown at the next cause.
+  Known and left: what was put away is kept by the running guard and
+  its connection alone, so a guard started again, or a session bus
+  dialled afresh, shows what stands once more; any program on the
+  session bus can say a notice closed; and a Mac's guard can't hear
+  one put away, so it tells as before. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
