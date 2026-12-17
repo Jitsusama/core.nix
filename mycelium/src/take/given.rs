@@ -108,4 +108,11 @@ impl Given {
             sessions: None,
         }
     }
+
+    /// Why a build of `profile` its unit left `untaken` stays so, as
+    /// whoever asked the take is told.
+    pub(super) fn untaken(&self, profile: &harness::Profiled, untaken: harness::Untaken) -> String {
+        let _named = (profile.name, &self.kept);
+        untaken.why
+    }
 }
