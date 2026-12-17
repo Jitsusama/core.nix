@@ -210,6 +210,16 @@ impl Owed {
         true
     }
 
+    /// When Joel was told the call `key`'s summary waits for memory,
+    /// where that's the last he was told of it: kept across runs, and
+    /// let go once it's summed up or given up on.
+    pub fn told_it_waits(&self, key: &str) -> Option<u64> {
+        match self.told.get(key) {
+            Some((Told::Waits, at)) => Some(*at),
+            _ => None,
+        }
+    }
+
     /// Lets go of what's kept of the call `key`, summed up at `now`.
     pub fn summed(&mut self, key: &str, now: u64) {
         if self.told.remove(key).is_some() {
@@ -567,9 +577,15 @@ mod tests {
         let file = state.path().join("summaries.json");
         let book = book([call(calls.path(), "e1", NOW - DAY)]);
         let mut owed = Owed::read(Some(file.clone()), 0);
+        assert_eq!(owed.told_it_waits("call:e1"), None);
         assert!(owed.waits("call:e1", NOW), "the first wait isn't told");
         assert!(!owed.waits("call:e1", NOW), "a wait is told at every look");
         let (mut next, look) = next_run(&file);
+        assert_eq!(
+            next.told_it_waits("call:e1"),
+            Some(NOW),
+            "when Joel was told a call waits isn't kept across runs, or moved with the run"
+        );
         assert_eq!(
             next.take_up(&book, look),
             ["call:e1"],
@@ -580,6 +596,7 @@ mod tests {
             "a wait told before the daemon restarted is told again after"
         );
         next.summed("call:e1", look);
+        assert_eq!(next.told_it_waits("call:e1"), None);
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             "{}",
