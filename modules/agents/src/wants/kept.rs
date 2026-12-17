@@ -729,7 +729,8 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() {
-                bore.made(self, ungiven::BACK_ASKING_ELSE, now_ms);
+                let why = self.ungiven_for(ungiven::BACK_ASKING_ELSE);
+                bore.made(self, why, now_ms);
                 let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
                 return (false, Some(line));
             }
@@ -1035,7 +1036,8 @@ impl Kept {
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
-                    self.ungiven.made(one, ungiven::BACK_WITHOUT, now_ms);
+                    let why = one.ungiven_for(ungiven::BACK_WITHOUT);
+                    self.ungiven.made(one, why, now_ms);
                     lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
                     false
                 }

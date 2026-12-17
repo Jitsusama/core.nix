@@ -32,6 +32,10 @@
 //! - Where the record of an ended session's answer can't be written
 //!   its ask stands as it did before, and one already taken back is
 //!   said in the journal alone.
+//! - A yes let go while the node held it says it may have gone
+//!   (`MAY_HAVE_GONE`) and stays so: the node's later word of that
+//!   handing settles no record, and the journal's line of the
+//!   let-go says «never given» all the same.
 
 use std::fs;
 use std::io;
@@ -78,6 +82,12 @@ pub(super) const BACK_WITHOUT: &str = "its session is back and no longer asks th
 
 /// As `BACK_WITHOUT`, its session asking him something else.
 pub(super) const BACK_ASKING_ELSE: &str = "its session is back and asks something else now";
+
+/// Why a yes kept for reach is let go where it may have gone
+/// (`Stood::may_have_gone`), in place of either why above: only
+/// what is known, so never that its session began again or that it
+/// reached nobody (VV0WMB, 2026-12-17).
+pub(super) const MAY_HAVE_GONE: &str = "it was on its way, and nothing says it arrived";
 
 /// Why his answer to a question reached nobody where the node was
 /// handed it as words `WORDS_AT_MOST` times and took it none.

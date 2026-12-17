@@ -14,7 +14,7 @@
 
 use serde_json::Value;
 
-use super::{Kept, Reach, Stood, capitals, quoted};
+use super::{Kept, Out, Reach, Stood, capitals, quoted, ungiven};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -53,6 +53,25 @@ impl Stood {
     /// still: the answer that is to one raising alone.
     pub(super) fn yes_for_reach(&self) -> bool {
         self.reach == Reach::Beyond && self.owed() && self.record["wants"] == "approval"
+    }
+
+    /// Whether that yes may have gone to its session: the node was
+    /// handed it and no word of how that went is heard, so it is
+    /// with the node still or the node never answered. Let go so, it
+    /// is not known to have reached nobody.
+    pub(super) fn may_have_gone(&self) -> bool {
+        self.out != Out::No
+    }
+
+    /// Why that yes, let go for `why` with no ask left to say so,
+    /// reached nobody as its record says it: `why`, or that it may
+    /// have gone where it may.
+    pub(super) fn ungiven_for(&self, why: &'static str) -> &'static str {
+        if self.may_have_gone() {
+            ungiven::MAY_HAVE_GONE
+        } else {
+            why
+        }
     }
 
     /// The journal's line as that yes is let go at `now_ms`, `how`
