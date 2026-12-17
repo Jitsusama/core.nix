@@ -570,10 +570,11 @@ impl Folders {
     }
 
     /// Whether `said`, a file another account laid in the closed
-    /// `folder`, says more than a worker's session may: what the home
-    /// end of a link refuses a worker's message for, whatever node
-    /// passed it on, more or longer targets than its node's socket
-    /// takes ([`outnumbers`]), and any word only a node writes. A
+    /// `folder`, says more than a worker's session may: what its
+    /// node's socket refuses a worker's message for
+    /// ([`mesh::steers_here`]), whatever node passed it on, more or
+    /// longer targets than that socket takes ([`outnumbers`]), and
+    /// any word only a node writes. A
     /// message it answers is read only where this account vouches for
     /// it ([`Self::earlier`]), and where that one couldn't be read
     /// this once and nothing else puts the file beyond, it fails:
@@ -589,7 +590,7 @@ impl Folders {
                 None
             })
         };
-        let beyond = mesh::steers(said, earlier).is_some()
+        let beyond = mesh::steers_here(said, earlier).is_some()
             || mesh::goes_beyond_a_worker(said).is_some()
             || mesh::withdraws_anothers(said)
             || mesh::omni(said.get("omni")).is_err()

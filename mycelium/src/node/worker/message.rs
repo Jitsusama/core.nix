@@ -135,7 +135,8 @@ impl Holdings {
 /// Keeps `message`, sent as the session `holding` by the process
 /// `pid`, as the node writes it again ([`rebuilt`]), when a worker
 /// may say it: one said already is never written over, and one that
-/// steers is refused. A refusal a session on a machine made for the
+/// steers as no worker's may ([`mesh::steers_here`]) is refused. A
+/// refusal a session on a machine made for the
 /// person wouldn't meet is counted as that, by the first address the
 /// session's connection took.
 pub(super) fn kept<S: Store>(
@@ -158,7 +159,7 @@ pub(super) fn kept<S: Store>(
             "{id} is said already, and a worker can't write over it"
         ));
     }
-    if let Some(steers) = mesh::steers(&body, |earlier| store.message(earlier)) {
+    if let Some(steers) = mesh::steers_here(&body, |earlier| store.message(earlier)) {
         // What the machine's group says is heard on a watch, and
         // an answer naming it stays the machine's, so it is told
         // the one way left to answer: asked of the message it
@@ -191,8 +192,9 @@ pub(super) fn kept<S: Store>(
 /// reads, each judged: its id of the mesh's shape, naming its sender and
 /// stamped within a minute of the node's clock at its time to the
 /// millisecond; its sender one of the session's names; each it goes to a
-/// peer by address or a group, never the machine's; no intent but
-/// news, a question or a finding; and what it withdraws one of its own.
+/// peer by address or a group, the machine's only for a hold or the end
+/// of one; no intent but news, a question, a finding or a hold, and so
+/// no pivot; and what it withdraws one of its own.
 /// Its `omni` is kept beside them where it is one a worker may say
 /// ([`mesh::omni_said`]), and one that isn't refuses the message rather
 /// than send it short of what its text counts on, in words that end
@@ -251,22 +253,23 @@ pub(super) fn rebuilt(
                    that is no session; say it with no program";
         return Err(Unsaid::unlike(Kind::SayProgram, why.to_owned()));
     }
-    let to = targets(message.get("to"))?;
+    let ends = message.get("endsHold").and_then(Value::as_bool) == Some(true);
+    let holds = ends || message.get("intent").and_then(Value::as_str) == Some("hold");
+    let to = targets(message.get("to"), holds)?;
     let text = words("text")?.ok_or("a message says something")?;
     let mut body = json!({
         "v": 1, "id": id, "at": at, "from": from, "to": to, "text": text, "pid": pid,
     });
     match words("intent")? {
         None => {}
-        Some(intent @ ("fyi" | "question" | "finding")) => body["intent"] = json!(intent),
+        Some(intent @ ("fyi" | "question" | "finding" | "hold")) => body["intent"] = json!(intent),
         Some(intent) => {
             let why = format!("a worker can't say a {intent}");
             return Err(Unsaid::unlike(Kind::SayIntent, why));
         }
     }
-    if message.get("endsHold").and_then(Value::as_bool) == Some(true) {
-        let why = "a worker can't end a hold".to_owned();
-        return Err(Unsaid::unlike(Kind::EndHold, why));
+    if ends {
+        body["endsHold"] = json!(true);
     }
     if let Some(answered) = words("re")? {
         body["re"] = json!(answered);
@@ -305,19 +308,19 @@ pub(super) fn rebuilt(
 
 /// The groups `to` names, each as the mesh writes it, when each is one
 /// a worker may say to: a peer by address, or a group of the mesh's
-/// that is neither the machine's, which steers every session here, nor
-/// one beyond a worker ([`mesh::beyond_a_worker`]): a whole kind named
-/// alone or the receptors' network. A lane works with cells of other
-/// quests, so it says to their groups as any session does (ruled on
-/// 4 December 2026); what it may say there is still no hold, pivot or
-/// end of one. A group is written as the mesh writes it, lower case
+/// that is neither one beyond a worker ([`mesh::beyond_a_worker`]),
+/// the receptors' network, nor the machine's, unless the message
+/// `holds`: a hold or the end of one is said there as at any machine,
+/// and stays on this one. A lane works with cells of other quests, so
+/// it says to their groups, and to a whole kind named alone, as any
+/// session does. A group is written as the mesh writes it, lower case
 /// with `/` between its parts, however the session spelled it, so the
 /// file, the link and a watch agree on which it is, and is no longer
 /// than [`LONGEST_GROUP`], as one a presence lists is, and so is a
 /// peer's address. A message goes to at most [`MOST_GROUPS`], as a
 /// presence lists at most, each once: every one is judged against
 /// every member by each link and watch that carries it.
-fn targets(to: Option<&Value>) -> Result<Vec<String>, Unsaid> {
+fn targets(to: Option<&Value>, holds: bool) -> Result<Vec<String>, Unsaid> {
     let to = to
         .and_then(Value::as_array)
         .filter(|to| !to.is_empty())
@@ -331,7 +334,7 @@ fn targets(to: Option<&Value>) -> Result<Vec<String>, Unsaid> {
     }
     let mut written: Vec<String> = Vec::with_capacity(to.len());
     for target in to {
-        let target = one_target(target)?;
+        let target = one_target(target, holds)?;
         if !written.contains(&target) {
             written.push(target);
         }
@@ -341,7 +344,7 @@ fn targets(to: Option<&Value>) -> Result<Vec<String>, Unsaid> {
 
 /// `target`, one a worker's message goes to, as the mesh writes it,
 /// when a worker may say to it ([`targets`]).
-fn one_target(target: &Value) -> Result<String, Unsaid> {
+fn one_target(target: &Value, holds: bool) -> Result<String, Unsaid> {
     let target = target.as_str().ok_or("each group it goes to is words")?;
     let peer = target.strip_prefix('@').is_some_and(|address| {
         !address.is_empty() && address.bytes().all(|byte| byte.is_ascii_alphanumeric())
@@ -361,29 +364,25 @@ fn one_target(target: &Value) -> Result<String, Unsaid> {
     }
     if let Some(group) = group_said(target) {
         return match mesh::beyond_a_worker(&group) {
-            Some(why) => Err(Unsaid::unlike(beyond(&group), format!("{target} is {why}"))),
+            Some(why) => Err(Unsaid::unlike(
+                Kind::SayToReceptors,
+                format!("{target} is {why}"),
+            )),
             None => Ok(group),
         };
     }
+    if mesh::machine_wide(target) && holds {
+        return Ok(target.to_ascii_lowercase());
+    }
     if mesh::machine_wide(target) {
         let why = format!(
-            "{target} is the whole machine's, which a worker hears and can't say to: \
-             answer what is said there with a message of its own, by address"
+            "{target} is the whole machine's, where a worker says only a hold or the end of \
+             one: answer what is said there, or say anything else, with a message of its \
+             own, by address"
         );
         return Err(Unsaid::unlike(Kind::SayToMachine, why));
     }
     Err(format!("{target} is no group of the mesh's, nor a peer by address").into())
-}
-
-/// Which of the two groups beyond a worker ([`mesh::beyond_a_worker`])
-/// `group` is, as the mesh writes it: the receptors' network or one
-/// under it, or else a whole kind named alone.
-fn beyond(group: &str) -> Kind {
-    if mesh::within(group, &format!("#{}", crate::receptor::OUTSIDE)) {
-        Kind::SayToReceptors
-    } else {
-        Kind::SayToKind
-    }
 }
 
 /// Refuses `invite`, the group a worker's message asks those it
@@ -391,13 +390,14 @@ fn beyond(group: &str) -> Kind {
 /// its `to` is refused in ([`one_target`]). A session gathers cells
 /// of other quests around one piece of work, so it invites wherever
 /// it says. A peer's address is no group to join, and an invite
-/// nobody can join would mislead its sender. One refused as beyond a
-/// worker is the difference its `to` would be.
+/// nobody can join would mislead its sender, so it invites to the
+/// machine's for no message. One refused as beyond a worker is the
+/// difference its `to` would be.
 fn invited(invite: &str) -> Result<(), Unsaid> {
     if invite.starts_with('@') {
         return Err(
             format!("a worker invites to a group, and {invite} is a peer's address").into(),
         );
     }
-    one_target(&json!(invite)).map(drop)
+    one_target(&json!(invite), false).map(drop)
 }
