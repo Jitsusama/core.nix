@@ -132,8 +132,8 @@ onLinux {
   # can't read and counting a document; and fails where there are no
   # quests to read (tests/open-quests-test.py), as the command itself,
   # built.
-  open-quests-lists-what-each-quest-leaves-open =
-    pkgs.runCommandLocal "open-quests-lists-what-each-quest-leaves-open"
+  the-open-work-list-says-what-each-hypha-leaves-open =
+    pkgs.runCommandLocal "the-open-work-list-says-what-each-hypha-leaves-open"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/open-quests-test.py} \
@@ -189,13 +189,13 @@ onLinux {
   # no network, only where the account keeps quests, catching up on an
   # hour slept through, by a timer that starts with the account's others;
   # one that names none lays neither the unit nor the timer.
-  open-quests-are-listed-each-hour =
+  the-open-work-list-is-written-each-hour =
     let
       unnamed = (account workstation).systemd.user;
       inherit (named.systemd.user) services timers;
       line = toString services.open-quests.Service.ExecStart;
     in
-    holds "open-quests-are-listed-each-hour"
+    holds "the-open-work-list-is-written-each-hour"
       "A workstation's account that names a folder for the list of open quests doesn't write it there each hour from the account's quests and what was said to its sessions, fails each hour where the account keeps none, writes it outside background.slice or with no bound on its memory or its time, can write more of the account's than that folder and its own state, reaches a network, misses an hour slept through, or has a timer nothing starts; or one that names none lays the unit or the timer all the same."
       (
         services.open-quests.Service.Slice == "background.slice"
