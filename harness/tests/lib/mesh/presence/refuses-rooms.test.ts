@@ -57,6 +57,7 @@ function leaving() {
 		home,
 		trees: join(home, "state", "trees"),
 		added: join(root, "added"),
+		room: false,
 	};
 }
 

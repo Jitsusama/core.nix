@@ -227,6 +227,28 @@ describe("a tree its hypha added", () => {
 		});
 	});
 
+	// On a cloud room a carry's git is given each tree's own settings
+	// put aside, so it starts no program a command named there.
+	it("goes from the hidden folder of any checkout on a cloud room", async () => {
+		const at = machine();
+		const added = hidden(at, "added", "scratch/app");
+		lists(at, QUEST, [added]);
+		recorded(at, "s-adder", QUEST);
+		holdAddedTree(added, "s-adder", at.added);
+
+		expect(
+			await questTreesAlong(QUEST, "s-adder", [], {
+				...at,
+				trees: treesOf(at),
+				room: true,
+			}),
+		).toEqual({
+			go: [added],
+			left: [],
+			placed: [{ folder: added, place: placeOf(at, added), along: true }],
+		});
+	});
+
 	// A folder holding a git folder of its own keeps its settings in
 	// itself, where whoever made the folder wrote them.
 	it("stays with no record of its adding under its hypha's name where it is a repository of its own", async () => {

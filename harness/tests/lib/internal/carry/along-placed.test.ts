@@ -231,7 +231,10 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 	function home() {
 		const at = folder(made, "home");
 		const hidden = linkedTree(join(at, "src", "app", ".worktrees", "added"));
-		return { from: { home: at, added: folder(made, "added") }, hidden };
+		return {
+			from: { home: at, added: folder(made, "added"), room: false },
+			hidden,
+		};
 	}
 
 	it("are those only their hypha's record of adding names, lying where no arrival takes one by its name", () => {
@@ -268,6 +271,10 @@ describe("the trees of a hypha a carry names at a place of its own, as a session
 		holdAddedTree(scratch, "s-adder", from.added);
 
 		expect(carryPlaces([scratch], from, [], QUEST)).toEqual([]);
+		expect(
+			carryPlaces([scratch], { ...from, room: true }, [], QUEST),
+			"on a cloud room, where a carry's git runs with a tree's own settings put aside",
+		).toEqual([scratch]);
 	});
 
 	it("leaves out one under its hypha's own name that is a repository of its own, whose settings lie in it", () => {

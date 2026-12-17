@@ -62,6 +62,9 @@ export function alongMachine(
 		records: folder(made, "records"),
 		handover: folder(made, "handover"),
 		home: folder(made, "home"),
+		// No cloud room, whatever machine a case runs on: a carry's git
+		// there reads a tree only where the fence keeps its settings.
+		room: false,
 		now: () => NOW,
 		rosters: () => rostersKeep(),
 	};

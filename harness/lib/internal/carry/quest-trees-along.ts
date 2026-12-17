@@ -30,7 +30,10 @@
  *   told of no such folder. A tree no record names is read as one
  *   its hypha added, held by no session, where it stands in a
  *   checkout's hidden folder under its hypha's own id: `tree-add`
- *   names one so, and wrote no record before core#14418.
+ *   names one so, and wrote no record before core#14418. Either
+ *   stays where a sandboxed command can write the tree's git
+ *   settings on a machine that is no cloud room, since the carry's
+ *   git would start what they name.
  * - No other done file in the quest's handover here names it, where
  *   it stands or at that place: that one went with its own session,
  *   or with the quest's rest, and a second copy would meet the first
@@ -95,6 +98,7 @@ import { treeRecordDir, treesHeldByNow } from "../work-records.ts";
 import {
 	type AlongPlaced,
 	alongPlace,
+	carryReads,
 	cutFor,
 	liesNowhere,
 	saidOfPlaced,
@@ -170,6 +174,8 @@ export interface AlongPlaces {
 	/** The folder the work tool cuts trees in, where a tree no arrival takes by its name is named; unsaid, such a tree stays. */
 	readonly trees?: string | undefined;
 	readonly home: string;
+	/** Whether this machine is a cloud room, where a carry's git runs with each tree's own settings put aside (room-git.ts); its own answer where unsaid. */
+	readonly room?: boolean | undefined;
 	/** The quest's handover folder here, whose done files name what went. */
 	readonly handover?: string;
 	/** The time now, in milliseconds; the clock's by default. */
@@ -403,12 +409,12 @@ export async function questTreesAlong(
 		const nowhere =
 			by?.added === true ? liesNowhere(folder, places.home) : undefined;
 		const place = nowhere === undefined ? undefined : placeOf(folder);
-		const why =
-			whyStays(by, asked) ??
-			(nowhere === undefined || place !== undefined
-				? undefined
-				: whyNowhere(nowhere)) ??
-			kept.doubt;
+		const whyUnplaced = () => {
+			if (nowhere === undefined) return undefined;
+			if (place === undefined) return whyNowhere(nowhere);
+			return carryReads(folder, places) ? undefined : whyUnkept(nowhere);
+		};
+		const why = whyStays(by, asked) ?? whyUnplaced() ?? kept.doubt;
 		if (why !== undefined) left.push({ path, why });
 		else {
 			go.push(path);
@@ -463,6 +469,15 @@ function addedHere(places: AlongPlaces): readonly Named[] {
  */
 function whyNowhere(named: string): string {
 	return `it lies at ${named}, where no machine puts a tree that arrives: one is taken by its name only at ~/${ROOM_TREES_LINK.join("/")}, as a tree there or its src`;
+}
+
+/**
+ * Why a tree that would go named at a place of its own stays where
+ * the carry's own git may not be started in it (along-placed.ts's
+ * `carryReads`), `named` as it lies under home.
+ */
+function whyUnkept(named: string): string {
+	return `it lies at ${named}, and a carry's git reads only a worktree of a checkout whose git settings no sandboxed command can write, as one under ~/src: push its branch, then add it again where this session arrives`;
 }
 
 /**
