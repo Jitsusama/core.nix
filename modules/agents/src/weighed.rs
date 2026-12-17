@@ -89,6 +89,19 @@ pub fn paced(field: &str) -> bool {
     among(&PACED, field)
 }
 
+/// What is heard beside the sessions that brings no record but a row
+/// or one told at once (served.rs's `LIGHT`): which windows are open,
+/// on which workspaces and screens, and how the teams are shaped.
+/// Each orders the rows and says what a row reads, and the windows
+/// decide what is kept to reopen, all of which a making of the rows
+/// or a light one makes; Landed, the talks and a drawer's facts read
+/// none of them. Made whole for each, they were most of the 11 to 13
+/// whole makings a minute made at rest for more than the sessions
+/// moving, where six keep the launcher's pace (journal, 2026-12-17).
+/// Recent reads which sessions are to reopen, so one a window brings
+/// to it is told at the pace, as one a session's closing brings is.
+pub const LAID: [&str; 4] = ["windows", "workspaces", "screens", "teams"];
+
 /// What a weighing found moved, of what the rows read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Moved {
@@ -102,9 +115,9 @@ pub enum Moved {
     /// Only how sessions already held are doing ([`DOING`]), which
     /// brings no record but a fold a light making looks for.
     Doing,
-    /// The sessions alone, by more than how they do: one begun or
-    /// gone, or a field that may decide a row, which brings no record
-    /// but a row.
+    /// The sessions, by more than how they do: one begun or gone, or
+    /// a field that may decide a row; or what is heard beside them
+    /// that may ([`LAID`]). It brings no record but a row.
     Rows,
     /// More than that, which may bring any record.
     More,
@@ -115,17 +128,25 @@ impl Moved {
     /// did: only how sessions already held are doing where the sessions
     /// alone moved, by fields that each say so ([`doing`]) and by
     /// nothing beside them, and only what is told at a pace where each
-    /// field is one of those ([`paced`]); the rows where they alone
-    /// moved by any other field; else more, as wherever it can't be
+    /// field is one of those ([`paced`]); the rows where they moved by
+    /// any other field, or where what moved beside them brings no
+    /// more than a row ([`LAID`]); else more, as wherever it can't be
     /// told, since a record told late is worse than a making to spare.
     #[must_use]
     pub fn of(found: &Weighing, moved: bool) -> Self {
-        let others = |(source, moved): &(&str, bool)| *moved && *source != "sessions";
-        let more = found.beside || !found.came.is_empty() || found.heard.iter().any(others);
+        let beside = |laid: bool| {
+            let one = |(source, moved): &(&str, bool)| {
+                *moved && *source != "sessions" && LAID.contains(source) == laid
+            };
+            found.heard.iter().any(one)
+        };
+        let laid = beside(true);
+        let more = found.beside || !found.came.is_empty() || beside(false);
         let all = |says: fn(&str) -> bool| found.fields.iter().all(|one| says(one));
-        match (moved, more || found.fields.is_empty()) {
+        match (moved, more || found.fields.is_empty() && !laid) {
             (false, _) => Self::Nothing,
             (true, true) => Self::More,
+            (true, false) if laid => Self::Rows,
             (true, false) if all(paced) => Self::Paced,
             (true, false) if all(doing) => Self::Doing,
             (true, false) => Self::Rows,
@@ -186,6 +207,8 @@ mod tests {
                 of(&found(&sessions, &["presence.stepped"])),
                 of(&found(&sessions, &[])),
                 of(&found(&[("sessions", true), ("windows", true)], &["step"])),
+                of(&found(&[("teams", true), ("screens", true)], &[])),
+                of(&found(&[("workspaces", true), ("talks", true)], &[])),
                 of(&found(&[("sessions", true), ("windows", false)], &["step"])),
                 of(&due),
                 of(&landed),
@@ -201,6 +224,8 @@ mod tests {
                 Moved::Rows,
                 Moved::Rows,
                 Moved::More,
+                Moved::Rows,
+                Moved::Rows,
                 Moved::More,
                 Moved::Paced,
                 Moved::More,
@@ -209,9 +234,11 @@ mod tests {
             "a step, a footer and when it was told are told at a pace; a state, \
              whether it is busy and what it waits on, with them or alone, are how \
              sessions do; nothing where nothing moved; a session begun or gone, how \
-             one stands and a field not known may bring a row; no field named, a \
-             window moved with it, a time come due and a landing seen are each more; \
-             a window heard that moved nothing is not"
+             one stands and a field not known may bring a row; no field named is \
+             more; a window moved with a step, and the teams and screens alone, may \
+             bring a row and no more; a workspace moved with a talk is more; a \
+             window heard that moved nothing is not; a time come due and a landing \
+             seen are each more"
         );
     }
 
