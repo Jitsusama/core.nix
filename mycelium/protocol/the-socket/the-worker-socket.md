@@ -2019,8 +2019,8 @@ reached on purpose. Its intent is none, `fyi`, `question`, `finding`
 or `hold`, so it pivots none; it holds, and ends a hold (`endsHold`),
 as a session on a machine made for the person does, invites only to
 a group it may say to, never the machine's or a peer by address,
-refused in the words its `to` is, and withdraws (`supersedes`) only a message
-whose id names its own sender, the name it is from. It names no
+refused in the words its `to` is, and withdraws (`supersedes`) only a
+message whose id names its own sender, the name it is from. It names no
 `program`, which only a node writes, on a line it says under its own
 name for a process that is no session
 ([The Socket](../the-socket.md#the-socket)): one that does is
