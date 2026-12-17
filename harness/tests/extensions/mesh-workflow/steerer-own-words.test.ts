@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { heardWant } from "../../../extensions/mesh-workflow/peer/bus.ts";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import {
@@ -64,6 +64,7 @@ const TALK = "said-7-own";
 
 let roots: string[] = [];
 afterEach(() => {
+	vi.useRealTimers();
 	withSession(SESSION, () => forgetWants());
 	for (const root of roots) rmSync(root, { recursive: true, force: true });
 	roots = [];
@@ -396,10 +397,10 @@ describe("the person's own words, written to an asking that has given way", () =
 		expect(frame).toContain("Tell them first, in one sentence");
 	});
 
-	it("quote a line of the session's with no bracket that would close the frame early", () => {
+	it("quote a line of the session's with no bracket that would close the frame early, nor a mark that would end the quotation", () => {
 		const one = session();
 		const count = remembering(one);
-		const want = closingAsk("question", "Needs you: merge [the first] now?");
+		const want = closingAsk("question", 'Needs you: merge [the first] "now"?');
 		const raised = count();
 		closingAsk("question", OTHER);
 
@@ -408,7 +409,10 @@ describe("the person's own words, written to an asking that has given way", () =
 			answered(one, want, { other: WORDS }, { raised }),
 		);
 
-		expect(frame).toContain('"Needs you: merge [the first) now?"');
+		expect(frame).toContain(`"Needs you: merge [the first) 'now'?"`);
+		expect(frame.split('"'), "two quotations, each closed once").toHaveLength(
+			5,
+		);
 		expect(frame.indexOf("]"), "closed once, at its end").toBe(
 			frame.trimEnd().length - 1,
 		);
@@ -536,6 +540,13 @@ describe("the person's own words, written to an asking that has given way", () =
 describe("an answer naming no asking, to a want that has said more than one ask", () => {
 	const OTHER = "Needs you: which region should the new store open in first?";
 	const GATE = wantId("approval", SINCE.toISOString());
+	/** Let `minutes` go by on the clock these cases read. */
+	const pass = (minutes: number) =>
+		vi.setSystemTime(Date.now() + minutes * 60_000);
+
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+	});
 
 	/** Two gates, the second raised over the first, and what each took. */
 	function gates(allowOther = false): GivenAnswer[] {
@@ -559,6 +570,7 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		remembering(one);
 		const want = closingAsk();
 		closingAsk("question", OTHER);
+		pass(2);
 
 		const receipt = answered(one, want, { other: WORDS });
 
@@ -583,6 +595,40 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want }]]);
 		expect(one.told, "nothing said lost").toEqual([]);
 		expect(receipt.map((line) => line.stage)).toEqual(["delivered", "replied"]);
+	});
+
+	// An ask said in the minute before their line can't be shown read
+	// (VV0WMB, 17 December 2026): a line that would answer the ask
+	// before it alike is held to neither, and the ask made anew for it
+	// is held to that no more, so a bare yes is turned back once.
+	it("has the session hold a line that answers both asks alike to neither, once, where the ask that stands was said within the minute", () => {
+		const one = session();
+		remembering(one);
+		const want = closingAsk();
+		pass(5);
+		closingAsk("question", OTHER);
+
+		answered(one, want, { other: WORDS });
+		closingAsk("question", "Needs you: the merge, or the region?");
+		answered(one, want, { other: WORDS });
+
+		const [held, plain] = one.sent.map((sent) => sent.text);
+		expect(held).toContain(
+			`You said it less than a minute before their line came, so nothing shows they read it, and the ask before it was: "${ASK}".`,
+		);
+		expect(held).toContain(
+			"Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once.",
+		);
+		expect(plain, "the ask made anew").not.toContain("less than a minute");
+		const to = { asking: "unshown", kind: "question" };
+		expect(said(one, PERSON_TALKED)).toMatchObject([
+			{ earlier: to },
+			{ earlier: to },
+		]);
+		expect(one.logged).toEqual([
+			[EARLIER_ENTRY, { ...to, asking: "unshown-in-the-minute", want }],
+			[EARLIER_ENTRY, { ...to, want }],
+		]);
 	});
 
 	it("hands their words to a session they hold paused with no turn", () => {

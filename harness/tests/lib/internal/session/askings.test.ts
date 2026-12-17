@@ -198,6 +198,59 @@ describe("what is said of words that named no asking", () => {
 	);
 });
 
+// An ask said less than a minute before their words came can't be
+// shown read (VV0WMB, 17 December 2026): a line that would answer the
+// ask before it alike is then held to neither, once.
+describe("the ask a want said before the one it says, where that one was said within the minute", () => {
+	const MINUTE = 60_000;
+	const AGAIN = `${OTHER.slice(0, -1)}, or shall it wait?`;
+
+	/** A memory on a clock its case moves, and the time that clock says. */
+	function clocked() {
+		let now = Date.parse(SINCE);
+		const askings = createAskings(() => now);
+		const pass = (ms: number) => {
+			now += ms;
+		};
+		return { askings, pass, at: () => now };
+	}
+
+	it("is the line said before it, once, and never for the ask made anew after", () => {
+		const { askings, pass, at } = clocked();
+		askings.heard(asks(FIRST, 1));
+		pass(5 * MINUTE);
+		askings.heard(asks(OTHER, 4));
+		pass(MINUTE - 1);
+
+		expect(askings.inTheMinute(ID, at())).toBe(FIRST);
+		expect(askings.inTheMinute(ID, at()), "a second line").toBeUndefined();
+		askings.heard(asks("the merge, or the region?", 6));
+		expect(askings.inTheMinute(ID, at()), "asked anew").toBeUndefined();
+	});
+
+	it("is nothing with no ask before it, for another want, or a minute on", () => {
+		const { askings, pass, at } = clocked();
+		const block = wantId("blocked", SINCE);
+		askings.heard(asks(OTHER, 4));
+
+		expect(askings.inTheMinute(ID, at()), "none before it").toBeUndefined();
+		askings.heard(asks(FIRST, 6));
+		expect(askings.inTheMinute(block, at()), "another").toBeUndefined();
+		pass(MINUTE);
+		expect(askings.inTheMinute(ID, at()), "a minute on").toBeUndefined();
+	});
+
+	it("keeps when an ask was first said where it is said again in place", () => {
+		const { askings, pass, at } = clocked();
+		askings.heard(asks(FIRST, 1));
+		askings.heard(asks(OTHER, 4));
+		pass(MINUTE);
+		askings.heard(asks(AGAIN, 4));
+
+		expect(askings.inTheMinute(ID, at())).toBeUndefined();
+	});
+});
+
 describe("what a talk says of the asking its words were written to", () => {
 	it("reads the asking, its kind and the line where each is one this harness says", () => {
 		const earlier = { asking: "other", kind: "question", was: FIRST };
