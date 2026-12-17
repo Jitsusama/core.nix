@@ -61,6 +61,7 @@ mod ended_owed;
 mod failed_named;
 mod gifts_moved;
 mod given_kept;
+mod kept_beside;
 mod kept_word;
 mod known_there;
 mod made_here;
@@ -4435,6 +4436,10 @@ struct Beside {
     /// What it said it holds of the handover of each it shares that
     /// wasn't marked then, [`MOST_FILES`] of each at most.
     holds: BTreeMap<String, BTreeMap<String, State>>,
+    /// What it said it holds of the record of each it shares while
+    /// this end took none of it from it, [`MOST_FILES`] in all at
+    /// most ([`Exchange::keep_record`]).
+    record: BTreeMap<String, BTreeMap<String, State>>,
     /// The quests it spoke of that this end takes from it for no
     /// carry, and those it asked a file of that it wasn't given, each
     /// said once, [`MOST_NAMED`] at most ([`Exchange::refuse_stray`]).
@@ -7240,6 +7245,7 @@ impl Exchange {
         self.says_let_go();
         self.read_beside();
         turns.extend(self.hear_marked_since());
+        turns.extend(self.hear_record_kept());
         self.tells_anew();
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
@@ -9780,6 +9786,7 @@ impl Exchange {
                     .collect();
                 if let Some(beside) = self.beside.as_mut() {
                     beside.holds.retain(|id, _| quests.contains(id));
+                    beside.record.retain(|id, _| quests.contains(id));
                     beside.shares = Some((quests, handed));
                 }
                 Some(self.shares_of_sibling(true))
@@ -9894,33 +9901,6 @@ impl Exchange {
             beside.taken = quests.iter().cloned().collect();
         }
         handovers_named(quests, scratch)
-    }
-
-    /// Keeps `files`, what the other end, a worker beside this one,
-    /// says it holds of the handover of quest `id`, which isn't marked
-    /// as taken from it for a carry, for a mark made after
-    /// ([`Self::hear_marked_since`]): only of a quest its shares name,
-    /// and [`MOST_FILES`] at most of all the quests it names, since
-    /// the names are its own to choose and this end's memory isn't.
-    fn keep_of_sibling(&mut self, id: String, files: BTreeMap<String, State>) {
-        let Some(beside) = self.beside.as_mut() else {
-            return;
-        };
-        let named = |(quests, _): &(Vec<String>, BTreeSet<String>)| quests.contains(&id);
-        if !beside.shares.as_ref().is_some_and(named) {
-            return;
-        }
-        let mut in_all: usize = beside.holds.values().map(BTreeMap::len).sum();
-        let kept = beside.holds.entry(id).or_default();
-        for (file, state) in files {
-            let full = u64::try_from(in_all).map_or(true, |len| len >= MOST_FILES);
-            if full && !kept.contains_key(&file) {
-                continue;
-            }
-            if kept.insert(file, state).is_none() {
-                in_all += 1;
-            }
-        }
     }
 
     /// Hears again, at a look, what the other end, a worker beside

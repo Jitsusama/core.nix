@@ -68,6 +68,11 @@ in its own `tests`, under `tests/`, and:
   kept between asks by the stamp the system gives it, one keeping a
   state folder, so a look opens a mark or lists a folder only where
   it moved.
+- `kept_beside.rs`: what a worker beside this one said it holds
+  before this machine took it from that worker, kept on their link
+  for the mark made after. Its handover's files and its record's,
+  at most 10,000 of each across its quests, none asked for or
+  written until the mark stands.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `known_there.rs`: the quests a worker names as shared, judged as
