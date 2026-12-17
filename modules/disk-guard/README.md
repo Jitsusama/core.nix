@@ -1821,7 +1821,15 @@ parts live; it does not name every file.
   when the moment ends. It runs only in the night's hours, 01:30 to 07:00
   unless `dedupe.hours` says otherwise, and stops when they end: a run
   reads every file not yet linked, and on a disk with no I/O scheduler its
-  idle weight holds back nothing of that. An account's guard on the same filesystem asks it to
+  idle weight holds back nothing of that. A Mac's guard links none:
+  `dedupe.every` is null there unless its machine names a span, and a
+  null span is due at no time. Nothing confines a run on a Mac, and the
+  one run seen there, begun at 01:30 on 17 December in macOS's background
+  band, went on past forty minutes while programs from outside the
+  system, those a login shell starts with among them, waited over a
+  minute and a half to start. A Mac that names a span pays that for as long as
+  its run goes, up to the night's end.
+  An account's guard on the same filesystem asks it to
   collect rather than collecting itself; with no system daemon answering, it
   collects with `nix store gc --max` once nearly full.
 - **Footprint.** A file's size and blocks are what it holds once read; on a

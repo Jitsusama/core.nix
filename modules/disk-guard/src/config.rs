@@ -790,12 +790,17 @@ impl Default for Generations {
     }
 }
 
-/// How often the store's identical files are linked together.
+/// How often the store's identical files are linked together, and
+/// whether they ever are.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dedupe {
+    /// How long after a run that finished the next is due. Null for
+    /// never: the guard links no file of the store, as on a Mac, where
+    /// nothing confines a run and programs from outside the system
+    /// wait to start while one goes.
     #[serde(default = "Dedupe::every")]
-    pub every: Span,
+    pub every: Option<Span>,
     /// What confines a run to a scope of its own.
     #[serde(default = "Dedupe::systemd_run")]
     pub systemd_run: Option<PathBuf>,
@@ -806,8 +811,9 @@ pub struct Dedupe {
 }
 
 impl Dedupe {
-    fn every() -> Span {
-        Span(Duration::from_hours(7 * 24))
+    /// A week, where a run goes in a scope of its own.
+    fn every() -> Option<Span> {
+        Span::parse("7d").ok()
     }
 
     #[expect(
