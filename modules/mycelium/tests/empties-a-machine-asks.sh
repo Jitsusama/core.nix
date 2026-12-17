@@ -4,7 +4,8 @@
 # never asked, one in a turn or with a command out is asked as any
 # other, one the person spoke to is asked after the others, one with
 # something standing to them is asked only onto a machine that says it
-# lays that again, a machine that isn't fit is refused at 77 before
+# lays that again, one that holds a to-do only they can say is done
+# is asked onto none, a machine that isn't fit is refused at 77 before
 # anything is asked, a node whose own machine another made is asked
 # its machines and no more, the run ending 78, and a landing machine
 # at work on over half its cores is landed on no more for now. How a
@@ -106,6 +107,19 @@ passed_over "one it wants of another kind" \
 	"it has something standing to the person, $lays_not" '{"presence":{"wants":{"kind":"look"}}}'
 passed_over "one it wants that is no object" \
 	"what it has standing to the person can't be read" '{"presence":{"wants":"approval"}}'
+# One that holds a to-do only the person can say is done (an entry of its
+# presence's `toDos` known done by them) is passed over, named or
+# not, and so is one whose list is no list or holds what is no
+# object, since one of those may be theirs to say.
+to_say='{"quest":"Q-ONE","id":"b","done":"person"}'
+by_check='{"quest":"Q-ONE","id":"a","done":"check"}'
+holds="it holds a to-do only the person can say is done"
+passed_over "a to-do only the person can say is done" "$holds" \
+	"{\"presence\":{\"toDos\":[$by_check,$to_say]}}"
+passed_over "to-dos that are no list" \
+	"the to-dos it holds for the person can't be read" "{\"presence\":{\"toDos\":$to_say}}"
+passed_over "to-dos that hold no object" \
+	"the to-dos it holds for the person can't be read" '{"presence":{"toDos":["person"]}}'
 fresh
 asking=$(session skiff kestrel Q-ONE \
 	'{"presence":{"wanting":[{"kind":"question","forPerson":true}]}}')
@@ -167,6 +181,22 @@ ordered "share Q-TWO carry Q-TWO" "a machine that says so no more"
 no_more="passes over skiff: it has a block standing to the person, $lays_not"
 closes "$no_more, read again before its asking" \
 	"a machine that says so no more"
+# One that holds a to-do only the person can say is done stays where the
+# to-do was raised whatever the landing machine says it lays again,
+# and keeps the others of its quest with it.
+fresh
+line=$(keeps true)
+landing=$(machine osprey "$line")
+made "$kestrel" "$landing"
+holding=$(session skiff kestrel Q-ONE "{\"presence\":{\"toDos\":[$to_say]}}")
+mate=$(session wren kestrel Q-ONE)
+listing "$holding" "$mate" "$other"
+run --all
+ends 0 "a to-do, onto a machine that lays again what stands"
+ordered "share Q-TWO carry Q-TWO" "a to-do, onto a machine that lays again what stands"
+closes "passes over skiff: $holds" "a to-do, onto a machine that lays again what stands"
+closes "passes over wren: its quest goes whole, and skiff of it is passed over: $holds" \
+	"a to-do, onto a machine that lays again what stands"
 
 # One the person spoke to is passed over for that never: it is asked
 # after the others, said with why, as one they spoke to inside a day
