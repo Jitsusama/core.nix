@@ -4,7 +4,7 @@
  * up to the roll, which follows it.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -152,8 +152,31 @@ describe("a session's log rolled for a carry", () => {
 		expect(readFileSync(parent, "utf8")).toBe(readFileSync(file, "utf8"));
 	});
 
-	it("refuses a parent that is past what the share takes, staging nothing", async () => {
-		const { file, stage } = logOf([line("a", null, "x".repeat(4000))]);
+	// A session that ran for days writes a log past what the share
+	// takes, and it leaves all the same where gzipped it is within it.
+	it("lays a parent past what the share takes gzipped, whatever size one goes gzipped to", async () => {
+		const whole = [line("a", null, "x".repeat(4000))];
+		const { file, stage } = logOf(whole);
+
+		const laid = await rolledBeside(file, stage, keeping("a"), {
+			rolledPast: 0,
+			gzippedTo: 0,
+			largest: 1000,
+		});
+
+		const parent = join(stage, `${NAME}${PARENT}.gz`);
+		expect(laid?.sessionParent).toEqual({
+			file: `${NAME}${PARENT}.gz`,
+			bytes: statSync(parent).size,
+			sha256: sumOf(parent),
+		});
+		expect(statSync(parent).size).toBeLessThanOrEqual(1000);
+		expect(linesIn(parent)).toEqual([HEADER, ...whole]);
+	});
+
+	it("refuses a parent that gzipped is still past what the share takes, staging nothing", async () => {
+		const noise = randomBytes(3000).toString("base64");
+		const { file, stage } = logOf([line("a", null, noise)]);
 		const size = statSync(file).size;
 
 		await expect(
@@ -163,7 +186,9 @@ describe("a session's log rolled for a carry", () => {
 				largest: 1000,
 			}),
 		).rejects.toThrow(
-			`the whole of its log ${NAME} is ${size} bytes, over the 1000 bytes the share carries, so it stays here until the share takes larger files`,
+			new RegExp(
+				`^the whole of its log ${NAME} is ${size} bytes, and \\d+ bytes gzipped, still over the 1000 bytes the share carries, so it stays here until the share takes larger files$`,
+			),
 		);
 		expect(readdirSync(stage), "nothing is left staged").toEqual([]);
 	});
