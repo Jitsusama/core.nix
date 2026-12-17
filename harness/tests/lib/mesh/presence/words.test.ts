@@ -277,28 +277,32 @@ describe("the words of a presence only a person reads", () => {
 		},
 	);
 
-	it("holds a load's count with the words, a model call starting no telling of its own", () => {
-		// A load moves at each model call and each note handed over, so a
-		// count told as it moves is a telling for every step of a run.
+	it("tells words with a load as last told, and the count as it stands at the run's end", () => {
+		// A load moves at each model call and each note handed over. A
+		// count that only moved is in no record until a run's end, so a
+		// telling made for words reads the same in every copy but for them.
 		const { peer, told, seen } = wording();
 		peer.setBusy(true);
-		peer.setLoad(loadOf());
+		const first = loadOf();
+		peer.setLoad(first);
 		const running = told.length;
 
 		pass(1_000);
 		const load = loadOf(called(), handed(MOST_UNASKED_AN_HOUR - 1));
 		peer.setLoad(load);
 		peer.setStep("read");
-		expect(told.length, "with room left, it waits").toBe(running);
+		expect(told.length, "with room left, nothing is told").toBe(running);
 
 		pass(EVERY_MS - 1_000);
-		expect(told.length, "one telling for the count and the step").toBe(
-			running + 1,
-		);
-		expect(seen()).toMatchObject({ step: "read", load });
+		expect(told.length, "one telling, for the step").toBe(running + 1);
+		expect(seen()).toMatchObject({ step: "read", load: first });
+
+		peer.setBusy(false);
+		expect(told.length, "the run's end").toBe(running + 2);
+		expect(seen()?.load).toEqual(load);
 	});
 
-	it("tells a load that passes a bar at once, and the count that follows at the pace", () => {
+	it("tells a load that passes a bar at once, and nothing for the count that follows", () => {
 		// A sender reads whether a cell is over a bar before it sends the
 		// next, so that is told as it happens.
 		const { peer, told, seen } = wording();
