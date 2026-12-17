@@ -4062,7 +4062,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             act,
             machine: Some(machine),
             lines: Lines,
-        } => return starts_of(&socket, machine, act.into()),
+        } => return starts_of(reads, machine, act.into()),
         Action::Starts {
             act,
             machine: None,

@@ -224,8 +224,8 @@ pub(super) enum Asked {
     /// Keep the record of a stop the person said in that machine's
     /// stops folder, or drop one there.
     Stops(crate::stop_kept::Act),
-    /// Stop, resume or list that machine's agents' starts.
-    StartsOf(crate::wire::StartsAct),
+    /// Stop, resume or list agents' starts, that machine's or one's it names.
+    StartsOf(crate::starts_of::Of),
     /// Say whether the arrival of `session` a carry of this machine
     /// asked there, held there as `held` where this machine kept
     /// that, began no session there.
@@ -923,11 +923,11 @@ impl Asks {
     pub async fn starts_of(
         &self,
         machine: &str,
-        act: crate::wire::StartsAct,
+        of: impl Into<crate::starts_of::Of>,
     ) -> Result<Reply, Unsent> {
         // Said so no way takes a rest of it until this is answered.
         let _asked = self.at_rest().asked_of(machine);
-        let (_, answered) = self.put(machine, Asked::StartsOf(act), Some(ANSWERED_WITHIN))?;
+        let (_, answered) = self.put(machine, Asked::StartsOf(of.into()), Some(ANSWERED_WITHIN))?;
         let answered = waited(machine, Some(ANSWERED_WITHIN), answered).await?;
         answered.ok_or_else(|| Unsent {
             why: format!("the link to {machine} dropped before it answered"),

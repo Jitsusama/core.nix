@@ -847,6 +847,10 @@ pub enum Request {
         /// read; a link that doesn't say is handed none.
         #[serde(default)]
         starts_of: bool,
+        /// Whether the link reads such an ask that names the machine
+        /// whose starts they are; one that doesn't say is handed none.
+        #[serde(default)]
+        starts_named: bool,
         /// Whether the link carries a node's ask for a session's
         /// entries ([`Request::Entries`]), which one older than that
         /// can't read; a link that doesn't say is handed none.

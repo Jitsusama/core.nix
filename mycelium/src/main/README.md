@@ -108,7 +108,8 @@ than fewer, longer ones.
   sessions as its own node says them.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
-  starts.
+  starts, at its own socket or, by a session with no node's socket,
+  at the worker socket.
 - `starting.rs`: what `mycelium start` takes, and the start it asks
   the node for.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and

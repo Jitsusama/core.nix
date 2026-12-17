@@ -301,6 +301,7 @@ pub(super) async fn serve<S: Store>(
             sensed::sense((senses, after), &shared, client, (lines, writing)).await;
         }
         Ok(Asked::Lend(asked)) => lend::answer(&shared, client, &asked, writing).await,
+        Ok(Asked::StartsOf(asked)) => starts_of::answer(&shared, client, asked, writing).await,
         Ok(
             Asked::Send { .. }
             | Asked::End { .. }
@@ -443,6 +444,9 @@ impl<S: Store> Present<'_, S> {
                     ),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
+                    Ok(Asked::StartsOf(_)) => {
+                        Err("a machine's starts are asked on a connection of their own".to_owned())
                     }
                     Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
@@ -668,6 +672,7 @@ mod socket;
 mod sprout;
 mod standing;
 pub(super) mod stands;
+mod starts_of;
 mod unheld;
 mod unlike;
 mod unsaid;

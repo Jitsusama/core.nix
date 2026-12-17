@@ -329,7 +329,7 @@ impl<S: Store> End<S> {
             Asked::Stood => Frame::Stood { ask: id },
             Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Stops(act) => Frame::Stops { ask: id, act },
-            Asked::StartsOf(act) => Frame::StartsOf { ask: id, act },
+            Asked::StartsOf(of) => crate::link::starts_of::framed(id, of),
             Asked::Unbegun { session, held } => unbegun::asks(id, session, held),
             Asked::Regrow { session, by, asker } => regrows::asks(id, session, by, asker),
             Asked::Weigh { start } => Frame::Weigh { ask: id, start },

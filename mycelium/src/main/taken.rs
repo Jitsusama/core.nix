@@ -40,6 +40,10 @@ const RUN: &str = "`mycelium run --need machine=MACHINE -- COMMAND`";
 /// The one send a worker socket takes, written as [`SHARE`] is.
 const SEND: &str = "`mycelium send --from NAME --text TEXT GROUPS`";
 
+/// The one ask of starts a worker socket takes, written as
+/// [`SHARE`] is.
+const STARTS: &str = "`mycelium starts ACT MACHINE`";
+
 /// What becomes of an act where the socket a process was told is a
 /// worker socket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -112,6 +116,13 @@ pub(super) fn of(action: &Action) -> Taken {
             Some(_) => Taken::Begun,
             None => Taken::Only(RUN),
         },
+        // A machine's starts by name are asked of the machine that
+        // made this one, which its node does through its link. This
+        // machine's own, naming none, are its node's account's.
+        Action::Starts { machine, .. } => match machine {
+            Some(_) => Taken::Begun,
+            None => Taken::Only(STARTS),
+        },
         Action::Send(sending) if sending.is_a_sessions_own() => Taken::Sent,
         Action::Send(_) => Taken::Only(SEND),
         Action::Held => Taken::Held,
@@ -147,7 +158,6 @@ pub(super) fn of(action: &Action) -> Taken {
         | Action::Stops { .. }
         | Action::Take { .. }
         | Action::Follow { .. }
-        | Action::Starts { .. }
         | Action::Rooms { .. }
         | Action::Made(_)
         | Action::Flows(_)
