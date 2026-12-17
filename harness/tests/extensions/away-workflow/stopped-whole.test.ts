@@ -20,6 +20,11 @@ import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QUIET_MS } from "../../../extensions/away-workflow/carry-on.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
+import {
+	forgetLookEnder,
+	forgetLookTeller,
+	raiseLook,
+} from "../../../extensions/mesh-workflow/look-want.ts";
 import { machineAwayPath } from "../../../lib/internal/away/machine.ts";
 import {
 	isAway,
@@ -32,10 +37,12 @@ import { keptWantsDir } from "../../../lib/internal/session/kept-wants.ts";
 import {
 	forgetWants,
 	onWants,
+	sessionWants,
 	type WantEvent,
 } from "../../../lib/internal/session/wants.ts";
 import { announceJobHost, type RunningJob } from "../../../lib/jobs/index.ts";
 import { fakePi } from "../../support/fake-pi.ts";
+import { lookAt } from "../mesh-workflow/support/looks.ts";
 
 /**
  * The log entry's name and its kinds, as the count of how often this
@@ -132,6 +139,19 @@ function desk() {
 			await fire("agent_end", { messages });
 			await fire("agent_settled", { aborted: true });
 		},
+		/** The run under way lays a look they can answer, at `page`. */
+		lays: (page: string) =>
+			raiseLook(
+				lookAt(page, {
+					at: new Date().toISOString(),
+					choices: [
+						{ value: "go", label: "Go Ahead" },
+						{ value: "wait", label: "Not Yet" },
+					],
+				}),
+				() => undefined,
+				sessionWants(),
+			),
 		/** Their words from the launcher, written now, which end no absence. */
 		talks: () =>
 			pi.events.emit(PERSON_TALKED, { at: new Date().toISOString() }),
@@ -182,6 +202,8 @@ afterEach(async () => {
 	session.off();
 	vi.useRealTimers();
 	setProgressSource(undefined);
+	forgetLookTeller();
+	forgetLookEnder();
 	vi.unstubAllEnvs();
 	resetAway();
 	rmSync(machineAwayPath(), { force: true });
@@ -448,6 +470,32 @@ describe("a run stopped from outside its window, its last reply whole, its perso
 		expect(isAway(), "Escape is the person, here").toBe(false);
 		expect(session.stands()).toEqual([["question", LINE]]);
 		expect(session.did()).toEqual([{ did: "raised" }]);
+	});
+
+	// Read as stopped first, the mark came off as a stopped run's does
+	// and the reply was judged as answering no marked question.
+	it("settles by that reply the question their launcher words were written to, at their own stop", async () => {
+		await session.ends(ASK);
+		await session.leaves();
+		session.talks();
+
+		await session.stopped(PLAIN);
+
+		expect(isAway(), "Escape is the person, here").toBe(false);
+		expect(session.stands()).toEqual([]);
+		expect(session.did()).toEqual([{ did: "took back" }]);
+	});
+
+	// Read as stopped first, the run's start was lost, so the look it
+	// raised was not found and the one ask stood in two rows.
+	it("keeps the ask that reply made through a look in the look's one row, at their own stop", async () => {
+		await session.leaves();
+		session.lays("https://example.test/pull/7");
+
+		await session.stopped(ASK);
+
+		expect(isAway(), "Escape is the person, here").toBe(false);
+		expect(session.stands().map(([kind]) => kind)).toEqual(["approval"]);
 	});
 
 	it("takes their own stop of a reply cut short for their return alone", async () => {
