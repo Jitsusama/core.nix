@@ -247,10 +247,15 @@ The harness mesh's messages and presence, carried between machines:
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
   free cores carry nothing of another's; one that takes runs still
-  is weighed and is not named there. Those of `refusing` that hold a
-  run in hand or a session are named in `laden`, in order, left out
-  when none does, and while it names any the pack never reads
-  `one_fewer`, since their work is on no machine weighed. It says
+  is weighed and is not named there. Those of `refusing` being
+  emptied, which refuse by the cordon's key, that hold a run in hand
+  or a session are named in `laden`, in order, left out when none
+  does. Their work lands on the rest, so the cores taken on them are
+  said as `laden_cores` and the pack reads `one_fewer` only where the
+  rest would carry those too, their memory and sessions with them.
+  Where one of them doesn't say its figures `laden_cores` is left
+  out and the pack never reads `one_fewer`. One that refuses by
+  another key keeps the work it holds and changes nothing. It says
   of those weighed the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
