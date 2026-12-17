@@ -279,8 +279,10 @@ Item {
     // plan, and she may tarry on it. It's held in the drawing it's in
     // until she's on, never in the air. On its own top yet, striding
     // after her to the end she leaves by, it's held the same, whichever
-    // way that is, while she's on that top: until she has passed it,
-    // and then the bag's place behind her.
+    // way that is, until she's a whole square over that top or under
+    // it: until she has passed it, and then the bag's place behind
+    // her, so its square and hers never touch as she goes over the
+    // corner (Waits.clears).
     function crowds(next: var): bool {
         const one = doing.bound ?? null;
         if (next.beat !== "follows" || one === null || !doing.place || lies === null
@@ -293,7 +295,7 @@ Item {
             return inward;
         const way = Math.sign(next.puppy.x - puppyAt);
         if (next.puppy.set !== "afoot" || way !== (trail.way * lies.side > 0 ? 1 : -1)
-            || Math.abs((drawnAt.y - doing.place.y) / lies.pixel - up) >= 0.5)
+            || Math.abs((drawnAt.y - doing.place.y) / lies.pixel - up) >= Letters.SQUARE)
             return false;
         if ((her - puppyAt - Letters.SQUARE / 2) * way <= 0)
             return true;

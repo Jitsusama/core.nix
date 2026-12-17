@@ -290,14 +290,18 @@ over hers or under it.
 
 It waits at the end of its own top its way leaves by
 (`MarginCatWaits.js`), so its run there is over before she lands: down
-a stack on the laptop it halts beside her 4.9 s after she's whole on
-her new top by her end and 4.1 by the other, where waiting where it
-packed took 6.6. By the other end
-than hers it goes at its own gaits and, at a column's end, turns to
-face the window as its hop back wants. By hers it goes after her at
-her pace and stops the bag's place short of where her square leaves
-the top, its one distance from her everywhere, held there by the view
-where she tarries (`crowds`). It sits with its bag on where her plan
+a stack on the laptop it halts beside her 4.1 s after she's whole on
+her new top by either end, where waiting where it packed took 6.6. By
+the other end than hers it goes at its own gaits and, at a column's
+end, turns to face the window as its hop back wants. By hers it goes
+after her at her pace, the bag's place behind her while any of her
+square is on its top, and on to the very end at an easy trot once
+she's a whole square clear of the corner, so its square and hers
+never touch as she goes over it (`Waits.clears`): a dog goes to the
+edge and looks after the cat. There it waits turned the way she
+went, four pixels short at a column's end, where its turn to face
+the window takes it on. The view holds it the same where she tarries
+(`crowds`). It sits with its bag on where her plan
 has a second and a half left or more, since a dog that waits sits,
 and stands for less. Nothing it does there is by the clock (Joel,
 2026-12-16: "natural flow of what it does"): its head goes up after

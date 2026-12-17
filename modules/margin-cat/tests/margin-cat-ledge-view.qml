@@ -378,20 +378,25 @@ ShellRoot {
     // be and as far under it; and once she's whole on her new top he
     // goes after her from top to top, never off the screen.
     readonly property var loft: ({ left: 20, top: 200, width: 344 })
-    readonly property var climb: ({ x: 98, y: 136, left: 4000, column: loft, tops: null,
+    readonly property var climb: ({ x: 98, y: 136, left: 6000, column: loft, tops: null,
         tiles: [loft, west, east] })
     function climbs(): void {
         const follows = () => (ledge.showing?.steps ?? []).some(step => step.beat === "follows");
         seen = [];
         blank = 0;
-        doing = does({ sitting: false, departing: true, bound: climb });
+        // She's over the corner of his top by the time he has packed,
+        // a square clear of it up the window's side.
+        const beside = { x: east.left - 128, y: 250 };
+        doing = does({ sitting: false, departing: true, place: beside, bound: climb });
         until("his wait planned", () => follows() && ledge.lifted !== 0, () => {
             const last = ledge.showing.steps[ledge.showing.steps.length - 1];
-            expect("her way climbs: packed, he sits where his way leaves his own top, there "
-                + "already, the ledge at her seat to be",
+            const ways = ledge.showing.steps.filter(step => step.way);
+            expect("her way climbs: packed, he sits where his way leaves his own top, gone "
+                + "on to its very end in one, the ledge at her seat to be",
                 [ledge.drawnAt, ledge.side, ledge.lifted, last.stands.puppy.pose, last.rest,
-                    ledge.showing.steps.filter(step => step.way).length],
-                [{ x: 98, y: 136 }, 1, -100, "puppyPostingSat", true, 0]);
+                    ways.length, last.stands.puppy.x],
+                [{ x: 98, y: 136 }, 1, -100, "puppyPostingSat", true, 1,
+                    (east.left - 130) / 2]);
             rises();
         });
     }
@@ -399,7 +404,7 @@ ShellRoot {
     // She rises over his top on her way: his head goes after her, and
     // as she's whole on her new top he wags once and hops to it.
     function rises(): void {
-        doing = does({ sitting: false, departing: true, place: { x: 400, y: 280 },
+        doing = does({ sitting: false, departing: true, place: { x: east.left - 128, y: 280 },
             bound: climb });
         until("his look up at her", () => ledge.pose === "puppyPostingSatLooking", () => {
             expect("she rises over his top as he waits: he looks up at her, sat where he is",
@@ -436,7 +441,8 @@ ShellRoot {
     // there and he runs to her along it, never in the air, never gone.
     function backs(): void {
         const tiles = [loft, west, east];
-        doing = does({ sitting: false, departing: true,
+        // She's over the loft's corner, a square clear of it down its side.
+        doing = does({ sitting: false, departing: true, place: { x: 428, y: 250 },
             bound: { x: 600, y: 336, left: 4000, column: east, tops: null, tiles } });
         until("his wait at the loft's end planned", () => ledge.lifted === 100
             && ledge.showing === null && ledge.stands.puppy.waits === true, () => {

@@ -141,19 +141,22 @@ function strides(to, up, out, how) {
     }
 }
 
-// Where it waits: at the end of its own top its way leaves by, as its
-// first `leg` says (Hops.heads), stood at `x`, she gone the way it
-// `faces` her. By the other end than hers that's the end itself. By
-// hers it's the bag's place short of where her square leaves the top,
-// its one distance from her everywhere, so it's never sat under her
-// paws nor at an end she's still on. It never goes backward to it.
-function ended(leg, x, faces) {
+// Where it waits: at the very end of its own top its way leaves by,
+// `x`, as its first `leg` says (Hops.heads), stood at `from`, she gone
+// the way it `faces` her; a dog goes to the edge and looks after the
+// cat. By her end, the `same`, it's the bag's place behind her for as
+// long as any of her square is on that top, its one distance from her
+// everywhere: so far it trails her, `short` of the end, where it is as
+// her square has wholly left the top, whose `edge` that is. It never
+// goes backward to either.
+function ended(leg, from, faces) {
     const way = leg.turns ? 1 : -1;
     const end = leg.gaps.length > 0
         ? Math.ceil(Math.max.apply(null, leg.gaps.map(gap => gap.to))) : leg.runs;
-    const same = way === faces;
-    const out = same ? end - way * Mail.OVER : end;
-    return { way, same, x: (out - x) * way > 0 ? out : x };
+    const ahead = out => ((out - from) * way > 0 ? out : from);
+    return { way, same: way === faces, x: ahead(end),
+        edge: end + (way > 0 ? Letters.SQUARE : 0),
+        short: ahead(end - way * (Mail.OVER - Letters.SQUARE / 2)) };
 }
 
 // How many frames it stands before it sets off after her along its own
@@ -166,12 +169,25 @@ function lets(to, way, her) {
     return Math.min(her.most, Math.max(0, Math.ceil((Mail.OVER - gap) / her.pace)));
 }
 
+// How many frames from now, by her plan, until her square is a whole
+// square clear of its own top, past the top's `edge` the `way` she
+// went and then as far up or down the side: until then the bag's
+// place stands between them, so its square and hers never touch as
+// she goes over the corner; no longer than `most`.
+function clears(edge, way, her) {
+    const off = (edge + (way * Letters.SQUARE) / 2 - her.out) * way;
+    return Math.min(her.most, Math.max(0, Math.ceil((off + Letters.SQUARE) / her.pace)));
+}
+
 // Packed, it goes at once to the end of its own top its way leaves by
 // (ended()) and waits there for her to be whole on hers, as its `chase`
 // says her and its `legs`. To the other end than hers it goes at its
 // own gaits, and at a column's end turns to face the window, as its hop
 // back wants, so no turn is left for when she lands. To hers it goes
-// after her at her pace, never nearer than the bag's place. There it
+// after her at her pace, never nearer than the bag's place while any
+// of her square is on that top, stands as she goes over the corner
+// until she's a square clear of it (clears()), and walks on to the
+// very end at its own trot, turned out the way she went. There it
 // sits where her plan has a second and a half left or more, and stands
 // for less; sat already where it should be, it does nothing. Every
 // hold is one the script may stop at, so it's away as she lands.
@@ -187,22 +203,35 @@ function waits(to, chase) {
                 Rounds.about(to);
             }
         };
-        if (end.same && end.x !== to.now.puppy.x) {
-            rouses(to);
-            faced(end.way);
-            still(to, lets(to, end.way, { out: chase.her, pace: chase.pace ?? Trots.STEP,
-                most: Math.max(0, (chase.left - spent()) / tick) }));
-            strides(to, up, end.x, { gaps: [], hurries: { back: 0, pace: chase.pace,
-                out: Math.abs(end.x - to.now.puppy.x) } });
-        } else if (end.same) {
-            faced(end.way);
-        } else {
-            const out = end.way > 0 ? end.x - Mail.TURNS : end.x;
-            if ((out - to.now.puppy.x) * end.way > 0) {
+        const pace = chase.pace ?? Trots.STEP;
+        const her = () => ({ out: chase.her + (chase.faces * pace * spent()) / tick, pace,
+            most: Math.max(0, (chase.left - spent()) / tick) });
+        const goes = (where, how) => {
+            if ((where - to.now.puppy.x) * end.way > 0) {
                 rouses(to);
                 faced(end.way);
-                strides(to, up, out, { gaps: [] });
+                still(to, how.lets());
+                strides(to, up, where, { gaps: [], hurries: how.hurries });
             }
+        };
+        // At a column's end it stops its turn short, since turned to
+        // face the window it's that much further on (Rounds.about).
+        const rim = end.way > 0 ? end.x - Mail.TURNS : end.x;
+        if (end.same) {
+            // Where she'd be a square clear before it could come so far
+            // it goes all the way in one; else it stops short for her.
+            const trails = { back: 0, pace, out: Math.abs(end.x - to.now.puppy.x) };
+            const after = () => lets(to, end.way, her());
+            const near = after() + Math.abs(end.short - to.now.puppy.x) / pace
+                < clears(end.edge, end.way, her());
+            if (near) {
+                goes(end.short, { lets: after, hurries: trails });
+            }
+            goes(rim, near ? { lets: () => clears(end.edge, end.way, her()) }
+                : { lets: after, hurries: trails });
+            faced(end.way);
+        } else {
+            goes(rim, { lets: () => 0 });
             faced(-1);
         }
         if (sat(to.now.puppy)) {

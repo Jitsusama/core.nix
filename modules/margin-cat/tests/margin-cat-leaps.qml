@@ -171,13 +171,28 @@ QtObject {
             [acts(far), far[far.length - 1].x, far[far.length - 1].faces,
                 far.every(on => on.up === 434), other.done.puppy.waits],
             [["trots", "Veering", "About", "Veering", "SittingDown", "Sat"], 192, -1, true, true]);
-        const near = frames(waiting(from, { faces: 1, her: 120 }));
+        const ended = waiting(from, { faces: 1, her: 120 });
+        const near = frames(ended);
         const paces = near.map((on, at) => (at > 0 ? on.x - near[at - 1].x : 0));
-        expect("she gone by his end, he goes after her at her pace and sits the bag's place "
-            + "short of where her square leaves the top, turned after her",
+        expect("she gone by his end and long over its corner by his coming, he goes after her "
+            + "at her pace to the very end in one, and sits there turned out after her",
             [acts(near), near[near.length - 1].x, near[near.length - 1].faces,
                 Math.max(...paces), Math.min(...paces)],
-            [["trots", "SittingDown", "Sat"], 192 - Mail.OVER, 1, 2, 0]);
+            [["trots", "SittingDown", "Sat"], 192 - Mail.TURNS, 1, 2, 0]);
+        // Close before him, 47 px ahead of his square: by her plan her
+        // middle is 2 px a frame on from 58 back, her square wholly off
+        // his top, whose edge is 224 out, with her middle at 240, and a
+        // square clear of it 16 frames after.
+        const close = frames(waiting(from, { faces: 1, her: -58 }));
+        const off = (240 + 58) / 2;
+        expect("she close before him, he's never nearer than the bag's place behind her while "
+            + "any of her square is on his top, stops short of its end until she's a square "
+            + "clear of the corner, and then walks on to the very end and sits",
+            [close.slice(0, off).every((on, at) => on.x + 32 <= 2 * at - 58 - Mail.OVER),
+                Math.max(...close.slice(0, off + 16).map(on => on.x)) <= 192 - Mail.OVER + 16,
+                close.some(on => on.x === 192 - Mail.OVER + 16), close[close.length - 1].x,
+                close[close.length - 1].pose],
+            [true, true, true, 192 - Mail.TURNS, "Sat"]);
         const passed = frames(waiting(from, { faces: 1, her: -200 }));
         expect("she yet to pass him, he stands until she's the bag's place ahead of him",
             [passed.findIndex(on => on.x !== passed[0].x),
@@ -194,10 +209,13 @@ QtObject {
                     .map(step => Math.round(step.ms / Trots.TICK)))], [true, true, 6]);
         const goes = frames(shown(from, "under", 240, { faces: -1 }, other.done));
         expect("as she's whole on her new top he wags once, is up and hops: beside her inside "
-            + "four seconds of her landing, where it was six and a half",
+            + "four seconds of her landing by either end, where it was six and a half",
             [acts(goes).slice(0, 4), goes.filter(on => /Wag$/.test(on.pose)
-                && on.up === 434).length, goes.length],
-            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 226]);
+                && on.up === 434).length, goes.length,
+                acts(frames(shown(from, "under", 240, { faces: 1 }, ended.done))).slice(0, 6),
+                frames(shown(from, "under", 240, { faces: 1 }, ended.done)).length],
+            [["SatWag", "SittingDown", "trots", "Squatting"], 6, 226,
+                ["SatWag", "SittingDown", "trots", "Veering", "About", "Veering"], 245]);
         // His head goes after her as she rises over his top, and he blinks.
         const up = Waits.looks(other.done, 434 + 20, Ledge.pace);
         const level = Waits.looks(up.done, 434 + 7, Ledge.pace);
