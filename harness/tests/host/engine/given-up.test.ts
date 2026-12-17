@@ -97,6 +97,11 @@ const parkOf = (host: ReturnType<typeof hostParking>) => ({
 	wake: host.parked.wakeFile(A),
 });
 
+/** A read of a marker's file that a fault of the moment, `code`, stops. */
+const unreadFor = (code: string) => (): never => {
+	throw Object.assign(new Error(code), { code });
+};
+
 /** What a child that crashed mid-turn leaves in its presence: busy, its dead process named. */
 const crashLeft: Presence = {
 	session: A,
@@ -196,6 +201,21 @@ describe("the marker a host that starts rests a conversation on", () => {
 		await utimes(parkedPath(A, parks), WRITTEN, WRITTEN);
 		return parks;
 	};
+
+	it("is none a fault of the moment keeps from being read, which is said", async () => {
+		const parks = await marked(THIS_BOOT);
+		const said: string[] = [];
+		const say = (line: string) => said.push(line);
+
+		expect(
+			restsOn(A, WAKE, parks, boot(THIS_BOOT, 1), say, unreadFor("EMFILE")),
+			"rested on a marker unread",
+		).toBe(false);
+		expect(said).toEqual([
+			`host: ${A}'s park marker couldn't be read for the moment, so nothing is rested on it. Said once, though others may follow.`,
+		]);
+		expect(restsOn(A, WAKE, parks, boot(THIS_BOOT, 1), say)).toBe(true);
+	});
 
 	it("is one naming this boot's token, though the boot's time reads later than its file's", async () => {
 		const parks = await marked(THIS_BOOT);
@@ -503,6 +523,31 @@ describe("a given-up child's conversation", () => {
 		expect(() => restGivenUp(entry(), place)).toThrow("no watch");
 
 		expect(readParked(A, host.parks), "its own park's marker").toEqual(before);
+	});
+
+	// A host out of file handles read its conversation's marker as none,
+	// and a rest then wrote a new one over the park's own, naming no
+	// address its pi said.
+	it("writes nothing over a marker a fault of the moment keeps it from reading, and says why", () => {
+		const host = hostParking();
+		const before = parkOf(host);
+		writeParked(before, host.parks);
+		const place = { ...host.place, read: unreadFor("EMFILE") };
+
+		expect(restGivenUp(entry(), place), "refused").toBe(
+			"its marker couldn't be read for the moment, so it is left as it stands",
+		);
+
+		expect(readParked(A, host.parks), "its own park's marker").toEqual(before);
+		expect(host.takenOn, "taken on by a marker unread").toEqual([]);
+		expect(
+			restGivenUp(entry(), host.place),
+			"read at the next",
+		).toBeUndefined();
+		expect(readParked(A, host.parks), "and rested on as it was").toEqual(
+			before,
+		);
+		host.parked.unwatch(A);
 	});
 
 	// F23, F26, F27: a wake's give-up keeps the sleeper that woke it, with
