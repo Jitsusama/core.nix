@@ -3,26 +3,17 @@
  * whoever would move it: a session is carried by the harness it
  * loaded, so only its own word says what that carry takes.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import {
 	createPresences,
 	rewritePresence,
 } from "../../../../lib/mesh/presence.ts";
-import { session, surroundingsAt } from "./support/presences.ts";
+import { rootEachTest, session, surroundingsAt } from "./support/presences.ts";
 
-let root: string;
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "mesh-leaves-"));
-});
-
-afterEach(() => {
-	rmSync(root, { recursive: true, force: true });
-});
+const root = rootEachTest("mesh-leaves-");
 
 /** The presence read from `kept` after a file there says `carryLeaves`. */
 function readBack(kept: string, carryLeaves: unknown) {
@@ -44,11 +35,11 @@ describe("what a session's peer says its carry leaves", () => {
 	// and a mover reads a parked session's, so the words outlive both.
 	it("is said as its harness names it, and kept through a rewrite and its end", () => {
 		const leaves = ["older-files"];
-		const at = { ...surroundingsAt(root), carryLeaves: leaves };
+		const at = { ...surroundingsAt(root()), carryLeaves: leaves };
 		const peer = localPeer(at);
 		expect(at.presences.of(session)?.carryLeaves).toEqual(leaves);
 
-		const kept = join(root, "presence");
+		const kept = join(root(), "presence");
 		rewritePresence(kept, session, (one) => ({ ...one, repo: "anew" }));
 		const rewritten = createPresences(kept).of(session);
 		expect(rewritten?.repo, "it was rewritten").toBe("anew");
@@ -62,9 +53,12 @@ describe("what a session's peer says its carry leaves", () => {
 	// No list is a harness whose carry takes everything: an empty one
 	// would read the same and say less.
 	it("is left out where its harness names nothing", () => {
-		const unsaid = surroundingsAt(root);
+		const unsaid = surroundingsAt(root());
 		localPeer(unsaid);
-		const empty = { ...surroundingsAt(join(root, "empty")), carryLeaves: [] };
+		const empty = {
+			...surroundingsAt(join(root(), "empty")),
+			carryLeaves: [],
+		};
 		localPeer(empty);
 
 		expect(unsaid.presences.of(session)).not.toHaveProperty("carryLeaves");
@@ -74,7 +68,7 @@ describe("what a session's peer says its carry leaves", () => {
 	// A presence file is whatever its writer left, and a mover lets a
 	// session go on these words: only short plain ones are read.
 	it("is read back as the short plain words a presence lists, and no others", () => {
-		const kept = join(root, "read");
+		const kept = join(root(), "read");
 
 		expect(
 			readBack(kept, ["older-files", 3, "Older Files", "", "y".repeat(33)])
