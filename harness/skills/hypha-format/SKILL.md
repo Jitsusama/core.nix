@@ -131,13 +131,15 @@ Everything else belongs in the hypha's scratch folder, at
 `$XDG_CACHE_HOME/pi/agentic-harness.pi/quest-workspace/<ID>/`
 (`~/.cache/…` by default): clones, raw data, labs, runs,
 builds and downloads. Its `tmp/` folder is the agent's
-`TMPDIR` while a session extends the hypha. The whole
-scratch folder is removed when the hypha is autolysed or
-regressed, by the session extending it or swept by id, and
-`undo` never brings it back; one a process still works in
-is left for the disk guard. The scratch folder is never
-backed up, so nothing a later reader needs may live only
-there.
+`TMPDIR` while a session extends the hypha; on a cloud
+room, whose scratches lie in a store its node's group
+writes, `TMPDIR` is a folder of its own beside them
+instead. The whole scratch folder, and that folder with
+it, is removed when the hypha is autolysed or regressed,
+by the session extending it or swept by id, and `undo`
+never brings it back; one a process still works in is left
+for the disk guard. The scratch folder is never backed up,
+so nothing a later reader needs may live only there.
 
 Cite what the record stands on. An attachment counts as
 cited when a document or the README mentions its path
@@ -258,6 +260,12 @@ Field semantics:
   any hypha at all, which is told nothing of it. Set with
   the tool's `config` (`ref` `works-to=QEST-…`, cleared
   with `works-to=`), never by hand.
+- `ties`: optional list, the hyphae this one is tied to,
+  each entry a `cause` (`fuses`, `nourishes` or `draws`),
+  the hypha's id in `to` and the time in `since`. Written
+  and taken off with the tool's `tie` and `untie`, never
+  by hand. The hypha named keeps no entry of its own for
+  it; `tie` reads it from both ends.
 - `realm`: optional, the realm the hypha was made in, such
   as `work`. `germinate` writes it from the session's
   `MYCELIUM_REALM`, or a ramus from its leading hypha's.

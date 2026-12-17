@@ -1,6 +1,6 @@
 /**
- * Where a quest's session window goes: beside its orchestrator's, which
- * stays first, or for an orchestrator beside the sessions it leads.
+ * Where a hypha's session window goes: beside the window the session
+ * itself last had, whatever a README or a presence says of a lead.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -55,6 +55,8 @@ function presence(
 beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "window-place-"));
 	clearDiscoveryCache();
+	// A mark left in a README, and presences that still say the role, as
+	// an install from before 16 December wrote them.
 	quest(LEAD, { orchestrator: true, short: "Lead" });
 	quest(WORK, { parent: LEAD, short: "Work" });
 	quest(ALONE, { short: "Alone" });
@@ -65,47 +67,67 @@ afterEach(() => {
 	clearDiscoveryCache();
 });
 
+// What such a presence still says of the role. A presence has neither
+// field now, so each is spread in as a file's untyped words.
+const saysItLeads: object = { orchestrates: "LEADER" };
+const saysItIsLed: object = { orchestratedBy: "LEADER" };
+
 const lead = presence("s-lead", "π - Lead - core.nix", {
 	addresses: ["LEADER"],
-	orchestrates: "LEADER",
+	...saysItLeads,
 });
 const worker = presence("s-work", "π - Work - old", {
 	addresses: ["WORKER"],
-	orchestratedBy: "LEADER",
+	...saysItIsLed,
 });
 
 describe("a session's window", () => {
-	it("goes beside its orchestrator's, which stays first, then its own last one", () => {
+	it("goes beside its own last one, never beside a marked hypha's above it", () => {
 		const { index } = discoverQuests(root);
 
 		expect(
 			windowPlaceFor(WORK, "/src/core.nix", index, [lead, worker], "s-work"),
 		).toEqual({
-			beside: ["π - Lead - core.nix", "π - Work - old"],
-			first: "π - Lead - core.nix",
+			beside: ["π - Work - old"],
 			title: "π - Work - core.nix",
 		});
 	});
 
-	it("goes beside the sessions it leads, first among them, for an orchestrator", () => {
+	it("goes beside its own last one on a marked hypha too, and is first of nothing", () => {
 		const { index } = discoverQuests(root);
 
 		expect(
 			windowPlaceFor(LEAD, "/src/core.nix", index, [lead, worker], "s-lead"),
 		).toEqual({
-			beside: ["π - Work - old", "π - Lead - core.nix"],
-			first: "π - Lead - core.nix",
+			beside: ["π - Lead - core.nix"],
 			title: "π - Lead - core.nix",
 		});
 	});
 
-	it("goes beside only its own last window when nothing orchestrates it", () => {
+	it("names no window for a new session, which leaves it its asker's", () => {
 		const { index } = discoverQuests(root);
-		const alone = presence("s-alone", "π - Alone - x");
+
+		expect(windowPlaceFor(WORK, "/src/x", index, [lead, worker])).toEqual({
+			beside: [],
+			title: "π - Work - x",
+		});
+	});
+
+	it("goes beside its newest window when it has had several", () => {
+		const { index } = discoverQuests(root);
+		const older = presence("s-alone", "π - Alone - old", {
+			at: "2026-01-01T00:00:00Z",
+		});
+		const newer = presence("s-alone", "π - Alone - new", {
+			at: "2026-01-02T00:00:00Z",
+		});
 
 		expect(
-			windowPlaceFor(ALONE, "/src/x", index, [lead, alone], "s-alone"),
-		).toEqual({ beside: ["π - Alone - x"], title: "π - Alone - x" });
+			windowPlaceFor(ALONE, "/src/x", index, [older, lead, newer], "s-alone"),
+		).toEqual({
+			beside: ["π - Alone - new", "π - Alone - old"],
+			title: "π - Alone - x",
+		});
 	});
 });
 
@@ -124,7 +146,7 @@ describe("the window of a session on a quest that keeps its documents home", () 
 });
 
 describe("what the launcher is told to place a window by", () => {
-	it("is the orchestrator its presence will say and its session's name", () => {
+	it("is its session's name alone: no lead above it and no workspace", () => {
 		const { index } = discoverQuests(root);
 
 		expect({
@@ -133,9 +155,9 @@ describe("what the launcher is told to place a window by", () => {
 			alone: handedPlaceFor(ALONE, index),
 			unknown: handedPlaceFor("QEST-20260101-NOSUCH", index),
 		}).toEqual({
-			worker: { orchestratedBy: "LEADER", workspace: "LEADER", title: "Work" },
-			lead: { workspace: "LEADER", title: "Lead" },
-			alone: { workspace: "ALONEQ", title: "Alone" },
+			worker: { title: "Work" },
+			lead: { title: "Lead" },
+			alone: { title: "Alone" },
 			unknown: {},
 		});
 	});

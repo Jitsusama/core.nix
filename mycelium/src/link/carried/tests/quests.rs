@@ -108,7 +108,7 @@ fn a_sessions_entries_ask_is_handed_to_no_link_that_said_no_entries_as() {
         Err(
             "tern's link is too old to carry entries asked as a session; it carries them \
              once this machine's way in starts a newer build and that machine dials \
-             again; until then ask the quest of the session they are of"
+             again; until then ask the hypha of the session they are of"
                 .to_owned()
         ),
         "a link that said only `entries` is handed none that a session asks"

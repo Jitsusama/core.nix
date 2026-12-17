@@ -1,0 +1,278 @@
+# What the launcher's journal sentences say bare, and why each may: read by
+# every-launcher-sentence-quotes-what-it-was-given.py, which says what a
+# line here means and fails on a part of a sentence that is neither quoted
+# nor listed, and on a part said more times or fewer than its line counts.
+#
+# A line is `PATH KIND TIMES PART`: the file under modules/quickshell, why
+# the part needs no quotes, how many of the file's sentences' parts it is,
+# and the part as the sentence writes it, its spaces and line ends each one
+# space. A new sentence that says a part already listed raises its count,
+# so it fails until the count is raised by hand: raise it only for what is
+# of the kind, and quote a text the shell was handed instead. The kinds:
+#
+#   number   a count, a size or a length of time
+#   clock    a time of day the shell wrote
+#   address  a session's address, six letters and digits
+#   key      a word of the launcher's own vocabulary: a place's or a
+#            source's name from the Nix config, a kind's or an act's word,
+#            an id the shell minted, a daemon's name as the shell names it
+#   file     a file of the shell's own
+#   words    words the shell's own code wrote, each handed text within
+#            them quoted or said by how many letters it held
+#   quoted   a name or a call whose own making quotes it whole
+#   owed     one of the few that escape a handed text as JSON does and
+#            then cut its quotes off (launcher/ActsSaid.js's actShown,
+#            codeShown, whenceShown and pathShown, launcher/Presented.js's
+#            appShown and launcher/ReadyRows.qml's gone), so the text
+#            can't end its line but still reads as the launcher's words.
+#            Each is owed its quotes, and none is added.
+#
+# A text the shell was handed is never listed: a session's title, a
+# daemon's why, a machine's, a program's or a window's name, a key Joel
+# pressed. It is quoted in the sentence, with Presented.quoted.
+Drafts.qml words 1 FileViewError.toString(error)
+Launcher.qml clock 1 Qt.formatDateTime(new Date(at), "hh:mm:ss.zzz")
+Launcher.qml file 1 at
+Launcher.qml key 2 Catalogue.kindOf(target)
+Launcher.qml key 2 fillFoundWhat
+Launcher.qml key 1 late.map(source => source.settings.name).join(" ")
+Launcher.qml key 6 name
+Launcher.qml key 1 one.name
+Launcher.qml key 1 one.source.settings.name
+Launcher.qml key 1 openChord
+Launcher.qml key 1 over.viewer
+Launcher.qml key 1 source.settings.name
+Launcher.qml key 1 source?.settings.name
+Launcher.qml number 1 after.drawing
+Launcher.qml number 1 after.settling
+Launcher.qml number 1 after.sizing
+Launcher.qml number 1 after.waiting
+Launcher.qml number 1 before
+Launcher.qml number 1 chunks
+Launcher.qml number 1 chunksAt
+Launcher.qml number 1 dropped
+Launcher.qml number 1 due.lapsed
+Launcher.qml number 1 felt
+Launcher.qml number 1 figures.filling
+Launcher.qml number 1 fillTurnsWaited
+Launcher.qml number 1 forgotten
+Launcher.qml number 1 free
+Launcher.qml number 1 heard
+Launcher.qml number 1 held
+Launcher.qml number 1 holding
+Launcher.qml number 1 late
+Launcher.qml number 1 lending
+Launcher.qml number 1 lent
+Launcher.qml number 1 limit
+Launcher.qml number 1 lines.characters
+Launcher.qml number 1 lines.lines
+Launcher.qml number 1 lines.minutes
+Launcher.qml number 1 live
+Launcher.qml number 1 longest
+Launcher.qml number 1 made
+Launcher.qml number 1 ms
+Launcher.qml number 1 openFramesWaited
+Launcher.qml number 1 outside
+Launcher.qml number 1 outsideAt
+Launcher.qml number 1 reachedChunks
+Launcher.qml number 1 reachedOutside
+Launcher.qml number 1 resident
+Launcher.qml number 2 rows
+Launcher.qml number 1 texts
+Launcher.qml number 1 times
+Launcher.qml number 4 took
+Launcher.qml number 1 total
+Launcher.qml number 1 waited
+Launcher.qml number 1 warmed
+Launcher.qml number 1 warmedPutOff
+Launcher.qml number 1 warmedWaitedAfter
+Launcher.qml number 2 worked
+Launcher.qml owed 4 asked
+Launcher.qml owed 2 walkAsked
+Launcher.qml owed 1 whence
+Launcher.qml words 1 ActsSaid.failureShown(error, Options.reports)
+Launcher.qml words 1 ActsSaid.whomShown(whom, Options.reports)
+Launcher.qml words 1 Ahead.said({ drawn: 0, of: 0, at: "", why: why })
+Launcher.qml words 1 Ahead.said({ drawn: placesAheadDrawn, of: placesAhead.length, at: at, why: why })
+Launcher.qml words 1 Collector.keysIntoIdleSaid(keysIntoIdle)
+Launcher.qml words 1 Felt.said(feltWatch, { from: feltFrom, chord: feltFromChord, now, up: cardUp, again: again === true, ranInto, heldBy, tail })
+Launcher.qml words 1 FileViewError.toString(error)
+Launcher.qml words 1 Held.leaveSaid(act, guessed)
+Launcher.qml words 1 Pacing.openingParts(figures.madeBy)
+Launcher.qml words 1 Presented.answeredLateSaid(place, late.text, { late: Date.now() - late.began, waited: answersWaitedFor, whole: Options.reports })
+Launcher.qml words 1 Presented.leftUnansweredSaid(place, left.text, { after: Date.now() - left.began, whole: Options.reports })
+Launcher.qml words 1 Presented.listedWithoutSaid(waited.text, places, root.answersWaitedFor, Options.reports)
+Launcher.qml words 3 Presented.typedShown(String(said ?? ""), Options.reports)
+Launcher.qml words 1 Presented.typedShown(id, Options.reports)
+Launcher.qml words 1 Presented.typedShown(key, Options.reports)
+Launcher.qml words 3 Presented.typedShown(name, Options.reports)
+Launcher.qml words 1 Thread.drawingApart(split)
+Launcher.qml words 1 Thrown.shown(error)
+Launcher.qml words 1 Wanted.keptUnseen(card)
+Launcher.qml words 1 Wanted.keptUnseen(homeCard())
+Launcher.qml words 1 by
+Launcher.qml words 1 each.join(" and ")
+Launcher.qml words 1 found.said
+Launcher.qml words 1 foundSaid
+Launcher.qml words 1 freed.said
+Launcher.qml words 1 from
+Launcher.qml words 1 holders.said
+Launcher.qml words 1 homeHeld
+Launcher.qml words 5 homeUnheld
+Launcher.qml words 1 how
+Launcher.qml words 1 line
+Launcher.qml words 1 lines.said
+Launcher.qml words 1 live.said
+Launcher.qml words 1 madeFrom.when
+Launcher.qml words 3 most
+Launcher.qml words 1 offerWithheldSaid[withheld]
+Launcher.qml words 1 parts
+Launcher.qml words 1 partsSaid(fillParts)
+Launcher.qml words 1 refused
+Launcher.qml words 7 said
+Launcher.qml words 1 settlingSaid
+Launcher.qml words 4 sharedWhy()
+Launcher.qml words 1 shown
+Launcher.qml words 1 threw
+Launcher.qml words 1 told
+Launcher.qml words 1 waiting
+Launcher.qml words 1 warmedOversKept.join(", ")
+Launcher.qml words 1 weighing
+Launcher.qml words 1 which
+Launcher.qml words 4 why
+Launcher.qml words 1 wokenSaid(lookedTook)
+Launcher.qml words 1 workingSaid
+Picks.qml file 1 aside.path
+Picks.qml file 2 view.path
+Picks.qml words 1 FileViewError.toString(error)
+Picks.qml words 1 what
+Picks.qml words 1 why
+SetWords.js key 1 option
+SetWords.js owed 1 journalled
+Traces.qml key 1 done.name
+Traces.qml number 1 done.about.firstAt
+Traces.qml number 1 done.trace
+Trials.qml number 1 code
+Trials.qml number 1 drawn
+Trials.qml number 1 frame.drawing
+Trials.qml number 1 frame.waiting
+Trials.qml number 1 pace.drawn
+Trials.qml number 1 pace.late
+Trials.qml number 1 pace.longest
+Trials.qml number 1 parts.answers
+Trials.qml number 1 parts.before
+Trials.qml number 1 parts.lists
+Trials.qml number 1 parts.rows
+Trials.qml number 1 parts.waited
+Trials.qml number 1 searched
+Trials.qml words 1 Presented.timedShown(typed, step, whole, stepKey)
+Trials.qml words 1 Stepped.slowest(parts.each, parts)
+Trials.qml words 1 Thread.drawingApart(frame)
+Trials.qml words 1 Thread.said(searched, frame.thread, "its searching")
+Trials.qml words 1 Trials.behindSaid(parts)
+Trials.qml words 1 collecting(frame, drawn)
+Trials.qml words 1 composed(parts.composing)
+Trials.qml words 1 frame?.moved
+Trials.qml words 1 framesBeforeSaid(frame)
+Trials.qml words 1 heardLate(frame)
+Trials.qml words 1 matched(parts.rows, parts.within)
+Trials.qml words 1 setting(parts.beforeParts)
+launcher/Agents.qml address 1 address
+launcher/Agents.qml address 1 session.address
+launcher/Agents.qml address 1 to
+launcher/Agents.qml clock 1 StartSaid.clock(again)
+launcher/Agents.qml number 1 heard
+launcher/Agents.qml number 2 late
+launcher/Agents.qml number 1 outside
+launcher/Agents.qml number 1 took
+launcher/Agents.qml quoted 4 heldSaid(one)
+launcher/Agents.qml words 1 Sprouting.reach(how, sproutWords()).journal
+launcher/Agents.qml words 1 doing.refused
+launcher/Agents.qml words 1 heard.journal
+launcher/Agents.qml words 1 kept.journal
+launcher/Agents.qml words 1 line
+launcher/Agents.qml words 2 reach.journal
+launcher/Agents.qml words 2 why
+launcher/Agents.qml words 1 words.outside
+launcher/ChangesPresented.js key 1 place
+launcher/ChangesPresented.js number 1 one.count
+launcher/ChangesPresented.js words 1 Presented.screensSaid(its)
+launcher/ChangesPresented.js words 1 Presented.tookSaid(one, "the line")
+launcher/ChangesPresented.js words 1 changesParted(its)
+launcher/ChangesPresented.js words 1 whose(its)
+launcher/Clocks.qml number 1 list.unread
+launcher/Collector.js number 1 cycle.slices
+launcher/Collector.js words 1 cycle.finishedBy
+launcher/Displays.qml key 1 what
+launcher/Displays.qml owed 1 ActsSaid.refusalShown(why, ActsSaid.codeShown(answer), Options.reports)
+launcher/DrawerSaid.js number 1 ms
+launcher/DrawerSaid.js number 1 parts.drawing
+launcher/DrawerSaid.js number 1 parts.making
+launcher/DrawerSaid.js number 1 parts.waiting
+launcher/DrawerSaid.js words 1 parts.apart
+launcher/DrawerSaid.js words 1 parts.came
+launcher/DrawerSaid.js words 1 parts.tail
+launcher/DrawerSaid.js words 1 split
+launcher/Mycelium.js key 2 kindOf(place)
+launcher/Mycelium.js words 1 how
+launcher/NoticeAsks.qml words 1 ActsSaid.errorShown(answer.error ?? null, Options.reports)
+launcher/NoticeAsks.qml words 1 asks.refusedFor()
+launcher/NoticeAsks.qml words 1 stood
+launcher/Pacing.js key 1 one.by
+launcher/Pacing.js key 1 one.name
+launcher/Pacing.js number 2 all
+launcher/Pacing.js number 1 ms(one.at, one.done)
+launcher/Pacing.js number 1 ms(one.begun, drawn)
+launcher/Pacing.js number 1 ms(one.collected, collected)
+launcher/Pacing.js number 1 ms(one.done, one.begun)
+launcher/Pacing.js number 1 ms(one.heard, keyDone)
+launcher/Pacing.js number 1 ms(one.heard, one.at)
+launcher/Pacing.js words 1 one.why
+launcher/Presented.js key 1 one.act
+launcher/Presented.js key 1 place
+launcher/Presented.js number 2 one.count
+launcher/Presented.js number 1 one.laid
+launcher/Presented.js quoted 1 key
+launcher/Presented.js quoted 1 page
+launcher/Presented.js words 1 each.join("; ")
+launcher/Presented.js words 1 into
+launcher/Presented.js words 1 one.before
+launcher/Presented.js words 1 one.came
+launcher/Presented.js words 1 partsSwapped([one], drawerParts)
+launcher/Presented.js words 1 partsSwapped(its, drawerParts)
+launcher/Presented.js words 3 screensSaid([one])
+launcher/Presented.js words 1 screensSaid(its)
+launcher/Presented.js words 2 swap
+launcher/Presented.js words 1 tookSaid(one, "the key")
+launcher/Presented.js words 1 tookSaid(one, "the key", verb)
+launcher/Provider.qml key 1 settings.name
+launcher/ReadyRows.qml key 12 place
+launcher/ReadyRows.qml owed 2 ActsSaid.codeShown(answer)
+launcher/ReadyRows.qml owed 11 actSaid(one)
+launcher/ReadyRows.qml owed 1 gone
+launcher/ReadyRows.qml owed 2 whySaid(why, answer)
+launcher/ReadyRows.qml quoted 1 found
+launcher/ReadyRows.qml quoted 1 row
+launcher/ReadyRows.qml words 1 ActsSaid.errorShown(answer.error, Options.reports)
+launcher/ReadyRows.qml words 1 ActsSaid.errorShown(answer?.error ?? null, Options.reports)
+launcher/ReadyRows.qml words 1 Thrown.shown(error)
+launcher/ReadyRows.qml words 1 refusedFor()
+launcher/ReadyRows.qml words 1 saidAgain
+launcher/ReadyRows.qml words 1 stood
+launcher/ReadyRows.qml words 4 typed
+launcher/ReadyRows.qml words 1 why
+launcher/ReadyRows.qml words 1 whySaid(why)
+launcher/Session.qml key 1 choice.option
+launcher/Session.qml key 2 picked.option
+launcher/Session.qml owed 1 whySaid
+launcher/StartsLeft.qml words 1 Kept.failedSaid("the cells started and left", FileViewError.toString(error))
+launcher/TalkReceipts.js address 2 to
+launcher/TalkReceipts.js key 2 one.talk
+launcher/TalkReceipts.js words 2 node
+launcher/Wireless.qml key 1 ask.act
+launcher/Wireless.qml owed 1 ActsSaid.codeShown(answer)
+pieces/AwayMark.js words 1 by
+pieces/AwayMark.js words 1 ended
+pieces/AwayMark.js words 2 its
+pieces/AwayMark.js words 1 what
+pieces/MarkedAway.qml words 1 undated

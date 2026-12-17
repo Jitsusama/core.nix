@@ -81,8 +81,8 @@ pub fn standing(quests: &Path, known: bool) -> Stood {
 /// Why a folder of quests that isn't there lists none where a quest
 /// was made in it, with what to do: its line asks for a hand, and
 /// no quest's README reading again ends it.
-const LOST: &str = "it isn't there, where a quest was made once: mount what holds it, or make \
-                    it again, empty, where its quests are gone for good";
+const LOST: &str = "it isn't there, where a hypha was made once: mount what holds it, or make \
+                    it again, empty, where its hyphae are gone for good";
 
 /// The tree to clear by that `tree`, an entry a README lists, names,
 /// if it names one: where it leads, which lies strictly inside one of

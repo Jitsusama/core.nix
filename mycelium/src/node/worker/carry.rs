@@ -3,8 +3,8 @@
 //! tells the seat to carry its work and end, as it tells a session
 //! that asks on its own socket, and carries it on to the room beside:
 //! it shares the quest with its handover, and asks the seat's start
-//! there, which that room's own end judges for itself by the word of
-//! the machine that made it.
+//! there, which that machine's own end judges for itself: by the word
+//! of the machine that made it, or by this machine's own.
 //!
 //! Only a room's seat asks one, as it asks a run beside
 //! ([`super::run`]): a hold the node itself says it started looser
@@ -17,12 +17,17 @@
 //! below, and the node's own listing names the one session in that
 //! hold. The ask carries a quest, a room and a reason. The quest is
 //! only checked: the node carries the seat for the quest it holds it
-//! in, and refuses one that names another. The room is taken only
-//! where the machine that made this one said that room was given
-//! that quest ([`Places::sibling_given`]), the word the room asked
-//! starts the seat by, so a carry it would refuse is refused here,
-//! before the seat is told and ends. The reason is held to what that
-//! room takes of one ([`crate::carry::sessions_why_holds`]).
+//! in, and refuses one that names another. The machine it names is
+//! taken where the machine that made this one said it was given that
+//! quest ([`Places::sibling_given`]), the word the machine asked
+//! starts the session by first. Where that maker said nothing of the
+//! two, it is taken on this machine's own word: a worker machine
+//! beside this one, for a quest of this node's realm
+//! ([`Shared::carries_on_its_word`]), which the machine asked takes
+//! only where it holds nothing of the quest. Either way that machine
+//! is asked first, so a carry it would refuse is refused here,
+//! before the session is told and ends. The reason is held to what
+//! it takes of one ([`crate::carry::sessions_why_holds`]).
 //!
 //! Nor is the seat proved by the owner its presence names: a room's
 //! node keeps each seat's presence itself and writes its own process
@@ -435,12 +440,17 @@ async fn judged<S: Store>(
     let carried = shared.own_carrys_quest(target, &address)?;
     if carried.1 != quest {
         return Err(format!(
-            "{address} asks to be carried for a quest this node doesn't hold it in, so it \
+            "{address} asks to be carried for a hypha this node doesn't hold it in, so it \
              isn't carried: it is held in {}",
             carried.1
         ));
     }
-    given(shared, places, (&to, &quest), &address)?;
+    // Where the machine that made this one said nothing of the two,
+    // it goes on this machine's own word, and `to` is asked first.
+    let on_its_word = given(shared, places, (&to, &quest), (&address, &listed.id))?;
+    if on_its_word {
+        first.goes_on_its_word(&to);
+    }
     // One a judging before this counted is kept where it is this
     // hold's still; any other is let go and the hold counted anew.
     let earlier = counted.take();
@@ -482,53 +492,41 @@ async fn judged<S: Store>(
         )
         .await?;
     Going::told(&shared.held, &hold, Instant::now());
-    said!("{address} in {hold} asks its own carry to {to} for {quest}");
+    let word = if on_its_word {
+        format!(", on {}'s own word", shared.machine)
+    } else {
+        String::new()
+    };
+    said!("{address} in {hold} asks its own carry to {to} for {quest}{word}");
     Ok(Said::Carrying { quest, to })
 }
 
-/// Whether the machine that made this one said `to` was given `quest`
-/// ([`Places::sibling_given`]), the word the room asked starts a
-/// seat's own arrival by, read here so `address` isn't told to end
-/// for a start that room would refuse.
+/// Whether the carry of the session standing here by `address`,
+/// `session` by its id, to `to` in `quest` goes on this machine's
+/// own word: not where the machine that made this one said `to` was
+/// given `quest` ([`Places::sibling_given`]), the word the machine
+/// asked starts a session's own arrival by first; and where it said
+/// no such thing, only where this machine may carry it there on its
+/// own ([`Shared::carries_on_its_word`]). Read here so `address`
+/// isn't told to end for a start that machine would refuse.
 ///
 /// # Errors
 ///
-/// Where it didn't, which this machine and the one that made it
-/// never are; and where that word can't be read, which only the log
-/// says why, as it names this node's files, at a pace no seat
-/// chooses ([`Shared::given_unread`]).
+/// Where that machine said no such thing and the carry goes on no
+/// word of this machine's own; and where that word can't be read,
+/// which only the log says why, as it names this node's files, at a
+/// pace no session chooses ([`Shared::given_unread`]).
 fn given<S: Store>(
     shared: &Shared<S>,
     places: &Places,
     (to, quest): (&str, &str),
-    address: &str,
-) -> Result<(), String> {
-    let here = &shared.machine;
+    (address, session): (&str, &str),
+) -> Result<bool, String> {
     match places.sibling_given(to, quest) {
-        Ok(true) => Ok(()),
-        Ok(false) => {
-            // A finding names the room only where a quest is given by the word.
-            let named = crate::share::exchange::sibling_name(to);
-            let to = crate::sprout::said_back(to);
-            let ends = if named {
-                format!(
-                    "Where {to} is no room beside {here}, ask the same carry to one that was \
-                     given {quest}; where it is one, no ask of a seat's gives it a quest or \
-                     brings that word: tell your orchestrator, as a finding, that {here} \
-                     holds no word that {to} was given {quest}"
-                )
-            } else {
-                format!(
-                    "{to} can be no name a room is given a quest by: ask the same carry to \
-                     a room beside {here} that was given {quest}"
-                )
-            };
-            Err(format!(
-                "{here} keeps no word of the machine that made it that {to} was given \
-                 {quest}, and a seat carries itself only to a room beside {here} that was, so \
-                 {address} isn't carried. {ends}"
-            ))
-        }
+        Ok(true) => Ok(false),
+        Ok(false) => shared
+            .carries_on_its_word(to, address, (session, quest))
+            .map(|()| true),
         Err(error) => Err(shared.given_unread((address, to), &error)),
     }
 }

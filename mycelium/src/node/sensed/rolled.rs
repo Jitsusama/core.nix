@@ -19,10 +19,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Cell;
-use super::Kept;
 use super::aside::{self, Back};
 use super::record::{Record, Stands};
-use crate::sense::{Sense, Unit};
+use super::whole::Beneath;
+use crate::sense::Sense;
 
 /// How long a session's records are kept once no cell is kept by it,
 /// in milliseconds: a minute, past the seconds a roll takes.
@@ -70,7 +70,7 @@ impl Gone {
         to: &str,
         cell: &str,
         sense: &Sense,
-        units: &BTreeMap<Unit, Kept>,
+        held: Beneath<'_>,
     ) -> Option<Back> {
         let other = self
             .handed
@@ -82,7 +82,7 @@ impl Gone {
             return None;
         }
         let (record, since) = went.records.remove(id)?;
-        let back = aside::back(record, since, cell, sense, units)?;
+        let back = aside::back(record, since, cell, sense, held)?;
         let handed = self.handed.entry(from.to_owned());
         handed.or_insert_with(|| (to.to_owned(), 0)).1 += 1;
         Some(back)

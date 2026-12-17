@@ -934,7 +934,7 @@ fn each_claim_is_said_in_a_line_and_the_counts_last() {
              within it by fewer rules than are taken here, as an older node noted it or one \
              that didn't watch that session (see \"d-own-alone.json\"): no other machine's \
              record of that session is held here, and what removes the tree reads its \
-             quest's handover first",
+             hypha's handover first",
             "4 claims: 1 may go, 1 neither kept nor free, 2 kept (0 run, 0 parked, 1 carried, \
              1 unknown, 0 in grace, 0 unjudged, 0 by a seat's end, 0 by rules not taken, 0 \
              by another claim, 0 unnamed, 0 unread)",

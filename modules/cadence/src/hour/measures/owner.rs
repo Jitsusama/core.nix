@@ -163,7 +163,7 @@ pub fn first_owner(owner: &str) -> String {
         .split(|c: char| c.is_whitespace() || matches!(c, ',' | '/' | ';' | '('))
         .find(|name| !name.is_empty())
         .unwrap_or_default();
-    if first.starts_with("QEST-") {
+    if first.starts_with("QEST-") || first.starts_with("HYPH-") {
         short_id(first).to_owned()
     } else {
         first.to_owned()

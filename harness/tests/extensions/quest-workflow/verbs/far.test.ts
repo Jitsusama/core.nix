@@ -427,6 +427,108 @@ describe("showing a quest kept on another machine", () => {
 	});
 });
 
+describe("showing a hypha kept on another machine by its tag", () => {
+	const TAG = "1OGSE7";
+	const LEADING = "QEST-20261007-WCJQSG";
+
+	/** A node keeping whichever hypha it is asked for. */
+	const keepingEach = () =>
+		node((quest) => ({
+			record: record({ id: quest, parent: LEADING }),
+			document: { said: README },
+		}));
+
+	/** A mesh whose cells extend `hyphae`. */
+	const mesh =
+		(...hyphae: string[]) =>
+		() =>
+			Promise.resolve(hyphae);
+
+	/** `show` of `id`, which no folder of the room's ends in. */
+	const show = (id: string, ask: FarAsk, present: () => Promise<string[]>) =>
+		showFar(
+			here(),
+			{ action: "show", id },
+			refuse(`No hypha with id "${id}".`),
+			ask,
+			undefined,
+			present,
+		);
+
+	it("reads the one a cell the mesh shows extends", async () => {
+		const { ask, asked } = keepingEach();
+		const present = mesh("QEST-20261101-AAAAAA", QUEST);
+
+		const shown = succeeded(await show(TAG, ask, present));
+
+		expect(asked).toEqual([[QUEST, "README.md"]]);
+		expect(shown.message).toContain(`${QUEST}: Keep Every Cell Moving`);
+		expect(shown.details).toMatchObject({ far: QUEST, readOnly: true });
+	});
+
+	it("reads one this session was shown by its long id, without reading the mesh", async () => {
+		const { ask, asked } = keepingEach();
+		const unread = () => Promise.reject(new Error("the mesh was read"));
+		await showFar(here(), { action: "show", id: QUEST }, NONE, ask);
+
+		succeeded(await show(TAG, ask, unread));
+
+		expect(asked.at(-1)).toEqual([QUEST, "README.md"]);
+	});
+
+	it("reads the leading hypha a shown record named", async () => {
+		const { ask, asked } = keepingEach();
+		await showFar(here(), { action: "show", id: QUEST }, NONE, ask);
+
+		succeeded(await show("WCJQSG", ask, mesh()));
+
+		expect(asked.at(-1)).toEqual([LEADING, "README.md"]);
+	});
+
+	it("says to give the long id for a tag nothing it holds names, asking no node", async () => {
+		const { ask, asked } = keepingEach();
+		const present = mesh("QEST-20261101-AAAAAA");
+
+		const answer = refused(await show(TAG, ask, present));
+
+		expect(asked).toEqual([]);
+		expect(answer.guidance).toBe(
+			`⊘ No hypha with id "${TAG}". This room's node is asked for a hypha by its long id alone, and nothing this session was shown, and no cell the mesh shows, names one ending in ${TAG}. If ${TAG} is the tag of a hypha another machine keeps, show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-${TAG}, with the day it germinated.`,
+		);
+	});
+
+	it("reads neither where two hyphae the mesh shows end in the tag, and names both", async () => {
+		const { ask, asked } = keepingEach();
+		const other = `QEST-20261203-${TAG}`;
+
+		const answer = refused(await show(TAG, ask, mesh(other, QUEST, other)));
+
+		expect(asked).toEqual([]);
+		expect(answer.guidance).toBe(
+			`⊘ No hypha with id "${TAG}". 2 hyphae the mesh shows cells on end in ${TAG}, ${QUEST} and ${other}: show the one meant by its long id.`,
+		);
+	});
+
+	it("takes no word of the mesh's that is no hypha's id", async () => {
+		const { ask, asked } = keepingEach();
+		const present = mesh(`../x/${TAG}`, `PLAN-20261204-${TAG}`, TAG);
+
+		const answer = refused(await show(TAG, ask, present));
+
+		expect(asked).toEqual([]);
+		expect(answer.guidance).toContain("show it by its long id");
+	});
+
+	it("leaves the room's refusal as it was for words that are no tag", async () => {
+		const { ask, asked } = keepingEach();
+
+		const answer = refused(await show("github-pr:o/r#1", ask, mesh(QUEST)));
+
+		expect(asked).toEqual([]);
+		expect(answer.guidance).toBe('⊘ No hypha with id "github-pr:o/r#1".');
+	});
+});
+
 describe("loading a quest this room's files don't hold", () => {
 	it("keeps the room's refusal and says where such a quest is read", () => {
 		const answer = refused(loadFar(NONE, QUEST, "room-7"));
@@ -665,6 +767,18 @@ describe("the quest tool on a machine with a node to ask", () => {
 		]);
 		expect(answer.guidance).toBe(
 			`⊘ This room's files hold no ${other}, and its node says: this node's index holds no such quest`,
+		);
+	});
+
+	it("says to give the long id for a tag no folder of its files ends in", async () => {
+		const { asked, run } = await room();
+		vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+
+		const answer = refused(await run({ action: "show", id: "1OGSE7" }));
+
+		expect(asked).toEqual([]);
+		expect(answer.guidance).toContain(
+			"show it by its long id, as mesh_recall names a record: QEST-YYYYMMDD-1OGSE7, with the day it germinated.",
 		);
 	});
 

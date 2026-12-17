@@ -22,8 +22,8 @@
  * by hand on 16 December 2026, 189 of 300 questions one machine had
  * counted as context put to a hub asked for state. It is rough: a cue is a phrase cells happen to
  * use, and a question that asks in other words counts as neither. A
- * hub is a cell above the asker by what the asker's presence says
- * (its orchestrator, the person's steward), or one that five or more
+ * hub is the person's steward as the asker's presence names it, or
+ * one that five or more
  * cells put a question to by address that day.
  *
  * Only counts and addresses are printed, never a message's words.
@@ -297,7 +297,7 @@ export function formatContext(day: string, count: ContextCount): string {
 		"",
 		`Recalls: ${count.recalls} askings of ${count.recallsSaid} said, ${count.recallsByNeed} by a need (lost, or sent by one word alone); a record held ${count.held}, ${count.heldByEnded} of them only in what ended cells left; the asker then asked a cell it named ${count.thenAsked}${within(count.thenHalf)} of the recall; no record held ${count.recalls - count.held}.`,
 		"",
-		`Known wrong: one machine's mesh, which keeps what its own cells sent and heard. Context is told by a few cues in what a question asks, so it counts some that ask for no context and misses those asked otherwise. A hub is a cell above the asker by the asker's presence as it stands now, or one that ${HUB_ASKERS} or more cells asked by address that day. A record that held a need's words is counted as found whether or not it answered it.`,
+		`Known wrong: one machine's mesh, which keeps what its own cells sent and heard. Context is told by a few cues in what a question asks, so it counts some that ask for no context and misses those asked otherwise. A hub is the person's steward by the asker's presence as it stands now, or one that ${HUB_ASKERS} or more cells asked by address that day. A record that held a need's words is counted as found whether or not it answered it.`,
 		"",
 	].join("\n");
 }
@@ -354,9 +354,7 @@ function aboveFrom(folder: string): Map<string, string[]> {
 		}
 		if (!isRecord(said) || !Array.isArray(said.addresses)) continue;
 		const roles = rolesSaid(said);
-		const over = [roles.orchestratedBy, roles.stewardedBy].flatMap(
-			(one) => one ?? [],
-		);
+		const over = roles.stewardedBy === undefined ? [] : [roles.stewardedBy];
 		for (const address of said.addresses) {
 			if (typeof address === "string" && isAddress(address)) {
 				above.set(address, over);

@@ -475,8 +475,8 @@ fn a_quests_scratch_past_its_budget_says_so_and_is_listed_whatever_its_rank() {
     assert_eq!(over.over, Some(QUEST_BUDGET));
     assert_eq!(
         over.says,
-        "QEST-20261026-OVERIT's workspace holds 5.0 GiB; its quest is still open, or only \
-         just finished. That's past the 5.0 GiB a quest's scratch is meant to stay under."
+        "QEST-20261026-OVERIT's workspace holds 5.0 GiB; its hypha is still open, or only \
+         just finished. That's past the 5.0 GiB a hypha's scratch is meant to stay under."
     );
     assert!(
         said.iter().take(10).all(|holder| holder.over.is_none()),

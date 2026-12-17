@@ -586,7 +586,7 @@ fn a_link_let_in_by_a_line_that_says_a_way_in_no_word_is_a_ways_all_the_same() {
 fn keeps_copies(machine: &str) -> String {
     format!(
         "{machine}'s link here was started with the word that {machine} keeps copies of the \
-         quests shared with it: the word of whoever started this end as {machine}'s, as a \
+         hyphae shared with it: the word of whoever started this end as {machine}'s, as a \
          line of kestrel's file of keys does"
     )
 }
@@ -627,7 +627,7 @@ fn a_line_that_says_a_way_keeps_no_copies_whatever_else_it_says() {
         let _far = linked_saying(home, machine, &["--keeps-copies"], &told);
         let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
         let both = format!(
-            "{machine}'s line here says both that {machine} keeps copies of the quests shared \
+            "{machine}'s line here says both that {machine} keeps copies of the hyphae shared \
              with it and that its key came from a way passed on: a way's key is never read \
              as that of a machine that keeps copies"
         );
@@ -659,7 +659,7 @@ fn a_link_whose_line_does_not_say_so_keeps_no_copies() {
         let _far = linked_as(home, machine, &told);
         let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
         assert!(
-            !said.contains("keeps copies of the quests shared with it"),
+            !said.contains("keeps copies of the hyphae shared with it"),
             "{machine}, let in by a line that says nothing of it ({told:?}), said: {said}"
         );
     }

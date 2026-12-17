@@ -16,7 +16,10 @@
 //! A ledger held back unwritten tells nothing until it is written,
 //! so a look asks of those apart
 //! ([`super::ledger::Ledgers::any_unwritten`]). A lock's file tells
-//! nothing, being taken by every look. What the watch hears outside
+//! nothing, being taken by every look. The journal a node keeps of
+//! every ledger's lines names no quest by moving, so the quests
+//! its lines added since name are told, and any quest where those
+//! can't be read ([`Heard`]). What the watch hears outside
 //! the ledgers, the marks and the files a look reads beside them is
 //! passed over, a node keeping much else in its state, and a path
 //! it can't place counts as anything having moved.
@@ -30,6 +33,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use notify::{RecursiveMode, Watcher};
 
+use super::ledger::since::{Heard, is_journal};
 use super::watch::alters;
 use crate::watching::{self, Answer};
 
@@ -75,6 +79,8 @@ struct Told {
     state: [PathBuf; 2],
     /// What moved, and where it stands.
     kept: Mutex<Kept>,
+    /// How far into the node's journal the watch has heard.
+    journal: Mutex<Heard>,
 }
 
 #[derive(Default)]
@@ -153,6 +159,7 @@ impl Moved {
         let told = Arc::new(Told {
             state: [state.to_owned(), named],
             kept: Mutex::new(Kept::default()),
+            journal: Mutex::default(),
         });
         let made = watching.then(|| watching::watcher(Hears(Arc::clone(&told))));
         let watcher = made.and_then(|made| {
@@ -173,19 +180,21 @@ impl Moved {
     }
 
     /// Asks the watch for the state's folders that are there, and
-    /// keeps whether it hears the state itself and its ledgers, with
-    /// every folder of marks that is there: a look rests on nothing
-    /// less.
+    /// keeps whether it hears the state itself, with its ledgers'
+    /// folder and every folder of marks that is there: a look rests
+    /// on nothing less. One not there yet is heard made by the
+    /// state's own watch, and the watch is asked again then.
     fn watch(&self) {
         let mut watcher = self.watcher.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(watcher) = watcher.as_mut() else {
             return;
         };
         let [_, state] = &self.told.state;
-        let mut new = vec![
-            (state.clone(), RecursiveMode::NonRecursive),
-            (state.join(LEDGERS), RecursiveMode::NonRecursive),
-        ];
+        let mut new = vec![(state.clone(), RecursiveMode::NonRecursive)];
+        let ledgers = state.join(LEDGERS);
+        if ledgers.is_dir() {
+            new.push((ledgers, RecursiveMode::NonRecursive));
+        }
         let marks = MARKS.iter().map(|folder| state.join(folder));
         new.extend(
             marks
@@ -275,6 +284,18 @@ impl Told {
         let Some((what, again)) = placed(&self.state, path) else {
             return;
         };
+        if matches!(what, What::Ledger(_)) && is_journal(path) {
+            let mut journal = self.journal.lock().unwrap_or_else(PoisonError::into_inner);
+            let named = journal.named(path);
+            drop(journal);
+            match named {
+                Some(quests) => quests
+                    .into_iter()
+                    .for_each(|quest| self.tell(What::Ledger(quest))),
+                None => self.tell(What::Anything),
+            }
+            return;
+        }
         self.tell(what);
         if again {
             self.kept().again = true;

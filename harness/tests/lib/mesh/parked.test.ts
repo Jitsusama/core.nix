@@ -89,29 +89,39 @@ describe("waking a parked peer", () => {
 		).toBe(false);
 	});
 
-	it("wakes an orchestrator for what a session it leads finds or lands", () => {
-		const sender: Presence = {
+	it("wakes it for a line the person typed, carried to it as a need", () => {
+		const carried = message({ intent: "finding", bears: "typed-line" });
+		expect(
+			wakes(carried, parked, nothing),
+			"his ask rests on no next start",
+		).toBe(true);
+		expect(
+			wakes(carried, { ...parked, paused: true }, nothing),
+			"parked paused, it takes no turn for it",
+		).toBe(false);
+		expect(
+			wakes({ ...carried, to: ["#quest/wcjqsg"] }, parked, nothing),
+			"sent to its group and not to it",
+		).toBe(false);
+	});
+
+	// Until 16 December a parked session a mark named as orchestrator
+	// woke for what the sessions it led found or landed. None leads
+	// another: news and findings wait for its next start, whoever sent
+	// them and whatever an old presence still names.
+	it("lets a finding or a landing wait, though an old presence names it as its sender's orchestrator", () => {
+		const sender = {
 			...parked,
 			session: "s-led",
 			addresses: ["80ECO2"],
 			state: "listening",
 			orchestratedBy: "85PKB2",
-		};
+		} as Presence;
 		const finding = message({ intent: "finding" });
 		const landed = message({ intent: "fyi", text: "#920 is merged" });
 
-		expect(
-			wakes(finding, parked, nothing, sender),
-			"a finding from a session it leads wakes it",
-		).toBe(true);
-		expect(
-			wakes(landed, parked, nothing, sender),
-			"a landing from a session it leads wakes it",
-		).toBe(true);
-		expect(
-			wakes(finding, parked, nothing, { orchestratedBy: "WCJQSG" }),
-			"a finding from a session another peer leads does not wake it",
-		).toBe(false);
+		expect(wakes(finding, parked, nothing), "a finding wakes it").toBe(false);
+		expect(wakes(landed, parked, nothing), "a landing wakes it").toBe(false);
 		const asked: string[] = [];
 		wakeParked(
 			landed,
@@ -120,44 +130,14 @@ describe("waking a parked peer", () => {
 			() => true,
 			(session) => asked.push(session),
 		);
-		expect(asked).toEqual(["s-parked"]);
+		expect(asked).toEqual([]);
 	});
 
-	it("wakes a parked orchestrator for news answering its pivot, landing or not", () => {
-		const sender: Presence = {
-			...parked,
-			session: "s-led",
-			addresses: ["80ECO2"],
-			state: "listening",
-			orchestratedBy: "85PKB2",
-		};
-		const pivot = message({
-			id: "1-85PKB2-1-pppp",
-			from: "85PKB2",
-			intent: "pivot",
-			pid: 3,
-		});
-		const taken = message({
-			intent: "fyi",
-			re: pivot.id,
-			text: "pivot taken; #920 is merged",
-		});
-		const read = (id: string) => (id === pivot.id ? pivot : undefined);
-
-		expect(
-			wakes(taken, parked, read, sender),
-			"a parked orchestrator wakes for a landing answering its pivot",
-		).toBe(true);
-	});
-
-	it("wakes it for a question re its pivot, from whoever and to wherever", () => {
-		// A session that can't take up a pivot asks a question re it, owed
-		// a turn even from a session whose presence here names no one who
-		// leads it, sent to a group rather than to its address. Any question
-		// it hears wakes it, re its pivot or not, so this pins the question
-		// rather than the re (#2315's stack round, F7). News re the pivot
-		// from such a session is an old session's ack, left for the next
-		// start.
+	it("wakes it for a question answering what it sent, from whoever and to wherever", () => {
+		// Any question it hears that answers its own message wakes it, sent
+		// to a group rather than to its address, so this pins the question
+		// rather than the re (#2315's stack round, F7). News answering a
+		// pivot an older harness sent is left for the next start.
 		const pivot = message({
 			id: "1-85PKB2-1-pppp",
 			from: "85PKB2",
@@ -196,15 +176,11 @@ describe("waking a parked peer", () => {
 		).toBe(true);
 	});
 
-	it("wakes it for a pivot that reaches it", () => {
-		const pivot = message({
-			intent: "pivot",
-			from: "WCJQSG",
-			to: ["#quest/wcjqsg"],
-		});
-		expect(wakes(pivot, parked, nothing), "a pivot to its group wakes it").toBe(
-			true,
-		);
+	it("wakes it for no pivot, which only an older harness still sends", () => {
+		for (const to of [["#quest/wcjqsg"], ["@85PKB2"]]) {
+			const pivot = message({ intent: "pivot", from: "WCJQSG", to });
+			expect(wakes(pivot, parked, nothing), to[0]).toBe(false);
+		}
 	});
 
 	it("never wakes it for what doesn't reach it", () => {
@@ -223,7 +199,7 @@ describe("waking a parked peer", () => {
 		};
 		const unmarked: Presence = { ...parked, session: "s-unmarked" };
 		const woken = wakeParked(
-			message({ to: ["#quest/wcjqsg"], intent: "pivot", from: "WCJQSG" }),
+			message(),
 			[parked, listening, unmarked],
 			nothing,
 			(session) => session === "s-parked",
@@ -322,11 +298,11 @@ describe("waking a parked peer", () => {
 			"a hold judged at its own time didn't wake",
 		).toBe(true);
 		expect(
-			wakes(hold, parked, nothing, undefined, whileItHeld),
+			wakes(hold, parked, nothing, whileItHeld),
 			"a hold judged while it held didn't wake, so the time given wasn't used",
 		).toBe(true);
 		expect(
-			wakes(hold, parked, nothing, undefined, Date.now()),
+			wakes(hold, parked, nothing, Date.now()),
 			"a hold that had lapsed by the time it was judged woke",
 		).toBe(false);
 	});

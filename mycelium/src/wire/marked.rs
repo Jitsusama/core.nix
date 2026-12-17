@@ -62,6 +62,12 @@ pub const NAME: &str = "`name` is a steer's file's name as it was delivered, in 
 pub const FROM: &str = "`from` is the machine a steer crossed from, by its name, and this is no \
                         machine's name: say the machine at the link's other end";
 
+/// Why a `surface` is refused, after the name of the machine whose
+/// node refuses it.
+pub const SURFACE: &str = "takes no such `surface`: it is which of the person's surfaces asked \
+                           a steer, in 1 to 32 lowercase letters. Say the word its node \
+                           proved, or leave it out";
+
 /// What an ask of a mark says: the ask where it has its shape, and
 /// else why it hasn't, in the words its asker is refused in. It
 /// reads whatever was said, so the socket's reader of an ask refuses
@@ -203,10 +209,13 @@ impl Shaped for WasSteered {
 
 /// A link's end asking its node to mark a steer that crossed its
 /// link, before it names the steer's file in an inbox:
-/// `{"from", "address", "name", "sha", "typed"}`. `from` is the
-/// machine the steer crossed from; `address`, `name` and `sha` are
-/// as [`WasSteered`] says them; `typed` is whether the end laid on
-/// the steer's line that the person typed its words.
+/// `{"from", "address", "name", "sha", "typed", "surface"}`. `from`
+/// is the machine the steer crossed from; `address`, `name` and
+/// `sha` are as [`WasSteered`] says them; `typed` is whether the end
+/// laid on the steer's line that the person typed its words;
+/// `surface` is which of the person's surfaces asked it, as that
+/// machine's node proved and its link carried, left out or `null`
+/// where it proved none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SteerCrossed {
     /// The machine the steer crossed from.
@@ -219,6 +228,9 @@ pub struct SteerCrossed {
     pub sha: String,
     /// Whether the line says the person typed its words.
     pub typed: bool,
+    /// The surface the machine it crossed from proved asked it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
 }
 
 impl SteerCrossed {
@@ -241,6 +253,7 @@ impl Shaped for SteerCrossed {
             name: name(&said["name"]).ok_or(NAME)?,
             sha: sha(&said["sha"]).ok_or(SHA)?,
             typed: said["typed"].as_bool().ok_or(Self::FIELDS)?,
+            surface: surface(said.get("surface"))?,
         })
     }
 }
@@ -287,6 +300,17 @@ fn all_of<'a>(said: &'a Value, keys: &[&str]) -> Option<&'a Map<String, Value>> 
     keys.iter()
         .all(|key| said.contains_key(*key))
         .then_some(said)
+}
+
+/// The surface `said` names: none where it is left out or `null`,
+/// and refused where it is anything but a word a surface is named
+/// by ([`super::Sprout::is_a_surface`]).
+fn surface(said: Option<&Value>) -> Result<Option<String>, &'static str> {
+    match said {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(word)) if super::Sprout::is_a_surface(word) => Ok(Some(word.clone())),
+        Some(_) => Err(SURFACE),
+    }
 }
 
 /// The session `said` names, where it is text of 1 to

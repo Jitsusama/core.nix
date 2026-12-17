@@ -8,9 +8,9 @@
 //! message, a presence or a word of its node's, is a session's ask of
 //! nothing. Of the asks judged as they are answered, a gate's start
 //! is counted here by why it was refused, a run a worker this machine
-//! dialled asks where it is refused for what it says, and a quest
-//! where it is judged ([`crate::link::hyphae`]); the run of a worker
-//! beside is counted by no line yet.
+//! dialled asks where it is refused for what it says, a run a worker
+//! machine beside asks where that machine is proved, and a quest
+//! where it is judged ([`crate::link::hyphae`]).
 
 use std::path::PathBuf;
 
@@ -55,6 +55,21 @@ const fn gated(why: gate::Refused) -> Option<Kind> {
 }
 
 impl<S: Store> End<S> {
+    /// The answer refusing a worker's `ask`: this machine `does` nothing
+    /// for it, such as "starts nothing for".
+    pub(in crate::link) fn refused(&self, ask: u64, does: &str) -> Refused {
+        Refused::Answered(Box::new(Frame::Started {
+            ask,
+            reply: Err(self.does_nothing(does)),
+        }))
+    }
+
+    /// What this machine `does` nothing of for the other end, said as
+    /// that end is refused ([`Self::refused_as`]).
+    pub(in crate::link) fn does_nothing(&self, does: &str) -> String {
+        format!("{} {does} {}", self.here, self.refused_as())
+    }
+
     /// `refused`, why the other end's `frame` isn't taken, as it was
     /// given: counted first where it is an ask this end answers no
     /// because the other is heard as a worker. One refused an end yet
@@ -88,6 +103,23 @@ impl<S: Store> End<S> {
     pub(in crate::link) fn refused_its_worker(&self, machine: &str, why: &str, run: &Run) {
         said!("run: refused a run {machine}, a worker this machine dialled, asked: {why}");
         if (run.fed.is_some() || run.folder.is_some())
+            && let Some(kept) = self.unlike_kept()
+        {
+            crate::unlike::count_in(&kept, Kind::LinkRun, None);
+        }
+    }
+
+    /// Says in the log that this end refused, for `why`, the run that
+    /// `machine`, a worker machine beside this one, asked, and counts
+    /// it where the end is proved to be that machine and this link
+    /// reaches a node: the machine that made both is run the same
+    /// here, fed, in a folder it names or under no quest. One refused
+    /// an end nothing proved, or since this link reaches no node, is
+    /// refused whoever asks it.
+    pub(in crate::link) fn refused_beside(&self, machine: &str, why: &str) {
+        said!("run: refused a run {machine}, a sibling room, asked: {why}");
+        if self.hears_a_proven_sibling()
+            && self.node.is_some()
             && let Some(kept) = self.unlike_kept()
         {
             crate::unlike::count_in(&kept, Kind::LinkRun, None);

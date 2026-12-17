@@ -17,6 +17,10 @@ use crate::wire::DialTurn;
 /// that came up waits before it is dialled again.
 pub(super) const HELD_MOST: Duration = super::REDIAL_MOST;
 
+/// What an ask for a turn is refused in where it is asked of
+/// anything but a connection to the node's socket of its own.
+pub(super) const AT_ITS_OWN: &str = "a turn to dial is asked of a node at its own socket alone";
+
 impl<S: Store> Shared<S> {
     /// When what asks may dial `machine`, held up to `within` seconds
     /// and no longer than [`HELD_MOST`] while this node keeps a way

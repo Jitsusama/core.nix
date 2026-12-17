@@ -2,7 +2,8 @@
  * What an arrival tells the session it placed about its trees: where a
  * tree the session left here before is kept, or a folder that isn't
  * its own was left (earlier-tree.ts), and which trees the work tool's
- * records don't name it on (arrival-holds.ts). Both are said whether
+ * records don't name it on (arrival-holds.ts), and which came without
+ * some of their other local branches (arrive-branches.ts). Each is said whether
  * or not the arrival was whole, since a tree put aside stays so and an
  * arrival started again finds the carried one in its place and says
  * nothing of it. One teller tells both, so the arrival's script holds
@@ -31,12 +32,14 @@
  */
 
 import { namedOn, tellUnheld } from "./arrival-holds.ts";
+import { tellBranches } from "./arrive-branches.ts";
 import { tellEarlier } from "./earlier-tree.ts";
 import { messageOf } from "./message.ts";
 
 /** One line an arrival said, as much of it as the tellings read. */
 type Said = Parameters<typeof tellEarlier>[2][number] &
-	Parameters<typeof tellUnheld>[2][number];
+	Parameters<typeof tellUnheld>[2][number] &
+	Parameters<typeof tellBranches>[2][number];
 
 /** What tells a session of its trees as its arrival goes. */
 export interface TreeTeller {
@@ -99,6 +102,14 @@ export function treeTeller(
 				// As above: the trees stand either way.
 				warn(
 					`couldn't tell the session which trees the work tool's records don't name it on: ${messageOf(error)}`,
+				);
+			}
+			try {
+				names.push(tellBranches(root, session, said));
+			} catch (error) {
+				// As above: the branches that came stand either way.
+				warn(
+					`couldn't tell the session which of its trees' other branches didn't come: ${messageOf(error)}`,
 				);
 			}
 			return names.filter((name) => name !== undefined);

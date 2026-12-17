@@ -1,0 +1,5 @@
+# Claude Fable 5.2 at high effort, under the candidate standing text readerJ alone.
+model = "fable"
+effort = "high"
+ask_add = ["texts/standing.txt", "texts/guards/readerj.md"]
+rungs = ["status", "explain", "first"]

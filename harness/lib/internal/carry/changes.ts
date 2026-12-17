@@ -63,6 +63,7 @@ import {
 	rmSync,
 	statSync,
 	utimesSync,
+	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -81,10 +82,13 @@ export type Patched =
 
 /**
  * Writes the uncommitted changes of the tree at `treePath` into `into`
- * as `<name>.patch`, or nothing when it is clean. Each folder among
+ * as `<name>.patch`, or nothing when it is clean. Each path among
  * `leftOut`, named from the tree's top, is left out: a worktree linked
  * to the tree that lies inside it would go in as a repository the
- * patch names and can't carry.
+ * patch names and can't carry, and a file never added that is older
+ * than its session stays the person's (older-files.ts). They are
+ * given to git in a file, since thousands of names pass no command
+ * line.
  */
 export async function patchChanges(
 	exec: Exec,
@@ -129,19 +133,20 @@ export async function patchChanges(
 			"--really-refresh",
 		]);
 		if (looked.code !== 0) return refused("take its changes", looked.stderr);
+		const named = join(scratch, "left-out");
+		if (leftOut.length > 0) {
+			const specs = leftOut.map(
+				(path) => `:(exclude,literal)${path.replace(/\/+$/, "")}`,
+			);
+			writeFileSync(named, `${[".", ...specs].join("\0")}\0`, { mode: 0o600 });
+		}
 		const added = await git([
 			"add",
 			"-A",
 			"--sparse",
 			...(leftOut.length === 0
 				? []
-				: [
-						"--",
-						".",
-						...leftOut.map(
-							(folder) => `:(exclude,literal)${folder.replace(/\/+$/, "")}`,
-						),
-					]),
+				: [`--pathspec-from-file=${named}`, "--pathspec-file-nul"]),
 		]);
 		if (added.code !== 0) return refused("take its changes", added.stderr);
 		mkdirSync(join(into, WRITING), { recursive: true });

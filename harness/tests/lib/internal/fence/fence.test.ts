@@ -34,7 +34,7 @@ import {
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { fileToolRefusal } from "../../../../lib/internal/sandbox/sandbox-files.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
-import { argsReadIn, linuxFence, noDelta } from "./support/fence-stand-ins.ts";
+import { argsReadIn, linuxFence, noToken } from "./support/fence-stand-ins.ts";
 // Imported only to be named, so `--changed` runs this file when it changes.
 import "../../../support/landrun-stand-in.sh";
 
@@ -74,8 +74,8 @@ describe("what a session asking for the fence is given", () => {
 				lentOnly: false,
 				outside: false,
 			},
-			// Delta's token, asked of mint outside as each command starts.
-			delta: expect.any(Function),
+			// The change host's token, asked for outside as each command starts.
+			hostToken: expect.any(Function),
 		});
 	});
 
@@ -91,7 +91,7 @@ describe("what a session asking for the fence is given", () => {
 			kind: "fence",
 			bwrap: "/bin/bwrap",
 			landrun: "/bin/landrun",
-			delta: expect.any(Function),
+			hostToken: expect.any(Function),
 		});
 	});
 
@@ -456,13 +456,14 @@ describe("a command in the fence, through stand-ins", () => {
 		).toMatch(new RegExp(`^${join(home, ".cache/pi-fence/gcloud")}/`));
 	});
 
-	it("is handed Delta's token and host in place of the person's, on no command line of bubblewrap's or landrun's", () => {
+	it("is handed its change host's token and host under the names the machine tells, in place of the person's, on no command line of bubblewrap's or landrun's", () => {
 		const token = "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjF9.c2lnbmF0dXJl";
 		const host = "changes.tideline.example";
-		const minted = { ...sandbox, delta: () => ({ token, host }) };
+		const names = { token: "TIDE_TOKEN", host: "TIDE_HOST" };
+		const minted = { ...sandbox, hostToken: () => ({ token, host, names }) };
 		const result = run(
-			'echo "$WGH_TOKEN $WGH_HOST"',
-			{ WGH_TOKEN: "the-person's", WGH_HOST: "elsewhere.example" },
+			'echo "$TIDE_TOKEN $TIDE_HOST"',
+			{ TIDE_TOKEN: "the-person's", TIDE_HOST: "elsewhere.example" },
 			minted,
 		);
 		expect(result.stdout.trim()).toBe(`${token} ${host}`);
@@ -476,15 +477,17 @@ describe("a command in the fence, through stand-ins", () => {
 		const line = text.split("\n").find((each) => each.includes(token)) ?? "";
 		const [before, after] = line.split(quoted(sandbox.bwrap));
 		expect(before, "the token isn't set for bubblewrap").toContain(
-			`WGH_TOKEN=${quoted(token)}`,
+			`TIDE_TOKEN=${quoted(token)}`,
 		);
 		expect(after, "a command line shows the token").not.toContain(token);
-		expect(after, "landrun isn't told to keep it").toContain("--env WGH_TOKEN");
+		expect(after, "landrun isn't told to keep it").toContain(
+			"--env TIDE_TOKEN",
+		);
 		const none = run(
 			// biome-ignore lint/suspicious/noTemplateCurlyInString: bash expands it, not JavaScript.
-			'echo "${WGH_TOKEN:-none}"',
+			'echo "${TIDE_TOKEN:-none}"',
 			{},
-			{ ...sandbox, delta: noDelta },
+			{ ...sandbox, hostToken: noToken },
 		);
 		expect(none.stdout.trim(), "a token came from nowhere").toBe("none");
 	});

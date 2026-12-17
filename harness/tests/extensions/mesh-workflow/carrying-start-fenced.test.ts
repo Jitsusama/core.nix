@@ -47,7 +47,9 @@ const QUEST = "QEST-20261216-FENCED";
 
 /** Where a machine keeps its hyphae's scratch folders, from its home. */
 const SCRATCHES = join(".cache", "pi", "scratch");
-const ID = "s-fenced";
+// An id as pi makes one, begun at the epoch: every file a case makes
+// was made since, so each file never added goes.
+const ID = "00000000-0000-7000-8000-0000000fe2ce";
 
 /** The one session these cases carry, and the folders they make. */
 const leaving = carriedStart(ID, QUEST);

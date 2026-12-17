@@ -153,13 +153,13 @@ describe("saying and dropping what a cell wants word of", () => {
 	// wait on word that never comes.
 	it("says so when nothing here keeps a tray, and how to look meanwhile", async () => {
 		const { peer, call } = cell({
-			read: { unanswered: "no node here keeps a tray yet", noTray: true },
+			read: { unanswered: "mycelium isn't installed here", noTray: true },
 		});
 
 		const said = await call({ action: "want", said: UNIT });
 
 		expect(peer.senses).toHaveLength(1);
-		expect(said).toMatch(/no node here keeps a tray yet/);
+		expect(said).toMatch(/mycelium isn't installed here/);
 		expect(said).toMatch(/no word of it will come/);
 	});
 
@@ -551,22 +551,22 @@ describe("waiting on the tray", () => {
 	});
 
 	// A node restarting answers nothing for a moment (exit 69), which is
-	// no reason to tell a cell its machine keeps no tray.
-	it("asks again a minute on when the node stops answering mid-wait, and says so only when it stays away", async () => {
+	// no reason to tell a cell its machine keeps no tray: the tray is
+	// read a minute on, and the node asked to wait again once it answers.
+	it("reads again a minute on when the node stops answering mid-wait, and says so only when it stays away", async () => {
 		const away: TrayAnswer = { unanswered: "no node answers", noTray: true };
-		// The reads before the wait answer; none after it was asked does.
+		// The reads before the wait answer, the one beside its end doesn't,
+		// and the next does.
 		const back = cell({
-			gone: away,
+			reads: [{ records: [] }, { records: [] }, away],
 			waits: [away, holding(record({ seq: 3 }))],
 		});
 		await back.call({ action: "want", said: UNIT });
 		await back.call({ action: "wait", seconds: 600 });
 		await until("the wait's word", () => back.finished.length > 0);
 
-		const gone = cell({
-			gone: away,
-			waits: Array.from({ length: 9 }, () => away),
-		});
+		// The reads before the wait answer; none after it was asked does.
+		const gone = cell({ gone: away, waits: [away] });
 		await gone.call({ action: "want", said: UNIT });
 		await gone.call({ action: "wait", seconds: 3600 });
 		await until("the wait's end", () => gone.finished.length > 0);
@@ -577,9 +577,12 @@ describe("waiting on the tray", () => {
 			["wait", 540, 0],
 		]);
 		expect(back.finished[0]?.summary).toContain("checks=passing");
-		expect(gone.paused).toHaveLength(5);
+		expect(gone.paused).toHaveLength(15);
+		expect(gone.waited(), "asked to wait once").toHaveLength(1);
 		expect(gone.finished[0]).toMatchObject({ failed: true });
-		expect(gone.finished[0]?.summary).toMatch(/no word of it will come/);
+		expect(gone.finished[0]?.summary).toMatch(
+			/is gone.*lay the wait again with mesh_sense wait/,
+		);
 	});
 
 	it("says why a wait ended unread, and that none will come where no tray is kept", async () => {
@@ -591,7 +594,7 @@ describe("waiting on the tray", () => {
 		await until("the wait's end", () => failed.finished.length > 0);
 
 		const none = cell({
-			read: { unanswered: "no node here keeps a tray yet", noTray: true },
+			read: { unanswered: "mycelium isn't installed here", noTray: true },
 		});
 		await none.call({ action: "want", said: UNIT });
 		await none.call({ action: "wait" });

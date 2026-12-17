@@ -12,11 +12,13 @@ sore. No cell watches for it and no person says so.
 
 Until 16 December 2026 what slowed or blocked the sessions was found
 by one watcher cell, reading the laptop's logs every twenty minutes
-and putting each cause to its owner, and by Joel. He ruled that out
-that day: "I really don't want to have to rely on dedicated cells
-that the system maintains keeping the system in check either. those
-won't scale. the system has to somehow know when it is lacking a need
-and materialize those sorts of cells around their area of concern."
+and putting each cause to its owner, and by Joel. That day he said:
+"I really don't want to have to rely on dedicated cells that the
+system maintains keeping the system in check either. those won't
+scale. the system has to somehow know when it is lacking a need and
+materialize those sorts of cells around their area of concern." He
+named no watcher in them; that they rule such a one out is how the
+cells that built this read them.
 
 The record was already there to be read where it happens. On one
 cloud machine, in 53 session logs of 7 to 16 December:
@@ -47,7 +49,7 @@ As each tool call ends, a rule reads it (`lib/internal/pain/met.ts`):
   `codemode`, `read`, `edit` and `write` are left out: a failing test
   and an edit whose old text was not there are the work's own answers.
 
-Four things that look like a pain are none:
+Five things that look like a pain are none:
 
 - a call the run's stop ended, before or as it ran;
 - the person's own no at a gate, as "User rejected the commit.";
@@ -55,7 +57,13 @@ Four things that look like a pain are none:
   the output limit, arguments that fail their check, a tool that is
   not there, a call a restart cut;
 - what `bash`, `codemode` and the file tools print, however it opens:
-  a file whose first line is `⊘` is content, and often a stranger's.
+  a file whose first line is `⊘` is content, and often a stranger's;
+- a replay the `work` tool halted at a conflict, its answer naming
+  the paths left unmerged: two sides changed the same lines and the
+  tool did its work. A halt that names no unmerged path is still
+  read, and so is one that is the session's last halt over again, at
+  the same commit on the same paths: a resume that changed nothing.
+  A stack's restack halted at a conflict is still read as refused.
 
 A pain is known again by its signature: its kind, its tool and the
 first six words of its answer's first line, with quoted text, paths,
@@ -101,16 +109,44 @@ standard error why it was not, and exits 0 either way, 2 only where
 it was asked wrongly. A node that can't load the script exits
 otherwise, which is why the line above ends as it does.
 
+A tool of this package that finds a pain no finished call shows says
+it the same way without starting a node, through `sayProgramPain`
+(`lib/internal/pain/said.ts`). The hypha tool does, as
+`program:hypha-state`: a hypha open with nobody alive, and a hypha
+with two live sessions, each hypha once a day
+(`extensions/quest-workflow/sessions/hypha-state.ts`). So five hyphae
+left open on one machine in a day are sore, and one alone never is.
+
 A session's calls pace themselves and a program that loops does not,
 so thirty lines an hour are kept of all the machine's programs
 together, and three of their pains a day are marked sore. A week of
 thirty an hour is under the file's bound, so no program turns the
 sessions' own lines out of it; past either, the command says so.
 
-Known wrong: nothing has a program say its pain until its owner adds
-the line to it, so each such kind still has to be moved by the cell
-that holds the program, which also has to find node and the script
-from its unit. Six words are all a need's taker gets of what the
+A program that says a pain only once it has counted it to a bar of
+its own, as the mesh's node does a kind of refusal a machine made
+three times in a day, says `counted` where the line above says `met`.
+Its one line is sore: five would be five days of it. The hour and
+the day bind it as they do the rest, and the session told reads that
+the program counted it, in place of how often it was said.
+
+Known wrong of `counted`: a line the hour or the day turns away is
+the only one its program says that day, so nobody is told of it; the
+command says so on standard error and still exits 0, and the program
+says it again a day on. Three counted kinds use the day's three
+marks with three lines, where pains said with `met` need fifteen.
+The day's bound is read under one pain's lock, so kinds said in the
+same moment can pass it. A harness from before the word reads
+`counted` as a day, says it names none and exits 2, so a program
+takes the word up only once every machine it runs on holds it; and a
+session on such a harness that looks first drops the mark's
+`counted`, after which the telling says «1 time in a day».
+
+Known wrong: a program says its pain only where its owner added the
+line to it, so each such kind is moved by the cell that holds the
+program. One with no node and no path to the script says it another
+way that core lays beside the harness: a line in the journal, or
+the one command the whole harness carries. Six words are all a need's taker gets of what the
 program said; the rest is in the program's own record on the machine
 the need names. Whoever can run the command as the account chooses
 six words a session is told; the telling says they are the program's
@@ -150,15 +186,48 @@ The pain's mark, `own-pain/<signature>.sore`, read and written by one
 session at a time, is what has one session of many told. It keeps
 what became of the finding:
 
-- **put**: a session sent a message, or started a cell, whose words
-  hold the signature: the told session, or any other. Nothing more is
-  said of the pain for a week.
+- **put**: a session the pain was told to sent a message, or started
+  a cell, whose words hold the signature. Nothing more is said of the
+  pain for a week. A send of a session never told is no put: cells
+  name a pain to each other in talk of it, and the first pain to go
+  sore on a machine read as put for that. Known wrong: a told session
+  whose log rolls over before it sends puts under an id the mark
+  never told, so its need is on the network and the day says «not
+  put», and the next session to meet the pain is told too.
+- **its own**: the told session said the pain was its own doing and
+  no cell's to mend, by one bash call that only echoes the pain's
+  signature, `mine:` and why in a few words, as its telling says.
+  Nothing more is said of the pain for a week, and the day counts it
+  apart.
 - **given back**: the told session's run ended with nothing put, so
   the next other session to meet the pain is told in its place. After
   three the pain is left, and counted as found and not put.
 - **run out**: a session told and then killed gives nothing back, so
   thirty minutes on the next to meet the pain is told. So is one whose
   telling waits behind a call that runs longer than that.
+
+Whether there is a cause for a cell at all is a judgement only the
+session can make. The first pain to go sore on a machine, on 16
+December 2026, was five calls to one tool that a session's own clock
+had cut short within seven minutes. The session weighed its telling,
+put nothing, and was right; the count could then only say "not put"
+and tell the next two sessions the same. So a session that alone met
+a pain is told how to say so:
+
+```sh
+echo "pain-3f0c9a1b2d mine: a clock of my own cut them short"
+```
+
+The echo does nothing. The reading takes the word from the call
+itself, as it takes a put from a send, because a session's commands
+run fenced and can write nothing where the count is kept, and because
+the reading knows which session is speaking. It keeps six words of
+why, made alike as a pain's own are, and says under the echo's own
+answer whether the word was kept or why not. The word is kept only
+from the session last told, only where every line of the pain in the
+day is that session's, and never of a program's pain: one session
+can speak for no other's calls. A put outranks it: a pain its
+session goes on to put after all is counted as put.
 
 A session is told of a pain once while its mark lasts. One whose run
 had ended by the time its call was counted is not told: the telling
@@ -188,7 +257,14 @@ Known wrong: a mark is a machine's, so a pain sore on twenty machines
 is put twenty times, once from each. A need is routed by the words
 its session chose, and may reach a cell that says it is not its own.
 A program's pain waits on a session being at work on the machine: on
-one with none, it stands in the count as found and not put.
+one with none, it stands in the count as found and not put. A told
+session's word that a pain was its own is taken as said: one that
+calls a real cause its own quiets it for the week, on that machine,
+and the day's count is where its six words of why are read. Nothing
+takes the word back but removing the mark by hand. A session still
+running the harness before this drops the word when it next writes
+the mark, so in the days sessions take it up a pain said one's own
+can be told once more.
 
 ## The Record of Strains
 
@@ -198,7 +274,8 @@ count of a day's strains to read a pain beside a cell overloaded and
 a cell at rest. The strain is the pain's kind and signature,
 `strain/refused/pain-3f0c9a1b2d`, and its moves are `stands` as it is
 found sore, `needed` with the cell the need reached, and `unneeded`
-where a told session's run ended with nothing put. A line says the
+where a told session's run ended with nothing put or the session
+said the pain was its own doing. A line says the
 tool or the program and the counts, and none of the pain's words,
 which the pains file keeps to the account alone.
 
@@ -212,8 +289,9 @@ the record reads a day of it with a script of its own.
 `node scripts/own-pain.ts [YYYY-MM-DD] [--json]` says one UTC day of
 the machine it runs on: how many calls met a pain, how many pains its
 programs said of their own, which went sore, how many of those a
-session put to the network, and the median minutes from a pain's
-first call to its put. The daily measure says the same count as a
+session put to the network, how many a told session said were its
+own doing, and the median minutes from a pain's first call to its
+put. The daily measure says the same count as a
 section, a row for each of the seven whole days before it.
 
 Known wrong: the file is bound for a day's window, so a machine whose
@@ -225,11 +303,11 @@ keep.
 
 No tool, no command, nothing in any prompt, no session entry and no
 model call. A call that went as asked costs one test of how its
-answer opens. Once in five minutes, for a session that could put a
+answer opens, and a bash call one test more of its command. Once in five minutes, for a session that could put a
 need, it also costs a look: one listing of the pains folder and a
 read of each mark there, a small file for each pain gone sore in the
 last fortnight. A pain costs one line appended and, for a session
 that could put a need, one read of the day's file. A sore pain costs
-its session one message of about 300 tokens, one more read of the
+its session one message of about 400 tokens, one more read of the
 file where the pain is a program's, and one send. A day with nothing
 sore costs no token.

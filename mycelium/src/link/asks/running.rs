@@ -352,7 +352,7 @@ impl<S: Store> End<S> {
                 format!(
                     "{here} runs what a worker it dialled asks only where its own node puts \
                      it, and this names a folder: ask it again naming none, and it begins in \
-                     a scratch {here} keeps for its quest or for {machine}"
+                     a scratch {here} keeps for its hypha or for {machine}"
                 ),
             ))
         } else {
@@ -425,9 +425,7 @@ impl<S: Store> End<S> {
         let run = arrived(run, &self.other);
         let (machine, here) = (self.other.clone(), self.here.clone());
         if run.fed.is_some() {
-            said!(
-                "run: refused a run {machine}, a sibling room, asked: it is fed its asker's input"
-            );
+            self.refused_beside(&machine, "it is fed its asker's input");
             let refused = Ran::Failed(crate::run::fed::not_for_a_worker_beside(&here));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
@@ -451,7 +449,7 @@ impl<S: Store> End<S> {
                          that made {here} said it was given: {began}"
                     ),
                     LetBy::MadeAlike => said!(
-                        "run: let {machine}, a sibling room, run for no quest of {here}'s, on its \
+                        "run: let {machine}, a sibling room, run for no hypha of {here}'s, on its \
                          word that the machine that made {here} made it too: {began}"
                     ),
                 }
@@ -473,10 +471,7 @@ impl<S: Store> End<S> {
                 self.runs_on(node, ask, run);
             }
             Err(unrun) => {
-                said!(
-                    "run: refused a run {machine}, a sibling room, asked: {}",
-                    unrun.why
-                );
+                self.refused_beside(&machine, &unrun.why);
                 let refused = Ran::Failed(unrun.said(&here, &machine));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
@@ -559,21 +554,21 @@ impl<S: Store> End<S> {
             ));
         }
         let Some(quest) = run.quest.as_deref() else {
-            let unnamed = format!("that {machine} asked {here} a run under no quest");
-            return Err(Unrun::told("it names no quest", &unnamed));
+            let unnamed = format!("that {machine} asked {here} a run under no hypha");
+            return Err(Unrun::told("it names no hypha", &unnamed));
         };
         if !crate::share::ledger::is_quest(quest) {
-            let unnamed = format!("that {machine} asked {here} a run under what is no quest's id");
-            return Err(Unrun::told("the quest it names is no quest's id", &unnamed));
+            let unnamed = format!("that {machine} asked {here} a run under what is no hypha's id");
+            return Err(Unrun::told("the hypha it names is no hypha's id", &unnamed));
         }
         let shares = self.exchange.as_ref().map(Exchange::places);
         let places = shares.ok_or_else(|| {
             Unrun::told(
                 format!(
-                    "this link shares no quests, so {here} keeps no word of what {machine} was \
+                    "this link shares no hyphae, so {here} keeps no word of what {machine} was \
                      given"
                 ),
-                &format!("that {here} shares no quests over its link with {machine}"),
+                &format!("that {here} shares no hyphae over its link with {machine}"),
             )
         })?;
         match places.sibling_given(machine, quest) {

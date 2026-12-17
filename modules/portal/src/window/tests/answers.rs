@@ -466,12 +466,9 @@ fn a_finder_whose_window_shrinks_under_it_stands_down_and_words_no_shell_runs_ar
         "{:?}",
         &rows[13..]
     );
-    // The join it still holds is the one it hears. By the test's
-    // own word and not by how long it took to get here, that join
-    // has run no while at all: one ten seconds old is a join lost,
-    // which is waited for and ends nothing, and a machine at load
-    // took that long once (2026-12-16).
-    opened.window.rejoins.made(Instant::now());
+    // The join it still holds is the one it hears, and by the rig's
+    // word it has run no while: one that had is a join lost, which
+    // is waited for and ends nothing.
     let ended = opened
         .window
         .hear(Told::Cell(0, Said::Exit))

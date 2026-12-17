@@ -262,7 +262,7 @@ pub(super) async fn serve<S: Store>(
         Ok(
             asked @ (Asked::AgainOwn(_)
             | Asked::UnnameOwn {}
-            | Asked::ParkOwn {}
+            | Asked::ParkOwn { .. }
             | Asked::StoodOwn {}
             | Asked::HeldOwn {}
             | Asked::Typed(_)
@@ -398,7 +398,9 @@ impl<S: Store> Present<'_, S> {
                         ending = its;
                         reply
                     }
-                    Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
+                    Ok(Asked::ParkOwn { wakes_at }) => {
+                        own::park(self.shared, (self.pid, self.started), &wakes_at)
+                    }
                     Ok(Asked::StoodOwn {}) => own::stood(self.shared, (self.pid, self.started)),
                     Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
@@ -440,9 +442,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
                     }
-                    Ok(Asked::Tends(_)) => {
-                        Err("a tender's word is said on a connection of its own".to_owned())
-                    }
+                    Ok(Asked::Tends(_)) => Err(tends::after_a_presence(&self.shared.machine)),
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
                     }

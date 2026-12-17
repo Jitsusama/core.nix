@@ -60,7 +60,12 @@ ends the want at their line instead and never says it.
 
 `ask`, where the want has one, is what it offers for an answer:
 its `choices`, the one it would choose, and whether it takes the
-person's own words (`allowOther`). A reply marked `Needs you:`
+person's own words (`allowOther`). A look's ask also says which
+lay of the look it is (`lay`, twelve hex made where the look is
+laid anew and kept where it is laid again in place), so an
+answer kept for one look meets no later look in the same words;
+a look laid before looks carried one says none, for as long as
+it stands. A reply marked `Needs you:`
 and a run ended blocked say an `ask` of no choices that takes
 words (`lib/internal/session/line-ask.ts`), so a launcher can
 offer the person a place to write where they are; the mesh hands
@@ -128,11 +133,7 @@ change's web page, since `ref` drops its owner. A ref landing again takes
 the earlier one's place, and an unticked plan item is taken back
 (`session:unlanded:v1`). Landings are read back from the
 session's own presence at start, and from the one it rolled over
-from, so they outlast a reload and a rollover. An fyi to the
-session heading an orchestration that names one of its sender's
-landings, by `#number`, `PR number` or the document's id, reaches
-it as a glance unless it answers that session: the orchestrator
-can read it in presence instead.
+from, so they outlast a reload and a rollover.
 
 A change merged is also told, once, by the mesh itself, to its
 repository's network: `agentic-harness.pi#920` goes to

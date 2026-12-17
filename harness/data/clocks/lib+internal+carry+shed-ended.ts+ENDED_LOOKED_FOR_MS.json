@@ -1,0 +1,7 @@
+{
+	"name": "ENDED_LOOKED_FOR_MS",
+	"where": "lib/internal/carry/shed-ended.ts",
+	"number": 5,
+	"unit": "min",
+	"why": "How long `pi-carry shed` may look through an ended hypha's scratch, to say its bytes and to find a folder its account can't read, before the scratch stays whole. 500,000 entries took about twelve seconds read warm on 16 December 2026, so five minutes reads some millions; a scratch holds clones and builds, which run to that. The node asks off its link's thread, so a look this long holds nothing else up."
+}

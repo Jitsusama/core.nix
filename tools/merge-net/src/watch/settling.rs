@@ -28,10 +28,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::{
-    Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
-    attempt_confirming, breaks_at, clear_hold_of, failed_while_held, fixed_forward, last_failed,
-    list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
-    search, searched, searches_in, settle, stands_unplaced, tell,
+    Bad, Confirming, Marked, Outcome, SPLITS, World, attempt, attempt_confirming, breaks_at,
+    clear_hold_of, failed_while_held, fixed_forward, last_failed, list_flaky_unless_mended,
+    listed_on_main, lock, mark_failed_again, mark_of, over, pr_of, same_drv, searched, searches_in,
+    stands_unplaced, tell,
 };
 use crate::state::{Owed, Ran, State, now, short};
 
@@ -1217,15 +1217,11 @@ impl<'a> Settler<'a> {
             return self.let_go(job.test(), || Ok(()));
         }
         match job {
+            // A search that told a merge goes on from it while the head
+            // counts past that merge (`over/onward.rs`).
             Job::Search { base, head, test } => {
-                let found = search(world, state, base, head, test, &|| self.splits())?;
-                if let Some(found) = &found {
-                    ask_before_settling(world, state, head, found);
-                }
-                self.let_go(test, || match found {
-                    Some(found) => settle(world, state, base, head, found),
-                    None => Ok(()),
-                })
+                let splits = || self.splits();
+                over::onward::settled(self, (world, state), (base, head), test, &splits)
             }
             Job::Forward { .. } | Job::Mac { .. } | Job::Trail { .. } => Ok(()),
             Job::Flaky { head, test, owner } => {

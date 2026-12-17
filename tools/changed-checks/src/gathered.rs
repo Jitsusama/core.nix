@@ -52,6 +52,8 @@ use std::path::Path;
 use crate::evaluating;
 use crate::reads::Reads;
 
+pub mod list;
+
 /// The file a check `checks.nix` gives itself is said to come from.
 const ROOT: &str = "checks.nix";
 

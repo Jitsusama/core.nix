@@ -1406,11 +1406,24 @@ ShellRoot {
     // heard, so an approval asked at 10:30Z, before the shell began,
     // reached the sound at 12:53Z as its cloud machine took a new
     // harness, and every ask standing on a machine would at each such
-    // start (K205V7's read at home, 2026-12-16). The daemon's sum of
-    // what it asks tells it for the ask it was (WantRaisings.js's
-    // wantAgain): it rings for nothing, and the notice of one that rang
-    // goes on to its new count. An ask worded the same that the same
-    // start raises, a few counts on, rings as ever.
+    // start (K205V7's read at home, 2026-12-16). Its want and a count
+    // only another start puts so far past the one that went by tell it
+    // for an ask said again (WantRaisings.js's wantAgain): it rings
+    // for nothing, and the notice of one that rang goes on to its new
+    // count. An ask worded the same that the same start raises, a few
+    // counts on, rings as ever.
+    //
+    // Whatever it sums to: told by its sum too, an ask whose bell was
+    // held came back at each start to be judged again, and two rang
+    // hours after they began (his desktop, 2026-12-16). A bell held
+    // is spent as one rung is, so one held behind the lock and said
+    // again by a start, his screen unlocked by then, makes no sound.
+    // Where what a start says again sums otherwise than what went by,
+    // the journal is told both sums. And an ask whose want never went
+    // by the bell, of a sum that did under another want of its kind,
+    // is judged as any new ask is, the journal told both wants: a
+    // want is named by its start, which is the harness's to keep
+    // (sessions-heard.sh counts each line).
     function bellLeavesWhatAStartSaysAgain(live, bells) {
         const first = Sessions.wants.LIVE01;
         const rungWas = Sessions.rung;
@@ -1436,8 +1449,28 @@ ShellRoot {
             noticed.push([Sessions.ringing === live, Sessions.key(live)]);
             return bells() - before;
         });
+        const later = restarted + 3600000;
+        const locked = also => {
+            Sessions.behindTheLock = true;
+            told(also);
+            Sessions.behindTheLock = false;
+            Sessions.lockLetGo = true;
+        };
+        const spent = [() => told(null),
+            () => told([ask("anew", later, "13579bdf02468ace")]),
+            () => locked([ask("locked", started, "aaaaaaaaaaaaaaa1")]), () => told(null),
+            () => told([ask("locked", restarted, "aaaaaaaaaaaaaaa2")]), () => told(null),
+            () => told([ask("moved", restarted, "0123456789abcdef")])].map(step => {
+            step();
+            return bells() - before;
+        });
         told(null);
         Sessions.rung = rungWas;
+        expect("the bell rings for nothing as a later start says an ask that rang again "
+            + "under another sum, nor for one held behind the lock, nor as a start says "
+            + "that one again under another sum with his screen unlocked; and once for an "
+            + "ask of a want that never went by the bell, though its sum did under another",
+            JSON.stringify(spent) === "[2,2,2,2,2,2,3]", JSON.stringify(spent));
         expect("the bell rings for nothing for an ask that stood before the shell, nor as its "
             + "session's harness, started again, says it under a new count; once for a new "
             + "ask and for nothing as a start says that one again; and again for one worded "
@@ -3099,14 +3132,18 @@ ShellRoot {
         // of Joel's 7 openings on 2026-12-08, 14 to 65 ms, and named
         // neither which of the shell's connections to the node heard it
         // nor any part of what it ran. Several lines are heard while
-        // this listens, so each name is counted once.
+        // this listens, so each name is counted once. Two readers of the
+        // session list say their own part by name, so a stall says which
+        // of them held it where "sessions' telling" said them together:
+        // 45 ms of one turn in his opening of 18:13:12, 16 Dec 2026.
         const by = " a line from mycelium/harbour for sessions";
         const noted = Hearing.listen(false).map(span => span.name)
             .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));
         expect("a session's line heard as an opening listens says whose it was, its sorting,"
-            + " and what Sessions did with it in two parts",
+            + " and what Sessions did with it in two parts, its rows and those wanting named",
             noted.filter((name, at) => noted.indexOf(name) === at).join(", ")
                 === "parsing, comparing, sorting, sessions' reliving after,"
+                    + " sessions' rows after, sessions' wanting after,"
                     + " sessions' telling after, hearing", JSON.stringify(noted));
         expect("a change saying only what differs keeps the rest", unseen.here
             && JSON.stringify(unseen.kitty) === '{"socket":"unix:@kitty-600","window":1}',

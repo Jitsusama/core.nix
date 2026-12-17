@@ -20,7 +20,9 @@
  * on its `PATH` and may write every file it reads, so nothing it
  * says is trusted. It says everything on its standard output, which
  * is read to a size and never past it. Of its read, only which of
- * the kinds a read answers is taken, a count as a number, and its
+ * the kinds a read answers is taken, a count as a number (how many
+ * files never added go, and how many stay for their age, with no
+ * name of one: older-files.ts), and its
  * why cut to a length, its control characters shown as codes, said
  * inside quotes it can't close and marked as unchecked; the
  * checkout's top and the worktrees linked to it are read here, from
@@ -68,7 +70,7 @@ import {
 import { isRecord } from "../record.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import { WRITING } from "../write-whole.ts";
-import { EXIT_UNKEPT, type Fenced } from "./fenced-ran.ts";
+import { EXIT_UNKEPT } from "./fenced-ran.ts";
 import {
 	flagIn,
 	type HandedTree,
@@ -78,7 +80,9 @@ import {
 } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import type { Began, Older } from "./older-files.ts";
 import { linkedTo, type StartFolder } from "./start-folder.ts";
+import type { FencedFor } from "./start-placed.ts";
 
 /**
  * How long a read made inside a fence may take: the minute the read
@@ -116,9 +120,20 @@ const PI_CARRY_SCRIPT = fileURLToPath(
 /** The kinds a read answers that say why and nothing else. */
 const SAYS_WHY: readonly string[] = ["clean", "apart", "refused", "unread"];
 
-/** The shell text that runs pi-carry's `form` on the checkout at `top`. */
-function asked(form: "reads" | "packs", top: string): string {
-	return [process.execPath, PI_CARRY_SCRIPT, form, top].map(quoted).join(" ");
+/** The shell text that runs pi-carry's `form` on the checkout at `top`, told when its session `began` where the runs hold that. */
+function asked(form: "reads" | "packs", top: string, began?: Began): string {
+	const since = began === undefined ? [] : [String(began)];
+	return [process.execPath, PI_CARRY_SCRIPT, form, top, ...since]
+		.map(quoted)
+		.join(" ");
+}
+
+/** The `count` files never added that a read made by `runs` said stay for their age; nothing where it said none or was told no start. */
+function stayed(runs: FencedFor, count: unknown): Older | undefined {
+	const said = countIn(count);
+	return runs.began === undefined || said === undefined || said === 0
+		? undefined
+		: { count: said, names: [], since: runs.began };
 }
 
 /** How a run that didn't end 0 ended, in this package's words and none of its own. */
@@ -176,12 +191,12 @@ function whySaid(why: unknown): string {
  * said nothing a read says. It never throws.
  */
 export async function fencedRead(
-	runs: Fenced,
+	runs: FencedFor,
 	top: string,
 ): Promise<StartFolder> {
 	const unread = (why: string): StartFolder => ({ kind: "unread", why });
 	const limits = { size: SAID_MOST, clockMs: FENCED_READ_MS };
-	const ran = await runs.said(asked("reads", top), limits);
+	const ran = await runs.said(asked("reads", top, runs.began), limits);
 	if (ran.code !== 0) {
 		return unread(
 			`Its read, run inside this session's fence, ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,
@@ -189,6 +204,7 @@ export async function fencedRead(
 	}
 	const said = objectIn(ran.said);
 	const added = countIn(said?.added);
+	const older = stayed(runs, said?.older);
 	if (said?.kind === "brought" && added !== undefined) {
 		return {
 			kind: "brought",
@@ -197,12 +213,16 @@ export async function fencedRead(
 			// Its patch is made inside the fence, by a read of its own.
 			inside: [],
 			added,
+			...(older === undefined ? {} : { older }),
 		};
 	}
 	if (typeof said?.kind === "string" && SAYS_WHY.includes(said.kind)) {
 		return {
 			kind: said.kind as "clean" | "apart" | "refused" | "unread",
 			why: whySaid(said.why),
+			...(said.kind !== "clean" || older === undefined
+				? {}
+				: { left: { ...older, folder: top } }),
 		};
 	}
 	return unread(
@@ -263,7 +283,7 @@ function firstLine(
  * couldn't be kept here. It never throws.
  */
 export async function packedAway(
-	runs: Fenced,
+	runs: FencedFor,
 	top: string,
 	into: string,
 	name: string,
@@ -281,7 +301,7 @@ export async function packedAway(
 	);
 	const limits = { size: SAID_MOST + 2 * largest, clockMs: FENCED_PACK_MS };
 	try {
-		const ran = await runs.into(asked("packs", top), whole, limits);
+		const ran = await runs.into(asked("packs", top, runs.began), whole, limits);
 		if (ran.code !== 0) {
 			return no(
 				`${made} weren't taken: the run ${endedSaid(ran.code, limits.clockMs)}; nothing it said is passed on.`,

@@ -8,9 +8,9 @@ use super::*;
 const MADE: &str = "QEST-20261211-MADE01";
 
 /// What tern's log says of each quest its walk shares, past its id.
-const SHARED: &str = "a quest made here that nothing had shared, as its link to skiff looked: \
-                      skiff takes it up where it holds no quest of that id and fewer than 1024 \
-                      quests this machine began stand there";
+const SHARED: &str = "a hypha made here that nothing had shared, as its link to skiff looked: \
+                      skiff takes it up where it holds no hypha of that id and fewer than 1024 \
+                      hyphae this machine began stand there";
 
 /// What tern's log says of a quest its walk was refused, before why.
 const REFUSED: &str = "is kept here and shared by nothing, and this node's own share of it as \
@@ -21,7 +21,7 @@ const AGAIN: &str = ". A later walk tries it again; this is said once an hour wh
                      link stands";
 
 /// What tern's log says once more went unshared than it names.
-const MORE: &str = "more quests kept here and shared by nothing went unshared so than the 8 \
+const MORE: &str = "more hyphae kept here and shared by nothing went unshared so than the 8 \
                     named, none of them named; this is said once an hour while that link \
                     stands";
 
@@ -30,7 +30,7 @@ const ENDED: &str = "---\nstatus: concluded\n---\n# Ended there\n";
 
 /// How tern's log opens what it says of the quests a walk left.
 const LEFT: &str = "this node leaves unshared what is kept here, shared by nothing and said \
-                    ended by its own README or that of a quest above it: ";
+                    ended by its own README or that of a hypha above it: ";
 
 /// Skiff's end of a link to tern, a worker that skiff made, and
 /// tern's end of it.
@@ -324,7 +324,7 @@ fn a_quest_whose_share_is_refused_is_said_once_an_hour_and_keeps_no_ledger() {
         named[0]
     );
     assert_eq!(
-        crate::lines::said_holding("more quests kept here"),
+        crate::lines::said_holding("more hyphae kept here"),
         [MORE],
         "and those past them are said once, as more"
     );
@@ -339,7 +339,7 @@ fn a_quest_whose_share_is_refused_is_said_once_an_hour_and_keeps_no_ledger() {
     let said = || {
         (
             crate::lines::said_holding(REFUSED).len(),
-            crate::lines::said_holding("more quests kept here").len(),
+            crate::lines::said_holding("more hyphae kept here").len(),
         )
     };
     assert_eq!(said(), (8, 1), "and says nothing a second time");
@@ -510,7 +510,7 @@ fn a_walk_that_cant_tell_what_was_never_shared_shares_nothing_and_says_so_once_a
     walked(&mut far);
     walked(&mut far);
     let unknown = format!(
-        "this node can't tell whether {MADE} was shared here before, so no quest made here \
+        "this node can't tell whether {MADE} was shared here before, so no hypha made here \
          that nothing shared is shared until it can: {} can't be looked for: ",
         tern.places
             .state
@@ -549,11 +549,11 @@ fn a_walk_that_cant_tell_what_was_never_shared_shares_nothing_and_says_so_once_a
         walked(&mut far);
     }
     let unlisted = format!(
-        "this node can't list its quests' folder, {}, so a quest made here that nothing \
+        "this node can't list its hyphae's folder, {}, so a hypha made here that nothing \
          shared stays unshared until it can: ",
         gull.places.quests.display()
     );
-    let said = crate::lines::said_holding("this node can't list its quests' folder");
+    let said = crate::lines::said_holding("this node can't list its hyphae's folder");
     assert_eq!(said.len(), 1, "said once over six walks: {said:?}");
     assert!(
         said[0].starts_with(&unlisted),
@@ -562,7 +562,7 @@ fn a_walk_that_cant_tell_what_was_never_shared_shares_nothing_and_says_so_once_a
     );
     walked(&mut far);
     assert_eq!(
-        crate::lines::said_holding("this node can't list its quests' folder").len(),
+        crate::lines::said_holding("this node can't list its hyphae's folder").len(),
         2,
         "and again at the seventh, an hour on at the least, while it holds"
     );
@@ -742,7 +742,7 @@ fn a_maker_kept_on_its_own_first_word_is_shared_nothing_by_the_walk() {
     assert_eq!(
         said(),
         [
-            "this node shares no quest made here that nothing shared as its link to skiff \
+            "this node shares no hypha made here that nothing shared as its link to skiff \
           looks, since its record that skiff made this machine was kept on skiff's own \
           first word: a hand that knows its maker writes that machine's name to made-by in \
           this machine's state where it isn't the name there, and then removes the mark \

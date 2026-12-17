@@ -565,7 +565,7 @@ impl Source {
                 {
                     return Err(format!(
                         "its {name} is under six hours, which a critically full disk waits \
-                         for what a quest left in its tmp/"
+                         for what a hypha left in its tmp/"
                     ));
                 }
             }
@@ -790,12 +790,17 @@ impl Default for Generations {
     }
 }
 
-/// How often the store's identical files are linked together.
+/// How often the store's identical files are linked together, and
+/// whether they ever are.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dedupe {
+    /// How long after a run that finished the next is due. Null for
+    /// never: the guard links no file of the store, as on a Mac, where
+    /// nothing confines a run and programs from outside the system
+    /// wait to start while one goes.
     #[serde(default = "Dedupe::every")]
-    pub every: Span,
+    pub every: Option<Span>,
     /// What confines a run to a scope of its own.
     #[serde(default = "Dedupe::systemd_run")]
     pub systemd_run: Option<PathBuf>,
@@ -806,8 +811,9 @@ pub struct Dedupe {
 }
 
 impl Dedupe {
-    fn every() -> Span {
-        Span(Duration::from_hours(7 * 24))
+    /// A week, where a run goes in a scope of its own.
+    fn every() -> Option<Span> {
+        Span::parse("7d").ok()
     }
 
     #[expect(
@@ -934,6 +940,13 @@ pub struct Counting {
     /// reader that makes it later locks a file no count holds.
     #[serde(default)]
     pub reads_lock: Option<PathBuf>,
+    /// Whether a disk that keeps no trees a count can read, as any
+    /// that isn't Btrfs, is counted by night too, by a walk of each
+    /// class's roots on it. Off unless its machine asks: a walk lists
+    /// every folder beneath the roots, a root disk's store among them,
+    /// which no night has been measured at.
+    #[serde(default)]
+    pub walks: bool,
     /// Where the night's balance keeps its word while it left a disk
     /// short of room in no chunk, on a machine that runs one
     /// (../../disko/chunks-given-back.sh): the account of that disk
@@ -995,6 +1008,7 @@ impl Default for Counting {
             budgets: Budgets::default(),
             store: crate::store_holders::Declared::default(),
             reads_lock: None,
+            walks: false,
             chunks_short: None,
         }
     }

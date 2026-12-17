@@ -98,13 +98,18 @@ pub(super) const CROSSED_ALL: &str = "`SteerCrossed` names where a steer crossed
 pub(super) const FROM: &str = "`from` is the machine a steer crossed from, by its name, and this \
                                is no machine's name: say the machine at the link's other end";
 
+/// A `surface` that is no word a surface is named by.
+pub(super) const SURFACE: &str = "HERE takes no such `surface`: it is which of the person's \
+                                  surfaces asked a steer, in 1 to 32 lowercase letters. Say the \
+                                  word its node proved, or leave it out";
+
 /// A steer said crossed by any asker but the end of the maker's link.
 pub(super) const UNPROVED_END: &str = "HERE marks a steer that crossed only for the end of its \
                                        link with the machine that made it, and this asker isn't \
                                        proved that end: deliver it unmarked";
 
 /// Every refusal the page says, in the order of its rows.
-pub(super) const ALL: [&str; 21] = [
+pub(super) const ALL: [&str; 22] = [
     TYPED_ALL,
     SESSION,
     SHA,
@@ -125,6 +130,7 @@ pub(super) const ALL: [&str; 21] = [
     NONE_GOES_BY,
     CROSSED_ALL,
     FROM,
+    SURFACE,
     UNPROVED_END,
 ];
 

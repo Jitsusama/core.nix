@@ -27,7 +27,15 @@
  * done file has no pace to read, as one begun after they crossed or
  * one whose done file stopped reading and read again, and gives the
  * archive its minute alone; one still crossing a slow share then is
- * left, and nothing lays an archive that comes later.
+ * left, and an archive that comes later is laid by `pi-carry lays`,
+ * which the session's pi asks as a run of it begins
+ * (scratch-late.ts).
+ *
+ * The bundle of a tree's other local branches is waited for as the
+ * archive is, and for the same cause: a tree stands without them,
+ * told which didn't come (arrive-branches.ts), and a bundle that
+ * never came would otherwise cost the session its arrival. Nothing
+ * takes one that comes later; its tree's line says where it lands.
  */
 
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
@@ -37,8 +45,9 @@ import {
 	handoverOf,
 	readHandover,
 	sizeIn,
+	treeFiles,
 } from "./handover.ts";
-import { archiveNamedIn } from "./scratch-laid.ts";
+import { ARCHIVE_ABSENT, archiveNamedIn } from "./scratch-laid.ts";
 
 const MIB = 1024 * 1024;
 
@@ -100,26 +109,29 @@ export function namedIn(handover: Handover): string[] {
 	const archive = archiveNamedIn(handover);
 	return [
 		...(handover.sessionFile === undefined ? [] : [handover.sessionFile]),
-		...handover.trees.flatMap((tree) => [
-			...(tree.bundle === undefined ? [] : [tree.bundle]),
-			...(tree.patch === undefined ? [] : [tree.patch]),
-		]),
+		...handover.trees.flatMap(treeFiles),
 		...(archive === undefined ? [] : [archive]),
 	];
 }
 
 /**
- * Whether the archive of its quest's scratch is all an arrival by
- * `handover` still lacks, of the files `lacking`. A session comes
- * whole without its scratch, told so, where its log and trees would
- * stop it, so the archive alone is waited for by {@link waitsUntil}'s
- * shorter rule.
+ * Whether an arrival by `handover` comes without all it still lacks,
+ * of the files `lacking`: each is the archive of its hypha's scratch
+ * or the bundle of a tree's other local branches. A session comes
+ * whole without those, told so, where its log and trees would stop
+ * it, so they alone are waited for by {@link waitsUntil}'s shorter
+ * rule.
  */
-export function lacksScratchAlone(
+export function comesWithout(
 	handover: Handover,
 	lacking: readonly string[],
 ): boolean {
-	return lacking.length === 1 && lacking[0] === archiveNamedIn(handover);
+	const spared = new Set([
+		archiveNamedIn(handover),
+		...handover.trees.map((tree) => tree.others?.bundle),
+	]);
+	spared.delete(undefined);
+	return lacking.length > 0 && lacking.every((name) => spared.has(name));
 }
 
 /**
@@ -147,13 +159,13 @@ export interface Waited {
 	readonly known?: number;
 	/** When its done file was first read, or a file it names last came. */
 	readonly came: number;
-	/** The least it waits from its start, unless the archive of its scratch is all it lacks. */
+	/** The least it waits from its start, unless it comes without all it lacks. */
 	readonly least: number;
 	/** The bytes still to come, none where its done file sizes none. */
 	readonly owed: number;
 	/** The most bytes it lacked at any look so far. */
 	readonly most: number;
-	/** Whether the archive of its scratch is all it lacks. */
+	/** Whether it comes without all it lacks: its scratch's archive, its trees' other branches ({@link comesWithout}). */
 	readonly alone?: boolean;
 }
 
@@ -197,7 +209,9 @@ export function waitsUntil(waited: Waited): {
  * Why the archive `name` of `handover` wasn't laid where it isn't
  * beside its done file as the arrival lays it: the size its done
  * file gives it, which is the leaving session's word, so the session
- * knows what it lacks, and that one landing later stays unlaid.
+ * knows what it lacks, and what lays one that lands later
+ * (scratch-late.ts): the program is named and not the session's pi,
+ * which asks it only where it runs a harness that knows to.
  */
 export function absentSaid(handover: Handover, name: string): string {
 	const bytes = sizeIn(handover, name);
@@ -205,7 +219,7 @@ export function absentSaid(handover: Handover, name: string): string {
 		bytes === undefined
 			? "of a size its done file doesn't say"
 			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
-	return `the archive isn't here, ${size}, and nothing lays one that comes later`;
+	return `${ARCHIVE_ABSENT}, ${size}, and where it lands later \`pi-carry lays\` lays it`;
 }
 
 /**

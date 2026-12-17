@@ -37,8 +37,8 @@ use super::ordered::{Known, Link, Order};
 use super::shown;
 
 /// Says where an ordered carry's chain came from, for its record.
-pub const SOURCE: &str = "this node's record of orchestrations, checked against the quests' \
-                          record and the mesh's orchestration groups";
+pub const SOURCE: &str = "this node's record of orchestrations, checked against the harness's list \
+                          of hyphae and the mesh's orchestration groups";
 
 /// Every orchestration this node recorded, by the orchestrating session's
 /// id.
@@ -734,7 +734,7 @@ pub fn agrees(node: &Order, record: &Order) -> Result<(), String> {
         return Ok(());
     }
     Err(format!(
-        "the quests' record gives {}'s chain as {}, but this node's record gives it as {}, so \
+        "the harness's list of hyphae gives {}'s chain as {}, but this node's record gives it as {}, so \
          the chain isn't believed",
         node.quest,
         named(record).join(" then "),
@@ -2061,7 +2061,7 @@ mod tests {
         assert_eq!(
             agrees(&node, &rewritten),
             Err(
-                "the quests' record gives QEST-20261115-HARBOR's chain as WCJQSG, but this \
+                "the harness's list of hyphae gives QEST-20261115-HARBOR's chain as WCJQSG, but this \
                  node's record gives it as OSPHT4 then WCJQSG, so the chain isn't believed"
                     .to_owned()
             ),

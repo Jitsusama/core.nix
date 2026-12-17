@@ -182,7 +182,10 @@ async fn the_makers_record_names_neither_this_machine_nor_the_one_that_made_it()
     let (shared, given, _book) = skiff_beside_machines(dir.path());
     let kestrel = shared.asks.starting_as("kestrel", "0f0f0f0f");
     let skiff = shared.asks.starting_as("skiff", "5c5c5c5c");
-    for (on, said) in [("kestrel", "made skiff"), ("skiff", "is this machine")] {
+    for (on, said) in [
+        ("kestrel", "made skiff"),
+        ("skiff", "declares no way to cut a tree"),
+    ] {
         says(&shared, on, Attended::ByAPerson);
         maker_said(dir.path(), on, "given");
         let refused = sprouts(&shared, beside(on)).await.expect_err(said);

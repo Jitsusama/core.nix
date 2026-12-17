@@ -1,0 +1,7 @@
+{
+	"name": "HOME_PATIENCE_MS",
+	"where": "extensions/quest-workflow/sessions/hypha-state.ts",
+	"number": 10,
+	"unit": "s",
+	"why": "How long a look waits on this machine's node for what one hypha's home says of it, before the hypha is said as open with nobody alive. No list or load waits on a look, and a look asks after each hypha in turn, so shorter than a slow link's answer only leaves the hypha for the next look; longer, and a node that never answers would hold one look of an hour's for minutes a hypha."
+}

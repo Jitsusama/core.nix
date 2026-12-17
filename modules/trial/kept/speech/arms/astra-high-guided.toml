@@ -1,0 +1,4 @@
+# GPT-6.3 Astra at high effort, under the written standard for replies.
+model = "astra"
+effort = "high"
+ask_add = ["texts/standing-agents.txt", "texts/standard.txt"]

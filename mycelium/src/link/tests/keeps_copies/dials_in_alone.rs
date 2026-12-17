@@ -168,7 +168,7 @@ async fn nothing_the_machine_that_dials_in_says_is_taken_but_of_its_machine() {
     );
     assert!(
         let_go[0].starts_with(
-            "tern, the machine this node is told keeps copies of the quests shared with \
+            "tern, the machine this node is told keeps copies of the hyphae shared with \
              this machine, said a frame of the kind Presence, which is let go unanswered"
         ),
         "the first is said with its kind: {let_go:?}"
@@ -192,7 +192,7 @@ async fn an_ask_of_the_machine_that_dials_in_is_answered_here_but_for_a_quests_o
     let refused = refused.err().unwrap_or_default();
     assert!(
         refused.starts_with("tern is the machine this node is told keeps copies")
-            && refused.contains("is asked a quest's open view and nothing else")
+            && refused.contains("is asked a hypha's open view and nothing else")
             && refused.ends_with(NO_QUEST_ASKED[0]),
         "the asker is told in fixed words, which end as the node reads a machine asked \
          nothing: {refused}"
@@ -211,7 +211,7 @@ async fn an_ask_of_the_machine_that_dials_in_is_answered_here_but_for_a_quests_o
         answer = &mut view => panic!("the open view was answered before it crossed: {answer:?}"),
     };
     let Some(Frame::Hypha { ask, document, .. }) = crossed.last() else {
-        panic!("a quest's open view crosses: {crossed:?}");
+        panic!("a hypha's open view crosses: {crossed:?}");
     };
     assert_eq!(document.as_deref(), Some("open"), "as the view it is");
     says(&mut far_writing, &[answered(*ask, Some("what it reads"))]).await;
@@ -240,7 +240,7 @@ async fn an_answer_of_the_machine_that_dials_in_is_taken_only_to_a_view_this_end
         answer = &mut view => panic!("the open view was answered before it crossed: {answer:?}"),
     };
     let Some(Frame::Hypha { ask, .. }) = crossed.last() else {
-        panic!("a quest's open view crosses: {crossed:?}");
+        panic!("a hypha's open view crosses: {crossed:?}");
     };
     let sessions = Frame::Started {
         ask: *ask,
@@ -253,7 +253,7 @@ async fn an_answer_of_the_machine_that_dials_in_is_taken_only_to_a_view_this_end
     };
     assert!(
         refused.starts_with(
-            "tern answered a quest's open view asked of it as no quest is answered, which \
+            "tern answered a hypha's open view asked of it as no hypha is answered, which \
              is let go"
         ),
         "an answer of another shape is let go and its asker told so here: {refused}"

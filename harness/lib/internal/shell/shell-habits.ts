@@ -203,13 +203,25 @@ export function spinningPauseRefusal(stripped: string): string | undefined {
  * Why a command that waits with a long sleep is refused, or nothing.
  * A short sleep between polls of something is how a wait should go,
  * so only one of ten seconds or more is refused.
+ *
+ * `handsOff` is whether a call sent with `background: true` would be
+ * handed to a job where this one runs. Where it would not (a run that
+ * ends with its prompts, a session with no job host, a call under one
+ * that can't move) the refusal names no background, which there runs
+ * the call in place: it says how long a sleep may be instead. Both
+ * open alike, so the machine's count of its pains reads them as one.
  */
-export function sleepRefusal(stripped: string): string | undefined {
+export function sleepRefusal(
+	stripped: string,
+	handsOff = true,
+): string | undefined {
 	for (const match of stripped.matchAll(SLEEP)) {
 		const seconds = Number(match[1]) * (SECONDS[match[2] ?? ""] ?? 1);
-		if (seconds >= LONGEST_SLEEP_S) {
-			return `A sleep of ${seconds} s holds this session and hears nothing meanwhile. Run what you are waiting on with background: true and carry on: its result arrives as a message of its own. To wait on something already running, check it in short calls.`;
-		}
+		if (seconds < LONGEST_SLEEP_S) continue;
+		const held = `A sleep of ${seconds} s holds this session and hears nothing meanwhile`;
+		return handsOff
+			? `${held}. Run what you are waiting on with background: true and carry on: its result arrives as a message of its own. To wait on something already running, check it in short calls.`
+			: `${held}, and no call goes to the background here: sent with background: true, this one would run in place. To wait on something, check it in short calls, each sleeping under ${LONGEST_SLEEP_S} s.`;
 	}
 	return undefined;
 }

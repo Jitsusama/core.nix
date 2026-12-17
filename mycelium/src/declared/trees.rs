@@ -49,6 +49,22 @@ pub struct Trees {
         deserialize_with = "whole_or_none"
     )]
     pub fell: Option<PathBuf>,
+    /// The program that cuts a tree of a repository this machine has
+    /// a checkout of, a whole path: run as `REPOSITORY NAME SPELLED`
+    /// as `cut` is run, SPELLED the repository as a start carries one
+    /// ([`crate::sprout::carried`]), it cuts a tree called `NAME` of
+    /// this machine's own checkout of that repository, at the trunk
+    /// its origin has, and prints the folder to begin in alone; or
+    /// ends non-zero, saying why, as where this machine has no
+    /// checkout of it, since it clones none. A start begins in such
+    /// a tree or, an agent's, nowhere. One that is no whole path is
+    /// left out, and spoils nothing else.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "whole_or_none"
+    )]
+    pub repository: Option<PathBuf>,
 }
 
 #[cfg(test)]
@@ -60,6 +76,7 @@ impl Trees {
             cut: cut.into(),
             own: None,
             fell: None,
+            repository: None,
         }
     }
 }
@@ -67,8 +84,8 @@ impl Trees {
 /// How a start cuts a tree here as declared, or none where it isn't in
 /// the shape this build reads, or its program isn't a whole path, which
 /// spoils only it; with it the program that makes a sprout's own
-/// folder and the one that takes a tree down, each left out alone
-/// where it is no whole path.
+/// folder, the one that takes a tree down and the one that cuts a
+/// repository's tree, each left out alone where it is no whole path.
 pub(super) fn trees_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<Trees>, D::Error> {
