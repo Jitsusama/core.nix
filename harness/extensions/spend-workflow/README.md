@@ -104,6 +104,16 @@ when that was made, asked once a commit and kept
 a change in a repository no machine is built from, a host that gave no
 time, a node that didn't answer.
 
+The harness is laid apart from a machine's system, so a change is held
+against what it moved (`lib/mesh/looks/grounds.ts`). One that moved
+only `harness/` is live once a living session on a machine he works at
+runs a harness built from a commit that holds it, as the sessions'
+presences say (`lib/mesh/code-run.ts`); a parked session counts for
+nothing, and where no living session there says its code the change is
+not known. One that moved none of it is held against the system, as
+above. One that also moved the system, or whose files couldn't be read
+whole, is live when both hold it. The head names the code each machine runs.
+
 The report says what it can't see rather than leaving a row to read as
 whole:
 
@@ -453,15 +463,24 @@ call past thirty days or a turn past sixty (asked of each reader on
   the ledger keeps and 256 MiB, saying the figure, and leaves the
   ledger to a pass that holds the keepers' lease.
 - **It pauses at a piece's end** ([`shed-stops.ts`](shed-stops.ts))
-  when the kernel's reclaim has given up on a node, when the apps'
-  memory stalled more than 100,000 us in the minute before, or when
-  the apps' disk wait over ten seconds passes twice what it was in the
-  five minutes before the run, which is as far back as the kernel
-  keeps it. The record says why.
+  when the kernel's reclaim has given up on a node or when the apps'
+  memory stalled more than 100,000 us in the minute before. The
+  record says why.
+- **It rests between pieces** while the apps' disk wait, over the
+  run's own last ten seconds, passes twice what it was in the five
+  minutes before the run, which is as far back as the kernel keeps
+  it, and never less than twice one percent. A shedding's own deletes
+  make the apps wait: on a ledger of 9 GB four pieces took an idle
+  machine's apps to 2.9%. So it reads the wait again each second,
+  holding nothing, and takes its next piece once the wait is under
+  the bar; a wait that a minute of rests leaves there is somebody
+  else's, and the run ends on it. The record says `rests`, how many
+  and how long in all.
 - **`ledger-shed.json`** says the last run: the times shed before,
   each table's rows, pieces and lock time, the file and log before
   and after, the capture, the room, the process's peak memory and
-  bytes written, the three stops as last read, and `overBound` where
+  bytes written, its rests, the three stops as last read, and
+  `overBound` where
   the ledger keeps more than 4 GiB with everything old enough shed.
   A run refused or failed since adds `refused` or `failed` to it, with
   why, and the next whole run takes that away. Lock time is counted
@@ -601,6 +620,27 @@ other machines said they took, so a landing opens no store and
 indexes nothing. A ledger that is missing, or was made before these
 views, answers nothing, and the reading goes without the figure.
 
+A second is asked as a run ends (`bar.ts`), at most once in half an
+hour for a quest: what the session's quest spent in seven days, set
+against what it merged in them that a machine the person works at
+holds (`lib/mesh/looks/undelivered.ts`). Joel, 16 December: «every
+time i try we make tiny progress and then burn tokens on not
+delivering anything». A quest at or past a bar, 100 dollars and each
+double of it, with nothing live is said one line
+(`lib/mesh/past-the-bar.ts`): «QUEST has spent $150.00 in seven
+days, and by this machine's record it merged nothing in them.», or
+the changes it merged with the machine each is not on. The line is
+kept for the quest, so each of its sessions on the machine hears it
+once as its next run starts, as a standing context (`lib/prompt`),
+and the session that crossed the bar says it on pi's bus, where its
+peer tells the quest's own group and nobody wider. It is a reading
+and asks nothing: what a cell does about its row is the cell's to
+decide. It is taken back once something the quest merged is on a
+machine of theirs or its spend falls under the first bar, and the
+next line waits for a higher bar. A quest whose merges can't be
+placed (a repository no machine of theirs is built from, a node that
+doesn't answer) is told nothing rather than that none is live.
+
 For the week from 2026-09-24, these views gave the same turns, spend,
 compactions and aborted requests as the scripts they replaced, and
 misses within three percent.
@@ -640,6 +680,8 @@ dependency, and it is DuckDB doing the retrospecting either way.
 - `quest-spent.ts`: what one hypha spent since a time, answered to a
   session's own reading; `quest-spent-here.sql` and
   `quest-spent-elsewhere.sql` are its two statements.
+- `bar.ts`: a session told once when its quest is past a bar with
+  nothing live, read as each run ends.
 - `elsewhere.ts`: what other machines' sessions took, read from their
   presences at each pass, over the ledger's own `elsewhere.ts`.
 - `budget.ts`: which budget the session spends, the footer's mark for

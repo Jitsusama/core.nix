@@ -10,6 +10,7 @@ import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { CrossAnswer, Crossing } from "../../../lib/mesh/flow.ts";
 import type { GoneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
+import type { MachineStands } from "../../../lib/mesh/known-cell.ts";
 import type { Board } from "../../../lib/mesh/lease.ts";
 import {
 	type Census,
@@ -142,6 +143,15 @@ export interface Local {
 	 * none is known to have gone.
 	 */
 	readonly goneElsewhere?: (address: string) => GoneElsewhere | undefined;
+	/**
+	 * How the machine named stands, as this machine's node says it inside
+	 * `withinMs` (lib/mesh/known-cell.ts); nothing where no node says, and
+	 * without it no machine is said to be out of reach or stopped.
+	 */
+	readonly machineStands?: (
+		machine: string,
+		withinMs: number,
+	) => Promise<MachineStands | undefined>;
 	/**
 	 * Wait out a presence's blink, before a send reads the folder again
 	 * for an address no presence names. Given only where a node keeps

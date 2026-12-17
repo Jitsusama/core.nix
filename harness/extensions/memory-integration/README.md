@@ -121,8 +121,19 @@ source.
   Nothing of them enters this machine's store, so what their
   writer amends or forgets changes or goes here with the
   file's next version, and nothing is sent back. A note this
-  machine's store holds in the same words isn't shown twice,
-  and a note the drop rule holds isn't shown at all: the
+  machine's store holds in the same words isn't shown twice.
+  Nor is one several machines' files hold in the same words,
+  as the facts of a session that moved machines are: it is
+  shown under the file written last, and each other file's
+  block says how many more of its notes are shown once
+  already. A note this machine's store once kept in the same
+  words and forgot, or amended to others, is counted and
+  left out: the machine a session left writes its file no
+  more, so a fact forgotten here would come back under that
+  machine's name. The store knows amended words by a hash
+  alone, and a fact another machine forgot is still shown
+  on a third, until its writer's file says so. A note the
+  drop rule holds isn't shown at all: the
   recall says how many were held back, and `held.jsonl` keeps
   an entry for each, once for each of the four versions of
   the file it came in that were read last: an entry the

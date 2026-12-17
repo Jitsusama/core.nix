@@ -2,9 +2,9 @@
 
 **Steward:** a hypha marked `steward: true` carries what
 needs the person from every hypha below it, up to the next
-steward, and nothing else; who orders work is the business of the
-`orchestrator: true` mark ([Orchestration](orchestration.md)),
-apart from it. A session's presence names the
+steward, and nothing else: it orders nobody's work, and no
+session does ([Orchestration](orchestration.md)). A session's
+presence names the
 nearest steward above its hypha as `stewardedBy`, walked up
 `parent` (`lib/internal/quest/fields/orchestration.ts`),
 while a live session signs with it, and the bare word
@@ -30,9 +30,8 @@ on a room by a look with choices. An fyi, a finding, a hold
 or an answer is told only whom the word reached. The note
 never asks the steward who owns a work
 question: with nobody else above, the owner is found in
-mesh_groups. It passes on the person's yes, as that mark's
-orchestrator does, since it too is set in a hypha's own
-field rather than grown by talk. The steward's own session
+mesh_groups. It passes on the person's yes, since it is set
+in a hypha's own field rather than grown by talk. The steward's own session
 ends the path: it tells the person in its reply, `person`
 from it names nobody, and stewards nested do not chain.
 What it tells them is its own work's, as every session's

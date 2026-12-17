@@ -218,13 +218,23 @@ const UNENTERED: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 /// started in or lies within it, and otherwise that folder: what a
 /// session says of its folder is its own word, and a start here is
 /// held to no folder but the one it names, so a session is begun
-/// nowhere its hold didn't already reach. One that ran in a tree is
+/// nowhere its hold didn't already reach. Where sessions run
+/// `apart`, as an account of their own, that account is what holds
+/// a start and its folder is only where its program begins, which
+/// a launcher may move: a carry's arrival is held in that account's
+/// home and stands in a tree its harness cut, which no line keeps.
+/// So there a line no other account could have written
+/// ([`Kept::own`]), keeping no tree and no mark, is begun in the
+/// folder its session said, whole and with no step upward, wherever
+/// that lies: at its hold's, pi would find its log under another
+/// folder and ask whether to fork it. One that ran in a tree is
 /// begun where its hold's program started, as its first start was,
 /// and the cut enters the tree from there. A line marked as begun
 /// with no tree has none.
 ///
 /// What it gives: a session that ran in a cut tree is begun again
-/// in that tree or not at all.
+/// in that tree or not at all, and one a launcher moved is begun
+/// where it stood.
 ///
 /// # Errors
 ///
@@ -232,10 +242,15 @@ const UNENTERED: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 /// that isn't believed: `kept` holds the line where another account
 /// could have written it, or its name, or what it is cut of, is
 /// none a node here gives a cut.
-pub(super) fn place(kept: &Kept, line: &Line) -> Result<(PathBuf, Option<Tree>), String> {
+pub(super) fn place(
+    kept: &Kept,
+    line: &Line,
+    apart: bool,
+) -> Result<(PathBuf, Option<Tree>), String> {
     let Some(tree) = line.tree.as_ref().filter(|_| !line.treeless) else {
+        let moved = apart && !line.treeless && kept.own(&line.id);
         let within = |cwd: &&PathBuf| {
-            cwd.starts_with(&line.folder)
+            (cwd.starts_with(&line.folder) || (moved && cwd.is_absolute()))
                 && !cwd.components().any(|part| part == Component::ParentDir)
         };
         let folder = (line.cwd.as_ref().filter(within)).map_or_else(|| &line.folder, |cwd| cwd);

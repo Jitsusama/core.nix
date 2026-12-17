@@ -1,28 +1,17 @@
 /**
- * The roles a session says in its presence: the orchestrator its quest
- * answers to, the orchestration it heads, and the person's steward
- * above it. Each is read from its quests
- * (internal/quest/fields/orchestration.ts), and the steward is kept
- * only while a live session signs with its address.
+ * The one role a session says in its presence: the person's steward
+ * above its hypha, read from its hyphae
+ * (internal/quest/fields/orchestration.ts) and kept only while a live
+ * session signs with its address. A presence names no session above
+ * it and none it heads: no session answers to another, so neither is
+ * written, and neither is read from a presence an older harness wrote.
  */
 
 import type { Orchestration } from "../internal/quest/fields/orchestration.ts";
 import { heldBy, isAddress, questAddress } from "./address.ts";
 
-/** What a peer's presence says of the orchestrations it is in. */
+/** What a peer's presence says of who carries what needs the person. */
 export interface Roles {
-	/**
-	 * The address of the orchestrator its quest answers to, when one is
-	 * above it (see internal/quest/fields/orchestration.ts). The mesh resolves
-	 * "the orchestrator" from this alone.
-	 */
-	readonly orchestratedBy?: string;
-	/**
-	 * The address of the orchestration it heads, when its quest
-	 * orchestrates and it is the session playing the role: the one that
-	 * signs with the quest's address, which is the one that had it first.
-	 */
-	readonly orchestrates?: string;
 	/**
 	 * The address of the person's steward above its quest, while a live
 	 * session signs with it (see internal/quest/fields/orchestration.ts).
@@ -35,39 +24,22 @@ export interface Roles {
 	readonly stewardedBy?: string;
 }
 
-/** The roles a presence file says, each kept only where it is an address. */
+/**
+ * The role a presence file says, kept only where it is an address. A
+ * file an older harness wrote may still name `orchestratedBy` or
+ * `orchestrates`: both are passed over, as a field never written.
+ */
 export function rolesSaid(one: Record<string, unknown>): Roles {
 	const shaped = (value: unknown): value is string =>
 		typeof value === "string" && isAddress(value);
 	return {
-		...(shaped(one.orchestratedBy)
-			? { orchestratedBy: one.orchestratedBy }
-			: {}),
-		...(shaped(one.orchestrates) ? { orchestrates: one.orchestrates } : {}),
 		...(shaped(one.stewardedBy) ? { stewardedBy: one.stewardedBy } : {}),
 	};
 }
 
-/**
- * What a peer says of the orchestrations it is in: the orchestrator its
- * quest answers to, and the one it heads, which only the session signing
- * with the orchestrating quest's address does. That is the session that
- * had the quest first, since a later one leaves the address to it (see
- * address.ts), so two sessions on one orchestrating quest never both
- * play the role. And the person's steward above it, apart from both.
- */
-function orchestrationRoles(
-	orchestration: Orchestration,
-	signature: string | undefined,
-): Roles {
-	const heads = orchestration.heads
-		? questAddress(orchestration.heads)
-		: undefined;
+/** What a peer says of its hyphae: the person's steward above it. */
+function stewardRole(orchestration: Orchestration): Roles {
 	return {
-		...(orchestration.by
-			? { orchestratedBy: questAddress(orchestration.by) }
-			: {}),
-		...(heads && heads === signature ? { orchestrates: heads } : {}),
 		...(orchestration.steward
 			? { stewardedBy: questAddress(orchestration.steward) }
 			: {}),
@@ -145,16 +117,11 @@ interface LiveRoles {
  */
 export function liveRoles(
 	orchestration: Orchestration,
-	signature: string | undefined,
 	live: readonly Signing[],
 	session: string,
 	counted: boolean,
 ): LiveRoles {
-	const said = withLiveSteward(
-		orchestrationRoles(orchestration, signature),
-		live,
-		session,
-	);
+	const said = withLiveSteward(stewardRole(orchestration), live, session);
 	const own = orchestration.steward ?? orchestration.stewards;
 	if (own !== undefined || !counted) return { said, roles: said, clash: [] };
 	const others = live.filter((one) => one.session !== session);

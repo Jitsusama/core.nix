@@ -1062,8 +1062,8 @@ enum Action {
     /// dash. A session running as a worker's account, which can't reach
     /// the node's own socket, sprouts through the worker socket instead:
     /// a lane on its own machine below its own hold, in its tree or a
-    /// folder within it, or with --on a lane on a machine beside its own,
-    /// in a tree that machine cuts for the zone --in names; strict, or at
+    /// folder within it, or with --on a lane on that machine or one beside
+    /// it, in a tree the machine cuts for the zone --in names; strict, or at
     /// the fence level where it begins on a worker machine. A model, a need, a
     /// cell it comes from and a name for its start go with it, counted
     /// toward its own cell whatever cell it names; --join starts it
@@ -3976,7 +3976,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Balance(asked) => balance(reads, &realm, asked),
         Action::Placements(asked) => placements(reads, asked),
-        Action::Timings(asked) => timings(&asked),
+        Action::Timings(asked) => timings(&realm, &asked),
         Action::Swarm {
             words,
             output,
@@ -4122,10 +4122,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             limit,
             lines: Lines,
         } => tabled::read(reads, &Request::Messages { groups, limit }),
-        Action::Send(sending) => {
-            let (said, text) = sending.said();
-            send(&socket, said, text)
-        }
+        Action::Send(sending) => sending.sent(&socket, via_worker),
         Action::Flows(Lines) => print_reply(&socket, &Request::Flows),
         Action::Attach(asked) => return attach_asked(&realm, &socket, asked),
         Action::Holder {
@@ -6527,8 +6524,8 @@ fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
 fn open_node(here: Here, realm: String, copies: &Copies) -> io::Result<(Folders, Realm, Places)> {
     let opened = open_as(here, realm, place::settle_realm)?;
     let dials_in = copies_dialling_in(&opened.0, &opened.1.machine, copies.dials_in.as_deref());
-    let store = (opened.0.told_copies(copies.named.as_deref())).told_copies_dial_in(dials_in);
-    Ok((store, opened.1, opened.2))
+    let store = (opened.0.writing_together()).told_copies(copies.named.as_deref());
+    Ok((store.told_copies_dial_in(dials_in), opened.1, opened.2))
 }
 
 /// The name `told` by `--copies-link-in` as this node takes it, on

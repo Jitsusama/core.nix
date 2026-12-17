@@ -48,6 +48,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
@@ -8252,11 +8253,17 @@ Singleton {
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Or as an ask its session's harness, started again, says
                 // under a new count (WantRaisings.js's wantAgain), which
-                // the one it last rang for is then kept by.
+                // the one it last rang for is then kept by: by its want
+                // and that count, so a bell held for his absence, the
+                // lock, held notices or a call is spent as one rung is,
+                // and sounds at no later start.
                 const again = WantRaisings.wantAgain(raisings, session.address, thing);
                 rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
                 // Gone by the bell, whatever comes of it below: what
-                // comes up from beneath this one is asked of that.
+                // comes up from beneath this one is asked of that. What
+                // the journal is told of this one is asked of what was
+                // kept before it went by.
+                const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
@@ -8264,6 +8271,14 @@ Singleton {
                     told[raising] = true;
                 if (was)
                     continue;
+                // Its want never went by the bell and its sum did, under
+                // another want of its session and kind: said with both
+                // wants, whatever comes of its bell, since a start that
+                // says an ask again under another start comes so, and is
+                // judged as a new ask is (WantMoves.js's wantElsewhere).
+                const under = WantMoves.wantElsewhere(before, session.address, thing);
+                if (under !== "")
+                    console.info(WantMoves.wantMoved(session.address, thing, wordsShown, under));
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
@@ -8272,6 +8287,14 @@ Singleton {
                 if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
                         wordsShown, again ? "again" : "beneath"));
+                    // One a start said again under another sum than the
+                    // one that went by says both, so how often a start
+                    // moves a sum is counted (WantMoves.js's sumWent).
+                    const summed = again
+                        ? WantMoves.sumWent(before, session.address, thing) : "";
+                    if (summed !== "")
+                        console.info(WantMoves.sumMoved(session.address, thing, wordsShown,
+                            summed));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that

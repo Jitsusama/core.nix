@@ -13,6 +13,13 @@
 
 use dictation::transcript::voice_called;
 
+/// What someone in a Meet it gives no name for is listed as (meet.rs). It
+/// may stand for several people, so no voice is sure to be them, which
+/// would write its lines under these words as a name, and none is set
+/// aside from the other voices for them: a voice heard only while they
+/// were in may be them, and stays numbered.
+pub const UNNAMED: &str = "someone Meet hasn't named";
+
 /// How far apart Meet's clock and this laptop's, and when a take is said
 /// to start and when its words were, may be: a person is taken as there
 /// from this long before they joined to this long after they left.
@@ -73,10 +80,10 @@ pub fn who(present: &[Present], spoke: &[Spoke], voices: usize) -> Vec<Who> {
                 .collect()
         })
         .collect();
-    let direct = sure(&could, &heard);
+    let direct = sure(&could, &heard, &people);
     let mut can = could.clone();
     loop {
-        let sure = sure(&can, &heard);
+        let sure = sure(&can, &heard, &people);
         let mut changed = false;
         for voice in (0..voices).filter(|&voice| heard[voice] && sure[voice].is_none()) {
             let before = can[voice].len();
@@ -147,14 +154,15 @@ fn there(name: &str, present: &[Present], take: &Spoke) -> bool {
         })
 }
 
-/// The person each voice is sure to be: the only one it `can` be, as long
-/// as it was `heard` saying words and no other voice can be only them.
-fn sure(can: &[Vec<usize>], heard: &[bool]) -> Vec<Option<usize>> {
+/// The person of `people` each voice is sure to be: the only one it `can`
+/// be, as long as it was `heard` saying words, no other voice can be only
+/// them, and they aren't `UNNAMED`, who may be several.
+fn sure(can: &[Vec<usize>], heard: &[bool], people: &[&str]) -> Vec<Option<usize>> {
     let only: Vec<Option<usize>> = can
         .iter()
         .zip(heard)
         .map(|(can, &heard)| match can.as_slice() {
-            [one] if heard => Some(*one),
+            [one] if heard && people[*one] != UNNAMED => Some(*one),
             _ => None,
         })
         .collect();
@@ -216,6 +224,19 @@ mod tests {
             named,
             [is("Ada")],
             "a voice heard only while Ada was the one other in wasn't named Ada"
+        );
+    }
+
+    #[test]
+    fn someone_meet_hasnt_named_is_nobody_for_sure_and_sets_nobody_aside() {
+        let present = [present(UNNAMED, 0, None), present("Ada", 5, None)];
+        let named = who(&present, &[spoke(0, 1), spoke(1, 10)], 2);
+        assert_eq!(
+            named,
+            [may_be(&[UNNAMED]), may_be(&[UNNAMED, "Ada"])],
+            "a voice heard while only those Meet hasn't named were in was written under \
+             those words as a name, or the next voice was then guessed to be Ada, though \
+             it may be another of them"
         );
     }
 

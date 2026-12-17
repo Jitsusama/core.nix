@@ -203,9 +203,10 @@ hand. `every-launcher-sentence-quotes-what-it-was-given` fails a sentence
 that works out anything else, unless `launcher-sentences-said-bare.txt`
 lists it with why it may stand bare (a number, a clock's time, a session's
 address, a word of the launcher's own) and how many times its file says
-it, so a new sentence fails until its part is quoted or counted. The six
-that escape a text and then cut its quotes off are listed there as owed,
-and none is added.
+it, so a new sentence fails until its part is quoted or counted. An act's
+key, a refusal's code and a walk's rows are quoted with reports off as on
+(`ActsSaid.js`), and bare only where the launcher's own word stands for
+none, as `row` and `no answer`.
 
 ## Checking
 

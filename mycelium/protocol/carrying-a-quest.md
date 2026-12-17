@@ -607,6 +607,36 @@ named, one of a quest with another session standing on the made machine,
 and any asked on a made machine started as one no person works on, go as
 before.
 
+The machine that made both hears of a carry between two machines it
+made from the one the session left, which tells it of the carries
+that left it (see A Link), whether its node answered while the carry
+was made or not. Each minute its node reads what the machines it made
+told it so and, for each carry that left its teller for another
+machine it made, gives that machine the quest as a carry it asks
+itself gives it (A Carry an Orchestrator Orders, below): where the
+machine held nothing of the quest its mark in `given` is the carry's
+own, as that ask writes it, a gift to read becomes a session marked
+as the person's, and a machine that writes the quest already is left
+as it is. So what the session writes of the quest's record where it landed
+is taken home. A machine's word gives no more than that machine
+holds. The quest is one this node's own marks say the teller was
+given to write, whole or as a session. The teller is one this node's
+own link let in as a worker, and the machine the session went to is
+such a one or one its own book names for agents, whatever either
+says of itself. The carry names its teller as `from`,
+says its session left and refused nothing. A quest a person took back
+from the machine the session went to stays taken back, however often
+the carry is told, until a person gives it there by hand again. And
+none is given where a carry this node asks would give none: on a
+quest this machine doesn't share, or shares only for those under it,
+or while its handover here names a secret. The node judges each told
+carry again every minute by what it keeps then, so a quest the teller
+is given after is given then. Its log says each gift, and how it is
+taken back, and once each thing that withholds one. A made machine
+gone before the one that made it hears it tells nothing, and one
+tells of a carry for a day: where the machine that made it hears
+nothing of it for longer, the carry gives nothing.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where
@@ -1230,7 +1260,12 @@ that machine's claim: it is taken as from the machine its folder names
 and of the quest whose scratch it came home to, whatever it says, and
 a line that names a quest, a machine, a session or the step it failed
 at by other than letters, digits, dots, dashes and underscores is no
-line. A line stamped more than a minute ahead is of no hour yet.
+line. Where its move went is that machine's word too, and the one
+line is sent on, so it names that machine only where it is the one
+that reads, or one its book (`made.jsonl`) says its realm's node made,
+let go since or not; any other is said as `a machine it doesn't know`.
+A line of its own timings names where its own node carried to. A line
+stamped more than a minute ahead is of no hour yet.
 
 A move took its carry's `ms`, said in seconds to a tenth. Its steps
 are the carry's, two of them opened where a file says what filled
@@ -2428,6 +2463,24 @@ asked of the node as the session was judged when it asked the carry,
 while it still ran: who asked, the session its start counts toward, and
 whether it was shown unfenced. Its start is judged as a client's would
 be on every other count. A node sharing no quest refuses the carry.
+So does a node that couldn't share the session's quest: one that
+keeps no folder of it, as `NAME keeps no folder of QUEST, so a carry
+would end ADDRESS and share nothing; none is made. Share the hypha
+with NAME from a machine that keeps it, then ask again`, and one
+whose record of it waits for another machine's copy, as `ADDRESS
+isn't carried to MACHINE:` and then the words a share of it from
+there is refused in (A Shared Quest). The share step refuses both,
+and by then the session was told, carried its work into the handover
+and ended, so each is refused as the carry is judged, after every
+refusal of the machine it goes to and before the last thing a carry
+is judged by, whether its session is shown to be the realm's work
+(above), with nothing kept and nobody told. A node that shares no
+quests reads no folder and refuses no carry by this: the command
+that carries the rest shares from places of its own. Every carry a
+node makes is judged so, on its own socket and its worker socket
+alike: an orchestrator's order, a program's ask of a made machine's
+session and the node's own look to ease its machine, as well as a
+session's own.
 So does a node whose person stopped agents' starts, of a session
 that asks as an agent, a made machine's session among them, while that
 stop stands or whether it stands can't be told: the stop would refuse
@@ -2643,11 +2696,14 @@ the leaving machine learns nothing of what it holds. The node's log
 says of a carry so asked `, on MACHINE's own word`. The quest's
 record crosses with a session so carried, over the same link and
 from the leaving machine alone: each file of it a made machine may
-write, and its README as a first copy (A Shared Quest). KNOWN WRONG:
-what a session so carried writes of its quest on the machine it
-landed on reaches the machine that made the two by no road, since
-that machine gave the landing machine no such quest and takes nothing
-of one it never gave; the session can't carry itself back to the
+write, and its README as a first copy (A Shared Quest). What a
+session so carried writes of its quest on the machine it landed on
+is taken by the machine that made the two once that machine hears of
+the carry and gives the landing machine the quest (above), and not
+before, since it takes nothing of a quest it never gave. KNOWN WRONG:
+where the machine that made the two never hears of the carry, what
+the session writes stays on the machine it landed on; the session
+can't carry itself back to the
 machine it left, which holds the quest, nor on to a third before the
 quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the

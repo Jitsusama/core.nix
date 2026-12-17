@@ -44,6 +44,8 @@
   "WaitingOnYou.qml"
   "Waiting.js"
   "WaitingAfar.js"
+  # What a start moved of an ask that went by the bell, read by Sessions.qml.
+  "WantMoves.js"
   "WantRaisings.js"
   "WantSums.js"
   "WantsLeft.js"

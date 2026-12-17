@@ -9,6 +9,7 @@
 //! strictly fenced or whose fence can't be read, and one whose
 //! quest a person took back from the machine it would go to.
 
+use super::super::shown::shares_in;
 use super::super::told_ordered::refuses;
 use super::*;
 
@@ -41,16 +42,6 @@ fn declares(socket: &Path, leaves_by: Option<&str>) {
     }
     fs::write(socket.with_file_name("declared.json"), said.to_string())
         .expect("what skiff declares is written");
-}
-
-/// Where skiff keeps the quests it shares, under `places`.
-fn shares_in(places: &Path) -> Places {
-    Places {
-        quests: places.join("quests"),
-        scratch: places.join("scratch"),
-        home: places.join("home"),
-        state: places.join("state"),
-    }
 }
 
 /// Skiff's node sharing HARBOR's quest from `dir`, HARBOR's session

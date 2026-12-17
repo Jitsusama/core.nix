@@ -1523,7 +1523,18 @@ hold ran is not run again, so a session a shell's script ran is begun
 as the agent itself and never through that script. It begins in the
 folder the session said it ran in where that is the folder its
 hold's program started in or lies within it, and otherwise in that
-folder. A line that says no fence is begun as the person's own; one
+folder. On a machine whose sessions run as an account of their own,
+a launcher may begin a session's program elsewhere than its hold's
+folder: a carry's arrival is begun in a tree its harness cut, while
+its hold stands in that account's home. There a line that no other
+account could have written, that keeps no tree and no mark of having
+begun with none, is begun in the folder its session said, wherever
+that lies, where that is a whole path with no `..` in it. Begun in
+its hold's folder instead, pi would find the session's log under
+another folder and ask whether to fork it. Where the folder is closed
+to the node's account the line waits as a closed folder does, below,
+and is begun nowhere in its place.
+A line that says no fence is begun as the person's own; one
 that says a fence is begun as an agent's start in that fence, never
 a looser one, and strictly where it says nothing of a fence; a line
 saying looser than strict is believed only where no other account
@@ -1877,7 +1888,8 @@ their lines there anew as it starts, and reads nothing of the folder it
 kept them in before, so the tree each such session ran in, kept beside its
 line as `<id>.tree`, stays behind. A line with no tree is begun in the
 folder its session last said it stood in, where that lies within its
-hold's folder, and else in its hold's folder, and in no tree. Each such
+hold's folder or its machine's sessions run as an account of their
+own, and else in its hold's folder, and in no tree. Each such
 file is its keeper's to copy beside the line, as the node's account
 and closed to every other, before the session is next begun.
 

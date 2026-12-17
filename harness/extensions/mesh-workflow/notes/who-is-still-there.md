@@ -95,8 +95,7 @@ which is said twice rather than to nobody. On one machine it
 still holds the address as before: its presence lists its own
 address first and the hypha's next, which every rule for the
 one holder of an address reads as holding it, so a second
-session of the hypha there leaves it the address, and it still
-says what it orchestrates. A line signed with the address
+session of the hypha there leaves it the address. A line signed with the address
 after that is the other holder's, and is heard. The same goes
 for an older hypha's address a session with no hypha loaded
 signs with. The lane's own node

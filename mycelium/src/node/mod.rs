@@ -12217,12 +12217,11 @@ impl<S: Store> Shared<S> {
     /// as left, since it is kept only once that node said its session
     /// went, and those it is asking them to make now
     /// ([`Self::tell_asking`]), none of them left or asked over a day
-    /// ago; and lets go of those
-    /// another machine told of once no link has carried it for a day,
-    /// under that machine's claim, so never while a link holds it:
-    /// the claim is what keeps each put of what a machine told apart
-    /// from the next ([`link::run`] takes it before it keeps anything
-    /// a machine told).
+    /// ago; and lets go of those another machine told of once no link
+    /// has carried it for a day, under that machine's claim, so never
+    /// while a link holds it: the claim is what keeps each put of what
+    /// a machine told apart from the next ([`link::run`] takes it
+    /// before it keeps anything a machine told).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -13382,10 +13381,10 @@ impl<S: Store> Shared<S> {
     /// what is held is looked at and the machine kept awake while work
     /// wants it, says where the queue's record it is told of stops or
     /// starts reading and what one found in its data home does, tells its
-    /// links of its carries, judges which tree and
-    /// files networks stand, lets go of machines made whose time is up
-    /// and that no link reaches, and takes away the tokens it was fed that
-    /// ran out, answering what it runs on.
+    /// links of its carries and gives by those its workers told it of,
+    /// judges which tree and files networks stand, lets go of machines
+    /// made whose time is up and that no link reaches, and takes away the
+    /// tokens it was fed that ran out, answering what it runs on.
     fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
@@ -13395,7 +13394,7 @@ impl<S: Store> Shared<S> {
         self.hand_over(&here);
         drop(self.judge_sessions_apart());
         self.cross_waiting();
-        self.tell_carries();
+        self.carries_each_minute();
         self.read_arrivals();
         drop(self.tell_idle_apart());
         // A making is what forms, leaves and fades a tree's or a folder's
@@ -14497,7 +14496,7 @@ impl<S: Store> Shared<S> {
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
             Request::Machines => Ok(Response::Machines(
-                self.with_makes_marked(self.as_carried(self.as_heard(self.machines()))),
+                self.with_makes_marked(self.as_carried(self.as_heard(self.machines_and_left()))),
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
@@ -18031,17 +18030,6 @@ impl<S: Store> Shared<S> {
         full.remove(&there.name)
     }
 
-    /// The places this machine shares quests from, which a carry it
-    /// carries on reads its handover in; refused where it shares none.
-    fn shares_to_carry(&self) -> Result<Arc<Places>, String> {
-        self.shares.clone().ok_or_else(|| {
-            format!(
-                "{} shares no hypha, so it carries no session's work",
-                self.machine
-            )
-        })
-    }
-
     /// The fence each of `here` runs in, as a carry would judge it, so a
     /// look never chooses one the carry refuses for its fence: one
     /// claiming none, or looser than it was seen in, has none.
@@ -18932,6 +18920,7 @@ impl<S: Store> Shared<S> {
         }
         let tainted = |there| arrival_tainted(&address, there);
         there.as_ref().and_then(tainted).map_or(Ok(()), Err)?;
+        self.shares_what_it_carries(&extra, (&address, to))?;
         self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
         ordered_as_judged(&mut body, by, declared);
@@ -25891,6 +25880,8 @@ mod tests {
     mod held_open;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And a carry of a quest its machine couldn't share.
+    mod shared_from;
     // And a share of a quest made there that a seat asks of its node.
     mod shares_quest;
     // And the fence such a seat is judged by for what it senses.
@@ -25962,6 +25953,7 @@ mod tests {
     mod carries_counted;
     mod stops;
     mod stops_asked;
+    mod told_beside;
     // And what a node told of idle lanes, kept past its own life.
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.

@@ -59,6 +59,8 @@ use tokio::time::Instant;
 
 use super::folders::sent_since;
 
+pub(super) mod since;
+
 /// How far back from its listing a record's hour reaches, in
 /// milliseconds: as long as a link holds a message back before it
 /// sets it aside ([`crate::link`]), so nearly all a link holds back
@@ -101,7 +103,7 @@ impl Record {
 
 /// The hour of a record: what was held back of the messages sent
 /// since ten minutes at most before an hour before it was listed.
-#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Hour {
     /// When the hour was listed, in milliseconds since the epoch: it
@@ -228,6 +230,26 @@ struct Shared {
     /// Whether the last keep that listed the hour found a folder of
     /// it unlisted, which is said once until one lists.
     faulted: bool,
+    /// What a store that writes its claims together holds of each
+    /// machine's record.
+    pairs: HashMap<String, Pair>,
+}
+
+/// What a store that writes what moved in its claims together holds
+/// of one machine's record and of what is older beside it.
+#[derive(Debug, Clone)]
+pub(super) struct Pair {
+    /// The hour's record as the last keep made it.
+    pub(super) hour: Hour,
+    /// What is older than its hour, as that keep made it.
+    pub(super) older: Vec<String>,
+    /// The hour's record as this store last wrote it whole, by the
+    /// name its bytes go by: none where it wrote none.
+    pub(super) stood: Option<(String, Hour)>,
+    /// What is older as this store last wrote it whole, the same.
+    pub(super) stood_older: Option<(String, Vec<String>)>,
+    /// Whether a keep moved either since they were written out.
+    pub(super) unwritten: bool,
 }
 
 impl Keeps {
@@ -279,7 +301,76 @@ impl Keeps {
     /// hour, so the next keep writes it whatever it is: over a file
     /// given up as one that won't open.
     pub(super) fn unwrote(&self, machine: &str) {
-        self.shared().older.remove(machine);
+        let mut shared = self.shared();
+        shared.older.remove(machine);
+        if let Some(pair) = shared.pairs.get_mut(machine) {
+            pair.stood_older = None;
+        }
+    }
+
+    /// Holds `hour` and `older` as what a keep made of `machine`'s
+    /// record, to be written out with what else moved.
+    pub(super) fn made(&self, machine: &str, hour: Hour, older: Vec<String>) {
+        let mut shared = self.shared();
+        // What a keep that writes each whole noted as written of what
+        // is older stands no more once the two are held here.
+        shared.older.remove(machine);
+        let stood = shared.pairs.remove(machine);
+        let (stood, stood_older) =
+            stood.map_or((None, None), |pair| (pair.stood, pair.stood_older));
+        let pair = Pair {
+            hour,
+            older,
+            stood,
+            stood_older,
+            unwritten: true,
+        };
+        shared.pairs.insert(machine.to_owned(), pair);
+    }
+
+    /// What the last keep made of `machine`'s record, where this
+    /// store holds it.
+    pub(super) fn pair(&self, machine: &str) -> Option<Pair> {
+        self.shared().pairs.get(machine).cloned()
+    }
+
+    /// Each machine whose record a keep moved since it was written
+    /// out, with what is held of it.
+    pub(super) fn unwritten(&self) -> Vec<(String, Pair)> {
+        let shared = self.shared();
+        let unwritten = shared.pairs.iter().filter(|(_, pair)| pair.unwritten);
+        unwritten
+            .map(|(machine, pair)| (machine.clone(), pair.clone()))
+            .collect()
+    }
+
+    /// Notes that `machine`'s record was written out as `wrote` held
+    /// it, its wholes now standing as `wrote` says: written, unless
+    /// a keep moved it meanwhile.
+    pub(super) fn wrote_out(&self, machine: &str, wrote: Pair) {
+        let mut shared = self.shared();
+        if let Some(pair) = shared.pairs.get_mut(machine) {
+            pair.unwritten = pair.hour != wrote.hour || pair.older != wrote.older;
+            pair.stood = wrote.stood;
+            pair.stood_older = wrote.stood_older;
+        }
+    }
+
+    /// Holds nothing of `machine`'s record any more, as once another
+    /// write stands in its place.
+    pub(super) fn unmade(&self, machine: &str) {
+        self.shared().pairs.remove(machine);
+    }
+
+    /// Takes `machine`'s wholes as in doubt, a write of one having
+    /// failed: what the keep made stays held and unwritten, and the
+    /// next write-out writes both whole.
+    pub(super) fn doubted(&self, machine: &str) {
+        if let Some(pair) = self.shared().pairs.get_mut(machine) {
+            pair.stood = None;
+            pair.stood_older = None;
+            pair.unwritten = true;
+        }
     }
 
     /// Notes whether a keep's listing of the hour `failed`, and

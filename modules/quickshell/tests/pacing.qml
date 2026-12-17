@@ -2885,57 +2885,60 @@ QtObject {
         check(failures, "and its words quoted while they're on",
             Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: true }),
             'wifi left "door \\"x" unanswered, 23 ms after its key');
-        // An act's key is said bare while reports are on, as the desktop's
-        // tests read it, but a calendar's words in it still can't end the line,
-        // nor can a key the launcher says whole with them off.
+        // An act's key is said quoted whole, on or off, since a source or a
+        // daemon wrote it, so a calendar's words in it can't end the line or
+        // read as the launcher's own; only the launcher's word for no key is bare.
         check(failures, "an act's key is said by its verbs with reports off",
-            ActsSaid.actShown("verb:calendar:no", false), "verb:calendar:no");
+            ActsSaid.actShown("verb:calendar:no", false), '"verb:calendar:no"');
         check(failures, "but not a calendar's words",
-            ActsSaid.actShown("verb:calendar:Standup with Dr Smith", false), "verb:calendar");
+            ActsSaid.actShown("verb:calendar:Standup with Dr Smith", false), '"verb:calendar"');
         check(failures, "and an act of another kind by its daemon's own words",
-            ActsSaid.actShown("displays:night-light", false), "displays:night-light");
+            ActsSaid.actShown("displays:night-light", false), '"displays:night-light"');
         check(failures, "but a window's by its app, as its row is",
-            ActsSaid.actShown("window:Firefox:Inbox", false), "window:Firefox");
+            ActsSaid.actShown("window:Firefox:Inbox", false), '"window:Firefox"');
         check(failures, "and one with no title by its kind, even where its app is an act's word",
-            ActsSaid.actShown("window:mail", false), "window");
+            ActsSaid.actShown("window:mail", false), '"window"');
         check(failures, "and a record's by its kind, whatever its network's name is shaped as",
-            ActsSaid.actShown("row:wifi:network:eduroam", false), "wifi");
+            ActsSaid.actShown("row:wifi:network:eduroam", false), '"wifi"');
         check(failures, "and a daemon's own act no further than its act",
-            ActsSaid.actShown("displays:sleep:eduroam", false), "displays:sleep");
-        check(failures, "and a key of one word, which may be a record's name, as a row",
+            ActsSaid.actShown("displays:sleep:eduroam", false), '"displays:sleep"');
+        check(failures, "and a key of one word, which may be a record's name, as a row, bare",
             ActsSaid.actShown("eduroam", false), "row");
         check(failures, "as is an act with no key", ActsSaid.actShown(undefined, false), "row");
+        check(failures, "on as off", ActsSaid.actShown(undefined, true), "row");
         check(failures, "and one whose second part is a name, not an act, by its kind alone",
-            ActsSaid.actShown("wifi:eduroam", false), "wifi");
+            ActsSaid.actShown("wifi:eduroam", false), '"wifi"');
         check(failures, "but by its kind where what follows isn't an act, as a person's name",
-            ActsSaid.actShown("person:ada", false), "person");
+            ActsSaid.actShown("person:ada", false), '"person"');
         check(failures, "and a verb no further than keyShown says it",
-            ActsSaid.actShown("verb:notice:offer:reply-alice", false), "verb:notice:offer");
+            ActsSaid.actShown("verb:notice:offer:reply-alice", false), '"verb:notice:offer"');
         check(failures, "and the launcher's own whole",
-            ActsSaid.actShown("place:Programs", false), "place:Programs");
-        check(failures, "and bare while they're on",
-            ActsSaid.actShown("verb:wifi-join", true), "verb:wifi-join");
+            ActsSaid.actShown("place:Programs", false), '"place:Programs"');
+        check(failures, "and whole while they're on",
+            ActsSaid.actShown("verb:wifi-join", true), '"verb:wifi-join"');
         check(failures, "its line breaks and quotes escaped",
             ActsSaid.actShown('verb:calendar:a "b"\nlauncher: x', true),
-            'verb:calendar:a \\"b\\"\\nlauncher: x');
+            '"verb:calendar:a \\"b\\"\\nlauncher: x"');
         check(failures, "but an own kind's key holding a line break by its kind alone",
-            ActsSaid.actShown("place:x\nlauncher: y", false), "place");
-        // A refusal's code, which its line says whole, escaped as a key is.
+            ActsSaid.actShown("place:x\nlauncher: y", false), '"place"');
+        // A refusal's code, which its line says whole, quoted as a key is,
+        // and bare only the launcher's own words for none.
         const refusing = { error: { code: "refused", refused: "WrongPassword" } };
         check(failures, "a refusal says the daemon's own reason first",
-            ActsSaid.codeShown(refusing), "WrongPassword");
+            ActsSaid.codeShown(refusing), '"WrongPassword"');
         check(failures, "and its code where it gives none",
-            ActsSaid.codeShown({ error: { code: 'go"ne\n' } }), 'go\\"ne\\n');
+            ActsSaid.codeShown({ error: { code: 'go"ne\n' } }), '"go\\"ne\\n"');
         check(failures, "and that it gave none", ActsSaid.codeShown({}), "no code");
         // A refusal that came after the line was done, as the : line's
         // journal says it once Joel has typed on.
+        const unread = ActsSaid.codeShown({ error: { code: "unread" } });
         check(failures, "a late refusal says its code and how many letters with reports off",
-            ActsSaid.refusalShown("couldn't dim Harbour", "unread", false), "unread, 20 letters");
+            ActsSaid.refusalShown("couldn't dim Harbour", unread, false), '"unread", 20 letters');
         check(failures, "or the letters alone where no code came with it",
             ActsSaid.refusalShown("couldn't dim Harbour", "", false), "20 letters");
         check(failures, "and its code and words quoted while they're on",
-            ActsSaid.refusalShown("no\nlauncher: x", "unread", true),
-            'unread, "no\\nlauncher: x"');
+            ActsSaid.refusalShown("no\nlauncher: x", unread, true),
+            '"unread", "no\\nlauncher: x"');
         check(failures, "or its words alone where no code came with them",
             ActsSaid.refusalShown("no", "", true), '"no"');
         check(failures, "or that no answer came", ActsSaid.codeShown(null), "no answer");
@@ -2958,14 +2961,14 @@ QtObject {
         // A program holding a power profile names itself, so with reports
         // off its id is said as a window's app is.
         check(failures, "a program's id is said whole with reports off where it's an app's name",
-            Presented.appShown("org.gnome.Software", false), "org.gnome.Software");
+            Presented.appShown("org.gnome.Software", false), '"org.gnome.Software"');
         check(failures, "but as app where it's words of its own",
             Presented.appShown("Backing up Harbour", false), "app");
         check(failures, "or nothing", Presented.appShown(undefined, false), "app");
         check(failures, "and whole while they're on",
-            Presented.appShown("Backing up Harbour", true), "Backing up Harbour");
+            Presented.appShown("Backing up Harbour", true), '"Backing up Harbour"');
         check(failures, "its line breaks escaped, so an id can't forge a line",
-            Presented.appShown("a\nlauncher: b", true), "a\\nlauncher: b");
+            Presented.appShown("a\nlauncher: b", true), '"a\\nlauncher: b"');
         // A link from outside is a page's words, so its line says whom it
         // named by kind and how many letters with reports off.
         check(failures, "a link's session is said by its kind and letters with reports off",
@@ -2982,13 +2985,13 @@ QtObject {
         check(failures, "new work's session is said by its letters with reports off",
             ActsSaid.whenceShown("LISTEN", false), "from a session, 6 letters");
         check(failures, "and whole while they're on",
-            ActsSaid.whenceShown("LISTEN", true), "from LISTEN");
+            ActsSaid.whenceShown("LISTEN", true), 'from "LISTEN"');
         // Sprouting.js gives only a session address, but this line says
         // what it's given, so one with a break can't forge another.
         check(failures, "and its line breaks escaped, so a session's can't forge a line",
-            ActsSaid.whenceShown("A\nB", true), "from A\\nB");
+            ActsSaid.whenceShown("A\nB", true), 'from "A\\nB"');
         check(failures, "and the breaks JSON leaves bare escaped too",
-            ActsSaid.whenceShown("A\u2028launcher: B", true), "from A\\u2028launcher: B");
+            ActsSaid.whenceShown("A\u2028launcher: B", true), 'from "A\\u2028launcher: B"');
         check(failures, "and one naming no session here as that with reports off",
             ActsSaid.whenceShown(undefined, false), "from no session here");
         check(failures, "and on", ActsSaid.whenceShown(undefined, true), "from no session here");
@@ -2997,11 +3000,11 @@ QtObject {
         const walked = [{ name: "Networks", key: "place:networks" },
             { name: "Harbour House", key: "wifi:Harbour House" }, { name: "Join" }];
         check(failures, "a walk's rows are said by their kinds with reports off",
-            ActsSaid.pathShown(walked, false), "place:networks \u203a wifi \u203a answer");
+            ActsSaid.pathShown(walked, false), '"place:networks \u203a wifi \u203a answer"');
         check(failures, "and quoted whole while they're on, so a name can't forge a line",
             ActsSaid.pathShown([{ name: "a\nlauncher: b" }], true), '"a\\nlauncher: b"');
         check(failures, "and a key of the launcher's kinds holding a line break by its kind",
-            ActsSaid.pathShown([{ key: "place:a\nlauncher: b" }], false), "place");
+            ActsSaid.pathShown([{ key: "place:a\nlauncher: b" }], false), '"place"');
         // The shell's own failure may quote what it failed on.
         check(failures, "the shell's failure is said by its kind with reports off",
             ActsSaid.failureShown(new SyntaxError("Unexpected token Harbour"), false),

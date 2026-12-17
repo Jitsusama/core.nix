@@ -70,9 +70,8 @@ Pieces, so a change to one piece touches that piece's note.
   A message to `#quest/5gv2ah`
   reaches every peer on that hypha or under it. Scopes follow
   the work and are not left while it is there.
-- **Orchestration:** a hypha marked `orchestrator: true`, played
-  by the session with it loaded, which orchestrates every hypha
-  below it up to the next marked one
+- **Orchestration:** none. No session answers to one above it,
+  and a mark a hypha's README still carries is read by nothing
   ([Orchestration](notes/orchestration.md)).
 - **Steward:** a hypha marked `steward: true` carries what needs
   the person from every hypha below it, up to the next steward

@@ -98,7 +98,7 @@ describe("unorchestrate", () => {
 
 		expect(marked()).toBeUndefined();
 		expect(journeyOf(state.questDir ?? "")).toContain(
-			"No longer orchestrating",
+			"Its orchestrator mark is cleared",
 		);
 	});
 
