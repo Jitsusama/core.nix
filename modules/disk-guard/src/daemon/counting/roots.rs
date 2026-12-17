@@ -16,10 +16,11 @@ pub(super) struct Roots<'a> {
     /// Those on no disk: one that isn't there, as on a disk not
     /// mounted yet.
     absent: Vec<&'a PathBuf>,
-    /// How many lie on a mount served from elsewhere: on no disk of
-    /// this machine's, and looked at no further, since a look at one
-    /// whose server is gone waits as long as the mount does.
-    away: usize,
+    /// Those on a mount served from elsewhere, each with why it is
+    /// refused, which names the mount: on no disk of this machine's,
+    /// and looked at no further, since a look at one whose server is
+    /// gone waits as long as the mount does.
+    pub(super) away: Vec<(&'a PathBuf, String)>,
 }
 
 impl<'a> Roots<'a> {
@@ -42,7 +43,7 @@ impl<'a> Roots<'a> {
     /// Whether any root is declared at all.
     pub(super) fn declared(&self) -> bool {
         let here = self.placed.is_empty() && self.linked.is_empty() && self.absent.is_empty();
-        self.away > 0 || !here
+        !self.away.is_empty() || !here
     }
 }
 
@@ -60,13 +61,15 @@ pub(super) fn roots<'a>(classes: &'a BTreeMap<String, Class>, placing: &Placing)
         placed: Vec::new(),
         linked: Vec::new(),
         absent: Vec::new(),
-        away: 0,
+        away: Vec::new(),
     };
     for root in classes.values().flat_map(|class| &class.roots) {
         match placing(root) {
             Ok(Some(disk)) => found.placed.push((root, disk)),
             Ok(None) => found.linked.push(root),
-            Err(error) if crate::pool::is_away(&error) => found.away += 1,
+            Err(error) if crate::pool::is_away(&error) => {
+                found.away.push((root, error.to_string()))
+            }
             Err(_) => found.absent.push(root),
         }
     }
@@ -96,11 +99,14 @@ pub(super) fn reads_there(_root: &Path, walks: bool) -> bool {
 /// A root on one of the disks `short`, whose count a stop cut short
 /// before, comes after every other: a disk too large to count in the
 /// hours a night has would else be begun first each night, and keep
-/// every disk after it from ever being counted.
+/// every disk after it from ever being counted. Among those the one
+/// cut short longest ago comes first, `short` holding them in the
+/// order they were cut: taken in the classes' order, a disk stopped
+/// once behind one no night can finish waited behind it for good.
 pub(super) fn untried<'a>(
     placed: &[(&'a PathBuf, u64)],
     passed: &dyn Fn(&Path, u64) -> bool,
-    short: &BTreeSet<u64>,
+    short: &[u64],
 ) -> Option<(&'a PathBuf, u64)> {
     let left = || {
         placed
@@ -109,7 +115,53 @@ pub(super) fn untried<'a>(
             .filter(|(root, disk)| !passed(root, *disk))
     };
     let whole = left().find(|(_, disk)| !short.contains(disk));
-    whole.or_else(|| left().next())
+    let cut = || {
+        short
+            .iter()
+            .find_map(|cut| left().find(|(_, disk)| disk == cut))
+    };
+    whole.or_else(cut)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::untried;
+    use std::path::{Path, PathBuf};
+
+    // Two disks cut short are asked through in the order they were
+    // cut, after every disk that wasn't: in the classes' order, the
+    // one no night can finish kept the other behind it every night.
+    #[test]
+    fn of_the_disks_cut_short_the_one_cut_longest_ago_is_asked_through_first() {
+        let roots = ["/a", "/b", "/c"].map(PathBuf::from);
+        let placed: Vec<_> = roots.iter().zip(1_u64..).collect();
+        let next = |short: &[u64], done: u64| {
+            let passed = |_: &Path, disk: u64| disk == done;
+            untried(&placed, &passed, short).map(|(_, disk)| disk)
+        };
+        assert_eq!(
+            [
+                next(&[], 0),
+                next(&[1], 0),
+                next(&[3, 1], 0),
+                next(&[1, 2, 3], 0),
+                next(&[2, 3, 1], 0),
+                next(&[2, 3, 1], 2),
+                next(&[1], 1)
+            ],
+            [
+                Some(1),
+                Some(2),
+                Some(2),
+                Some(1),
+                Some(2),
+                Some(3),
+                Some(2)
+            ],
+            "a disk cut short came before one that wasn't, or the disks cut short weren't \
+             asked through in the order they were cut, or one passed over was asked through"
+        );
+    }
 }
 
 // No case runs a night on a Mac, so its night is held only as far as

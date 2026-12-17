@@ -167,16 +167,23 @@ const NAMED: Named = Named::Mac;
 #[cfg(target_os = "linux")]
 const NAMED: Named = Named::Linux;
 
-/// The names `path` passes from the root down. A Mac reaches the
-/// folders of its data volume from its root too, `/Users` and
-/// `/System/Volumes/Data/Users` being one folder, so a path that goes
-/// on beneath that volume is named as from the root.
+/// The names `path` passes from the root down, a `..` taking back the
+/// name before it as the kernel does where no link lies on the way:
+/// left in, a path spelled out of one folder and into a share was
+/// found on no mount, and one spelled into a share and out again was
+/// refused. A Mac reaches the folders of its data volume from its
+/// root too, `/Users` and `/System/Volumes/Data/Users` being one
+/// folder, so a path that goes on beneath that volume is named as
+/// from the root.
 fn names(path: &Path, named: Named) -> Vec<&std::ffi::OsStr> {
-    let parts = path.components().filter_map(|part| match part {
-        std::path::Component::Normal(name) => Some(name),
-        _ => None,
-    });
-    let parts: Vec<_> = parts.collect();
+    let mut parts = Vec::new();
+    for part in path.components() {
+        match part {
+            std::path::Component::Normal(name) => parts.push(name),
+            std::path::Component::ParentDir => drop(parts.pop()),
+            _ => {}
+        }
+    }
     let data = ["System", "Volumes", "Data"];
     let on_it = |(name, data): (&&std::ffi::OsStr, &str)| name.eq_ignore_ascii_case(data);
     let beneath = parts.len() > data.len() && parts.iter().zip(data).all(on_it);
@@ -191,26 +198,36 @@ fn names(path: &Path, named: Named) -> Vec<&std::ffi::OsStr> {
 /// mounts only when a folder is first opened: an open of one may wait
 /// for a server that is gone. One a program of the machine's serves,
 /// as each of FUSE's is, is taken for such a one whatever it reads
-/// from, since nothing says what that program waits on.
-const AWAY: [&str; 12] = [
+/// from, since nothing says what that program waits on. The kernel
+/// marks no mount as served, so a kind this doesn't name is taken for
+/// the machine's own and opened.
+const AWAY: [&str; 19] = [
     "nfs", "nfs4", "cifs", "smb3", "smbfs", "9p", "virtiofs", "ceph", "afs", "coda", "autofs",
-    "fuse",
+    "fuse", "lustre", "beegfs", "gpfs", "orangefs", "pvfs2", "vboxsf", "prl_fs",
 ];
 
 /// Each mount `mountinfo` lists, as `/proc/self/mountinfo` reads, in
 /// its order: where it is mounted, and whether its filesystem is the
-/// machine's own, which one of a kind among `AWAY` isn't.
+/// machine's own, which one of a kind among `AWAY` isn't. Read as
+/// bytes: the kernel writes a place's name as it is but for its
+/// spaces, and read as text, one mount at a name that is none left
+/// the whole list unread and every count on the machine failing.
 #[must_use]
-pub fn mounts_of(mountinfo: &str) -> Vec<(std::path::PathBuf, bool)> {
-    let each = |line: &str| {
-        // A space within a path is written `\040`, so none holds ` - `.
-        let (mount, filesystem) = line.split_once(" - ")?;
-        let on = crate::accounting::unescaped(mount.split(' ').nth(4)?);
-        let kind = filesystem.split(' ').next()?;
-        let away = AWAY.contains(&kind) || kind.starts_with("fuse.");
+pub fn mounts_of(mountinfo: &(impl AsRef<[u8]> + ?Sized)) -> Vec<(std::path::PathBuf, bool)> {
+    let spaced = |byte: &u8| *byte == b' ';
+    let each = |line: &[u8]| {
+        // A mount's own fields, then a lone `-`, then its filesystem's:
+        // a space within a path is written `\040`, so no field holds one.
+        let on = crate::accounting::unescaped(line.split(spaced).nth(4)?);
+        let mut filesystem = line
+            .split(spaced)
+            .skip_while(|field| *field != b"-".as_slice());
+        let kind = filesystem.nth(1)?;
+        let away = AWAY.iter().any(|away| away.as_bytes() == kind) || kind.starts_with(b"fuse.");
         Some((std::path::PathBuf::from(on), !away))
     };
-    mountinfo.lines().filter_map(each).collect()
+    let lines = mountinfo.as_ref().split(|byte| *byte == b'\n');
+    lines.filter_map(each).collect()
 }
 
 /// The mount among `mounts`, each given in the kernel's order by
@@ -391,7 +408,7 @@ pub fn mounts() -> io::Result<Vec<(std::path::PathBuf, bool)>> {
         let said = format!("the kernel wouldn't list its mounts: {error}");
         io::Error::new(error.kind(), said)
     };
-    let listed = std::fs::read_to_string("/proc/self/mountinfo").map_err(unlisted)?;
+    let listed = std::fs::read("/proc/self/mountinfo").map_err(unlisted)?;
     Ok(mounts_of(&listed))
 }
 

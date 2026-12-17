@@ -391,7 +391,8 @@ fn each_disk_another_count_holds_is_said_to_wait_once_and_counted_when_let_go() 
 // A disk too large to count in the hours a night has is cut short
 // each night. Begun first each time, it would keep every disk after
 // it from ever being counted, so it goes last: on the night it was
-// cut short, and on the one after.
+// cut short, and on those after until a count of it is kept, however
+// the nights between ended. Once one is, it goes first again.
 #[test]
 fn a_disk_whose_count_a_stop_cut_short_is_asked_through_after_every_other_the_night_after() {
     let home = Home::new();
@@ -424,9 +425,13 @@ fn a_disk_whose_count_a_stop_cut_short_is_asked_through_after_every_other_the_ni
     let tomorrow = NIGHT + 20.0 * 3600.0;
     until(&mut guard, tomorrow, &|| walks(&home, "account").len() == 3);
     taken_up_at(&mut guard, tomorrow);
+    let after = tomorrow + 20.0 * 3600.0;
+    until(&mut guard, after, &|| walks(&home, "account").len() == 5);
+    taken_up_at(&mut guard, after);
     assert_eq!(
         *asked.lock().unwrap(),
-        [first.clone(), second, first],
-        "the disk whose count was cut short wasn't asked through after the other"
+        [&first, &second, &first, &first, &second].map(Clone::clone),
+        "the disk whose count was cut short wasn't asked through after the other the \
+         night after, or was still once a count of it was kept"
     );
 }
