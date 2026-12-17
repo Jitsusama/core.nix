@@ -64,3 +64,73 @@ async fn a_session_told_to_carry_is_told_its_node_sends_parts_where_a_way_carrie
         "the one steer says skiff's node sends a scratch's parts to tern"
     );
 }
+
+// Parts packed for a machine that lands no bulk stream would lie on
+// the machine left with the one archive unmade, so a way that
+// carries one says nothing where the machine doesn't declare it.
+#[tokio::test]
+async fn a_machine_that_declares_no_bulk_stream_is_sent_no_parts_by_any_way() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let tern = fenced("tern", &["remote"]);
+
+    let told = told_of_bulk(&socket, tern, Some(Ok(()))).await;
+
+    assert_eq!(
+        told,
+        [Value::Null],
+        "the one steer says nothing of parts, tern declaring no bulk stream"
+    );
+}
+
+// Nor where the machine lands one and this node has no way that
+// carries one to it: none kept at all, or a provider's program
+// whose way holds no name yet, which carries none.
+#[tokio::test]
+async fn a_machine_no_way_carries_a_bulk_stream_to_is_sent_no_parts() {
+    for (name, way) in [("none", None), ("unnamed", Some(Err(Unborne::Unnamed)))] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let tern = taking_bulk(fenced("tern", &["remote"]));
+
+        let told = told_of_bulk(&socket, tern, way).await;
+
+        assert_eq!(
+            told,
+            [Value::Null],
+            "the one steer says nothing of parts, the way to tern being {name}"
+        );
+    }
+}
+
+// The word is the node's to lay: an orchestrator that says it of a
+// machine this node sends no parts to has its carry made, and its
+// session told nothing of parts.
+#[tokio::test]
+async fn an_askers_word_that_parts_are_sent_is_never_written() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
+    steward_claims(&socket).await;
+    asks_below(&socket, P7001);
+    let ordered = Request::Steer(Tell::to(
+        "harbor",
+        json!({"act": "ordered-carry", "to": "tern", "why": "it needs the camera",
+                      "bulk": true}),
+    ));
+
+    assert!(
+        matches!(
+            ask(socket.clone(), ordered).await,
+            Ok(Response::Steered { .. })
+        ),
+        "the carry is ordered"
+    );
+
+    let told = held_in(&inboxes(&socket).join("HARBOR"));
+    assert_eq!(
+        told.iter().map(|steer| &steer["bulk"]).collect::<Vec<_>>(),
+        [&Value::Null],
+        "the one steer says nothing of parts, whatever its orchestrator said"
+    );
+}
