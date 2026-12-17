@@ -161,6 +161,10 @@ describe("a command that can't be undone, a plain step of a line that holds more
 		["inside a function's body", "f() { git reset --hard; }; f"],
 		["inside backticks", "echo `git reset --hard`"],
 		[
+			"inside a group, past a closing brace that is a command's word",
+			"{ echo }; git reset --hard; }",
+		],
+		[
 			"inside braces run as a substitution",
 			"echo ${ make; git reset --hard; }",
 		],

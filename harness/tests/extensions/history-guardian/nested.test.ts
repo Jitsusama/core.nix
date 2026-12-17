@@ -110,6 +110,12 @@ describe("the parts of a line that are not its own plain steps", () => {
 		expect(nestedIn(source)).toEqual(["( echo a # )\n make; echo b )"]);
 	});
 
+	it("reads a closing brace that is a command's word as no end of its group", () => {
+		const source = "{ echo }; make; }; pwd";
+
+		expect(nestedIn(source)).toEqual(["{ echo }; make; }"]);
+	});
+
 	it("says which shell runs each part", () => {
 		const source = "(a); $(b); `c`; { d; }; if e; then f; fi";
 

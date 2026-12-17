@@ -53,6 +53,9 @@ const BEFORE_A_COMMAND = new Set([...INSIDE, "!", "time"]);
 /** What a word starts after. */
 const BREAKS_A_WORD = new Set([" ", "\t", "\n", ";", "&", "|", "("]);
 
+/** What a command starts after, spaces aside. */
+const ENDS_A_COMMAND = new Set(["\n", ";", "&", "|", "("]);
+
 /** What may follow a `}` that ends a group, one in double quotes included. */
 const AFTER_A_GROUP = new Set([
 	undefined,
@@ -108,6 +111,9 @@ function bracketedSpans(
 		spans.push({ start: frame.start, end, shell });
 	};
 	let wordStart = true;
+	// Whether a word here would be a command's first: a `}` ends a
+	// group only there, and is a word like any other after `echo`.
+	let commandStart = true;
 	let i = 0;
 	while (i < source.length) {
 		const ch = source[i];
@@ -119,10 +125,12 @@ function bracketedSpans(
 				open.push({ kind: "paren", start: i });
 				i += 2;
 				wordStart = true;
+				commandStart = true;
 			} else if (ch === "$" && opensGroup(source, i + 1)) {
 				open.push({ kind: "brace", start: i });
 				i += 2;
 				wordStart = true;
+				commandStart = true;
 			} else if (ch === "`") open.push({ kind: "tick", start: i++ });
 			else i += 1;
 			continue;
@@ -133,7 +141,11 @@ function bracketedSpans(
 			continue;
 		}
 		const startsWord = wordStart;
+		const startsCommand = commandStart;
 		wordStart = ch !== undefined && BREAKS_A_WORD.has(ch);
+		if (ch !== " " && ch !== "\t") {
+			commandStart = ch !== undefined && ENDS_A_COMMAND.has(ch);
+		}
 		if (ch === "\\") i += 2;
 		else if (ch === "'") i = pastSingleQuoted(source, i);
 		else if (ch === '"') open.push({ kind: "quote", start: i++ });
@@ -157,9 +169,10 @@ function bracketedSpans(
 			open.push({ kind: "brace", start: source[i - 1] === "$" ? i - 1 : i });
 			i += 1;
 			wordStart = true;
+			commandStart = true;
 		} else if (
 			ch === "}" &&
-			startsWord &&
+			startsCommand &&
 			top === "brace" &&
 			AFTER_A_GROUP.has(source[i + 1])
 		) {
