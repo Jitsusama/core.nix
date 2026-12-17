@@ -17,7 +17,9 @@ import {
   Laying,
   laidOut,
   MOST_STEPS,
+  type Moving,
   type Place,
+  Placed,
   type Spring,
 } from "../layout.ts";
 import { bodiesOf, springsOf, webOf } from "../web.ts";
@@ -210,6 +212,39 @@ it("a window resized keeps the picture, each mark its share of the ground", () =
   );
   const same = refitted(laid, desk.bodies, DESK, DESK).get(some.id) as Place;
   assert.ok(Math.hypot(same.x - before.x, same.y - before.y) < 0.001, "the same window moved it");
+});
+
+it("says how near the nearest mark is to a place as asking every mark does", () => {
+  const { bodies, springs } = read(4, false);
+  const places = laidOut(bodies, springs, DESK);
+  const marks: Moving[] = bodies.flatMap((body) => {
+    const at = places.get(body.id);
+    return at === undefined ? [] : [{ ...body, x: at.x, y: at.y, fx: 0, fy: 0 }];
+  });
+  const [first, later] = [marks.slice(0, marks.length - 50), marks.slice(-50)];
+  const placed = new Placed(first, DESK, marks);
+  for (const mark of later) {
+    placed.add(mark);
+  }
+  // The furthest a place counts as open at a desk: nearer than this, the nearest mark says.
+  const open = 44;
+  const ground = groundOf(DESK);
+  let [seed, near] = [7, 0];
+  const random = (): number => {
+    seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+    return seed / 2_147_483_648;
+  };
+  for (let place = 0; place < 2000; place += 1) {
+    const x = ground.x0 - 60 + random() * (ground.x1 - ground.x0 + 120);
+    const y = ground.y0 - 60 + random() * (ground.y1 - ground.y0 + 120);
+    const asked = marks.reduce(
+      (least, mark) => Math.min(least, Math.hypot(mark.x - x, mark.y - y) - mark.r),
+      open,
+    );
+    assert.equal(placed.nearest(x, y), asked, `at ${x}, ${y}`);
+    near += asked < open ? 1 : 0;
+  }
+  assert.ok(near > 500 && near < 2000, `${near} of 2000 places had a mark near: some, not all`);
 });
 
 it("a web of one mark, of two, and of none is laid out", () => {

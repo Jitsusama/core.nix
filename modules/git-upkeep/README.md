@@ -50,6 +50,13 @@ launchd starts over twenty minutes late, which it does at the waking of a Mac th
 slept through 03:09. One it starts before 03:09:00, as a clock stepped back a second
 can make it, is passed by too, which is a night lost and not yet mended.
 
+A build there is a cargo, a rustc, a `nix build`, the lock of what keeps a Mac's node
+up, or any `nix` command root runs, which is how a machine's own update shows to the
+account. That last is wider than a build, as a deletion from the store is one too, and
+it has no bound in time. A bar met part way through a night ends the rest of it with
+no later try, so a root's nix that runs often cuts nights short: the nights' lines
+say `barred by` and after how many repositories, which is the figure to watch.
+
 ## Reading a Night
 
 - `journalctl --user -u night-shift-git-upkeep` holds each run's line. A run that
