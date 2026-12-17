@@ -119,7 +119,8 @@ pub struct Acts {
 /// it this is, the count that session gives (far.rs's `said`), 0 where
 /// it gives none; whether that session is `named`: it gives both an
 /// address and a name, so his done on its to-do has somewhere to be
-/// told; whether it is `gone`, ended as the node says it, so nothing
+/// told; whether it is `gone`, ended as the node says it or not heard
+/// saying the to-do, which is kept for it (far/kept.rs), so nothing
 /// reaches it; and what the to-do says (stream.rs's `said`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
@@ -158,7 +159,7 @@ pub fn sayer(item: &Value) -> Sayer {
         of: format!("{address}/{session}"),
         raised: item["said"].as_u64().unwrap_or(0),
         named: !address.is_empty() && !session.is_empty(),
-        gone: word("state") == "ended",
+        gone: matches!(word("state"), "ended" | "unheard"),
         said: said(item),
     }
 }

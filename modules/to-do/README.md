@@ -12,6 +12,37 @@ Given a mycelium node's socket (`--node`), it also lists the to-dos that
 sessions on other machines say of themselves, beside this machine's
 ([`src/far.rs`][far]). A key the folder says stays the folder's.
 
+A session that ends, parks, loads another hypha or leaves the node says
+its to-dos no more, and nothing in that says one of them no longer waits
+on Joel. So each one listed is kept, in the file `--far` names
+([`src/far/kept.rs`][kept]), until its own session takes it back: that
+session, running with the to-do's hypha loaded and saying fewer to-dos
+than a presence holds, says them without it in two changes running. A
+session says only its own, so no other session's silence takes one
+back. The file is this account's alone (mode 0600), holds each item as
+the daemon laid it, and is laid again as it is read, so nothing written
+into it names a check to run or a file to look for.
+
+While no session is heard saying a kept to-do its record's
+`item.owner.state` is `ended`, where its session's record reads ended,
+and else `unheard`. His done on either rests, as below, and is sent
+once that session says that saying again.
+
+What it does not do:
+
+- A session carried to another machine without its waiting file, which
+  then runs with the hypha loaded and twice says no to-dos, is believed:
+  its to-dos leave.
+- At most 256 are kept that no session says. One more lets go the one
+  unsaid longest, and the journal is told how many went. Nothing else
+  ends one whose session never comes back but his own done or put-off,
+  which hides its row and is forgotten as the daemon starts again.
+- A kept to-do whose key the folder comes to say is let go once no
+  session says it, and doesn't come back when the folder's settles.
+- The journal is told of each to-do listed, kept, said again and gone,
+  by its id, its hypha's and its session's address, 512 lines a run at
+  most.
+
 A to-do of the folder's that names another machine of the realm, by the
 name the node gives it, waits on no signal here: this machine's boot,
 switch or sign-in says nothing of that one. A name that is no machine's
@@ -133,7 +164,7 @@ says that saying of the to-do no longer or words it otherwise, or as the
 daemon starts again, which forgets every done. One that ends by what its
 session says is his word no longer, and the journal is told: where its
 session says that to-do again, its row waits on him. While its session
-has ended a done rests: it is sent nowhere and stays his word. Once that
+has ended or isn't heard saying it a done rests: it is sent nowhere and stays his word. Once that
 session runs again under the saying he answered it is sent as before,
 its waits and its 60 s counted from when he gave it, so a session that
 ends and runs over and over is sent to no oftener than one the node
@@ -167,6 +198,7 @@ What it does not do:
 [interface]: src/interface.rs
 [afar]: ../quickshell/WaitingAfar.js
 [far]: src/far.rs
+[kept]: src/far/kept.rs
 [acts]: src/acts.rs
 [sends]: src/sends.rs
 [owed]: src/owed.rs

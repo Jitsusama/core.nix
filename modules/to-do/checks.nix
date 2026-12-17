@@ -83,8 +83,16 @@ onLinux {
   # unsent with its record saying it is owed, its check
   # worded as its session's with no command read whatever the item
   # says, a key the folder says left the folder's, one said twice heard
-  # from the session that still runs, and gone once its session says it
-  # no more.
+  # from the session that still runs, each kept in a file of this
+  # account's alone while no session is heard saying it, its owner told
+  # as ended or unheard, gone only once its own session, running with
+  # its hypha loaded, has twice said its to-dos without it, told still
+  # by a daemon started where its session is gone, with his done on it
+  # resting until that session says it again, nothing read back from
+  # that file naming a check or a file to look for, no more than 256
+  # kept that no session says, and the journal told of each that is
+  # listed, kept, said again and gone by its id, quest and address
+  # alone.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });
