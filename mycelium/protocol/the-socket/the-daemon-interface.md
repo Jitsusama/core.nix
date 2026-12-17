@@ -1665,15 +1665,15 @@ that isn't one, is `not-an-ask`.
 
 A watch naming `fields` reads them as a list does: its first answer
 holds only those fields of each record, with its `key` and `kind`, and
-each change after it only those of them that moved, a path the record
-no longer has as null. A change that moves none of them is not sent.
+each change after it only those of them that moved, a path gone from
+the record as null. A change that moves none of them is not sent.
 What `when` holds back and what `deep` says are judged of the records
-whole, so a field held back still comes once it is let through. A
-watch naming a `limit` holds what a list of that limit would answer
-now: its first answer is the first so many records in the order its
-kind is listed, a record that comes among them is sent whole, one
-pushed out of them is `gone`, and a change to a record outside them is
-not sent.
+whole, so a field held back comes once it is let through. A watch
+naming a `limit` holds what a list of that limit would answer now: its
+first answer is the first so many records in the order its kind is
+listed, a record that comes among them is sent as a first answer
+sends it, cut to any fields asked, one pushed out of them is `gone`,
+and a change to a record outside them is not sent.
 
 A watch sends what
 changed by key, with only the fields that differ, a dropped one as null; nothing
