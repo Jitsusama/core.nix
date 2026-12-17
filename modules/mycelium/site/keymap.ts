@@ -1,7 +1,8 @@
 // What each key does, on the map and in the outline standing in its place.
 // The keys that walk the outline are every outline's, the kit's;
 // on the map the arrows and their letters walk its marks, Return goes in,
-// plus and minus step the view, and Escape lets go. What each of those
+// plus and minus step the view, the brackets step the day, earlier and
+// later, and Escape lets go. What each of those
 // does is the page's (site.ts), which hands it over here; this says which
 // key does it, and where.
 
@@ -27,6 +28,8 @@ interface Doing {
   readonly layers: readonly Layer[];
   /** Lets go on the map: of a name being found, then of what the keys hold. */
   readonly letGo: () => void;
+  /** Plays the day `spans` steps of ten minutes on, earlier where under none. */
+  readonly play: (spans: number) => void;
   /** Hides the map's names, or brings them back. */
   readonly names: () => void;
   /** The keys that walk the outline. */
@@ -42,6 +45,9 @@ interface Doing {
   /** Shows the find's line. */
   readonly find: () => void;
 }
+
+/** How many steps of ten minutes a brace plays the day: an hour. */
+const HOUR = 6;
 
 /** The keys that pick a choice of a cell that asks, one for each the map offers. */
 const PICKS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
@@ -63,6 +69,12 @@ function keysOf(doing: Doing): Actions {
     Escape: doing.letGo,
     // The map as its marks alone, and its names back (bare.ts); the foot says which.
     m: doing.names,
+    // The day played back (playing.ts): a bracket goes ten minutes earlier or later, as
+    // Vim's go to what lies before and after, and a brace an hour.
+    "[": () => doing.play(-1),
+    "]": () => doing.play(1),
+    "{": () => doing.play(-HOUR),
+    "}": () => doing.play(HOUR),
   };
   // The keys that walk the outline are every outline's, the kit's, but minus, which shuts new
   // work's line first. On the map h and l are its left and right arrows, so they are here too.

@@ -52,5 +52,6 @@ pub(super) fn carries(machine: &str, copies: bool) -> Request {
         regrows: true,
         machine_moved: true,
         sessions: true,
+        settles: true,
     }
 }

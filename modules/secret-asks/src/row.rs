@@ -1,6 +1,10 @@
 //! Each ask as the launcher draws it: a ready row in Asks, its drawer
 //! holding everything the line shows, whole, and its two acts carrying
 //! the digest of all of it, so a yes is for exactly what was read.
+//!
+//! Long because its cases draw each state of each kind of ask, one asked
+//! here, one run apart and one sealed for another machine, beside the
+//! private parts that say them, which a file of their own couldn't reach.
 
 use std::fmt::Write;
 use std::path::Path;

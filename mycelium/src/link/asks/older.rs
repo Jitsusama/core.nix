@@ -6,7 +6,7 @@ use crate::link::asks::{regrows, roads};
 use crate::link::membership::Hello;
 use crate::link::stands::sessions_here;
 use crate::link::starts::Asked;
-use crate::link::{stands, weigh};
+use crate::link::{settle, stands, weigh};
 use crate::wire::Maker;
 
 /// What an end that never said it keeps a start as one nobody
@@ -68,6 +68,9 @@ pub(in crate::link) fn too_old_for(other: &str, here: &str, cannot: &str) -> Str
     if cannot == ENDS_FOR_NO_ENDED_STARTER {
         return for_no_ended_starter(here);
     }
+    if cannot == settle::CANNOT {
+        return settle::from_before(other);
+    }
     let why = format!("{other}'s mycelium is too old to {cannot}");
     if cannot != KEEPS_NONE_UNATTENDED {
         return why;
@@ -112,6 +115,7 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         Asked::Stands { .. } => (said.stands, stands::CANNOT),
         Asked::Uses { .. } => (said.uses, crate::wire::uses::AN_OLDER_END_CANNOT),
         Asked::Sessions => (said.sessions, sessions_here::CANNOT),
+        Asked::Settle { .. } => (said.settles, settle::CANNOT),
         Asked::Take(take) | Asked::Passed(take) if take.kind == crate::take::Kind::Pi => {
             (said.takes && said.takes_pi, "be asked to take pi")
         }
@@ -219,6 +223,8 @@ fn a_cells(asked: &Asked) -> bool {
         | Asked::Stands { .. }
         | Asked::Uses { .. }
         | Asked::Sessions
+        // Its refusal ends on what its asker does, in its own words.
+        | Asked::Settle { .. }
         | Asked::Take(_)
         | Asked::Passed(_)
         | Asked::Senses { .. }

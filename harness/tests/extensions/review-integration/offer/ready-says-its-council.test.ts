@@ -26,9 +26,9 @@ describe("review_offer's declaration, of the council before people are asked", (
 		);
 	});
 
-	it("says the same of a propose that is not a draft", () => {
+	it("says a propose that is not a draft starts that council itself", () => {
 		expect(says("draft")).toContain(
-			"False is refused outside the person's own repositories until a council of ours has been started over the range (review_ask start); true with no reviewers needs none.",
+			"False asks people to look, so outside the person's own repositories it waits on a council of ours over the range: where none has read it, propose starts one itself in the background, as review_ask start would, and goes on; true with no reviewers needs none.",
 		);
 	});
 });

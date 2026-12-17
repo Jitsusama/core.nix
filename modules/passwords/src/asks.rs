@@ -3,6 +3,10 @@
 //! and its yes and no taken only from the shell, on the daemon's own
 //! standard input, so no other program of the account can say yes.
 //!
+//! Long because what one releaser answers the engine is one trait, read
+//! whole: what it refuses unseen, what it runs or seals and what it says
+//! after are each other's reasons.
+//!
 //! What it may release is the `releases` its managers' file lists, each
 //! read from the manager whose `references` prefix it starts with, as
 //! Joel's own ask, so the manager releases only what its own setting

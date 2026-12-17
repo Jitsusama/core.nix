@@ -44,9 +44,9 @@ function asked(want, asking) {
 // What an answer to `answers` (asked's, or a row's) names to the agents daemon: the want's
 // id, and the count of its raising where its session says one, which the daemon passes to
 // the session, so one to an ask since raised anew under the id is refused there, by the
-// session itself, rather than read as his answer to the newer ask.
+// session itself, rather than read as the newer ask's. His words alone: Raised.js's ofWords.
 function naming(answers) {
-    const raised = raising(answers);
+    const raised = raising(answers) ?? Raised.ofWords(answers);
     return Object.assign({ want: answers.want }, raised === null ? {} : { raised });
 }
 
