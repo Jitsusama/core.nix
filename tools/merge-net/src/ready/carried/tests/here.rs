@@ -164,35 +164,41 @@ fn a_pass_kept_before_the_head_stands_by_what_git_the_records_and_nix_say() {
 
 // A nix stopped at its limit ended the ask before any test was named:
 // the writer waited five minutes to be told less than the refusal
-// said at once, and the no was written over a yes the head held.
+// said at once, and the no was written over a yes the head held. That
+// no learnt nothing of the head only where each test owed is one nix
+// said nothing of: vm-c, which no commit keeps a pass of, is owed
+// whatever nix says next.
 #[test]
-fn a_nix_that_was_stopped_leaves_the_refusal_said_first_and_the_no_unjudged() {
+fn a_nix_that_was_stopped_leaves_the_refusal_said_first_and_its_own_no_unjudged() {
     let laid = Laid::for_case("stopped");
-    let two = named(&["vm-a", "vm-c"], &[]);
-    let (came, said, unjudged) = laid.asked(Some(&two), "exit 124", None);
-    let refusal = said.iter().position(|said| {
-        said.contains("To run whole: vm-a vm-c;") && said.contains("nix-offload there --here")
-    });
     let unknown = format!(
         "whether the pass of vm-a kept at {} stands at {} isn't known: ",
         short(&laid.passed),
         short(&laid.head)
     );
-    let last = said.last().map_or("", String::as_str);
-    assert!(
-        came == Tests::Owed
-            && refusal.is_some_and(|at| at + 2 == said.len())
-            && last.starts_with(&unknown)
-            && last.contains("ask merge-net ready again"),
-        "a nix that was stopped didn't leave each test named with the way to its pass, \
-         then what nix left to do, last: {came:?}, {said:?}"
-    );
-    assert_eq!(
-        (unjudged, laid.built_before().exists()),
-        (1, false),
-        "a no that learnt nothing of the head wasn't marked so once, or an answer nix \
-         never gave was kept"
-    );
+    for (tests, marked) in [(&["vm-a"][..], 1), (&["vm-a", "vm-c"][..], 0)] {
+        let owed = format!("To run whole: {};", tests.join(" "));
+        let (came, said, unjudged) = laid.asked(Some(&named(tests, &[])), "exit 124", None);
+        let refusal = said
+            .iter()
+            .position(|said| said.contains(&owed) && said.contains("nix-offload there --here"));
+        let last = said.last().map_or("", String::as_str);
+        assert!(
+            came == Tests::Owed
+                && refusal.is_some_and(|at| at + 2 == said.len())
+                && last.starts_with(&unknown)
+                && last.contains("ask merge-net ready again"),
+            "a nix that was stopped didn't leave each test named with the way to its \
+             pass, then what nix left to do, last: {came:?}, {said:?}"
+        );
+        assert_eq!(
+            (unjudged, laid.built_before().exists()),
+            (marked, false),
+            "a no of {tests:?} wasn't marked once as one that learnt nothing where nix's \
+             silence is all it stands on and never where a test is owed besides, or an \
+             answer nix never gave was kept"
+        );
+    }
     fs::remove_dir_all(&laid.repo).expect("the case's repository wasn't cleared");
 }
 
@@ -232,6 +238,17 @@ fn a_machine_that_builds_none_of_its_own_checks_asks_nix_nothing_and_says_so() {
     assert!(
         !laid.ran().exists() && !laid.built_before().exists(),
         "nix ran on a machine that asks it nothing, or something was kept of it"
+    );
+    // What nix said where it was asked is not read where it isn't.
+    let same = vec!["/nix/store/a.drv".to_owned()];
+    let built = (same.clone(), same);
+    kept::keep(&laid.root, (&laid.passed, &laid.head), &["vm-a"], &built)
+        .expect("nothing was kept");
+    let (_, came, _, said) = said_of(true, false);
+    assert!(
+        came == Tests::Owed && said.first() == Some(&unknown),
+        "an earlier pass stood, on what nix was kept as saying, on a machine that asks \
+         nix nothing: {came:?}, {said:?}"
     );
     fs::remove_dir_all(&laid.repo).expect("the case's repository wasn't cleared");
 }

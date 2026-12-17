@@ -64,6 +64,7 @@ fn wants(named: Named) -> Left {
     Left {
         named,
         unsaid: None,
+        debt: false,
     }
 }
 
@@ -228,9 +229,10 @@ fn a_nix_that_said_nothing_of_an_earlier_pass_leaves_each_owed_and_asks_no_more(
         Left {
             named: three.clone(),
             unsaid: Some(unknown.to_owned()),
+            debt: true,
         },
-        "a nix that said nothing of the tests let one stand, lost one owed, or didn't \
-         give what it left to do"
+        "a nix that said nothing of the tests let one stand, lost one owed, didn't give \
+         what it left to do, or left vm-c, which no commit keeps a pass of, no debt"
     );
     assert_eq!(
         (asked.nix.into_inner().len(), asked.said.into_inner()),
@@ -252,6 +254,40 @@ fn a_nix_that_said_nothing_of_an_earlier_pass_leaves_each_owed_and_asks_no_more(
         refused == wants(one) && said == [unknown],
         "a test nix refused to speak of isn't owed at the head, or why wasn't said: \
          {refused:?}, {said:?}"
+    );
+}
+
+// A stopped nix made the whole no one that learnt nothing of the
+// head, which is written over no yes the head holds: a test no commit
+// keeps a pass of, or one nix built otherwise, rode it, though each
+// is owed whatever nix says when asked again.
+#[test]
+fn a_nix_that_said_nothing_leaves_a_debt_where_a_test_is_owed_for_another_cause() {
+    let newer = "ffffffffffffffff";
+    let earlier = [(newer, whole("vm-a")), (EARLIER, whole("vm-b"))];
+    let older_first = [earlier[1].clone(), earlier[0].clone()];
+    // Nix builds vm-b otherwise at the head, then says nothing of vm-a.
+    let apart_then = |commit: &str, tests: &[&str]| -> Result<Built, Uncarried> {
+        if commit == EARLIER {
+            return Ok((given("x", tests), given("y", tests)));
+        }
+        unsaid(true)(commit, tests)
+    };
+    let debt = |tests: &[&str], earlier: &[(&str, String)], built: Builds| {
+        let (stopped, asked) = weighed(&named(tests, &[]), earlier, built);
+        let nix = asked.nix.into_inner().len();
+        (stopped.unsaid.is_some(), stopped.debt, nix)
+    };
+    assert_eq!(
+        [
+            debt(&["vm-a", "vm-b"], &earlier, &unsaid(true)),
+            debt(&["vm-a", "vm-b", "vm-c"], &earlier, &unsaid(true)),
+            debt(&["vm-a", "vm-b"], &older_first, &apart_then),
+        ],
+        [(true, false, 1), (true, true, 1), (true, true, 2)],
+        "a test whose pass at a commit nix was never asked of is a debt, one no commit \
+         keeps a pass of or nix built otherwise isn't, or nix was asked on after it said \
+         nothing"
     );
 }
 

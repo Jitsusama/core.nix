@@ -101,6 +101,11 @@ pub(super) struct Left {
     /// said last, after the refusal, and the no it ends on judges
     /// nothing of the head.
     pub unsaid: Option<String>,
+    /// Where nix left that unsaid, whether a test is owed that its
+    /// silence doesn't explain, so the no judges the head all the
+    /// same: one no earlier commit keeps a pass of, or one asked of
+    /// before it whose pass doesn't stand.
+    pub debt: bool,
 }
 
 /// The tests of `named` that still want a pass at `head`, whose own
@@ -121,6 +126,7 @@ pub(super) fn left(
     let mut left = Left {
         named: named.clone(),
         unsaid: None,
+        debt: false,
     };
     if whole.is_empty() && subtests.is_empty() {
         return left;
