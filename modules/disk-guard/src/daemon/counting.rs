@@ -359,7 +359,10 @@ mod by_night {
                         count_each(&classes, &swaps, &state, &with, now, night);
                     if began.get() {
                         let over = ended.over(&night);
-                        said(with.hears, &says::ended(now, &lines, ended, over));
+                        said(
+                            with.hears,
+                            &says::ended(now, &lines, ended, over, with.walks),
+                        );
                     }
                     (lines, ended, night)
                 })
@@ -526,9 +529,10 @@ mod by_night {
                 let goes_on = may && count && roomy;
                 if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
                     let why = crate::counting::said::stands_down_for(self.writers_held, may, count);
+                    let keeps = says::keeps(self.config.account.walks);
                     let stands_down = format!(
                         "disk-guard: the count of the disks for their account stands down \
-                         for {why}, keeping what it read"
+                         for {why}, {keeps}"
                     );
                     said(self.counts.hears.as_ref(), &stands_down);
                     // Told to stop only once that is said: the count's

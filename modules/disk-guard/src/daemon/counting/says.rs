@@ -50,7 +50,8 @@ pub(super) fn begins(at: f64, begun: f64, under: Option<(&Path, &Under)>, walks:
 /// the night `over` with it or not: what it read of how many disks,
 /// by the journal's `lines` of it, and whether it goes on. A pass
 /// that can't tell what one disk's count read can't tell the sum.
-pub(super) fn ended(at: f64, lines: &[Line], ended: Ended, over: bool) -> String {
+/// Where the night `walks`, a pass that stood down says what it lost.
+pub(super) fn ended(at: f64, lines: &[Line], ended: Ended, over: bool, walks: bool) -> String {
     let walked = lines.iter().filter_map(|line| match line {
         Line::Walk { seconds, read, .. } => Some((*seconds, *read)),
         _ => None,
@@ -70,6 +71,10 @@ pub(super) fn ended(at: f64, lines: &[Line], ended: Ended, over: bool) -> String
         (Ended::Whole, _) => "every disk was tried, and the next count waits most of a day",
         (Ended::Nothing, _) => "no disk was counted",
         (Ended::OtherKinds, _) => "no disk is of a kind it reads",
+        (Ended::Short, _) if walks => {
+            "it stood down, keeping what it read of a disk's trees where a walk cut short \
+             starts again, and goes on when it may"
+        }
         (Ended::Short, _) => "it stood down, keeping what it read, and goes on when it may",
         (Ended::Moved, _) => {
             "a disk was moved as it read, and it goes on once the disk has been still five \
@@ -83,6 +88,18 @@ pub(super) fn ended(at: f64, lines: &[Line], ended: Ended, over: bool) -> String
          having read {read} in {seconds:.0} s of {disks}: {how}",
         crate::clock::stamp(at)
     )
+}
+
+/// What a count told to stand down keeps, as the line that tells it
+/// says: a disk's trees are gone on from where they were read to, and
+/// a walk of a disk that keeps none, where the night `walks`, keeps
+/// nothing until its end.
+pub(super) fn keeps(walks: bool) -> &'static str {
+    if walks {
+        "keeping what it read of a disk's trees, where a walk cut short starts again"
+    } else {
+        "keeping what it read"
+    }
 }
 
 /// As a count that would begin waits for the lock on `path`, which
@@ -182,7 +199,7 @@ mod tests {
         let gib = 1 << 30;
         let two = [walk(40.4, Some(gib)), walk(31.0, Some(2 * gib))];
         assert_eq!(
-            ended(AT, &two, Ended::Whole, true),
+            ended(AT, &two, Ended::Whole, true, false),
             format!(
                 "{since}3.0 GiB in 71 s of 2 disks: every disk was tried, and the next count \
                  waits most of a day"
@@ -191,16 +208,33 @@ mod tests {
         );
         let untold = [walk(40.0, Some(gib)), walk(2.0, None)];
         assert_eq!(
-            ended(AT, &untold, Ended::Short, false),
+            ended(AT, &untold, Ended::Short, false, false),
             format!(
                 "{since}an amount not told here in 42 s of 2 disks: it stood down, keeping \
                  what it read, and goes on when it may"
             ),
             "one disk's read untold leaves the sum untold"
         );
+        assert_eq!(
+            ended(AT, &untold, Ended::Short, false, true),
+            format!(
+                "{since}an amount not told here in 42 s of 2 disks: it stood down, keeping \
+                 what it read of a disk's trees where a walk cut short starts again, and \
+                 goes on when it may"
+            ),
+            "a night that walks keeps nothing of a walk cut short, and says so"
+        );
+        assert_eq!(
+            (super::keeps(false), super::keeps(true)),
+            (
+                "keeping what it read",
+                "keeping what it read of a disk's trees, where a walk cut short starts again"
+            ),
+            "what a count told to stand down keeps"
+        );
         let one = [walk(3.0, Some(0))];
         let ends = |ended, over| {
-            let said = super::ended(AT, &one, ended, over);
+            let said = super::ended(AT, &one, ended, over, false);
             let how = said.strip_prefix(&format!("{since}0 B in 3 s of 1 disk: "));
             how.map(str::to_owned).unwrap_or(said)
         };
@@ -224,7 +258,7 @@ mod tests {
             assert_eq!(ends(ended, over), how, "each end in its own words");
         }
         assert_eq!(
-            super::ended(AT, &[], Ended::Held, false),
+            super::ended(AT, &[], Ended::Held, false, false),
             format!("{since}0 B in 0 s of 0 disks: {held}"),
             "a pass that read no disk"
         );

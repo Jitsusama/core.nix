@@ -2269,7 +2269,18 @@ parts live; it does not name every file.
   count is renewed each night and not let go for its age beside a
   Btrfs disk's. It is off unless asked: a walk lists every folder
   beneath the roots, a root disk's store among them, and no night
-  has been measured at that. So the disks a count reads nothing of
+  has been measured at that. Four things of such a night are known
+  and unmended. A walk told to stand down keeps nothing and starts
+  again at the next pass, and the guard's line says so: one that
+  takes longer than the night leaves it between stand-downs never
+  ends, and the disks after it wait behind it. Its memory is held
+  in the guard's own unit, under the bound that unit was given for
+  a guard that holds far less. A mount beneath a root whose server
+  is gone is never opened, but each name is asked of, and the
+  kernel may hold that question as long as the mount. And the count
+  is kept under the root the night came to first, so an account
+  that can't reach that root is told the count is set aside. So
+  the disks a count reads nothing of
   are a Btrfs one whose trees are out of reach, as where no sysfs is
   mounted, and one of another kind where no walk is asked for. Where
   every root is on a disk and each disk is such a one, the night
@@ -4067,8 +4078,11 @@ disk's not counted since is.
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. A Btrfs disk whose trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is
-  refused and never walked in their place. What follows of clones is a Mac's alone.
+  said. A folder another filesystem is mounted on holds none of this disk's bytes and is
+  passed by unopened, as a Mac's walk passes one: an open would mount what waits to be, and
+  would wait on a mount whose server is gone as long as the mount does. A Btrfs disk whose
+  trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is refused and never walked
+  in their place. What follows of clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first

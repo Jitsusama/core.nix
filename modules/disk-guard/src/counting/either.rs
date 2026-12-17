@@ -22,12 +22,12 @@ const WHO: &str = "the machine's guard";
 /// the way to a root could aim it anywhere: a caller that was handed a
 /// link says where it leads first.
 ///
-/// One handle says what kind of disk this is and which disk is walked:
-/// asked by name twice, a folder on the way aimed at a Btrfs disk
-/// between the two would have that disk walked, and its trees' count
-/// replaced by the walk's. A Btrfs disk whose trees can't be reached,
-/// as where its sysfs isn't mounted, is answered as one no count
-/// reads (`said::unreached`).
+/// The handle a walk is made through is the one asked what kind of
+/// disk it is on: asked of the name alone, a folder on the way aimed
+/// at a Btrfs disk since would have that disk walked, and its trees'
+/// count replaced by the walk's. A Btrfs disk whose trees can't be
+/// reached, as where its sysfs isn't mounted, is answered as one no
+/// count reads (`said::unreached`).
 pub fn of_any_kind(
     path: &Path,
     declared: &BTreeMap<String, Class>,

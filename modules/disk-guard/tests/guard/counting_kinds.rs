@@ -561,6 +561,10 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     let counted = disk_guard::counting::disk(proc, &classes, &[], &state, &|| false);
     let error = counted.map(|_| ()).unwrap_err();
     assert!(is_another_kind(&error), "by its payload: {error:?}");
+    // A Btrfs disk whose trees are out of reach is answered the same
+    // way, so a night passes it by as it does this one.
+    let unreached = disk_guard::counting::said::unreached();
+    assert!(is_another_kind(&unreached), "{unreached:?}");
     // A call the kernel doesn't offer has the same kind of error and
     // is a count that failed, by night and by hand.
     let unoffered = std::io::Error::from_raw_os_error(libc::ENOSYS);
@@ -600,6 +604,10 @@ fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_coun
     let home = Home::new();
     let (mut config, root) = declaring_the_kernel_s(&home);
     config.account.walks = true;
+    // A second class's root on the same disk, which the one walk
+    // counts too: the night comes to it and walks nothing again.
+    let second = std::path::Path::new("/proc/sys/kernel");
+    also(&mut config, "the kernel's own", second);
     let mut guard = home.guard(config);
     still(&mut guard);
     let heard = hearing_all(&mut guard);
@@ -622,7 +630,8 @@ fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_coun
     assert_eq!(
         line,
         (1, None, Some(0)),
-        "one line, of a count that ran through and spared no read: {walks:?}"
+        "one line for the two roots' disk, of a count that ran through and spared no \
+         read: {walks:?}"
     );
     heard_only(&heard, &[" begins at ", "every disk was tried"]);
     let begins = heard.lock().unwrap()[0].clone();
