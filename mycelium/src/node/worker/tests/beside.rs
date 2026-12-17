@@ -154,18 +154,7 @@ async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_sa
         "the session reads the record as tern answered it"
     );
 
-    // A quest the record names no linked machine for is asked of no
-    // machine beside, and refused in the words it always was.
-    for quest in [LATER, "QEST-20261122-NOONES"] {
-        let refused = asking(&machine, json!({"Hyphae": {"quest": quest}}));
-        assert_eq!(
-            refused.await.expect("the reader's run"),
-            json!({"Err": unlinked(quest)}),
-            "{quest} is asked of no machine beside"
-        );
-    }
-
-    // Wren was handed none of those: the first it is handed is the
+    // Wren was handed nothing of that: the first it is handed is the
     // quest the record names it for, and what it refuses is said.
     let mut read = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
     let asked = handed(&mut wren, &mut read).await;
@@ -787,11 +776,6 @@ fn a_machine_to_wait(dir: &std::path::Path, wait: Option<Duration>) -> PlayedWor
     machine
 }
 
-/// What a lasting machine declares of itself, as its file holds it.
-fn lasting() -> Vec<u8> {
-    serde_json::to_vec(&crate::declared::Declared::default()).expect("a declaration")
-}
-
 /// Waits until `worker`'s node reaches `machine` through a link, or no
 /// longer does.
 pub(super) async fn until_reached(worker: &PlayedWorker, machine: &str, reached: bool) {
@@ -819,21 +803,6 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
     let machine = a_machine(dir.path());
     let (mut tern, mut terns) = dialled(&machine, &carry("tern")).await;
     let (mut wren, mut wrens) = dialled(&machine, &carry("wren")).await;
-
-    // A lasting machine is no room, and asks none beside it.
-    let declared = fs::read(&machine.declared).expect("the declaration");
-    fs::write(&machine.declared, lasting()).expect("it is written");
-    let refused = tokio::select! {
-        biased;
-        handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
-        refused = asking(&machine, json!({"Hyphae": {"quest": LATER}})) => refused,
-    };
-    assert_eq!(
-        refused.expect("the reader's run"),
-        json!({"Err": unlinked(LATER)}),
-        "a machine that is no worker is refused as it was"
-    );
-    fs::write(&machine.declared, declared).expect("it is written again");
 
     let mut read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(&mut tern, &mut read).await;
@@ -996,27 +965,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
         none,
         "a room no link reaches refuses as it did"
     );
-    // A machine that declares nothing is no room, and asks none;
-    // nor is one that declares itself a lasting machine.
-    let declared = fs::read(&machine.declared).expect("the declaration");
     let (mut tern, mut terns) = dialled(&machine, &carry("tern")).await;
-    for lasting in [None, Some(lasting())] {
-        match lasting {
-            None => fs::remove_file(&machine.declared).expect("it is taken away"),
-            Some(lasting) => fs::write(&machine.declared, lasting).expect("it is written"),
-        }
-        let refused = tokio::select! {
-            biased;
-            handed = heard(&mut tern) => panic!("tern was asked: {handed}"),
-            refused = asking(&machine, json!({"Hyphae": {"quest": LATER}})) => refused,
-        };
-        assert_eq!(
-            refused.expect("the reader's run"),
-            none,
-            "a machine that is no worker asks no machine beside it"
-        );
-    }
-    fs::write(&machine.declared, declared).expect("it is written again");
 
     let mut read = asking(&machine, json!({"Hyphae": {"quest": LATER}}));
     let asked = handed(&mut tern, &mut read).await;
@@ -1054,7 +1003,7 @@ async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those
 
     // Where its one link asked tern nothing, no machine was asked,
     // and the room answers as one no link reaches does.
-    let mut read = asking(&machine, json!({"Hyphae": {"quest": WRENS}}));
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut tern, &mut read).await;
     let why = unproven("tern");
     said(

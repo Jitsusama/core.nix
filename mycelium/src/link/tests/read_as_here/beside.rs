@@ -14,23 +14,37 @@ use super::*;
 
 /// A quest skiff shares that the machine that made it said tern was
 /// given too.
-const BOTH: &str = "QEST-20261124-SKIFF1";
+pub(super) const BOTH: &str = "QEST-20261124-SKIFF1";
 
 /// A quest skiff holds and shares that the machine that made it never
 /// said tern reaches.
-const ALONE: &str = "QEST-20261124-ALONE1";
+pub(super) const ALONE: &str = "QEST-20261124-ALONE1";
 
 /// Skiff's link with tern, a machine beside it that linked by a key
 /// of its own: skiff holds [`BOTH`] and [`ALONE`], whose README is
 /// written as `alone`, its maker said tern was given [`BOTH`], and
 /// its node says `reads` of any hold.
 async fn linked(reads: &'static str, alone: &str) -> Linked {
+    linked_as((A_MADE, true), reads, alone).await
+}
+
+/// The same, skiff standing as `stood` and tern declaring itself a
+/// worker where `worker` says so, and else a lasting machine.
+/// Skiff's state records it as of the realm `work`.
+pub(super) async fn linked_as(
+    (stood, worker): (Stood, bool),
+    reads: &'static str,
+    alone: &str,
+) -> Linked {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let kept = dir.path().join("skiff");
     let here = quests_given_to_tern(&kept, &[BOTH, ALONE]);
     std::fs::write(here.quests.join(ALONE).join("README.md"), alone).expect("its README written");
     maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
-    let (_, lines, writing, _) = skiff_beside_tern(&kept, here).await;
+    std::fs::create_dir_all(&here.state).expect("skiff's state made");
+    std::fs::write(here.state.join("realm"), "work\n").expect("its realm recorded");
+    let opening = tern_opening(Some(declares(worker)));
+    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, stood, &opening).await;
     // Skiff's node says `reads` of any hold, and tells of each ask:
     // it listens where the node that link was made with did.
     std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");
@@ -44,8 +58,28 @@ async fn linked(reads: &'static str, alone: &str) -> Linked {
 }
 
 /// Where tern's asking session runs, as tern's node says it.
-fn runs() -> Value {
+pub(super) fn runs() -> Value {
     json!({"held": HELD, "session": SESSION})
+}
+
+/// Asks `skiff` for [`ALONE`]'s record as tern's ask `ask`, for the
+/// session in its hold, and holds that it is read as one here is:
+/// the record answered, skiff's node asked of the hold and the
+/// session tern's node named, once, and then for the quest, and the
+/// log told.
+pub(super) async fn read_alone(skiff: &mut Linked, ask: u64) {
+    let before = crate::lines::said().len();
+    let (answer, heard) = skiff.answers(ask, ALONE, &runs()).await;
+    let read = "a quest tern was never given or said to reach is read as to a session here";
+    assert_eq!(answer, Ok(record_alone(ALONE)), "{read}");
+    let asked_by = json!({"machine": "tern", "by": BY});
+    let node = json!({"Hypha": {"quest": ALONE, "asked_by": asked_by}});
+    let asked = "the book is asked of the hold, once, and then the node for the quest";
+    assert_eq!(heard, [of_the_book(HELD), node], "{asked}");
+    let line = format!(
+        "mycelium: tern asked skiff for {ALONE}'s record, for {BY:?}, which its node answered"
+    );
+    assert_eq!(asked_since(before), [line], "and the log says it answered");
 }
 
 // Anything on one realm has the same information. Two workers that
@@ -61,36 +95,13 @@ async fn a_machine_beside_this_one_that_names_a_hold_is_read_a_quest_as_here() {
         "an ask that names no hold is judged by the maker's word alone, the book asked \
          nothing"
     );
-    let before = crate::lines::said().len();
-    let (answer, heard) = skiff.answers(2, ALONE, &runs()).await;
-    assert_eq!(
-        answer,
-        Ok(Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": ALONE}),
-            document: None,
-        }))),
-        "a quest its maker never said tern reaches is answered to a session skiff's book \
-         reads as here"
-    );
-    let asked_by = json!({"machine": "tern", "by": BY});
-    assert_eq!(
-        heard,
-        [
-            of_the_book(HELD),
-            json!({"Hypha": {"quest": ALONE, "asked_by": asked_by}})
-        ],
-        "skiff's node is asked of the hold and the session tern's node named, once, and \
-         then for the quest"
-    );
-    let line = format!(
-        "mycelium: tern asked skiff for {ALONE}'s record, for {BY:?}, which its node answered"
-    );
-    assert_eq!(asked_since(before), [line], "and the log says it answered");
+    read_alone(&mut skiff, 2).await;
     let (answer, heard) = skiff.answers(3, BOTH, &runs()).await;
     assert!(
         matches!(answer, Ok(Response::Hypha(_))),
         "one its maker said both were given is answered as before: {answer:?}"
     );
+    let asked_by = json!({"machine": "tern", "by": BY});
     assert_eq!(
         heard,
         [json!({"Hypha": {"quest": BOTH, "asked_by": asked_by}})],

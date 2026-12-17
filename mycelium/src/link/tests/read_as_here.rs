@@ -7,11 +7,13 @@
 //! was given, in whatever words the node gives; a node that gives no
 //! answer is one to ask again; and a worker whose name was only said
 //! is never read to so. A machine beside this one whose ask names a
-//! hold is read to as a worker is (`read_as_here/`).
+//! hold is read to as a worker is, and any other its link proved by
+//! the book alone (`read_as_here/`).
 
 use super::*;
 
 mod beside;
+mod proved;
 
 /// The hold the asking session runs in on tern, as tern's node says.
 pub(super) const HELD: &str = "5e551011";
@@ -190,6 +192,12 @@ fn asked_since(before: usize) -> Vec<String> {
         .collect()
 }
 
+/// What reads `quest`'s record and no document of it.
+fn record_alone(quest: &str) -> Response {
+    let (record, document) = (json!({"id": quest}), None);
+    Response::Hypha(Box::new(crate::wire::Hypha { record, document }))
+}
+
 /// The ask skiff's node hears of whether `held` on tern reads as
 /// here, for the session [`SESSION`].
 fn of_the_book(held: &str) -> Value {
@@ -243,10 +251,7 @@ async fn a_session_this_machines_book_started_is_read_a_quest_its_machine_was_ne
         .await;
     assert_eq!(
         answer,
-        Ok(Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": OURS}),
-            document: None,
-        }))),
+        Ok(record_alone(OURS)),
         "a quest tern was never given is answered to a session skiff's book started"
     );
     let asked_by = json!({"machine": "tern", "by": BY});

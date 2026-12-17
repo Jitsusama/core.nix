@@ -373,7 +373,7 @@ fn a_held_machine_is_written_where_one_yet_to_declare_is_and_its_words_wait_by_t
     const WRITTEN: [(&str, [usize; 4]); 8] = [
         ("link/asks/carries.rs", [1, 1, 0, 0]),
         ("link/asks/chemosense.rs", [0, 1, 0, 0]),
-        ("link/asks/quests.rs", [1, 2, 0, 0]),
+        ("link/asks/quests.rs", [2, 3, 0, 0]),
         ("link/beside.rs", [1, 1, 1, 1]),
         ("link/declared_heard.rs", [0, 1, 0, 1]),
         ("link/messages/sent/held_back.rs", [1, 1, 0, 1]),

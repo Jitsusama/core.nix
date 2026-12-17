@@ -5,13 +5,12 @@
 //! may hold what the machine that made both doesn't, and answers by
 //! its own book of starts. The machines its record names for the
 //! quest are asked where it names any, and else each a link here
-//! reaches, eight at once and thirty-two at most; a machine that is
-//! no worker takes its maker's word. A round of them that ended with
-//! none answering and none saying to ask again is remembered a
-//! minute, for the last sixty-four such quests: an ask for one of
-//! them inside it asks the machine hung from alone, and says so.
+//! reaches, eight at once and thirty-two at most. A round of them
+//! that ended with none answering and none saying to ask again is
+//! remembered a minute, for the last sixty-four such quests: an ask
+//! for one of them inside it asks the machine hung from alone, and
+//! says so.
 
-use std::fs;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -21,18 +20,18 @@ use tokio::task::JoinHandle;
 
 use super::super::super::super::Shared;
 use super::super::beside::{a_machine, carry, maker_said_given, shares_in, until_reached};
-use super::super::far::{LATER, asking, dialled, handed, heard, read_of, record_of, said};
+use super::super::far::{LATER, asking, dialled, handed, read_of, record_of, said};
 use crate::store::memory::Memory;
 
 /// A quest the machine that made skiff said tern was given too.
 const TERNS: &str = "QEST-20261125-TERNS1";
 
 /// A link's two ends, as a test holds them.
-type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
+pub(super) type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
 
 /// How `machine` says it has no document of `quest` to give skiff's
 /// session, which its book reads as one there.
-fn none_of(machine: &str, quest: &str) -> String {
+pub(super) fn none_of(machine: &str, quest: &str) -> String {
     format!(
         "{machine}'s node answers skiff no document of {quest}: it holds none of it, or the \
          hypha keeps its documents home. Its open view is answered to any cell: `mycelium \
@@ -52,13 +51,13 @@ fn refused(quest: &str, more: &str) -> Value {
 
 /// What a refusal ends with where the machines beside were asked
 /// nothing, a round of them having held none within the minute.
-const NOR_LATELY: &str = "; and no machine beside it is asked for this quest yet: none of those \
-                          asked for it within the last minute held it. Ask again once that minute \
-                          is out";
+pub(super) const NOR_LATELY: &str = "; and no machine beside it is asked for this hypha yet: \
+                                     none of those asked for it within the last minute held \
+                                     it. Ask again once that minute is out";
 
 /// Skiff, a worker that hangs from osprey, with the links osprey,
 /// tern and wren dialled, in that order.
-async fn linked(dir: &std::path::Path) -> (Shared<Memory>, [Link; 3]) {
+pub(super) async fn linked(dir: &std::path::Path) -> (Shared<Memory>, [Link; 3]) {
     let skiff = a_machine(dir);
     let osprey = dialled(&skiff, &carry("osprey")).await;
     until_reached(&skiff, "osprey", true).await;
@@ -69,7 +68,7 @@ async fn linked(dir: &std::path::Path) -> (Shared<Memory>, [Link; 3]) {
 
 /// Hands `link` the ask `read` waits on and has its machine answer
 /// `reply`; which of that link's asks it was.
-async fn answers(link: &mut Link, read: &mut JoinHandle<Value>, reply: Value) -> Value {
+pub(super) async fn answers(link: &mut Link, read: &mut JoinHandle<Value>, reply: Value) -> Value {
     let asked = handed(&mut link.0, read).await;
     let answer = json!({"ask": asked["ask"], "reply": reply});
     said(&mut link.1, &answer).await;
@@ -77,16 +76,20 @@ async fn answers(link: &mut Link, read: &mut JoinHandle<Value>, reply: Value) ->
 }
 
 /// The same, `machine` saying it has no document of `quest` to give.
-async fn has_none(link: &mut Link, read: &mut JoinHandle<Value>, (machine, quest): (&str, &str)) {
+pub(super) async fn has_none(
+    link: &mut Link,
+    read: &mut JoinHandle<Value>,
+    (machine, quest): (&str, &str),
+) {
     answers(link, read, json!({"Err": none_of(machine, quest)})).await;
 }
 
 /// `machine`'s record of `quest`, as it answers it.
-fn record(quest: &str) -> Value {
+pub(super) fn record(quest: &str) -> Value {
     json!({"Ok": {"Hypha": {"record": record_of(quest)}}})
 }
 
-// Joel, 16 December 2026: anything on one realm should have access
+// Joel's word, that anything on one realm should have access
 // to the same information. A worker asked the machines beside it
 // only where the machine it hangs from couldn't be asked; told by
 // that machine that it holds none of a quest, it read nothing,
@@ -95,28 +98,6 @@ fn record(quest: &str) -> Value {
 async fn a_quest_the_machine_hung_from_has_no_document_of_is_read_from_a_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, [mut osprey, mut tern, mut wren]) = linked(dir.path()).await;
-
-    // A lasting machine is no worker, and takes osprey's word.
-    let declared = fs::read(&skiff.declared).expect("the declaration");
-    let lasting = crate::declared::Declared::default();
-    fs::write(
-        &skiff.declared,
-        serde_json::to_vec(&lasting).expect("a declaration"),
-    )
-    .expect("it is written");
-    let mut read = asking(&skiff, json!({"Hyphae": {"quest": LATER}}));
-    has_none(&mut osprey, &mut read, ("osprey", LATER)).await;
-    let told = tokio::select! {
-        biased;
-        handed = heard(&mut tern.0) => panic!("tern was asked: {handed}"),
-        told = &mut read => told,
-    };
-    assert_eq!(
-        told.expect("the reader's run"),
-        refused(LATER, ""),
-        "a machine that is no worker is told what osprey said, and asks none beside it"
-    );
-    fs::write(&skiff.declared, declared).expect("it is written again");
 
     let mut read = asking(&skiff, json!({"Hyphae": {"quest": LATER}}));
     has_none(&mut osprey, &mut read, ("osprey", LATER)).await;
@@ -137,7 +118,7 @@ async fn a_quest_the_machine_hung_from_has_no_document_of_is_read_from_a_machine
     );
 }
 
-// KP0L6A, 16 December 2026: an id every machine asked held none of
+// KP0L6A's bound on that: an id every machine asked held none of
 // is not asked round again inside a minute, so a reader that asks
 // over and over for an id nobody holds costs one round a minute and
 // not thirty-two asks each time.
