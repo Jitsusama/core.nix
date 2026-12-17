@@ -5897,6 +5897,51 @@ ShellRoot {
             JSON.stringify(typedToOldSaid) === JSON.stringify([0, 1, 2, 3].map(() => [false,
                 typedBefore, "what you typed before is laid in"])),
             JSON.stringify(typedToOldSaid));
+        // The one key is the named kinds' alone (wants/kept/let_by.rs's set): a word the
+        // daemon comes to say later, or `sent`, which says no refusal, lays his words in
+        // as an unknown does, since a key given to it could send them twice.
+        const keyedSaid = ["aged", "raised", "ended", "node", "turned", "sent", "mended",
+            "Turned"].map(kind => {
+            agents.wants = { WANTB: letGo({ answerWordsCut: false, answerRefusedBy: kind }) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [actsOf(row).includes("verb:on:waiting:sendAgain"), ownOf(row).offered()];
+        });
+        expect("only the kinds the daemon names for it take the key that sends his words again",
+            JSON.stringify(keyedSaid) === JSON.stringify([true, true, true, true, true, false,
+                false, false].map(keyed => [keyed, typedBefore])), JSON.stringify(keyedSaid));
+        // One its session turned back says so from the mark the daemon serves beside it
+        // (`turnedBack`, wants/kept/turned.rs), which a shell begun since reads as one that
+        // heard the receipt does: when, how many times where more than one, and the
+        // session's own why whole, after his answer in its drawer. Its side is the
+        // daemon's sentence, as the bell's card says it. A mark beside another kind, or
+        // one that is no mark, says nothing.
+        const turnedOf = (mark, kind) => {
+            agents.wants = { WANTB: letGo({ answerWordsCut: false, answerRefusedBy: kind,
+                answerRefused: "its session turned the answer back", turnedBack: mark }) };
+            const row = forYou().find(one => one.key === "on:waiting:want:WANTB");
+            return [row.side].concat(row.drawer().facts.map(one => [one.label, one.value])
+                .filter(one => drawerLines.includes(one[0])));
+        };
+        const drawerLines = ["Your Answer", "Turned Back", "Its Session Said", "What You Typed"];
+        const itsWhy = "nothing here waits for it any more,\nso nothing took it";
+        const turnedSaid = [turnedOf({ at: heardLostAt, why: itsWhy, times: 1 }, "turned"),
+            turnedOf({ at: heardLostAt, why: " ", times: 3 }, "turned"),
+            turnedOf({ at: heardLostAt, why: itsWhy, times: 2 }, "aged"),
+            turnedOf(undefined, "turned"),
+            turnedOf({ at: "then", why: 7, times: "2" }, "turned")];
+        const turnedSide = "your answer could not be given: its session turned the answer back";
+        const answerLine = ["Your Answer", `given ${heardLostSaid} \u00b7 could not be given: its`
+            + " session turned the answer back"];
+        const typedLine = ["What You Typed", "the blue key, not the red one"];
+        expect("an answer its session turned back says when, how often and why from its mark",
+            JSON.stringify(turnedSaid) === JSON.stringify([
+                [turnedSide, answerLine, ["Turned Back", heardLostSaid], ["Its Session Said",
+                    "nothing here waits for it any more, so nothing took it"], typedLine],
+                [turnedSide, answerLine, ["Turned Back", `3 times, first at ${heardLostSaid}`],
+                    typedLine],
+                [turnedSide, answerLine, typedLine], [turnedSide, answerLine, typedLine],
+                [turnedSide, answerLine, typedLine]]),
+            JSON.stringify(turnedSaid));
         // Words beside no why, or that say nothing, are none: the daemon says them only
         // of an answer it let go, and the row is as it was. An ask that takes no words
         // of his offers none back, whatever its record bears.
