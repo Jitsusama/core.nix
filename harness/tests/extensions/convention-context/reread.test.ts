@@ -2,16 +2,20 @@
  * A finished reply is read again only in a session the switch names,
  * in a run a line of the person's started or joined, when it is long
  * enough and the run would otherwise end; the draft stays off the
- * screen, and is shown after all where no second reply comes.
- * `tests/screen/a-reply-is-read-again.test.ts` holds the same on a
- * real screen.
+ * screen, and is shown after all where no second reply takes its
+ * place. `tests/screen/a-reply-is-read-again.test.ts` holds the same
+ * on a real screen.
+ *
+ * The session here is a stand-in: it fires what pi fires, in pi's
+ * order, and hands the screen's hook an entry's id as pi 1.5 does when
+ * it draws from a log.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import conventionContext from "../../../extensions/convention-context/index.ts";
 import {
 	KEPT_ENTRY,
@@ -31,9 +35,11 @@ let state: string;
 beforeEach(() => {
 	state = mkdtempSync(join(tmpdir(), "reread-"));
 	process.env.XDG_STATE_HOME = state;
+	vi.useFakeTimers();
 });
 
 afterEach(() => {
+	vi.useRealTimers();
 	if (ORIGINAL === undefined) delete process.env.XDG_STATE_HOME;
 	else process.env.XDG_STATE_HOME = ORIGINAL;
 	rmSync(state, { recursive: true, force: true });
@@ -70,6 +76,15 @@ interface Asked {
 	readonly continue?: boolean;
 }
 
+/** How a run comes to its end. */
+interface Ending {
+	/** Another handler has already asked for the run to go on. */
+	readonly continue?: boolean;
+	readonly outcome?: "completed" | "aborted" | "error";
+	/** A later handler's entries take the place of the extension's. */
+	readonly dropped?: boolean;
+}
+
 /** One session with the extension loaded, driven as pi would drive it. */
 class Session {
 	readonly #handlers = new Map<string, Handler[]>();
@@ -79,8 +94,10 @@ class Session {
 	pending = false;
 	mode = "tui";
 	readonly id = "s1";
+	readonly warnings: string[] = [];
 
-	constructor() {
+	/** `fresh` is a pi not yet seen to settle a run. */
+	constructor(fresh = false) {
 		const pi = {
 			on: (event: string, handler: Handler) => {
 				this.#handlers.set(event, [
@@ -99,8 +116,7 @@ class Session {
 			},
 		} as unknown as ExtensionAPI;
 		conventionContext(pi);
-		// A pi is held to ask only once it has been seen to settle a run.
-		this.settle();
+		if (!fresh) this.settle();
 	}
 
 	#append(entry: Omit<Entry, "id" | "parentId">): string {
@@ -113,7 +129,7 @@ class Session {
 		return {
 			mode: this.mode,
 			hasUI: true,
-			ui: { notify: () => {} },
+			ui: { notify: (text: string) => this.warnings.push(text) },
 			hasPendingMessages: () => this.pending,
 			sessionManager: {
 				getSessionId: () => this.id,
@@ -130,10 +146,29 @@ class Session {
 			.find((said) => said !== undefined);
 	}
 
-	/** A line arrives, typed by the person unless `source` says otherwise. */
-	line(source = "interactive"): void {
-		this.#fire("input", { source, text: "go" });
-		this.#fire("before_agent_start", { messageType: "user", prompt: "go" });
+	/** The person types a line with no run under way, which starts none yet. */
+	types(): void {
+		this.#fire("input", { source: "interactive", text: "go" });
+	}
+
+	/** The person types a line while a run is under way, which joins it. */
+	joins(): void {
+		this.#fire("input", {
+			source: "interactive",
+			text: "and this",
+			streamingBehavior: "steer",
+		});
+	}
+
+	/** A run starts: on a user message, or on a message of the harness's. */
+	starts(messageType: "user" | "custom" = "user"): void {
+		this.#fire("before_agent_start", { messageType, prompt: "go" });
+	}
+
+	/** The person types a line and it starts a run. */
+	line(): void {
+		this.types();
+		this.starts();
 	}
 
 	/** The model answers `text`, calling a tool where `tool` is set. */
@@ -155,13 +190,14 @@ class Session {
 	 * The run comes to its end: what the extension asks of it, if
 	 * anything, its entries kept in the log as pi keeps them.
 	 */
-	ends(already: { continue?: boolean } = {}): Asked {
+	ends(how: Ending = {}): Asked {
 		const said = (this.#fire("agent_before_settle", {
-			outcome: "completed",
+			outcome: how.outcome ?? "completed",
 			entries: [],
-			continue: already.continue ?? false,
+			continue: how.continue ?? false,
 		}) ?? {}) as Asked;
-		for (const entry of said.entries ?? []) this.#append(entry);
+		if (how.dropped) this.#append({ type: "custom_message" });
+		else for (const entry of said.entries ?? []) this.#append(entry);
 		return said;
 	}
 
@@ -184,9 +220,11 @@ class Session {
 		});
 	}
 
-	/** The entries of `customType` in the log. */
-	kept(customType: string): Entry[] {
-		return this.#log.filter((entry) => entry.customType === customType);
+	/** What the entries of `customType` in the log hold. */
+	kept(customType: string): unknown[] {
+		return this.#log
+			.filter((entry) => entry.customType === customType)
+			.map((entry) => entry.data);
 	}
 }
 
@@ -195,96 +233,237 @@ const LONG = Array.from({ length: REREAD_MIN_WORDS }, (_, n) => `w${n}`).join(
 	" ",
 );
 
+/** A second reply, of other words and enough of them. */
+const SECOND = `${LONG} mended`;
+
+/** A switched session whose person has typed a line that started a run. */
+function underWay(): Session {
+	switchSays("all Ada\n");
+	const session = new Session();
+	session.line();
+	return session;
+}
+
 describe("a long reply to a line the person typed, in a switched session", () => {
 	it("is asked to be read again, out of sight, and the run goes on", () => {
 		switchSays("s1 Ada\n");
 		const session = new Session();
 		session.line();
-		const draft = session.answers(LONG);
+		session.answers(LONG);
 
-		const said = session.ends();
-
-		expect(said).toMatchObject({ continue: true });
-		expect(said.entries).toEqual([
-			{ type: "custom", customType: REPLACED_ENTRY, data: { draft } },
-			{
-				type: "custom_message",
-				customType: REREAD_TYPE,
-				content: rereadNote("Ada"),
-				display: false,
-			},
-		]);
+		expect(session.ends()).toEqual({
+			entries: [
+				{
+					type: "custom_message",
+					customType: REREAD_TYPE,
+					content: rereadNote("Ada"),
+					display: false,
+				},
+			],
+			continue: true,
+		});
 	});
 
 	it("is asked once, however long the second reply", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+		const session = underWay();
 		session.answers(LONG);
 		session.ends();
-		session.answers(`${LONG} again`);
+		session.answers(SECOND);
 
 		expect(session.ends()).toEqual({});
 	});
 
 	it("stays off the screen while it streams and once it is done", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+		const session = underWay();
 
 		expect(session.draws("w0 w1", { streaming: true })).toBe(WRITING);
-		session.answers(LONG);
+		const draft = session.answers(LONG);
 		expect(session.draws(LONG)).toBe("");
 		session.ends();
-		expect(session.draws("the second", { streaming: true })).toBe("the second");
-		session.answers("the second");
+		expect(session.draws("the", { streaming: true })).toBe("the");
+		session.answers(SECOND);
 		session.settle();
 
 		expect(session.draws(LONG)).toBe("");
-		expect(session.draws("the second")).toBe("the second");
+		expect(session.draws(SECOND)).toBe(SECOND);
 		expect(session.kept(KEPT_ENTRY)).toEqual([]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([{ draft, text: LONG }]);
 	});
 
 	it("stays off the screen of a session that opens the log later", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+		const session = underWay();
 		const draft = session.answers(LONG);
 		session.ends();
-		const second = session.answers("the second");
+		const second = session.answers(SECOND);
 		session.settle();
 
 		session.opens();
 
 		expect(session.draws(LONG, { id: draft })).toBe("");
-		expect(session.draws("the second", { id: second })).toBe("the second");
+		expect(session.draws(SECOND, { id: second })).toBe(SECOND);
 	});
 
-	it("is shown after all when the run ends with no second reply", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+	it("is asked again in the person's next run", () => {
+		const session = underWay();
 		session.answers(LONG);
+		session.ends();
+		session.answers(SECOND);
+		session.settle();
+		session.line();
+		session.answers(`${LONG} next`);
+
+		expect(session.ends()).toMatchObject({ continue: true });
+	});
+});
+
+describe("a second reply that says the draft again word for word", () => {
+	it("is drawn, not kept off the screen with it", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.answers(LONG);
+		session.settle();
+
+		expect(session.draws(LONG)).toBe(LONG);
+		expect(session.kept(KEPT_ENTRY)).toEqual([]);
+	});
+});
+
+describe("a draft held back that nothing took the place of", () => {
+	it("is shown after all when the run ends with no second reply", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
 		session.ends();
 
 		session.settle();
 
-		expect(session.kept(KEPT_ENTRY).map((entry) => entry.data)).toEqual([
-			{ text: LONG },
-		]);
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([]);
+	});
+
+	it("is shown after all when the second reply is a remark, not a reply", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+		session.answers("Understood, sending it.");
+		session.settle();
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
 	});
 
 	it("is shown after all when the run goes on for another reason", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+		const session = underWay();
 		const draft = session.answers(LONG);
 
 		expect(session.ends({ continue: true })).toEqual({});
 
-		expect(session.kept(KEPT_ENTRY).map((entry) => entry.data)).toEqual([
-			{ draft, text: LONG },
-		]);
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+	});
+
+	it.each(["aborted", "error"] as const)(
+		"is shown after all, unasked, when the run ends %s",
+		(outcome) => {
+			const session = underWay();
+			const draft = session.answers(LONG);
+
+			expect(session.ends({ outcome })).toEqual({});
+
+			expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		},
+	);
+
+	it("is shown after all, unasked, when a line of the person's came as it ended", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.pending = true;
+
+		expect(session.ends()).toEqual({});
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+	});
+
+	it("is shown after all when the run went on past it to another answer", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.answers("and one thing more");
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.draws("and one thing more")).toBe("and one thing more");
+	});
+
+	it("is shown after all when another handler's entries took the ask's place", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends({ dropped: true });
+
+		session.answers(SECOND);
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		expect(session.kept(REPLACED_ENTRY)).toEqual([]);
+		expect(session.ends()).toMatchObject({ continue: true });
+	});
+
+	it("is shown after all when the next run starts and pi never settled its own", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+
+		session.line();
+
+		expect(session.kept(KEPT_ENTRY)).toEqual([{ draft, text: LONG }]);
+		session.answers(`${LONG} next`);
+		expect(session.ends()).toMatchObject({ continue: true });
+	});
+
+	it("is shown once, by its entry, in a session that opens the log later", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+		session.settle();
+
+		session.opens();
+
+		expect(session.draws(LONG, { id: draft })).toBe("");
+	});
+});
+
+describe("a later reply that says a draft read again word for word", () => {
+	it("is drawn", () => {
+		const session = underWay();
+		session.answers(LONG);
+		session.ends();
+		session.answers(SECOND);
+		session.settle();
+		session.starts("custom");
+
+		session.answers(LONG);
+
+		expect(session.draws(LONG)).toBe(LONG);
+	});
+});
+
+describe("a draft whose pi died before the second reply", () => {
+	it("is drawn by a session that opens the log later", () => {
+		const session = underWay();
+		const draft = session.answers(LONG);
+		session.ends();
+
+		session.opens();
+
+		expect(session.draws(LONG, { id: draft })).toBe(LONG);
+		expect(session.kept(KEPT_ENTRY)).toEqual([]);
+	});
+});
+
+describe("a line the person typed while a run was under way", () => {
+	it("makes the run theirs, though a peer started it", () => {
+		switchSays("all Ada\n");
+		const session = new Session();
+		session.starts("custom");
+		session.joins();
+		session.answers(LONG);
+
+		expect(session.ends()).toMatchObject({ continue: true });
 	});
 });
 
@@ -300,39 +479,58 @@ describe("a reply left as it was", () => {
 		expect(session.draws("w0", { streaming: true })).toBe("w0");
 	});
 
-	it("is one to a run no line of the person's started", () => {
+	it("is one to a run a peer started", () => {
 		switchSays("all Ada\n");
 		const session = new Session();
-		session.line("extension");
+		session.starts("custom");
 		session.answers(LONG);
 
 		expect(session.ends()).toEqual({});
 		expect(session.draws(LONG)).toBe(LONG);
 	});
 
-	it("is a short one", () => {
+	it("is one to a run a peer started after the person's own", () => {
+		const session = underWay();
+		session.answers("yes");
+		session.ends();
+		session.settle();
+		session.starts("custom");
+		session.answers(LONG);
+
+		expect(session.ends()).toEqual({});
+	});
+
+	it("is one to a run that started long after a typed line that started none", () => {
 		switchSays("all Ada\n");
 		const session = new Session();
-		session.line();
+		session.types();
+		vi.advanceTimersByTime(11_000);
+		session.starts();
+		session.answers(LONG);
+
+		expect(session.ends()).toEqual({});
+	});
+
+	it("is a short one", () => {
+		const session = underWay();
 		session.answers("yes, it is done");
 
 		expect(session.ends()).toEqual({});
 		expect(session.draws("yes, it is done")).toBe("yes, it is done");
 	});
 
-	it("is words said before a tool is called", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+	it("is words said before a tool is called, and the short answer after", () => {
+		const session = underWay();
 		session.answers(LONG, true);
+		session.answers("done");
 
+		expect(session.ends()).toEqual({});
 		expect(session.draws(LONG)).toBe(LONG);
+		expect(session.kept(KEPT_ENTRY)).toEqual([]);
 	});
 
 	it("is one written while another line of the person's waits", () => {
-		switchSays("all Ada\n");
-		const session = new Session();
-		session.line();
+		const session = underWay();
 		session.pending = true;
 		session.answers(LONG);
 
@@ -350,16 +548,29 @@ describe("a reply left as it was", () => {
 		expect(session.ends()).toEqual({});
 	});
 
-	it("is one in a run after the person's, which a peer started", () => {
+	it("is one in the first run of a pi not yet seen to settle a run", () => {
 		switchSays("all Ada\n");
-		const session = new Session();
+		const session = new Session(true);
 		session.line();
-		session.answers("yes");
-		session.ends();
-		session.settle();
-		session.line("extension");
 		session.answers(LONG);
 
 		expect(session.ends()).toEqual({});
+		expect(session.draws(LONG)).toBe(LONG);
+	});
+});
+
+describe("a switch line for the session that names no reader", () => {
+	it("is passed over and said once", () => {
+		switchSays("s1 Ada; and then some\n");
+		const session = new Session();
+		session.line();
+		session.answers(LONG);
+		expect(session.ends()).toEqual({});
+		session.settle();
+		session.line();
+
+		expect(session.warnings).toEqual([
+			"The reread switch has a line for this session that names no reader, so it was passed over: s1 Ada; and then some",
+		]);
 	});
 });

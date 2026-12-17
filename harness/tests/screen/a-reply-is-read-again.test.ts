@@ -34,7 +34,11 @@ const DRAFT = Array.from(
 	(_, line) => `MARK-draft-${line} one two three four five six seven eight.`,
 ).join("\n\n");
 
-const SECOND = "MARK-second the reply as it was written again.";
+/** The reply written again: as long, so it streams as long and takes the draft's place. */
+const SECOND = Array.from(
+	{ length: 12 },
+	(_, line) => `MARK-second-${line} one two three four five six seven eight.`,
+).join("\n\n");
 
 const ORIGINAL = process.env.XDG_STATE_HOME;
 let state: string;
@@ -127,7 +131,7 @@ describe("a long reply in a session the switch names", () => {
 			pi,
 			"where are we",
 			["MARK-draft", STAND_IN],
-			"MARK-second",
+			"MARK-second-11",
 		);
 
 		expect([...shown]).toEqual([STAND_IN]);
@@ -149,6 +153,8 @@ describe("a long reply in a session the switch names", () => {
 		await screenUntil("the draft on screen", () =>
 			session.onScreen("MARK-draft-11"),
 		);
+		expect(await session.inBuffer("MARK-draft-11")).toBe(1);
+		expect(await session.inBuffer("MARK-second-11")).toBe(0);
 	});
 });
 

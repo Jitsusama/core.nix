@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
 	earnsReread,
 	REREAD_MIN_WORDS,
+	replacesDraft,
 	rereadNote,
 } from "../../../lib/prose/reread.ts";
 
@@ -51,5 +52,25 @@ describe("a reply that earns a second reading", () => {
 			"a reply a word short earns it",
 		).toBe(false);
 		expect(earnsReread("  \n "), "an empty reply earns it").toBe(false);
+	});
+});
+
+describe("a second reply that takes its draft's place", () => {
+	it("is one of half the draft's words or more", () => {
+		expect(
+			replacesDraft(words(100), words(50)),
+			"a second reply of half the draft's words takes its place",
+		).toBe(true);
+		expect(
+			replacesDraft(words(100), words(140)),
+			"a longer second reply takes its draft's place",
+		).toBe(true);
+	});
+
+	it("is not one under half the draft's words", () => {
+		expect(
+			replacesDraft(words(100), words(49)),
+			"a second reply under half the draft's words takes its place",
+		).toBe(false);
 	});
 });

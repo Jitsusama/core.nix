@@ -68,6 +68,16 @@ export function rereadNote(reader: string): string {
 	].join(" ");
 }
 
+/**
+ * Whether a second reply is enough of one to take its draft's place:
+ * at least half the draft's words. On the replays none ran under nine
+ * tenths of its draft, so one far shorter is likelier a remark on the
+ * ask than the reply written again.
+ */
+export function replacesDraft(draft: string, second: string): boolean {
+	return wordsIn(second) * 2 >= wordsIn(draft);
+}
+
 /** Whether a reply is long enough to be read again. */
 export function earnsReread(reply: string): boolean {
 	return wordsIn(reply) >= REREAD_MIN_WORDS;

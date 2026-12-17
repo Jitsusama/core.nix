@@ -190,7 +190,11 @@ Only some replies are read again:
 
 - one in a run that a line the person typed started or joined,
   since a run a peer or a finished job woke writes to nobody
-  waiting;
+  waiting. A line typed in the session's terminal counts, and one
+  a client sends a hosted conversation, but not the first words a
+  host starts a conversation with. A typed line that starts no
+  run, as a command's, marks no later run: a run is the person's
+  when it starts within ten seconds of their line;
 - one of 60 words or more, about four lines, since on a short
   answer a second pass costs more than it mends;
 - one the run would end on: not words said before a tool call,
@@ -205,12 +209,33 @@ streams in such a run a line saying it is being written stands
 in its place, and each piece shows whole when it is done. A
 draft that was read again draws nothing, in the session that
 wrote it and in any that opens the log later, where a
-`reread-replaced` entry names it. The log and the model keep
-both replies: nothing a request has sent is taken back.
+`reread-replaced` entry names it and keeps its words. That entry
+is written when the second reply has come, so a pi that dies
+while it waits leaves none, and the draft shows when the log is
+opened again. With the screen's entries expanded the entry shows
+the draft above the reply that took its place, so what a draft
+said and its second reply left out can still be read. The log
+and the model keep both replies: nothing a request has sent is
+taken back.
+
+A second reply takes its draft's place when it has at least half
+the draft's words; on the replays none had under nine tenths. A
+shorter one is likelier a remark on the ask than the reply
+written again, and the draft is then shown as well. A second
+reply that says the draft again word for word is shown as any
+reply is.
 
 A draft held back whose second reply never comes is shown after
 all, as a `reread-kept` entry of its own: when the person stops
-the run, when it fails, or when it goes on without the ask.
+the run, when it fails, when it goes on without the ask, when
+another extension's entries at the run's end took the ask's
+place, or when the next run starts and the last was never seen
+to settle.
+
+A session opened from a log draws a draft by the entry it is
+read from, which pi says from 1.5 on. On an older pi a draft
+that was read again shows beside its second reply once the log
+is opened again.
 
 What it costs is a second reply, which the person waits for, and
 one more request. The request reads the session again, mostly
@@ -238,9 +263,12 @@ The switch is
 `~/.local/state/pi/agentic-harness.pi/convention-context/reread`,
 read as the reply note's is: each line a session's id, or `all`,
 then the name the ask calls its reader by, a `-` leaving a
-session out. It is read when each run starts. A pi is asked
-nothing until it has been seen to settle one run, so one too old
-to say when a run settles holds no draft back.
+session out. It is read when each run starts, and a line for the
+session that names no reader is passed over and said once on
+the screen. A pi is asked nothing until it has been seen to
+settle one run, so one too old to say when a run settles holds
+no draft back; a session's first run is therefore never read
+again.
 
 Not measured: a live session, a second auditor, and how the
 screen reads to a person watching a reply being written.
