@@ -32,5 +32,8 @@
   stopped place or says any VM but the reader's uses, by one place at a time, with no start of a
   place that reads; and a provider of package.nix's one machine type, n2-standard-96, offers the
   96-core room alone and refuses a c3 shape's make in words naming the type, asking the cloud for
-  nothing, and package.nix refuses to offer a shape of another type
+  nothing, holds a word to plain letters in the locale a machine gives its units, falls back to the
+  image named by the one line gcp-image's tests hold its make to, and package.nix
+  refuses to offer a shape of another type or one provider.sh doesn't price, and each setting the
+  program would refuse on every word or a made machine at its boot
 ''

@@ -2,7 +2,7 @@
 # builds: each refusal the image's way into the project makes, planted.
 # It names no project, bucket or image of anyone's: what every image's
 # name starts with and the field its log names a landed commit by come
-# by its environment (image.nix's `program` sets both). It takes its
+# by its environment (program.nix sets both). It takes its
 # shape from the terminal kit (../terminal-kit), so the source is cut
 # from the folder holding both.
 { lib, rustPlatform }:

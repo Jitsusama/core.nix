@@ -17,11 +17,11 @@ use super::asked_on::{crossed_to_wren, keeps_wren_paid_for};
 use super::*;
 
 /// A commit's id, whole.
-const ID: &str = "0123456789abcdef0123456789abcdef01234567";
+pub(super) const ID: &str = "0123456789abcdef0123456789abcdef01234567";
 
 /// `run` as the wire says one at the commit `id` of `repository`:
 /// its command beside the commit, none of its own, and no folder.
-fn at_commit(run: &Run, repository: &str, id: &str) -> Run {
+pub(super) fn at_commit(run: &Run, repository: &str, id: &str) -> Run {
     serde_json::from_value(said_at_commit(run, repository, id)).expect("it reads back")
 }
 
@@ -36,7 +36,7 @@ fn said_at_commit(run: &Run, repository: &str, id: &str) -> Value {
 }
 
 /// A run of `script` asked on skiff by the person, for `machine`.
-fn persons(machine: &str, script: &str) -> Run {
+pub(super) fn persons(machine: &str, script: &str) -> Run {
     Run {
         by: Some(By::Person),
         ..run_of(machine, script)
@@ -44,7 +44,7 @@ fn persons(machine: &str, script: &str) -> Run {
 }
 
 /// Has skiff declare `repositories` beside what it declares.
-fn declares(link: &Shared<Memory>, repositories: &Value) {
+pub(super) fn declares(link: &Shared<Memory>, repositories: &Value) {
     let said = fs::read(&link.declared).expect("it declares");
     let mut said: Value = serde_json::from_slice(&said).expect("it is JSON");
     said["repositories"] = repositories.clone();
@@ -54,7 +54,7 @@ fn declares(link: &Shared<Memory>, repositories: &Value) {
 /// The words that lay a commit by running `script` kept under `dir`,
 /// which is handed the id and then the folder: a shell by its whole
 /// path, since they are run with no path to find one on.
-fn lays(dir: &Path, script: &str) -> Value {
+pub(super) fn lays(dir: &Path, script: &str) -> Value {
     let file = dir.join("lays");
     fs::write(&file, script).expect("the script is written");
     json!(["/bin/sh", file])
@@ -69,7 +69,7 @@ fn declares_nest(link: &Shared<Memory>, dir: &Path) {
 
 /// The scratches skiff keeps under `dir` for runs at a commit, by
 /// name, as they sort.
-fn kept(dir: &Path) -> Vec<String> {
+pub(super) fn kept(dir: &Path) -> Vec<String> {
     let Ok(held) = fs::read_dir(dir.join("scratch")) else {
         return Vec::new();
     };
@@ -82,7 +82,7 @@ fn kept(dir: &Path) -> Vec<String> {
 }
 
 /// What a run said on its two outputs and how it ended.
-async fn heard_both(mut said: mpsc::Receiver<Ran>) -> (String, String, Ran) {
+pub(super) async fn heard_both(mut said: mpsc::Receiver<Ran>) -> (String, String, Ran) {
     let (mut out, mut err) = (Vec::new(), Vec::new());
     loop {
         let ran = tokio::time::timeout(PATIENCE, said.recv()).await;

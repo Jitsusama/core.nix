@@ -140,6 +140,9 @@ mod made_said;
 #[path = "main/worker_reads.rs"]
 mod worker_reads;
 use worker_reads::worker_socket_for_reads;
+#[path = "main/stands_asked.rs"]
+mod stands_asked;
+use stands_asked::StandsAsked;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
@@ -717,14 +720,16 @@ enum Action {
     /// node's answer, each id with how it `is`. It changes nothing.
     /// A session on a worker machine asks its node's worker socket, and
     /// what runs there in no session names that socket with `--socket`.
+    ///
+    /// `--on MACHINE` asks of that machine's sessions: this machine's
+    /// node asks it once over the link reaching it now, dialling
+    /// none, and each line opens with the machine, since what is
+    /// said is the word of the machine a link here reaches under
+    /// that name. A machine no link reaches, or one being asked
+    /// already, is refused, saying what to do. A node's own socket
+    /// takes it, and no worker socket.
     #[command(after_help = "Example:\n  mycelium stands 0199b7e4-5d6f-7a3c-9e21-4f0c8d2a6b1e")]
-    Stands {
-        /// Each session's id, 256 at most
-        #[arg(required = true)]
-        sessions: Vec<String>,
-        #[command(flatten)]
-        output: Output,
-    },
+    Stands(StandsAsked),
     /// Says which trees cut for sessions are still claimed.
     ///
     /// It reads each claim in FOLDER, a file of JSON a harness
@@ -3972,7 +3977,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             machine,
             lines: Lines,
         } => print_stood(reads, via_worker.is_some(), machine),
-        Action::Stands { sessions, output } => print_stands(reads, &sessions, output.json()),
+        Action::Stands(asked) => stands_asked::print(reads, &asked),
         Action::Claims {
             folder,
             grace,
@@ -8664,6 +8669,11 @@ fn run_where_taken(
 /// for the realm it is held in, `below` ([`run_below`]); any other asks
 /// `socket`, a refusal there said as [`taken::run_refused`] reads it.
 fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<ExitCode> {
+    if let Some(why) = running::unasked_a_strangers(socket, below, &asked)? {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(DIDNT_RUN));
+    }
+    let stranger = asked.stranger;
     if let Some(at) = asked.commit.clone() {
         return running::run_at_commit(socket, below, asked, &at);
     }
@@ -8674,54 +8684,25 @@ fn run_there(socket: &Path, below: Option<&Path>, asked: Running) -> io::Result<
             tell!("mycelium: {}", mycelium::run::fed::not_by_a_worker_socket());
             return Ok(ExitCode::from(DIDNT_RUN));
         }
-        let ask = serde_json::json!({"on": machine, "command": asked.command});
+        let ask = running::below(&machine, &asked.command, stranger);
         return run_below(worker, &ask, ("mycelium", "took a run"));
     }
     let folder = said_within_home(asked.folder)?;
     let command = asked.command;
     if asked.input {
-        return run_fed(socket, asked.work.into(), folder, command);
+        return running::run_fed(socket, asked.work.into(), folder, (command, stranger));
     }
     let ask = |work: &Work| {
         let run = mycelium::run::asked(work.clone(), folder.clone(), command.clone());
-        run_once(socket, &run)
+        run_once(
+            socket,
+            &Run {
+                stranger: stranger.into(),
+                ..run
+            },
+        )
     };
     let code = run_where_taken(asked.work.into(), ask, taken::tells_run)?;
-    Ok(ExitCode::from(code))
-}
-
-/// Asks the node for a run of `command`, as [`run_there`] asks one,
-/// fed this command's standard input, which it reads whole first: one
-/// longer than a run is fed is refused with nothing asked. It is
-/// asked once, since its asker's input is read once: a run a machine
-/// turned away ends so ([`TURNED_AWAY`]), for its asker to ask again,
-/// as does one sent nowhere only for cores or memory busy now.
-fn run_fed(
-    socket: &Path,
-    work: Work,
-    folder: Option<PathBuf>,
-    command: Vec<String>,
-) -> io::Result<ExitCode> {
-    use mycelium::run::fed;
-    let input = match fed::whole(io::stdin().lock())? {
-        Ok(input) => input,
-        Err(why) => {
-            tell!("mycelium: {why}");
-            return Ok(ExitCode::from(DIDNT_RUN));
-        }
-    };
-    // Work that needs nothing is asked for once, whatever answers:
-    // the run itself is asked with all its work needs.
-    let once = Work {
-        needs: Vec::new(),
-        ..work.clone()
-    };
-    let run = Request::Run(fed::asked(work, folder, command, input.len() as u64));
-    let mut input = Some(input);
-    let ask = |_: &Work| asked_once(socket, &run, input.take());
-    let code = run_where_taken(once, ask, |said| {
-        tell!("mycelium: {}", fed::refused(taken::run_refused(said)));
-    })?;
     Ok(ExitCode::from(code))
 }
 
@@ -11169,30 +11150,6 @@ fn print_stood(socket: &Path, held: bool, machine: String) -> io::Result<()> {
                  ({why})"
             )))
         }
-        Err(why) => Err(io::Error::other(why)),
-    }
-}
-
-/// Prints how each of `sessions` stands, as the node at `socket`
-/// answers it: a line each in the order asked, or, as `json`, its
-/// answer in one line. A node from before it knew the ask refuses
-/// it in its own words, which are said as they came.
-fn print_stands(socket: &Path, sessions: &[String], json: bool) -> io::Result<()> {
-    match Client::connect(socket)?.ask(&Request::Stands(sessions.to_vec()))? {
-        Ok(Response::Stands(stands)) if json => print_line(&stands),
-        Ok(Response::Stands(stands)) => {
-            let mut out = io::stdout().lock();
-            for session in sessions {
-                let stands = stands
-                    .get(session)
-                    .unwrap_or(&mycelium::wire::Stands::Unknown);
-                writeln!(out, "{} {stands}", session.escape_debug())?;
-            }
-            Ok(())
-        }
-        Ok(_) => Err(io::Error::other(
-            "the node answered something other than how sessions stand",
-        )),
         Err(why) => Err(io::Error::other(why)),
     }
 }

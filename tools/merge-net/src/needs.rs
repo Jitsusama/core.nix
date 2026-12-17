@@ -1,6 +1,7 @@
 //! `merge-net needs`, on a branch: whether its change runs VM tests before
 //! it merges, rather than after on the net, and which. It names each VM
-//! test whose area the change touches (`rules/`) and each that owns one
+//! test whose area the change touches (`rules/`), whole or, of a module's
+//! source, by its subtests, and each that owns one
 //! of its files (`owners/`), and keeps only those whose derivation moved
 //! from main, read from a run that passed at a clean head where one did
 //! (`gated.rs`) and asked of changed-checks otherwise.
@@ -73,7 +74,8 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
     if wider::owed(kept.is_some(), gated::asked_by_ready()) {
-        let early = (&wide, owning.as_slice(), known.is_some());
+        let owed = wide.by_subtests(&owning);
+        let early = (&wide, owed.as_slice(), known.is_some());
         print!("{}", wider::said(early, base, lock_moved, touched));
         if touched {
             return Ok(ExitCode::SUCCESS);
@@ -91,6 +93,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
         .into_iter()
         .filter(|test| moved.as_ref().is_none_or(|moved| moved.contains(test)))
         .collect();
+    let owning = found.by_subtests(&owning);
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owning));
     say_unkept(named.is_some(), base);
     gated::keep(&head, began, asked, named.as_ref(), &found.there);
@@ -109,7 +112,7 @@ fn answer(base: &str, touched: bool) -> Result<ExitCode, String> {
     }
     println!("yes:");
     print!("{}", said_owners(&owning, base, &list));
-    if found.touched.is_empty() {
+    if !found.whole {
         return Ok(ExitCode::SUCCESS);
     }
     println!("the change touches");

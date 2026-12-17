@@ -163,6 +163,10 @@ reader.
   words, printing them whole; and the call they name, run as they
   write it, asking a start in the folder it names and answered as
   held
+- `run_stranger.rs`: `mycelium run --stranger` asked where its node
+  lists no machine that says the words a stranger's run goes
+  through, refused by the command with its node asked what its
+  machines say and no run
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -851,7 +855,7 @@ reader.
 - `stand_in/`: a stand-in node at a realm's own socket that answers
   each ask as its case says and keeps what it was asked, and a call
   asked of it as a session where a node serves it asks, that
-  `run_at_commit.rs` and `run_at_home.rs` share
+  `run_at_commit.rs`, `run_at_home.rs` and `run_stranger.rs` share
 - `standing/`: what a machine declares of itself to the node a test
   starts under a home of its own, a worker's, that `entered_as.rs`,
   `siblings.rs` and `ways.rs` share
@@ -859,7 +863,10 @@ reader.
   ids, of the node's own socket and of the worker socket a room's
   session was told, by one line: a line printed for each in the order
   asked with what the node named escaped, its answer as JSON, and a
-  refusal said as it came
+  refusal said as it came; and with `--on MACHINE`, asking the node
+  of that machine's sessions by one line that names it, each line
+  opening with the machine, and a node from before the ask or a
+  worker socket said by the machine's name with what to do
 - `stays.rs`: `mycelium stays ROOM` asking this machine's node to lay
   the mark that keeps a room on the build it runs, `--lift` to lift
   it, and printing what the node answers stands

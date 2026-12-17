@@ -90,6 +90,11 @@
 # same rules of who asked and which VM was made here, and a check hurries
 # its waits by a text swap in this file.
 set -euo pipefail
+# Every shape below is held in C's order of letters, whatever locale the
+# node that runs this was started in: under en_US.UTF-8, [a-z] takes in
+# letters such as ö, and a name is held to these so it reaches gcloud,
+# ssh and a machine's metadata as plain words.
+LC_ALL=C
 
 project=${GCP_PROVIDER_PROJECT:?package.nix names the project}
 acts_as=${GCP_PROVIDER_ACTS_AS:?package.nix names the account the provider acts as}
@@ -191,6 +196,13 @@ gather=${GCP_PROVIDER_GATHER?package.nix names where the necromass gatherer is l
 # whose env_reset would drop CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT and
 # leave the call as the feed's own account. The judge reads the flag as
 # plain when written with = (HBZALA c79381be).
+#
+# The seconds one call has, and the second a make's asks after its own
+# end are over by, are each set by the call or the make it bounds and by
+# nothing else: read from whatever started this program, one could take
+# a bound off and the other put words into a sum.
+within=
+settle_by=
 gcloud() {
   local as=()
   if [[ -n "${CLOUDSDK_AUTH_IMPERSONATE_SERVICE_ACCOUNT:-}" ]]; then

@@ -781,7 +781,14 @@ or past 16 MiB, inside the 1 GiB a worker and a quest, never its
 deletion, and put beside this machine's copy where that was changed
 apart. The log says `took FILE of QUEST from WORKER, a worker given it
 only to read, its own journal`, and says whose it is so of one put
-beside or stood over. One asked for is waited on at the worker's
+beside or stood over. Of the files an end takes from one worker,
+a writer's as a reader's, it says that line once in 60 s at the
+most: the first as it is taken, and those taken before the 60 s
+have passed as one line once they have, at the next file taken or
+the next look, `took N files from WORKER since this end last said
+what it took, 60s ago or more, the first FILE of QUEST, WORKER being
+a worker given it to write`; one alone is said as the first is.
+One asked for is waited on at the worker's
 leaving as a writer's is; one refused at a bound is not, where a
 writer's is, and the finding of it says the worker is given the quest
 only to read. One the worker sends unasked is said once a link, as any
@@ -942,6 +949,25 @@ more; a walk that shared nothing, and why; and the quests left for
 having ended, eight by name and the rest counted. All but the first
 are said once in six walks of one link while they hold, an hour apart
 at the least, and a link made anew says them again.
+
+A walk judges by the worker's own folders, so a quests' folder that
+outlived its machine's state reads as holding only quests never
+shared, each of which the machine that made the worker may hold as its
+own. That machine takes up none it knows, and only it can say so. So a
+machine names to a worker, with what it shares, in `known` of its
+`Shares`, each quest the worker named as shared on the link that it
+knows and never gave that worker, judged as the worker first names it,
+up to the 1,024 names a link takes. A worker that hears a quest so
+named by the machine kept as having made it stops its own share of
+it, as a share it decides to stop itself stops: nothing of the record
+is written or moved, and the line of a share once stopped is kept, so
+no walk comes to it again. Its log says once a link `ID is kept here
+and MAKER holds it as its own, so it is not shared from here`. A
+quest the same `Shares` names as shared with the worker is left, as
+one its maker gave it since; no other end's `known` is heeded, and an
+end older than `known` reads a `Shares` that carries it as it reads
+any. The walk that first comes to such a quest still shares it once,
+and says so, until the maker's word is heard.
 
 Known wrongs of that walk. Its turn, what it has said and its first
 walk are a standing link's alone: a link made anew walks once it heard
@@ -1590,8 +1616,8 @@ heard by one watch of the folders that hold them. Where that
 watch can't hear them all, no look rests and the log says so
 once. A look rests where its link's last whole
 look said nothing, nothing was heard on the link since, nothing it
-asked, owes or put off is left, no ledger is held back unwritten,
-both that watch and the watch of the quests' files hear, the
+asked, owes or put off is left, no ledger it minds is held back
+unwritten, both that watch and the watch of the quests' files hear, the
 machines the node's links reach are the same, and nothing moved
 since that the link minds: a link with a worker minds any mark
 and the ledgers of the quests it said to that worker or passed
@@ -1738,8 +1764,11 @@ a machine about to leave doesn't say it has handed over (A Link,
 A change found while hearing the other end is said at the next look:
 
 - `{"Shares": {"quests", "scratch", "clones", "ended", "above",
-  "given"}}`: every quest it shares, the other machines given each
-  where the end made the other's machine (`given`, above), the scratch
+  "given", "reaches", "known"}}`: every quest it shares, the other
+  machines given each and those that reach each where the end made
+  the other's machine (`given` and `reaches`, above), the quests that
+  machine named which this end knows and never gave it (`known`,
+  above), the scratch
   folders named of each, by quest, the
   clones in them, each `{"remote", "branch"}` by its path and none
   to a worker given the quest only to read, the quests
