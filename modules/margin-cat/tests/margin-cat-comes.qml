@@ -205,6 +205,17 @@ QtObject {
         const row = side => Letters.laid(Object.assign({}, at, { side }));
         return [Letters.laid(at).side, Comes.sided({ "1": row(1), "-1": row(-1) }, at, glass)];
     }
+
+    // Whether its way is sought over other tops than hers, she sat at the
+    // middle of her `column`: in with none lying, and out with the pile
+    // on her right and on her left.
+    function asks(column: var): var {
+        const at = { seat: { x: column.left + column.width / 2 - 16, y: 0 }, wide: 32, pixel: 1,
+            across: 1440, corner: null, count: 1, column };
+        const row = side => Letters.laid(Object.assign({}, at, { side }));
+        const rows = { "1": row(1), "-1": row(-1) };
+        return [Comes.seeks(rows, null), Comes.seeks(rows, row(1)), Comes.seeks(rows, row(-1))];
+    }
     function sides(expect) {
         const { west, east } = tiles;
         const mid = { left: 384, top: 32, width: 320 };
@@ -222,6 +233,12 @@ QtObject {
             + "of his pixels, and none at 63",
             [picked(right, [cut(64), right]), picked(right, [cut(63), right])],
             [[1, -1], [1, 0]]);
+        // At rest her screen hears her own tile alone (2026-11-12), so
+        // the others are asked for only where his way needs them.
+        expect("his way is sought over other tops only where her own doesn't reach the "
+            + "screen's edge: in, on neither side; out, on the pile's",
+            [asks(west), asks(east), asks(mid)],
+            [[false, true, false], [false, false, true], [true, true, true]]);
     }
 
     // With nothing left for him he goes out along the tops, where her

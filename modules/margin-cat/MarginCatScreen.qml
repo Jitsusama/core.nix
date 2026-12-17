@@ -376,7 +376,8 @@ PanelWindow {
         moving: moving !== null,
         resting: resting.running,
         holding,
-        ranging
+        ranging,
+        scouting: ledge.scouts
     })
     property string wantsAs: ""
     // Wanted once the change is done: niri's windows notify as they're
@@ -893,11 +894,15 @@ PanelWindow {
     // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
     // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
     // top"). A binding of its own, so it's worked out as a tile moves and not as she does;
-    // niri's windows change in place, so it's `Niri.revision` that says one did (as `seatedOn`
-    // reads it): without it these were the tiles of her workspace as she came to it, and a way
-    // by a window opened, moved or resized since was none (the first real pictures of it,
-    // 2026-12-17: a first coming dropped and a going sprang beside a top that reached the edge).
+    // niri's windows change in place, so it's the scene's `settled` and `Niri.revision` that say
+    // one did (as `seatedOn` reads them): without them these were the tiles of her workspace as
+    // she came to it, and a way by a window opened, moved or resized since was none (the first
+    // real pictures of it, 2026-12-17: a first coming dropped and a going sprang beside a top
+    // that reached the edge). At rest the shell hears her own tile and the keys' alone, so the
+    // ledge asks for the rest as its puppy means to come or go (`travels`), and `doing.heard`
+    // says once they're here.
     readonly property var glass: {
+        void window.scene.settled;
         void Niri.revision;
         return Shown.glass(Paths.columns(tilesOf(space?.id), 0), modelData?.width ?? 0);
     }
@@ -2327,6 +2332,7 @@ PanelWindow {
             departing: window.departing,
             bound: window.bound,
             tiles: window.glass,
+            heard: window.wantsAs !== "" && Niri.tilesReady,
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,

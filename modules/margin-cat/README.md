@@ -105,8 +105,16 @@ the screen, he jumps up and down from the top"). With none lying the
 ledge is laid on the side whose way reaches the screen's edge, her own
 top's or a top's beside it, and by the nearer edge where both do
 (`Comes.sided`); a pile lying is never moved across her. Where neither
-does, a floating window or a lone column left in the screen's middle,
-it's laid as before and comes from above.
+does, a floating window or a window alone on its workspace, which his
+niri sets mid-glass (`always-center-single-column`), it's laid as
+before and comes from above.
+
+At rest her screen hears her own tile and the keys' alone, so a way
+over another window's top has to be asked for: where her own top
+reaches no edge (`Comes.seeks`) the ledge says it `scouts`, her screen
+wants every tile for as long (`MarginCat.travels`), and the way is
+planned once they're heard or 400 ms on, as it would have been without
+them. On two halves her own top reaches an edge and nothing is asked.
 
 - Her top reaches the screen's edge: it's in from behind that, at its
   gallop with no stand where its way is further than its trot's two

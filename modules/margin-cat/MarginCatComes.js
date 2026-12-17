@@ -34,6 +34,10 @@ const EACH = 6;
 // letters, the last of them lies still inside the eight and a half
 // seconds no coming's news may take.
 const LONGEST = 5000;
+// How long, in ms, its way in or out waits on her screen to say every
+// top on the glass (seeks()): a daemon slow to answer leaves it the way
+// it had before, and a coming's news inside its eight and a half seconds.
+const SCOUTS = 400;
 
 // Whether it can come in behind her, her square at `place` on her way
 // to her seat to be, the ledge laid `at` it (as Letters.laid takes it):
@@ -152,6 +156,28 @@ function enters(lies, at, tiles) {
     return null;
 }
 
+// Whether the ledge as it `lies` has its room on her own top and that
+// top goes to the screen's edge on the pile's side, or within a bound
+// of it: its way in and out is over that end, and no other top's.
+function owns(lies) {
+    return Boolean(lies) && lies.ends >= Letters.REACH && !lies.closed.ends
+        && lies.screen.ends <= Rounds.LEAPS + 0.5;
+}
+
+// Whether its way must be sought over other tops than hers: its way out,
+// the pile lying as `held`, where that end of her top is out in the
+// screen; its way in, with none lying (`held` null), where her own top
+// reaches the edge on neither side (`rows`, as sided() takes them). Her
+// screen hears every tile of the glass only while one of the two asks
+// (MarginCat.travels; 2026-11-12: at rest the shell hears her own tile
+// alone), so the ledge asks for as long as this and its way last, and
+// plans the way once they're heard. On his laptop's two halves her own
+// top reaches an edge, and nothing is asked.
+function seeks(rows, held) {
+    return held ? !held.closed.ends && held.screen.ends > Rounds.LEAPS + 0.5
+        : !(owns(rows[1]) || owns(rows[-1]));
+}
+
 // The side of her the pile is laid on at a coming with none lying, of
 // the ledge as it would lie on her right and on her left (`rows`, each
 // Letters.laid there) at her seat `at`: the side a way in reaches the
@@ -165,8 +191,8 @@ function enters(lies, at, tiles) {
 // one whose edge is nearer her; 0 where neither does, and it's laid as
 // ever (Letters.laid) and comes from above.
 function sided(rows, at, tiles) {
-    const serves = lies => Boolean(lies) && lies.ends >= Letters.REACH && !lies.closed.ends
-        && (lies.screen.ends <= Rounds.LEAPS + 0.5 || enters(lies, at, tiles) !== null);
+    const serves = lies => owns(lies) || (Boolean(lies) && lies.ends >= Letters.REACH
+        && !lies.closed.ends && enters(lies, at, tiles) !== null);
     const edge = lies => lies.ends + lies.screen.ends;
     const [right, left] = [serves(rows[1]), serves(rows[-1])];
     if (right && left) {
