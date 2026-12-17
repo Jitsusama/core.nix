@@ -66,8 +66,8 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use super::comes_back::{Kept, Line, flags, hosted};
-use super::{Shared, claims, made_again, moved_on, ran_in, stands, views};
+use super::comes_back::{Kept, Line, flags, hosted, maker};
+use super::{Shared, claims, made_again, moved_on, ran_in, stands, starts, views};
 use crate::carry::easing;
 use crate::declared::Kind;
 use crate::hold;
@@ -265,9 +265,9 @@ impl<S: Store> Shared<S> {
     /// ran in, the strictest fence either says, the model's words
     /// the hold's command names or else the old line's, and the
     /// hold of `old` as the one whose line it took over. It keeps
-    /// the starter the old line said, until the book names one of
-    /// this hold, and that nobody attends the session where the
-    /// old line or the book's line of this hold says so.
+    /// the starter and the maker the old line said, until the book
+    /// names one of this hold, and that nobody attends the session
+    /// where the old line or the book's line of this hold says so.
     fn line_taking(&self, boot: &str, hold: &hold::Held, old: &Line) -> Line {
         let known = [hold::fenced_in(&self.held, &hold.id), old.ran];
         let ran = match self.fences.strictest(&old.session) {
@@ -300,6 +300,7 @@ impl<S: Store> Shared<S> {
             treeless,
             took: Some(old.id.clone()),
             starter: old.starter.clone(),
+            made_by: old.made_by.clone(),
             // Either's word: the old line's of the session, or the
             // book's of the hold that resumes it.
             unattended: old.unattended || self.kept_unattended(&hold.id),
@@ -359,6 +360,7 @@ impl<S: Store> Shared<S> {
         let lying = hold::held(&self.held);
         // Read once for all the holds, under the book's own lock.
         let starters = self.starts.starters().but_shared(claims(sessions));
+        let named = self.starts.named().but_shared(claims(sessions));
         let mut stood_in = HashSet::new();
         for hold in &lying {
             let session = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
@@ -369,8 +371,11 @@ impl<S: Store> Shared<S> {
             if !keeps(hold, session) {
                 continue;
             }
-            let starter = starters.of(&self.machine, &hold.id);
-            let line = self.line_of(boot, hold, session, kept.get(&hold.id), starter);
+            let booked = (
+                starters.of(&self.machine, &hold.id),
+                named.of(&self.machine, &hold.id),
+            );
+            let line = self.line_of(boot, hold, session, kept.get(&hold.id), booked);
             if kept.get(&hold.id) == Some(&line) {
                 continue;
             }
@@ -426,6 +431,9 @@ impl<S: Store> Shared<S> {
     /// hold, held to the holds one session claims as a carry's line
     /// reads it, and where the book names none the one the line
     /// before said; never what the seat's presence says of itself.
+    /// Who asked for its cell is who `naming`, what the book names
+    /// of that hold, held to the same holds, says, kept as its
+    /// starter is ([`maker::kept`]).
     /// Nobody attends it where the book's line of that hold or the
     /// line before says so.
     fn line_of(
@@ -434,7 +442,7 @@ impl<S: Store> Shared<S> {
         hold: &hold::Held,
         one: &Session,
         before: Option<&Line>,
-        starter: Option<&str>,
+        (starter, naming): (Option<&str>, Option<&starts::Naming>),
     ) -> Line {
         let session = easing::id(one).to_owned();
         let before = before.filter(|line| line.session == session);
@@ -479,6 +487,7 @@ impl<S: Store> Shared<S> {
             took: before.and_then(|line| line.took.clone()),
             starter: (starter.map(str::to_owned))
                 .or_else(|| before.and_then(|line| line.starter.clone())),
+            made_by: maker::kept(naming, before),
             unattended: self.kept_unattended(&hold.id)
                 || before.is_some_and(|line| line.unattended),
         }

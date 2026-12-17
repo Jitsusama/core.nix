@@ -43,8 +43,8 @@ pub(super) struct Raw {
     /// ([`carry_takes_beside`]), asked only of a file that gave its
     /// bytes.
     takes: Option<Result<String, String>>,
-    /// Where the first word of each fence's `runs` and `runs_beside`
-    /// led, or why it led nowhere: a launcher's program, which whoever
+    /// Where the first word of each fence's `runs`, `runs_beside` and
+    /// `runs_stranger` led, or why it led nowhere: a launcher's program, which whoever
     /// runs through it asks after ([`super::launcher`]).
     leads: BTreeMap<String, Result<PathBuf, String>>,
 }
@@ -69,7 +69,7 @@ impl Raw {
             .and_then(|fenced| fenced.fence)
             .into_iter()
             .flat_map(BTreeMap::into_values)
-            .flat_map(|doors| [Some(doors.runs), doors.runs_beside])
+            .flat_map(|doors| [Some(doors.runs), doors.runs_beside, doors.runs_stranger])
             .filter_map(|words| words?.into_iter().next())
             .map(|program| {
                 let led = fs::canonicalize(&program).map_err(|error| error.to_string());

@@ -27,7 +27,10 @@
 //! A pass is one head's, judged as itself. The log's line opening
 //! `head FULLSHA base ` names the head whole, and ` tip none` after
 //! the base says nothing was laid over it: a run with a tip judges
-//! what the tip holds, which is another head's pass.
+//! what the tip holds, which is another head's pass. One head is
+//! lent another's all the same: one made again on main that has no
+//! log of its own in the folder and differs from git's merge of the
+//! other with main in pages alone, which is told as lent (`lent.rs`).
 //!
 //! The road says main's copy of the gate runs. Where the log says
 //! which did, in a line `program BLOB`, the blob is held to main's
@@ -72,6 +75,8 @@ use std::fs;
 use std::path::Path;
 
 use crate::state::short;
+
+pub mod lent;
 
 /// The word naming the folder a writers' gate left.
 pub const FOLDER: &str = "WRITERS_GATE_OUT";
@@ -301,10 +306,15 @@ pub fn judged(
         return Ok(None);
     }
     let Some(folder) = named else {
-        return Err(refusal(
+        // No pass was read, so this no learns nothing of the head and
+        // is written over no yes GitHub holds on it (`stands.rs`). On
+        // 17 December a seat about to merge asked again with no
+        // folder named, and its refusal took the yes from heads the
+        // gate had passed, minutes after each was said.
+        return Err(super::stands::unjudged(refusal(
             commit,
             &format!("{FOLDER} names no folder here to read that pass from"),
-        ));
+        )));
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
@@ -501,10 +511,9 @@ pub fn here(
     at(Path::new("."), commit, main, files, named)
 }
 
-/// [`judged`], of the folder `named` in this ask's environment and the
-/// copies git reads in the repository at `repo`, a pass held besides
-/// to main's copies of the part that watched its steps, and to having
-/// built the library where checks are left to it.
+/// [`its_own`], of the folder `named` in this ask's environment: or,
+/// where that folder holds no log of `commit`'s, the pass of another
+/// head there that is lent it (`lent.rs`).
 fn at(
     repo: &Path,
     commit: &str,
@@ -513,6 +522,27 @@ fn at(
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
+    match (its_own(repo, commit, main, files, named), named) {
+        (Err(owed), Some(folder)) if left_in(folder, commit).log.is_none() => {
+            let passed = |lender: &str| its_own(repo, lender, main, files, named);
+            let builds = super::merged::builds_here();
+            lent::or(repo, (commit, main), folder, owed, &passed, builds)
+        }
+        (told, _) => told,
+    }
+}
+
+/// [`judged`], of the folder `named` and the copies git reads in the
+/// repository at `repo`, a pass held besides to main's copies of the
+/// part that watched its steps, and to having built the library
+/// where checks are left to it.
+fn its_own(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    files: &[String],
+    named: Option<&Path>,
+) -> Result<Option<String>, String> {
     let told = judged(commit, files, named, &|file| {
         copies(repo, commit, main, file)
     })?;
@@ -529,3 +559,6 @@ fn at(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod unread;

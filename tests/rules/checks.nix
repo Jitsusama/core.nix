@@ -460,7 +460,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-empties-a-machine" ../../modules/mycelium/empties/a-machine.sh
             { };
         mycelium-map-check = script "mycelium-map-check" ../../modules/mycelium/site/map-check.sh { };
+        mycelium-health = script "mycelium-health" ../../modules/gcp-node/health/node-health.sh { };
+        mycelium-lend = script "mycelium-lend" ../../modules/gcp-node/lend-serves.sh { };
         mycelium-node = script "mycelium-node" ../../modules/gcp-node/node-starts.sh { };
+        mycelium-taken-publish =
+          script "mycelium-taken-publish" ../../modules/gcp-node/taken/mycelium-taken-publish.sh
+            { };
+        mycelium-way = script "mycelium-way" ../../modules/gcp-node/ways/node-way.sh { };
+        mycelium-ways-read = script "mycelium-ways-read" ../../modules/gcp-node/ways/node-ways-read.sh { };
+        room-nix-free = script "room-nix-free" ../../modules/gcp-node/store/room-nix-free.sh { };
+        room-store-collects =
+          script "room-store-collects" ../../modules/gcp-node/store/room-store-collects.sh
+            { };
         mycelium-refs-git = script "mycelium-refs-git" ../../modules/mycelium/readers/refs-git.sh { };
         mycelium-system-since =
           script "mycelium-system-since" ../../modules/mycelium-built-from/since.sh

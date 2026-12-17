@@ -5,6 +5,12 @@ never fuzzed, each saying at its top what it changes and why. Every pi an
 account starts by hand stays unpatched. Each has a check in ../checks.nix
 that runs the patched pi, under a name beginning `pi-hosted-`.
 
+Three of them, the extension loader's (`-extension-cache-per-folder`,
+`-extension-cache-keyed-shared` and `-extension-modules-keyed-shared`),
+are taken by pi as a windowed session runs it too (../windowed-pi), which
+names them here rather than keeping copies. A change to one changes both
+builds, and must apply exactly in each.
+
 A runtime keeps a copy of each patch it applied under
 `share/pi-host/patches`, by its name here, as hosted-pi.nix does. Cadence
 tells a miss whose fix is a patch here fixed only once every running host

@@ -43,3 +43,11 @@ the lines the node's log says of what it refuses:
   longest line of a sprout refused before any start of it is asked,
   of one that names more taints than it may, is under 500 bytes at
   either socket in a realm named in 200 bytes.
+- `waited.rs`: what a node says of the runs it turned away for want
+  of cores. A run that names no machine, sent nowhere in the words
+  its asker ends 75 by, waits in the node's own machine's facts,
+  with its cores and the second it was turned away; asked again it
+  is the wait it was; one that names its machine, or refused for
+  what no run ending mends, waits on nothing; and the same command
+  in the same folder, asked for another machine and placed, waits
+  no more.

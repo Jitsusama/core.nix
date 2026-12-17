@@ -728,7 +728,9 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
 // its session as one here. The end is told the same of every such
 // quest and the log's lines are paced, so how often it happens is
 // known only where each is counted as it is refused. One home
-// answers is counted as nothing.
+// answers is counted as nothing: asked of a second end whose book
+// reads the session as here, so the case waits on nothing a link
+// does of a quest given while it is up.
 #[tokio::test]
 async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine() {
     let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
@@ -748,21 +750,25 @@ async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine(
         ),
         "as is one of a hold skiff's book started strict"
     );
-    let ledger = home.here.ledgers().hold(OURS).expect("its ledger held");
-    ledger.keep().expect("the quest shared");
-    home.here.give("tern", OURS).expect("the quest given");
-    let (given, _) = home.answers(3, &runs).await;
-    assert!(
-        matches!(given, Ok(Response::Hypha(_))),
-        "the quest is answered once tern was given it: {given:?}"
-    );
-    let kept = crate::unlike::kept_in(&home.here.state, "work");
-    let counts: Vec<(String, u64)> = (crate::unlike::read(&kept, began).kinds.into_iter())
-        .map(|(name, counted)| (name, counted.count))
-        .collect();
+    let counted = |home: &Home| -> Vec<(String, u64)> {
+        let kept = crate::unlike::kept_in(&home.here.state, "work");
+        (crate::unlike::read(&kept, began).kinds.into_iter())
+            .map(|(name, one)| (name, one.count))
+            .collect()
+    };
+    let none: Vec<(String, u64)> = Vec::new();
     assert_eq!(
-        counts,
+        counted(&home),
         [("link:quest-read".to_owned(), 2)],
-        "each refusal is counted in skiff's own folder, and the answer as none"
+        "each refusal is counted in skiff's own folder"
     );
+
+    let mut read = Home::linked(YES, Some("# Ours\n")).await;
+    std::fs::create_dir_all(&read.here.state).expect("skiff's own folder");
+    let (answer, _) = read.answers(1, &runs).await;
+    assert!(
+        matches!(answer, Ok(Response::Hypha(_))),
+        "the quest is answered a session skiff's book reads as here: {answer:?}"
+    );
+    assert_eq!(counted(&read), none, "and an answer is counted as none");
 }

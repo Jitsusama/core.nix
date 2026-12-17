@@ -295,8 +295,14 @@ Singleton {
     // new pi window" (Joel, 2026-12-14). With no folder named it begins
     // in his home, where kitty opened one given none.
     function start(quest, folder, title) {
+        root.begin(quest, folder, title, root.chose);
+    }
+    // The same for one begun in a resume's place, whose file is gone,
+    // which says nothing of its realm: `chose` is what the pi it begins
+    // is left to say of it, his start's own (chose) or none.
+    function begin(quest, folder, title, chose) {
         if (startsHosted) {
-            startAsked.createObject(root, { quest, folder, title: String(title ?? "") });
+            startAsked.createObject(root, { quest, folder, title: String(title ?? ""), chose });
             return;
         }
         if (root.showsHeld()) {
@@ -305,12 +311,12 @@ Singleton {
             const said = { address: quest, machine: "", name: String(title ?? "")
                 || (quest ? "" : String(folder || home).split("/").pop()) };
             const what = quest ? `on ${quest}` : `in ${folder || home}`;
-            root.begunHeld({ quest, cwd: folder || home },
+            root.begunHeld({ quest, cwd: folder || home, chosen: chose.length > 0 },
                 root.pressSaid("his start of a session", what, said),
-                "", () => root.startWindow(quest, folder));
+                "", () => root.startWindow(quest, folder, chose));
             return;
         }
-        startWindow(quest, folder);
+        startWindow(quest, folder, chose);
     }
     // Whether what the launcher begins is begun with no window of its own
     // and shown in an ostiole: where sessions are held, so one begun so
@@ -530,9 +536,10 @@ Singleton {
                 console.warn(SessionStarts.said(root.machinesPi, false));
         }
     }
-    function startWindow(quest, folder) {
+    function startWindow(quest, folder, chose) {
         root.inSessions("pi-session", ["--directory", folder,
-            "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`, "zsh", "-lic", held(piWord)]);
+            "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(chose,
+            ["zsh", "-lic", held(piWord)]));
         Report.say(`started a session on ${quest}`);
     }
 
@@ -546,8 +553,10 @@ Singleton {
     // (showsHeld); a program of its own can't be begun under an id
     // minted here, so it opens its window as before.
     function tell(words, folder, program) {
-        const windowed = () => root.inSessions("pi-session", ["--directory", folder,
-            "zsh", "-lic", held(`${program || piWord} -- "$0"`), words]);
+        // Only the machine's pi reads the word that he chose its realm.
+        const chosen = program || root.chose.length === 0 ? [] : ["env"].concat(root.chose);
+        const windowed = () => root.inSessions("pi-session", ["--directory", folder].concat(chosen,
+            ["zsh", "-lic", held(`${program || piWord} -- "$0"`), words]));
         if (program || !root.showsHeld()) {
             windowed();
             return;
@@ -556,7 +565,8 @@ Singleton {
         // no name but them.
         const said = { address: "", machine: "",
             name: Viewers.asText(words).split("\n")[0].slice(0, root.wordsSaid) };
-        root.begunHeld({ cwd: folder }, root.pressSaid("his words to a new session",
+        root.begunHeld({ cwd: folder, chosen: root.chose.length > 0 },
+            root.pressSaid("his words to a new session",
             `told ${words} in ${folder}`, said), words, windowed);
     }
     // How many letters of his words the foot says a session told them by.
@@ -695,6 +705,23 @@ Singleton {
     function held(command) {
         return SessionStarts.kept(holds ? realm : "", command);
     }
+    // How many realms this machine's account joins, as the shell's unit
+    // says in REALMS_LINKED, and none where it says nothing.
+    property int realmsLinked: Number(Quickshell.env("REALMS_LINKED")) || 0
+    // What a start of his leaves on the pi it begins, where a realm holds
+    // starts here and so the launcher names it in the start's own words:
+    // the harness says the word in the session's presence (its
+    // presence-realm.ts), and by it the realm's node shows that a
+    // session on no hypha, or on one that names no realm, is the realm's
+    // work, whose sends it refused till then (mycelium's chosen.rs). Only
+    // where one realm is linked, since there his press could have meant
+    // no other: with two, a row that draws no realm's name is no choice
+    // of one (2Y6FKC, 2026-12-17 [aed2007a]). And only a start afresh
+    // that a press of his began says it: one reopened, woken, resumed or
+    // handed over came to its realm by another start, and on a machine
+    // in no realm the launcher names none.
+    readonly property var chose: holds && realmsLinked === 1 ? ["PI_REALM_CHOSEN_BY=launcher"]
+        : []
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
     // and its host can let the conversation go into plain pi in the same
@@ -800,7 +827,7 @@ Singleton {
                 return;
             }
             if (there[1])
-                start(asked.quest, asked.folder);
+                begin(asked.quest, asked.folder, "", []);
             if (cwd !== "" || !there[1])
                 asked.gone?.(cwd, there[1] ? asked.folder : "");
         });
@@ -1492,7 +1519,10 @@ Singleton {
             ? [`QUEST_WORKFLOW_AUTOLOAD_ID=${one.quest}`] : [];
         const stayed = typeof one.stayed === "string"
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
-        const assigned = quest.concat(root.startedWith(one), stayed);
+        // Only one a press of his began afresh says he chose its realm
+        // (begin, tell).
+        const chose = fresh && one.chosen === true ? root.chose : [];
+        const assigned = quest.concat(chose, root.startedWith(one), stayed);
         const named = root.modelSaid(one);
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
             pi: SessionStarts.resuming(piWord, one.id, fresh, named),
@@ -4201,6 +4231,8 @@ Singleton {
             property string title: ""
             readonly property var footed: ({ address: quest, machine: "", name: title })
             required property string folder
+            // What his start says of its realm (chose), or none.
+            property var chose: []
             property bool opening: false
             property bool settled: false
             property string last: ""
@@ -4238,11 +4270,12 @@ Singleton {
                     console.info(Viewers.windowStartSaid(quest, last, root.folderShown));
                     Report.say(last);
                 }
-                root.startWindow(quest, folder);
+                root.startWindow(quest, folder, chose);
             }
 
             workingDirectory: folder
-            command: ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(root.decider, ["--start"])
+            command: ["env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(chose, root.decider,
+                ["--start"])
             running: true
             stdout: SplitParser {
                 onRead: line => {
@@ -7782,7 +7815,8 @@ Singleton {
         if (!holds || starting.running)
             return;
         starting.asked = { on: on, quest: quest };
-        starting.command = SessionStarts.elsewhere(among || realm, on, quest, folder);
+        starting.command = SessionStarts.elsewhere({ realm: among || realm, on },
+            quest, folder, root.chose);
         starting.running = true;
     }
     Process {

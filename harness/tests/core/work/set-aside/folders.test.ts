@@ -17,6 +17,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+	ASIDE_CHECKOUTS,
+	noteAsideCheckout,
+} from "../../../../lib/core/work/kept-work/aside-refs.ts";
 import { createTreeMemory } from "../../../../lib/core/work/memory.ts";
 import {
 	KEPT_OUT,
@@ -131,6 +135,7 @@ it("lists exactly the names the harness's writers give their folders", () => {
 			KEPT_BRANCHES,
 			WRITING,
 			KEPT_OUT,
+			ASIDE_CHECKOUTS,
 			UNTOLD,
 		].sort(),
 	);
@@ -162,6 +167,8 @@ it("finds no folder unknown once each writer has written its own", async () => {
 		sessions: ["a-session"],
 		takenAt: Date.now(),
 	});
+	// The note of a repository that holds an ended tree's work.
+	noteAsideCheckout(join(root, ASIDE_CHECKOUTS), "/a/checkout");
 	// A file the sweep writes whole beside its lock, staged in a folder.
 	writeWhole(join(root, "sweep-kept.json"), "{}");
 	setAsideWhole(tree, strandedDir(trees));
