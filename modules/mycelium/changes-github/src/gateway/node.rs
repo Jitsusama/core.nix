@@ -11,17 +11,25 @@
 //! - Whether the change is in a merge queue is in none of them, so
 //!   nothing is said of its queue.
 //! - GitHub's own decision on its review is in none of them, so it is
-//!   worked out from each reviewer's last word, a dismissed one being
-//!   none: changes asked where any asks them, approved where any
-//!   approves, and else asked while anyone's review is. A repository
-//!   that requires a review nobody was asked for reads as none here.
-//! - The checks are GitHub's sum only where one page holds them all;
+//!   worked out from the last word of each reviewer GitHub says is of
+//!   the repository, its owner, a member or a collaborator, a
+//!   dismissed review counting for nothing: changes asked where any
+//!   asks them, approved where any approves, and else asked while
+//!   anyone's review is. So a passer-by's review decides nothing, as
+//!   it decides nothing for GitHub. What the repository requires is
+//!   still unread: one that requires a review nobody was asked for
+//!   reads as none here, and one approval reads as approved where the
+//!   repository requires two, or a code owner's.
+//! - The checks are counted only where the pages read hold them all;
 //!   past that, they are said failing where a check read failed, and
-//!   not at all otherwise, since one unread may be failing or running.
+//!   else as the gateway's tool sums the whole of them, with no
+//!   count, since one unread may be failing or running.
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
+
+use crate::change::fails;
 
 /// The review threads of a change, as its pages were read.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -38,7 +46,9 @@ pub struct Threads {
 pub struct Beside {
     /// Every review, oldest first.
     pub reviews: Option<Vec<Value>>,
-    /// The checks of a head, as the gateway's tool answers them.
+    /// The checks of a head, as the gateway's tool answers them: its
+    /// first page, holding the checks of every page read, and the last
+    /// page's word of whether there are more.
     pub checks: Option<Value>,
     pub threads: Option<Threads>,
 }
@@ -64,7 +74,7 @@ pub fn node(pull: &Value, beside: &Beside) -> Value {
         pull["comments"]
             .as_u64()
             .zip(pull["review_comments"].as_u64())
-            .map(|(said, in_review)| Value::from(said + in_review)),
+            .map(|(said, in_review)| Value::from(said.saturating_add(in_review))),
     );
     if let Some(reviews) = &beside.reviews {
         put("reviewDecision", Some(decision(reviews)));
@@ -131,22 +141,24 @@ fn asked(pull: &Value) -> Option<usize> {
 }
 
 /// The decision `reviews`, oldest first, come to, in GraphQL's words,
-/// or null where nobody's last word decides anything.
+/// or null where nobody's last word decides anything. Only a reviewer
+/// GitHub says is of the repository is heard, since anybody who can
+/// see a change can review it. A dismissed review is passed over, as
+/// GitHub marks the review dismissed where it stands among the others,
+/// so the same reviewer's word before it still stands. So is a comment,
+/// a review not yet sent, and one whose account is gone.
 fn decision(reviews: &[Value]) -> Value {
     let mut last: BTreeMap<u64, &str> = BTreeMap::new();
     for review in reviews {
-        let Some(reviewer) = review["user"]["id"].as_u64() else {
-            continue;
-        };
-        match review["state"].as_str() {
-            Some(word @ ("APPROVED" | "CHANGES_REQUESTED")) => {
-                last.insert(reviewer, word);
-            }
-            Some("DISMISSED") => {
-                last.remove(&reviewer);
-            }
-            // A comment, or a review not yet sent, changes no word.
-            _ => {}
+        let of_it = matches!(
+            review["author_association"].as_str(),
+            Some("OWNER" | "MEMBER" | "COLLABORATOR")
+        );
+        let word = review["state"].as_str();
+        if let (true, Some(reviewer), Some(word @ ("APPROVED" | "CHANGES_REQUESTED"))) =
+            (of_it, review["user"]["id"].as_u64(), word)
+        {
+            last.insert(reviewer, word);
         }
     }
     let any = |word: &str| last.values().any(|each| *each == word);
@@ -181,12 +193,22 @@ fn rollup(checks: &Value, head: &str) -> Option<Value> {
         return Some(json!({"contexts": {"totalCount": all, "nodes": read}}));
     }
     // More than was read: one that failed says the whole fails, and
-    // nothing else can be said of the whole. The count is past what
-    // was read, so the reading of the change takes the sum and counts
+    // else the tool's own sum of the whole is taken, so a change said
+    // failing is said otherwise once it is. The count is past what was
+    // read, so the reading of the change takes the sum and counts
     // nothing.
     let more = all.max(u64::try_from(read.len()).ok()?.saturating_add(1));
-    let failing = read.iter().any(failed);
-    failing.then(|| json!({"state": "FAILURE", "contexts": {"totalCount": more, "nodes": read}}))
+    let state = if read.iter().any(fails) {
+        "FAILURE"
+    } else {
+        match checks["overall_state"].as_str()? {
+            "success" => "SUCCESS",
+            "failure" => "FAILURE",
+            "pending" => "PENDING",
+            _ => return None,
+        }
+    };
+    Some(json!({"state": state, "contexts": {"totalCount": more, "nodes": read}}))
 }
 
 /// One of the tool's checks as GraphQL answers a check run or a commit
@@ -204,22 +226,6 @@ fn context(check: &Value) -> Option<Value> {
         })),
         _ => None,
     }
-}
-
-/// Whether a check, as [`context`] made it, has failed, by the rule
-/// change.rs counts one by.
-fn failed(context: &Value) -> bool {
-    if context["__typename"] == "StatusContext" {
-        return !matches!(
-            context["state"].as_str(),
-            Some("SUCCESS" | "PENDING" | "EXPECTED")
-        );
-    }
-    context["status"] == "COMPLETED"
-        && !matches!(
-            context["conclusion"].as_str(),
-            Some("SUCCESS" | "NEUTRAL" | "SKIPPED")
-        )
 }
 
 #[cfg(test)]

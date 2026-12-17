@@ -18,12 +18,13 @@
 //!
 //! The changes of an owner `CHANGES_GITHUB_THROUGH_GATEWAY` names, and
 //! gh's list doesn't, are read through the tool gateway
-//! `CHANGES_GITHUB_GATEWAY` gives the address of, with the token the
-//! file `CHANGES_GITHUB_GATEWAY_TOKEN` names holds, read at each ask
-//! (the library's gateway.rs): for a machine GitHub's owner lets in by
-//! no sign-in, as a cloud machine. Only a change's own unit is read
-//! that way. It is asked beside the others, in the reading's whole
-//! time, since it waits on neither the broker nor gh.
+//! `CHANGES_GITHUB_GATEWAY` gives the address of, by https or on this
+//! machine, with the token the file `CHANGES_GITHUB_GATEWAY_TOKEN`
+//! names holds, read at each ask (the library's gateway.rs): for a
+//! machine GitHub's owner lets in by no sign-in, as a cloud machine.
+//! Only a change's own unit is read that way. It is asked beside the
+//! others, in the reading's whole time, since it waits on neither the
+//! broker nor gh.
 //!
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
@@ -34,7 +35,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
-use std::time::Instant;
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use changes_github::asking::{Asker, LEAST, NO_GH_TOKEN_IN_TIME, TIME};
 use changes_github::ending::ending;
@@ -126,7 +127,8 @@ fn owners(variable: &str) -> BTreeSet<String> {
 }
 
 /// The gateway the machine names, and the file of its token, or a
-/// failure saying which of the two isn't named.
+/// failure saying which of the two isn't named, or that the address is
+/// one a token would cross a network to in the clear.
 fn gateway() -> Result<Gateway, Failure> {
     let named = |variable: &str| {
         env::var_os(variable)
@@ -141,7 +143,13 @@ fn gateway() -> Result<Gateway, Failure> {
     };
     let origin = named("CHANGES_GITHUB_GATEWAY")?;
     let token = named("CHANGES_GITHUB_GATEWAY_TOKEN")?;
-    Ok(Gateway::new(origin.to_string_lossy(), PathBuf::from(token)))
+    Gateway::new(origin.to_string_lossy(), PathBuf::from(token)).ok_or_else(|| {
+        Failure::new(
+            Exit::Config,
+            "the tool gateway's address would carry its token in the clear",
+        )
+        .because("CHANGES_GITHUB_GATEWAY names neither an https address nor this machine")
+    })
 }
 
 /// Whether `unit` is of a repository one of `owners` holds.
@@ -194,12 +202,19 @@ fn reading() -> Result<(), Failure> {
     let app_time = if by_gh.is_empty() { TIME } else { TIME / 2 };
     let mut app = Asker::new(socket, app_time, LEAST);
     let mut reading = Reading::default();
+    // Which change the gateway is asked after first turns with the
+    // minute, the least there is between two readings, so where there
+    // are more changes than a reading's time reads, each has its turn.
+    let turn = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs() / 60);
+    let turn = usize::try_from(turn).unwrap_or_default();
     // The gateway is asked on a thread of its own while the broker and
     // gh are, and its lines follow theirs.
     let through = gateway.map(|gateway| {
         thread::spawn(move || {
             let ask = |pull: &_, read: &_, within| gateway.ask(pull, read, within);
-            through_gateway::read(by_gateway, &ask, Time::new(TIME, LEAST))
+            through_gateway::read(by_gateway, &ask, Time::new(TIME, LEAST), turn)
         })
     });
     if asked_app {

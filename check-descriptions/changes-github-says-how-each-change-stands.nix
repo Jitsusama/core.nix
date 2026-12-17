@@ -11,8 +11,10 @@
   that read what it could; names no more failed checks than mycelium keeps; reads the
   changes of an owner the machine names through a tool gateway instead, a change's own unit
   alone, by reads that are one of three of its tools with the arguments the program writes,
-  the token read from its file at each ask, an ended change by one read, and says the same
-  fields by the same rules but its queue, leaving unsaid what a read that failed would say
-  and asking nothing more of a gateway that can't be asked; and ends as its help says a
-  reading of each kind does
+  the token read from its file at each ask and sent only by https or to this machine, an
+  ended change by one read, and says the same fields by the same rules but its queue, as
+  answers a gateway sent are read, hearing a review only from the repository's own
+  reviewers, leaving unsaid what a read that failed would say, keeping a read that fails
+  or is slow to its own change and asking nothing more of a gateway that can't be asked or
+  hangs; and ends as its help says a reading of each kind does
 ''

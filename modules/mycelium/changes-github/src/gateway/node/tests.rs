@@ -25,8 +25,15 @@ fn pull_with(with: Value) -> Value {
     pull
 }
 
+/// A review by a member of the repository's organization.
 fn review(reviewer: u64, state: &str) -> Value {
-    json!({"user": {"id": reviewer}, "state": state})
+    review_by("MEMBER", reviewer, state)
+}
+
+/// A review by `reviewer`, who is to the repository what `association`
+/// says, in GitHub's words.
+fn review_by(association: &str, reviewer: u64, state: &str) -> Value {
+    json!({"user": {"id": reviewer}, "state": state, "author_association": association})
 }
 
 fn run(name: &str, status: &str, conclusion: Option<&str>) -> Value {
@@ -124,8 +131,47 @@ fn review_is_each_reviewer_s_last_word_and_else_whether_one_is_asked() {
             pull(),
             "approved",
         ),
+        // GitHub marks a dismissed review where it stands, so one is
+        // passed over and the reviewer's word before it still stands.
+        (vec![review(1, "DISMISSED")], pull(), "none"),
         (
-            vec![review(1, "APPROVED"), review(1, "DISMISSED")],
+            vec![review(1, "CHANGES_REQUESTED"), review(1, "DISMISSED")],
+            pull(),
+            "changes-asked",
+        ),
+        (
+            vec![review(1, "DISMISSED"), review(1, "APPROVED")],
+            pull(),
+            "approved",
+        ),
+        // Anybody who sees a change can review it: only a reviewer of
+        // the repository is heard.
+        (vec![review_by("NONE", 1, "APPROVED")], pull(), "none"),
+        (
+            vec![
+                review_by("OWNER", 1, "APPROVED"),
+                review_by("CONTRIBUTOR", 2, "CHANGES_REQUESTED"),
+                review_by("FIRST_TIME_CONTRIBUTOR", 3, "CHANGES_REQUESTED"),
+            ],
+            pull(),
+            "approved",
+        ),
+        (
+            vec![review_by("COLLABORATOR", 1, "CHANGES_REQUESTED")],
+            pull(),
+            "changes-asked",
+        ),
+        // A review with no word of who its reviewer is to the
+        // repository, or whose account is gone, is no one's.
+        (
+            vec![json!({"user": {"id": 1}, "state": "APPROVED"})],
+            pull(),
+            "none",
+        ),
+        (
+            vec![json!({
+                "user": null, "state": "CHANGES_REQUESTED", "author_association": "MEMBER",
+            })],
             pull(),
             "none",
         ),
@@ -135,6 +181,9 @@ fn review_is_each_reviewer_s_last_word_and_else_whether_one_is_asked() {
             "asked",
         ),
         (vec![review(1, "PENDING")], pull(), "none"),
+        // Knowingly not GitHub's answer where the repository requires
+        // two approvals, or a code owner's: no read says what it
+        // requires.
         (vec![review(1, "APPROVED")], pull_with(asked), "approved"),
     ] {
         let beside = Beside {
@@ -168,7 +217,7 @@ fn each_check_is_counted_as_it_stands_and_the_failed_ones_named() {
 }
 
 #[test]
-fn more_checks_than_a_page_say_failing_where_one_read_failed_and_nothing_otherwise() {
+fn more_checks_than_were_read_say_failing_where_one_read_failed_and_else_the_tool_s_sum() {
     let failed = json!([
         run("lint", "completed", Some("failure")),
         run("build", "completed", Some("success")),
@@ -186,14 +235,70 @@ fn more_checks_than_a_page_say_failing_where_one_read_failed_and_nothing_otherwi
             assert_eq!(said.get(count), None, "{count} would be short of the truth");
         }
     }
-    let passed = json!([run("build", "completed", Some("success"))]);
-    let said = fields(&pull(), &beside(&passed, 140, false));
-    for field in ["checks", "passing", "failing", "pending", "failed"] {
-        assert_eq!(
-            said.get(field),
-            None,
-            "{field}: one unread may be failing or running"
-        );
+    // None read failed: the tool's own sum of the whole is said, with
+    // no count, so a change once said failing is said otherwise once it
+    // is; and nothing where the tool sums nothing read here.
+    let passed = json!([
+        run("build", "completed", Some("success")),
+        run("deploy", "in_progress", None),
+    ]);
+    for (sum, ours) in [
+        (json!("success"), Some("passing")),
+        (json!("pending"), Some("pending")),
+        (json!("failure"), Some("failing")),
+        (json!("neutral"), None),
+        (Value::Null, None),
+    ] {
+        let mut beside = beside(&passed, 140, false);
+        if let Some(checks) = &mut beside.checks {
+            checks["overall_state"] = sum.clone();
+        }
+        let said = fields(&pull(), &beside);
+        assert_eq!(said.get("checks").and_then(Value::as_str), ours, "{sum}");
+        for field in ["passing", "failing", "pending", "failed"] {
+            assert_eq!(
+                said.get(field),
+                None,
+                "{field}: one unread may be failing or running"
+            );
+        }
+    }
+    // One read failed: the whole fails, whatever the tool sums.
+    let mut beside = beside(&failed, 140, false);
+    if let Some(checks) = &mut beside.checks {
+        checks["overall_state"] = json!("success");
+    }
+    assert_eq!(fields(&pull(), &beside)["checks"], "failing");
+    // Each way a check fails, as the count of a whole page takes it,
+    // says the whole fails here too.
+    for failing in [
+        run("lint", "completed", Some("timed_out")),
+        run("lint", "completed", Some("cancelled")),
+        run("lint", "completed", None),
+        status("ci/old", "error"),
+        status("ci/old", "failure"),
+    ] {
+        let said = fields(&pull(), &beside_of(&json!([failing.clone()])));
+        assert_eq!(said["checks"], "failing", "{failing}");
+    }
+    // And each way one doesn't says nothing of the whole.
+    for standing in [
+        run("docs", "completed", Some("skipped")),
+        run("docs", "completed", Some("neutral")),
+        run("deploy", "queued", None),
+        status("ci/wait", "pending"),
+        status("ci/fine", "success"),
+    ] {
+        let said = fields(&pull(), &beside_of(&json!([standing.clone()])));
+        assert_eq!(said.get("checks"), None, "{standing}");
+    }
+}
+
+/// What was read beside a change of whose 140 checks `read` were read.
+fn beside_of(read: &Value) -> Beside {
+    Beside {
+        checks: Some(checks(HEAD, 140, 0, read, false)),
+        ..untouched()
     }
 }
 

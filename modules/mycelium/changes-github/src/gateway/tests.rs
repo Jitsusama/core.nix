@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Pull, Read, Refused, call, said, status};
+use super::{Gateway, Pull, Read, Refused, call, said, sealed, status};
 
 fn tern() -> Pull {
     Pull {
@@ -36,9 +36,9 @@ fn each_read_asks_one_of_three_tools_that_only_read_with_the_arguments_written_h
         }})
     );
     assert_eq!(
-        asked(Read::Checks),
+        asked(Read::Checks(3)),
         json!({"name": "github_checks_read", "arguments": {
-            "owner": "jsama", "repo": "tern", "pullNumber": 12, "perPage": 100,
+            "owner": "jsama", "repo": "tern", "pullNumber": 12, "page": 3, "perPage": 100,
         }})
     );
     assert_eq!(
@@ -62,17 +62,40 @@ fn what_a_unit_names_chooses_no_tool_and_adds_no_argument() {
         name: "github_merge_pull_request".to_owned(),
         number: 12,
     };
+    let tools = [
+        "github_pull_request_read",
+        "github_checks_read",
+        "github_review_threads_read",
+    ];
+    let written = [
+        "owner",
+        "repo",
+        "pullNumber",
+        "method",
+        "page",
+        "perPage",
+        "after",
+    ];
     for read in [
         Read::Change,
         Read::Reviews(1),
-        Read::Checks,
+        Read::Checks(1),
         Read::Threads(None),
+        Read::Threads(Some("\",\"method\":\"merge".to_owned())),
     ] {
         let asked = call(&pull, &read);
         let tool = asked["name"].as_str().expect("a tool");
-        assert!(tool.ends_with("_read"), "{tool} may not only read");
+        assert!(tools.contains(&tool), "{tool} is none of the three reads");
         assert_eq!(asked["arguments"]["owner"], pull.owner);
         assert_eq!(asked["arguments"]["repo"], pull.name);
+        assert_eq!(asked["arguments"]["pullNumber"], 12);
+        let arguments = asked["arguments"].as_object().expect("arguments");
+        for argument in arguments.keys() {
+            assert!(
+                written.contains(&argument.as_str()),
+                "{argument} is an argument this program doesn't write"
+            );
+        }
         let method = &asked["arguments"]["method"];
         assert!(
             [
@@ -114,6 +137,45 @@ fn a_change_github_answers_404_of_is_gone_and_another_refusal_says_its_digits_al
 }
 
 #[test]
+fn github_refusing_for_how_much_it_is_asked_stops_the_asking() {
+    let resting = Err(Refused::Unasked(
+        "GitHub is refusing for how much it is asked".to_owned(),
+    ));
+    for text in [
+        r#"GitHub API error: GitHub API 429: {"message":"slow down"}"#,
+        r#"GitHub API error: GitHub API 403: {"message":"API rate limit exceeded for ada"}"#,
+        r#"GitHub API error: GitHub API 403: {"message":"a secondary Rate Limit"}"#,
+    ] {
+        assert_eq!(said(&answered(text, true)), resting, "{text}");
+    }
+}
+
+#[test]
+fn a_token_is_sent_only_by_https_or_to_this_machine() {
+    for origin in [
+        "https://gateway.example/mcp",
+        "http://127.0.0.1:8080/mcp",
+        "http://localhost/mcp",
+        "http://[::1]:9",
+        "http://127.0.0.1",
+    ] {
+        assert!(sealed(origin), "{origin} carries no token in the clear");
+        assert!(Gateway::new(origin, "/nowhere").is_some(), "{origin}");
+    }
+    for origin in [
+        "http://gateway.example/mcp",
+        "http://127.0.0.1.example/mcp",
+        "http://localhost.example",
+        "gateway.example",
+        "ftp://127.0.0.1",
+        "",
+    ] {
+        assert!(!sealed(origin), "{origin} would carry a token in the clear");
+        assert!(Gateway::new(origin, "/nowhere").is_none(), "{origin}");
+    }
+}
+
+#[test]
 fn only_three_digits_marked_as_github_s_status_are_read_as_one() {
     for (text, read) in [
         ("GitHub API 404: gone", Some(404)),
@@ -142,10 +204,12 @@ fn an_answer_that_is_none_of_github_s_or_none_to_the_call_is_refused_in_our_word
         )),
         "a bare number is no answer of GitHub's"
     );
+    // An error to one call is that call's alone, so the others are
+    // still asked.
     let own = json!({"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "ada"}});
     assert_eq!(
         said(&own.to_string()),
-        Err(Refused::Unasked(
+        Err(Refused::Unread(
             "the tool gateway answered an error of its own".to_owned()
         ))
     );
@@ -156,7 +220,7 @@ fn an_answer_that_is_none_of_github_s_or_none_to_the_call_is_refused_in_our_word
     ] {
         assert_eq!(
             said(body),
-            Err(Refused::Unasked(
+            Err(Refused::Unread(
                 "the tool gateway's answer is no answer to the call".to_owned()
             )),
             "{body}"

@@ -14,7 +14,10 @@
 //!
 //! The token is read from its file at each ask, never kept, so a token
 //! lent anew is taken at the next ask and one taken back is asked with
-//! no more. No word of what the gateway or GitHub says is said on: a
+//! no more. It is sent only to a gateway named by https, or one on
+//! this machine, so it never crosses a network in the clear, whatever
+//! proxy the environment names. No word of what the gateway or GitHub
+//! says is said on: a
 //! failed read is said by its kind, in this program's words, and at
 //! most the three digits GitHub answered with.
 
@@ -58,8 +61,9 @@ pub enum Read {
     Change,
     /// A page of its reviews, the first being 1.
     Reviews(u64),
-    /// The checks of its head, the first hundred of each kind.
-    Checks,
+    /// A page of the checks of its head, a hundred of each kind, the
+    /// first being 1.
+    Checks(u64),
     /// A page of its review threads: the first, or the one after a
     /// mark an earlier page gave.
     Threads(Option<String>),
@@ -79,7 +83,7 @@ pub fn call(pull: &Pull, read: &Read) -> Value {
             "github_pull_request_read",
             json!({"method": "get_reviews", "page": page, "perPage": PAGE}),
         ),
-        Read::Checks => ("github_checks_read", json!({"perPage": PAGE})),
+        Read::Checks(page) => ("github_checks_read", json!({"page": page, "perPage": PAGE})),
         Read::Threads(after) => {
             let mut more = json!({"method": "list", "perPage": THREADS});
             if let Some(after) = after {
@@ -103,9 +107,24 @@ pub enum Refused {
     Gone,
     /// This read failed, and why, though another may be answered.
     Unread(String),
+    /// This read wasn't answered within the time it was given.
+    Slow,
     /// The gateway can't be asked at all, and why: nothing more is
     /// asked of it in the reading.
     Unasked(String),
+}
+
+/// Whether `origin` is an address a token may be sent to: one asked by
+/// https, or one on this machine, which no network carries.
+#[must_use]
+pub fn sealed(origin: &str) -> bool {
+    let here = ["http://127.0.0.1", "http://localhost", "http://[::1]"];
+    origin.starts_with("https://")
+        || here.iter().any(|here| {
+            origin
+                .strip_prefix(here)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']))
+        })
 }
 
 /// GitHub's answer as the gateway's `body` carries it, a JSON-RPC answer
@@ -114,10 +133,14 @@ pub enum Refused {
 ///
 /// # Errors
 ///
-/// [`Refused::Unasked`] where the body is no answer to the call or the
-/// gateway answered with an error of its own; [`Refused::Gone`] where
-/// the tool says GitHub answered 404; and [`Refused::Unread`] where the
-/// tool says GitHub refused otherwise, or its text is no JSON.
+/// [`Refused::Gone`] where the tool says GitHub answered 404;
+/// [`Refused::Unasked`] where it says GitHub refuses for how much it
+/// is asked, which every other read would be refused for too; and
+/// [`Refused::Unread`] where the body is no answer to the call, the
+/// gateway answered this call with an error of its own, the tool says
+/// GitHub refused otherwise, or its text is no JSON. An error to one
+/// call is that call's alone: a gateway may refuse one repository and
+/// answer the next.
 pub fn said(body: &str) -> Result<Value, Refused> {
     let answers = std::iter::once(body.trim()).chain(
         body.lines()
@@ -128,10 +151,10 @@ pub fn said(body: &str) -> Result<Value, Refused> {
         .filter_map(|answer| serde_json::from_str::<Value>(answer).ok())
         .find(|answer| answer.get("id").and_then(Value::as_u64) == Some(CALL))
         .ok_or_else(|| {
-            Refused::Unasked("the tool gateway's answer is no answer to the call".to_owned())
+            Refused::Unread("the tool gateway's answer is no answer to the call".to_owned())
         })?;
     if answer.get("error").is_some() {
-        return Err(Refused::Unasked(
+        return Err(Refused::Unread(
             "the tool gateway answered an error of its own".to_owned(),
         ));
     }
@@ -143,8 +166,13 @@ pub fn said(body: &str) -> Result<Value, Refused> {
         .filter_map(|part| part["text"].as_str())
         .collect();
     if answer.pointer("/result/isError") == Some(&Value::Bool(true)) {
+        // GitHub refuses for rate with 429, or with 403 and words that
+        // say so, and goes on refusing every read until it rests.
+        let rate = text.to_ascii_lowercase().contains("rate limit");
         return Err(match status(&text) {
             Some(404) => Refused::Gone,
+            Some(429) => Refused::Unasked(RESTING.to_owned()),
+            Some(403) if rate => Refused::Unasked(RESTING.to_owned()),
             Some(status) => Refused::Unread(format!("GitHub answered {status}")),
             None => Refused::Unread("the tool gateway's tool failed".to_owned()),
         });
@@ -156,6 +184,10 @@ pub fn said(body: &str) -> Result<Value, Refused> {
             Refused::Unread("the tool gateway's answer holds none of GitHub's".to_owned())
         })
 }
+
+/// Why nothing more is asked once GitHub refuses a read for how much
+/// it is asked.
+const RESTING: &str = "GitHub is refusing for how much it is asked";
 
 /// The status GitHub answered with, where a failed tool's `text` says
 /// one as the gateway's tools do, `GitHub API error: GitHub API 404:`:
@@ -185,8 +217,10 @@ pub struct Gateway {
 
 impl Gateway {
     /// The gateway at `origin`, asked with the token the file `token`
-    /// holds.
-    pub fn new(origin: impl Into<String>, token: impl Into<PathBuf>) -> Self {
+    /// holds, or none where `origin` is no address a token may be sent
+    /// to ([`sealed`]).
+    pub fn new(origin: impl Into<String>, token: impl Into<PathBuf>) -> Option<Self> {
+        let origin = origin.into();
         // A redirect is answered, never followed, so the token goes
         // nowhere but the gateway named.
         let agent = ureq::Agent::config_builder()
@@ -195,11 +229,11 @@ impl Gateway {
             .user_agent("changes-github")
             .build()
             .into();
-        Self {
+        sealed(&origin).then(|| Self {
             agent,
-            origin: origin.into(),
+            origin,
             token: token.into(),
-        }
+        })
     }
 
     /// What GitHub answers to `read` of `pull`, asked through the
@@ -207,19 +241,32 @@ impl Gateway {
     ///
     /// # Errors
     ///
-    /// As [`said`], and [`Refused::Unasked`] where no token is lent,
-    /// the gateway isn't reached, refuses the token, asks to be left
-    /// alone or answers anything but 200.
+    /// As [`said`]; [`Refused::Slow`] where the answer didn't come
+    /// within `within`; [`Refused::Unread`] where it didn't arrive
+    /// whole; and [`Refused::Unasked`] where no token is lent or its
+    /// file can't be read, the gateway isn't reached, refuses the
+    /// token, asks to be left alone or answers anything but 200.
     pub fn ask(&self, pull: &Pull, read: &Read, within: Duration) -> Result<Value, Refused> {
         let unasked = |why: String| Refused::Unasked(why);
+        let file = self.token.display();
         // A token not lent, or not one token, is a sign-in there is
-        // none of: nothing is asked until its lender writes one.
-        let lent = std::fs::read_to_string(&self.token).unwrap_or_default();
+        // none of: nothing is asked until its lender writes one. A
+        // file that is there and can't be read is said apart, by the
+        // kind of the failure, since its cure is another's.
+        let lent = match std::fs::read_to_string(&self.token) {
+            Ok(lent) => lent,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(error) => {
+                return Err(unasked(format!(
+                    "the token for the tool gateway in {file} couldn't be read: {}",
+                    error.kind()
+                )));
+            }
+        };
         let lent = lent.trim();
         if lent.is_empty() || lent.contains(char::is_whitespace) {
             return Err(unasked(format!(
-                "no token for the tool gateway is lent in {}",
-                self.token.display()
+                "no token for the tool gateway is lent in {file}"
             )));
         }
         let asked = json!({
@@ -238,8 +285,11 @@ impl Gateway {
             .header("Accept", "application/json, text/event-stream")
             .content_type("application/json")
             .send(asked.to_string())
-            // ureq's error names the address and never a header.
-            .map_err(|error| unasked(format!("the tool gateway wasn't reached: {error}")))?;
+            .map_err(|error| match error {
+                ureq::Error::Timeout(_) => Refused::Slow,
+                // ureq's error names the address and never a header.
+                error => unasked(format!("the tool gateway wasn't reached: {error}")),
+            })?;
         match answer.status().as_u16() {
             200 => {}
             401 | 403 => return Err(unasked("the tool gateway refused the token".to_owned())),
@@ -255,8 +305,9 @@ impl Gateway {
             .with_config()
             .limit(MOST_ANSWER)
             .read_to_string()
-            .map_err(|error| {
-                unasked(format!("the tool gateway's answer didn't arrive: {error}"))
+            .map_err(|error| match error {
+                ureq::Error::Timeout(_) => Refused::Slow,
+                _ => Refused::Unread("the tool gateway's answer didn't arrive whole".to_owned()),
             })?;
         said(&body)
     }

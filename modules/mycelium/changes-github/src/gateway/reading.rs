@@ -2,8 +2,9 @@
 //! wanted by its own unit, as the lines sense-reader takes.
 //!
 //! A change still open costs four reads, the change, its reviews, its
-//! checks and its review threads, and more only where its reviews or
-//! threads run past a page; one that has ended costs the first alone.
+//! checks and its review threads, and more only where its reviews,
+//! checks or threads run past a page; one that has ended costs the
+//! first alone.
 //! A gateway has no one read for a repository's open changes with
 //! their checks, so a repository's unit is refused here, in this
 //! program's words, and is read only where GitHub is asked directly.
@@ -14,12 +15,19 @@
 //! and no read waits past it. Once the gateway can't be asked, nothing
 //! more is asked in the reading and each change still unasked is
 //! refused, so a gateway that is down costs one wait a change under
-//! way and not one a change. A read beside the change that fails
-//! leaves unsaid what it would have said, and the rest is said.
+//! way and not one a change. A read that fails by itself, as one the
+//! gateway answers an error to or answers too slowly, is that change's
+//! alone, and the others are still asked after; a few slow ones stop
+//! the reading, as a gateway that hangs would cost each change its
+//! longest wait. Which change is asked after first turns with each
+//! reading, so where there are more than its time reads, each has its
+//! turn. A read beside the change that fails leaves unsaid what it
+//! would have said, says why on a line of the program's errors, and
+//! the rest is said.
 
 use std::collections::BTreeSet;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -35,8 +43,8 @@ use crate::query::EACH;
 use crate::read::{Reading, UNASKED};
 
 /// How many changes are asked after at once: enough that a few dozen
-/// are read inside the reading's time, and few enough that a room is
-/// never many callers to the gateway.
+/// are read inside the reading's time, and few enough that a machine
+/// is never many callers to the gateway.
 pub const AT_ONCE: usize = 4;
 
 /// The longest one read is waited for, where the reading has that long
@@ -46,6 +54,25 @@ pub const LONGEST_READ: Duration = Duration::from_secs(20);
 /// The most pages of a change's reviews that are read. A change with
 /// more says nothing of its review.
 const MOST_REVIEW_PAGES: u64 = 3;
+
+/// The most pages of a change's checks that are read. A change with
+/// more says the sum of them and counts none.
+const MOST_CHECK_PAGES: u64 = 3;
+
+/// How many reads may go unanswered in their time before nothing more
+/// is asked: one for each change asked after at once, so a gateway that
+/// hangs costs the reading one longest wait.
+const MOST_SLOW: u64 = 4;
+
+/// How a read the gateway didn't answer in its time is refused.
+pub const SLOW: &str = "the tool gateway didn't answer in time";
+
+/// Why nothing more is asked once [`MOST_SLOW`] reads went unanswered.
+pub const HANGS: &str = "the tool gateway isn't answering in time";
+
+/// How a read is refused that the reading's own end cut short, or left
+/// no time for.
+pub const RAN_OUT: &str = "the reading's time ran out before the tool gateway answered";
 
 /// How a repository's unit is refused.
 pub const NO_REPOSITORY: &str = "a repository's changes aren't read through a tool gateway";
@@ -97,6 +124,8 @@ struct Asking<'a> {
     time: Time,
     /// Why the gateway can't be asked, once it can't.
     stopped: Mutex<Option<String>>,
+    /// How many reads went unanswered in their time.
+    slow: AtomicU64,
 }
 
 impl Asking<'_> {
@@ -112,18 +141,54 @@ impl Asking<'_> {
         }
     }
 
-    /// The answer to `read` of `pull`, or why there is none. A gateway
-    /// that can't be asked is asked nothing more.
+    /// The answer to `read` of `pull`, or why there is none, which is
+    /// never that it was slow: a read the reading's end cut short is
+    /// refused as that, and one given its longest wait as slow. A
+    /// gateway that can't be asked is asked nothing more.
     fn read(&self, pull: &Pull, read: &Read) -> Result<Value, Refused> {
+        if self.stopped() {
+            return Err(Refused::Unasked(String::new()));
+        }
         let left = self.time.left();
-        if self.stopped() || left.is_zero() {
-            return Err(Refused::Unasked(OUT_OF_TIME.to_owned()));
+        if left.is_zero() {
+            return Err(Refused::Unread(RAN_OUT.to_owned()));
         }
-        let answer = (self.ask)(pull, read, left.min(LONGEST_READ));
-        if let Err(Refused::Unasked(why)) = &answer {
-            self.stop(why);
+        let within = left.min(LONGEST_READ);
+        match (self.ask)(pull, read, within) {
+            Err(Refused::Unasked(why)) => {
+                self.stop(&why);
+                Err(Refused::Unasked(why))
+            }
+            Err(Refused::Slow) if within < LONGEST_READ => Err(Refused::Unread(RAN_OUT.to_owned())),
+            Err(Refused::Slow) => {
+                if self.slow.fetch_add(1, Ordering::SeqCst) + 1 >= MOST_SLOW {
+                    self.stop(HANGS);
+                }
+                Err(Refused::Unread(SLOW.to_owned()))
+            }
+            answer => answer,
         }
-        answer
+    }
+
+    /// The answer to `read` of `pull`, one of those beside the change
+    /// itself, saying `what` it reads, or none. Why one read failed is
+    /// said on a line of the program's errors, since the change's own
+    /// line then only leaves it out; a gateway that can't be asked is
+    /// said once, by how the reading ends.
+    fn beside(&self, pull: &Pull, read: &Read, what: &str) -> Option<Value> {
+        let why = match self.read(pull, read) {
+            Ok(answer) => return Some(answer),
+            Err(Refused::Unasked(_) | Refused::Slow) => return None,
+            Err(Refused::Gone) => GONE.to_owned(),
+            Err(Refused::Unread(why)) => why,
+        };
+        let Pull {
+            owner,
+            name,
+            number,
+        } = pull;
+        eprintln!("changes-github: {owner}/{name}#{number}: its {what} went unread: {why}");
+        None
     }
 
     /// What GitHub says of `pull`.
@@ -139,14 +204,14 @@ impl Asking<'_> {
             Ok(change) => change,
             Err(Refused::Gone) => return Said::Refused(GONE.to_owned()),
             Err(Refused::Unread(why)) => return Said::Refused(why),
-            Err(Refused::Unasked(_)) => return Said::Unasked,
+            Err(Refused::Unasked(_) | Refused::Slow) => return Said::Unasked,
         };
         let beside = if ended(&change) {
             Beside::default()
         } else {
             Beside {
                 reviews: self.reviews(pull),
-                checks: self.read(pull, &Read::Checks).ok(),
+                checks: self.checks(pull),
                 threads: self.threads(pull),
             }
         };
@@ -163,7 +228,7 @@ impl Asking<'_> {
     fn reviews(&self, pull: &Pull) -> Option<Vec<Value>> {
         let mut all = Vec::new();
         for page in 1..=MOST_REVIEW_PAGES {
-            let Value::Array(reviews) = self.read(pull, &Read::Reviews(page)).ok()? else {
+            let Value::Array(reviews) = self.beside(pull, &Read::Reviews(page), "reviews")? else {
                 return None;
             };
             let full = u64::try_from(reviews.len()).is_ok_and(|read| read >= PAGE);
@@ -175,6 +240,27 @@ impl Asking<'_> {
         None
     }
 
+    /// The checks of the head of `pull` as the gateway's tool answers
+    /// its first page, holding the checks of each page read and the
+    /// last one's word of whether there are more, or none where a page
+    /// wasn't answered or the pages are of two heads.
+    fn checks(&self, pull: &Pull) -> Option<Value> {
+        let mut all = self.beside(pull, &Read::Checks(1), "checks")?;
+        for page in 2..=MOST_CHECK_PAGES {
+            if all["pagination"]["has_more"] != true {
+                break;
+            }
+            let more = self.beside(pull, &Read::Checks(page), "checks")?;
+            if more["head_sha"] != all["head_sha"] {
+                return None;
+            }
+            let read = more["checks"].as_array()?.clone();
+            all["checks"].as_array_mut()?.extend(read);
+            all["pagination"] = more["pagination"].clone();
+        }
+        Some(all)
+    }
+
     /// The review threads of `pull`, or none where a page wasn't
     /// answered. Where there are more than a direct asking reads, the
     /// rest are left unread, and the reading of the change says
@@ -184,7 +270,7 @@ impl Asking<'_> {
         let mut after = None;
         let pages = u64::try_from(EACH).ok()?.div_ceil(THREADS);
         for _ in 0..pages {
-            let page = self.read(pull, &Read::Threads(after.take())).ok()?;
+            let page = self.beside(pull, &Read::Threads(after.take()), "review threads")?;
             threads.all = page["api_total_count"].as_u64()?;
             for thread in page["threads"].as_array()? {
                 threads.resolved.push(thread["is_resolved"].as_bool()?);
@@ -198,8 +284,11 @@ impl Asking<'_> {
     }
 }
 
-/// Reads `wanted` by asking a gateway with `ask`, inside `time`.
-pub fn read(wanted: Vec<Unit>, ask: &Ask<'_>, time: Time) -> Reading {
+/// Reads `wanted` by asking a gateway with `ask`, inside `time`. The
+/// changes are asked after in their units' order from the one `turn`
+/// counts to, so a caller that counts its readings gives each change
+/// its turn at being first; their lines keep their units' order.
+pub fn read(wanted: Vec<Unit>, ask: &Ask<'_>, time: Time, turn: usize) -> Reading {
     let mut reading = Reading::default();
     let mut asking = Vec::new();
     let wanted: BTreeSet<Unit> = wanted.into_iter().collect();
@@ -221,6 +310,7 @@ pub fn read(wanted: Vec<Unit>, ask: &Ask<'_>, time: Time) -> Reading {
         ask,
         time,
         stopped: Mutex::new(None),
+        slow: AtomicU64::new(0),
     };
     let next = AtomicUsize::new(0);
     let said: Vec<Mutex<Option<Said>>> = asking.iter().map(|_| Mutex::new(None)).collect();
@@ -228,7 +318,11 @@ pub fn read(wanted: Vec<Unit>, ask: &Ask<'_>, time: Time) -> Reading {
         for _ in 0..AT_ONCE.min(asking.len()) {
             scope.spawn(|| {
                 loop {
-                    let at = next.fetch_add(1, Ordering::SeqCst);
+                    let asked = next.fetch_add(1, Ordering::SeqCst);
+                    if asked >= asking.len() {
+                        break;
+                    }
+                    let at = asked.wrapping_add(turn % asking.len()) % asking.len();
                     let (Some((_, pull)), Some(kept)) = (asking.get(at), said.get(at)) else {
                         break;
                     };

@@ -202,6 +202,12 @@ fn check(context: &Value) -> Option<(Stands, &str)> {
     Some((stands, context["name"].as_str()?))
 }
 
+/// Whether a check run or a commit status has failed, by the rule the
+/// checks are counted by.
+pub(crate) fn fails(context: &Value) -> bool {
+    matches!(check(context), Some((Stands::Failing, _)))
+}
+
 /// What the checks of the change's head say: nothing where GitHub
 /// answered no head, none where the head has no checks, each count where
 /// every check was read, and GitHub's own sum of them otherwise.
