@@ -41,6 +41,9 @@ What `../wire.rs` keeps apart from itself for its length:
   piece, the ask for a piece, and who asked over a link with how
   that is read.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `laid.rs`: a run that is laid, as it crosses the wire: the word
+  that lays one, the word that asks of one laid before, and the one
+  line each is answered.
 - `made_said.rs`: what the program that made a machine says it did
   to it, stopped, started or released, and what the node answers it
   kept of the word.
@@ -80,7 +83,8 @@ What `../wire.rs` keeps apart from itself for its length:
   said in a terminal, and the ask a node takes to ask it of another
   machine.
 - `started.rs`: a program started held, as a node answers the start
-  that began it.
+  that began it, and the words a link's end opens with where a
+  carried session's arrival started nothing.
 - `starts_act.rs`: what a node's book of starts is asked to do.
 - `stay.rs`: a mark asked laid or lifted on a machine, as a socket
   and a link carry it.

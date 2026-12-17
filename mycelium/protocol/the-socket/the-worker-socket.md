@@ -3051,6 +3051,23 @@ refuses it by, with nothing asked. The record of runs keeps it with
 says `ADDRESS in HOLD asks a stranger's run on MACHINE`, then as a
 run's.
 
+The same ask may lay a run in its command's place, `{"Run": {"on",
+"laid"}}`, or ask of one laid before, `{"Run": {"on", "ran"}}`
+([A Laid Run](a-laid-run.md#a-laid-run)): `mycelium run --lay` and
+`mycelium ran NAME` ask them where the node's own socket isn't there
+and `MYCELIUM_WORKER_SOCKET` is told for the realm asked. Each is
+asked by the same session, proved the same way, of the same machines
+by the same three roads, for the hypha the node's listing of that
+session says, and refused in the same lines as a run. One that names
+a command of its own or an act too is refused as `a run that is laid
+names its command inside its laying, and an ask of one laid before
+names none: this names a command of its own, an act, or both, so
+nothing was asked`, and a `ran` whose name opens with another
+machine than `on` as `"NAME" names no run laid on "MACHINE": a laid
+run's name opens with its machine, and it is asked of that machine`.
+The log line says `ADDRESS in HOLD asks a run to lay on MACHINE`, or
+`asks of the laid run NAME on MACHINE`, then as a run's.
+
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying
 Itself](../carrying-a-quest.md#a-session-carrying-itself)), to a worker

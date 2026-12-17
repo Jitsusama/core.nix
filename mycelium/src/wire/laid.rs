@@ -63,7 +63,6 @@ pub struct LaidAs {
     pub machine: String,
     /// The second, by that machine's own clock, its holder said it
     /// holds.
-    #[serde(skip)]
     pub began_at: i64,
 }
 
@@ -77,7 +76,6 @@ pub struct LaidStands {
     /// `runs` or `ended`.
     pub state: String,
     /// The second its holder said it holds, by its machine's clock.
-    #[serde(skip)]
     pub began_at: i64,
     /// The second it ended, by the same clock; left out while it runs
     /// and where nothing kept its end.

@@ -146,7 +146,7 @@ pub struct Kept {
     pub name: String,
     /// Who laid it.
     pub by: By,
-    /// The quest it was laid for, as the node it was asked of said.
+    /// The hypha it was laid for, as the node it was asked of said.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quest: Option<String>,
     /// The machine it was asked of.
@@ -182,15 +182,31 @@ pub fn kept_in(journal: &Path) -> PathBuf {
     journal.with_file_name("laid")
 }
 
-/// The machine and the letters `name` says, where it is a laid run's.
+/// The machine and the letters `name` says, where it is a laid run's:
+/// a machine's name, a colon and sixteen small letters. The letters
+/// name its files, so nothing else is taken for them.
 #[must_use]
-pub fn named(_name: &str) -> Option<(&str, &str)> {
-    None
+pub fn named(name: &str) -> Option<(&str, &str)> {
+    let (machine, letters) = name.rsplit_once(':')?;
+    let small = letters.len() == LETTERS && letters.bytes().all(|one| one.is_ascii_lowercase());
+    (small && !machine.is_empty()).then_some((machine, letters))
 }
 
-/// Sixteen small letters no other run of this machine was given.
+/// Sixteen small letters no other run of this machine was given:
+/// drawn from the instant, this process and how many it drew before.
 fn drawn() -> String {
-    String::new()
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static DRAWN: AtomicU64 = AtomicU64::new(0);
+    let seed = format!(
+        "{}-{}-{}",
+        jiff::Timestamp::now().as_nanosecond(),
+        std::process::id(),
+        DRAWN.fetch_add(1, Ordering::Relaxed)
+    );
+    let hash = blake3::hash(seed.as_bytes());
+    (hash.as_bytes().iter().take(LETTERS))
+        .map(|byte| char::from(b'a' + byte % 26))
+        .collect()
 }
 
 /// The file of the run `letters` name in `kept` whose name ends
@@ -202,81 +218,203 @@ fn file(kept: &Path, letters: &str, kind: &str) -> PathBuf {
 /// The record of the run `letters` name, or nothing where none is
 /// kept or it doesn't read.
 #[must_use]
-pub fn record(_kept: &Path, _letters: &str) -> Option<Kept> {
-    None
+pub fn record(kept: &Path, letters: &str) -> Option<Kept> {
+    // No file is no record: a run never laid here, or one let go.
+    let said = fs::read(file(kept, letters, "json")).ok()?;
+    serde_json::from_slice(&said).ok()
 }
 
-/// Writes `record` whole in the place of the one before.
+/// Writes `record` whole in the place of the one before, so a reader
+/// finds one or the other and never a part.
 ///
 /// # Errors
 ///
 /// When the folder can't be written.
-pub fn keep(_kept: &Path, _letters: &str, _record: &Kept) -> io::Result<()> {
-    Ok(())
+pub fn keep(kept: &Path, letters: &str, record: &Kept) -> io::Result<()> {
+    let new = file(kept, letters, "json.new");
+    fs::write(&new, serde_json::to_vec(record).map_err(io::Error::other)?)?;
+    fs::rename(new, file(kept, letters, "json"))
 }
 
-/// Whether a holder holds the run `letters` name.
+/// Whether a holder holds the run `letters` name: its lock is held.
 #[must_use]
-pub fn held(_kept: &Path, _letters: &str) -> bool {
-    false
+pub fn held(kept: &Path, letters: &str) -> bool {
+    let Ok(lock) = fs::File::open(file(kept, letters, "lock")) else {
+        return false;
+    };
+    rustix::fs::flock(&lock, FlockOperation::NonBlockingLockShared).is_err()
 }
 
 /// How many bytes of what the run `letters` name said are kept.
-fn kept_bytes(_kept: &Path, _letters: &str) -> u64 {
-    0
+fn kept_bytes(kept: &Path, letters: &str) -> u64 {
+    ["out.1", "out"]
+        .iter()
+        .filter_map(|kind| fs::metadata(file(kept, letters, kind)).ok())
+        .map(|one| one.len())
+        .sum()
 }
 
 /// How the run `letters` name on `machine` stands, or nothing where
-/// no record is kept under them.
+/// no record is kept under them. One with no end kept whose holder
+/// holds it no longer ended, nobody knows how.
 #[must_use]
-pub fn stands(_kept: &Path, _machine: &str, _letters: &str) -> Option<LaidStands> {
-    None
+pub fn stands(kept: &Path, machine: &str, letters: &str) -> Option<LaidStands> {
+    let record = record(kept, letters)?;
+    let cut_bytes = (record.cut_bytes > 0).then_some(record.cut_bytes);
+    let mut stands = LaidStands {
+        name: record.name,
+        machine: machine.to_owned(),
+        state: "ended".to_owned(),
+        began_at: record.began_at,
+        ended_at: None,
+        code: None,
+        signal: None,
+        how: Some(How::NotKnown.word().to_owned()),
+        said: record.cut_bytes + kept_bytes(kept, letters),
+        cut_bytes,
+    };
+    match record.ended {
+        Some(ended) => {
+            stands.ended_at = Some(ended.at);
+            (stands.code, stands.signal) = (ended.code, ended.signal);
+            stands.how = Some(ended.how.word().to_owned());
+            stands.said = ended.said;
+        }
+        None if held(kept, letters) || being_laid(kept, letters, record.holder) => {
+            "runs".clone_into(&mut stands.state);
+            stands.how = None;
+        }
+        None => {}
+    }
+    Some(stands)
 }
 
-/// What an ask of a run that stands as `stands` ends with.
+/// Whether the run `letters` name, whose record names `holder`, is
+/// one a node laid so lately that its holder may yet take it up.
+fn being_laid(kept: &Path, letters: &str, holder: u32) -> bool {
+    holder == 0 && age(&file(kept, letters, "json")).is_some_and(|age| age < HOLDS_WITHIN * 2)
+}
+
+/// How long ago the file at `path` was last written.
+fn age(path: &Path) -> Option<Duration> {
+    let written = fs::metadata(path).and_then(|one| one.modified()).ok()?;
+    Some(
+        SystemTime::now()
+            .duration_since(written)
+            .unwrap_or_default(),
+    )
+}
+
+/// What an ask of a run that stands as `stands` ends with: 0 where it
+/// ended 0, its own code or 128 and its signal where it ended
+/// otherwise, [`STILL_RUNS`] while it runs, and [`ASK_AGAIN`] where
+/// nothing kept how it ended.
 #[must_use]
-pub fn code(_stands: &LaidStands) -> i32 {
-    0
+pub fn code(stands: &LaidStands) -> i32 {
+    match (stands.state.as_str(), stands.code, stands.signal) {
+        ("runs", ..) => STILL_RUNS,
+        (_, Some(code), _) => code,
+        (_, None, Some(signal)) => 128 + signal,
+        _ => ASK_AGAIN,
+    }
 }
 
 /// How the run `letters` name stands once it has ended or `within`
-/// has passed.
+/// has passed, looked at each [`LOOKS_EVERY`]; nothing where no
+/// record is kept.
 pub async fn stands_once_ended(
-    _kept: &Path,
-    _machine: &str,
-    _letters: &str,
-    _within: Duration,
+    kept: &Path,
+    machine: &str,
+    letters: &str,
+    within: Duration,
 ) -> Option<LaidStands> {
-    None
+    let until = tokio::time::Instant::now() + within;
+    loop {
+        let stands = stands(kept, machine, letters)?;
+        if stands.state != "runs" || tokio::time::Instant::now() >= until {
+            return Some(stands);
+        }
+        tokio::time::sleep(LOOKS_EVERY).await;
+    }
 }
 
-/// Tells `ran` what the run `letters` name said and is kept.
+/// Tells `ran` what the run `letters` name said and is kept, oldest
+/// first, a piece at a time as a run's own output.
 ///
 /// # Errors
 ///
 /// When a file of it can't be read, or `ran`'s reader let go.
 pub async fn tell_said(
-    _kept: &Path,
-    _letters: &str,
-    _ran: &tokio::sync::mpsc::Sender<crate::wire::Ran>,
+    kept: &Path,
+    letters: &str,
+    ran: &tokio::sync::mpsc::Sender<crate::wire::Ran>,
 ) -> io::Result<()> {
+    use base64::Engine as _;
+    let mut piece = vec![0; super::PIECE];
+    for kind in ["out.1", "out"] {
+        let mut said = match tokio::fs::File::open(file(kept, letters, kind)).await {
+            Ok(said) => said,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error),
+        };
+        loop {
+            let read = said.read(&mut piece).await?;
+            if read == 0 {
+                break;
+            }
+            let out = base64::engine::general_purpose::STANDARD.encode(&piece[..read]);
+            (ran.send(crate::wire::Ran::Out(out)).await)
+                .map_err(|_| io::Error::other("its reader let go"))?;
+        }
+    }
     Ok(())
 }
 
-/// Asks the end of the run `letters` name.
-pub fn end(_kept: &Path, _letters: &str) {}
+/// Asks the end of the run `letters` name: the word that it was asked
+/// is kept for its holder to read, and its holder told to stop. One
+/// no holder holds is asked nothing.
+pub fn end(kept: &Path, letters: &str) {
+    let Some(record) = record(kept, letters) else {
+        return;
+    };
+    if record.ended.is_some() || !held(kept, letters) {
+        return;
+    }
+    let _ = fs::write(file(kept, letters, "end"), b"");
+    let holder = i32::try_from(record.holder).ok();
+    if let Some(holder) = holder.and_then(rustix::process::Pid::from_raw) {
+        // Its lock is held, so the process its record names lives.
+        let _ = rustix::process::kill_process(holder, rustix::process::Signal::TERM);
+    }
+}
 
-/// Why `asker`, judged `by` and working on `quest`, is told nothing
-/// of the run `record` is of, or nothing where it may be.
+/// Why an asker judged `by`, working on the hypha `quest` names,
+/// may not end the run `record` is of, or nothing where it may: the
+/// person may, and so may a session of the hypha it was laid for.
+/// How a run stands and what it said are told to any session of its
+/// realm, so this is asked of an end alone, and says who laid it.
 #[must_use]
-pub fn refuses(_record: &Kept, _by: By, _quest: Option<&str>) -> Option<String> {
-    None
+pub fn refuses(record: &Kept, by: By, quest: Option<&str>) -> Option<String> {
+    if by == By::Person || (quest.is_some() && record.quest.as_deref() == quest) {
+        return None;
+    }
+    let laid_by = match (&record.by, &record.quest) {
+        (By::Person, _) => "the person".to_owned(),
+        (_, Some(quest)) => format!("a session of {quest}"),
+        (_, None) => "an agent that named no hypha".to_owned(),
+    };
+    Some(format!(
+        "{} was laid by {laid_by}, asked on {}: only a session of the hypha a run was laid \
+         for, and the person, end it, so it runs on",
+        record.name, record.from
+    ))
 }
 
 /// Why a run isn't laid.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unlaid {
-    /// Its machine holds as many as it keeps, each still running.
+    /// Its machine holds as many as it keeps, each still running: to
+    /// be asked again, as a run a full queue turns away.
     Full(String),
     /// It couldn't be laid, and why.
     Failed(String),
@@ -285,23 +423,108 @@ pub enum Unlaid {
 /// What the machine `machine` answers a laying while it holds
 /// [`KEPT_MOST`] laid runs that all still run.
 #[must_use]
-pub fn full(_machine: &str) -> String {
-    String::new()
+pub fn full(machine: &str) -> String {
+    format!(
+        "{machine} holds {KEPT_MOST} laid runs that still run, the most it keeps, so this one \
+         isn't laid: wait for one to end, or end one with `mycelium ran NAME --end`, and lay \
+         it again"
+    )
 }
 
 /// The laid runs kept in `kept`, each by its letters, when its record
 /// was last written and whether it still runs.
-fn all(_kept: &Path) -> Vec<(String, SystemTime, bool)> {
-    Vec::new()
+fn all(kept: &Path) -> Vec<(String, SystemTime, bool)> {
+    let Ok(entries) = fs::read_dir(kept) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let letters = name.strip_suffix(".json")?.to_owned();
+            let written = entry.metadata().and_then(|one| one.modified()).ok()?;
+            let record = record(kept, &letters)?;
+            let runs = record.ended.is_none()
+                && (held(kept, &letters) || being_laid(kept, &letters, record.holder));
+            Some((letters, written, runs))
+        })
+        .collect()
 }
 
-/// Makes a place in `kept` for one more laid run.
+/// Lets go of all that is kept of the run `letters` name.
+fn let_go(kept: &Path, letters: &str) {
+    for kind in ["json", "out", "out.1", "lock", "end"] {
+        let _ = fs::remove_file(file(kept, letters, kind));
+    }
+}
+
+/// Makes a place in `kept` for one more laid run: each that ended
+/// more than [`KEPT_FOR`] ago is let go, and where [`KEPT_MOST`] are
+/// kept still, the one that ended longest ago. A record is written
+/// last as its run ends, so its age is how long ago that was.
 ///
 /// # Errors
 ///
 /// When [`KEPT_MOST`] are kept and every one still runs.
-fn place(_kept: &Path) -> Result<(), ()> {
+fn place(kept: &Path) -> Result<(), ()> {
+    let mut all = all(kept);
+    all.retain(|(letters, written, runs)| {
+        let old = !runs && written.elapsed().is_ok_and(|age| age > KEPT_FOR);
+        if old {
+            let_go(kept, letters);
+        }
+        !old
+    });
+    if all.len() < KEPT_MOST {
+        return Ok(());
+    }
+    let oldest = (all.iter().filter(|(.., runs)| !runs)).min_by_key(|(_, written, _)| *written);
+    let (letters, ..) = oldest.ok_or(())?;
+    let_go(kept, letters);
     Ok(())
+}
+
+/// The run laid before under `word` by the asker `record` is of, on
+/// this machine, where one is kept, with its letters: one a holder
+/// took up, or may yet. One no holder ever took up is none.
+fn laid_before(kept: &Path, record: &Kept) -> Option<(String, Kept)> {
+    record.word.as_ref()?;
+    (all(kept).into_iter())
+        .filter_map(|(letters, ..)| Some((self::record(kept, &letters)?, letters)))
+        .find(|(one, letters)| {
+            one.word == record.word
+                && one.by == record.by
+                && one.quest == record.quest
+                && one.from == record.from
+                && (one.holder != 0 || being_laid(kept, letters, one.holder))
+        })
+        .map(|(one, letters)| (letters, one))
+}
+
+/// The line of `before`, a run laid before under its asker's word
+/// and kept under `letters`, once its holder has taken it up: a
+/// second laying asked while the first is still being laid waits
+/// for that, as the first does.
+async fn taken_up(
+    kept: &Path,
+    machine: &str,
+    letters: &str,
+    mut before: Kept,
+) -> Result<LaidAs, Unlaid> {
+    let until = tokio::time::Instant::now() + HOLDS_WITHIN;
+    while before.holder == 0 {
+        let gone = "the run laid before under that word wasn't held, so none is laid: lay it again";
+        if tokio::time::Instant::now() >= until {
+            return Err(Unlaid::Failed(gone.to_owned()));
+        }
+        tokio::time::sleep(LOOKS_EVERY).await;
+        before = record(kept, letters).ok_or_else(|| Unlaid::Failed(gone.to_owned()))?;
+    }
+    Ok(LaidAs {
+        laid: before.name,
+        machine: machine.to_owned(),
+        began_at: before.began_at,
+    })
 }
 
 /// What a run is laid with, past its words: who holds it, where it is
@@ -320,25 +543,149 @@ pub struct Laying<'a> {
 }
 
 /// The words that start `program` as the holder of the run `letters`
-/// name.
-fn scoped(_scope: Scope, _program: &Path, _letters: &str) -> Vec<String> {
-    Vec::new()
+/// name in `scope`: a user scope of its own in the slice the machine
+/// runs its agents in, named apart from a session's, or the program
+/// beside what starts it where nothing has a service manager.
+fn scoped(scope: Scope, program: &Path, letters: &str) -> Vec<String> {
+    let program = program.to_string_lossy().into_owned();
+    if scope == Scope::None {
+        return vec![program];
+    }
+    let mut words: Vec<String> = [
+        "systemd-run",
+        "--user",
+        "--scope",
+        "--collect",
+        "--quiet",
+        "--expand-environment=no",
+        "--property=OOMPolicy=continue",
+        "--slice=agents.slice",
+    ]
+    .map(str::to_owned)
+    .into();
+    words.extend([format!("--unit=mycelium-run-{letters}"), "--".to_owned()]);
+    words.push(program);
+    words
 }
 
-/// Lays `words` as `laying` says.
+/// Lays `words` as a run of its own in `folder`, `told` its session
+/// and temporary folder, signing as `by` asks and with none of the
+/// variables `unset` names, as a run asked to wait on is started
+/// ([`super::here_without`]); and answers its name, its machine and
+/// the second its holder said it holds. A run laid before under the
+/// same word by the same asker is answered in its place, and nothing
+/// is laid.
 ///
 /// # Errors
 ///
-/// When it isn't laid, and why.
+/// When this machine holds as many laid runs as it keeps, each still
+/// running; and when its holder can't be started, ends without
+/// holding it or says nothing within [`HOLDS_WITHIN`], with why where
+/// it said.
 pub async fn lay(
-    _laying: Laying<'_>,
-    _words: Vec<String>,
-    _folder: impl Into<Folder>,
-    _told: (Option<String>, Option<PathBuf>),
-    _by: By,
-    _unset: &[&str],
+    laying: Laying<'_>,
+    words: Vec<String>,
+    folder: impl Into<Folder>,
+    told: (Option<String>, Option<PathBuf>),
+    by: By,
+    unset: &[&str],
 ) -> Result<LaidAs, Unlaid> {
-    Err(Unlaid::Failed(String::new()))
+    let Laying {
+        starter,
+        realm,
+        machine,
+        kept,
+        mut record,
+    } = laying;
+    let failed = |why: String| Unlaid::Failed(why);
+    let unkept = |error: io::Error| failed(format!("its record can't be kept: {error}"));
+    make(kept).map_err(unkept)?;
+    // One laying at a time finds its place and keeps its record, so
+    // two asked at once take neither the last place both nor one
+    // word twice.
+    let one = fs::File::create(kept.join("laying")).map_err(unkept)?;
+    rustix::fs::flock(&one, FlockOperation::LockExclusive).map_err(|error| unkept(error.into()))?;
+    if let Some((letters, before)) = laid_before(kept, &record) {
+        drop(one);
+        return taken_up(kept, machine, &letters, before).await;
+    }
+    place(kept).map_err(|()| Unlaid::Full(full(machine)))?;
+    let letters = drawn();
+    record.name = format!("{machine}:{letters}");
+    keep(kept, &letters, &record).map_err(unkept)?;
+    drop(one);
+    let mut holder = scoped(starter.scope, &starter.program, &letters);
+    holder.extend(["--realm", realm, "run-holder", "--record"].map(str::to_owned));
+    holder.push(file(kept, &letters, "json").to_string_lossy().into_owned());
+    holder.push("--".to_owned());
+    holder.extend(words);
+    let told = (told.0.as_deref(), told.1.as_deref());
+    let began = match super::command(&holder, folder.into(), told, by, unset) {
+        Ok(mut holder) => began(&mut holder).await,
+        Err(error) => Err(format!("its holder didn't start: {error}")),
+    };
+    match began {
+        Ok(began_at) => Ok(LaidAs {
+            laid: record.name,
+            machine: machine.to_owned(),
+            began_at,
+        }),
+        Err(why) => {
+            let_go(kept, &letters);
+            Err(failed(why))
+        }
+    }
+}
+
+/// Makes the folder `kept`, the account's alone.
+fn make(kept: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt as _;
+    match fs::DirBuilder::new().mode(0o700).create(kept) {
+        Err(error) if error.kind() != io::ErrorKind::AlreadyExists => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Starts `holder` and answers the second it said it holds its run,
+/// read from its one line; it is left to run on, tied to nothing of
+/// this.
+async fn began(holder: &mut tokio::process::Command) -> Result<i64, String> {
+    let mut holder = holder
+        .spawn()
+        .map_err(|error| format!("its holder didn't start: {error}"))?;
+    let (out, err) = (holder.stdout.take(), holder.stderr.take());
+    let mut line = String::new();
+    let read = async {
+        match out {
+            Some(out) => tokio::io::BufReader::new(out).read_line(&mut line).await,
+            None => Ok(0),
+        }
+    };
+    if tokio::time::timeout(HOLDS_WITHIN, read).await.is_err() {
+        let _ = holder.start_kill();
+        return Err(format!(
+            "its holder said nothing within {} s, so it was given up on",
+            HOLDS_WITHIN.as_secs()
+        ));
+    }
+    if let Some(began_at) = line.trim().strip_prefix(holder::HELD) {
+        return (began_at.trim().parse())
+            .map_err(|_| format!("its holder said what is no second: {}", line.trim()));
+    }
+    if let Some(why) = line.trim().strip_prefix(holder::FAILED) {
+        return Err(why.trim().to_owned());
+    }
+    // One that said neither never came to hold: what started it, as
+    // a service manager that makes no scope, says why on its error.
+    let mut why = String::new();
+    if let Some(err) = err {
+        let mut said = err.take(SAID_OF_A_FAILURE);
+        let _ = tokio::time::timeout(HOLDS_WITHIN, said.read_to_string(&mut why)).await;
+    }
+    Err(match why.trim() {
+        "" => "its holder ended saying nothing".to_owned(),
+        why => format!("its holder ended saying: {why}"),
+    })
 }
 
 /// The line `said` is, to write as a run's own output.
@@ -346,8 +693,10 @@ pub async fn lay(
 /// # Errors
 ///
 /// When it can't be written as JSON.
-pub fn line(_said: &impl Serialize) -> io::Result<Vec<u8>> {
-    Ok(Vec::new())
+pub fn line(said: &impl Serialize) -> io::Result<Vec<u8>> {
+    let mut line = serde_json::to_vec(said).map_err(io::Error::other)?;
+    line.write_all(b"\n")?;
+    Ok(line)
 }
 
 #[cfg(test)]

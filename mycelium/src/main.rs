@@ -151,10 +151,13 @@ mod forking;
 use forking::{Forking, fork};
 #[path = "main/glimpsing.rs"]
 mod glimpsing;
+#[path = "main/laying.rs"]
+mod laying;
 #[path = "main/regrowing.rs"]
 mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::glimpse::Daemon;
+use running::{DIDNT_RUN, Went, run_where_taken};
 #[path = "main/keeper.rs"]
 mod keeper;
 use keeper::{Copies, Keeper, keeper_said};
@@ -1103,6 +1106,18 @@ enum Action {
     /// `cloud`, which holds it to the paid ones.
     #[command(after_help = "Example:\n  mycelium run --need machine=kestrel -- nix flake check")]
     Run(Running),
+    /// Says how a run laid before stands, by its name.
+    ///
+    /// One line, `{"name", "machine", "state", "began_at", "ended_at",
+    /// "code"|"signal", "how", "said", "cut_bytes"}`, and an end that
+    /// says the same with no words read: 0 where it ended 0, its own
+    /// code otherwise, 3 while it runs, 4 where nothing is kept under
+    /// the name, 75 to ask again.
+    #[command(after_help = "Example:\n  mycelium ran kestrel:qwertyuiopasdfgh --wait --output")]
+    Ran(laying::RanAsked),
+    /// Holds a laid run, as its node starts it, in a process of its own.
+    #[command(hide = true)]
+    RunHolder(laying::Holding),
     /// Runs an act a machine declares, by its name, and waits on it.
     ///
     /// An act is a fixed command a machine's configuration declares
@@ -4051,7 +4066,10 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Fork(asked) => fork(&socket, asked),
         Action::Regrow(asked) => return regrowing::regrow(&socket, worker.as_deref(), &asked),
         Action::Places { output } => places(&socket, &output),
+        Action::Run(asked) if asked.laying.lay => return laying::lay(&socket, via_worker, asked),
         Action::Run(asked) => return run_there(&socket, via_worker, asked),
+        Action::Ran(asked) => return laying::ran(&socket, via_worker, asked),
+        Action::RunHolder(holding) => return laying::hold(&holding),
         Action::Act(asked) => return acting::act_there(&socket, via_worker, asked),
         Action::Lend {
             act: LendAct::Serve { listen, budget },
@@ -8548,117 +8566,6 @@ fn lend_serve(listen: &Path, node: PathBuf, budget: Option<String>) -> io::Resul
             () = mycelium::stop::stopped() => Ok(()),
         }
     })
-}
-
-/// What `mycelium run` ends with when its command couldn't run, as SSH
-/// does.
-const DIDNT_RUN: u8 = 255;
-
-/// What a run ends with when the machine it was sent to turned it away,
-/// as a machine's queue does a run past its cores (sysexits'
-/// `EX_TEMPFAIL`), and so what `mycelium run` ends with once every
-/// machine that could take it has, or where the node sent it nowhere
-/// only for cores taken now ([`node::CORES_TAKEN_NOW`]) or memory held
-/// now ([`node::MEMORY_HELD_NOW`]).
-const TURNED_AWAY: u8 = 75;
-
-/// How one asking of a run went.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Went {
-    /// It was sent to `machine`, and ended there with `code`.
-    Ended { machine: String, code: u8 },
-    /// The node sent it nowhere, saying why.
-    Refused(String),
-    /// No node could be asked, so no machine has it: the kind of fault
-    /// and its words.
-    Unanswered { kind: io::ErrorKind, why: String },
-}
-
-/// Asks for a run of `work` by `ask` until a machine takes it, and
-/// answers what `mycelium run` ends with, telling `say` each machine
-/// that turned it away. A run turned away ([`TURNED_AWAY`]) is asked
-/// again, needing another machine than each that did, only where its
-/// work needs cores or memory, since only such a run was sent where
-/// they were free and goes on only to machines that say them free, and
-/// needs no
-/// machine by name, since one named has no second. It ends when a run
-/// ends any other way, as the machine that ran it or couldn't ended
-/// it; and turned away where the node, asked again, answers anything
-/// but a machine that hasn't turned it away yet, in the node's words,
-/// which may be of no machine at all, or can't be reached to be asked,
-/// said with why. A run no machine turned away that the node sends
-/// nowhere couldn't run, unless the node's words open by saying that
-/// only the cores it needs are taken now ([`node::CORES_TAKEN_NOW`]) or
-/// the memory it needs held now ([`node::MEMORY_HELD_NOW`]), which ends
-/// it turned away too; and one whose first asking no node
-/// could be reached for fails with that. An asking that fails once
-/// the node was
-/// asked fails with that whatever came before, since a machine may
-/// have the run.
-fn run_where_taken(
-    mut work: Work,
-    mut ask: impl FnMut(&Work) -> io::Result<Went>,
-    mut say: impl FnMut(String),
-) -> io::Result<u8> {
-    let named = |one: &Need| matches!(one, Need::Machine(_));
-    let counted = |one: &Need| matches!(one, Need::Cores(_) | Need::Memory(_));
-    let again = work.needs.iter().any(counted) && !work.needs.iter().any(named);
-    let mut turned: Vec<String> = Vec::new();
-    loop {
-        let went = ask(&work)?;
-        match went {
-            // A node that sends it back where it was turned away is not
-            // asked a third time. None is known to: one too old to read
-            // the need refuses the whole request, and ends it below.
-            Went::Ended { machine, code }
-                if again && code == TURNED_AWAY && turned.contains(&machine) =>
-            {
-                say(format!(
-                    "turned away by {}, and the node sent it to {machine} again",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-            Went::Ended { machine, code } if again && code == TURNED_AWAY => {
-                say(format!(
-                    "{machine} turned the run away; asking for another machine"
-                ));
-                work.needs.push(Need::Other(machine.clone()));
-                turned.push(machine);
-            }
-            Went::Ended { code, .. } => return Ok(code),
-            // Sent nowhere only for cores taken now, or memory held
-            // now, as the node's words open by saying, it may be asked
-            // again later, as a run a machine's queue turned away may.
-            Went::Refused(why) if turned.is_empty() => {
-                let later = [node::CORES_TAKEN_NOW, node::MEMORY_HELD_NOW]
-                    .iter()
-                    .any(|words| why.starts_with(words));
-                say(why);
-                return Ok(if later { TURNED_AWAY } else { DIDNT_RUN });
-            }
-            Went::Refused(why) => {
-                say(format!(
-                    "turned away by {}; asked again, the node answered: {why}",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-            Went::Unanswered { kind, why } if turned.is_empty() => {
-                return Err(io::Error::new(kind, why));
-            }
-            // A machine's queue gave it 75, and that is still how it
-            // ended: its asker may ask again later, as before any asking
-            // again there was. No node was asked, so no machine has it.
-            Went::Unanswered { why, .. } => {
-                say(format!(
-                    "turned away by {}; asked again, the node didn't answer: {why}",
-                    turned.join(", ")
-                ));
-                return Ok(TURNED_AWAY);
-            }
-        }
-    }
 }
 
 /// Asks the node to run `command` where placement says `work` should go,
