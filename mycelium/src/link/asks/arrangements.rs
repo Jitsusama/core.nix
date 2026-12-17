@@ -70,7 +70,7 @@ impl<S: Store> End<S> {
 /// How an arrangement is given.
 const ARRANGEMENT: Given = Given {
     asked: |from, arrangement| Request::Arranged(Arranged { from, arrangement }),
-    kept: |answer| matches!(answer, Response::Arrangement(_)),
+    kept: |answer| matches!(answer, Response::Arrangement(_) | Response::Bearing(_)),
     another: "its node answered no arrangement",
     unkept: |unkept: &mut Unkepts, kind, from, why| unkept.heard_of(ONE, kind, from, why),
 };

@@ -28,7 +28,8 @@
 use serde_json::json;
 use tokio::sync::mpsc;
 
-use super::super::super::{Shared, run_asked};
+use super::super::super::{Shared, run_asked, run_at_commit};
+use crate::run::at_commit;
 use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::{Ran, Run};
@@ -56,7 +57,8 @@ pub(super) fn machine<S: Store>(shared: &Shared<S>, named: &str) -> Option<Strin
 /// goes. The record of runs keeps it as any run asked here, with the
 /// machine it was asked through, and how it ended; an act
 /// ([`Run::act`]) by its name and who asked it, in its command's
-/// place, as the node keeps any act.
+/// place, as the node keeps any act, and a run at a commit with its
+/// commit, its command the one beside it.
 ///
 /// # Errors
 ///
@@ -80,12 +82,12 @@ pub(super) async fn asked<S: Store>(
         "folder": asked.folder,
         "quest": asked.quest,
     });
-    match asked.act.as_deref() {
-        Some(act) => {
-            started["act"] = json!(act.name);
-            started["asker"] = json!(act.asker);
-        }
-        None => started["command"] = json!(crate::run::kept_command(&asked.command)),
+    if let Some(act) = asked.act.as_deref() {
+        started["act"] = json!(act.name);
+        started["asker"] = json!(act.asker);
+    } else {
+        started["command"] = json!(crate::run::kept_command(at_commit::command(&asked)));
+        run_at_commit::noted(&asked, &mut started);
     }
     let said = run_asked::afar(&node.asks, (maker, &node.machine), asked, None).await?;
     crate::run::journal(&node.runs.journal, &started);

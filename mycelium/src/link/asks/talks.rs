@@ -1,23 +1,20 @@
 //! The talks one end follows and the other carries on with, as the
 //! end sees to them: which talks a link opens telling of, the replies
 //! kept of one, the talks asked for again once they can be, whether a
-//! talk is a worker's own to reply in, a steer delivered to a session
-//! here, and the following that waited on what the other end declares.
+//! talk is a worker's own to reply in, and the following that waited
+//! on what the other end declares.
 
 use std::collections::BTreeMap;
 use std::io;
 use std::sync::Arc;
 
-use serde_json::Value;
 use tokio::io::AsyncWrite;
 
 use crate::link::presence::heard::unkept::looks_after;
 use crate::link::steers::{self, Replies};
 use crate::link::tally::Counted;
 use crate::link::{End, Frame, LOOK_EVERY, send};
-use crate::steer::Crossed;
 use crate::store::{Reading, Store};
-use crate::wire::Response;
 
 /// How many talks a worker replied in that weren't its own as it did
 /// are kept to be asked for again ([`End::follow_again`]). One past
@@ -329,35 +326,6 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         send(writing, &Frame::Follow { talks }).await
-    }
-
-    /// Delivers a steer the other end carries to the session it names here,
-    /// saying it reached this machine, where this end carries steers. A
-    /// line it says the person typed is written so only where that end
-    /// made this machine, by the proof its here-mark is kept by.
-    pub(in crate::link) fn steered(
-        &mut self,
-        address: &str,
-        steer: &Value,
-        checked: bool,
-    ) -> Result<Response, String> {
-        let here = self.here.clone();
-        let makers = self.homed.made && self.proven;
-        let from = Crossed { checked, makers };
-        match self.following.as_mut() {
-            Some(following) => {
-                following
-                    .deliver(address, steer, from)
-                    .map(|()| Response::Steered {
-                        machine: here,
-                        by: None,
-                        carries_on: false,
-                        carries_with: false,
-                        surface: None,
-                    })
-            }
-            None => Err(format!("{here} carries no steers over this link")),
-        }
     }
 
     /// Follows the talks the other end asked to while what it asks was

@@ -697,8 +697,10 @@ or in two, and where the hold it stands in is a hand's, a carry's
 arrival's or another cell's, the node ends nothing, and its refusal
 says which and names the session to ask, which ends itself; where
 it kept no session of the hold asked it follows nowhere, and
-refuses as of any hold nothing is held as. What ends is that hold and what it sprouted, never
-what the hold asked sprouted beside it; the answer is of the hold
+refuses as of any hold nothing is held as. What ends is that hold
+alone, as any end a cell asks ends one hold and the person's alone
+ends what a hold sprouted (The Worker Socket): nothing it sprouted,
+and nothing the hold asked sprouted; the answer is of the hold
 asked, which the asking node holds it to; and the log names both
 holds. An orphan's end is followed the same way, barred by what the
 node sees of the hold the session stands in now.

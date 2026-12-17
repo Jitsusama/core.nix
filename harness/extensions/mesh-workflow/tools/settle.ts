@@ -54,9 +54,9 @@ export const SETTLE_TOOL = {
 	exposure: "deferred" as const,
 	label: "Mesh",
 	promptSnippet:
-		"Say what this cell holds of work it shares with another cell (an overlap, a clash, the same quest), into its quest's record, or read what each session on its quest has said.",
+		"Say what this cell holds of work it shares with another cell (an overlap, a clash, the same hypha), into its hypha's record, or read what each session on its hypha has said.",
 	description:
-		"Settle an overlap between cells, with no hub ruling: say what this cell holds of work it shares with another, or read what has been said. The rule: one holds the whole and the others end or take a named part, or each holds a named part of one purpose; agree it with the other cells by mesh_send first. With how, the saying is written into this cell's quest record (a line a count reads, and its Journey). With nothing but how and holds it is about this session's own quest, shared with every other live session on it, each of which says its own side there. With `with` and about it is about work shared with cells on other quests, each of which is told once and says its side in its own record. Without how, read who else is live on this session's quest and what each has said. What the cells can't settle goes to the network as a need (mesh_send to: need), never to a steward or orchestrator for a ruling.",
+		"Settle an overlap between cells, with no hub ruling: say what this cell holds of work it shares with another, or read what has been said. The rule: one holds the whole and the others end or take a named part, or each holds a named part of one purpose; agree it with the other cells by mesh_send first. With how, the saying is written into this cell's hypha's record (a line a count reads, and its Journey). With nothing but how and holds it is about this session's own hypha, shared with every other live session on it, each of which says its own side there. With `with` and about it is about work shared with cells on other hyphae, each of which is told once and says its side in its own record. Without how, read who else is live on this session's hypha and what each has said. What the cells can't settle goes to the network as a need (mesh_send to: need), never to a steward or orchestrator for a ruling.",
 	parameters: Type.Object({
 		how: Type.Optional(
 			StringEnum(["whole", "part", "none"] as const, {
@@ -73,7 +73,7 @@ export const SETTLE_TOOL = {
 		with: Type.Optional(
 			Type.String({
 				description:
-					"Comma-separated addresses of the cells on other quests the work is shared with, each of which is told. Left out, the overlap is this session's own quest and its other live sessions.",
+					"Comma-separated addresses of the cells on other hyphae the work is shared with, each of which is told. Left out, the overlap is this session's own hypha and its other live sessions.",
 			}),
 		),
 		about: Type.Optional(
@@ -93,16 +93,16 @@ export const SETTLE_TOOL = {
 
 /** How a quest's standing reads, a line a session and what it said. */
 function standingSaid(
-	quest: string,
+	hypha: string,
 	self: string,
 	standing: QuestStanding,
 ): string {
 	const { others, own, said, unsaid, clash } = standing;
 	if (others.length === 0) {
-		return `No other live session is on ${quest}, so nothing on it is shared and there is nothing to settle.`;
+		return `No other live session is on ${hypha}, so nothing on it is shared and there is nothing to settle.`;
 	}
 	const lines = [
-		`${others.length === 1 ? "One other live session is" : `${others.length} other live sessions are`} on ${quest}.`,
+		`${others.length === 1 ? "One other live session is" : `${others.length} other live sessions are`} on ${hypha}.`,
 		own
 			? `${holdsSaid(`This session (${self})`, own)}.`
 			: `This session (${self}) has not said what it holds.`,
@@ -115,7 +115,7 @@ function standingSaid(
 			: clash === "two-whole"
 				? "Not settled: more than one says it holds the whole."
 				: clash === "all-none"
-					? "Not settled: every session says it holds none of it, so nobody holds the quest."
+					? "Not settled: every session says it holds none of it, so nobody holds the hypha."
 					: "Not settled yet: not every live session has said.",
 	];
 	return lines.join("\n");
@@ -133,13 +133,13 @@ function addressesIn(text: string): string[] | { readonly not: string } {
 
 /** Say what this cell holds of what it shares, or read what was said. */
 export async function settle(at: Local, params: SettleParams): Promise<Answer> {
-	const quest = at.peer.quest;
-	if (quest === undefined || at.quests === undefined) {
+	const hypha = at.peer.quest;
+	if (hypha === undefined || at.quests === undefined) {
 		return answer(
-			"This session is on no quest whose record it can write, so it has nowhere to say what it holds. Settle it with the other cell by mesh_send; a cell on a quest says it with mesh_settle.",
+			"This session is on no hypha whose record it can write, so it has nowhere to say what it holds. Settle it with the other cell by mesh_send; a cell on a hypha says it with mesh_settle.",
 		);
 	}
-	const questDir = join(at.quests, quest);
+	const questDir = join(at.quests, hypha);
 	const self: OnQuest = {
 		session: at.peer.session,
 		addresses: at.peer.addresses,
@@ -150,22 +150,22 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 	if (named === "") {
 		if (about !== "") {
 			return answer(
-				"Nothing was written: about names work shared with cells on other quests, so say which with `with`; leave both out for this session's own quest.",
+				"Nothing was written: about names work shared with cells on other hyphae, so say which with `with`; leave both out for this session's own hypha.",
 			);
 		}
 		const others = await othersOnQuest(
-			{ session: self.session, quest },
+			{ session: self.session, quest: hypha },
 			at.presences.all(),
 		);
 		const before = overlapsOf(questDir);
 		if (params.how === undefined) {
 			return answer(
-				standingSaid(quest, sig, questStanding(self, others, before)),
+				standingSaid(hypha, sig, questStanding(self, others, before)),
 			);
 		}
 		if (others.length === 0) {
 			return answer(
-				`Nothing was written: no other live session is on ${quest}, so nothing on it is shared. For work shared with a cell on another quest, name it with \`with\` and say what is shared with about.`,
+				`Nothing was written: no other live session is on ${hypha}, so nothing on it is shared. For work shared with a cell on another hypha, name it with \`with\` and say what is shared with about.`,
 			);
 		}
 		const holds = heldOr(params);
@@ -176,7 +176,7 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		const line: Holds = {
 			kind: "holds",
 			at: new Date().toISOString(),
-			quest,
+			quest: hypha,
 			cell: sig,
 			session: self.session,
 			about: ABOUT_QUEST,
@@ -188,10 +188,10 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		if (!keepOverlap(questDir, line)) return answer(NOT_KEPT);
 		appendJourneyByPath(
 			questDir,
-			`Overlap on this quest with ${listed(others)}: ${sig} said it holds ${HELD[line.how]}: ${heldWords(holds)}.`,
+			`Overlap on this hypha with ${listed(others)}: ${sig} said it holds ${HELD[line.how]}: ${heldWords(holds)}.`,
 		);
 		return answer(
-			`Written into ${quest}'s record.\n${standingSaid(quest, sig, questStanding(self, others, [...before, line]))}`,
+			`Written into ${hypha}'s record.\n${standingSaid(hypha, sig, questStanding(self, others, [...before, line]))}`,
 			{ line },
 		);
 	}
@@ -216,7 +216,7 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		);
 		return answer(
 			mine.length === 0
-				? `This session has said nothing it holds of work shared with ${theirs.join(", ")}. What they said is in their own quests' records, and in what they sent.`
+				? `This session has said nothing it holds of work shared with ${theirs.join(", ")}. What they said is in their own hyphae's records, and in what they sent.`
 				: mine
 						.map(
 							(line) =>
@@ -235,7 +235,7 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 	const line: Holds = {
 		kind: "holds",
 		at: new Date().toISOString(),
-		quest,
+		quest: hypha,
 		cell: sig,
 		session: self.session,
 		about,
@@ -261,13 +261,13 @@ export async function settle(at: Local, params: SettleParams): Promise<Answer> {
 		tell(
 			at,
 			one,
-			`${sig} said its side of an overlap with this cell, about ${heldWords(about, MOST_ABOUT_CHARS)}: it holds ${HELD[line.how]}: ${heldWords(holds)}. That is written in its quest's record. Say this cell's side in its own with mesh_settle (with: ${sig}, about in the same words), which tool_search loads, or answer ${sig} if it should stand otherwise.`,
+			`${sig} said its side of an overlap with this cell, about ${heldWords(about, MOST_ABOUT_CHARS)}: it holds ${HELD[line.how]}: ${heldWords(holds)}. That is written in its hypha's record. Say this cell's side in its own with mesh_settle (with: ${sig}, about in the same words), which tool_search loads, or answer ${sig} if it should stand otherwise.`,
 		);
 		told.push(one);
 	}
 	return answer(
 		[
-			`Written into ${quest}'s record: about ${heldWords(about, MOST_ABOUT_CHARS)} with ${theirs.join(", ")}, this session (${sig}) holds ${HELD[line.how]}.`,
+			`Written into ${hypha}'s record: about ${heldWords(about, MOST_ABOUT_CHARS)} with ${theirs.join(", ")}, this session (${sig}) holds ${HELD[line.how]}.`,
 			told.length > 0
 				? `Told once, as an fyi that starts no turn: ${told.join(", ")}. It is settled once each has said its own side in its own record.`
 				: "",
@@ -285,7 +285,7 @@ const NEEDS_HOLDS =
 	"Nothing was written: with whole or part, say what this cell holds from now with holds, in a sentence another cell can act on.";
 
 const NOT_KEPT =
-	"Nothing was written: this quest's record could not be written here, or the words ran past what a line keeps. Nothing is settled that the record doesn't hold; say it shorter, or try again.";
+	"Nothing was written: this hypha's record could not be written here, or the words ran past what a line keeps. Nothing is settled that the record doesn't hold; say it shorter, or try again.";
 
 /** What the cell holds, in its words, or nothing where it must say. */
 function heldOr(params: SettleParams): string | undefined {

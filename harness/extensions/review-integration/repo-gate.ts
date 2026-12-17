@@ -46,6 +46,12 @@
  * gate ran that might have earned it. A host says the same of a check
  * still running, so the refusal says that too, and names a command
  * only as what a program of the status's name would be asked.
+ *
+ * The gate's yes may already stand on the head at its host, where the
+ * repository says which status its gate writes: tools/offer-yes-stands.ts
+ * reads that
+ * beside the gate, from the same commit of origin's own branch, which
+ * a gate read here carries for it.
  */
 
 import { repoElsewhere } from "../../lib/core/review/index.ts";
@@ -65,23 +71,44 @@ export const REPO_GATE_FILE = ".pi/merge-gate.json";
  * How long each read of the checkout may take: git reading its own
  * objects, and at most one small file fetched where a clone keeps none.
  */
-const READ_MS = 30_000;
+export const READ_MS = 30_000;
+
+/** Origin's own branch as a checkout last fetched it. */
+export interface OriginsOwn {
+	/** The checkout it was read in. */
+	readonly cwd: string;
+	/** The branch, as the checkout tracks it: `origin/main`. */
+	readonly tracking: string;
+	/** The commit the checkout last fetched it at, in full. */
+	readonly at: string;
+}
 
 /** What a repository says of its gate, as its checkout reads. */
 type RepoGate =
 	/** It names none that can be read here, and why. */
 	| { readonly kind: "none"; readonly why: string }
-	| ({ readonly kind: "gate" } & Gate)
+	/** Its gate, and the commit of origin's own branch that names it. */
+	| ({ readonly kind: "gate"; readonly own: OriginsOwn } & Gate)
 	/** It names one that can't be read as a gate, or couldn't be read. */
 	| { readonly kind: "malformed"; readonly problem: string };
 
+/** A file of the repository's, as a commit of origin's own branch holds it. */
+export type Held =
+	/** The commit holds no such path. */
+	| { readonly kind: "absent" }
+	/** The path is there and is no file. */
+	| { readonly kind: "no-file" }
+	| { readonly kind: "text"; readonly text: string }
+	/** It couldn't be read: what was being read, and how that ended. */
+	| { readonly kind: "unread"; readonly what: string; readonly how: string };
+
 /** Whether a read ended by the runner's hand, not git's. */
-function stopped(ran: GateRun): boolean {
+export function stopped(ran: GateRun): boolean {
 	return ran.killed || ran.aborted === true;
 }
 
 /** How a read that gave nothing to go on ended, for a refusal. */
-function ended(ran: GateRun): string {
+export function ended(ran: GateRun): string {
 	if (ran.killed) return `took more than ${READ_MS / 1000} seconds`;
 	if (ran.aborted === true) return "was stopped with the call";
 	const last = ran.stderr.trim().split("\n").at(-1);
@@ -142,30 +169,30 @@ export async function repoGate(
 	if (tip.code !== 0 || at === "") {
 		return none(`the checkout at ${cwd} has no ${tracking}`);
 	}
+	const origins: OriginsOwn = { cwd, tracking, at };
 	const fetched = `${tracking} in ${cwd}, last fetched at ${at.slice(0, 12)},`;
 
 	const where = `${REPO_GATE_FILE} on ${tracking}`;
-	// From the top whatever folder of the checkout the merge runs in.
-	const listed = await read(
-		`git ls-tree --full-tree ${quoted(at)} -- ${quoted(REPO_GATE_FILE)}`,
-	);
-	if (stopped(listed) || listed.code !== 0) {
-		return unread(`looking for ${where}`, listed);
+	const held = await heldAt(origins, REPO_GATE_FILE, run);
+	if (held.kind === "unread") {
+		return {
+			kind: "malformed",
+			problem: `Whether ${repo} names a merge gate couldn't be read in ${cwd}: ${held.what} ${held.how}. Merge again once it can be.`,
+		};
 	}
-	const entry = /^\d+ (\w+) ([0-9a-f]+)\t/.exec(listed.stdout);
-	if (entry === null) return none(`${fetched} holds no ${REPO_GATE_FILE}`);
+	if (held.kind === "absent") {
+		return none(`${fetched} holds no ${REPO_GATE_FILE}`);
+	}
 	const mend = `It is read as ${fetched} holds it: mend it on ${tracking.replace(/^origin\//, "")} and fetch that, then merge again.`;
-	if (entry[1] !== "blob") {
+	if (held.kind === "no-file") {
 		return {
 			kind: "malformed",
 			problem: `${where} is no file, so it names no gate. ${mend}`,
 		};
 	}
-	const file = await read(`git cat-file blob ${quoted(entry[2] ?? "")}`);
-	if (stopped(file) || file.code !== 0) return unread(`reading ${where}`, file);
 	let named: unknown;
 	try {
-		named = JSON.parse(file.stdout);
+		named = JSON.parse(held.text);
 	} catch {
 		return {
 			kind: "malformed",
@@ -176,7 +203,37 @@ export async function repoGate(
 	if (gate.kind === "malformed") {
 		return { kind: "malformed", problem: `${gate.problem} ${mend}` };
 	}
-	return gate.kind === "gate" ? gate : none(`${where} names none`);
+	return gate.kind === "gate"
+		? { ...gate, own: origins }
+		: none(`${where} names none`);
+}
+
+/**
+ * The file at `path`, from the checkout's top, as the commit `own`
+ * names holds it: read from git's objects, never the working tree.
+ */
+export async function heldAt(
+	own: OriginsOwn,
+	path: string,
+	run: RunGate,
+): Promise<Held> {
+	const read = (line: string) => run(line, own.cwd, READ_MS);
+	const where = `${path} on ${own.tracking}`;
+	// From the top whatever folder of the checkout the merge runs in.
+	const listed = await read(
+		`git ls-tree --full-tree ${quoted(own.at)} -- ${quoted(path)}`,
+	);
+	if (stopped(listed) || listed.code !== 0) {
+		return { kind: "unread", what: `looking for ${where}`, how: ended(listed) };
+	}
+	const entry = /^\d+ (\w+) ([0-9a-f]+)\t/.exec(listed.stdout);
+	if (entry === null) return { kind: "absent" };
+	if (entry[1] !== "blob") return { kind: "no-file" };
+	const file = await read(`git cat-file blob ${quoted(entry[2] ?? "")}`);
+	if (stopped(file) || file.code !== 0) {
+		return { kind: "unread", what: `reading ${where}`, how: ended(file) };
+	}
+	return { kind: "text", text: file.stdout };
 }
 
 /** A host's refusal of a merge for a status the head lacks. */
@@ -197,6 +254,11 @@ export interface Unearned {
 	readonly cwd: string;
 	/** The gate that ran and passed, where one did. */
 	readonly ran: Gate | undefined;
+	/**
+	 * Set where no gate ran because its yes was read as standing on
+	 * the head at the host (tools/offer-yes-stands.ts).
+	 */
+	readonly stood?: boolean;
 	/** Why none ran, where none did. */
 	readonly why: string | undefined;
 	readonly run: RunGate;
@@ -235,6 +297,9 @@ export async function unearnedStatus(
 	const full = await merge.head();
 	const wants = `${merge.label} was not merged: its host wants the status "${status}" on ${full?.slice(0, 12) ?? "its head"}`;
 	const host = `The host said: ${said.trim()}`;
+	if (merge.stood === true) {
+		return `${wants}, though a yes of its merge gate was read as standing there before the merge was asked, so the gate was not run here. Where a no has since been written over that yes, merge again and the gate runs here; where it is another check still running, wait for it. ${host}`;
+	}
 	if (merge.ran !== undefined) {
 		return `${wants}, which its merge gate \`${merge.ran.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${merge.cwd} shows why it wasn't written. ${host}`;
 	}

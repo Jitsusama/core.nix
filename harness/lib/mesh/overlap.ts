@@ -361,17 +361,17 @@ export const SETTLING_RULE =
  * clash with its own word, so a quest of many sessions tells each once.
  */
 export function overlapSaid(
-	quest: string,
+	hypha: string,
 	standing: QuestStanding,
 ): string | null {
 	const { others, own, said, clash, whole } = standing;
 	if (others.length === 0) return null;
 	if (own !== undefined) {
 		if (clash === "two-whole" && own.how === "whole") {
-			return `Not settled on ${quest}: this session said it holds the whole of the quest, and so ${whole.length === 1 ? "does" : "do"} ${listed(whole)}. ${SETTLING_RULE}`;
+			return `Not settled on ${hypha}: this session said it holds the whole of the hypha, and so ${whole.length === 1 ? "does" : "do"} ${listed(whole)}. ${SETTLING_RULE}`;
 		}
 		if (clash === "all-none") {
-			return `Not settled on ${quest}: every live session on the quest, this one among them, said it holds none of it, so nobody holds it. ${SETTLING_RULE}`;
+			return `Not settled on ${hypha}: every live session on the hypha, this one among them, said it holds none of it, so nobody holds it. ${SETTLING_RULE}`;
 		}
 		return null;
 	}
@@ -386,7 +386,7 @@ export function overlapSaid(
 		stances.length === 0
 			? " None of them has said what it holds."
 			: ` Said so far, each in its own record's line: ${stances.join("; ")}${said.length > stances.length ? `; and ${said.length - stances.length} more` : ""}.`;
-	return `${count} on this session's quest ${quest}: ${listed(others)}. Sessions on one quest overlap until each has said what it holds of it, and this session has not.${soFar} ${SETTLING_RULE}`;
+	return `${count} on this session's hypha ${hypha}: ${listed(others)}. Sessions on one hypha overlap until each has said what it holds of it, and this session has not.${soFar} ${SETTLING_RULE}`;
 }
 
 /** The others no line of `session`'s yet says it was told of. */

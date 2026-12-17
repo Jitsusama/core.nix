@@ -112,7 +112,7 @@ describe("a session told of the others on its quest", () => {
 		const { section } = await prompted(fire);
 
 		expect(section).toBe(
-			`[Overlap] Another live session is on this session's quest ${QUEST}: TERN0001. Sessions on one quest overlap until each has said what it holds of it, and this session has not. None of them has said what it holds. ${SETTLING_RULE}`,
+			`[Overlap] Another live session is on this session's hypha ${QUEST}: TERN0001. Sessions on one hypha overlap until each has said what it holds of it, and this session has not. None of them has said what it holds. ${SETTLING_RULE}`,
 		);
 		expect(overlapsOf(questDir())).toMatchObject([
 			{
@@ -190,7 +190,7 @@ describe("a session told of the others on its quest", () => {
 		saidElsewhere("TERN0001", "whole", "all of it");
 
 		expect((await prompted(fire)).changed).toContain(
-			`Not settled on ${QUEST}: this session said it holds the whole of the quest, and so does TERN0001.`,
+			`Not settled on ${QUEST}: this session said it holds the whole of the hypha, and so does TERN0001.`,
 		);
 	});
 });
@@ -254,7 +254,7 @@ describe("mesh_settle on a session's own quest", () => {
 			found: "harness",
 		});
 		expect(journey()).toContain(
-			'Overlap on this quest with TERN0001: 7M6JKG said it holds the whole: "the quest and its plan".',
+			'Overlap on this hypha with TERN0001: 7M6JKG said it holds the whole: "the quest and its plan".',
 		);
 	});
 
@@ -345,7 +345,7 @@ describe("mesh_settle on work shared with a cell on another quest", () => {
 				from: "7M6JKG",
 				to: ["@TERN0001"],
 				intent: "fyi",
-				text: '7M6JKG said its side of an overlap with this cell, about "the ledger of his asks": it holds a named part: "the rows of December". That is written in its quest\'s record. Say this cell\'s side in its own with mesh_settle (with: 7M6JKG, about in the same words), which tool_search loads, or answer 7M6JKG if it should stand otherwise.',
+				text: '7M6JKG said its side of an overlap with this cell, about "the ledger of his asks": it holds a named part: "the rows of December". That is written in its hypha\'s record. Say this cell\'s side in its own with mesh_settle (with: 7M6JKG, about in the same words), which tool_search loads, or answer 7M6JKG if it should stand otherwise.',
 			},
 		]);
 		expect(journey()).toContain(
