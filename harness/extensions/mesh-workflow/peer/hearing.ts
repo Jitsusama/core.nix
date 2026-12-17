@@ -232,7 +232,7 @@ export function createHearing(m: MeshState, f: Handing) {
 				from: sig,
 				to: [homeOf(quest)],
 				intent: "fyi",
-				text: `${sig} extends hypha ${quest} too. ${quest} stays this peer's address and ${sig} signs as itself; both hear the hypha's group. Each session's own overlap note gives the rule the two settle who holds what by; say this session's side with mesh_settle, so neither repeats the other's work.`,
+				text: `${sig} extends hypha ${quest} too. ${quest} stays this peer's address and ${sig} signs as itself; both hear the hypha's group. Each session's own overlap note gives the rule by which the two settle who holds what; say this session's side with mesh_settle, so neither repeats the other's work.`,
 				...senderIdentity(),
 			});
 			m.seen.add(message.id);
