@@ -56,6 +56,44 @@ pub(in crate::node) fn looser_refused(fence: Option<&str>, machine: &str) -> Opt
     })
 }
 
+/// Whether the sprout `by` asks at the own socket of the node on
+/// `machine`, saying `fence`, asks for the strict fence.
+///
+/// # Errors
+///
+/// In the words its asker hears: where it asks for another fence
+/// ([`looser_refused`]), and where the person asks for the strict
+/// one, whose own starts the node begins in no fence, so his sprout
+/// is begun nowhere rather than looser than it asked.
+fn strict_asked(fence: Option<&str>, by: By, machine: &str) -> Result<bool, String> {
+    if let Some(other) = looser_refused(fence, machine) {
+        return Err(other);
+    }
+    if fence.is_some() && by == By::Person {
+        return Err(format!(
+            "{machine} starts the person's own sprout in no fence, so one that asks for the \
+             strict fence was started nowhere: ask again without --fence, or ask from a \
+             cell's session, whose sprout it starts strictly"
+        ));
+    }
+    Ok(fence.is_some())
+}
+
+/// `start`, declaring the strict fence where its sprout asked for it
+/// (`strictly`): the node raises an agent's start to the fence it
+/// declares ([`super::asker::declaring`]), here and on a machine it
+/// relays the start to, so the lane is a strict agent's whatever
+/// fence its asker runs in.
+fn fenced_as_asked(strictly: bool, mut start: Start) -> Start {
+    if strictly {
+        start.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Strict,
+            from: FenceFrom::Spawn,
+        });
+    }
+    start
+}
+
 /// The start a sprout makes on `here`, judged as [`sprouted`] judges
 /// it, by what this machine declares where that is `known`. While
 /// it isn't known, its file having given no answer, no rule it
@@ -229,6 +267,23 @@ impl<S: Store> Shared<S> {
         self.sprouted_fed(asked, patience, None).await
     }
 
+    /// Who asks the sprout `asked`, whether it asks for the strict
+    /// fence, whose word is taken from it, and the node's home folder.
+    /// The fence is held to the strict one, and to an agent's sprout,
+    /// before anything more of it is judged.
+    ///
+    /// # Errors
+    ///
+    /// In the words its asker hears, where its asker can't be judged,
+    /// its fence is refused ([`strict_asked`]) or the node has no
+    /// home folder.
+    async fn sprouts_asker(&self, asked: &mut Sprout) -> Result<(By, bool, PathBuf), String> {
+        let (by, _) = self.judged().await?;
+        let strictly = strict_asked(asked.fence.take().as_deref(), by, &self.machine)?;
+        let home = std::env::home_dir().ok_or("the node has no home folder")?;
+        Ok((by, strictly, home))
+    }
+
     /// Sprouts as [`Self::sprouted_within`] does. Where the node asks
     /// it itself for a desk that had no cell, `fed` is what it was
     /// fed: its session is told the feeding first, not that the
@@ -244,12 +299,9 @@ impl<S: Store> Shared<S> {
         if let Some(refused) = self.refused_unread(&asked) {
             return refused;
         }
-        let by = match self.judged().await {
-            Ok((by, _)) => by,
+        let (by, strictly, home) = match self.sprouts_asker(&mut asked).await {
+            Ok(judged) => judged,
             Err(why) => return self.refused_said(Answer::Err(why)),
-        };
-        let Some(home) = std::env::home_dir() else {
-            return self.refused_said(Answer::Err("the node has no home folder".to_owned()));
         };
         let here = self.machine.clone();
         let (declared_at, guarded) = (self.declared.clone(), self.guarded.word().clone());
@@ -351,7 +403,8 @@ impl<S: Store> Shared<S> {
         asking.sprout_asking = Some(Arc::clone(&read));
         let named = once.is_some();
         let start = Start { once, ..start };
-        let reply = asking.start(fenced_for_the_cloud(by, start)).await;
+        let start = fenced_as_asked(strictly, fenced_for_the_cloud(by, start));
+        let reply = asking.start(start).await;
         self.logs(|log| left_out.tell_began(&reply, log));
         match reply {
             Ok(Response::Started(started)) => {
