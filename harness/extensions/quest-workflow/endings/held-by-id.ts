@@ -49,6 +49,7 @@ import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
 import type { QuestState } from "../state.ts";
 import {
 	changesAskedAtSeal,
+	draftsAtRetire,
 	KEEP_IT_OPEN,
 	sealHeld,
 	startTheirsAtSeal,
@@ -124,6 +125,11 @@ export async function heldAtSweep(
 			(attached) => attached.id === here,
 		);
 		const startTheirs = onIt && (await startTheirsAtSeal(loaded, one));
+		// A retire by id closes its drafts too (../verbs/sweep.ts), so
+		// the row that holds it says how many, as its own session's does.
+		const closing = asks
+			? await draftsAtRetire(loaded, action, one)
+			: undefined;
 		const key = sealActKey(action, id);
 		const stood = heldOnRow(session, key);
 		const refused = sealHeld(
@@ -134,7 +140,7 @@ export async function heldAtSweep(
 			undelivered,
 			askedAt,
 			startTheirs,
-			undefined,
+			closing,
 			onIt,
 		);
 		if (!refused || refused.ok) continue;
