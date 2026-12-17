@@ -58,3 +58,13 @@ no work is kept ten minutes after it was ready and one never ready
 is kept failed twenty minutes after its asking, and that an asking
 to start or to stop keeps its line in the node's timings, failed at
 its provider where the provider refused.
+
+`needs.rs` holds the cases of how an armed node starts machines
+between its looks: that two readings together must say one more,
+that as many machines are asked as the reading is short, the last
+stopped first, that a start it asked counts against the next
+reading until its machine is weighed and lacks nothing or ten
+minutes pass, that a stop just ended holds back no start of its
+machine while one under way does, that a machine it stopped is
+started at the second such reading, and that a look's own start
+waits on those asked so.

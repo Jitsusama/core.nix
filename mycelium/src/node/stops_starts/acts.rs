@@ -103,6 +103,12 @@ impl Acting {
         true
     }
 
+    /// Whether an asking of `machine` is under way: a stand-in
+    /// its cases fail on.
+    pub(super) fn asks(&self, _machine: &str) -> bool {
+        todo!()
+    }
+
     /// Ends the asking of `machine` at `now`.
     pub(super) fn end(&self, machine: &str, now: Instant) {
         let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);

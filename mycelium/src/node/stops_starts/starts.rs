@@ -31,6 +31,7 @@ use super::super::demand::names_a_machine;
 use super::super::{Shared, still_asked};
 use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
+use super::needs::Asks;
 use super::timed::{self, Timed};
 use super::{Line, keep_as};
 use crate::balance::Act;
@@ -233,6 +234,8 @@ impl Started {
 pub(super) struct Starting {
     /// When its last start ended well.
     pub(super) started: Started,
+    /// The starts it asked at need that are out.
+    pub(super) asks: Asks,
     /// Why the file of machines it stopped wasn't read, as its log
     /// was last told, so it is told once as that changes.
     unread: Option<String>,

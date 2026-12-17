@@ -18,6 +18,8 @@ mod acts;
 mod armed;
 // And how it empties a machine before it stops it.
 mod empties;
+// And how it starts one between its looks, the second need rises.
+mod needs;
 // And what its machine's record says of its arming.
 mod says_armed;
 // And how it starts a machine it stopped.
