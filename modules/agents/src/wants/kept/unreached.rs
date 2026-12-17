@@ -159,7 +159,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::tests::{AT, NOON, asks, let_go_at, served};
-    use super::super::{FILE, Gave, Heard};
+    use super::super::{FILE, Gave, Heard, let_go};
     use super::*;
 
     const OUT: &str = "skiff is out of reach, so SKIFF can't be told now";
@@ -261,6 +261,116 @@ mod tests {
         assert!(
             !unasked.0 && unasked.1.is_some(),
             "an answer to a session that asks nothing was kept, or said no line"
+        );
+    }
+
+    /// SKIFF's ask at its second raising, named and worded as a
+    /// session's is, served as its session read heard.
+    fn raised_twice() -> (Kept, [Value; 1]) {
+        let mut made = [asks("SKIFF", AT, "aa")];
+        made[0]["answers"]["raised"] = json!(2);
+        made[0]["title"] = json!("Mend the keel");
+        made[0]["asked"] = json!("Which tide?");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &made, Heard::Held, NOON);
+        (kept, made)
+    }
+
+    /// `answer`, refused by the node, as pressed on the raising
+    /// `raised` of its ask.
+    fn pressed_on(mut answer: Value, raised: u8) -> Value {
+        answer["raised"] = json!(raised);
+        answer
+    }
+
+    /// His press is on one raising. Where the ask kept stands at
+    /// another by the time his answer is laid, its session having
+    /// raised it again between the press and the loop's turn, the
+    /// answer is kept nowhere and handed nobody: the line says so,
+    /// with who asked, what, and what he chose, and the ask stands
+    /// saying when he answered and why it is asked again, never
+    /// bare. Pressed on the raising that stands, it is kept, the
+    /// mark gone, and goes to the node naming no raising, as any
+    /// answer kept does.
+    #[test]
+    fn an_answer_pressed_on_one_raising_is_kept_for_no_other() {
+        let (mut kept, made) = raised_twice();
+        let (laid, line) = kept.laid("SKIFF", &pressed_on(unreached(), 1), NOON + 1_000);
+        assert_eq!(
+            (laid, line.as_deref()),
+            (
+                false,
+                Some(
+                    "agents: the person's answer to SKIFF, which the node wouldn't hand on \
+                     (skiff is out of reach, so SKIFF can't be told now), found nothing \
+                     unanswered to be kept for: its session raises that ask anew, another \
+                     raising than the one the person answered, so it is asked of them \
+                     again. It was asked by \"Mend the keel\" (question) at \
+                     2026-12-15T12:00:00.000Z: \"Which tide?\". The person answered at \
+                     2026-12-15T12:00:01.000Z: chose \"Yes\""
+                )
+            ),
+            "an answer pressed on another raising than the one that stands was kept, or \
+             its line says otherwise"
+        );
+        let _ = kept.heard(&made, |_| Heard::Held, NOON + 1_500);
+        assert_eq!(
+            (
+                kept.to_give(NOON + 1_500).len(),
+                kept.standing(made.to_vec())
+            ),
+            (
+                0,
+                vec![let_go_at(
+                    made[0].clone(),
+                    NOON + 1_000,
+                    let_go::ASKED_AGAIN
+                )]
+            ),
+            "his answer was handed another raising, or that raising doesn't stand saying \
+             when he answered and why it is asked again"
+        );
+        let (laid, _) = kept.laid("SKIFF", &pressed_on(unreached(), 2), NOON + 2_000);
+        assert!(laid, "an answer pressed on the raising that stands wasn't kept");
+        let _ = served(&mut kept, &made, Heard::Held, NOON + 3_000);
+        assert_eq!(
+            kept.to_give(NOON + 3_000)
+                .iter()
+                .map(|one| &one.ask)
+                .collect::<Vec<_>>(),
+            vec![&json!({"ask": "answer", "address": "SKIFF", "value": "yes",
+                "want": format!("question@{AT}")})],
+            "his answer wasn't handed the node bare as its session said the ask again"
+        );
+        let held = kept.asks.iter().find_map(|one| one.answer.as_ref());
+        assert_eq!(
+            held.map(|answer| &answer["raised"]),
+            Some(&Value::Null),
+            "the answer kept holds the raising it was pressed on, which the ask says"
+        );
+    }
+
+    /// What he typed to a raising that stands no more is his to send
+    /// again: the ask bears his words whole, and the journal says
+    /// only how many characters they were.
+    #[test]
+    fn words_pressed_on_a_raising_that_stands_no_more_lie_on_the_ask_whole() {
+        let (mut kept, made) = raised_twice();
+        let typed = json!({"want": format!("question@{AT}"), "other": "the neap tide",
+            "unreached": OUT});
+        let (laid, line) = kept.laid("SKIFF", &pressed_on(typed, 1), NOON + 1_000);
+        let line = line.unwrap_or_default();
+        assert!(
+            !laid && line.ends_with(": typed 13 characters") && !line.contains("neap"),
+            "words pressed on another raising were kept, or the journal says them: {line}"
+        );
+        let shown = kept.standing(made.to_vec());
+        assert_eq!(
+            shown
+                .first()
+                .map(|row| (&row["answerWords"], &row["answerWordsCut"])),
+            Some((&json!("the neap tide"), &json!(false))),
+            "the ask doesn't bear his words whole to send again: {shown:?}"
         );
     }
 

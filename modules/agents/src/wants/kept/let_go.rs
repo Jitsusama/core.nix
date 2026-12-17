@@ -36,6 +36,11 @@ pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it
 /// gate anew: his yes was to the raising his row showed him.
 pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it is asked again";
 
+/// Why an answer the node wouldn't hand on is kept nowhere where its
+/// session raised the ask again between his press and the keeping
+/// (`Kept::laid`): his answer was to the raising his row showed him.
+pub(super) const ASKED_AGAIN: &str = "its session asked this again before your answer reached it";
+
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
 const NO_REASON: &str = "no reason was given";

@@ -123,3 +123,32 @@ fn a_steer_refused_for_what_it_says_or_never_answered_is_kept_nowhere() {
         "an answer the node never answered wasn't said unanswered, or was kept"
     );
 }
+
+/// The answer told to be kept bears the raising it was pressed on:
+/// the count the press named, else the one its ask stood at as the
+/// steer was made, which is the count that steer went with. Without
+/// it the keep held the answer for the ask at whatever raising it
+/// stood by the time the loop laid it (a council on the kept answer,
+/// 2026-12-17).
+#[test]
+fn an_answer_told_to_be_kept_bears_the_raising_it_was_pressed_on() {
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF",
+        "answers": {"want": "which", "raised": 3}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let pressed = |raised: Value| {
+        let answer = json!({"ask": "answer", "address": "ABCDEF", "want": "which",
+            "value": "this", "raised": raised});
+        wanted.answer_told(&answer, 0)
+    };
+    let kept = Some((
+        "ABCDEF".to_owned(),
+        json!({"want": "which", "value": "this", "raised": 3}),
+    ));
+    assert_eq!(
+        (pressed(json!(3)), pressed(Value::Null)),
+        (kept.clone(), kept),
+        "an answer told to be kept, as (one naming its raising, one naming none), doesn't \
+         bear the raising it went to the node with"
+    );
+}
