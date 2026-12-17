@@ -63,10 +63,18 @@ export interface HeldReview {
 	readonly again?: "pressed" | "changed" | "unanswered";
 }
 
-/** What became of the row: laid, or why not. */
+/**
+ * What became of the row: laid, or why not. Where it was not laid
+ * because the row for this very review may still stand on their
+ * list, `stands` says so: the review waits on that row as before.
+ */
 export type Shown =
 	| { readonly laid: true }
-	| { readonly laid: false; readonly why: string };
+	| {
+			readonly laid: false;
+			readonly why: string;
+			readonly stands?: true;
+	  };
 
 /**
  * What an answerer is given: the review, its session, a call that

@@ -20,7 +20,9 @@
  * read as the one they pressed on is shown again once for that press.
  * A row that comes back says why ({@link HeldReview.again}): one that
  * read as the first did told them, after a press to post, that
- * nothing they said lets the review go.
+ * nothing they said lets the review go. The same review is laid no
+ * row again while its first still stands on their list, which the
+ * mesh says, since it keeps the list.
  *
  * A press the session was told of, where their node holds none, is
  * kept as a line of its own (`../bidden/press-unkept.ts`).
@@ -201,7 +203,9 @@ export async function shownOnRow(
 		ctx,
 		signal,
 	);
-	if (!shown.laid) return undefined;
+	// Its row may stand on their list yet: the review waits on it as
+	// before, and nothing new was shown to keep.
+	if (!shown.laid) return shown.stands ? `${row.why} ${shown.why}` : undefined;
 	const kept: KeptShowing = {
 		...showing,
 		...(row.pressed === undefined ? {} : { after: row.pressed }),

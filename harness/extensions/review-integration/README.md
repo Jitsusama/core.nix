@@ -236,6 +236,9 @@ press could come back. Where no row is laid the refusal says what
 it said before. A row that comes back says why in its own words:
 their press to post could not be matched to the review, the review
 changed since it was shown, or its row left their list unanswered.
+The same review is laid no row again while its first still stands
+on their list, or where the list can't be read: the mesh, which
+keeps the list, says so, and the review waits on its row as before.
 
 The person's surface asks their node to keep a press before it
 tells the session, and tells no session of a press the node did not

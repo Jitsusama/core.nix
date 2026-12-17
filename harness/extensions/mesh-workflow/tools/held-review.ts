@@ -16,6 +16,7 @@
  * a want.
  */
 
+import { readdirSync } from "node:fs";
 import type {
 	EventBus,
 	ExtensionContext,
@@ -154,11 +155,46 @@ export async function layLook(
 	return { look, told, where };
 }
 
+/** What is answered for a review whose row stands on their list. */
+const STANDS = "Its row still stands on their list, so it is not laid again.";
+
+/** What is answered where their list can't be read, so the row may stand. */
+const UNREAD =
+	"Their list couldn't be read here, so its row, which may still stand, is not laid again.";
+
+/**
+ * Why no row is laid for `review`, the same one shown before, or
+ * nothing where one may be: its row still stands in the list `dir`
+ * for `session`, or the list can't be read and so it may. A row
+ * leaves their list a day after they open it, while the same review
+ * may be shown again a day after it was shown; laid again between
+ * the two, the row took the standing one's place and told their
+ * steward once more of a row they had not opened.
+ */
+function standsYet(
+	dir: string,
+	session: string,
+	review: HeldReview,
+): string | undefined {
+	try {
+		readdirSync(dir);
+	} catch (error) {
+		// No folder yet holds no row; any other failure may hide one.
+		return (error as NodeJS.ErrnoException).code === "ENOENT"
+			? undefined
+			: UNREAD;
+	}
+	return looksToWithdraw(dir, { session }, "file", review.file).length > 0
+		? STANDS
+		: undefined;
+}
+
 /**
  * Answer each ask on `bus` to show a held review: lay its row for the
  * session `local` speaks for, or say why not, as where the session
- * was started with no person, this pi keeps no look list or the row's
- * words can't cross to the person's machine.
+ * was started with no person, this pi keeps no look list, the row's
+ * words can't cross to the person's machine, or the row for the same
+ * review still stands on their list.
  * Returns a disposer.
  */
 export function showHeldReviews(
@@ -176,6 +212,11 @@ export function showHeldReviews(
 			refusalOf(pointing) ??
 			(looksCross() ? crossingRefusal(pointing, at.peer.session) : undefined);
 		if (refused) return { laid: false, why: refused };
+		const stands =
+			review.again === "unanswered"
+				? standsYet(at.looks, at.peer.session, review)
+				: undefined;
+		if (stands !== undefined) return { laid: false, why: stands, stands: true };
 		await layLook(at, at.looks, pointing, tellPick, ctx, signal);
 		return { laid: true };
 	});
