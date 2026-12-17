@@ -72,6 +72,7 @@ import {
 	steerText,
 	takenAtNextLook,
 	UNNAMED_ENTRY,
+	UNSHOWN_IN_THE_MINUTE,
 	type WroteEarlier,
 } from "../steer.ts";
 import {
@@ -301,7 +302,9 @@ export function createSteerer(m: MeshState) {
 		// are handed on whether or not the count can be written.
 		const counted = () => {
 			const { want, raised } = one;
-			if (to !== undefined) counts(EARLIER_ENTRY, { ...to, want, raised });
+			const asking = before === undefined ? to?.asking : UNSHOWN_IN_THE_MINUTE;
+			if (to !== undefined)
+				counts(EARLIER_ENTRY, { ...to, asking, want, raised });
 		};
 		// Words to an asking that gave way to another, or to none, answer
 		// nothing the session asks now: they lift no pause of the
@@ -311,7 +314,12 @@ export function createSteerer(m: MeshState) {
 		const gaveWay = to && !answers && to.asking !== "over";
 		const stands = gaveWay ? m.wanting.get(to.kind) : undefined;
 		const asks = stands?.ask === undefined ? undefined : stands.said;
-		const wrote = to === undefined ? undefined : { to, asks };
+		// What stands was said in the minute before words naming no ask.
+		const fresh = to?.asking === "unshown" && asks !== undefined && one.want;
+		const before = fresh
+			? askingsOf(m).inTheMinute(fresh, Date.now())
+			: undefined;
+		const wrote = to === undefined ? undefined : { to, asks, before };
 		// A session they hold paused stays paused: handed over with no
 		// turn, to read once resumed, as another's words are, so no run
 		// starts only to be ended by the pause.

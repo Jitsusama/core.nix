@@ -26,6 +26,12 @@
  * written to it. One that has said more can't show which they read
  * (wants.ts), so they are handed on as `unshown`: the session is told
  * so and judges by the words, and nothing is marked or ended by them.
+ *
+ * An ask said less than a minute before such words came can't be
+ * shown read at all: a line that would answer the ask before it alike,
+ * as a bare yes would, is then held to neither, once (VV0WMB, 17
+ * December 2026). The memory keeps when each kind's ask was first
+ * said and the line said before it, so the session can be told both.
  */
 
 import { sameAsk } from "./same-ask.ts";
@@ -38,6 +44,9 @@ const LINE_KINDS: readonly string[] = ["question", "blocked"];
 
 /** How many askings are remembered, newest kept. */
 const MOST_ASKINGS = 32;
+
+/** How long after an ask is said nothing shows its person read it. */
+const UNREAD_MS = 60_000;
 
 /** Whether `line` is all of what was asked: a want's line cut short ends on the cut's mark. */
 const whole = (line: string): boolean => !line.endsWith("\u2026");
@@ -67,6 +76,28 @@ export interface Askings {
 	 * that is no question or block, whose answers a panel takes.
 	 */
 	of(id: string, raised: number | undefined): Earlier | undefined;
+	/**
+	 * The line the want `id` said before the ask it says now, where
+	 * that ask was first said less than a minute before `at`, when
+	 * words naming no asking came for it: nothing shows they read it.
+	 * Answered once for an ask, and never for the ask said next after
+	 * one it was answered for, which is the session asking anew, so a
+	 * line is turned back once and not again.
+	 */
+	inTheMinute(id: string, at: number): string | undefined;
+}
+
+/** The ask a kind's want says now, when it was first said and what it said before. */
+interface Saying {
+	readonly id: string;
+	readonly raised: number;
+	readonly since: number;
+	line: string;
+	readonly before?: string;
+	/** Whether words in its first minute are held to no ask: once at most. */
+	holds: boolean;
+	/** Whether it was answered for, so the ask said next is held to nothing. */
+	held: boolean;
 }
 
 /** One asking: its want, its count and the line it asked on. */
@@ -117,13 +148,51 @@ export function unshown(id: string): Earlier {
 	return { asking: "unshown", kind };
 }
 
-/** A memory of a session's askings, holding none. */
-export function createAskings(): Askings {
+/** A memory of a session's askings, holding none, on `clock`'s time. */
+export function createAskings(clock: () => number = Date.now): Askings {
 	/** What stands of each kind: its asking, or that it takes no words. */
 	const now = new Map<string, Asked | "no words">();
 	const was: Asked[] = [];
+	/** The ask each kind's want says, of any kind. */
+	const says = new Map<string, Saying>();
+	const saying = (event: WantEvent) => {
+		if (event.said === null) {
+			says.delete(event.kind);
+			return;
+		}
+		const raised = "ask" in event ? event.ask?.raised : undefined;
+		if (raised === undefined) return;
+		const id = `${event.kind}@${event.since}`;
+		const last = says.get(event.kind);
+		const same = last?.id === id;
+		// Said again in place, an ask keeps its count and its time.
+		if (last !== undefined && same && last.raised === raised) {
+			last.line = event.said;
+			return;
+		}
+		says.set(event.kind, {
+			id,
+			raised,
+			since: clock(),
+			line: event.said,
+			...(last !== undefined && same ? { before: last.line } : {}),
+			holds: !(same && last?.held),
+			held: false,
+		});
+	};
 	return {
+		inTheMinute(id, at) {
+			const ask = says.get(id.slice(0, Math.max(0, id.indexOf("@"))));
+			if (ask?.id !== id || !ask.holds || at - ask.since >= UNREAD_MS) {
+				return undefined;
+			}
+			if (ask.before === undefined) return undefined;
+			ask.held = true;
+			ask.holds = false;
+			return ask.before;
+		},
 		heard(event) {
+			saying(event);
 			if (!LINE_KINDS.includes(event.kind)) return;
 			if (event.said === null) {
 				now.delete(event.kind);

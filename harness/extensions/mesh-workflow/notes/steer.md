@@ -182,13 +182,22 @@ that ask rested on, act on nothing where it can't tell, and
 tell them first which ask it took the line for. A bare yes
 plainly answers whatever is asked now, so one written to an
 earlier ask can still be taken for it: the session's reading
-decides, where a count would have. They mark
+decides, where a count would have. The clock closes the case
+it can tell: where what the want says now was first said less
+than a minute before their line came, nothing shows they read
+it, so the frame quotes the ask before it too and has the
+session hold a line that would answer both alike to neither,
+tell them which two asks it could mean and ask anew, once. The
+ask made anew is held to that no more, so a bare yes is turned
+back once and not again, and such a line is counted with its
+`asking` as `unshown-in-the-minute`. They mark
 and end no ask, lift no pause, end no absence and answer no
 held row, a look said beside them included; in the log they
 are a line the person said from the launcher, as a talk is.
 They are counted with the three above, as a
 `mesh-words-to-earlier-asking` entry whose `asking` is
-`unshown`, and never under the refusal's entry. Where a panel
+`unshown` or, within that minute, `unshown-in-the-minute`,
+and never under the refusal's entry. Where a panel
 that takes words is what the want says, the words wait behind
 it, since the run is held on that panel, and their talk reads
 taken meanwhile.

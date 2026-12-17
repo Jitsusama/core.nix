@@ -265,10 +265,13 @@ export interface WroteEarlier {
 	readonly to: Earlier | typeof OVER;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
+	/** The line it asked before that, where what it asks now was said within the minute before words that named no asking. */
+	readonly before?: string;
 }
 
-/** A session's own line as the frame quotes it: with no bracket to close the frame early. */
-const quoted = (line: string): string => `"${line.replaceAll("]", ")")}"`;
+/** A session's own line as the frame quotes it: with no bracket to close the frame early, nor a mark to end the quotation. */
+const quoted = (line: string): string =>
+	`"${line.replaceAll("]", ")").replaceAll('"', "'")}"`;
 
 /**
  * How the frame goes on over words written to an asking that gave way
@@ -326,13 +329,24 @@ const fromPage = (page: true | undefined): string =>
  * the person read, so the session judges by the words themselves and
  * acts on nothing where it can't tell: a yes to one question is no
  * yes to the next, and their words are never kept from the session.
+ *
+ * Words that plainly answer what stands are taken for it, since
+ * turning every bare yes back would cost the person an act each time.
+ * The one hole in that is closed by the clock (VV0WMB, 17 December
+ * 2026): an ask said less than a minute before their line came can't
+ * be shown read, so there (`before`) a line that would answer the ask
+ * before it alike is held to neither, and asked about anew, once.
  */
-function unshownFrame(asks: string | undefined): string {
+function unshownFrame(asks: string | undefined, before?: string): string {
 	const now =
 		asks === undefined
 			? "You ask them nothing that takes an answer now"
 			: `What you ask them now: ${quoted(asks)}`;
-	return `, in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read. ${now}. Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, act on them only where nothing you have learned since changes what it rested on. Where you can't tell, act on nothing, say so and ask them anew. Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. Tell them first, in one sentence, which ask you took their line for.`;
+	const judge =
+		before === undefined
+			? "Judge by their words which ask they answer. Where they plainly answer what you ask now, take them as that answer. Where they answer an earlier ask, act on them only where nothing you have learned since changes what it rested on. Where you can't tell, act on nothing, say so and ask them anew."
+			: `You said it less than a minute before their line came, so nothing shows they read it, and the ask before it was: ${quoted(before)}. Judge by their words which of the two they answer. Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once. Where they plainly answer one and not the other, take them as that answer, the earlier ask's only where nothing you have learned since changes what it rested on.`;
+	return `, in a line that names no ask of yours. You have asked them more than one thing under the question it came for, and nothing shows which of them they read. ${now}. ${judge} Their line settles no ask by itself: what you ask now stands until your reply takes it back or asks it again. Tell them first, in one sentence, which ask you took their line for.`;
 }
 
 /**
@@ -387,7 +401,7 @@ export function steerText(
 	if (wrote !== undefined && wrote.to.asking !== "again") {
 		const frame =
 			wrote.to.asking === "unshown"
-				? unshownFrame(wrote.asks)
+				? unshownFrame(wrote.asks, wrote.before)
 				: earlierFrame(wrote);
 		return `[${who}${frame}]\n\n${steer.text}`;
 	}
@@ -415,6 +429,9 @@ export const ANSWER_UNNAMED_WHY =
 
 /** The log entry that says words of the person's came for an asking that gave way. */
 export const EARLIER_ENTRY = "mesh-words-to-earlier-asking";
+
+/** The asking that entry says where words naming none came within a minute of the ask that stands. */
+export const UNSHOWN_IN_THE_MINUTE = "unshown-in-the-minute";
 
 /** The log entry that says an answer naming no asking was taken by no ask. */
 export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
