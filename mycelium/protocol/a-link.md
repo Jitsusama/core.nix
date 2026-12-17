@@ -2787,6 +2787,28 @@ The lines are:
     end from before them sends none and drops any it is sent, so
     each end reads the other as it did before them, and the
     answering end weighs them only as said below.
+    `quest` is a quest's whole id or its tag, the six letters or
+    digits that id ends in, which is all a session may know of a
+    quest another machine keeps. Every mark a reach is judged by is
+    kept under the whole id, so the answering end first asks its
+    node which quest a tag names, for a record alone that never
+    crosses, and judges and answers by the id that record says as
+    it would had the ask named it: the record answered says the
+    whole id, and the asking end's node takes only one whose id
+    ends in the tag it asked by. A tag its node answers no one
+    quest by is judged as an id held nowhere there. A session read
+    as here, below, is told that machine has none of it to give, in
+    the words its own node asks the machines beside it by; where
+    the node said more than one quest it holds ends in the tag, or
+    said to `ask again`, that session is told so in the node's
+    words; and any other end is refused as for a quest it doesn't
+    reach, the same whatever is held there. A view's word is
+    answered unjudged, so the node finds its quest by the tag
+    itself. An end from before a tag refuses one as an id shaped as
+    no quest's, and its node holds none by one, so no hello says
+    it. Known wrong: two machines may each hold a different quest
+    whose id ends in one tag, and a node that asks several takes
+    the first that answers.
     Where `document` is a view's word, `open`, the answer is the
     quest's open view ([A Quest's Open View](the-socket/hyphae.md#a-quests-open-view)),
     which the other end answers of any quest its node holds, asking
@@ -6762,8 +6784,15 @@ Three seams shape a link:
   last session of them, in one line by the clock once that time is
   up, at a keep or ahead of the next such line, or as the link
   ends. It says so too of the presences its store refuses as not
-  the other end's to say, each said once a session as well. One of
-  a machine the node's own link says the sessions
+  the other end's to say, each said once a session as well. Where
+  a link runs beside a node, a line of a session the node holds or
+  held, whole or a count, is said only where no other link of that
+  node said one in the ten minutes before: one that comes sooner
+  is counted, and the next such line said ends with how many were
+  kept from the log so, what they counted in all and the machine
+  whose link the first was; a line of a presence refused is said
+  whatever the node's other links said. One
+  of a machine the node's own link says the sessions
   of is dropped with nothing said: a worker machine tells of each
   machine it links until it hears which the node reaches, as at each
   opening of its link. The

@@ -70,7 +70,7 @@ keyed, and costs its ask that word alone.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?, "fence"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface", "typed_here", "screen", "quest_as", "fence"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -137,6 +137,7 @@ keyed, and costs its ask that word alone.
 | `{"Typed": {"session", "sha", "at"}}` | `"Typed"`, from the pi that owns `session`, of a line its own terminal gave it, on a connection of its own (The Person's Marks) |
 | `{"WasTyped": {"sha", "session"?}}` | `{"WasTyped": {"at", "session", "machine", "joined", "fenced"}}`, or `{"WasTyped": null}` where the node holds no such mark (The Person's Marks) |
 | `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
+| `{"WasStarted": {"session", "sha"}}` | `{"WasStarted": {"surface", "at", "typed"}}` once, to the pi that owns `session`, of the first words its start handed it, then `{"WasStarted": null}` (The Person's Marks) |
 | `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense", "regrows"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
@@ -7820,6 +7821,33 @@ its surface, and a worker's sprout (The Worker Socket) names none. A
 node from before `surface` refuses a sprout that says it, as any
 field it doesn't know, naming the field, and begins nothing, so an
 asker that says it asks again without it.
+`typed_here` is whether the person typed its words where it was
+asked, as a surface that takes their words says of its own prompt:
+`true`, and left out where it says nothing. The node keeps it with
+the mark it lays of the start, which that start's session asks of
+(`WasStarted`, The Person's Marks), and nothing else comes of it.
+The person's sprout of words alone says it. One that names its
+`asker` too is refused as one said beside `typed` is; one whose
+`words` are a link alone is refused `` `typed_here` says the person
+typed a sprout's words where it was asked, and this sprout is of a
+link alone, which is no words of theirs, so nothing was started:
+leave `typed_here` out ``; one an agent asks is refused
+`` `typed_here` says the person typed a sprout's words where it was
+asked, which only the person's own login says, and an agent asks
+this one, so nothing was started: leave `typed_here` out ``; and one
+whose asker the node can't see as the person's own login is refused
+`` `typed_here` says the person typed a sprout's words where it was
+asked, which only the person's own login says, and the node can't
+see that login ask this one, so nothing was started: leave
+`typed_here` out ``, which says no more of what asks, so that it
+stays one line whatever asks. Nothing is begun for any of them. `mycelium sprout
+--typed-here` says it, and refuses it itself from a worker's
+session. A node from before `typed_here` refuses a sprout that says
+it, as any field it doesn't know, naming the field, so the command
+asks once more without it, at once, saying on its error stream
+`mycelium sprout: the node here is from before a sprout said its
+words were typed where it was asked, so it is asked once more
+without it: its session isn't told the person typed them`.
 `asker` is the cell that asks it, by its address, where its asker
 says a cell asks and not the person, as a need no cell holds does
 for the cell it starts: its session is then told what a worker
@@ -7830,8 +7858,8 @@ its seed names that cell as the one it came from where it names no
 alone: the node keeps nothing of it, trusts nothing by it and
 counts the start as it does any other, and the word only lowers
 what the words may ask. It is 1 to 32 letters and digits and is
-never said back; one that isn't, one said beside `typed` or
-`behind`, and one whose `words` are a link alone are each refused
+never said back; one that isn't, one said beside `typed`,
+`typed_here` or `behind`, and one whose `words` are a link alone are each refused
 by the code `not_a_cell` in one line that ends on a way, and
 nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
 refuses it itself from a worker's session. A node from before
@@ -7863,8 +7891,9 @@ doesn't know. `mycelium sprout --screen none` says it, and refuses
 it itself from a worker's session. A node from before `screen`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing. The command asks that node nothing
-in its stead and ends `Until then ask again without --screen, for a
-session pi draws`: an asker that can show a session pi draws asks
+in its stead and ends `Ask again without --screen for such a
+session, or with it once this machine's mycelium is this command's
+build or a later`: an asker that can show a session pi draws asks
 once more without the word and says that it did, and one that
 can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
