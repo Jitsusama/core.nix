@@ -17,7 +17,7 @@ use super::*;
 
 /// The key a sprout says the models under, and its seed holds them
 /// under.
-const KEY: &str = "persons_model";
+const KEY: &str = crate::wire::PersonsModel::KEY;
 
 /// The id one sprout below names for its lane's quest to be made
 /// under, and another as the quest its lane works.

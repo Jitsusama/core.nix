@@ -310,10 +310,10 @@ impl<S: Store> Shared<S> {
         let says = asking_hold::Words {
             typed: asked.typed.take(),
             behind: std::mem::take(&mut asked.behind),
+            models: std::mem::take(&mut asked.persons_model),
             ask: asking_hold::Ask::Sprout,
         };
-        let surface = asked.surface.take();
-        let held = self.held.clone();
+        let (surface, held) = (asked.surface.take(), self.held.clone());
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
         // as any sprout is before it is answered the first's start.
