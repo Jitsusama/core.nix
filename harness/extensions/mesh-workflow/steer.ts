@@ -23,7 +23,7 @@ import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
 import type { Earlier } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
-import { UNTOLD } from "../../lib/internal/session/took.ts";
+import { GONE, UNREAD, UNTOLD } from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -417,12 +417,13 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * asked before are still theirs to it (askings.ts). A pick, and
  * anyone else's words, are taken by nothing as before.
  *
- * An ask that read the answer and could tell its session nothing of
- * it stands as it was (`lib/internal/session/took.ts`): the answer
- * is not taken, and `tell` is given the why their list says, since
- * what it answers still waits. So does an approval said with no
- * screen of pi's that no node vouched the answer for
- * (lib/guardian/approval-vouch.ts).
+ * An ask that read the answer and did not take it says what became
+ * of it (`lib/internal/session/took.ts`): it could tell its session
+ * nothing and stands, it was over by then, or it read the answer as
+ * none of its own. The answer is not taken, and `tell` is given the
+ * why their list says, never that nothing waits where something does.
+ * An approval said with no screen of pi's is given no answer no node
+ * vouched for, and stands the same (lib/guardian/approval-vouch.ts).
  */
 export function answerSteered(
 	steer: Steer,
@@ -447,7 +448,8 @@ export function answerSteered(
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
-	if (took === UNTOLD) tell(HELD_UNTOLD, ANSWER_UNTOLD);
+	const said = typeof took === "string" ? UNTAKEN[took] : undefined;
+	if (said) tell(...said);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }
@@ -465,6 +467,36 @@ export const HELD_UNTOLD =
  */
 export const ANSWER_UNTOLD =
 	"this session could not yet be told of an answer to what it holds for the person's word, so nothing took the answer: it still waits, so answer it again in a moment";
+
+/**
+ * What the window says of an answer whose ask was over by the time
+ * it came: answered already, or its act done, ended or asked anew.
+ */
+export const HELD_OVER =
+	"An answer from outside this window came for something this session asked that was over by then, so nothing was answered.";
+
+/** Why such an answer's talk says it failed: it did nothing. */
+export const ANSWER_OVER =
+	"what it answers was already answered, done, ended or asked anew by then, so the answer did nothing: where it was asked anew, answer the row that shows now";
+
+/** What the window says of an answer its ask read as none of its own. */
+export const HELD_UNREAD =
+	"An answer from outside this window came for something this session asks and was none of its answers, so nothing was answered and it still waits.";
+
+/** Why such an answer's talk says it failed: the ask stands. */
+export const ANSWER_UNREAD =
+	"what it answers read it as none of its answers, so nothing took the answer: it still waits for one of them";
+
+/**
+ * What the window and the person's list say of an answer its ask
+ * read and did not take, by what the ask said became of it
+ * (`lib/internal/session/took.ts`).
+ */
+const UNTAKEN: Partial<Record<string, readonly [string, string]>> = {
+	[UNTOLD]: [HELD_UNTOLD, ANSWER_UNTOLD],
+	[GONE]: [HELD_OVER, ANSWER_OVER],
+	[UNREAD]: [HELD_UNREAD, ANSWER_UNREAD],
+};
 
 /** What the window says of an answer that came for a look now gone. */
 export const LOOK_GONE =

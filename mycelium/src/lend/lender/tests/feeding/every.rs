@@ -8,10 +8,10 @@ use super::*;
 /// in seconds: six hours.
 const SIX_HOURS: i64 = 6 * 60 * 60;
 
-/// The feeds file's word for `delta` minted by `command` every `every`
+/// The feeds file's word for `atoll` minted by `command` every `every`
 /// seconds.
 fn every(command: &serde_json::Value, every: i64) -> serde_json::Value {
-    json!({"delta": {"command": command, "every_s": every}})
+    json!({"atoll": {"command": command, "every_s": every}})
 }
 
 /// A command that counts as `feeding`'s own does, then fails.
@@ -20,9 +20,9 @@ fn failing(feeding: &Feeding) -> serde_json::Value {
     json!(["/bin/sh", "-c", counted])
 }
 
-/// What is fed of `delta` while its token says it ends a day on.
+/// What is fed of `atoll` while its token says it ends a day on.
 fn a_days() -> [Fed; 1] {
-    [handed("delta", &lasting(NOW + DAY), NOW + DAY)]
+    [handed("atoll", &lasting(NOW + DAY), NOW + DAY)]
 }
 
 // A token's maker may stop honouring it long before the `exp` it
@@ -114,7 +114,7 @@ async fn a_mint_that_fails_at_its_every_s_keeps_the_dated_token_and_waits() {
 async fn a_dated_token_is_minted_again_as_its_end_runs_short_though_its_feed_says_longer() {
     let hour = 60 * 60;
     let feeding = Feeding::printing(&lasting(NOW + hour));
-    feeding.names(&json!({"delta": {"command": feeding.command, "every_s": DAY}}));
+    feeding.names(&json!({"atoll": {"command": feeding.command, "every_s": DAY}}));
     feeding.feeds.fed(NOW).await;
     feeding.feeds.fed(NOW + hour / 2).await;
     assert_eq!(
@@ -192,7 +192,7 @@ async fn a_clock_set_back_mints_nothing_and_health_says_answering() {
 async fn a_mint_failed_for_a_feed_saying_no_every_s_isnt_said_while_its_token_stands_long() {
     let feeding = Feeding::printing(&lasting(NOW + DAY));
     feeding.feeds.fed(NOW).await;
-    feeding.names(&json!({"delta": {"command": failing(&feeding)}}));
+    feeding.names(&json!({"atoll": {"command": failing(&feeding)}}));
     let short = NOW + DAY - feeds::MINTED_AGAIN_WITHIN + 1;
     let fed = feeding.feeds.fed(short).await;
     assert_eq!(feeding.mints(), 2, "a mint is tried as its end runs short");
@@ -227,7 +227,7 @@ async fn a_mint_that_fails_at_its_every_s_is_said_by_health_while_the_token_stan
         feeding.health(NOW + 600),
         (
             "refused".to_owned(),
-            "delta stands 85800 s more, and its mint failed: its command ended exit status: 1"
+            "atoll stands 85800 s more, and its mint failed: its command ended exit status: 1"
                 .to_owned()
         ),
         "the first mint that fails is said, with how long the token says it stands"

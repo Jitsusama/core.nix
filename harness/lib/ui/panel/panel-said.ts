@@ -39,6 +39,7 @@
 
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { panelSaid } from "../../internal/session/said-panel.ts";
+import { TAKEN, UNREAD } from "../../internal/session/took.ts";
 import {
 	type GivenAnswer,
 	sessionWants,
@@ -175,6 +176,7 @@ function said(
 				take: (given) => {
 					const result = saying.picked(given);
 					if (result) settle(result);
+					return result ? TAKEN : UNREAD;
 				},
 			},
 			saying.asked,
