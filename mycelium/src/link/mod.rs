@@ -7945,6 +7945,7 @@ mod tests {
     mod watched;
     mod ways_counted;
     mod weighed;
+    mod what_moved;
     mod worker_runs;
     mod worker_sprouts;
 
