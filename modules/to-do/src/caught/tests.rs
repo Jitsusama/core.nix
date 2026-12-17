@@ -120,6 +120,53 @@ fn an_item_thirty_days_old_or_ahead_of_the_clock_is_left_out() {
     );
 }
 
+/// The node's GitHub receptor says how a review was asked since 15 Dec
+/// 2026, and the reader refused its file whole for the word it didn't
+/// know, every read: on Joel's laptop 331 journal lines in 80 minutes
+/// said github's items weren't read, and after the daemon's next start
+/// nothing was last read, so no review asked of him on GitHub was found
+/// (17 Dec 2026). An author's word did the same on 7 Dec.
+#[test]
+fn a_word_the_reader_does_not_know_is_passed_over_and_the_rest_is_read() {
+    let tern = |more: &str| TERN.replace('}', &format!(", {more}}}"));
+    for (said, text) in [
+        (
+            "a change saying its review was asked of him directly",
+            github(&tern(r#""by": "osprey-dev", "asked": "directly""#)),
+        ),
+        (
+            "a change saying its review was asked through a team",
+            github(&tern(r#""asked": {"through": "jsama/harbour"}"#)),
+        ),
+        (
+            "an item saying a word no reader knows",
+            github(&tern(r#""loud": 1"#)),
+        ),
+        (
+            "a file saying a word of its own",
+            format!(r#"{{"source": "github", "realm": "home", "items": [{TERN}], "loud": 1}}"#),
+        ),
+    ] {
+        let folder = holding(Source::Github, &text);
+        let mut caught = Caught::default();
+        caught.read(folder.path());
+        let records = caught.records(at(NOW));
+        assert_eq!(
+            caught.standing(),
+            json!({"state": "answering"}),
+            "{said} was said to fail"
+        );
+        assert_eq!(records.len(), 1, "{said} wasn't read");
+        let told = records[0].to_string();
+        assert!(
+            !["asked", "harbour", "osprey", "loud"]
+                .iter()
+                .any(|word| told.contains(word)),
+            "{said} was told on: {told}"
+        );
+    }
+}
+
 #[test]
 fn a_file_out_of_shape_keeps_what_was_last_read_and_says_it_is_failing() {
     let many = vec![TERN; MOST_ITEMS + 1].join(",");
@@ -128,10 +175,6 @@ fn a_file_out_of_shape_keeps_what_was_last_read_and_says_it_is_failing() {
         ("{", "it isn't shaped as an items file is"),
         (
             &github(&format!(r#"{TERN}, {{"loud": 1}}"#)),
-            "it isn't shaped as an items file is",
-        ),
-        (
-            r#"{"source": "github", "realm": "home", "items": [], "loud": 1}"#,
             "it isn't shaped as an items file is",
         ),
         (
