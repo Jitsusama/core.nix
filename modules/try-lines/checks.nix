@@ -4,12 +4,14 @@
   account,
   bareNixos,
   holds,
-  lib,
   onLinux,
   pkgs,
   self,
   ...
 }:
+let
+  inherit (pkgs) lib;
+in
 onLinux {
   # try-lines passes lines that press keys the launcher and niri bind, and
   # refuses an arrow, an unbound key, a key standing behind his vi key and

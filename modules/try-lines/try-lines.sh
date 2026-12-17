@@ -1,5 +1,4 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2310 # Each of past_articles, looks_like_key, joined_key and ends_with_comma answers a question, read in a condition.
 # Reads the lines a landing gives Joel to try, on standard input, and refuses
 # (exit 1, saying why) any that sends him to a key he doesn't press:
 #
@@ -123,12 +122,6 @@ clean() {
   printf '%s' "${word}"
 }
 
-# Whether the word as written ends its clause with a comma, so the word after
-# it is a key joined on: press j, k or l.
-ends_with_comma() {
-  [[ $1 == *, || $1 == *,\" || $1 == *,\' || $1 == *,\` ]]
-}
-
 # first, behind KEY, begins (only a sequence's first key) or unbound. A key
 # is first in a row when no key but an arrow comes before it, and the key it
 # stands behind is its row's first that isn't an arrow.
@@ -143,31 +136,50 @@ verdict() {
       else "unbound" end' <<<"${rows}"
 }
 
-# Whether a word after hit or tap, or joined on by a comma or or, is meant
-# as a key: a chord, a capital, an arrow by glyph or name, or a short word
-# that isn't a number or one of English's own.
+# Says in keylike, yes or no, whether a word after hit or tap, or joined on
+# by a comma or or, is meant as a key: a chord, a capital, an arrow by glyph
+# or name, or a short word that isn't a number or one of English's own. It
+# and the two askers after it answer in a variable and never by how they
+# end, so a fault inside one stops the run where it happens rather than
+# reading as a no.
 looks_like_key() {
-  [[ $1 == *+* || $1 =~ ^[A-Z] ]] && return 0
+  keylike=no
+  if [[ $1 == *+* || $1 =~ ^[A-Z] ]]; then
+    keylike=yes
+    return
+  fi
   case $1 in
-  ← | → | ↑ | ↓ | right | left | up | down) return 0 ;;
-  by | of | in | on | at | to | it | is | as | or | if | so | we | me | my | no | do | go | be | an | us) return 1 ;;
-  *) ;;
+  ← | → | ↑ | ↓ | right | left | up | down) keylike=yes ;;
+  by | of | in | on | at | to | it | is | as | or | if | so | we | me | my | no | do | go | be | an | us) ;;
+  *)
+    if [[ ${#1} -le 2 && ! $1 =~ ^[0-9]+$ ]]; then
+      keylike=yes
+    fi
+    ;;
   esac
-  [[ ${#1} -le 2 && ! $1 =~ ^[0-9]+$ ]]
 }
 
-# Whether a word after hit, tap, hold or pressing, or joined on by a comma,
-# and or then, is a key rather than the prose going on (the request hit
+# Says in joined whether a word after hit, tap, hold or pressing, or joined
+# on by a comma, and or then, is a key rather than the prose going on (the
+# request hit
 # Lighthouse; press Return, Disk opens; hold down Super): key-like, and
 # short, a chord, a capital arrow or bound, and never a lowercase direction.
 # One joined on by or is a key whenever it looks like one.
 joined_key() {
-  looks_like_key "$1" || return 1
-  [[ $1 =~ ^(right|left|up|down)$ ]] && return 1
-  [[ ${#1} -le 2 || $1 == *+* || $1 =~ ^(Right|Left|Up|Down|←|→|↑|↓)$ ]] && return 0
+  joined=no
+  looks_like_key "$1"
+  if [[ ${keylike} == no || $1 =~ ^(right|left|up|down)$ ]]; then
+    return
+  fi
+  if [[ ${#1} -le 2 || $1 == *+* || $1 =~ ^(Right|Left|Up|Down|←|→|↑|↓)$ ]]; then
+    joined=yes
+    return
+  fi
   local said
   said=$(verdict "$1")
-  [[ ${said} != unbound ]]
+  if [[ ${said} != unbound ]]; then
+    joined=yes
+  fi
 }
 
 # Judges the key at words[at], taking the word after it when the key only
@@ -218,16 +230,19 @@ judge() {
   esac
 }
 
-# The word at or after at that isn't an article, in at; false when none is.
-# Press and hold X needs nothing here: hold is read in its turn.
+# The word at or after at that isn't an article, in at; found says no when
+# none is. Press and hold X needs nothing here: hold is read in its turn.
 past_articles() {
+  found=no
   while ((at < ${#words[@]})); do
     case $(clean "${words[at]}") in
     the | a | an | The | A | An) at=$((at + 1)) ;;
-    *) return 0 ;;
+    *)
+      found=yes
+      return
+      ;;
     esac
   done
-  return 1
 }
 
 while read -r line; do
@@ -251,14 +266,19 @@ while read -r line; do
       ((at + 1 < ${#words[@]})); then
       at=$((at + 1))
     fi
-    if ! past_articles; then
+    past_articles
+    if [[ ${found} == no ]]; then
       break
     fi
     key=$(clean "${words[at]}")
     case ${key} in
     it | any | each | one | and | or | to | on | of | key | keys | :*) ;;
     *)
-      if ((always)) || joined_key "${key}"; then
+      joined=yes
+      if ((!always)); then
+        joined_key "${key}"
+      fi
+      if [[ ${joined} == yes ]]; then
         judge
         # Each key joined on: press j, k or l, press gg and then Space w.
         # A word that isn't a key is left where it is, so a press after
@@ -266,7 +286,9 @@ while read -r line; do
         while ((at + 1 < ${#words[@]})); do
           by=soft
           took=${at}
-          if ends_with_comma "${words[at]}"; then
+          # A word that ends its clause with a comma, inside a quote or
+          # not, has the word after it joined on: press j, k or l.
+          if [[ ${words[at]} =~ ,[\"\'\`]?$ ]]; then
             at=$((at + 1))
           else
             case $(clean "${words[at + 1]}") in
@@ -287,14 +309,19 @@ while read -r line; do
           # A key is never joined on behind an article: press Return, and
           # the UI arms it.
           art=${at}
-          if ! past_articles || ((at != art)); then
+          past_articles
+          if [[ ${found} == no ]] || ((at != art)); then
             at=${took}
             break
           fi
           key=$(clean "${words[at]}")
-          if [[ ${by} == or ]] && looks_like_key "${key}"; then
-            judge
-          elif [[ ${by} != or ]] && joined_key "${key}"; then
+          if [[ ${by} == or ]]; then
+            looks_like_key "${key}"
+            joined=${keylike}
+          else
+            joined_key "${key}"
+          fi
+          if [[ ${joined} == yes ]]; then
             judge
           else
             at=${took}
