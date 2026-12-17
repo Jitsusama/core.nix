@@ -2754,8 +2754,14 @@ keeps the asking hold as this node's own return of that very
 session, which no asker's words make of a start. A hold that a
 hand, a carry's arrival or a cell's start began on that session is
 no such return and is refused as any other hold is, and only the
-node's log says which of the three it lacked. A lane the book says
-landed on this machine the
+node's log says which of the three it lacked. A node that starts
+again begins a lane's session again as it does its cell's, in a
+hold the book keeps as sprouted from none. Such a lane, held here,
+is held to the hold the asker sprouted by the same three: nothing
+lies here as that hold, the node kept it as holding the lane's
+session last, and the book keeps the hold asked as this node's own
+return of that session, the asker its starter still. A lane the
+book says landed on this machine the
 node ends itself, as its own socket ends a hold for its starter:
 that lane alone, and what it sprouted lives (below). For a lane that
 landed on another machine it asks
@@ -2834,8 +2840,9 @@ one it was sprouted from, with the machine the book says it landed
 on, this one or a machine beside it. Those are lanes an
 `EndStarted` of that asker would end or ask ended, in the order of
 their machines and then of their holds, and not every one: a lane
-the cell sprouted from a hold its session stood in before, which
-`EndStarted` ends for it too, is not told here. `address` is
+the cell sprouted from a hold its session stood in before, and one
+the node began again since, which `EndStarted` ends for it too,
+are not told here. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than

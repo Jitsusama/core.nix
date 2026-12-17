@@ -107,6 +107,8 @@ mod proved;
 mod regrown;
 mod returning;
 mod tree_again;
+mod unsteered;
+use unsteered::{Unsteered, steered_to};
 #[cfg(target_os = "linux")]
 mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
@@ -3829,7 +3831,7 @@ async fn linking(
                 }
             }
             Ok(link::Ending::Left) => said!("the link over {} ended", dial.describe()),
-            Err(error) => down.failed(&dial.describe(), &error),
+            Err(error) => down.failed(&dial.describe(), &error, &store),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
         wait = (hurried.waited((now, next), ever_up, (&*dial, &store))).await;
@@ -7635,47 +7637,6 @@ fn sessions_going_by<'a>(all: &'a [Session], name: &str) -> Vec<&'a Session> {
     }
 }
 
-/// The one machine a steer for `address` goes to, of those it runs on
-/// (`running`, each once), `sessions` being every session going by it:
-/// the only one; or `only`, where what is said was meant for that machine
-/// alone and the address runs there, whoever else goes by it elsewhere.
-///
-/// # Errors
-///
-/// When it runs nowhere, on more machines than one with none named, or
-/// not on the machine named, saying where it does.
-fn steered_to(
-    address: &str,
-    running: &[String],
-    only: Option<&str>,
-    sessions: &[Session],
-) -> Result<String, String> {
-    match (only, running) {
-        (Some(only), running) if running.iter().any(|one| one == only) => Ok(only.to_owned()),
-        (Some(only), [_, ..]) => Err(format!(
-            "{address} runs on {} now, not on {only}, where it asked from",
-            running.join(" and ")
-        )),
-        (_, [one]) => Ok(one.clone()),
-        (_, []) => Err(sessions
-            .iter()
-            .find(|session| session.state == SessionState::Unreachable)
-            .map_or_else(
-                || format!("no session goes by {address} now"),
-                |session| {
-                    format!(
-                        "{} is out of reach, so {address} can't be told now",
-                        session.machine
-                    )
-                },
-            )),
-        (_, many) => Err(format!(
-            "{address} runs on {}, so it isn't told twice",
-            many.join(" and ")
-        )),
-    }
-}
-
 /// All one making of the networks and the cells is made of, by which
 /// the next ask knows whether that making stands: one made of the same
 /// says the same, and one made of the same but for when its sessions
@@ -10158,7 +10119,7 @@ impl<S: Store> Shared<S> {
             log: Arc::new(Mutex::new(crate::lines::Log::default())),
             letting_go: Arc::default(),
             kept_failed: Arc::default(),
-            starts,
+            starts: book_said::relayed::read_by(starts, &asks, &hello.machine),
             carry_returns: Arc::default(),
             machines_stopped,
             rejudge: Arc::default(),
@@ -10348,15 +10309,15 @@ impl<S: Store> Shared<S> {
         }))
     }
 
-    /// Reads the messages the store holds that the node doesn't yet, the
-    /// newest [`crate::state::KEPT_MESSAGES`] at most, since the node
-    /// keeps no more and would let go of the oldest as it read them, by
+    /// Reads the messages the store holds that the node doesn't yet, those
+    /// it keeps ([`crate::state::kept`]): the last day's and, past them,
+    /// the newest, since it would let go of an older one as it read it, by
     /// several readers where they are many ([`abreast::read`]). A message
     /// is written once by its id and never changes, so one held isn't read
     /// again: a rescan after a watch overflowed lists the messages rather
     /// than reading them all, whose every open a Linux watch hears, which
-    /// would overflow it again. The node holds far more messages than the
-    /// mesh keeps, its week, so none it let go is read again.
+    /// would overflow it again. One the node let go is older than those it
+    /// keeps, so none is read again.
     fn read_messages(&self) {
         let began = std::time::Instant::now();
         // This node's clock before it lists: a line the list holds
@@ -10367,11 +10328,11 @@ impl<S: Store> Shared<S> {
         // An id opens with when it was sent, in milliseconds, so the
         // newest sort last, by that time rather than as text.
         ids.sort_by_cached_key(|id| (store::folders::sent_at(id), id.clone()));
-        // The newest the node keeps, held or not: an older one would be
-        // let go as soon as read, so a rescan with every kept message
-        // held opens none. A message older than all those, waiting to
-        // cross to another realm, isn't read again after a restart.
-        let newest = ids.split_off(ids.len().saturating_sub(crate::state::KEPT_MESSAGES));
+        // Those the node keeps, held or not: an older one would be let
+        // go as soon as read, so a rescan with every kept message held
+        // opens none. A message older than all those, waiting to cross
+        // to another realm, isn't read again after a restart.
+        let newest = crate::state::kept::newest(ids, listing);
         let unread: Vec<String> = {
             let refused = self.refused_ids();
             let inner = self.lock();
@@ -12032,7 +11993,7 @@ impl<S: Store> Shared<S> {
             // Only one known to have written nothing is kept, and its
             // session may have said more while it was steered.
             let over = self.kept_no_more(ask, kept.is_elapsed());
-            if !secret_asks::unwritten(&error) || (over.is_some() && !tried) {
+            if !secret_asks::unwritten(&error.why) || (over.is_some() && !tried) {
                 said!("{unsent}: {error}");
                 return;
             }
@@ -15774,7 +15735,7 @@ impl<S: Store> Shared<S> {
     /// person. The surface it says asks it is proved first
     /// ([`Self::surface_asking`]), so the log says its line whether the
     /// steer is then told or refused.
-    async fn steer(&self, told: &Tell) -> Reply {
+    async fn steer(&self, told: &Tell) -> Result<Response, Unsteered> {
         let (address, said) = (told.address.as_str(), &told.steer);
         let asked = self.surface_asking(told.surface.as_deref()).await;
         if self.told_by_its_link(said, told.proven).await? {
@@ -15934,10 +15895,10 @@ impl<S: Store> Shared<S> {
         said: &serde_json::Value,
         only: Option<&str>,
         asked: Option<String>,
-    ) -> Reply {
+    ) -> Result<Response, Unsteered> {
         match said.get("act").and_then(serde_json::Value::as_str) {
-            Some(ordered::ACT) => return self.ordered_carry(address, said).await,
-            Some(ordered::ITSELF) => return self.own_carry(address, said).await,
+            Some(ordered::ACT) => return Ok(self.ordered_carry(address, said).await?),
+            Some(ordered::ITSELF) => return Ok(self.own_carry(address, said).await?),
             _ => {}
         }
         let checked = self.may_say(said).await?;
@@ -15959,7 +15920,7 @@ impl<S: Store> Shared<S> {
         only: Option<&str>,
         checked: bool,
         asked: Option<String>,
-    ) -> Reply {
+    ) -> Result<Response, Unsteered> {
         let mut steer = Steer::new(address, said)?;
         steer.seen(said, checked)?;
         // The person's words and acts are kept, and go with a talk, so
@@ -15990,11 +15951,11 @@ impl<S: Store> Shared<S> {
                 .iter()
                 .find(|one| !one.address.eq_ignore_ascii_case(&address))
         {
-            return Err(format!(
+            return Err(Unsteered::from(format!(
                 "{address} is another address of the session listed as {listed}, and a carry \
                  is told by the address its session is listed by: tell {listed}",
                 listed = one.address
-            ));
+            )));
         }
         let mut running: Vec<String> = sessions
             .iter()
@@ -16023,21 +15984,21 @@ impl<S: Store> Shared<S> {
             // The far end of a link puts a steer in the inbox there but
             // wakes nothing, so a wake carried would only be left unread.
             if steer.only_wakes() {
-                return Err(format!(
+                return Err(Unsteered::from(format!(
                     "{address} runs on {machine}, and a wake reaches only here"
-                ));
+                )));
             }
             let afar = steer.afar_as(asked.as_deref());
-            let steered = self.asks.steer(&machine, afar).await;
+            let steered = self.asks.steer_sent(&machine, afar).await?;
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
                 self.keep_told(&steer, &machine, unopened, person);
             }
-            return steered;
+            return steered.map_err(Unsteered::from);
         }
         if let Some(error) = unopened {
-            return Err(format!("its talk didn't open here: {error}"));
+            return Err(format!("its talk didn't open here: {error}").into());
         }
         // Read before its line is kept, so a failure kept beside that
         // line is this carry's.
@@ -24546,7 +24507,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
         Ok(Request::Chemosense(asked)) => shared.chemosense(asked).await.into(),
-        Ok(Request::Steer(told)) => shared.steer(&told).await.into(),
+        Ok(Request::Steer(told)) => shared.steer(&told).await.map_err(String::from).into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()

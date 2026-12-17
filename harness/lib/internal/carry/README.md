@@ -25,6 +25,10 @@ bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
 `bulk/<the machine left>/` right in the scratch, which the node
 takes by a road of its own),
+`scratch-parts-packed.ts` for the packing of them, where its node
+says its road reaches the machine the session goes to and that
+machine says it lays them: one archive first, parts only where
+something stayed for its size,
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
 `scratch-keep.ts` for the list a session writes of what it keeps
@@ -122,6 +126,8 @@ told (`begins.ts`), settling (`settle.ts`,
 `settle-tree.ts`, `settle-room-tree.ts` for a tree a hypha cut on a
 cloud room, which git calls a checkout of its own, `settle-temp.ts`
 for the hypha's temporary folder, shed once its trees are settled),
+an ended hypha's scratch taken away where its node couldn't empty it
+(`shed-ended.ts`),
 the notes and runs that go along (`notes.ts`,
 `judged-notes.ts`, `same-notes.ts`, `shared-*.ts`, `runs-outbox.ts`,
 `above.ts`)

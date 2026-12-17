@@ -7817,7 +7817,17 @@ can't starts nothing. A command that sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi`, after `PI_SCREEN=none`
 where it has that, is a sprout's own still, once, there, with that
 value, by which its session's presence says a sprout chose its
-realm; a node takes that word and has no sprout's command say it.
+realm. A node has a sprout's command say it where the sprout is
+asked at its own socket by a session it proved, begins on that
+machine, and that session's own presence there says under
+`realmChosenBy` a starter's word in shape: a small letter, then
+small letters, digits and dashes, 32 in all at most. So a lane
+takes the realm of the session that sprouts it and says so, and one
+it sprouts in turn says it too. No other command says it: not a
+sprout that begins on another machine, not one asked below a
+worker's hold, and not one whose asker says no word, or one out of
+shape. A session begun again as its machine starts is told the word
+no second time.
 `quest_as` is the id its session's quest is made under, where its
 asker names one: an id the asker minted for a quest no session has
 made, so it can say the new cell's address, the id's last part,
@@ -9424,9 +9434,19 @@ line of an end, the start keeps it while the node runs and the
 telling fails once, `MACHINE keeps how N of those holds ended only
 while its node runs: its book's file took no line of them, and says
 each when it is next written whole, so none need be told again`.
-The node's log says nothing of a telling. No link carries either
-word yet: until one does, a node that relayed a start says nothing
-of how its hold ended.
+The node's log says nothing of a telling. A link carries both: the
+end on the machine that began the holds asks `"RelayedEnded"` and
+tells the other end, which gives its node `"EndedFrom"`
+(`EndedHere`, frame 41). An end the node keeps in its own process
+asks neither here: it reads and writes the node's book itself.
+Three kinds of hold stay unsaid by the node that counted their
+starts. One is a hold that ends once 64 the same machine relayed
+later have ended, which no answer says. Another is every hold
+relayed over a link whose other end is from before the frame. The
+last is every hold relayed over a link the other machine dialled
+to or from a machine whose sessions run as the node's own account,
+where the node proves no asker the end of a link and so answers
+and takes neither word.
 
 `"Secret"` hands the node a secret's value the person released at
 the machine that made this one, with the one command he approved for

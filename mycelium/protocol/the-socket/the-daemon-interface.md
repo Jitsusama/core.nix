@@ -896,11 +896,12 @@ two going by one address, the one begun last, as its `cell` record is.
 Its
 time grows with the ties, which the sessions a node holds do not cap: a
 message to `peer.<name>` makes a tie to that name whether or not any
-session answers to it, so the ties are bounded by the 50,000 messages a
-node holds and the peers each names. So a session can, by sending alone,
-come to carry the most of a network, which then bears its name and its
-title, and can add ties to names that are nobody's, which every weaving
-then weighs. Both are open. The first is wider than it was: a weaving
+session answers to it, so the ties are bounded by the messages of a
+day, a quarter of a million at most, and the peers each names. So a
+session can, by sending alone, come to carry the most of a network,
+which then bears its name and its title, and can add ties to names that
+are nobody's, which every weaving then weighs. Both are open. The first
+is wider than it was: a weaving
 that started from the last one's groups kept a network's name while
 most of its cells stayed, and said no title. And it is cheap. A
 message ties its sender to every peer it names whether or not any
@@ -1438,7 +1439,7 @@ is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
 withdraws it, or a message answering it carries `endsHold`, and says
 the `until` it lapses at, two hours after it was sent. The node keeps
-this as each message comes, never reading its 50,000 messages again,
+this as each message comes, never reading the messages it holds again,
 and changes it with the messages: a session taking another address,
 or a question passing two hours, shows with the next message. Ten
 thousand cells' two hours of messages are judged within 100 ms.
@@ -1558,8 +1559,9 @@ order, a watch starts over, its records whole. A
 node whose `hello` offers nothing `deep` says every change whole. An ask
 it can't answer gets `{"id", "error": {"code", "message"}}`, the code
 one of `unknown-ask`, `unknown-kind`, `not-an-ask`, `not-a-steer` for a
-steer that is none by what it says, or `refused` for an ask understood
-that it couldn't do, its message saying why.
+steer that is none by what it says, `unreached` for a steer handed
+nowhere because its session's machine is out of reach, or `refused`
+for an ask understood that it couldn't do, its message saying why.
 
 A `steer` puts what the person says, in the shape `Steer` takes, into
 the inbox of the session going by `address`, on the one machine running
@@ -1579,8 +1581,18 @@ nobody, and nothing is handed on. The code is this node's reading
 alone: a steer it takes that the far machine's node refuses for what
 it says is `refused`, that node's words crossing the link as words,
 and a node from before this code answers `refused` for all of them.
-So a caller takes `not-a-steer` as final, the steer never to be sent
-again as it stands, and `refused` as not known to be.
+A steer this node reads as one and hands nowhere, because the
+machine its session runs on is out of reach, is `unreached`, its
+words saying which: its session is listed only as out of reach, no
+link reaches its machine now, or the link dropped as the steer was
+put to it. Nothing of it was written anywhere, so a caller keeps the
+steer and sends it again as it stands. One put to a link that went
+unanswered stays `refused`, since it may lie in its session's inbox
+already, and a node from before this code answers `refused` for all
+of them.
+So a caller takes `not-a-steer` as final, `unreached` as nothing
+written and to be sent again, and `refused` as not known to be
+either.
 An `update` asks `machine` to update itself, as `"Update"` does, and
 is answered once its updater says how it ended, the connection's other
 asks answered meanwhile; one no updater or link answers is `refused`.

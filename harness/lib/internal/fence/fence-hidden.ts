@@ -98,6 +98,24 @@
  * (`PACKAGE_ROWS_MADE_FIRST` in `fence-home.ts`, which says why and
  * what it rests on), since it lies where a command may write.
  *
+ * And the folder a machine that keeps voices keeps them in, hidden
+ * whole: how each person the calls' daemon was sure of sounded, as
+ * numbers under their name (core's `modules/call-transcripts`). No
+ * key or token, but what tells a person's voice from others, which
+ * nothing an agent does reads; an honest fenced command loses that
+ * folder's reading and nothing else. It is a folder's row since the
+ * daemon renames each write into place, which a file's hide doesn't
+ * hold past (as the Mac grant's above). It rests on what that module
+ * does, which nothing here checks: it makes the folder at each
+ * login, before any call, names it from the state folder, and never
+ * removes or renames it. The folder above it is pinned as any above
+ * a closed path is (`fence-pins.ts`), so no command moves it aside.
+ * Not closed by the row: the folder lies where a command may write
+ * and isn't made before a fence, so on a machine whose module hasn't
+ * made it a command may make it, or a link in its place; and where
+ * `XDG_STATE_HOME` names another folder the voices lie there,
+ * unhidden.
+ *
  * A machine hides more of its own, which a list published for every
  * machine can't name: what one place of work keeps under the home
  * folder, a tool's logins or work it saved aside. Its config names

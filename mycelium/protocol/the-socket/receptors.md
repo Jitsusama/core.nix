@@ -1440,8 +1440,11 @@ that holds one is held whole, in three ways:
   above it;
 - it is told only to a sense of that very unit: a sense of a unit
   above it is told what else it holds and nothing of the name, as
-  the unit moves and as the sense is newly taken, and a worker
-  machine's node holds what it is told of one the same way;
+  the unit moves and as the sense is newly taken; a worker machine
+  that asks of a unit above it is answered nothing of the name, and
+  its node holds what it is told of one the same way; and a named
+  unit's move is no move beneath a sense above it, so it takes no
+  such sense anew;
 - a sense of a unit above nothing but names could be told nothing,
   and is refused as its want is said: `<source> tells a named unit
   only to a sense of that very unit`.
@@ -1453,6 +1456,12 @@ every other kind, and no more. A reader is still handed each
 wanted unit, names among them, in the cover it asks for: those
 are cells' words, bounded as a unit is, and a reader runs them as
 no command.
+
+A known wrong: a reader may say a line of a named unit whatever
+stands behind the name, as the git reader says a branch its
+repository doesn't hold with a head of forty zeros, so a cell can
+keep a unit of each name it says, and askers together can fill the
+tray's 2,048 units with them.
 
 A source is named as a unit's source is and a field as a term's key
 is, `on` apart, which is a sense's own term. A word is 1 to 32

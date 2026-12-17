@@ -545,6 +545,11 @@
 # function only a trap runs, and tests whose failed commands are their
 # answers. A launcher that stays beside sudo through a stop was brought
 # whole rather than rewritten to pass a lint.
+# The same day suppressions rose by 1, to the 715 counted, for the one
+# place the kept code trial's scripts run git and a change's own tests,
+# by words the trial's files give them: the lint is against running what
+# was typed, which no program that runs another passes. Every command of
+# those scripts goes through that one line.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -560,7 +565,7 @@
 {
   held = {
     duplicated-lines = 37822;
-    suppressions = 714;
+    suppressions = 715;
     vm-test-lines = 51414;
   };
   setOn = {

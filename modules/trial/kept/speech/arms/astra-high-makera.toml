@@ -1,0 +1,5 @@
+# GPT-6.3 Astra at high effort, under the candidate standing text makerA alone.
+model = "astra"
+effort = "high"
+ask_add = ["texts/standing.txt", "texts/guards/makera.md"]
+rungs = ["status", "explain", "first"]
