@@ -118,6 +118,11 @@ pub enum Heard {
     /// How handing the node an answer kept for the session at this
     /// address went (wants/kept.rs's `Gave`).
     WantGiven(String, wants::kept::Gave),
+    /// Joel cleared answers of his that reached nobody, having read
+    /// them, as the shell says and no other program: they are gone
+    /// from their file already (wants/kept/ungiven.rs), so the records
+    /// are made again without them.
+    UngivenRead,
     /// The starts kept moved, one asked, ended or told, each kept on disk
     /// before its ask was answered (starts.rs's Keeping), so their
     /// records are made again.
@@ -243,6 +248,7 @@ impl Heard {
             Self::PutOffWant(..) => "put-off-want",
             Self::KeptAnswer(..) => "kept-answer",
             Self::WantGiven(..) => "want-given",
+            Self::UngivenRead => "ungiven-read",
             Self::StartsMoved => "starts-moved",
             Self::Starts(_) => "starts",
             Self::StartsUnheard => "starts-unheard",
@@ -300,6 +306,7 @@ impl Heard {
             | Self::PutOffWant(..)
             | Self::KeptAnswer(..)
             | Self::WantGiven(..)
+            | Self::UngivenRead
             | Self::StartsMoved
             | Self::Asked
             | Self::Stepped(_)
@@ -954,7 +961,9 @@ impl Inputs {
             }
             Heard::KeptAnswer(..) | Heard::WantGiven(..) => self.kept_want_heard(&heard, paths),
             Heard::StartsMoved => {}
-            Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => return false,
+            Heard::UngivenRead | Heard::Asked | Heard::Stepped(_) | Heard::Unpaced => {
+                return false;
+            }
         }
         true
     }
@@ -2357,6 +2366,7 @@ pub(crate) mod tests {
             Heard::PutOffWant(String::new(), String::new(), 0),
             Heard::KeptAnswer(String::new(), Value::Null, 0),
             Heard::WantGiven(String::new(), wants::kept::Gave::Took),
+            Heard::UngivenRead,
             Heard::StartsMoved,
             Heard::Asked,
             Heard::Stepped(Vec::new()),
@@ -2761,6 +2771,49 @@ pub(crate) mod tests {
             "an answer kept for a session listed ended, by choice and not, as (whether \
              its ask was off his list once he answered, whether it is six minutes on, \
              what a record of the answer says then of why it wasn't given)"
+        );
+    }
+
+    /// An answer of his that reached nobody is served by every making
+    /// as a record of its own kind, under its key, until he clears it:
+    /// the loop is then told, and the next making, a light one too,
+    /// serves it no more.
+    #[test]
+    fn an_answer_that_reached_nobody_is_served_until_he_clears_it() {
+        let folder = std::env::temp_dir().join(format!("agents-ungiven-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let why = "no session goes by YAWL";
+        let want = "question@2026-12-15T12:00:00.000Z";
+        let answer = json!({"want": want, "value": "ebb", "unreached": why});
+        let kept = Heard::KeptAnswer("YAWL".to_owned(), answer, NOON);
+        let _ = heard_at(&mut inputs, &paths, kept, NOON);
+        let key = format!("answer-ungiven:agents:YAWL:{want}:{NOON}");
+        let mut served = crate::served::Served::default();
+        served.take(inputs.made_as(u128::try_from(NOON + 1).unwrap_or(0)));
+        let shown = served
+            .get(&key)
+            .map(|one| (one["kind"].clone(), one["answerRefused"].clone()));
+        let cleared = inputs.kept_wants.ungiven().cleared(&[key.clone()]).ok();
+        let moved = inputs.hear(Heard::UngivenRead, &paths);
+        let light = inputs.made_light(u128::try_from(NOON + 2).unwrap_or(0), &served);
+        let gone = light.map(|made| {
+            served.take(made);
+            served.get(&key).is_none()
+        });
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (shown, cleared, moved, gone),
+            (
+                Some((json!("answer-ungiven"), json!(why))),
+                Some(1),
+                true,
+                Some(true)
+            ),
+            "an answer that reached nobody, as (the kind and why a making serves under \
+             its key, how many his clearing took, whether the loop makes the rows \
+             again, whether a light making then serves it no more)"
         );
     }
 

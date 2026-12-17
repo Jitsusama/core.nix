@@ -27,6 +27,10 @@ use crate::served::PLACE;
 /// with no row of its own.
 pub const KIND: &str = "answer-ungiven";
 
+/// The ask that clears records, as the launcher sends it once he has
+/// read them: `{"ask": "answer-ungiven-read", "keys": [..]}`.
+pub const READ: &str = "answer-ungiven-read";
+
 /// The file beside the keep's own that the records are kept in.
 pub const FILE: &str = "answers-ungiven.json";
 
@@ -493,6 +497,17 @@ impl Ungiven {
         }
         records.hour.cleared += u32::try_from(cleared).unwrap_or(u32::MAX);
         Ok(cleared)
+    }
+
+    /// What a clearing is answered.
+    pub fn answer(
+        &self,
+        _said: &Value,
+        _shell: impl FnOnce() -> Result<(), String>,
+        _told: impl FnOnce(),
+        _journal: impl FnOnce(String, &str),
+    ) -> Value {
+        Value::Null
     }
 
     /// What he answered of each record that says it, by its key, for

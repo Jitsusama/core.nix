@@ -463,6 +463,128 @@ fn a_clearing_that_cant_be_kept_clears_nothing() {
     );
 }
 
+/// What a clearing `said` is answered where `shell` says who asked,
+/// with how many times the loop was told and the journal's lines.
+fn cleared_by(
+    all: &Ungiven,
+    said: &Value,
+    shell: Result<(), String>,
+) -> (Value, usize, Vec<String>) {
+    let (mut told, mut lines) = (0, Vec::new());
+    let journal = |line: String, _: &str| lines.push(line);
+    let answer = all.answer(said, || shell, || told += 1, journal);
+    (answer, told, lines)
+}
+
+/// The keys of the records standing.
+fn keys(all: &Ungiven) -> Vec<String> {
+    let key = |one: &Value| one["key"].as_str().unwrap_or("").to_owned();
+    all.records().iter().map(key).collect()
+}
+
+/// The launcher's clearing, he having read them, takes the records
+/// it names away and is answered how many it took, the loop told
+/// once so the rows are made anew. One that takes none tells the
+/// loop nothing, and one naming no key is no ask.
+#[test]
+fn the_launchers_clearing_is_answered_what_it_took() {
+    let all = Ungiven::default();
+    for at in [0, 10, 20] {
+        let _ = all.held().made(one(at));
+    }
+    let stood = keys(&all);
+    let said = json!({"ask": READ, "keys": [stood[0], "answer-ungiven:agents:BUOY:x:1", stood[2]]});
+    let first = cleared_by(&all, &said, Ok(()));
+    let again = cleared_by(&all, &said, Ok(()));
+    assert_eq!(
+        (first, again, keys(&all)),
+        (
+            (json!({"read": 2}), 1, vec![]),
+            (json!({"read": 0}), 0, vec![]),
+            vec![stood[1].clone()]
+        ),
+        "the launcher's clearing of two records and a key unknown, as (its answer, the \
+         loop told and the journal's lines; the same of it sent again; the keys left)"
+    );
+    for said in [json!({"ask": READ}), json!({"ask": READ, "keys": []})] {
+        let (answer, told, _) = cleared_by(&all, &said, Ok(()));
+        assert_eq!(
+            (&answer["error"]["code"], told),
+            (&json!("not-an-ask"), 0),
+            "a clearing naming no key, {said}, was taken: {answer}"
+        );
+    }
+}
+
+/// Only he clears a record, so a clearing is taken from the launcher
+/// alone (DM2UB0, 2026-12-17): from any other program it is refused,
+/// and where who asked can't be told it is refused as unproved and
+/// said in the journal, since it may be his own. Neither clears.
+#[test]
+fn a_clearing_is_taken_from_the_launcher_alone() {
+    let all = Ungiven::default();
+    for at in [0, 10] {
+        let _ = all.held().made(one(at));
+    }
+    let stood = keys(&all);
+    let said = json!({"ask": READ, "keys": stood});
+    let other = cleared_by(&all, &said, Err(crate::asker::REFUSED.to_owned()));
+    let unproved = cleared_by(&all, &said, Err("no unit could be read".to_owned()));
+    let code = |answer: &Value| answer["error"]["code"].clone();
+    assert_eq!(
+        (
+            (code(&other.0), other.1, other.2),
+            (code(&unproved.0), unproved.1, unproved.2),
+            keys(&all)
+        ),
+        (
+            (json!("refused"), 0, vec![]),
+            (
+                json!("unproved"),
+                0,
+                vec![format!(
+                    "agents: a clearing of the person's refused, launcher not proved (no unit \
+                     could be read): of the answer that reached nobody {:?} and 1 more",
+                    stood[0]
+                )]
+            ),
+            stood.clone()
+        ),
+        "a clearing from another program and one whose asker can't be told, each as \
+         (its code, the loop told, the journal's lines), and the keys left"
+    );
+}
+
+/// A clearing whose file can't be written is answered so, by a code
+/// of its own the launcher shows him didn't take, and said in the
+/// journal: nothing is cleared and the loop is told nothing.
+#[test]
+fn a_clearing_that_cant_be_kept_is_answered_unkept() {
+    let path = scratch("answered-unkept");
+    let (all, _) = Ungiven::kept_at(&path.with_file_name(FILE));
+    all.held().all.push(one(0));
+    fs::create_dir_all(path.with_file_name(FILE)).expect("a folder in the file's way");
+    let said = json!({"ask": READ, "keys": keys(&all)});
+    let (answer, told, lines) = cleared_by(&all, &said, Ok(()));
+    let opens = format!(
+        "agents: can't keep {}: ",
+        path.with_file_name(FILE).display()
+    );
+    assert_eq!(
+        (
+            &answer["error"]["code"],
+            told,
+            lines.len(),
+            lines.first().is_some_and(|line| line.starts_with(&opens)),
+            keys(&all).len()
+        ),
+        (&json!("unkept"), 0, 1, true, 1),
+        "a clearing that can't be kept, as (its code, the loop told, how many lines \
+         the journal says, whether the first names the file, how many stand): \
+         {answer} {lines:?}"
+    );
+}
+
 /// What he answered is in no file, so it outlasts a start of the
 /// daemon only by the sealed hand-over his answers owed go by
 /// (owed.rs): handed back, the record says it again, and with

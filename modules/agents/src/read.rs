@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 use crate::asker;
 use crate::feedback::Landings;
 use crate::sources::Heard;
+use crate::wants::kept::ungiven::Ungiven;
 
 /// The ask, as the launcher sends it: `{"ask": "read", "keys": [..]}`.
 pub const ASK: &str = "read";
@@ -39,9 +40,12 @@ pub const ASK: &str = "read";
 pub const FROM_ANY: &str = "--reads-from-any";
 
 /// What a read is held to: the landings served, by key, and what says
-/// whether a connection is the launcher's.
+/// whether a connection is the launcher's. With them, his answers that
+/// reached nobody, which he clears as he reads them and which are
+/// held to the same proof (wants/kept/ungiven.rs).
 pub struct Reads {
     pub landings: Landings,
+    pub ungiven: Ungiven,
     /// asker.rs's `the_shell`; a stand-in's word in a case; and every
     /// connection's yes where the daemon was started [`FROM_ANY`].
     pub shell: fn(&UnixStream) -> Result<(), String>,
@@ -61,6 +65,7 @@ impl Reads {
         }
         Self {
             landings,
+            ungiven: Ungiven::default(),
             shell: if from_any {
                 |_| Ok(())
             } else {
