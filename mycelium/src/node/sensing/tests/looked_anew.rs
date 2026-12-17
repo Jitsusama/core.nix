@@ -91,7 +91,7 @@ async fn a_session_that_comes_to_work_is_looked_below_at_the_next_look() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, open) = looking(dir.path());
     let tern = format!("{TERN}/12");
-    says(&shared, Some("idle"), &[&tern]);
+    says(&shared, Some("listening"), &[&tern]);
     shared.gather_senses_once(&open).await;
     assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
 
@@ -110,7 +110,7 @@ async fn a_session_at_rest_whose_process_is_gone_is_told_nothing_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, open) = looking(dir.path());
     let skiff = format!("{SKIFF}/3");
-    says(&shared, Some("idle"), &[&skiff]);
+    says(&shared, Some("listening"), &[&skiff]);
     shared.gather_senses_once(&open).await;
     let held = [format!("wanted:{skiff}")];
     assert_eq!(
