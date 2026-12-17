@@ -79,6 +79,34 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn a_row_said_drawn_is_read_as_its_item_who_says_it_and_what_it_shows() {
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "drawn", "item": "Q:a",
+                "of": "SKIFF1/s-skiff", "said": "2 [\"A\"]"})),
+            Some(Drawn {
+                item: "Q:a".to_owned(),
+                of: "SKIFF1/s-skiff".to_owned(),
+                said: "2 [\"A\"]".to_owned(),
+            }),
+            "the launcher's word that it drew a row"
+        );
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "drawn", "item": "Q:a", "of": 7})),
+            Some(Drawn {
+                item: "Q:a".to_owned(),
+                of: String::new(),
+                said: String::new(),
+            }),
+            "who says it or what it shows said in no words is kept as empty"
+        );
+        assert_eq!(
+            drawn_of(&json!({"id": 8, "ask": "act", "act": "done", "item": "Q:a"})),
+            None,
+            "an act is no word that a row is drawn"
+        );
+    }
+
+    #[test]
     fn a_to_dos_key_names_its_kind_however_many_colons_it_holds() {
         assert_eq!(
             DOMAIN.kind_of("to-do:QEST-1:sign-in"),
