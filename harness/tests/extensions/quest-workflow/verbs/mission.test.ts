@@ -667,7 +667,7 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose past the bound",
 			{ note: "x".repeat(241), until: UNTIL },
-			"The purpose can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence.",
+			"The purpose can't be kept: it is 241 bytes on one line, and the most a node reads is 240; say it in one shorter sentence, and give what ends it apart in `until`.",
 		],
 		[
 			"an end past the bound",
@@ -682,7 +682,7 @@ describe("a mission that can't be said whole", () => {
 		[
 			"a purpose of nothing a line keeps",
 			{ note: "\u0007\u0001", until: UNTIL },
-			"The purpose can't be kept: it says nothing; say it in one sentence.",
+			"The purpose can't be kept: it says nothing; say it in one sentence, and give what ends it apart in `until`.",
 		],
 	])(
 		"is refused with why, and nothing is written: %s",
