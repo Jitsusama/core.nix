@@ -68,6 +68,9 @@ reader finds the file before reading any.
   each with the words that lay one of its commits in a folder.
 - `timings.rs`: how long each act on a session took, and each
   start and stop of a machine a node asked.
+- `moves.rs`, `moves/`: the moves of the last hours, read from the
+  carries' lines this machine keeps and those the machines it made
+  laid for it, as one line and a line a move.
 
 ## Sessions
 
