@@ -9,6 +9,10 @@
 //! made in a repository of the run's own that borrows the tree's objects,
 //! reads none of its config and no attributes at all, and merges every
 //! file as text, whatever the tree says of it.
+//!
+//! Since 17 December a replay also reads here what main moved and the
+//! lines of a module list, ahead of any merge, for the same reason: the
+//! tree's config and attributes say what a diff prints and what makes it.
 
 use std::fs;
 use std::path::Path;
@@ -31,7 +35,9 @@ impl Apart {
         let run = Run::new(scratch)?;
         let Some(borrowed) = Borrowed::new(top, &run) else {
             run.gone();
-            return Err("couldn't lend its objects to a merge".to_owned());
+            // Said before any merge is in sight: a replay reads what
+            // moved here first (council on pull 14057, F36).
+            return Err("couldn't lend its objects to a repository apart".to_owned());
         };
         Ok(Self { borrowed, run })
     }

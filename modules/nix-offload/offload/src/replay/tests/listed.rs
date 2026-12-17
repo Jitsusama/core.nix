@@ -3,6 +3,8 @@
 //! is made by nothing the tree's config, its attributes or a
 //! repository inside it names, from whatever folder the run began in.
 
+use std::path::PathBuf;
+
 use super::*;
 
 /// A case of main moving a list of modules under a change: the list,
@@ -86,17 +88,78 @@ fn listings() -> [Listing; 9] {
     ]
 }
 
-/// git in `tree` under its own config, with no word of the guard's and
-/// whatever it answers: the proof that what a case planted can run, so
-/// that its not having run says something (council on pull 14057, F7).
-fn unguarded(tree: &Tree, arguments: &[&str]) {
-    let _ = Command::new("git")
+/// git's answer in `tree` under its own config and attributes, or none
+/// where it fails. With no word of the guard's it's the proof that what
+/// a case planted can run, so that its not having run says something
+/// (council on pull 14057, F7). Handed to the guard as its reader, it's
+/// what holds each of the guard's own words: the repository apart hides
+/// every plant from them, so read there alone a word could be lost and
+/// no case fail (the same pull's second council, F23).
+fn in_the_tree(tree: &Tree, arguments: &[&str]) -> Option<String> {
+    let output = Command::new("git")
         .arg("-C")
         .arg(tree.top())
         .args(arguments)
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .output();
+        .output()
+        .ok()?;
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The programs a tree's config can name for a diff, each leaving a
+/// mark of its own in `marks`, with the settings that colour a patch or
+/// tell a file as binary by its size, and `attribute` over every file.
+/// The marks are given as the program for any file, the one that turns
+/// a file to text and the one the attribute names.
+fn planted(tree: &Tree, marks: &Path, attribute: &str) -> [PathBuf; 3] {
+    let mark = |name: &str| marks.join(name);
+    let program = |name: &str| format!("touch {}; cat", mark(name).display());
+    tree.said(&["config", "diff.external", &program("external")]);
+    tree.said(&["config", "diff.planted.textconv", &program("textconv")]);
+    tree.said(&["config", "diff.planted.command", &program("command")]);
+    tree.said(&["config", "color.ui", "always"]);
+    tree.said(&["config", "core.bigFileThreshold", "1"]);
+    let info = tree.top().join(".git/info");
+    std::fs::create_dir_all(&info).expect("no folder for the attributes");
+    std::fs::write(info.join("attributes"), attribute).expect("no attributes");
+    [mark("external"), mark("textconv"), mark("command")]
+}
+
+/// Fails unless the tree's own git reads `attribute` for `list` and,
+/// asked for the patch from `base` to `head` with no word of the
+/// guard's, starts what was planted: under the attribute that names a
+/// program, that one and, kept from it, the one that turns a file to
+/// text; under the one that tells a file as binary, the program for any
+/// file. Each mark is taken away again (pull 14057's second council,
+/// F28: one mark for all three showed only the first alive, and the
+/// binary attribute was shown by nothing).
+fn plants_are_live(tree: &Tree, list: &str, (base, head): (&str, &str), marks: &[PathBuf; 3]) {
+    let [external, textconv, command] = marks;
+    let attribute = in_the_tree(tree, &["check-attr", "diff", "--", list]).unwrap_or_default();
+    let _ = in_the_tree(tree, &["diff", base, head]);
+    let ran: Vec<&PathBuf> = if attribute.trim_end().ends_with("diff: planted") {
+        let _ = in_the_tree(tree, &["diff", "--no-ext-diff", base, head]);
+        vec![command, textconv]
+    } else {
+        assert!(
+            attribute.trim_end().ends_with("diff: unset"),
+            "the tree's git reads no attribute for {list}: {attribute:?}"
+        );
+        vec![external]
+    };
+    for mark in marks {
+        assert_eq!(
+            mark.exists(),
+            ran.contains(&mark),
+            "{} ran, or didn't, against what its plant says ({attribute:?})",
+            mark.display()
+        );
+        let _ = std::fs::remove_file(mark);
+    }
 }
 
 #[test]
@@ -114,20 +177,12 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
         for attribute in attributes {
             let tree = Tree::new();
             let scratch = tempfile::tempdir().expect("no scratch");
+            let marks = tempfile::tempdir().expect("no folder for the marks");
             // The lines are read from a patch, which git would hand to a
             // program the tree's config names, colour, or leave out for
             // a file it's told is binary, by an attribute or by its
             // size, unless told not to.
-            let ran = scratch.path().join("ran");
-            let planted = format!("touch {}; cat", ran.display());
-            tree.said(&["config", "diff.external", &planted]);
-            tree.said(&["config", "diff.planted.textconv", &planted]);
-            tree.said(&["config", "diff.planted.command", &planted]);
-            tree.said(&["config", "color.ui", "always"]);
-            tree.said(&["config", "core.bigFileThreshold", "1"]);
-            let info = tree.top().join(".git/info");
-            std::fs::create_dir_all(&info).expect("no folder for the attributes");
-            std::fs::write(info.join("attributes"), attribute).expect("no attributes");
+            let ran = planted(&tree, marks.path(), attribute);
             tree.wrote(list, first, "start");
             let older = tree.wrote("modules/two/home.nix", "{ }\n", "kept");
             let (kept_head, base, head) = if back {
@@ -143,11 +198,7 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
                 let newer = tree.wrote(list, then, "main moves its list");
                 (newer, older, head)
             };
-            if attribute.contains("planted") {
-                unguarded(&tree, &["diff", &base, &head]);
-                assert!(ran.exists(), "the planted program can't run at all");
-                std::fs::remove_file(&ran).expect("its mark stays");
-            }
+            plants_are_live(&tree, list, (&base, &head), &ran);
             let replay = replayed(
                 tree.top(),
                 &base,
@@ -171,8 +222,27 @@ fn a_change_isnt_replayed_back_before_a_module_it_names_was_listed() {
                      (row {row} under {under}, back: {back}): {replay:?}"
                 );
             }
+            // A refusal by the guard comes after the repository apart is
+            // made, and leaves none (pull 14057's second council, F25).
+            let left = std::fs::read_dir(scratch.path())
+                .expect("no scratch")
+                .count();
+            assert_eq!(left, 0, "row {row} under {under} left its repository");
+            // The guard's own words, held by the tree's git reading for
+            // it: there each plant is live, and a word lost shows.
+            if back {
+                let seen = names_a_listing(
+                    |asked| in_the_tree(&tree, asked),
+                    &[list.to_owned()],
+                    (&kept_head, &base, &head),
+                );
+                assert!(
+                    seen.as_ref().is_ok_and(|name| name.is_some() == named),
+                    "read in the tree itself, row {row} under {under} named {seen:?}"
+                );
+            }
             assert!(
-                !ran.exists(),
+                !ran.iter().any(|mark| mark.exists()),
                 "a program the tree's config names for a diff ran"
             );
         }
@@ -212,12 +282,24 @@ fn a_listing_is_read_with_no_program_a_repository_inside_the_tree_names() {
         tree.said(&["add", "inside"]);
         let line = "imports = [ self.homeModules.two ];\n";
         let head = tree.wrote("roles/base/home.nix", line, "bring a module");
-        unguarded(&tree, &["diff", &base, &head]);
+        let _ = in_the_tree(&tree, &["diff", &base, &head]);
         assert!(
             ran.exists(),
             "the program inside can't run at all (in a file's place: {takes_a_files_place})"
         );
         std::fs::remove_file(&ran).expect("its mark stays");
+        // First with the tree's own git reading for the guard, which
+        // holds the word that keeps git out of the repository inside.
+        let seen = names_a_listing(
+            |asked| in_the_tree(&tree, asked),
+            &["home-modules.nix".to_owned()],
+            (&older, &base, &head),
+        );
+        assert!(
+            seen.as_ref().is_ok_and(Option::is_some) && !ran.exists(),
+            "read in the tree itself, the listing went unread ({seen:?}) or the program \
+             inside ran (in a file's place: {takes_a_files_place})"
+        );
         let replay = replayed(
             tree.top(),
             &base,
@@ -271,6 +353,37 @@ fn a_run_begun_below_the_trees_top_reads_the_listing_all_the_same() {
     }
 }
 
+// Pull 14057's second council, F25: the repository apart is made ahead
+// of every refusal, so one for what main moved leaves none either.
+#[test]
+fn a_replay_refused_for_what_main_moved_leaves_no_repository() {
+    let tree = Tree::new();
+    let scratch = tempfile::tempdir().expect("no scratch");
+    tree.wrote("flake.lock", "{ }\n", "start");
+    let older = tree.wrote("modules/one/a", "a\n", "kept");
+    let base = tree.wrote("flake.lock", "{ \"moved\": 1 }\n", "main moves its lock");
+    tree.said(&["checkout", "-q", "-b", "change"]);
+    let head = tree.wrote("modules/one/b", "b\n", "a change");
+    let scratch_at = scratch.path();
+    let replay = replayed(
+        tree.top(),
+        &base,
+        &head,
+        "main",
+        &kept(&[&older]),
+        scratch_at,
+    );
+    assert!(
+        replay.is_err(),
+        "replayed over a lock main moved: {replay:?}"
+    );
+    let left = std::fs::read_dir(scratch_at).expect("no scratch").count();
+    assert_eq!(
+        left, 0,
+        "a replay refused for what moved left its repository"
+    );
+}
+
 // Council on pull 14057, F3 and F11.
 #[test]
 fn a_patchs_header_lines_are_told_by_their_place_in_each_file() {
@@ -292,8 +405,8 @@ fn lines_git_cant_read_are_named_with_the_commits_they_lie_between() {
         no_list,
         Err(
             "git couldn't read the lines of home-modules.nix that moved from older to base; \
-             where the clone was made without its files' contents, `git diff older base -- \
-             home-modules.nix` by hand fetches them"
+             where the clone was made without its files' contents, `git diff --no-ext-diff \
+             --no-textconv older base -- :/home-modules.nix` by hand fetches them"
                 .into()
         )
     );
@@ -307,8 +420,8 @@ fn lines_git_cant_read_are_named_with_the_commits_they_lie_between() {
         no_change,
         Err(
             "git couldn't read the lines the change adds, from base to head; where the \
-             clone was made without its files' contents, `git diff base head` by hand \
-             fetches them"
+             clone was made without its files' contents, `git diff --no-ext-diff \
+             --no-textconv base head` by hand fetches them"
                 .into()
         )
     );

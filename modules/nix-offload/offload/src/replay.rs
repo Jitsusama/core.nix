@@ -102,24 +102,30 @@ fn names_a_listing(
         // binary, with no lines. The repository apart reads none of the
         // tree's config or attributes; these hold whatever answers.
         let mut asked = vec!["diff", "--no-ext-diff", "--no-textconv", "--no-color"];
-        // Nor is a folder with a repository of its own read: told
+        // Nor is a folder with a repository of its own entered: told
         // `diff.submodule=diff`, a second git makes its patch inside it,
-        // by that repository's config, and where it took a file's place
-        // ignoring it isn't enough (councils on pulls 13765 and 14057).
-        asked.extend(["--ignore-submodules=all", "--submodule=short"]);
-        asked.extend(["--text", "--no-renames", "--unified=0", from, to]);
+        // by that repository's config. Until 17 December this also said
+        // `--ignore-submodules=all`, which didn't keep git out where the
+        // repository took a file's place and, with this word said, no
+        // case could miss (councils on pulls 13765 and 14057).
+        asked.extend(["--submodule=short", "--text", "--no-renames"]);
+        asked.extend(["--unified=0", from, to]);
         asked.extend(file.into_iter().flat_map(|file| ["--", file]));
         git(&asked).ok_or_else(|| {
             // Nothing here fetches what a clone lacks; the same diff by
-            // hand does (git 2.56.1, 17 December), so the reason gives it.
+            // hand does (git 2.56.1, 17 December), so the reason gives it:
+            // with the file named from the top, since typed in a folder
+            // below it a bare name matches nothing and fetches nothing,
+            // and with no program a config names, since it's typed in
+            // the tree (council on pull 14057, F24 and F30).
             let (what, of) = match file {
-                Some(file) => (format!("of {file} that moved"), format!(" -- {file}")),
+                Some(file) => (format!("of {file} that moved"), format!(" -- :/{file}")),
                 None => ("the change adds,".to_owned(), String::new()),
             };
             format!(
                 "git couldn't read the lines {what} from {from} to {to}; where the clone \
-                 was made without its files' contents, `git diff {from} {to}{of}` by hand \
-                 fetches them"
+                 was made without its files' contents, `git diff --no-ext-diff \
+                 --no-textconv {from} {to}{of}` by hand fetches them"
             )
         })
     };
