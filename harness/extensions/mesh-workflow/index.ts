@@ -75,7 +75,8 @@ import { watchHeavyWork } from "./peer/heavy.ts";
 import { registerLocal } from "./peer/local.ts";
 import { LOOK_AGAIN_MS, type MeshPaths, WAIT_CHECK_MS } from "./peer/mesh.ts";
 import { boundNeedCells } from "./peer/need-cell.ts";
-import { createOverlaps, OVERLAP_STANDS } from "./peer/overlaps.ts";
+import { createHeads, HEADS_STAND } from "./peer/overlap/heads.ts";
+import { createOverlaps, OVERLAP_STANDS } from "./peer/overlap/overlaps.ts";
 import { onRuns } from "./peer/runs.ts";
 import { announceSensing } from "./peer/sensing.ts";
 import { onSessionStart } from "./peer/start.ts";
@@ -192,6 +193,12 @@ export function meshWorkflow(
 		const overlaps = createOverlaps(m);
 		pi.on("before_agent_start", () => overlaps.refresh());
 		registerStandingContext(pi, OVERLAP_STANDS, () => overlaps.said());
+		// Where this session's unmerged head clashes with another cell's,
+		// asked beside a run and as one ends, and said at the next prompt.
+		const heads = createHeads(m);
+		pi.on("before_agent_start", () => heads.look());
+		m.atRunEnd.push(() => heads.look());
+		registerStandingContext(pi, HEADS_STAND, () => heads.said());
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());

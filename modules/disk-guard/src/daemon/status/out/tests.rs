@@ -599,3 +599,51 @@ fn a_folder_a_line_cant_say_as_it_is_is_said_quoted_in_every_line_that_names_it(
          beat or as it answered: {lines:?}"
     );
 }
+
+// A look for a folder's disk that was said out and finds no
+// folder where the last watch found one is said so, as a
+// warning: an automount that lets a folder go answers so after
+// minutes, however many beats found it out, and its disk may
+// then leave what the guard watches with no line. One that
+// finds its disk, or fails, is said as any asking is; so is
+// one of a folder the last watch found none at, which didn't
+// go; and one never said out says nothing. Said as answered,
+// the last word of the folder read as a disk that was back.
+#[test]
+fn a_look_said_out_that_finds_no_folder_there_is_said_so_and_not_as_answered() {
+    let warns = crate::WARNING_LEVEL;
+    let found_by = |beats: u32| {
+        let mut out = Out::asked(Path::new("/mnt/x"), 100.0, By::Step).of(Asking::Place);
+        for _ in 0..beats {
+            let _ = out.unanswered(140.0);
+        }
+        out
+    };
+    let answered = Some("disk-guard: /mnt/x answered its lookup after 50 s".to_owned());
+    let said = [
+        found_by(4).looked(150.0, &Ok(None), true),
+        found_by(2).looked(150.0, &Ok(Some(7)), true),
+        found_by(2).looked(150.0, &Err(io::Error::other("stale")), true),
+        found_by(2).looked(150.0, &Ok(None), false),
+        found_by(1).looked(150.0, &Ok(None), true),
+    ];
+    assert_eq!(
+        said,
+        [
+            Some(format!(
+                "{warns}disk-guard: /mnt/x is a folder no longer: its lookup found none \
+                 after 50 s"
+            )),
+            answered.clone(),
+            Some(format!(
+                "{warns}disk-guard: /mnt/x failed its lookup after 50 s: stale"
+            )),
+            answered,
+            None
+        ],
+        "a look for a folder's disk, found out by four beats, that found no folder \
+         where the last watch found one wasn't said so as a warning; or one that \
+         found its disk, or failed, or found no folder where none was, was said \
+         otherwise than any asking; or one a single beat found out said something"
+    );
+}

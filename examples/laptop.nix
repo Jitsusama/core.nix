@@ -77,11 +77,13 @@ nixpkgs.lib.nixosSystem {
           core.homeModules.people
           core.homeModules.pineapple
           core.homeModules.quest-backup
+          core.homeModules.rtk
           core.homeModules.secret-asks
           core.homeModules.session-backup
           core.homeModules.slack
           core.homeModules.sudo
           core.homeModules.trial
+          core.homeModules.try-lines
           core.homeModules.wifid
           core.homeModules.zoom
         ];

@@ -1525,10 +1525,12 @@ beside it (The Worker Socket) is brought the record the same way
 and on the same two words: the worker that sprouted it gave the
 quest to write for the lane, and the worker it begins on holds the
 quest on that worker's word before the lane starts (A Link). No
-handover crosses for it. Known wrong: what the lane writes of the
-quest reaches neither the worker that sprouted it nor the machine
-that made the two, until that machine gives the worker it runs on
-the quest.
+handover crosses for it. What the lane writes of the quest reaches
+the machine that made the two once that machine gives the worker
+it runs on the quest, which it does on hearing of the gift from
+the worker that sprouted it, told as a carry that left that worker
+(Carrying a Quest). Known wrong: it reaches the worker that
+sprouted it by no road but that machine.
 
 Any end that dials in can say `releases` in its hello, so a machine
 keeps as the one that made it the first that does over a link a
