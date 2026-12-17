@@ -11,6 +11,8 @@ use super::super::tests::{AT, NOON, asks, served};
 use super::super::{AT_MOST, Gave, Heard, Kept, WORDS_AGAIN_MS, YES_STANDS_MS};
 use super::*;
 
+mod bound;
+
 /// SKIFF's ask of `kind`, as wants.rs makes it of a session named
 /// and saying a line.
 fn asked(kind: &str) -> Value {
@@ -280,15 +282,16 @@ fn the_records_are_served_beside_the_wants_and_stand_as_no_ask() {
 
 /// An empty folder of the case `name`'s own, and the keep's file in
 /// it, which the answers that reached nobody are kept beside.
-fn scratch(name: &str) -> PathBuf {
+pub(super) fn scratch(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("agents-ungiven-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).expect("a folder for the case");
     folder.join(super::super::FILE)
 }
 
-/// One answer that reached nobody, SKIFF's, answered `at` past noon.
-fn one(at: i64) -> One {
+/// One answer that reached nobody, SKIFF's, answered `at` past noon
+/// in words he typed.
+pub(super) fn one(at: i64) -> One {
     One {
         address: "SKIFF".to_owned(),
         ask: asked("question"),
@@ -409,49 +412,6 @@ fn a_file_serves_no_more_than_this_daemon_writes() {
     );
 }
 
-/// A file that can't be read keeps none, and says so.
-#[test]
-fn a_file_that_cant_be_read_keeps_none_and_says_so() {
-    let path = scratch("unread");
-    fs::write(path.with_file_name(FILE), "{\"answers\": [").expect("the file written");
-    let (read, lines) = Ungiven::kept_at(&path.with_file_name(FILE));
-    assert_eq!(read.records(), Vec::<Value>::new());
-    assert!(
-        lines.len() == 1 && lines[0].contains("so none stands"),
-        "a file that can't be read isn't said: {lines:?}"
-    );
-}
-
-/// Past two hundred standing the oldest is let go unread, and the
-/// journal says whose it was, what it asked and why it had reached
-/// nobody, so he can be told by hand.
-#[test]
-fn past_the_most_standing_the_oldest_is_let_go_unread_and_said() {
-    let mut records = Records::default();
-    for at in 0..i64::try_from(STAND_AT_MOST).unwrap_or(0) {
-        assert_eq!(
-            records.made(one(at * 10)),
-            None,
-            "one within the most was let go"
-        );
-    }
-    let line = records.made(one(9_999)).unwrap_or_default();
-    assert_eq!(
-        line,
-        format!(
-            "agents: an answer of the person's that reached nobody is let go unread, the \
-             oldest of more than 200 standing: what SKIFF asked (question) at {AT}: \"Run the \
-             deploy?\", answered at 2026-12-15T12:00:00.000Z: \"{NEVER_TAKEN}\""
-        )
-    );
-    assert_eq!(records.all.len(), STAND_AT_MOST);
-    assert_eq!(
-        records.all.first().map(|one| one.answered_at),
-        Some(NOON + 10),
-        "the oldest standing wasn't the one let go"
-    );
-}
-
 /// A clearing whose file can't be written clears nothing and says
 /// why, so no start of the daemon serves again what he cleared.
 #[test]
@@ -553,8 +513,9 @@ fn a_clearing_is_taken_from_the_launcher_alone() {
                 json!("unproved"),
                 0,
                 vec![format!(
-                    "agents: a clearing of the person's refused, launcher not proved (no unit \
-                     could be read): of the answer that reached nobody {:?} and 1 more",
+                    "agents: a clearing of an answer of the person's that reached nobody is \
+                     refused, its caller not proved the launcher (no unit could be read): \
+                     {:?} and 1 more",
                     stood[0]
                 )]
             ),
@@ -646,12 +607,12 @@ fn what_he_answered_outlasts_a_start_by_the_sealed_hand_over_alone() {
     );
 }
 
-const HOUR: i64 = 3_600_000;
+pub(super) const HOUR: i64 = 3_600_000;
 
 /// The journal's line of an hour: how many answers reached nobody in
 /// it, `by_why`, and then how many were `served` first, `cleared`
 /// by him, `stand` unread and were let go for the count (`gone`).
-fn hour(by_why: &str, (served, cleared, stand, gone): (u32, u32, u32, u32)) -> String {
+pub(super) fn hour(by_why: &str, (served, cleared, stand, gone): (u32, u32, u32, u32)) -> String {
     format!(
         "agents: answers of the person's that reached nobody, in 60 min: {by_why}; served \
          as a row: {served}; cleared by the person: {cleared}; standing unread: {stand}; \
@@ -702,19 +663,6 @@ fn the_journal_counts_each_hour_what_reached_nobody_and_what_stands() {
         None,
         "an hour with none standing and nothing moved is said"
     );
-}
-
-/// One let go unread for the count is a wrong, and the hour's line
-/// counts it.
-#[test]
-fn the_hours_line_counts_what_was_let_go_unread_for_the_count() {
-    let all = Ungiven::default();
-    for at in 0..=i64::try_from(STAND_AT_MOST).unwrap_or(0) {
-        let _ = all.held().made(one(at * 10));
-    }
-    assert_eq!(all.said(NOON), None);
-    let by_why = format!("201, by why: 201 \"{NEVER_TAKEN}\"");
-    assert_eq!(all.said(NOON + HOUR), Some(hour(&by_why, (0, 0, 200, 1))));
 }
 
 /// The keep says that line among its own as the rows are made.
