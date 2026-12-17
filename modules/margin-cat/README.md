@@ -339,8 +339,8 @@ tail trailing up, landed through its landing with the bag settling;
 before a spring that long it gathers ten frames. Each drawing rises no
 further than its ink stays under the screen's top. On her top its last
 run is its run after her as on any top. On his laptop it halts beside
-her about 4.1 seconds after she's whole on her new top down a stack,
-4.9 from the next column and 2.6 onto a floating window, all of it
+her about 4.1 seconds after she's whole on her new top down a stack
+and 4.0 from the next column's top to a lower window, all of it
 seen. Where her mind changes as it waits, for a way it can't go by from
 its top, it's up from its seat and springs out from where it stands
 (`Leaps.quits`). Known wrong: its trot to the end it waits at is one
