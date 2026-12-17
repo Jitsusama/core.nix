@@ -32,9 +32,13 @@
 //   session the to-do is held back, neither drawn, counted nor said as
 //   drawn, and stands as any other once no want of it is served (VRRDKC,
 //   2026-12-17: "a hold asked while his laptop slept shows once, as the
-//   ask, and never twice"). The ask's bell was the one bell of that
-//   hold, so a to-do seen held back for a served want is remembered as
-//   said, and rises with no notice of its own (VV0WMB, 2026-12-17).
+//   ask, and never twice"). Where he has had that ask, its bell was the
+//   one bell of that hold, so a to-do seen held back for it is
+//   remembered as said, and rises with no notice of its own (VV0WMB,
+//   2026-12-17); where the ask had no bell here, as one that stood
+//   before the shell began, the to-do rings once as it rises. One its
+//   session raises anew under the same id is a new hold, and is said
+//   anew (WaitingOnYou.qml's hush and unsaid).
 //
 // What an act's ask carries as `said` is sent back as given and never
 // read here (modules/to-do's README): a saying is told by the item's own

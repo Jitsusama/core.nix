@@ -8133,6 +8133,40 @@ Singleton {
         }
         return by;
     }
+    // How many asks have gone by the bell that had not before: `told`
+    // is written in place, so what reads it is asked again by this.
+    property int wentBy: 0
+    // The sessions, by address in capitals, an ask of whose he has had
+    // while it stands: one that went by the bell since this shell
+    // began, rung or held from ringing as one shown before him, come
+    // up from beneath one that rang or said again by a start is, or
+    // one he put off. For You asks it of a session whose end hold it
+    // holds back: that to-do rises with no notice of its own only
+    // where its session's ask was the hold's one notice
+    // (WaitingOnYou.qml's hush; VV0WMB, 2026-12-17: "where the
+    // session's `Needs you:` ask rang for it, that was the bell").
+    // An ask that stood before the shell began rang for nothing here
+    // and nothing kept says it rang in a shell before, so its session
+    // is none of these: where it can't be told whether the ask rang,
+    // the hold's own notice rings.
+    readonly property string wantsNoticed: {
+        void wentBy;
+        return Object.keys(wants).filter(address => WantsLeft.everyAsked(wants[address])
+            .some(one => wantHad(address, one))).sort().join(" ");
+    }
+    function wantHad(address, one) {
+        if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one, wants[address]))
+            return true;
+        // Gone by the bell as the bell itself asks it (onStoppedChanged),
+        // and not as one that stood before the shell with nothing
+        // raised over it since.
+        const raising = WantRaisings.wantTold(address, one);
+        const went = told[String(one.known ?? "")] === true
+            || (raising !== "" && told[raising] === true)
+            || WantRaisings.wantWent(raisings, address, one);
+        return went && (!(Date.parse(one.since ?? "") < began)
+            || WantRaisings.wantOver(raisings, address, one));
+    }
     onWantsChanged: {
         let heard = raisings;
         let standing = [];
@@ -8225,6 +8259,7 @@ Singleton {
                     told[raising] = true;
                 if (was)
                     continue;
+                wentBy += 1;
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).

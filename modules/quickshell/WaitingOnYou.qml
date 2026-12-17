@@ -564,11 +564,14 @@ Singleton {
     // heard whole here (afarHeard): each is remembered as said with no
     // notice, and that first hearing is written down, so every one after
     // it rings. None of them is weighed before waiting-afar.json is read.
-    // An end hold held back while the agents daemon serves its session's
-    // ask is remembered as said too: that ask's bell was the hold's one
-    // bell, so its to-do rises after with none (VV0WMB, 2026-12-17). One
-    // never seen held back so, as where the ask came and went while this
-    // shell wasn't running, rings once as any.
+    // An end hold held back while its session's ask stands, where he has
+    // had that ask (Sessions.qml's wantsNoticed), is remembered as said
+    // too: that ask's bell was the hold's one bell, so its to-do rises
+    // after with none (VV0WMB, 2026-12-17). One never seen held back so,
+    // as where the ask came and went while this shell wasn't running,
+    // and one whose session's ask had no bell here, as one that stood
+    // before the shell began, rings once as any: where it can't be told
+    // whether the ask rang, it rings.
     function notice() {
         if (!remembered || !heardAll)
             return;
@@ -618,15 +621,22 @@ Singleton {
         const raised = item.far === undefined ? Number.NaN : Date.parse(item.raisedAt ?? "");
         return Number.isFinite(raised) ? Math.max(Date.now(), raised) : Date.now();
     }
+    // The sessions an ask of whose he has had, by address in capitals.
+    readonly property string wantsNoticed: Sessions.wantsNoticed ?? ""
+    onWantsNoticedChanged: Qt.callLater(notice)
 
-    // Remembers each end hold held back for a served want as said, by
-    // its identity, where it isn't yet, and that this shell saw it so.
+    // Remembers each end hold held back for an ask of its session's he
+    // has had as said, by its identity, where it isn't yet, and that
+    // this shell saw it so.
     function hush() {
         if (!afarRemembered || !afarNow || !wantsHeard)
             return;
-        const fresh = afarParted.held.filter(item => unsaid(item));
-        for (const item of afarParted.held)
+        const had = wantsNoticed.split(" ");
+        const quiet = afarParted.held
+            .filter(item => had.includes(String(item.owner.address).toUpperCase()));
+        for (const item of quiet)
             afarTold.hushed[item.far.key] = true;
+        const fresh = quiet.filter(item => unsaid(item));
         if (fresh.length === 0)
             return;
         const next = Object.assign({}, noticed);
