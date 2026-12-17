@@ -29,6 +29,7 @@ move is tested beside that step, pause or move.
 | `outgrown.test.ts`      | when its session was last told its work outgrew a cell  |
 | `scrubbed-once.test.ts` | one listing of the environment's credentials a record read |
 | `reread.test.ts`        | what a file replaced keeps of the presence it read as   |
+| `stuck.test.ts`         | its own stuck word, held still and never said of a pause |
 
 - `support/`: what they share, this session's id, a peer's presence and
   the surroundings its own peer runs in.

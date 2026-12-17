@@ -50,9 +50,23 @@ spares one fewer through the ten readings after a long wait, and
 while a machine that said what it held says it no more; and the
 sentence and an hour's line say them.
 
+`unplaced/over_hours.rs` holds what a stretch of readings says the
+machines weighed carried: how many they were and their cores, over
+the readings that say their sums; the most they had taken with the
+runs that asked for one more beside it, none asking under a quarter
+of an hour or on a list short of no machine; and the longest a run
+was held unplaced.
+
 `unplaced/whose_word.rs` holds whose words made what is held
 unplaced and what a word on no list may ask: a reading names each
 ready machine
 that said it, one that says nothing else of itself among them;
 cores held on no list ask for one more and raise the number by
 none; and the sentence says what the lists are short of.
+
+`waited.rs` holds what a pack says of the runs nodes turned away for
+want of cores or memory: what each machine counted says is summed,
+weighed or not, since the oldest, with those for memory left out
+where none; a machine stopped or with stale facts counts as none,
+and one out of reach for a look by the last it said; where none
+waits the pack says nothing of it; and no verdict moves by it.

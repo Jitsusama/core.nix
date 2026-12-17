@@ -152,10 +152,10 @@ fn which(also: &[String]) -> &'static str {
     }
 }
 
-/// Refuses `commit` where a check judging the whole tree, or one of
-/// `also`, which an earlier pass of its change named, doesn't pass at
-/// what it lands on `main` as, saying what nix said.
-pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> {
+/// Refuses `commit` where a check judging the whole tree, or one of `also`, which an
+/// earlier pass of its change named, doesn't pass at what it lands on `main` as, saying
+/// what nix said: but for a held count its own rise fits, read by its `pass` (`held.rs`).
+pub fn weighed(commit: &str, main: &str, also: &[String], pass: &str) -> Result<(), String> {
     use std::env::consts::{ARCH, OS};
     if let Some(unweighed) = built_elsewhere(OS, ARCH) {
         eprintln!(
@@ -186,7 +186,7 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
             eprintln!("merge-net: {red}");
         }
     })
-    .map_err(|refused| held::roomed(refused, &|| held::logged(&top, main)))
+    .or_else(|refused| held::fitted(refused, &top, [commit, main, pass], also))
 }
 
 /// Nix, stopped where it isn't done within `seconds` and killed ten

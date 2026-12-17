@@ -15,7 +15,7 @@ to use each.
 | `red-here/`       | each changed line undone, to find the tests that can't fail   |
 | `rules-here/`     | every rule that's a script over the tree, run in a minute     |
 | `run-subtests/`   | a VM test's named subtests, run on its driver in seconds      |
-| `share-built/`    | what this store built of a kept main, handed on to others     |
+| `share-built/`    | what this store built of a kept main, handed on and bounded   |
 | `shell-preview/`  | the shell from the working copy, in a nested niri window      |
 | `shots-changed/`  | which of a VM test's pictures changed, and how, between runs  |
 

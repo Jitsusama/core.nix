@@ -49,7 +49,7 @@ let kept: number;
 
 beforeEach(() => {
 	folder = mkdtempSync(join(tmpdir(), "room-park-carried-"));
-	lies = join(folder, "--world-trees-a-tree--");
+	lies = join(folder, "--wharf-trees-a-tree--");
 	mkdirSync(lies);
 	writeFileSync(join(lies, "session.jsonl"), "");
 	events = createEventBus();
@@ -136,7 +136,7 @@ describe("a room's seat that a carry brought", () => {
 
 	it("is told from where pi's own sessions folder lies, where no folder is named", () => {
 		const agent = join(folder, "agent");
-		const arrived = join(agent, "sessions", "--world-trees-a-tree--");
+		const arrived = join(agent, "sessions", "--wharf-trees-a-tree--");
 		mkdirSync(arrived, { recursive: true });
 		writeFileSync(join(arrived, "session.jsonl"), "");
 		vi.stubEnv("PI_CODING_AGENT_DIR", agent);

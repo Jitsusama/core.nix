@@ -136,7 +136,7 @@ const SPROUT_SAYS = {
 		folder: Type.Optional(
 			Type.String({
 				description:
-					"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
+					"The folder it works in: a repository's, or one within it such as a zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a session on a cloud machine naming no machine, leave it out: the lane begins where that machine cuts its trees and its session cuts one of its own, so say the repository or zone in the words; a folder named is refused unless it lies within that place and the machine's node can read it, so a zone's path, the session's own tree and the machine's checkout are each refused. From one naming a cloud machine beside its own, the zone alone, as a path within that machine's checkout, never an absolute folder",
 			}),
 		),
 		machine: Type.Optional(
@@ -378,12 +378,15 @@ function nameRefused(given: string | undefined): string | undefined {
 }
 
 /**
- * The words a room's node ends on where it refuses the folder a lane
- * below its asker's hold was to begin in, one that isn't there, isn't
- * a folder or isn't within that hold's tree: what follows them is the
- * call mycelium's own command would make, which no tool here takes.
+ * The words only a room's node says, and only where it refuses the
+ * folder a lane below its asker's hold was to begin in, one that
+ * isn't there, isn't a folder or isn't within that hold's tree. They
+ * stand in the sentence its refusal ends on, after what was wrong and
+ * a colon, which says how mycelium's own command names a folder:
+ * words no tool here takes. A node of 17 December 2026 words that
+ * sentence anew and keeps these, so they are all that is matched.
  */
-const FOLDER_REFUSED = ": a lane begins in a folder within its asker's tree";
+const FOLDER_REFUSED = " a folder within its asker's tree";
 
 /**
  * What a room's session is told to ask in place of a folder its node
@@ -413,9 +416,12 @@ function folderRefused(
 ): string | undefined {
 	if (!seat.worker || answered.mayLand) return undefined;
 	if (!params.folder?.trim() || params.machine?.trim()) return undefined;
-	const at = answered.reason.indexOf(FOLDER_REFUSED);
-	if (at < 0) return undefined;
-	return `${answered.reason.slice(0, at)}. ${LEAVE_FOLDER_OUT}`;
+	const named = answered.reason.indexOf(FOLDER_REFUSED);
+	if (named < 0) return undefined;
+	// The colon that opens the sentence those words stand in.
+	const ends = answered.reason.lastIndexOf(": ", named);
+	if (ends < 0) return undefined;
+	return `${answered.reason.slice(0, ends)}. ${LEAVE_FOLDER_OUT}`;
 }
 
 /**

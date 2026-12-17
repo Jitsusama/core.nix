@@ -17,8 +17,8 @@ function change(extra: Partial<Change>): Change {
 		ref: {
 			label: "quay/world#2001696",
 			id: "2001696",
-			provider: "meteorite",
-			repo: { key: "meteorite:quay/world" },
+			provider: "elsewhere",
+			repo: { key: "elsewhere:quay/world" },
 		},
 		title: "Something",
 		state: "open",
@@ -33,11 +33,11 @@ function change(extra: Partial<Change>): Change {
 describe("saying where a change is", () => {
 	it("prints the url the provider reported", () => {
 		const line = proposalLine(
-			change({ url: "https://longshore.example/quay/world/pulls/2001696" }),
+			change({ url: "https://longshore.example/quay/wharf/pulls/2001696" }),
 		);
 
 		expect(line).toContain(
-			"https://longshore.example/quay/world/pulls/2001696",
+			"https://longshore.example/quay/wharf/pulls/2001696",
 		);
 	});
 

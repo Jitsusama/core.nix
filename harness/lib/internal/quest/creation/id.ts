@@ -5,8 +5,8 @@
  *
  *     PREFIX-YYYYMMDD-XXXXXX
  *
- * `PREFIX` is one of the four-character codes for our
- * document kinds. `YYYYMMDD` is the creation date in the
+ * `PREFIX` is one of the four-character codes for a hypha
+ * or a kind of document. `YYYYMMDD` is the creation date in the
  * local timezone (we never coordinate IDs across timezones,
  * so local is what the user expects to see). `XXXXXX` is a
  * six-character base-36 (upper) random suffix giving roughly
@@ -15,15 +15,35 @@
 
 import { randomBytes } from "node:crypto";
 
-/** Recognised ID prefixes for the four document kinds plus hyphae, under both of a hypha's. */
-export const ID_PREFIXES = [
-	"QEST",
-	"HYPH",
-	"PLAN",
-	"RSCH",
-	"BRIF",
-	"RPRT",
-] as const;
+/**
+ * The kind of document each prefix names. A kind has two: the one every
+ * document made so far carries, which is still the one minted (`PLAN`,
+ * `RSCH`, `BRIF`, `RPRT`), and the mycelium's word for it, read
+ * beside it so that every machine reads an id of the new shape before
+ * any machine mints one. A plan is a rhizomorph, the cord a mycelium
+ * lays toward what it grows to (`RHIZ`); research a haustorium, the
+ * organ that draws from a host (`HAUS`); a brief an inoculum, what is
+ * laid to start growth elsewhere (`INOC`); a report a spore print,
+ * the record a fruiting body leaves (`PRNT`).
+ */
+const DOCUMENT_PREFIX_KIND = {
+	PLAN: "plan",
+	RHIZ: "plan",
+	RSCH: "research",
+	HAUS: "research",
+	BRIF: "brief",
+	INOC: "brief",
+	RPRT: "report",
+	PRNT: "report",
+} as const;
+
+/** The prefixes a document's id opens with, under both of each kind's. */
+export const DOCUMENT_PREFIXES = Object.keys(
+	DOCUMENT_PREFIX_KIND,
+) as (keyof typeof DOCUMENT_PREFIX_KIND)[];
+
+/** Every prefix an id opens with: a hypha's two, then the documents'. */
+export const ID_PREFIXES = ["QEST", "HYPH", ...DOCUMENT_PREFIXES] as const;
 export type IdPrefix = (typeof ID_PREFIXES)[number];
 
 /**
@@ -100,6 +120,41 @@ export function isHyphaId(text: string): boolean {
  */
 export function opensAsHyphaId(text: string): boolean {
 	return HYPHA_PREFIXES.some((prefix) => text.startsWith(`${prefix}-`));
+}
+
+/**
+ * The kind of document an id names by its prefix, whichever of the
+ * kind's two it opens with, or nothing for a hypha's id and for a name
+ * that opens as no document's does. It asks no more of the name than
+ * its prefix, since a reader of a file's name or a typed word has no
+ * whole id to hold it to.
+ */
+export function documentKindOf(
+	id: string,
+):
+	| (typeof DOCUMENT_PREFIX_KIND)[keyof typeof DOCUMENT_PREFIX_KIND]
+	| undefined {
+	const prefix = id.slice(0, id.indexOf("-"));
+	return Object.hasOwn(DOCUMENT_PREFIX_KIND, prefix)
+		? DOCUMENT_PREFIX_KIND[prefix as keyof typeof DOCUMENT_PREFIX_KIND]
+		: undefined;
+}
+
+/** The folder of its hypha's a kind of document is kept in. */
+const KIND_FOLDER = {
+	plan: "plans",
+	research: "research",
+	brief: "briefs",
+	report: "reports",
+} as const;
+
+/**
+ * The folder of its hypha's a document is kept in, by its id's prefix,
+ * or nothing for an id that is no document's.
+ */
+export function documentFolderOf(id: string): string | undefined {
+	const kind = documentKindOf(id);
+	return kind && KIND_FOLDER[kind];
 }
 
 /** Extract the date portion (YYYYMMDD) from an ID, or `undefined`. */

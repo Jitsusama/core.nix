@@ -29,4 +29,11 @@ any size. `../../protocol/the-bulk-road.md` says what crosses and why;
   the ask.
 - `unsent.rs`: the words a part is unsent in where no landing end
   refused it, each under the same bound.
+- `going.rs`: whether a carry is marked as going to a machine for
+  its done file as it stands, the one word a session's parts are
+  sent on.
+- `sends.rs`: the sends a node has in hand, each taken at its
+  socket and carried on apart from its asker: one stream a machine
+  at a time, counted among what the machine holds, and how each
+  fared kept for who asks after.
 - `tests/`: its cases.

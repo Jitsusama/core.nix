@@ -283,6 +283,24 @@ mod tests {
     }
 
     #[test]
+    fn a_modules_source_lists_the_tests_that_pin_it_by_their_subtests() {
+        // #13451: the agents daemon's source moved and no test was said.
+        let pinned = Needs {
+            subtests: names(&["vm-finds-sessions", "vm-looks"]),
+            ..Needs::default()
+        };
+        let owed = pinned.by_subtests(&names(&["vm-c"]));
+        let said = said((&pinned, &owed, true), "origin/main", false, true);
+        assert!(
+            said.contains(
+                "  by the subtests that reach what it touched: vm-c vm-finds-sessions vm-looks\n"
+            ) && !said.contains("whole:")
+                && !said.contains("nix-offload"),
+            "the tests a module's source names aren't listed by their subtests alone: {said}"
+        );
+    }
+
+    #[test]
     fn an_area_to_send_a_test_through_is_said_with_the_list() {
         let through = Needs {
             there: names(&["nix-offload"]),

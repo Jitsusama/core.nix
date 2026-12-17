@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { RESTARTING_ENTRY } from "../../../../extensions/reload-workflow/follow.ts";
+import { RESTARTING_ENTRY } from "../../../../extensions/reload-workflow/start-over.ts";
 import {
 	OWN_START_WITHIN_MS,
 	RESTARTING,

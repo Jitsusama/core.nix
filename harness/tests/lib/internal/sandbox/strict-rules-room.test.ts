@@ -61,7 +61,7 @@ describe("the strict profile on a room", () => {
 		mkdirSync(source);
 		run(source, "init", "-q");
 		run(source, "commit", "-q", "--allow-empty", "-m", "first");
-		bare = join(top, "world.git");
+		bare = join(top, "wharf.git");
 		run(top, "clone", "-q", "--bare", source, bare);
 		tree = join(top, "trees", "mine");
 		run(bare, "worktree", "add", "-q", "--detach", tree);
@@ -277,13 +277,13 @@ describe("the strict profile where the machine's disk is a room's", () => {
 		});
 
 		expect(rules).not.toContainEqual(["--rwx", "/world"]);
-		expect(rules).not.toContainEqual(["--rwx", "/world/trees"]);
+		expect(rules).not.toContainEqual(["--rwx", "/wharf/trees"]);
 	});
 
 	it("never lets a command standing on the room's disk write it whole", () => {
 		const rules = strictRules({ ...place, cwd: "/world" });
 
 		expect(rules).not.toContainEqual(["--rwx", "/world"]);
-		expect(rules).not.toContainEqual(["--rwx", "/world/trees"]);
+		expect(rules).not.toContainEqual(["--rwx", "/wharf/trees"]);
 	});
 });

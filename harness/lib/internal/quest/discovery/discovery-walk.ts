@@ -341,7 +341,7 @@ function walkEntries(
 				if (!isId(base) || isHyphaId(base)) continue;
 				errors.push({
 					path: join(questDir, entry.name),
-					message: `Document "${entry.name}" sits at the quest-dir root instead of in its kind subdirectory.`,
+					message: `Document "${entry.name}" sits at its hypha's folder root instead of in its kind subdirectory.`,
 				});
 			}
 		}

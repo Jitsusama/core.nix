@@ -45,6 +45,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   doesn't know. And the bidding the node answers: what the bid said
   by the same names, its person and its instant with it, written as
   read.
+- `bulk.rs`: the two bulk asks as the socket reads them and writes
+  them back. Each is no request with a key more than its hypha, its
+  session and its machine, or with one of them left out; the answer
+  says each part with a sum or a refusal only where there is one,
+  reads past a key a later node says of a part, and no parts as
+  none.
 - `chemosense.rs`: a chemosense as the socket reads it and writes
   it back. The ask is one of its own, no request with a key not
   known here or with no `most`; the answer says each machine with
@@ -105,7 +111,8 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   it on says it was asked is written as it was read, and a run no
   node passed on says nothing of it. A run at a commit names its
   command beside the commit and none of its own, and one whose
-  commit says a word no commit holds is no run.
+  commit says a word no commit holds is no run. A run says the act
+  it is only where it is one.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.
