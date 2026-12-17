@@ -180,6 +180,8 @@ export const LEASES_AGAIN_MS = 30;
 /** What a session using the link has been handed. */
 export interface Session {
 	readonly kept: Message[];
+	/** Each message the watch told, as the node said it, kept or not. */
+	readonly told: Message[];
 	readonly refused: Refused[];
 	/** Each send answered for: its id, and whether the node took it. */
 	readonly went: [id: string, took: boolean][];
@@ -201,6 +203,7 @@ export function linked(
 ): Session {
 	const session: Session = {
 		kept: [],
+		told: [],
 		refused: [],
 		went: [],
 		uncounted: [],
@@ -213,6 +216,7 @@ export function linked(
 			keep(one);
 			session.kept.push(one);
 		},
+		told: (one) => session.told.push(one),
 		...(lastRead ? { lastRead } : {}),
 		refused: (one) => session.refused.push(one),
 		went: (one, took) => {

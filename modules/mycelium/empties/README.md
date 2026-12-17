@@ -326,7 +326,13 @@ between. A release is decided from that file, runs later.
   session leaves for a run that ended; what the node answered is said, and
   a taking back it refuses ends nothing, since the order lapses at its
   time. A node whose answer says no time spends its order by a refusal:
-  its session is asked each time round, and nothing is taken back.
+  its session is asked each time round, and nothing is taken back. The
+  program asks the `mycelium` of the machine it runs on, which may be
+  from before these words. One that ends on its own usage at `--stands`
+  is said once to take no such word, and that carry and each after it
+  are asked without it, so a refusal spends the order as the sentence
+  before says. One that takes no `--withdrawn` takes nothing back,
+  which is said.
 - **It has no more carries out than the node keeps turns for.** The node
   keeps a turn of two machines for each carry until it sees that carry's
   session, an hour at the most, as many turns as it says and an older node

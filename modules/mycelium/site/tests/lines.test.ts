@@ -17,6 +17,7 @@ import {
   quadAt,
   type Run,
   saidLines,
+  steadied,
   straight,
   stretchIn,
 } from "../lines.ts";
@@ -139,4 +140,24 @@ it("reads a ground once while its window and its runs are the same, however they
   const wider = coarse({ width: 800, height: 300 }, runs, 2);
   assert.notEqual(wider, first, "and a window resized reads its own ground");
   assert.equal(wider(100, 140, 200, 160), true, "where the same runs lie");
+});
+
+it("gives back the heavy lines given before while a drawing's are the same", () => {
+  const runs: Run[] = [
+    [0, 0, 100, 100],
+    [50, 0, 50, 300],
+  ];
+  const first = steadied(runs);
+  const again = steadied(runs.map(([x0, y0, x1, y1]): Run => [x0, y0, x1, y1]));
+  assert.equal(again, first, "the same runs in a list made anew are the list given before");
+  const moved: Run[] = [
+    [0, 0, 100, 100],
+    [50, 0, 60, 300],
+  ];
+  assert.equal(steadied(moved), moved, "a run that moved gives its own list");
+  assert.equal(
+    steadied(runs.slice(1)),
+    steadied(runs.slice(1)),
+    "and one run fewer, held from then",
+  );
 });
