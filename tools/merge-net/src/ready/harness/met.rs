@@ -33,42 +33,125 @@
 //!
 //! Past any other move each word the reading takes from main is the
 //! word it took, and the folder that lands is the one weighed.
+//!
+//! The head is told which of the five met it, and a line of
+//! `through.jsonl` keeps a word for it, so the moves that still have
+//! a harness head weighed again can be counted by their cause. What
+//! couldn't be read is no sixth: it is said as unread, and the head
+//! is weighed again. That takes in a folder that couldn't be asked
+//! for a join's file, which is so read as no folder without one.
 
-use std::ffi::OsString;
 use std::path::Path;
 
-use super::{FOLDER, barred, folder_at, join, stacked};
+use super::{barred, folder_at, join, stacked};
+use crate::ready::plainly;
 
-/// Whether origin's main, which `moved` those files from `at` to `is`
-/// in the repository at `repo`, met the harness's gate's reading of
-/// the head at `commit`, whose pass lies where `named`, the ask's
-/// environment, says: what git said where it didn't say.
+/// How a move of origin's main met the harness's gate's reading of a
+/// head, or the folder that lands.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Met {
+    /// Main's `harness/` is another tree.
+    Folder,
+    /// Main moved this entry, which the gate refuses of a head.
+    Refused(String),
+    /// The pass is read at a join in the head's place.
+    Joined,
+    /// Main moved this path, which its list of judges names.
+    Judge(String),
+    /// The `harness/` git makes of the head and main is another tree.
+    Landed,
+}
+
+impl Met {
+    /// The word a line of `through.jsonl` keeps for it.
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Folder => "met-folder",
+            Self::Refused(_) => "met-refused",
+            Self::Joined => "met-join",
+            Self::Judge(_) => "met-judge",
+            Self::Landed => "met-landed",
+        }
+    }
+
+    /// How a head weighed at the main `at` is told of it: each says
+    /// what is no longer as it was, and than what.
+    pub fn said(&self, at: &str) -> String {
+        let at = crate::state::short(at);
+        match self {
+            Self::Folder => format!(
+                "main's harness/ is no longer the tree it was at {at}, where the head was \
+                 weighed"
+            ),
+            Self::Refused(file) => format!(
+                "main moved {}, which the harness's gate refuses beside a head's own move \
+                 of it",
+                plainly(file)
+            ),
+            Self::Joined => "the gate's pass is read at a join of the head with an earlier \
+                             main, and what git makes of that join and main is asked only \
+                             in a weighing"
+                .to_owned(),
+            Self::Judge(file) => {
+                format!("main moved {}, which its gate judges by", plainly(file))
+            }
+            Self::Landed => format!(
+                "the harness/ git makes of the head and main is no longer the tree it made \
+                 with main at {at}, which was weighed"
+            ),
+        }
+    }
+}
+
+/// The `harness/` git makes of the head at `commit` and `main` in
+/// the repository at `repo`: what git said where it made none, as
+/// of two it can't merge, which no weighing passed.
+fn landed(repo: &Path, commit: &str, main: &str) -> Result<String, String> {
+    match super::super::which::merge_of(repo, main, commit)? {
+        Some(made) => folder_at(repo, &made),
+        None => Err(format!(
+            "git merges {} and the head only with a conflict",
+            crate::state::short(main)
+        )),
+    }
+}
+
+/// How origin's main, which `moved` those files from `at` to `is` in
+/// the repository at `repo`, met the harness's gate's reading of the
+/// head at `commit`, whose pass lies in the folder `gate` where one
+/// is named: nothing where it met none of it, and what git or the
+/// folder said where one of them didn't say.
 pub fn by_main(
     repo: &Path,
     commit: &str,
     (at, is): (&str, &str),
     moved: &[String],
-    named: &dyn Fn(&str) -> Option<OsString>,
-) -> Result<bool, String> {
-    if folder_at(repo, at)? != folder_at(repo, is)? || barred(is, moved).is_some() {
-        return Ok(true);
+    gate: Option<&Path>,
+) -> Result<Option<Met>, String> {
+    if folder_at(repo, at)? != folder_at(repo, is)? {
+        return Ok(Some(Met::Folder));
     }
-    let joined = named(FOLDER)
-        .filter(|folder| !folder.is_empty())
-        .is_some_and(|folder| Path::new(&folder).join(join::FILE).exists());
-    if joined || stacked::moved_a_judge(repo, at, is)? {
-        return Ok(true);
+    let refused = |file: &&String| barred(is, std::slice::from_ref(*file)).is_some();
+    if let Some(file) = moved.iter().find(refused) {
+        return Ok(Some(Met::Refused(file.clone())));
     }
-    // Two git can't merge make no folder: the weighing made again
-    // says so.
-    let lands = |main: &str| -> Result<Option<String>, String> {
-        match super::super::which::merge_of(repo, main, commit)? {
-            Some(made) => folder_at(repo, &made).map(Some),
-            None => Ok(None),
-        }
-    };
-    let (before, after) = (lands(at)?, lands(is)?);
-    Ok(before.is_none() || before != after)
+    // A folder that can't be asked is not one without the file.
+    let joined = gate.map_or(Ok(false), |folder| {
+        folder.join(join::FILE).try_exists().map_err(|error| {
+            format!(
+                "whether {} holds a join's file wasn't read: {error}",
+                plainly(&folder.display().to_string())
+            )
+        })
+    })?;
+    if joined {
+        return Ok(Some(Met::Joined));
+    }
+    if let Some(file) = stacked::moved_a_judge(repo, at, is)? {
+        return Ok(Some(Met::Judge(file)));
+    }
+    let apart = landed(repo, commit, at)? != landed(repo, commit, is)?;
+    Ok(apart.then_some(Met::Landed))
 }
 
 #[cfg(test)]
@@ -106,11 +189,11 @@ mod tests {
 
     /// What [`by_main`] says of [`gated`]'s head once its main laid
     /// `words` as `file`, with no folder named.
-    fn met_by(name: &str, file: &str, words: &str) -> Result<bool, String> {
+    fn met_by(name: &str, file: &str, words: &str) -> Result<Option<Met>, String> {
         let (repo, at, head) = gated(name);
         let is = lay(&repo, file, words);
         let moved = [file.to_owned()];
-        let said = by_main(&repo, &head, (&at, &is), &moved, &|_| None);
+        let said = by_main(&repo, &head, (&at, &is), &moved, None);
         let _ = fs::remove_dir_all(&repo);
         said
     }
@@ -119,51 +202,112 @@ mod tests {
     fn a_main_that_moved_a_page_alone_meets_nothing_of_a_harness_heads_gate() {
         assert_eq!(
             met_by("met-page", "page.md", "another\n"),
-            Ok(false),
+            Ok(None),
             "a main that moved one page was read as meeting the harness's gate, so a \
              head of the harness's is weighed again at every move of main"
         );
     }
 
-    // Each by its own name: a later narrowing mustn't lose one.
+    // Each by its own name, and by the one of the five that holds it:
+    // a later narrowing mustn't lose one, nor one stand in for another.
     #[test]
-    fn a_main_that_moved_what_the_gate_reads_or_refuses_meets_a_harness_head() {
-        for (name, file, why) in [
+    fn a_main_that_moved_what_the_gate_reads_or_refuses_meets_a_harness_head_and_says_how() {
+        let more = format!("{LINES}seven\n");
+        let named = |file: &str| file.to_owned();
+        for (name, file, words, how) in [
             (
                 "met-both",
                 "harness/scripts/both-moved-by-rules.txt",
-                "the list of paths given to the rules alone",
+                more.as_str(),
+                Met::Folder,
             ),
             (
                 "met-gate",
                 "harness/scripts/merge-gate.sh",
-                "the gate's own script",
+                more.as_str(),
+                Met::Folder,
             ),
             (
                 "met-list",
                 "harness/scripts/judged-by-main.txt",
-                "the list of what the gate judges by",
+                more.as_str(),
+                Met::Folder,
             ),
-            ("met-file", "harness/c.ts", "a file of the folder's"),
+            ("met-file", "harness/c.ts", more.as_str(), Met::Folder),
+            // Main lays the file the head lays, word for word: the
+            // folder git makes is the same at both mains, and only
+            // main's own folder tells the move.
+            ("met-same", "harness/b.ts", "a\n", Met::Folder),
             (
                 "met-judge",
                 "judge.txt",
-                "a path beside the folder that the list names",
+                more.as_str(),
+                Met::Judge(named("judge.txt")),
             ),
             (
                 "met-attributes",
                 ".gitattributes",
-                "the attributes above the folder",
+                more.as_str(),
+                Met::Refused(named(".gitattributes")),
             ),
             // Git lands main's line in the file the head took in.
-            ("met-edge", "w.ts", "a file the head took into the folder"),
+            ("met-edge", "w.ts", more.as_str(), Met::Landed),
         ] {
             assert_eq!(
-                met_by(name, file, &format!("{LINES}seven\n")),
-                Ok(true),
-                "a main that moved {why} was read as leaving a harness head's gate alone"
+                met_by(name, file, words),
+                Ok(Some(how)),
+                "a main that moved {file} left a harness head's gate alone, or met it \
+                 another way than the one that holds that move"
             );
         }
+    }
+
+    #[test]
+    fn each_way_a_move_meets_the_gate_is_said_and_kept_by_a_word_of_its_own() {
+        let file = || "a/b".to_owned();
+        let each = [
+            Met::Folder,
+            Met::Refused(file()),
+            Met::Joined,
+            Met::Judge(file()),
+            Met::Landed,
+        ];
+        assert_eq!(
+            each.each_ref()
+                .map(|met| (met.word(), met.said("0123456789abcdef"))),
+            [
+                (
+                    "met-folder",
+                    "main's harness/ is no longer the tree it was at 0123456789ab, where \
+                     the head was weighed"
+                        .to_owned()
+                ),
+                (
+                    "met-refused",
+                    "main moved a/b, which the harness's gate refuses beside a head's own \
+                     move of it"
+                        .to_owned()
+                ),
+                (
+                    "met-join",
+                    "the gate's pass is read at a join of the head with an earlier main, \
+                     and what git makes of that join and main is asked only in a weighing"
+                        .to_owned()
+                ),
+                (
+                    "met-judge",
+                    "main moved a/b, which its gate judges by".to_owned()
+                ),
+                (
+                    "met-landed",
+                    "the harness/ git makes of the head and main is no longer the tree it \
+                     made with main at 0123456789ab, which was weighed"
+                        .to_owned()
+                ),
+            ],
+            "a way main's move met the harness's gate isn't said as ruled, or two are \
+             kept by one word"
+        );
     }
 
     #[test]
@@ -173,18 +317,28 @@ mod tests {
         let moved = ["page.md".to_owned()];
         let folder = repo.join("gate-out");
         fs::create_dir_all(&folder).unwrap();
-        let named = |_: &str| Some(folder.clone().into_os_string());
-        let bare = by_main(&repo, &head, (&at, &is), &moved, &named);
+        let asked =
+            |gate: &Path, main: &str| by_main(&repo, &head, (&at, main), &moved, Some(gate));
+        let bare = asked(&folder, &is);
         fs::write(folder.join(join::FILE), "").unwrap();
-        let joined = by_main(&repo, &head, (&at, &is), &moved, &named);
-        let unread = by_main(&repo, &head, (&at, "no-commit"), &moved, &|_| None);
+        let joined = asked(&folder, &is);
+        // A file is no folder, so whether it holds one can't be asked.
+        let unasked = asked(&repo.join("page.md"), &is);
+        let unread = asked(&folder, "no-commit");
         let _ = fs::remove_dir_all(&repo);
         assert_eq!(
             (bare, joined, unread.is_err()),
-            (Ok(false), Ok(true), true),
+            (Ok(None), Ok(Some(Met::Joined)), true),
             "a folder with no join's file was read as a join's, a pass read at a join \
              stood past a move of main, or a main git couldn't read was read as one \
              that met nothing"
+        );
+        assert!(
+            unasked
+                .as_ref()
+                .is_err_and(|why| why.contains("holds a join's file wasn't read: ")),
+            "a folder that couldn't be asked for a join's file was read as one without \
+             it: {unasked:?}"
         );
     }
 }
