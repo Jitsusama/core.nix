@@ -1,33 +1,54 @@
-//! How an armed node fills a machine it started, so that a session
-//! may be started there with no road from home: once the machine
-//! comes up, it runs the program a third file of root's names, at
-//! [`FILLS_AT`], with the machine's name and no word more
-//! ([`Filling`]). No such file, and the node fills nothing.
+//! How an armed node fills a machine as its link is let in, so that
+//! a session may be started there with no road from home: at each
+//! let-in of the machine's link it runs the program a third file of
+//! root's names, at [`FILLS_AT`], with the machine's name and no
+//! word more ([`Filling`]). No such file, and the node fills
+//! nothing.
 //!
-//! A machine stopped keeps its disks and loses what it held in
-//! memory, the sign-ins a session there needs among them. What
-//! lays those on it again is a program of whoever keeps the
-//! machines, and it is this node that knows the second a machine
-//! it started is up: so each start that ends well waits for the
-//! machine's link and then runs that program once.
+//! A machine that boots keeps its disks and loses what it held in
+//! memory, the sign-ins a session there needs among them, whoever
+//! booted it: a start this node asked, a start by a hand, a make,
+//! a restart from inside. What lays those on it again is a program
+//! of whoever keeps the machines, and the one thing every boot
+//! ends in is the machine's link let in again, which this node's
+//! own store knows. So the node whose look is the one to act reads
+//! its store, at each look and each reading between two, for the
+//! let-in of each machine it fills ([`Shared::to_fill`]): those
+//! root's arming file names and the makes of its own book, and no
+//! other, whatever name a link says.
 //!
-//! The machine's name is the one the node asked started, from its
-//! own record of what it stopped or root's file, and never a word
-//! a link said. It has come up once the node's own store says a
-//! link with that name was let in at the start or after, by a key
-//! or a dial that proved the name ([`linked_since`]): a link let
-//! in on its hello's word alone could be any end's, and runs
-//! nothing. The program is run as the node's user, given
-//! [`FILLED_WITHIN`], and its end is told the node's log and kept
-//! as a line of the day's file. A machine whose link is never let
-//! in inside [`LINKED_WITHIN`] is left unfilled, which is kept too.
+//! A let-in counts where the store says a link with that name was
+//! let in since this node began, by a key or a dial that proved
+//! the name ([`let_in`]): a link let in on its hello's word alone
+//! could be any end's, and runs nothing, and one from before this
+//! run says nothing of a boot since. Each let-in is filled once,
+//! one machine at a time for the whole node, the first let in
+//! first ([`Fills`]): a node that starts again lets every link in
+//! inside seconds, and runs one program after another for them. A
+//! machine let in anew while it waits is filled once, for its
+//! newest let-in. None is filled again inside
+//! [`FILLED_AGAIN_AFTER`] of its last filling's end, however that
+//! ended, so a link that comes and goes runs the program no
+//! oftener: its let-in waits those out. And none is while this
+//! node asks its stop.
 //!
-//! Nothing is tried again: a machine left unfilled says what it
+//! The program is run as the node's user, given [`FILLED_WITHIN`],
+//! and its end is told the node's log and kept as a line of the
+//! day's file. One that ends badly is run again only at the
+//! machine's next let-in: a machine left unfilled says what it
 //! lacks in its own record, and whoever keeps the machines fills
 //! it.
+//!
+//! A start this node asked ends in a let-in as any boot does, and
+//! is filled by that. What the start alone can say is that no link
+//! came: a machine whose link is never let in inside
+//! [`LINKED_WITHIN`] of its start is kept as left unfilled
+//! ([`Shared::fills_started`]).
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -35,8 +56,9 @@ use serde::Serialize;
 use tokio::time::Instant;
 
 use super::super::Shared;
-use super::armed::{self, ARMED};
-use super::empties::{last_words, program_of};
+use super::acts::Acting;
+use super::armed::{self, ARMED, May};
+use super::empties::{Hands, last_words, program_of};
 use super::keep_as;
 use crate::store::Store;
 
@@ -56,6 +78,13 @@ pub(super) const LINKED_WITHIN: Duration = Duration::from_secs(10 * 60);
 
 /// How often the store is asked whether the machine linked.
 const LINK_READ_EVERY: Duration = Duration::from_secs(1);
+
+/// How long after a filling of a machine ended, however it ended,
+/// before that machine is filled again: two minutes, longer than a
+/// link that comes and goes takes to be let in anew, and no longer
+/// than a machine that truly booted again can wait for its
+/// sign-ins.
+pub(super) const FILLED_AGAIN_AFTER: Duration = Duration::from_secs(2 * 60);
 
 /// What the file at [`FILLS_AT`] says.
 #[derive(Debug, PartialEq, Eq)]
@@ -109,7 +138,7 @@ impl Given {
     fn said(&self, machine: &str) -> String {
         match self {
             Self::Filled => format!(
-                "filled {machine}, which it started: its link with it stood again and the \
+                "filled {machine}: a link with it that proved its name was let in and the \
                  program root's file names ended well"
             ),
             Self::Unlinked => format!(
@@ -118,8 +147,8 @@ impl Given {
                 LINKED_WITHIN.as_secs()
             ),
             Self::Unfilled { code, said } => format!(
-                "left {machine}, which it started, unfilled: the program root's file names \
-                 ended {}: {}",
+                "left {machine} unfilled, though a link with it that proved its name was \
+                 let in: the program root's file names ended {}: {}",
                 code.map_or_else(|| "by no code".to_owned(), |code| format!("at {code}")),
                 said.escape_debug()
             ),
@@ -127,16 +156,147 @@ impl Given {
     }
 }
 
-/// Whether `store` says a link with `machine` was let in at `since`
-/// or after, in milliseconds since the epoch, and not on its hello's
-/// word alone: a key its link came in by proved the name, or this
-/// node's dial held it to one.
-pub(super) fn linked_since(store: &impl Store, machine: &str, since: i64) -> bool {
-    let Some(let_in) = store.admitted_at(machine) else {
-        return false;
-    };
+/// When `store` says a link with `machine` was last let in, in
+/// milliseconds since the epoch, where that was at `since` or after
+/// and not on its hello's word alone: a key its link came in by
+/// proved the name, or this node's dial held it to one.
+pub(super) fn let_in(store: &impl Store, machine: &str, since: i64) -> Option<i64> {
+    let let_in = store.admitted_at(machine)?;
     let by_word = (store.let_in_by_word_at(machine)).is_some_and(|at| at >= let_in);
-    let_in >= since && !by_word
+    (let_in >= since && !by_word).then_some(let_in)
+}
+
+/// Whether `store` says a link with `machine` that proved its name
+/// was let in at `since` or after ([`let_in`]).
+pub(super) fn linked_since(store: &impl Store, machine: &str, since: i64) -> bool {
+    let_in(store, machine, since).is_some()
+}
+
+/// What an armed node keeps of its fillings between its looks, in
+/// memory alone: a node that starts again fills each machine at
+/// its link's next let-in, which its own start brings.
+#[derive(Debug, Default, Clone)]
+pub(super) struct Fills(Arc<Mutex<Turns>>);
+
+/// The machines a node fills, whether a turn is out, and what each
+/// machine was last filled for.
+#[derive(Debug, Default)]
+struct Turns {
+    /// The machines its last look named to fill, none while it
+    /// isn't the one to act.
+    named: Option<Vec<String>>,
+    /// Whether a turn is out, so no other begins.
+    out: bool,
+    /// What each machine was last filled for.
+    last: BTreeMap<String, Last>,
+    /// Why root's file wasn't taken, as the log was last told.
+    untaken: Option<String>,
+}
+
+/// The let-in a machine was last filled for, or passed over at,
+/// and when the program last run for it ended, if one was.
+#[derive(Debug, Clone, Copy)]
+struct Last {
+    let_in: i64,
+    ended: Option<Instant>,
+}
+
+/// The one turn a node's fillings take, out until it is dropped.
+#[derive(Debug)]
+pub(super) struct Turn(Fills);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.0.held().out = false;
+    }
+}
+
+impl Fills {
+    /// What it keeps, held.
+    fn held(&self) -> MutexGuard<'_, Turns> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Lays the machines a look names to fill, `names`, none where
+    /// the node isn't the one to act: what it kept of a machine
+    /// named no more is let go.
+    pub(super) fn named(&self, names: Option<Vec<String>>) {
+        let mut kept = self.held();
+        if let Some(names) = &names {
+            kept.last.retain(|machine, _| names.contains(machine));
+        }
+        kept.named = names;
+    }
+
+    /// The machines to read the let-ins of: those named, none while
+    /// a turn is out or the node isn't the one to act.
+    fn read(&self) -> Option<Vec<String>> {
+        let kept = self.held();
+        kept.named.clone().filter(|_| !kept.out)
+    }
+
+    /// Begins a turn over the machines of `let_ins` due a filling
+    /// as of `now`, the first let in first and by name within a
+    /// millisecond: each whose let-in is newer than the one it was
+    /// last filled for and whose last filling ended
+    /// [`FILLED_AGAIN_AFTER`] ago or more. None where none is due
+    /// or a turn is out.
+    fn turn(&self, mut let_ins: Vec<(i64, String)>, now: Instant) -> Option<(Turn, Vec<String>)> {
+        let mut kept = self.held();
+        let waited = |ended: Instant| now.saturating_duration_since(ended) >= FILLED_AGAIN_AFTER;
+        let due = |last: &Last, at: i64| at > last.let_in && last.ended.is_none_or(waited);
+        let_ins.retain(|(at, machine)| kept.last.get(machine).is_none_or(|last| due(last, *at)));
+        if kept.out || let_ins.is_empty() {
+            return None;
+        }
+        kept.out = true;
+        let_ins.sort_unstable();
+        let due = let_ins.into_iter().map(|(_, machine)| machine).collect();
+        Some((Turn(self.clone()), due))
+    }
+
+    /// Keeps that `machine`'s let-in at `at` is filled or passed
+    /// over, answering false where one as new was before.
+    fn takes(&self, machine: &str, at: i64) -> bool {
+        let mut kept = self.held();
+        let ended = match kept.last.get(machine) {
+            Some(last) if last.let_in >= at => return false,
+            Some(last) => last.ended,
+            None => None,
+        };
+        let last = Last { let_in: at, ended };
+        kept.last.insert(machine.to_owned(), last);
+        true
+    }
+
+    /// Keeps that the program run for `machine` ended at `now`.
+    fn ended(&self, machine: &str, now: Instant) {
+        if let Some(last) = self.held().last.get_mut(machine) {
+            last.ended = Some(now);
+        }
+    }
+
+    /// Whether the node's last look was the one to act.
+    fn acts(&self) -> bool {
+        self.held().named.is_some()
+    }
+
+    /// What the node's log is told of root's file where it isn't
+    /// taken for `why`, none where it is taken or there is none:
+    /// said where the reason differs from the one last told.
+    pub(super) fn untaken(&self, why: Option<String>) -> Option<String> {
+        let mut kept = self.held();
+        let said = (why.as_ref())
+            .filter(|why| kept.untaken.as_ref() != Some(*why))
+            .map(|why| {
+                format!(
+                    "fills no machine as its link is let in: the file at {FILLS_AT} isn't \
+                     taken: {why}"
+                )
+            });
+        kept.untaken = why;
+        said
+    }
 }
 
 /// Runs `program` with `machine`'s name alone.
@@ -163,46 +323,136 @@ async fn run(program: &Path, machine: &str) -> Result<(), (Option<i32>, String)>
     Err((ran.status.code(), last_words(&said)))
 }
 
+/// What root's file at [`FILLS_AT`] says now.
+async fn said_now() -> Filling {
+    tokio::task::spawn_blocking(|| filling(Path::new(FILLS_AT)))
+        .await
+        .unwrap_or_else(|error| Filling::Untaken(error.to_string()))
+}
+
 impl<S: Store> Shared<S> {
-    /// Fills `machine`, which this node asked started at `since`, in
-    /// milliseconds since the epoch, by what root's file says now
-    /// ([`Self::fills_by`]), its line kept in `folder`.
-    pub(super) async fn fills_started(self, machine: String, since: i64, folder: PathBuf) {
-        let read = tokio::task::spawn_blocking(|| filling(Path::new(FILLS_AT)));
-        let with = read
-            .await
-            .unwrap_or_else(|error| Filling::Untaken(error.to_string()));
-        self.fills_by(with, (&machine, since), folder).await;
+    /// The machines a look names to fill, by name: those the arming
+    /// file names, `may`, and the makes this node's own book holds
+    /// standing, its own machine never. A book that can't be read
+    /// adds none.
+    pub(super) async fn to_fill(&self, may: &May) -> Vec<String> {
+        let book = self.book.clone();
+        let standing = tokio::task::spawn_blocking(move || book.standing()).await;
+        let made = standing.ok().and_then(Result::ok).unwrap_or_default().made;
+        let mut names: Vec<String> = (may.keys().cloned())
+            .chain(made.into_iter().map(|made| made.machine))
+            .filter(|one| *one != self.machine)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
     }
 
-    /// Fills `machine`, asked started at `since`, as root's file
-    /// says `with`: waits until its link is let in
-    /// ([`Self::links_within`]), runs the program with its name
-    /// alone, tells the node's log how that ended and keeps it as a
-    /// line of the day's file in `folder`. No file runs and keeps
-    /// nothing, and one not taken tells the log why.
-    pub(super) async fn fills_by(
+    /// What a look lays of the node's fillings: the machines it
+    /// names to fill ([`Self::to_fill`]) where it was armed and the
+    /// one to act, for the machines it `may` stop, and none where
+    /// it wasn't, so a turn that is out ends before its next
+    /// machine. Where it names any, the fillings due are begun
+    /// ([`Self::fills_let_in`]).
+    pub(super) async fn fills_named(&self, acting: Option<&May>, hands: &Hands, folder: &Path) {
+        let Some(may) = acting else {
+            hands.filling.named(None);
+            return;
+        };
+        hands.filling.named(Some(self.to_fill(may).await));
+        self.fills_let_in(hands, folder);
+    }
+
+    /// Begins the fillings due at a look, or at a reading between
+    /// two, of a node whose last look was the one to act: one turn
+    /// over each machine named whose link's let-in is due one
+    /// ([`Self::due_to_fill`]), by what root's file says as the
+    /// turn begins. It is begun here and ends by itself, its lines
+    /// kept in `folder`.
+    pub(super) fn fills_let_in(&self, hands: &Hands, folder: &Path) {
+        let Some((turn, due)) = self.due_to_fill(&hands.filling, Instant::now()) else {
+            return;
+        };
+        let (this, held) = (self.clone(), (hands.stopping.clone(), turn));
+        let folder = folder.to_owned();
+        tokio::spawn(async move {
+            let with = said_now().await;
+            this.fills_each(with, due, held, &folder).await;
+        });
+    }
+
+    /// The machines due a filling as of `now`, the first let in
+    /// first, with the one turn their fillings take: each machine
+    /// `fills` names whose link the store says was let in since
+    /// this node began, by a key or a dial that proved the name
+    /// ([`let_in`]), later than the let-in it was last filled for
+    /// and [`FILLED_AGAIN_AFTER`] or more after its last filling
+    /// ended. None where none is due, a turn is out, or the node's
+    /// last look wasn't the one to act.
+    pub(super) fn due_to_fill(&self, fills: &Fills, now: Instant) -> Option<(Turn, Vec<String>)> {
+        let let_ins = (fills.read()?.into_iter())
+            .filter_map(|one| Some((let_in(&self.store, &one, self.run.began)?, one)))
+            .collect();
+        fills.turn(let_ins, now)
+    }
+
+    /// Fills each machine of `due`, one after the other, as root's
+    /// file says `with`, for as long as the node's look is the one
+    /// to act: each for its link's newest let-in, as the store says
+    /// it then, by the program run with its name alone, its end
+    /// told the node's log and kept as a line of the day's file in
+    /// `folder`. A machine whose stop this node asks (`stopping`)
+    /// is filled by nothing, which the log is told, and with no
+    /// file taken none is: each such let-in is passed over, and
+    /// the machine is filled at its link's next let-in. A file not
+    /// taken
+    /// tells the log why, once. The turn is out until this ends.
+    pub(super) async fn fills_each(
         &self,
         with: Filling,
-        (machine, since): (&str, i64),
-        folder: PathBuf,
+        due: Vec<String>,
+        (stopping, turn): (Acting, Turn),
+        folder: &Path,
     ) {
-        let program = match with {
-            Filling::Off => return,
-            Filling::Untaken(why) => {
-                said!("fills no machine it starts: the file at {FILLS_AT} isn't taken: {why}");
-                return;
-            }
-            Filling::On(program) => program,
+        let fills = &turn.0;
+        let (program, why) = match with {
+            Filling::Off => (None, None),
+            Filling::Untaken(why) => (None, Some(why)),
+            Filling::On(program) => (Some(program), None),
         };
-        let ended = if self.links_within(machine, since).await {
-            match run(&program, machine).await {
+        if let Some(said) = fills.untaken(why) {
+            said!("{said}");
+        }
+        for machine in due {
+            if !fills.acts() {
+                break;
+            }
+            let newest = let_in(&self.store, &machine, self.run.began);
+            if !newest.is_some_and(|at| fills.takes(&machine, at)) {
+                continue;
+            }
+            let Some(program) = &program else {
+                continue;
+            };
+            if stopping.asks(&machine) {
+                said!(
+                    "runs no program for {machine} at this let-in of its link: this node \
+                     asks its stop"
+                );
+                continue;
+            }
+            let ended = match run(program, &machine).await {
                 Ok(()) => Given::Filled,
                 Err((code, said)) => Given::Unfilled { code, said },
-            }
-        } else {
-            Given::Unlinked
-        };
+            };
+            fills.ended(&machine, Instant::now());
+            self.keeps_filled(&machine, ended, folder.to_owned()).await;
+        }
+    }
+
+    /// Tells the node's log how `machine`'s filling `ended` and
+    /// keeps it as a line of the day's file in `folder`.
+    async fn keeps_filled(&self, machine: &str, ended: Given, folder: PathBuf) {
         said!("{}", ended.said(machine));
         let at = Timestamp::now().to_string();
         let line = serde_json::json!({
@@ -220,6 +470,37 @@ impl<S: Store> Shared<S> {
             Ok(true) => {}
             Ok(false) => said!("a line of a filling isn't kept: its day's file is full"),
             Err(error) => said!("a line of a filling isn't kept: {error}"),
+        }
+    }
+
+    /// Waits for the link of `machine`, which this node asked
+    /// started at `since`, in milliseconds since the epoch, by what
+    /// root's file says now ([`Self::fills_by`]), its line kept in
+    /// `folder`.
+    pub(super) async fn fills_started(self, machine: String, since: i64, folder: PathBuf) {
+        let with = said_now().await;
+        self.fills_by(with, (&machine, since), folder).await;
+    }
+
+    /// The part of a filling that is a start's alone, of `machine`,
+    /// asked started at `since`, as root's file says `with`: where
+    /// it names a program, waits until the machine's link is let in
+    /// ([`Self::links_within`]) and runs nothing, since that let-in
+    /// is filled as any is ([`Self::fills_each`]); where none comes,
+    /// tells the node's log and keeps as a line of the day's file
+    /// in `folder` that the machine is left unfilled. No file, or
+    /// one not taken, waits for nothing and keeps nothing.
+    pub(super) async fn fills_by(
+        &self,
+        with: Filling,
+        (machine, since): (&str, i64),
+        folder: PathBuf,
+    ) {
+        let Filling::On(_program) = with else {
+            return;
+        };
+        if !self.links_within(machine, since).await {
+            self.keeps_filled(machine, Given::Unlinked, folder).await;
         }
     }
 

@@ -183,10 +183,12 @@ in
           lint.drvPath == lintBuilt.drvPath && hasSuffix "/bin/qmllint-counted" (getExe lint);
         "lib.heldCountsLieIn is the file lib.heldCounts is read from, by its path from core's top" =
           heldLies == "tests/rules/held-counts.nix" && heldRead == self.lib.heldCounts;
-        "lib.carryBrings gives three texts: says, ends and folder" =
+        "lib.carryBrings gives five texts: says, ends, folder, leaves and presence" =
           builtins.attrNames brings == [
             "ends"
             "folder"
+            "leaves"
+            "presence"
             "says"
           ];
       }
@@ -212,6 +214,10 @@ in
         (believed "ends" "export const BRINGS_UNREAD = 66;")
         (believed "ends" "export const BRINGS_BY_FENCE = 2;")
         (believed "folder" "never added among them")
+        (believed "says" "go as a tree of that session's own")
+        (believed "says" "go whole by the work tool's record of it")
+        (believed "leaves" "CARRY_LEAVES: readonly string[] = [\"older-files\"]")
+        (believed "presence" "? { carryLeaves: leaves } : {}")
       ];
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);
     in

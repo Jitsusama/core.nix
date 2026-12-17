@@ -19,6 +19,9 @@ before a lay what it costs each running session's cache.
 - **`head-hidden.ts`**: the declarations a session's requests leave
   out, kept in its log as its head first left them out, so a restart
   onto code that hides other names moves no tool the provider cached.
+- **`head-leads.ts`**: a session's first system message kept at the
+  head of each request, so a tool change is said in place and the
+  cached prefix holds.
 - **`kept-warm.ts`**: until when each session in this process keeps
   its own entry warm, as its warming says, which the idle clock reads
   so it ends no process whose cache nothing else would keep.

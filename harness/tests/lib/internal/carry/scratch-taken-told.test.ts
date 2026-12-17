@@ -113,7 +113,7 @@ describe("a pi whose session's scratch was laid from an archive that stands", ()
 		const told = new Set([LATE]);
 		const run = async (look: typeof late) => {
 			const said = await look(SESSION, (at) => told.has(at));
-			if (said !== undefined) told.add(said.at);
+			if (said?.at !== undefined) told.add(said.at);
 			return said;
 		};
 
@@ -137,7 +137,7 @@ describe("a pi whose session's scratch was laid from an archive that stands", ()
 		const told = new Set<string>();
 		const run = async () => {
 			const said = await late(SESSION, (at) => told.has(at));
-			if (said !== undefined) told.add(said.at);
+			if (said?.at !== undefined) told.add(said.at);
 			return said?.at;
 		};
 
