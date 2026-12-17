@@ -179,6 +179,57 @@ fn next_measure(at: jiff::Timestamp) -> jiff::Timestamp {
     at + jiff::SignedDuration::from_mins(1)
 }
 
+// A count on a node of 35 machines: each brings its measure once a
+// minute, so some machine's record moved every other second, and
+// each made the model of every cell and every network again. The
+// networks read of a machine its name, what it is called, how it
+// stands and how busy it is, and its measure says much else: when
+// it was made, what the machine has free and what it runs.
+#[tokio::test]
+async fn a_machines_measure_that_says_the_same_to_the_networks_makes_no_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let (skiff, models) = tern_asked_of(dir.path(), first, Some(12.5));
+    let again = next_measure(first);
+    measured(&skiff, &tern_at(again, Some(12.5)));
+    let (cells, networks, made) = cells_and_networks(&skiff, models);
+    assert_eq!(made, 0, "what no cell reads of a machine makes no model");
+    let heard = [
+        cells["cell:tern"].heard(),
+        networks["network:machines"].heard(),
+    ];
+    assert_eq!(
+        heard,
+        [again.as_millisecond(); 2],
+        "its cell and the machines' network are heard when it was"
+    );
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
+    );
+}
+
+// How busy a machine is moves at nearly every measure, and only
+// its own cell reads it: that cell is said again, and no model of
+// every cell and network is made for it.
+#[tokio::test]
+async fn a_machines_measure_that_moves_how_busy_it_is_makes_no_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let first = jiff::Timestamp::now();
+    let (skiff, models) = tern_asked_of(dir.path(), first, Some(12.5));
+    measured(&skiff, &tern_at(next_measure(first), Some(40.0)));
+    let (cells, networks, made) = cells_and_networks(&skiff, models);
+    assert_eq!(made, 0, "what its own cell alone reads makes no model");
+    let tern = cells["cell:tern"].value();
+    assert_eq!(tern["busy"], json!(40.0), "its cell says it now: {tern}");
+    assert_eq!(
+        (cells, networks),
+        made_anew(&skiff),
+        "and every record says what a making would"
+    );
+}
+
 // A machine whose measure says no room says nothing of how busy it
 // is, and its cell says nothing of it either, whatever it said
 // before.
