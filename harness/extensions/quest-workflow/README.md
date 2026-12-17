@@ -219,7 +219,8 @@ shipped and tested.
   and that went a day with no write, by the node's one read of
   the quests it took up (`lib/internal/quest/discovery/left-behind.ts`),
   asked once a pass; its priority stands, no file of it changes,
-  and where the node gives no answer no quest says `leftBehind`. What a
+  and a pass the node gives no answer to keeps the `leftBehind` the
+  list holds, except on a quest a session runs on here. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
   `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
