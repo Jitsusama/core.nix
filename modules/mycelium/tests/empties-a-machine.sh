@@ -23,7 +23,7 @@ set -euo pipefail
 . "${3:-$(dirname "$0")/empties-a-machine-kit.sh}" "$1" \
 	"${2:-$(dirname "$0")/a-node-an-emptying-asks.sh}"
 
-gives="--to osprey --for-a-session --wait --within 120"
+gives="--to osprey --for-a-session --wait --within 1"
 carries="--to osprey --why emptying a machine --stands 1200"
 
 # Asked wrongly, it ends 64 and asks the node nothing.

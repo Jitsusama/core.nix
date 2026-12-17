@@ -39,10 +39,11 @@
 //!   the head that stands on it, and main's own run says so after.
 //! - A page a program reads by a path this can't see lands joined
 //!   and unread until main's own run (`still/page.rs`).
-//! - A path of main's that is none of the head's is asked nothing,
-//!   whatever it is: a lock, the flake's own file, a file both
-//!   changes lean on. A yes that stands past a move of main within
-//!   one ask stops for some of those (`weighed/apart.rs`).
+//! - A path of main's that is none of the head's is asked nothing
+//!   unless it judges (`still/judge.rs`): a lock, the flake's own
+//!   file, a file both changes lean on, a rule under `tests/rules/`.
+//!   A yes that stands past a move of main within one ask stops for
+//!   some of those (`weighed/apart.rs`).
 //! - The yes's age is not asked: one a week old stands as one said
 //!   a minute ago does.
 //! - A pull request made a draft since the yes isn't marked ready
@@ -55,6 +56,7 @@ use crate::ready::stamped::Stood;
 use crate::ready::{plainly, stands};
 use crate::state::short;
 
+mod judge;
 mod page;
 
 /// How many of the pages main moved a yes names.
@@ -117,6 +119,9 @@ fn past(repo: &Path, commit: &str, main: &str, named: &str) -> Result<Past, Stri
     let base = git(&["merge-base", main, commit])?;
     let files = crate::touched_in(repo, &base, commit)?;
     let since = crate::touched_in(repo, &at, main)?;
+    if let Some(judge) = judge::moved(repo, (&at, main), &since, &files) {
+        return Err(judge);
+    }
     let mut pages = Vec::new();
     for file in files.iter().filter(|file| since.contains(file)) {
         let stands = whole(&format!("{main}:{file}")).ok();

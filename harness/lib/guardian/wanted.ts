@@ -132,6 +132,7 @@ import {
 } from "../internal/session/wants.ts";
 import {
 	type KeptRow,
+	keptElsewhere,
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
@@ -1056,6 +1057,31 @@ export function waitsOnWord(session: ExtensionContext, key: string): boolean {
  */
 export function leftOnItsRow(session: ExtensionContext, key: string): boolean {
 	return wanted(session).held.get(key)?.left === true;
+}
+
+/**
+ * Whether the act `key` waits in `session` on a row raised for it
+ * that the person has not answered: one a park lowered among them,
+ * which stands again when the session wakes.
+ */
+export function heldOnRow(session: ExtensionContext, key: string): boolean {
+	const held = wanted(session).held.get(key);
+	return held?.row !== undefined && held.left !== true;
+}
+
+/**
+ * How one of the acts `keys` stands on a row of a session other than
+ * `session`, by what that session's file keeps: "left" where the
+ * person left it undone there, "waits" where it waits on them there,
+ * and nothing where no other session keeps one.
+ */
+export function heldElsewhere(
+	session: ExtensionContext,
+	keys: readonly string[],
+): "left" | "waits" | undefined {
+	const row = keptElsewhere(keys, idOf(session));
+	if (row === undefined) return undefined;
+	return row.left ? "left" : "waits";
 }
 
 /**

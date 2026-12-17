@@ -99,8 +99,10 @@ in its own `tests`, under `tests/`, and:
   worker machine beside it, the machine that made both having said
   nothing of it: the mark that says so, read as that maker's word by
   nothing; what holds a quest to that word (nothing of it held here
-  before); how many are held on one machine's word and on all; and
-  when one is held so no more with no person's command. Its tests
+  before); how many are held on one machine's word and on all;
+  when one is held so no more with no person's command; and that
+  the share of one that hasn't ended here stands through its
+  maker's `known` while the mark does. Its tests
   are under `on_its_word/tests/`.
 - `own_word_record.rs`: a quest's record crossing with a session
   that a worker carries to a worker beside it on its own word,
