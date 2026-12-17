@@ -16,14 +16,16 @@
 //! It is a module of `written.rs`, which is full, and no program of
 //! its own: the programs that read the pages stay those every list
 //! of them names. It calls only what the crate makes public, as they
-//! do.
+//! do. The page it reads is named in `written.rs`: the pages' own
+//! cases find a page's readers by the programs' own files, and a
+//! file under a folder that is no program's is one no run names.
 
 use std::path::Path;
 
 use mycelium::link::Frame;
 
-/// The page that lists a link's frames, under the crate's folder.
-const PAGE: &str = "protocol/a-link.md";
+// The page that lists a link's frames, under the crate's folder.
+use super::LINK_PAGE as PAGE;
 
 /// The line of the page that its list of frames follows.
 const LINES_FOLLOW: &str = "The lines are:";
