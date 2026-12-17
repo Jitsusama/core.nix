@@ -13,7 +13,11 @@ const OUT: &str = "skiff is out of reach, so ABCDEF can't be told now";
 /// heard, asked on `surface`, a stand-in node answering the steer
 /// with `reply`, or hanging up where that is empty; with each answer
 /// the loop was told to keep.
-fn answered(name: &str, surface: Option<&str>, reply: String) -> (Value, Vec<(String, Value)>) {
+fn answered(
+    name: &str,
+    surface: Option<&'static str>,
+    reply: String,
+) -> (Value, Vec<(String, Value)>) {
     let folder =
         std::env::temp_dir().join(format!("agents-unreached-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
