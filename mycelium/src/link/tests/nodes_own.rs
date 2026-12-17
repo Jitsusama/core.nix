@@ -404,6 +404,46 @@ async fn a_worker_that_tells_of_a_carry_that_left_another_machine_has_none_of_it
     }
 }
 
+// Whatever holds a worker to its name, it tells of what left it:
+// a line of another machine's carry, or of no machine's, told by
+// one dialled at a place that is its name is kept under no name.
+#[tokio::test]
+async fn a_worker_at_a_place_of_its_name_has_none_kept_of_a_carry_that_left_another() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-1", placed_by_its_name, LetIn::Unkeyed).await;
+    let mut unnamed = left_for("sand-box-1", "osprey", "s2");
+    unnamed.as_object_mut().expect("a line").remove("from");
+    let anothers = vec![left_for("tern", "osprey", "s1")];
+    let unkept = [
+        (anothers, "left tern"),
+        (vec![unnamed], "names no machine it left"),
+    ];
+    for (n, (told, what)) in unkept.into_iter().enumerate() {
+        tells_of(&skiff, &mut writing, told, n + 1).await;
+        let kept = skiff.told_carries();
+        assert!(
+            kept.is_empty(),
+            "a carry that {what}, told by a worker at a place of its name, is kept: {kept:?}"
+        );
+    }
+}
+
+// A place holds a worker to the name that is the place and to no
+// other: one that says another name over that way chose it by its
+// hello, and what it tells of carries is dropped.
+#[tokio::test]
+async fn a_worker_that_says_another_name_than_its_place_has_none_kept_of_its_carries() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-2", placed_by_its_name, LetIn::Unkeyed).await;
+    let told = vec![left_for("sand-box-2", "tern", "s1")];
+    tells_of(&skiff, &mut writing, told, 1).await;
+    let kept = skiff.told_carries();
+    assert!(
+        kept.is_empty(),
+        "a worker dialled at a place of another name had what it told of carries kept: {kept:?}"
+    );
+}
+
 // A worker tells again, as each link opens, of what stands still,
 // and says nothing where nothing does: so what it told over an
 // earlier link would be kept for good were it not let go.
