@@ -423,7 +423,8 @@ describe("a branch that leaves trunk at a merge", () => {
 
 		// The known gap, not the aim: with no trunk to judge by, trunk's work
 		// two is carried as the branch's own, and the answer says it couldn't
-		// judge. A change that refused here instead would be safer.
+		// judge. It runs because it is small: past the most an unjudged
+		// replay takes it is refused (rebase-trunk-judged.test.ts).
 		expect(outcome, "the replay doesn't say trunk went unjudged").toMatchObject(
 			{
 				kind: "replayed",

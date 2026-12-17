@@ -21,8 +21,9 @@ import {
 	noneToLay,
 	withPacked,
 } from "./scratch-laid.ts";
+import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
-import { partsBeside, partsLaid } from "./scratch-parts-laid.ts";
+import { partsBeside } from "./scratch-parts-laid.ts";
 import { treesLeftIn } from "./trees-left.ts";
 
 /**
@@ -49,10 +50,12 @@ export function layBeside(
  * scratch here, telling what was laid and what stayed, here and
  * where it was packed. A done file that says its scratch held
  * nothing is told as none to lay; one that says it went in parts
- * has them laid from where the node brought them, the folder of the
+ * has them laid from where the node brings them, the folder of the
  * machine it left under `bulk` in the scratch
  * (scratch-parts-laid.ts), taken up where an earlier arrival of
- * the same carry left the laying, and parts it names beside an archive are
+ * the same carry left the laying, where every one has landed, and
+ * is told they follow where one hasn't (scratch-late-parts.ts);
+ * parts it names beside an archive are
  * told as not laid, beside whatever the archive brought; one that
  * says nothing of a
  * scratch, as an older harness's and a resting session's do, or
@@ -61,7 +64,8 @@ export function layBeside(
  * trees' were still to come and a short while after, then came on
  * without it (crossing.ts), so one that isn't beside it by now is
  * told as not laid, with the size its done file gives it. It waits
- * for no part: the node asks no start here until it holds each.
+ * for no part: the node of the machine it left sends them once the
+ * session has started here.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
@@ -73,7 +77,7 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const carry = carryOf(handover.at);
 	const laid =
 		name === undefined
-			? (partsLaid(parts, { machine, scratch, now, session, carry }) ??
+			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??
 				noneToLay(handover))
 			: layScratch({
 					archive: join(arriving.from, name),

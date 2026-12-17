@@ -20,12 +20,6 @@
 #   words    words the shell's own code wrote, each handed text within
 #            them quoted or said by how many letters it held
 #   quoted   a name or a call whose own making quotes it whole
-#   owed     one of the few that escape a handed text as JSON does and
-#            then cut its quotes off (launcher/ActsSaid.js's actShown,
-#            codeShown, whenceShown and pathShown, launcher/Presented.js's
-#            appShown and launcher/ReadyRows.qml's gone), so the text
-#            can't end its line but still reads as the launcher's words.
-#            Each is owed its quotes, and none is added.
 #
 # A text the shell was handed is never listed: a session's title, a
 # daemon's why, a machine's, a program's or a window's name, a key Joel
@@ -87,9 +81,8 @@ Launcher.qml number 1 warmed
 Launcher.qml number 1 warmedPutOff
 Launcher.qml number 1 warmedWaitedAfter
 Launcher.qml number 2 worked
-Launcher.qml owed 4 asked
-Launcher.qml owed 2 walkAsked
-Launcher.qml owed 1 whence
+Launcher.qml quoted 4 asked
+Launcher.qml quoted 2 walkAsked
 Launcher.qml words 1 ActsSaid.failureShown(error, Options.reports)
 Launcher.qml words 1 ActsSaid.whomShown(whom, Options.reports)
 Launcher.qml words 1 Ahead.said({ drawn: 0, of: 0, at: "", why: why })
@@ -138,6 +131,7 @@ Launcher.qml words 1 told
 Launcher.qml words 1 waiting
 Launcher.qml words 1 warmedOversKept.join(", ")
 Launcher.qml words 1 weighing
+Launcher.qml words 1 whence
 Launcher.qml words 1 which
 Launcher.qml words 4 why
 Launcher.qml words 1 wokenSaid(lookedTook)
@@ -148,7 +142,7 @@ Picks.qml words 1 FileViewError.toString(error)
 Picks.qml words 1 what
 Picks.qml words 1 why
 SetWords.js key 1 option
-SetWords.js owed 1 journalled
+SetWords.js words 1 journalled
 Traces.qml key 1 done.name
 Traces.qml number 1 done.about.firstAt
 Traces.qml number 1 done.trace
@@ -206,7 +200,7 @@ launcher/Clocks.qml number 1 list.unread
 launcher/Collector.js number 1 cycle.slices
 launcher/Collector.js words 1 cycle.finishedBy
 launcher/Displays.qml key 1 what
-launcher/Displays.qml owed 1 ActsSaid.refusalShown(why, ActsSaid.codeShown(answer), Options.reports)
+launcher/Displays.qml words 1 ActsSaid.refusalShown(why, ActsSaid.codeShown(answer), Options.reports)
 launcher/DrawerSaid.js number 1 ms
 launcher/DrawerSaid.js number 1 parts.drawing
 launcher/DrawerSaid.js number 1 parts.making
@@ -249,30 +243,30 @@ launcher/Presented.js words 1 tookSaid(one, "the key")
 launcher/Presented.js words 1 tookSaid(one, "the key", verb)
 launcher/Provider.qml key 1 settings.name
 launcher/ReadyRows.qml key 12 place
-launcher/ReadyRows.qml owed 2 ActsSaid.codeShown(answer)
-launcher/ReadyRows.qml owed 11 actSaid(one)
-launcher/ReadyRows.qml owed 1 gone
-launcher/ReadyRows.qml owed 2 whySaid(why, answer)
 launcher/ReadyRows.qml quoted 1 found
+launcher/ReadyRows.qml quoted 1 gone
 launcher/ReadyRows.qml quoted 1 row
+launcher/ReadyRows.qml words 2 ActsSaid.codeShown(answer)
 launcher/ReadyRows.qml words 1 ActsSaid.errorShown(answer.error, Options.reports)
 launcher/ReadyRows.qml words 1 ActsSaid.errorShown(answer?.error ?? null, Options.reports)
 launcher/ReadyRows.qml words 1 Thrown.shown(error)
+launcher/ReadyRows.qml words 11 actSaid(one)
 launcher/ReadyRows.qml words 1 refusedFor()
 launcher/ReadyRows.qml words 1 saidAgain
 launcher/ReadyRows.qml words 1 stood
 launcher/ReadyRows.qml words 4 typed
 launcher/ReadyRows.qml words 1 why
 launcher/ReadyRows.qml words 1 whySaid(why)
+launcher/ReadyRows.qml words 2 whySaid(why, answer)
 launcher/Session.qml key 1 choice.option
 launcher/Session.qml key 2 picked.option
-launcher/Session.qml owed 1 whySaid
+launcher/Session.qml words 1 whySaid
 launcher/StartsLeft.qml words 1 Kept.failedSaid("the cells started and left", FileViewError.toString(error))
 launcher/TalkReceipts.js address 2 to
 launcher/TalkReceipts.js key 2 one.talk
 launcher/TalkReceipts.js words 2 node
 launcher/Wireless.qml key 1 ask.act
-launcher/Wireless.qml owed 1 ActsSaid.codeShown(answer)
+launcher/Wireless.qml words 1 ActsSaid.codeShown(answer)
 pieces/AwayMark.js words 1 by
 pieces/AwayMark.js words 1 ended
 pieces/AwayMark.js words 2 its

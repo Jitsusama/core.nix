@@ -8,13 +8,19 @@
 //! driver away, since the attributes pick it by any name. So the merge is
 //! made in a repository of the run's own that borrows the tree's objects,
 //! reads none of its config and no attributes at all, and merges every
-//! file as text, whatever the tree says of it.
+//! file as text, whatever the tree says of it. A repository with no files
+//! of its own reads attributes from nowhere but the tree it's told to,
+//! and it's told the empty one, so that holds whatever a later git reads
+//! them from where it's told nothing.
+//!
+//! Since 17 December a replay also reads here what main moved and the
+//! lines of a module list, ahead of any merge, for the same reason: the
+//! tree's config and attributes say what a diff prints and what makes it.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{Borrowed, Run};
-use crate::there;
 
 /// A repository of a replay's own in the scratch. What git makes here is
 /// written among the tree's own objects, where the bundle of a replay is
@@ -31,27 +37,37 @@ impl Apart {
         let run = Run::new(scratch)?;
         let Some(borrowed) = Borrowed::new(top, &run) else {
             run.gone();
-            return Err("couldn't lend its objects to a merge".to_owned());
+            // Said before any merge is in sight: a replay reads what
+            // moved here first (council on pull 14057, F36).
+            return Err("couldn't lend its objects to a repository apart".to_owned());
         };
         Ok(Self { borrowed, run })
     }
 
+    /// A file `name` in its folder, for what git here reads from one: a
+    /// replay that's killed leaves it where the next run sweeps.
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.run.dir.join(name)
+    }
+
     /// git's answer to `arguments` here, trimmed, with `vars` set as
-    /// well, or none when it fails.
-    pub fn said(&self, arguments: &[&str], vars: &[(&str, &str)]) -> Option<String> {
+    /// well, or the code it failed with: none where it never ran or a
+    /// signal ended it.
+    pub fn said(&self, arguments: &[&str], vars: &[(&str, &str)]) -> Result<String, Option<i32>> {
         let output = self
             .borrowed
             .git()
             .env("GIT_OBJECT_DIRECTORY", &self.borrowed.objects)
-            .env("GIT_ATTR_SOURCE", there::EMPTY_TREE)
+            .env("GIT_ATTR_SOURCE", self.borrowed.empty)
             .envs(vars.iter().copied())
             .args(arguments)
             .output()
-            .ok()?;
-        output
-            .status
-            .success()
-            .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+            .map_err(|_| None)?;
+        if output.status.success() {
+            Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+        } else {
+            Err(output.status.code())
+        }
     }
 }
 

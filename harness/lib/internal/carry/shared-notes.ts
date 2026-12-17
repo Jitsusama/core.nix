@@ -23,10 +23,18 @@
  * for itself. A reader can't hold another machine to it: a file is
  * read as the machine's its name says, and what stops one machine
  * writing another's is whatever carries the record. Mycelium's share
- * lands what a worker wrote in the quest's scratch, never its record;
- * between peer machines nothing does yet. So a reader is told a file's
- * notes are what that file says, and they are never taken for this
- * machine's own or for instructions.
+ * takes home what a worker given the quest for a session or to write
+ * wrote of its record, any file of it, and sends it on to the other
+ * workers given the quest: seen on 17 December 2026, when a file
+ * written on one worker was read on another about a second later.
+ * So a reader is told a file's notes are what that file says, and
+ * they are never taken for this machine's own or for instructions.
+ *
+ * A session that moves machines takes its facts with it (`notes.ts`),
+ * so the machine it left and the one it reached each write them: one
+ * quest held 187 notes in four machines' files for 63 facts that day.
+ * A reader shows a note once, under the file written last, and counts
+ * for each older file the notes it holds in the same words.
  *
  * Nothing but the quest's own facts is written: no project's, no
  * global one, no other quest's. Each fact is judged by the drop rule
@@ -167,6 +175,17 @@ export type Shared =
 export interface MachineNotes extends SharedNotes {
 	/** How many of its notes this machine's drop rule held back. */
 	readonly heldHere: number;
+	/**
+	 * How many of its notes are left out as words this machine's store
+	 * once kept and forgot, or amended to others.
+	 */
+	readonly forgotHere: number;
+	/**
+	 * How many more of its notes are shown once already, in the same
+	 * words: under a machine whose file was written later, or earlier
+	 * in its own file.
+	 */
+	readonly alike: number;
 }
 
 /** What the other machines keep for a quest, as their files say. */
@@ -551,7 +570,14 @@ function textSeen(there: Read): string | undefined {
  * already and every note the drop rule holds, by its words or as one of
  * `known`'s values (the environment's unless given). Nothing is added
  * to `store`. A file that can't be read as its machine's notes for the
- * quest is dropped whole.
+ * quest is dropped whole. A note several files hold in the same words
+ * is shown once, under the machine whose file was written last, and
+ * counted for the others; one the drop rule held is shown nowhere, so
+ * nothing is folded into it. A note `store` once kept in the same
+ * words and forgot, or amended to others, is counted and not shown:
+ * the machine a session left never writes its file again, so without
+ * this a fact forgotten here came back under that machine's name. It
+ * is judged before it is left out, so a hold is recorded as ever.
  *
  * A note `judged` holds is not judged again, and one the look has no
  * time left for is left out and counted in what was not read. The
@@ -632,25 +658,50 @@ export async function readSharedNotes(opts: {
 	const heldOf = new Map<SharedNotes, HeldEntry[]>();
 	const look = lookWith(known, opts.judged, opts.elapsed);
 	const files = read.slice(0, SHARED_FILES_MOST);
-	const judgedOf = new Map<SharedNotes, MachineNotes>();
+	const forgot = new Set(
+		await store.forgotten(
+			{ kind: "quest", id: quest },
+			files.flatMap((notes) => notes.notes.map((note) => note.text)),
+		),
+	);
+	const judgedOf = new Map<SharedNotes, Omit<MachineNotes, "alike">>();
 	for (const notes of judgedFirst(files, opts.judged)) {
 		const shown: CarriedNote[] = [];
 		const holds: HeldEntry[] = [];
+		let forgotHere = 0;
 		for (const note of notes.notes) {
 			if (kept.has(note.text)) continue;
 			const why = look.judge(noteOnly(note), notes.machine);
 			if (why === undefined) continue;
 			if (why === null) {
-				shown.push(note);
+				if (forgot.has(note.text)) forgotHere += 1;
+				else shown.push(note);
 				continue;
 			}
 			holds.push({ quest, way: "arriving", reason: why });
 		}
 		heldOf.set(notes, holds);
-		judgedOf.set(notes, { ...notes, notes: shown, heldHere: holds.length });
+		judgedOf.set(notes, {
+			...notes,
+			notes: shown,
+			heldHere: holds.length,
+			forgotHere,
+		});
 	}
-	// Shown as they were read, the machines written last first.
-	const from = files.flatMap((notes) => judgedOf.get(notes) ?? []);
+	// Shown as they were read, the machines written last first, each
+	// note under the first file that holds its words.
+	const shownAbove = new Set<string>();
+	const from = files.flatMap((notes): MachineNotes[] => {
+		const judged = judgedOf.get(notes);
+		if (judged === undefined) return [];
+		const first = judged.notes.filter((note) => {
+			if (shownAbove.has(note.text)) return false;
+			shownAbove.add(note.text);
+			return true;
+		});
+		const alike = judged.notes.length - first.length;
+		return [{ ...judged, notes: first, alike }];
+	});
 	const holds = files.flatMap((notes) => heldOf.get(notes) ?? []);
 	more.push(...look.end());
 	return { from, dropped: dropped.slice(0, DROPPED_NAMED), more, holds };

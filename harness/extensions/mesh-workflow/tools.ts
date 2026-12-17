@@ -130,6 +130,7 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
+import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
@@ -448,6 +449,7 @@ export function registerTools(
 						"What they do, step by step, a few words each; required for a new item",
 				}),
 			),
+			...SAID_AGAIN,
 			done: Type.Optional(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),

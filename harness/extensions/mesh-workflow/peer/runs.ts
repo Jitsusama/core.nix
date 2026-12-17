@@ -21,6 +21,7 @@ import {
 import { isSaidLine } from "../../../lib/internal/session/said-line.ts";
 import { onTurnEnd } from "../../../lib/internal/session/turn-end.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
+import { sayHanded } from "../../../lib/mesh/handed.ts";
 import { keepHolding } from "../../../lib/mesh/kept-holding.ts";
 import { RUN_KINDS } from "../../../lib/mesh/lease.ts";
 import { opensWithStartWords } from "../../../lib/mesh/own-window.ts";
@@ -110,6 +111,8 @@ export function onRuns(
 		const messages = waiting.map(({ message }) => message);
 		m.leasing.answering(messages);
 		const carried = m.glances.take();
+		// Said for whatever acts on a message with no model's turn.
+		if (m.pi.events) sayHanded(m.pi.events, messages);
 		f.handedOver(messages);
 		m.damper.handed(messages);
 		countLoad(
@@ -170,13 +173,14 @@ export function onRuns(
 
 	// The person typing in the window is at the desk: a pause ends, and
 	// what they typed is the run, never ended as it starts.
-	m.pi.on("input", async (event) => {
+	m.pi.on("input", async (event, ctx) => {
 		// As the log is read at start: a launcher talk or an RPC client's
 		// prompt is a person's too, and a line pi's command line handed
-		// this start is whoever started pi's. Only a line they said is
+		// this start, or its host's open, is whoever started it's until
+		// its node vouches it (start-kept.ts). Only a line they said is
 		// dated: the two the harness writes under no header (said-line.ts)
 		// come as an extension's too, and are no writing of theirs.
-		if (personSpeaksNow(event.text)) {
+		if (personSpeaksNow(event.text, undefined, ctx)) {
 			m.peer?.setDriven(isSaidLine(event.text) ? Date.now() : undefined);
 		}
 		// His first line may make the window his own (own-window.ts).

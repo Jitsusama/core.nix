@@ -31,11 +31,16 @@ fn line(from: &str, by: &str, session: &str, minutes: i64) -> Value {
 }
 
 /// Lays under `home` what the machine kestrel holds: `own` in today's
-/// file of its timings, and `laid` as the file skiff's outbox of
-/// [`QUEST`] came home as.
+/// file of its timings, `laid` as the file skiff's outbox of
+/// [`QUEST`] came home as, and a book that says it made tern.
 fn held(home: &Path, own: &Value, laid: &Value) {
     let timings = home.join("state").join("timings");
     fs::create_dir_all(&timings).expect("its timings");
+    let made = json!({"at": "2026-11-28T19:00:00Z", "realm": "work", "made": {
+        "provider": "maker", "shape": "small", "place": "tern", "machine": "tern",
+        "until": "2099-01-01T00:00:00Z", "costs": {"hourly": "0.10", "currency": "USD"},
+    }});
+    fs::write(home.join("state").join("made.jsonl"), format!("{made}\n")).expect("its book");
     let today = jiff::Zoned::now().date();
     fs::write(timings.join(format!("{today}.jsonl")), format!("{own}\n")).expect("its day's file");
     let taken = (home.join("cache").join("pi").join("agentic-harness.pi"))

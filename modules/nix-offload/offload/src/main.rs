@@ -1433,7 +1433,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // the commit it was asked at, however far its branch moves meanwhile.
     let asked = asked.pinned(&scratch);
     let journal = state().join("nix-offload/there.jsonl");
-    let kept = Kept::of(&asked);
+    let kept = Kept::of(&asked, &scratch);
     let Some(asked) = kept.unpassed(asked, &journal) else {
         return Ok(());
     };
@@ -1912,11 +1912,11 @@ struct Kept {
 }
 
 impl Kept {
-    fn of(asked: &there::Asked) -> Self {
+    fn of(asked: &there::Asked, scratch: &Path) -> Self {
         Self {
             passed: passed::Passed::here(&state()),
-            checks: asked.kept_at(),
-            subtests: asked.subtests_at(),
+            checks: asked.kept_at(scratch),
+            subtests: asked.subtests_at(scratch),
         }
     }
 
@@ -2870,7 +2870,7 @@ fn on_a_mac(arguments: &[String], folder: &Path, waiting: there::Waiting) -> OnA
     let Some(base) = changed::base_of(arguments, folder, "HEAD") else {
         return OnAMac::Unasked;
     };
-    let touched = mac::touched(folder, &base);
+    let touched = mac::touched(folder, &base, &scratch());
     let kept = || {
         let dir = env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);
         kept_listed([&dir, &more_dir()], &scratch())

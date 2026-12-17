@@ -40,6 +40,11 @@ export interface ArrivingHere {
 	readonly records: string;
 	/** The room's shared folders; nothing on any other machine. */
 	readonly room: Arriving["room"];
+	/**
+	 * What lays the arriving session's fence for its trees
+	 * (arrival-fence.ts); left out, as a test does, none is laid.
+	 */
+	readonly fenceFor?: Arriving["fenceFor"];
 	/** Says a line where the arrival's lines go. */
 	readonly say: (line: ArrivalLine) => void;
 	/**
@@ -54,7 +59,13 @@ export interface ArrivesHere {
 	/** What `arrive` is handed of this machine. */
 	readonly arriving: Pick<
 		Arriving,
-		"room" | "runsHere" | "moved" | "say" | "scratchLaid" | "treesLeft"
+		| "room"
+		| "fenceFor"
+		| "runsHere"
+		| "moved"
+		| "say"
+		| "scratchLaid"
+		| "treesLeft"
 	>;
 	/**
 	 * What of the quest's scratch the arrival laid, the trees its
@@ -191,6 +202,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	return {
 		arriving: {
 			room: here.room,
+			fenceFor: here.fenceFor,
 			runsHere: () => runsByRecord(here.registry, session, true),
 			moved: (line) => {
 				trees.said(line);
