@@ -357,11 +357,12 @@ impl<S: Store> End<S> {
     /// an end its node keeps, as one the other machine dialled, or
     /// not at all, as an end with no node.
     fn ends_node(&self) -> Option<Node> {
-        if let Some(told) = &self.moved {
-            return Some(Node::Own(told.clone()));
+        // An end the other machine dialled is woken too, by what
+        // its node writes it, which hands it no book.
+        if self.handed_on.dialled {
+            return self.node.clone().map(Node::Apart);
         }
-        let node = self.node.clone()?;
-        (self.handed_on.dialled).then_some(Node::Apart(node))
+        self.moved.clone().map(Node::Own)
     }
 
     /// Asks this machine's node, away from the link's loop, how the

@@ -34,9 +34,7 @@ pub(super) fn node_hands(sessions: &[Session]) -> Vec<Cell> {
         queued: &BTreeSet::new(),
         unparked: &BTreeSet::new(),
         sizes: &BTreeMap::new(),
-        orchestrators: Some(&BTreeSet::new()),
         boot: Some("b2"),
-        began: None,
         now: now(),
     };
     cells("skiff", &looked)

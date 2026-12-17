@@ -60,6 +60,10 @@ pub enum Newer {
     Chemosense,
     /// An ask to regrow a session of the machine the link reaches.
     Regrows,
+    /// No kind of ask: that the link reads the line its node writes
+    /// it as what its machine says of itself moves
+    /// ([`super::moved`]).
+    MachineMoved,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
@@ -115,6 +119,7 @@ impl Carries {
             entries_as,
             chemosense,
             regrows,
+            machine_moved,
         } = request
         else {
             return None;
@@ -142,6 +147,7 @@ impl Carries {
             (Newer::EntriesAs, *entries_as),
             (Newer::Chemosense, *chemosense),
             (Newer::Regrows, *regrows),
+            (Newer::MachineMoved, *machine_moved),
         ]);
         Some((machine, said))
     }
@@ -150,6 +156,12 @@ impl Carries {
     /// its machine keeps copies of the quests shared with it.
     pub(super) fn keeps_copies(&self) -> bool {
         self.0.contains(&Newer::Copies)
+    }
+
+    /// Whether the link said it reads the line that says its
+    /// machine moved.
+    pub(super) fn reads_moves(&self) -> bool {
+        self.0.contains(&Newer::MachineMoved)
     }
 
     /// `carried` where the link can read it, or what its asker is told

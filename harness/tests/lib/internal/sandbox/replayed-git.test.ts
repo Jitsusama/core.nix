@@ -76,7 +76,7 @@ const fenced = (): GitRules => ({
 	home,
 	fenced: true,
 	trees,
-	room: join(home, "no-room"),
+	room: { root: join(home, "no-room"), store: "reef.git", repositories: [] },
 });
 
 /** A commit as pi runs one in the tree: held to the guard's answer. */

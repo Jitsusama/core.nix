@@ -40,7 +40,8 @@
  * counts those by day, each under a name that says why, and says the
  * counts with its record, which this machine's node hears: they are
  * read from its list of machines (`runs-refused-there.ts`), by
- * machine and by why.
+ * machine and by why, with what a node still says of each machine
+ * that has left.
  *
  * What it can't see is said in the section itself: only this
  * machine's record is read, so a run asked on another machine of a
@@ -403,7 +404,7 @@ export function formatRuns(report: RunsReport, day: string): string {
 		lines.push(`${report.unread} lines of the record were no run's line.`, "");
 	}
 	lines.push(
-		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal by another machine's node is counted only where that node says its day's count, under the name it counted it by, which says why and nothing of what was asked; a run this machine's own node refused a worker machine may be on both lists of refusals; the log says a kind of refusal 60 times an hour at most.",
+		"Known wrong: only this machine's record is read, so a run asked on another machine of a third is on no row unless it went through this one; 126 is read as the far fence refusing the folder, which any command ending 126 looks like; a refusal by another machine's node is counted only where that node says its day's count, under the name it counted it by, which says why and nothing of what was asked; a machine that has left is counted only while another machine's node still holds the last count its link carried, and only the 64 that left most recently; a run this machine's own node refused a worker machine may be on both lists of refusals; the log says a kind of refusal 60 times an hour at most.",
 		"",
 	);
 	return lines.join("\n");
@@ -417,6 +418,10 @@ function refusedAtTheirOwn(there: RefusedThere | undefined): string[] {
 			"",
 		];
 	}
+	const left =
+		there.left > 0
+			? ` Machines that have left, whose count for that day a node still said: ${there.left}, counted above.`
+			: "";
 	return [
 		...counted(
 			"Refused by a machine's own node before a run began, by the machine that counted it and why:",
@@ -424,7 +429,7 @@ function refusedAtTheirOwn(there: RefusedThere | undefined): string[] {
 				there.by.map((one) => [`${one.machine}, ${one.says}`, one.count]),
 			),
 		),
-		`Machines whose node counted that day: ${there.counted}. Machines that said no count for it: ${there.uncounted}, which is not counted, never none refused.`,
+		`Machines whose node counted that day: ${there.counted}. Machines that said no count for it: ${there.uncounted}, which is not counted, never none refused.${left}`,
 		"",
 	];
 }
