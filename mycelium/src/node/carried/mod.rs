@@ -9,6 +9,10 @@
 //! - `on.rs`: a carry carried on in the background, and how it ended.
 //! - `moved.rs`: what such a carry's line says of each session it
 //!   carried, and the copy of the line laid for this machine's maker.
+//! - `owed_home.rs`: a carry a made machine's node made to a worker
+//!   beside it, owed the machine that made it past its day: which
+//!   that machine heard, and those laid apart for the end that tells
+//!   it, until it has heard them and a day after.
 //! - `together.rs`: the sessions of one quest a program's asking
 //!   carries together, judged all first, then each kept and told.
 //! - `told.rs`: who is told of a carry: the cell that orchestrates its
@@ -60,6 +64,7 @@ mod moved;
 mod on;
 pub(super) mod order_stands;
 mod ordered;
+mod owed_home;
 mod own_failed;
 pub(super) mod paced;
 mod shared_from;

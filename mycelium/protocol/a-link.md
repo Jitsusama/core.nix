@@ -2500,7 +2500,13 @@ The lines are:
     And one way back: the machine told tells the end it keeps as
     having made it of the carries its own node tells of that left
     its machine, each whole as any is told, and only where they
-    differ from what it last told over that link. That end keeps
+    differ from what it last told over that link. After them it
+    tells of those its node lays apart as owed that end past their
+    day (Carrying a Quest), which it reads again at each keep of
+    the link, all of them within what crosses at once, the oldest
+    left out; and it keeps for its node each it told as left, the
+    time its link was let in at and when it first told it over
+    that link, by which the node reads a carry as heard. That end keeps
     them under the machine's name, in place of what it kept of it
     before, only where the link's way in is a worker's and a make
     of its own node booked that name: no hello chooses whose
