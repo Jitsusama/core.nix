@@ -41,6 +41,7 @@
 //! a plain name is no line: no word of a machine's own choosing is
 //! said on.
 
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -357,6 +358,8 @@ pub struct Held<'a> {
     pub scratch: &'a Path,
     /// Its name.
     pub machine: &'a str,
+    /// The machines its book says it made, let go since or not.
+    pub made: &'a BTreeSet<String>,
 }
 
 /// The folders in `folder`, by name; none where it can't be listed.

@@ -75,6 +75,7 @@ fn moved(
         own,
         scratch: &scratch,
         machine: &machine,
+        made: &std::collections::BTreeSet::new(),
     };
     let moves = moves::read(&held, hour);
     let Some(said) = moves::said(&moves, asked.hours) else {
