@@ -3732,7 +3732,7 @@ mod tests {
     // names as leading others would be put to sleep there as any
     // seat, and sleep through a line that wakes it at home. So a look
     // told who orchestrates that way chooses no session for a sleep,
-    // and says once why.
+    // and says why, again ten minutes on while it is so.
     #[test]
     fn a_look_told_who_orchestrates_by_claims_alone_puts_none_to_sleep() {
         let waiting = Cell {
@@ -3762,8 +3762,8 @@ mod tests {
                 .count();
             assert_eq!(
                 said,
-                usize::from(by_claims),
-                "said once where it is so, {by_claims}: {lines:?}"
+                usize::from(by_claims) * 2,
+                "said, and ten minutes on, where it is so, {by_claims}: {lines:?}"
             );
         }
     }
