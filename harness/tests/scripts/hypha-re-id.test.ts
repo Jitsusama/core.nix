@@ -97,8 +97,8 @@ it("holds to the shares it found where none is named", () => {
 it("reads the store a machine's sessions share with its node, then each realm's", () => {
 	const realms = ["/data/quest-workflow", "/data/realms/work/quest-workflow"];
 
-	expect(storesOf("/world/shared/quests", realms)).toEqual([
-		"/world/shared/quests",
+	expect(storesOf("/kept/shared/quests", realms)).toEqual([
+		"/kept/shared/quests",
 		"/data/quest-workflow/quests",
 		"/data/realms/work/quest-workflow/quests",
 	]);
