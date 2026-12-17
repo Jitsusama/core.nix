@@ -39604,7 +39604,7 @@ esac
                 let said = client.next().await;
                 if let Some(record) = said["changed"]
                     .as_array()
-                    .and_then(|changed| changed.iter().find(|one| one["settle"].is_object()))
+                    .and_then(|all| all.iter().find(|one| one["settle"]["did"] == "settled"))
                 {
                     return record.clone();
                 }
