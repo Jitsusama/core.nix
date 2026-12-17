@@ -551,7 +551,7 @@ describe("a `Blocked:` a reply ended on, with a reply to a peer after it", () =>
 		expect(pi.said()).toEqual([["blocked", "their word on the plan."]]);
 	});
 
-	it("is kept beside the ask the last reply ends on, and through one that needs nothing", async () => {
+	it("is kept beside the ask the last reply ends on", async () => {
 		const asks = await started();
 		await asks.ends(BLOCKED, ASK);
 		await asks.fire("agent_settled", {});
@@ -559,8 +559,9 @@ describe("a `Blocked:` a reply ended on, with a reply to a peer after it", () =>
 			["blocked", BLOCK],
 			["question", LINE],
 		]);
+	});
 
-		forgetWants();
+	it("is kept through a last reply that needs nothing, which ends no block", async () => {
 		const nothing = await started();
 		await nothing.ends(BLOCKED, "The peer has it.\n\nNeeds you: nothing");
 		await nothing.fire("agent_settled", {});
