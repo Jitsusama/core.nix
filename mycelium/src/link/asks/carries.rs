@@ -179,7 +179,7 @@ impl<S: Store> End<S> {
             self.kept(&record, self.put_told(&[]));
             return;
         }
-        if self.keeps_made() {
+        if self.keeps_carries_told() {
             return self.kept(&record, self.keep_made(carries));
         }
         if self.arrivals == Arrivals::Keeps && self.made_by_other() {

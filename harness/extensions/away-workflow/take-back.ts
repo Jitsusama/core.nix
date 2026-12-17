@@ -20,6 +20,14 @@
  * peer keeps its landings, in another extension, so it is asked on
  * pi's bus (lib/internal/session/landing-withdrawn.ts): the landing is
  * said withdrawn, nothing is marked read and nothing else is done.
+ *
+ * It takes back an approval panel standing in the session too, by its
+ * title or by its place among those standing where no held call goes
+ * by that number (lib/guardian/unanswered.ts): a panel a script in
+ * the background asked is neither a held call nor a held act, and on
+ * 17 December a session that asked for one back by both was told
+ * nothing was held while its row stood on the person's list. A miss
+ * names each panel standing.
  */
 
 import type {
@@ -27,6 +35,10 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf } from "../../lib/core/session/index.ts";
+import {
+	standingAsks,
+	takeBackStanding,
+} from "../../lib/guardian/unanswered.ts";
 import { heldActs, takeBackWanted } from "../../lib/guardian/wanted.ts";
 import { heldCalls, takeBackHeld } from "../../lib/internal/away/state.ts";
 import { askLandingWithdrawn } from "../../lib/internal/session/landing-withdrawn.ts";
@@ -34,6 +46,7 @@ import {
 	actTakenBackSaid,
 	LANDING_NAME,
 	landingTakenBackSaid,
+	panelTakenBackSaid,
 	TAKE_BACK_ALONE,
 	takenBackSaid,
 } from "./messages.ts";
@@ -78,7 +91,10 @@ export function takeBackAsked(
 	if (what === undefined) return undefined;
 	if (params.goal !== undefined || params.back === true) return TAKE_BACK_ALONE;
 	if (typeof what === "number") {
-		return takenBackSaid(what, takeBackHeld(what), heldCalls());
+		const held = takeBackHeld(what);
+		const panel = held ? undefined : takeBackStanding(what);
+		if (panel) return panelTakenBackSaid(panel);
+		return takenBackSaid(what, held, heldCalls(), standingAsks());
 	}
 	if (what.toLowerCase().startsWith(LANDING_NAME)) {
 		const ref = what.slice(LANDING_NAME.length).trim();
@@ -88,7 +104,15 @@ export function takeBackAsked(
 		);
 	}
 	const taken = takeBackWanted(session, what);
-	return actTakenBackSaid(what, taken, heldActs(session), heldCalls());
+	const panel = taken ? undefined : takeBackStanding(what);
+	if (panel) return panelTakenBackSaid(panel);
+	return actTakenBackSaid(
+		what,
+		taken,
+		heldActs(session),
+		heldCalls(),
+		standingAsks(),
+	);
 }
 
 /** What a take-back's call row says, or nothing for any other call. */

@@ -10,6 +10,7 @@ use tokio::time::Instant;
 
 use super::building::Building;
 use super::built::Given;
+use super::cut::Cut;
 use super::records::{Build, Change, Record, shared};
 use super::sent::Sent;
 use super::{BETWEEN_SENDS, Holds};
@@ -23,6 +24,8 @@ pub(super) struct Watching {
     pub(super) keys: Option<Vec<String>>,
     /// The fields whose changes say only what moved inside them.
     pub(super) deep: Vec<String>,
+    /// How many records it holds, and which fields of each it sends.
+    pub(super) cut: Cut,
     /// The fields whose moving it sends for, told to it as they change.
     pub(super) when: watch::Sender<Option<Vec<String>>>,
     /// What sends it.
@@ -35,7 +38,8 @@ pub(super) struct Watching {
 /// fields, a record's change moving none of them is held back, and sent
 /// with that record's next that does, or at once when `when` is changed
 /// to let it through ([`Sent`]). A field `deep` names says only what
-/// moved inside it since it was last sent, held back or not.
+/// moved inside it since it was last sent, held back or not. Asked a
+/// limit or some fields, it holds and sends what `cut` says ([`Cut`]).
 ///
 /// Records built for another watch within [`BETWEEN_SENDS`] are shared
 /// though `told` has counted past them, so a stream of changes builds a
@@ -62,7 +66,7 @@ pub(super) struct Watching {
 pub(super) async fn keep_watching<H: Holds>(
     holds: Arc<H>,
     id: Value,
-    (kind, keys, deep): (String, Option<Vec<String>>, Vec<String>),
+    (kind, keys, deep, cut): (String, Option<Vec<String>>, Vec<String>, Cut),
     mut told: watch::Receiver<u64>,
     mut when: watch::Receiver<Option<Vec<String>>>,
     answering: mpsc::Sender<String>,
@@ -74,13 +78,19 @@ pub(super) async fn keep_watching<H: Holds>(
         return;
     };
     let behind = first.behind;
-    let watched = first.build.records().iter();
-    let watched = watched.filter(|(key, _)| keys.as_ref().is_none_or(|keys| keys.contains(*key)));
+    let all = first.build.records();
+    let within = cut.held(holds.as_ref(), &kind, all, keys.as_deref());
+    let watched = all.iter().filter(|(key, _)| match &within {
+        Some(within) => within.contains(*key),
+        None => keys.as_ref().is_none_or(|keys| keys.contains(*key)),
+    });
     let watched = watched.map(|(key, record)| (key.clone(), Arc::clone(record)));
     let mut sent = Sent::of(watched.collect());
     drop(first);
     let whole_sent = sent.records().values().map(AsRef::as_ref);
     let in_order = super::in_order(holds.as_ref(), &kind, whole_sent);
+    let wholes = cut.wholes(&in_order);
+    let in_order = wholes.as_ref().map_or(in_order, |cut| cut.iter().collect());
     let Some(first) = whole(&id, in_order) else {
         return;
     };
@@ -120,13 +130,23 @@ pub(super) async fn keep_watching<H: Holds>(
         };
         let asked = moment.unwrap_or_else(Instant::now);
         again = asks_again(holds.as_ref(), now.behind, asked);
-        let Some((changed, gone)) = sent.answer(
+        let all = now.build.records();
+        let within = cut.held(holds.as_ref(), &kind, all, keys.as_deref());
+        let Some(answered) = sent.answer_within(
             (when.borrow().as_deref(), keys.as_deref()),
             &deep,
             &now.build,
+            within.as_ref(),
         ) else {
             continue;
         };
+        let (changed, gone) = (
+            cut.said(answered.changed, answered.was, all, &deep),
+            answered.gone,
+        );
+        if changed.is_empty() && gone.is_empty() {
+            continue;
+        }
         let Ok(said) = serde_json::to_string(&Since {
             id: &id,
             changed: &changed,
@@ -544,7 +564,7 @@ mod tests {
         tokio::spawn(keep_watching(
             Arc::clone(holds),
             json!(id),
-            ("session".to_owned(), None, Vec::new()),
+            ("session".to_owned(), None, Vec::new(), Cut::default()),
             holds.told.subscribe(),
             asked,
             answering,

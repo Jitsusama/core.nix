@@ -34,6 +34,10 @@ mission.
   before it is asked of, the answer held to the line's session and
   time, one row counted a line, and a carried line asked of only
   where it was typed on this machine.
+- **`let-by-node.test.ts`**: whether a carried line typed on the
+  session's own machine may be kept: which machines ask their node,
+  how often one that says nothing is asked again, and what each
+  answer comes to.
 - **`wired.ts`**: the workflow wired into a stand-in pi with the
   model call stood in for, on a machine laid in a folder of its own
   before each case; the three files below drive it.
@@ -52,3 +56,8 @@ mission.
   alone is said typed, before the judge is asked, a carried line is
   kept with the node's word, and a line said into the void is asked
   of no node.
+- **`index-leaves.test.ts`**: the wiring on a machine whose config
+  lists realms. A stand-in node answers what its judge said of a
+  message: a carried line typed on that machine is kept only where
+  the node says the message may leave, counted either way, and one
+  typed on another machine is kept unasked.

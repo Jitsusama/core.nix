@@ -1,1 +1,1 @@
-{ "modules/disk-guard/tests/guard/workspaces.rs" = 2; }
+{ "modules/disk-guard/tests/guard/workspaces.rs" = 1; }
