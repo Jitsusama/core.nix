@@ -397,7 +397,7 @@ describe("the statuses a commit holds, as its host lists them", () => {
 		]);
 		expect(callMatching(calls, "statuses")?.args).toEqual([
 			"api",
-			`repos/Harbour/world/commits/${HEAD}/statuses?per_page=100`,
+			`repos/${repo.key.slice("github:".length)}/commits/${HEAD}/statuses?per_page=100`,
 		]);
 	});
 

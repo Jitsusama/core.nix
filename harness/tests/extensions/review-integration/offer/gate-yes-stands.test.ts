@@ -216,7 +216,7 @@ beforeEach(() => {
 	writeFileSync(join(root, "ran"), "");
 	// The origin's folder ends as the repository is named, so the
 	// checkout reads as one of quay/world; git makes the folder above it.
-	origin = join(root, "quay", "world.git");
+	origin = join(root, ...KEY.slice("delta:".length).split("/"));
 	checkout = join(root, "checkout");
 });
 afterEach(() => {
