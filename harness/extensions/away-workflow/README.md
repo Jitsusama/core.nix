@@ -104,7 +104,14 @@ machine.
   `withdraw`), which takes it off what waits on you. The same
   door takes back an act held for your word on a row, away or
   not, by the name its refusal quoted (`take-back.ts`): the row
-  leaves your list and the act stays undone and unasked.
+  leaves your list and the act stays undone and unasked. It
+  takes back a landing the session said by mistake too, by
+  `landing:` and the landing's ref: the session's presence says
+  the landing withdrawn, so it leaves your list of what landed
+  with nothing marked read, and what merged stays merged. Only
+  the session's own landings are in its reach, and never an
+  approval or its posts on a change, which are your record of
+  what went out in your name.
   Approvals that redirect (commits, PRs, the review tools by
   default) go ahead as they always do.
 - **Sign-ins are held too.** If Slack or Google needs signing in,

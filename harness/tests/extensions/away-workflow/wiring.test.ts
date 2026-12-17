@@ -66,6 +66,10 @@ import {
 	readKept,
 } from "../../../lib/internal/session/kept-wants.ts";
 import {
+	isLandingWithdrawAsk,
+	LANDING_WITHDRAW_ASK,
+} from "../../../lib/internal/session/landing-withdrawn.ts";
+import {
 	leaveSession,
 	stayInSession,
 } from "../../../lib/internal/session/left.ts";
@@ -1572,6 +1576,28 @@ describe("saying what it wants of the person", () => {
 			["approval", null],
 		]);
 		expect(isAway(), "a name was read as leaving").toBe(false);
+	});
+
+	// 16 December: a landing left the person's list only by the "read"
+	// their launcher sends, which a shell sent for three they never opened.
+	it("asks its own peer's keeper, on the bus, to take back a landing it names, and says no want and starts no absence", async () => {
+		const pi = activate();
+		await pi.fire("session_start");
+		const asked: unknown[] = [];
+		pi.events.on(LANDING_WITHDRAW_ASK, (data: unknown) => {
+			asked.push(structuredClone(data));
+			if (isLandingWithdrawAsk(data)) data.took = { how: "none" };
+		});
+		const before = pi.wants.length;
+
+		const said = await pi.call({ withdraw: "landing:widgets#12" });
+
+		expect(asked).toEqual([{ session: "live", ref: "widgets#12" }]);
+		expect(said).toMatch(
+			/^⊘ No landing this session said goes by "widgets#12", and nothing was changed\./,
+		);
+		expect(pi.wants.length, "a want was said or lowered").toBe(before);
+		expect(isAway(), "a landing's name was read as leaving").toBe(false);
 	});
 
 	it("tells a room's session that takes a call back nothing of its orchestrator", async () => {
