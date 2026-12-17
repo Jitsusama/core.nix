@@ -182,7 +182,7 @@ pnpm typecheck       # tsc over the whole project, which reports nothing
 pnpm knip            # refuses unused files, dependencies and exports
 pnpm test            # everything, about 94 s
 pnpm test:unit       # the unit project, about 26 s
-pnpm test:changed    # the tests this branch's changes reach, before a merge
+pnpm test:changed    # the tests this branch's changes reach
 pnpm test:host       # the host end to end and its engine, on the host's built pi
 bash scripts/lent-check.sh   # the whole merge gate at the commit checked out, pushed first, judged on a cloud room
 pnpm test:browser    # the browser lane, which needs a Chrome
@@ -201,9 +201,7 @@ a failing type on the spot rather than excluding its file. There
 is no CI: `pnpm check` runs before merging, on a cloud room, and
 runs `tests/package` and the tests the change touches beside
 origin's main; run
-`pnpm test` as well for a change that crosses many modules. The
-load check installs production dependencies only, as pi does from
-git.
+`pnpm test` as well for a change that crosses many modules.
 
 New library code ships with tests of observable behaviour through
 its public API, under `tests/` mirroring `lib/`. Extensions are
@@ -229,20 +227,8 @@ No head here asks this folder's owner for a yes. One on the fence,
 a guard, a token's reach, an ask of the person's, a disk sweep or
 a post in the person's name tells or asks its holder first:
 [`docs/before-the-gate.md`](./docs/before-the-gate.md).
-
-## How a Head Lands
-
-A writer runs `pnpm check` in its own tree, pushes, and puts the
-head up with `review_offer propose`. It then asks the cell that holds
-the harness's gate, by question, to gate that sha; `mesh_send` with
-`to` set to `need`, about the harness's gate, finds that cell. The
-gate runs on that sha and hands a green head to the merge loop, which
-merges it, and the landing is said in the repository's group. A
-writer does not merge a harness head from a worker machine itself:
-`pnpm check` green in its tree is not the gate's pass, and the merge
-is refused without that pass. It hands the head on, `review_offer
-merge` with `handed: true` and its line for the person, which merges
-nothing and keeps that line for whoever merges.
+It says how a head lands too: its writer asks the gate's cell and
+hands the head on, and merges none from a worker machine.
 
 ## Bindings
 
@@ -355,9 +341,6 @@ rules, and where it doesn't yet.
   `package.json`'s `dependencies`, not in extension-local
   package.json files. Library code lives in `lib/` and
   resolves dependencies from the root `node_modules`.
-- Do not create `.md` files directly in the `skills/` root.
-- Do not introduce class hierarchies for guardians or
-  workflows. Use interfaces and composition.
 - Do not merge PR and issue guardians into a shared factory.
   They are independently motivated.
 - Do not add a shared base type for workflows. Their runtime
