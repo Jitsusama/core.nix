@@ -193,9 +193,7 @@ export function reach(
  * December. Nothing for news, which starts no
  * turn anywhere; nor for an answer to a question that window asked,
  * which it waits on and takes its turn for, though one answering its
- * news or its hold is kept as any other; nor where its presence says
- * it orchestrates, since it then takes its turn whatever the flag,
- * last judged before its role changed, still says.
+ * news or its hold is kept as any other.
  */
 function ownWindows(
 	message: Message,
@@ -212,7 +210,6 @@ function ownWindows(
 			address === undefined ||
 			one.ownWindow !== true ||
 			one.session === peer.session ||
-			one.orchestrates !== undefined ||
 			(answered?.intent === "question" &&
 				one.addresses.includes(answered.from)) ||
 			!one.addresses.some((each) => addressed.includes(homeOf(each)))
@@ -337,10 +334,7 @@ function idleAddressed(
 		) {
 			return [];
 		}
-		const leadsThis =
-			peer.orchestratedBy !== undefined &&
-			one.addresses.includes(peer.orchestratedBy);
-		return leadsThis ? [] : [address];
+		return [address];
 	});
 }
 

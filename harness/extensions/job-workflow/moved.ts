@@ -18,7 +18,8 @@
  * keeps a later start from taking them again. In a host, the note names
  * the host's own process, and the conversation's end is its own quit.
  *
- * Only bash calls are carried so far (lib/internal/shell/carried.ts). A
+ * Of its own it runs again only bash calls (lib/internal/shell/carried.ts);
+ * any other kind is its extension's to take up (lib/jobs/take-up.ts). A
  * call whose shell is gone with no exit status is said as lost, with its
  * last lines; it is never dropped or run again.
  *

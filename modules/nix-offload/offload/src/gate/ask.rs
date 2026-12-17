@@ -89,7 +89,7 @@ fn asked(arguments: &[String]) -> Result<Asked, String> {
             other => return Err(format!("it doesn't take {other}")),
         }
     }
-    let quest = quest.ok_or("it needs --quest and a quest's id")?;
+    let quest = quest.ok_or("it needs --quest and a hypha's id")?;
     Ok(Asked {
         quest,
         session,
@@ -351,7 +351,7 @@ pub fn ask(arguments: &[String]) -> Result<(), Failure> {
             Exit::Bug,
             "ask couldn't leave the gate's request",
             &why,
-            "Check the quest's scratch folder.",
+            "Check the hypha's scratch folder.",
         ));
     }
     started(&asked.quest, &on, &commit, &gate)?;
@@ -470,7 +470,7 @@ pub(super) fn shared(quest: &str, on: &str) -> Result<(), Failure> {
     let sharing = "Check `mycelium machines` reaches the asked machine.";
     if mycelium(&["share", quest, "--to", on, "--wait"]).is_err() {
         mycelium(&["share", quest])
-            .map_err(|said| failed_by(said, "it couldn't share the quest", sharing))?;
+            .map_err(|said| failed_by(said, "it couldn't share the hypha", sharing))?;
     }
     Ok(())
 }

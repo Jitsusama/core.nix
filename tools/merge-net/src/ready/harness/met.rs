@@ -40,10 +40,15 @@
 //!   ([`INSTALLED_FROM`]): the gate reads the head's copy, and what
 //!   lands is the head over an install its gate never ran.
 //! - Main moved a path its list of what the gate judges by names, or
-//!   that list can't say: main keeps none, it names no path, or a
-//!   line of it names no file main holds. The count rules and their
-//!   lists are stopped by that list alone, so one that reads nothing
-//!   would pass each of them by unread.
+//!   that list can't say and main moved a path under `harness/`:
+//!   main keeps none, it names no path, or a line of it names no
+//!   file main holds. The count rules and their lists are stopped by
+//!   that list alone, so one that reads nothing would pass each of
+//!   them by unread. Each line of the list lies under the folder, so
+//!   a main that moved none of it moved no judge the list could
+//!   name; a stale line that lies outside it meets every move.
+//!   Nothing is asked of a head so met, which is told that the mend
+//!   is of main's list.
 //! - The pass is read at a join in the head's place (`join.rs`) and
 //!   the main that join was made with can't be read from its file.
 //!   A join that names its main is asked no more than a pass read at
@@ -94,9 +99,22 @@ impl Met {
             Self::Installed(_) => "met-install",
             Self::Read(_) => "met-read",
             Self::Judge(_) => "met-judge",
-            Self::Unlisted(_) => "met-unlisted",
+            Self::Unlisted(why) => why.word(),
             Self::Joined => "met-join",
         }
+    }
+
+    /// What a head is told beside how it was met, where the weighing
+    /// made again asks nothing of it: a list that can't say is as it
+    /// is at the next main, so the head is met again until main's
+    /// list is mended, and no change to the head cures that.
+    pub fn cure(&self) -> Option<&'static str> {
+        matches!(self, Self::Unlisted(_)).then_some(
+            "Nothing is asked of this head: main's moves have a harness head weighed \
+             again, each one under harness/ at the least, until a head that mends that \
+             list lands on origin's main, and any session that reads this may put that \
+             head up",
+        )
     }
 
     /// How a head is told of it: each says what main moved, and why
@@ -189,8 +207,8 @@ pub fn by_main(
     }
     match stacked::moved_a_judge(repo, at, is)? {
         Ok(Some(file)) => return Ok(Some(Met::Judge(file))),
-        Err(why) => return Ok(Some(Met::Unlisted(why))),
-        Ok(None) => {}
+        Err(why) if why.may_hide(moved) => return Ok(Some(Met::Unlisted(why))),
+        Ok(None) | Err(_) => {}
     }
     let Some(text) = gate.map(join_in).transpose()?.flatten() else {
         return Ok(None);
@@ -329,35 +347,49 @@ mod tests {
 
     // The count rules and their lists are stopped by main's list of
     // judges alone, so a list that reads nothing mustn't pass them
-    // by: main moved only a page past each such list.
+    // by. Council 000054, F16 and F22: each line of the list lies
+    // under the folder, so a main that moved a page alone moved no
+    // judge such a list could name, and a head of the harness's,
+    // the one that mends the list among them, stands past it.
     #[test]
-    fn a_main_whose_list_of_judges_cant_say_meets_a_harness_head_and_says_which() {
+    fn a_main_whose_list_of_judges_cant_say_meets_a_harness_head_where_it_may_hide_a_judge() {
         let list = "harness/scripts/judged-by-main.txt";
-        let stale = "harness/scripts/*.sh\ngone.txt\n";
-        for (name, text, why) in [
-            ("met-unkept", None, Unlisted::Unkept),
-            ("met-pathless", Some("# none\n"), Unlisted::Pathless),
+        let (within, astray) = ("harness/gone.txt", "gone.txt");
+        let holding = |line: &str| format!("harness/scripts/*.sh\n{line}\n");
+        let stale = |line: &str| Some(Unlisted::Stale(line.to_owned()));
+        let (inside, page) = ("harness/c.ts", "page.md");
+        for (name, text, file, why) in [
+            ("met-unkept", None, inside, Some(Unlisted::Unkept)),
             (
-                "met-stale",
-                Some(stale),
-                Unlisted::Stale("gone.txt".to_owned()),
+                "met-pathless",
+                Some("# none\n".to_owned()),
+                inside,
+                Some(Unlisted::Pathless),
             ),
+            ("met-stale", Some(holding(within)), inside, stale(within)),
+            // A stale line outside the folder may mean any file.
+            ("met-astray", Some(holding(astray)), page, stale(astray)),
+            ("met-unkept-page", None, page, None),
+            ("met-pathless-page", Some("# none\n".to_owned()), page, None),
+            ("met-stale-page", Some(holding(within)), page, None),
         ] {
             let (repo, _, head) = gated(name);
             let at = if let Some(text) = text {
-                lay(&repo, list, text)
+                lay(&repo, list, &text)
             } else {
                 git_in(&repo, &["rm", "-q", list]);
                 commit(&repo, "main keeps no list")
             };
-            let is = lay(&repo, "page.md", "another\n");
-            let said = by_main(&repo, &head, (&at, &is), &["page.md".to_owned()], None);
+            let is = lay(&repo, file, "another\n");
+            let said = by_main(&repo, &head, (&at, &is), &[file.to_owned()], None);
             let _ = fs::remove_dir_all(&repo);
             assert_eq!(
                 said,
-                Ok(Some(Met::Unlisted(why))),
-                "a harness head stood past a main whose list of judges can't say what \
-                 it moved ({name}), so a count rule main moved goes by unread"
+                Ok(why.map(Met::Unlisted)),
+                "a harness head stood past a main that moved {file} under a list of \
+                 judges that can't say what it moved ({name}), so a count rule main \
+                 moved goes by unread, or was met by a move that list could name no \
+                 judge among"
             );
         }
     }
@@ -400,15 +432,15 @@ mod tests {
                     "main moved a/b, which its gate judges by".to_owned()
                 ),
                 (
-                    "met-unlisted",
+                    "met-unkept",
                     format!("main keeps no harness/scripts/judged-by-main.txt, {untold}")
                 ),
                 (
-                    "met-unlisted",
+                    "met-pathless",
                     format!("main's harness/scripts/judged-by-main.txt names no path, {untold}")
                 ),
                 (
-                    "met-unlisted",
+                    "met-stale",
                     "main's harness/scripts/judged-by-main.txt holds the line a/b, which \
                      names no file main holds, so a file its gate judges by may have \
                      moved unread"
@@ -424,6 +456,15 @@ mod tests {
             ],
             "a way main's move met the harness's gate isn't said as ruled, or two \
              causes are kept by one word"
+        );
+        // Council 000054, F3 and F11: a list that can't say is as it
+        // is at the next main, so no weighing asks anything of the
+        // head, and it is told what cures the meeting.
+        assert_eq!(
+            each.each_ref().map(|met| met.cure().is_some()),
+            [false, false, false, false, true, true, true, false],
+            "a head met by a list that can't say isn't told what cures it, or one \
+             met another way is"
         );
     }
 

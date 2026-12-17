@@ -211,13 +211,25 @@ fn counted(
         .into_iter()
         .map(|swap| swap.path)
         .collect();
-    // As root named it, whatever links lie on the way, and whole,
-    // since a walk's count keeps the path to be found again from
-    // anywhere: the count itself takes no path that passes through a
-    // link, since by night whoever owns a folder on the way to a root
-    // could aim it anywhere.
-    let real = std::fs::canonicalize(path)?;
+    let real = resolved(path)?;
     crate::counting::of_any_kind(&real, classes, &swaps, &env.system_state, &|| false)
+}
+
+/// The path a count was asked of as root named it, whatever links lie
+/// on the way, and whole, since a walk's count keeps the path to be
+/// found again from anywhere: the count itself takes no path that
+/// passes through a link, since by night whoever owns a folder on the
+/// way to a root could aim it anywhere. Resolving a path asks after
+/// each folder on the way by name, so the path as typed is first
+/// refused where it lies on a mount served from elsewhere, and on a
+/// Mac nothing is fetched for this thread from here on, as its count
+/// has it. Refused as spelled: one typed through a link that leads
+/// into such a mount is followed there, and waits with it.
+fn resolved(path: &Path) -> std::io::Result<std::path::PathBuf> {
+    #[cfg(target_os = "macos")]
+    crate::macos::fetching::never()?;
+    crate::pool::unserved(&std::path::absolute(path)?)?;
+    std::fs::canonicalize(path)
 }
 
 /// A class's row: its name, what only it holds, what it shares and
@@ -589,6 +601,37 @@ pub(super) fn account(
 mod tests {
     use super::in_use;
     use rustix::fs::{StatVfs, StatVfsMountFlags};
+
+    // A path is resolved by asking after each folder on the way, and a
+    // mount whose server is gone never answers: one typed on a mount
+    // served from elsewhere is refused by the kernel's list of mounts
+    // before anything is asked of it. Most Macs mount homes kept on a
+    // network when one is first opened; a Mac with no such mount has
+    // nothing here to refuse.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_path_typed_on_a_mount_served_from_elsewhere_is_refused_before_it_is_resolved() {
+        let asks = || {
+            let mounts = crate::pool::mounts().unwrap();
+            let away = mounts.iter().filter(|(_, own)| !own);
+            let resolved = |(on, _): &(std::path::PathBuf, bool)| {
+                let refused = super::resolved(&on.join("anyone"));
+                refused.is_err_and(|error| crate::pool::is_away(&error))
+            };
+            let here = super::resolved(std::path::Path::new("/")).unwrap();
+            (away.map(resolved).collect::<Vec<_>>(), here)
+        };
+        let (refused, here) = std::thread::spawn(asks).join().unwrap();
+        if refused.is_empty() {
+            say!("no mount of this Mac's is served from elsewhere: not run");
+        }
+        assert_eq!(
+            (refused.iter().all(|refused| *refused), here.as_path()),
+            (true, std::path::Path::new("/")),
+            "a path typed on a mount served from elsewhere was asked after, or this \
+             Mac's own root wasn't resolved"
+        );
+    }
 
     /// What a kernel says of a disk of `blocks` blocks of 4 KiB, read
     /// by 64 KiB, with `free` of them free and `ours` free to an

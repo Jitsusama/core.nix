@@ -30,16 +30,7 @@ use serde_json::Value;
 use crate::carry::through;
 use crate::record::Session;
 use crate::share::exchange::Places;
-use crate::timings::{Carry, Log, Moved, Record, Timed, Took};
-
-/// The file of a quest's outbox a machine another made lays its
-/// carries' lines in, one a line.
-pub(in crate::node) const CARRIED: &str = "carried.jsonl";
-
-/// How many of a quest's carries that file keeps, the newest last: a
-/// quest carried from one machine more often than this inside the
-/// time its maker reads loses the oldest.
-const KEPT: usize = 8;
+use crate::timings::{CARRIED, CARRIED_KEPT as KEPT, Carry, Log, Moved, Record, Timed, Took};
 
 /// How many steps of an act are kept at most: the hundred `pi-carry`
 /// says and the one it sums the rest as.
@@ -227,15 +218,16 @@ impl Moves {
         self.laid(&self.carry(so_far()));
     }
 
-    /// Keeps the carry `record` records in `log`, with what it says of
-    /// each session, and lays it for the maker of a machine another
-    /// made.
+    /// Lays the carry `record` records for the maker of a machine
+    /// another made, with what it says of each session, then keeps it
+    /// in `log`: laid first, so whoever reads the kept line finds the
+    /// laid one there.
     pub(in crate::node) fn ended(&self, log: &Log, record: Record) {
         let carry = self.carry(record);
-        log.keep_carry_today(&carry);
         if self.made {
             self.laid(&carry);
         }
+        log.keep_carry_today(&carry);
     }
 
     /// Lays `carry` in the quest's outbox, saying in the log where it

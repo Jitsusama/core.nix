@@ -16,6 +16,13 @@ back from it, a file for each part of it.
   counted on the link's own clock, what the wall clock read as the
   link began and how long it has stood, so a wall clock that jumps
   or is set back while the link stands moves nothing of it.
+- `got.rs`: a worker's word of the lines it got by other links, and
+  the copies the machine that made it holds back for that word. How
+  many lines a word names, which end says one and which is heard,
+  how long a copy waits for it, and how many wait at once. A copy
+  waits only where a worker named the far end as where its line
+  goes, and is sent by the first catch-up a minute on where no word
+  comes.
 - `have.rs`: what an end says it has as a link opens, and what it
   takes of the other end's. How far back a link reaches for
   messages, how many ids a Have's line holds and which are named
@@ -48,8 +55,9 @@ back from it, a file for each part of it.
   lines is in `ahead.rs` in the folder
   above the one above until it moves in.
 - `paths.rs`: the path this end names for a word its own machine's
-  session said. The machines it goes on to, how many may be named,
-  and whom a message is sent to. The reading of a path off a frame,
+  session said. The machines it goes on to, how many may be named
+  and how long a name may be, and whom a message is sent to, a peer
+  or a group. The reading of a path off a frame,
   and the taking of a worker's word of one, stay in the end's file.
 - `read_back.rs`: the reading back, once a link, of the lines this
   machine's own sessions said before the link's reach, for the

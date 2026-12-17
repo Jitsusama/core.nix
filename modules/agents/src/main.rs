@@ -144,7 +144,7 @@ fn help() -> Help {
         .option("--switches FILE", "the switches made, with --clone")
         .option(
             "--quests FOLDER",
-            "the quests' own folders, where kept here",
+            "the hyphae's own folders, where kept here",
         )
         .option("--map URL", "the realm's map, where the machine serves one")
         .option("--void-with WORDS", "what does a line said into the void")

@@ -173,8 +173,13 @@ mod by_night {
         /// When the wait for the lock a count reads under was last
         /// said, in wall seconds, while another holds it.
         locked_out: Option<f64>,
-        /// The roots passed over as links, each said once.
-        linked: BTreeSet<PathBuf>,
+        /// What was said of each root passed over, as a link or as
+        /// on a mount served from elsewhere: each said once.
+        passed_over: BTreeSet<String>,
+        /// The disks whose count a stop cut short, as the last pass
+        /// left them, for the night that begins after it however that
+        /// one ended. A guard started again knows of none.
+        short: Vec<u64>,
         /// The reads of what keeps the store, one owed as a night ends.
         store: super::store::Reads,
         /// What counts a disk, where a case gave its own.
@@ -258,7 +263,7 @@ mod by_night {
             let passed = |root: &Path, disk: u64| {
                 night.done.contains(&disk) || waiting.contains(&disk) || night.asked.contains(root)
             };
-            let Some((root, disk)) = untried(&found.placed, &passed) else {
+            let Some((root, disk)) = untried(&found.placed, &passed, &night.short) else {
                 // A root on no disk, or a link in a root's place, may
                 // be all there is of a disk a count reads.
                 break (found.lost(with.lost), found.declared());
@@ -290,8 +295,11 @@ mod by_night {
                     night.holds(root, with.hears);
                     continue;
                 }
-                One::Kept { disk, spared } => {
-                    night.done.insert(disk);
+                One::Kept { disk: kept, spared } => {
+                    night.done.insert(kept);
+                    // By the look's name for it too, which is the
+                    // one a count cut short was noted under.
+                    night.kept(disk, kept);
                     night.tried.any = true;
                     Some(spared)
                 }
@@ -320,6 +328,9 @@ mod by_night {
                 return (lines, Ended::Moved, night);
             }
             if stopped {
+                if spared.is_none() {
+                    night.cut_short(disk);
+                }
                 return (lines, Ended::Short, night);
             }
         };
@@ -470,14 +481,25 @@ mod by_night {
             let real: Placing = Arc::new(placed);
             let found = roots(classes, self.counts.placing.as_ref().unwrap_or(&real));
             let first = found.first();
-            for root in found.linked {
-                if self.counts.linked.insert(root.clone()) {
-                    let passed_over = format!(
-                        "disk-guard: {} is reached through a link, so by night the disk \
-                         it leads to isn't counted through it: declare the path the link \
-                         leads to",
-                        root.display()
-                    );
+            let linked = found.linked.iter().map(|root| {
+                format!(
+                    "disk-guard: {} is reached through a link, so by night the disk it \
+                     leads to isn't counted through it: declare the path the link leads to",
+                    root.display()
+                )
+            });
+            // A root on a share nobody meant counted is refused as one
+            // on a program's mount is, which a walk may have counted
+            // until the night this refused it: unsaid, that root's
+            // class held nothing from then on, with no line of why.
+            let away = found.away.iter().map(|(root, why)| {
+                format!(
+                    "disk-guard: {} isn't counted by night: {why}",
+                    root.display()
+                )
+            });
+            for passed_over in linked.chain(away) {
+                if self.counts.passed_over.insert(passed_over.clone()) {
                     said(hears, &passed_over);
                 }
             }
@@ -596,7 +618,9 @@ mod by_night {
             // The night a pass left goes on, but one begun most of a
             // day ago or after now, by a clock since set back.
             let left = self.counts.night.take().filter(|night| !night.stale(now));
-            let night = left.unwrap_or_else(|| Night::beginning(now));
+            // A disk whose count a stop cut short goes last on the
+            // nights after too.
+            let night = left.unwrap_or_else(|| Night::beginning(now, self.counts.short.clone()));
             self.counts.began = night.began;
             let unstarted = night.clone();
             let asked = (under, self.config.account.walks);
@@ -711,6 +735,7 @@ mod by_night {
                 self.counts.last = Some(self.counts.began);
                 return;
             };
+            self.counts.short.clone_from(&night.short);
             // The store is read where the night's count is over, once
             // what the count did is kept and journalled below.
             if ended.over(&night) {

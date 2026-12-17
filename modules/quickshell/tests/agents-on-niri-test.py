@@ -3512,7 +3512,7 @@ def test_a_landing_holds_its_cell_second_a_step_to_its_page_that_keeps_his_place
 # What the foot says of a carry step naming a session whose row offers no Carry Home.
 NO_CARRY_HOME = (
     "the link named a session with no Carry Home to open: one is listed only while it"
-    " runs on another machine in reach, on a quest, and a session runs on this machine"
+    " runs on another machine in reach, on a hypha, and a session runs on this machine"
 )
 NOT_HERE = "its session isn't here: it has ended, or runs where this launcher can't see it"
 NOT_HEARD = (

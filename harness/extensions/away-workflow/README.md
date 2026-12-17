@@ -418,9 +418,28 @@ to a pick is not listed as answering you):
     question is said under a count of its own (`ask.raised`). A
     launcher knows an asking by that count, so words you wrote to
     the first question, sent with the count you were shown, are
-    given to nothing rather than taken as answering the second;
-    an answer that names no count still goes to whichever stands.
-    The second reaches you as a new ask does, whatever you put
+    never taken as answering the second; an answer that names no
+    count still goes to whichever stands. Such words reach the
+    session as a line of yours all the same, and the frame they
+    come under says what became of the asking you wrote to
+    (mesh-workflow's [Steer](../mesh-workflow/notes/steer.md)).
+    Where the same ask was only said again, they mark it as any
+    line of yours does, and mark or end nothing beside it. Where
+    the session asks something else now, or nothing, they settle
+    nothing it asks now: no ask is marked or ended, and they are
+    no typed line and lift no pause. The session is told to take
+    them as your answer to the ask you wrote to only where
+    nothing it has learned since you were shown that ask changes
+    what the ask rested on, and otherwise to act on nothing, say
+    so and ask you anew; as leave for nothing else; and to say
+    to you, in one sentence, that your line came for an earlier
+    ask and what it did with it. What can't
+    be shown the same is read as another: a line too long for a
+    launcher to show whole, or an asking from before the session
+    last reloaded or started, whose line it no longer holds, so
+    words to one are handed on as leave for nothing at all,
+    though the ask may be the one you saw.
+    The second question reaches you as a new ask does, whatever you put
     off of the first, and like any first ask it is sent back to
     its session once to be weighed before it does. "Another" is
     by the rule above: the same ask reworded, or said with other

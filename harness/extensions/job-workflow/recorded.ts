@@ -37,6 +37,7 @@
  */
 
 import { wholeWait } from "../../lib/internal/priority/only-waits.ts";
+import { waitProgramHere } from "../../lib/internal/priority/wait-programs.ts";
 import {
 	deadlineOf,
 	isCarriedShell,
@@ -123,8 +124,9 @@ function waitOf(
 
 /**
  * Whether a carry to another machine loses nothing of `job`: a command
- * whose label reads whole as a wait and whose work can be handed on
- * now. Such a carry goes on past it, its close stops it, and the
+ * whose label reads whole as a wait, a program this machine names as
+ * one counted (wait-programs.ts), and whose work can be handed on now.
+ * Such a carry goes on past it, its close stops it, and the
  * session is told where it lands, in a turn of its own, to lay it
  * again (lib/jobs/leaving.ts). A label cut short is not one, since what
  * it leaves out can't be read, and no fleet or round is, whatever its
@@ -137,7 +139,11 @@ function waitOf(
 function losesNothing(job: JobEntry): boolean {
 	const { kind, label, carry } = job.spec;
 	if (carry?.anywhere !== undefined) return carry.anywhere() !== undefined;
-	return kind === "shell" && wholeWait(label) && isCarriedShell(carry?.what());
+	return (
+		kind === "shell" &&
+		wholeWait(label, waitProgramHere) &&
+		isCarriedShell(carry?.what())
+	);
 }
 
 /**
