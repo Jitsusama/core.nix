@@ -264,6 +264,38 @@ describe("pi-carry reads and pi-carry packs, which a session's carry runs inside
 		);
 	});
 
+	// The session's own carry tells the run when its session began.
+	// What stays for its age is said as a count: thousands of names
+	// would pass what the carry takes of a line.
+	it.each([
+		["after every file there", () => String(Date.now() + 60_000)],
+		["at no moment anything says", () => "unknown"],
+	])(
+		"reads: told its session began %s, it says how many files never added stay, names none, and packs none",
+		async (_when, word) => {
+			const { env, tree } = await machine();
+			const began = word();
+
+			const read = await wrote(env, "reads", tree, began);
+			const packed = await wrote(env, "packs", tree, began);
+
+			expect([read.code, packed.code], "each said").toEqual([0, 0]);
+			expect(JSON.parse(read.stdout.toString())).toMatchObject({
+				kind: "brought",
+				added: 0,
+				older: 1,
+			});
+			expect(read.stdout.toString(), "no name of it").not.toContain(
+				"draft.txt",
+			);
+			const patch = packed.stdout.toString("latin1");
+			expect(patch, "the change to a file git tracks").toContain(
+				"+changed, never committed",
+			);
+			expect(patch, "and no older file").not.toContain("+never added");
+		},
+	);
+
 	it("packs: one JSON line, then the bundle and the patch at the sizes it gives, and nothing after", async () => {
 		const { env, tree } = await machine();
 
@@ -374,6 +406,10 @@ describe("pi-carry reads and pi-carry packs, which a session's carry runs inside
 		["reads", ["projects/app"]],
 		["packs", ["/a", "/b"]],
 		["packs", ["/a", "--session", "s-1"]],
+		// A start that is neither a count of milliseconds nor `unknown`.
+		["reads", ["/a", "yesterday"]],
+		["packs", ["/a", "1e9"]],
+		["reads", ["/a", "12", "13"]],
 	])(
 		"exits 64 with a JSON line when %s is asked wrongly",
 		async (form, words) => {
