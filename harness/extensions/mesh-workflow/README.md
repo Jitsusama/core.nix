@@ -353,9 +353,11 @@ Pieces, so a change to one piece touches that piece's note.
   waiting on the person that only they can do, or with `done`
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
-  pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)). It loads on
-  demand.
+  pull request, a page, a file, a diff) rather than open it, or
+  ask them something with choices at the session's own window;
+  a look that asks nothing back and would open only a session's
+  window is refused ([`show_person`](notes/show-person.md)). It
+  loads on demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 
