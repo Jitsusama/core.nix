@@ -1626,6 +1626,8 @@ impl Kept {
         };
         if ends {
             let line = one.let_go(why, tried);
+            // The why is the node's own sentence, known so only here.
+            one.handing.ended_by_node();
             self.gone
                 .counted(one.lost_why.as_deref().unwrap_or(""), tried);
             self.unwritten = true;

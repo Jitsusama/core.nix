@@ -16,24 +16,40 @@
 //! - `node`: the node refused it, in the node's own sentence or with
 //!   none.
 //!
-//! It is served wherever the sentence is and nowhere else, so a
-//! record with the sentence and no kind is a daemon's from before
-//! it. The word is read from the sentence the keep holds, which is
-//! this daemon's own constant for every kind but `node`, so it needs
-//! no field of its own in the file and stands past a start. A why of
-//! the daemon's own that names no word here reads as `node`: give
-//! each new one its word.
+//! A kind is said only where it is known. His row gives every kind
+//! but `reworded` the one key that sends his words again, so a
+//! sentence taken for the wrong kind could send words to a question
+//! nothing proves they were typed to (DM2UB0, 2026-12-17): a
+//! sentence that is none of this daemon's own bears no kind, and his
+//! row then lays his words in for him to read. So a why added later
+//! is safe until it is given its word here, not after.
+//!
+//! The daemon's own sentences are its constants, so their kind is
+//! read from the sentence the keep holds and stands past a start
+//! with no field of its own in the file. The node's sentence is free
+//! text that no words tell from another's: it is known as the
+//! node's only at the arm that takes the node's refusal
+//! (`Kept::given`), which marks the handing so (`Handing`, held in
+//! memory alone). Past a start a node's sentence read from the file
+//! bears no kind, but where the node gave none: that reads as the
+//! daemon's own «no reason was given».
 
 use super::{ended, let_go};
 
+/// The word for a why the node gave, known as the node's only where
+/// its refusal was taken.
+pub(super) const NODE: &str = "node";
+
 /// The one word for the kind of `why`, a sentence an answer was let
-/// go for as the keep holds it.
-pub(super) fn by(why: &str) -> &'static str {
+/// go for as the keep holds it, where it is one of this daemon's own
+/// and so known; none for any other.
+pub(super) fn by(why: &str) -> Option<&'static str> {
     match why {
-        let_go::REWORDED => "reworded",
-        let_go::OLD_YES => "aged",
-        let_go::RAISED_ANEW => "raised",
-        ended::ENDED => "ended",
-        _ => "node",
+        let_go::REWORDED => Some("reworded"),
+        let_go::OLD_YES => Some("aged"),
+        let_go::RAISED_ANEW => Some("raised"),
+        ended::ENDED => Some("ended"),
+        let_go::NO_REASON => Some(NODE),
+        _ => None,
     }
 }

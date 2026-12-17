@@ -39,7 +39,7 @@ pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it 
 
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
-const NO_REASON: &str = "no reason was given";
+pub(super) const NO_REASON: &str = "no reason was given";
 
 /// How long the node must go on refusing an answer, its session read
 /// in reach all the while, before the keep ends: twice the time the
@@ -77,6 +77,11 @@ pub(super) struct Handing {
     /// last read out of reach: when the first was handed, and how
     /// many there are.
     run: Option<(i64, u8)>,
+    /// Whether the node's refusal of the last handing ended the
+    /// keep, so the why his answer was let go for is the node's own
+    /// sentence: known here alone, since no words tell the node's
+    /// sentence from another's (`let_by.rs`).
+    by_node: bool,
 }
 
 impl PartialEq for Handing {
@@ -127,6 +132,13 @@ impl Handing {
     pub(super) fn settled(&mut self) {
         self.missed = false;
         self.run = None;
+        self.by_node = false;
+    }
+
+    /// Takes that the node's refusal of the last handing ended the
+    /// keep, until the answer is next taken or let go.
+    pub(super) fn ended_by_node(&mut self) {
+        self.by_node = true;
     }
 }
 
@@ -231,7 +243,8 @@ impl Stood {
     /// answer to it that reached no session (`answeredAt`) and, where
     /// that answer was let go and not lost with a daemon, why it could
     /// not be given (`answerRefused`), that why's kind in one word
-    /// (`answerRefusedBy`; `let_by.rs`) and, where he gave it in
+    /// where it is known (`answerRefusedBy`; `let_by.rs`) and, where
+    /// he gave it in
     /// words that stand still, those words and whether they are cut
     /// (`answerWords`, `answerWordsCut`; `let_words.rs`).
     pub(super) fn says_lost(&self, record: &mut Value) {
@@ -241,7 +254,10 @@ impl Stood {
         record["answeredAt"] = json!(at);
         if let Some(why) = &self.lost_why {
             record["answerRefused"] = json!(why);
-            record["answerRefusedBy"] = json!(super::let_by::by(why));
+            let node = self.handing.by_node.then_some(super::let_by::NODE);
+            if let Some(by) = super::let_by::by(why).or(node) {
+                record["answerRefusedBy"] = json!(by);
+            }
             if let Some(words) = &self.lost_words {
                 words.say(record);
             }
