@@ -180,6 +180,9 @@ pub struct Said<'a> {
     /// Whether `ready` asked it itself, so its writer has yet to read
     /// what it answered.
     pub ready: bool,
+    /// The head whose run it was read from, where that head lends the
+    /// one asked of its second step (`ready/writers/lent.rs`).
+    pub lender: Option<&'a str>,
 }
 
 /// The line kept for a `needs` on `head` at `at` that took `seconds`,
@@ -202,8 +205,15 @@ pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, said: Said) -> Stri
 
 /// Keep a `needs` that began at `began`, `named` these tests and asked
 /// a VM test be sent through each area of `there`, saying so when it
-/// can't be, since its answer stands either way.
-pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>, there: &[String]) {
+/// can't be, since its answer stands either way. With how it `asked`
+/// goes the head that lent it the run it read, where one did.
+pub fn keep(
+    head: &str,
+    began: u64,
+    (asked, lender): (Asked, Option<&str>),
+    named: Option<&Named>,
+    there: &[String],
+) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
     let list = crate::rules::heard::answered_from();
@@ -225,6 +235,7 @@ pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>, there: 
             named,
             there,
             ready: asked_by_ready(),
+            lender,
         },
     );
     if let Err(error) = keep_in(&root, &kept) {
@@ -684,10 +695,16 @@ mod tests {
             named: Some(&named),
             there: &there,
             ready: true,
+            lender: None,
+        };
+        let lent = Said {
+            lender: Some("h0"),
+            ..Said::default()
         };
         keep_in(&root, &line(10, "h1", 3, Asked::Gate, first)).expect("the first wasn't kept");
         keep_in(&root, &line(20, "h2", 480, Asked::Changed, Said::default()))
             .expect("the second wasn't kept");
+        keep_in(&root, &line(30, "h3", 1, Asked::Earlier, lent)).expect("the third wasn't kept");
         let kept = fs::read_to_string(root.join("needs.jsonl")).expect("nothing was kept");
         fs::remove_dir_all(&root).expect("the folder wasn't cleared");
         assert_eq!(
@@ -696,8 +713,12 @@ mod tests {
              \"ready\":true,\"seconds\":3,\"subtests\":[\"vm-b\"],\"tests\":[\"vm-a\"],\
              \"there\":[\"nix-offload\"]}\n\
              {\"asked\":\"changed\",\"at\":20,\"by\":null,\"head\":\"h2\",\"list\":null,\
-             \"ready\":false,\"seconds\":480,\"subtests\":null,\"tests\":null,\"there\":[]}\n",
-            "a needs wasn't kept a line after the last"
+             \"ready\":false,\"seconds\":480,\"subtests\":null,\"tests\":null,\"there\":[]}\n\
+             {\"asked\":\"earlier\",\"at\":30,\"by\":null,\"head\":\"h3\",\"lender\":\"h0\",\
+             \"list\":null,\"ready\":false,\"seconds\":1,\"subtests\":null,\"tests\":null,\
+             \"there\":[]}\n",
+            "a needs wasn't kept a line after the last, or one read from a head that \
+             lent it didn't keep that head, or one no head lent kept a lender"
         );
     }
 }

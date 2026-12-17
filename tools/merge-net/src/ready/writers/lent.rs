@@ -107,6 +107,9 @@ use super::super::which;
 use crate::state::short;
 use notes::{WORD, differing, dropped, left_out, worded};
 
+pub use carried::beyond;
+
+mod carried;
 mod notes;
 
 /// The checks that read mycelium's pages, built at what a head lands
@@ -323,21 +326,6 @@ fn keep(lent: Lent) {
             kept.push(lent);
         }
     });
-}
-
-/// Whether the second step this ask lent its head is `lender`'s and
-/// is lent across each of `shared`, the files of the change origin's
-/// main has moved since `lender`'s base: each a page the two are
-/// apart in or a note left out of both. What `lender`'s run named
-/// as moved is then the head's to be read (`earlier/mod.rs`). A
-/// gate's lend says nothing of it.
-pub fn across(lender: &str, shared: &[String]) -> bool {
-    LENT.with_borrow(|kept| {
-        kept.iter().any(|lent| {
-            let lends = |file: &String| lent.pages.contains(file) || lent.notes.contains(file);
-            lent.log.is_none() && lent.lender == lender && shared.iter().all(lends)
-        })
-    })
 }
 
 /// The tree git merges `lender` with `branched` as, from `base`, in
