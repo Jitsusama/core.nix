@@ -433,7 +433,7 @@ async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
             "--session",
             id,
             "--harness-tree",
-            "/world/trees/t/harness"
+            "/srv/trees/t/harness"
         ]);
         let mut alone = client_of(&machine);
         let named = alone.ask(&json!({"AgainOwn": {"command": bare}}));
