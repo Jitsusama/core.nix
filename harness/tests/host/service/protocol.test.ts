@@ -231,6 +231,9 @@ describe("wire validation", () => {
 			{ v: 1, id: "d", op: "drain", on: true, by: "integration" },
 			{ v: 1, id: "d", op: "drain", on: false },
 			{ v: 1, id: "m", op: "memory" },
+			// One conversation, tended from its hold for as long as the
+			// connection lasts.
+			{ v: 1, id: "t", op: "tend", sessionId: close.sessionId },
 			{ ...close, op: "heap-snapshot" },
 			// Who asks for a snapshot, for the journal, in up to 128 characters.
 			{ ...close, op: "heap-snapshot", by: "scripts/host-memory.ts" },

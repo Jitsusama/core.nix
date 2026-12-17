@@ -39,7 +39,7 @@ fn proves_nothing(here: bool, why: &str) -> bool {
 fn stood() -> Vec<String> {
     crate::lines::said()
         .into_iter()
-        .filter(|line| line.starts_with("mycelium: the quest store holds"))
+        .filter(|line| line.starts_with("mycelium: the store of hyphae holds"))
         .collect()
 }
 
@@ -123,7 +123,7 @@ fn a_look_walks_no_more_entries_of_every_quests_folders_than_its_most_in_all() {
     assert!(
         said.len() == 1
             && said[0].contains(
-                "holds 2 quests whose folders a look had no entries left to walk, past the 5 it \
+                "holds 2 hyphae whose folders a look had no entries left to walk, past the 5 it \
                  walks"
             ),
         "the log says how many: {said:?}"
@@ -216,7 +216,7 @@ fn a_look_says_how_many_quests_it_left_unread_for_want_of_bytes() {
     assert!(
         said.len() == 1
             && said[0].contains(
-                "holds 2 quests a look had no bytes left to read the README of, past the 8 it \
+                "holds 2 hyphae a look had no bytes left to read the README of, past the 8 it \
                  reads"
             ),
         "the log says how many are in no list yet: {said:?}"
@@ -249,8 +249,8 @@ fn a_store_past_what_a_look_holds_is_said_in_the_log_once_while_it_stays_so() {
     assert_eq!(
         said,
         [
-            "mycelium: the quest store holds more entries than the 3 the node walks, so it \
-          indexes those it reached, and holds 1 more quests than the 2 the node indexes, so \
+            "mycelium: the store of hyphae holds more entries than the 3 the node walks, so it \
+          indexes those it reached, and holds 1 more hyphae than the 2 the node indexes, so \
           those last by id are in no list"
         ],
         "what it holds past each most, said once over three looks"

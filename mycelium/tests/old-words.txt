@@ -19,7 +19,8 @@ src/hold/holder.rs 5
 src/hold/named.rs 2
 src/link/asks/asking.rs 1
 src/link/asks/carries.rs 1
-src/link/asks/starting.rs 3
+src/link/asks/starting.rs 1
+src/link/asks/unstarted.rs 1
 src/link/membership.rs 2
 src/link/mod.rs 22
 src/link/tests/lent_machine_starter.rs 2
@@ -49,8 +50,8 @@ src/rejoin/windows.rs 3
 src/share/exchange.rs 10
 src/starts_of.rs 2
 src/steer.rs 1
-src/wire.rs 14
-src/wire/tests/senses.rs 6
+src/wire.rs 6
+src/wire/tests/senses.rs 14
 tests/claims.rs 4
 tests/claims_node/mod.rs 1
 tests/shared.rs 9

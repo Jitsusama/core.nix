@@ -93,8 +93,8 @@ impl Exchange {
         shared: &Shared,
         body: Option<&[u8]>,
     ) -> io::Result<bool> {
-        let empty =
-            self.worker && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
+        let apart = self.worker || self.sibling();
+        let empty = apart && shared.place == Place::Record && body.is_some_and(<[u8]>::is_empty);
         Ok(empty && quest.seen_of(shared)?.is_some_and(|seen| seen.len > 0))
     }
 
@@ -154,7 +154,8 @@ impl Exchange {
         (quest, shared): (&Quest, &Shared),
         held: &Held,
     ) -> io::Result<Option<PathBuf>> {
-        if !(self.worker && held.ledger.holds_cut(&self.other, key)) {
+        let apart = self.worker || self.sibling();
+        if !(apart && held.ledger.holds_cut(&self.other, key)) {
             return Ok(None);
         }
         let Some(file) = quest.unlinked(shared)? else {

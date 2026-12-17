@@ -1,0 +1,5 @@
+# Claude Fable 5.2 at high effort, under the candidate standing text standardP alone.
+model = "fable"
+effort = "high"
+ask_add = ["texts/standing.txt", "texts/guards/standardp.md"]
+rungs = ["status", "explain", "first"]

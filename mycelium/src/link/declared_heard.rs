@@ -535,9 +535,9 @@ mod tests {
         let began = begins_said(&lasting);
         let shares = "tern says it always reaches a network and skiff's node has given no answer \
                       of the networks it guards, so until tern says what it declares after an \
-                      ask of that node has read an answer it is shared only the quests given \
+                      ask of that node has read an answer it is shared only the hyphae given \
                       to it, and of what it says of one only what it was given to write is \
-                      taken, as with a worker, though no quest it names is taken up as one it \
+                      taken, as with a worker, though no hypha it names is taken up as one it \
                       began; the link ends to begin again where that answer makes it a worker \
                       or one of the person's own";
         assert_eq!(
@@ -562,7 +562,7 @@ mod tests {
         let apart = apart_told(&mut both);
         let shares_none = "skiff says it always reaches a network and skiff's node has given no \
                            answer of the networks it guards, so skiff's end is held to a \
-                           worker's rules and shares no quest with tern, which skiff doesn't \
+                           worker's rules and shares no hypha with tern, which skiff doesn't \
                            take for one of the person's lasting machines, and is judged again \
                            by what skiff declares at the first keep of this link after an ask \
                            of that node reads an answer, or as tern says what it declares";

@@ -17,6 +17,7 @@ import { ALLOW, type GuardianResult } from "../../guardian/types.ts";
 import { renderMarkdown } from "../../ui/content-renderer.ts";
 import { promptSingle } from "../../ui/panel.ts";
 import { wordWrap } from "../../ui/text-layout.ts";
+import { drawsNothing } from "../session/no-screen.ts";
 
 /** Labels that distinguish one entity type from another. */
 export interface EntityReviewConfig {
@@ -123,8 +124,19 @@ export async function reviewMarkdownEntity(
 	// The content gates have already run by the time we get here.
 	// Without a UI there is no panel to show and no human to be the
 	// backstop, so allow rather than block: the gate is the
-	// enforcement, the panel is only the human review on top of it.
-	if (!ctx.hasUI) return ALLOW;
+	// enforcement, the panel is only the human review on top of it. A
+	// session bound with no screen of pi's has a person reading it
+	// elsewhere, who is told what the panel would have shown them.
+	if (!ctx.hasUI) {
+		if (drawsNothing(ctx))
+			reportGuard({
+				guard: config.guard,
+				kind: "shown",
+				title: entity.title ? `${panelTitle}: ${entity.title}` : panelTitle,
+				...(entity.body ? { body: entity.body } : {}),
+			});
+		return ALLOW;
+	}
 
 	const asked = await approval.asked((closer) =>
 		promptSingle(ctx, {

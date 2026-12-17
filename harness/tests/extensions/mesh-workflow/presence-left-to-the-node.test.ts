@@ -12,6 +12,7 @@ import {
 	HEARD_CARRIED,
 	SENSES_CARRIED,
 } from "../../../extensions/mesh-workflow/peer/start-presence.ts";
+import { SESSION_FOOTER } from "../../../lib/internal/session/footer.ts";
 import { HEARD_KEPT } from "../../../lib/mesh/heard-kept.ts";
 import { presenceFileName } from "../../../lib/mesh/presence.ts";
 import { SENSES_KEPT } from "../../../lib/mesh/senses-kept.ts";
@@ -260,6 +261,31 @@ describe("a session on a room, saying its presence to the node", () => {
 			again.entries.filter((one) => one.type === SENSES_KEPT),
 			"and its log keeps them still",
 		).toEqual([]);
+	});
+
+	// A footer's words wait up to half a minute to be told
+	// (lib/mesh/presence-pace.ts), and a reload may come before that.
+	it("keeps in its log the words it still held for their time, at a reload", async () => {
+		vi.spyOn(process, "getuid").mockReturnValue((process.getuid?.() ?? 0) + 1);
+		const { fire, emit, entries } = await startedOnARoom();
+		const line = (meter: string) => ({
+			session,
+			footer: { drawn: true, left: [], right: [{ text: meter, rank: 10 }] },
+		});
+		// The second is told for its words alone, so the third is held.
+		emit(SESSION_FOOTER, line("11%"));
+		emit(SESSION_FOOTER, line("12%"));
+		emit(SESSION_FOOTER, line("13%"));
+
+		await fire("session_shutdown", { reason: "reload" });
+
+		expect(
+			keptOf(entries).map(
+				(one) =>
+					(one.data as { presence?: { footer?: { right?: unknown } } }).presence
+						?.footer?.right,
+			),
+		).toEqual([[{ text: "13%", rank: 10 }]]);
 	});
 
 	// The round on #2886: one kept with no end read as never having stopped.

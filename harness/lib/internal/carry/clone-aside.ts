@@ -9,10 +9,11 @@
 import { mkdirSync, rmdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { removeNamedIn, removeTree } from "../files/remove-tree.ts";
+import type { Grants } from "./arrival-holds.ts";
 import { type HeldFolder, saidOfHeld } from "./held-folder.ts";
 import { checkoutSaid } from "./last-copy.ts";
 import { messageOf } from "./message.ts";
-import { cloningAt } from "./twin.ts";
+import { cloneMadeAt, cloningAt } from "./twin.ts";
 
 /** What a clone left beside a tree's place asks of whoever reads it. */
 const BESIDE =
@@ -79,6 +80,26 @@ export function letGoOf(
 		return undefined;
 	} catch (error) {
 		return `its clone is left at ${clone}, since it couldn't be taken out: ${messageOf(error)}; ${asking}`;
+	}
+}
+
+/**
+ * Takes out each clone an earlier arrival of the session was making
+ * `before` that time and never came back to, and forgets its record.
+ * A clone made inside a fence is written down for its session before
+ * git writes in it, so an arrival killed meanwhile leaves a folder
+ * and a record naming the session on it, which a carry onward would
+ * read as a tree. The record is what says the folder is an arrival's
+ * own: one no record names is still left for a hand. One the disk
+ * won't let go keeps its record, and is tried by the next arrival.
+ */
+export async function strayClonesGone(
+	grants: Grants,
+	before: number,
+): Promise<void> {
+	const old = (name: string) => (cloneMadeAt(name) ?? before) < before;
+	for (const stray of grants.strays(old)) {
+		if (letGoOf(stray) === undefined) await grants.drop(stray);
 	}
 }
 

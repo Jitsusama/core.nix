@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
 	aKind,
@@ -12,11 +13,48 @@ import {
 	saidId,
 	saidKind,
 	saidPriority,
+	saidSeal,
 	saidStage,
 	saidStanding,
 	saidStatus,
 	tagOf,
 } from "../../../lib/core/quest/said.ts";
+
+describe("the file the said words are kept in", () => {
+	it("holds a word for every kind, priority, status and stage a record keeps, and no other", () => {
+		const held: unknown = JSON.parse(
+			readFileSync(
+				new URL("../../../data/hypha-said.json", import.meta.url),
+				"utf8",
+			),
+		);
+
+		// Mycelium keeps a copy of these pairs; a pair changed here changes
+		// there in the same change, or the repository's check is red.
+		expect(held).toEqual({
+			kind: { quest: "hypha", subquest: "ramus", sidequest: "anastomosis" },
+			priority: {
+				driving: "apical",
+				active: "vegetative",
+				queued: "primordial",
+				bench: "sclerotial",
+				someday: "latent",
+			},
+			status: {
+				active: "growing",
+				concluded: "autolysed",
+				retired: "regressed",
+			},
+			stage: {
+				think: "foraging",
+				draft: "colonising",
+				build: "fruiting",
+				concluded: "sporulated",
+				retired: "aborted",
+			},
+		});
+	});
+});
 
 describe("the mycelium's words for what the workflow keeps", () => {
 	it("names a quest a hypha, a subquest a ramus and a sidequest an anastomosis", () => {
@@ -100,6 +138,8 @@ describe("the mycelium's words for what the workflow keeps", () => {
 		expect(endsWhat("sporulate")).toBe("document");
 		expect(endsWhat("abort")).toBe("document");
 		expect(endsWhat("conclude")).toBeUndefined();
+		expect(saidSeal("conclude")).toBe("autolyse");
+		expect(saidSeal("retire")).toBe("regress");
 	});
 
 	it("knows the tool by its name and the one it had", () => {

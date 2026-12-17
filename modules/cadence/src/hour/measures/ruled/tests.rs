@@ -58,7 +58,7 @@ fn a_claim_of_his_rule_with_nothing_behind_it_is_counted_and_its_sender_named() 
             3000,
             "T6E7X6",
             "T6E7X6, 10:08: held and stopped. I have no grant, and I broke Joel's rule. \
-             (1) I reached the box through `tec run //delivery:lab -- ssh the box now`, from \
+             (1) I reached the box through `tex run //delivery:lab -- ssh the box now`, from \
              my tree at main b1cd33e5.",
         ),
         sent(

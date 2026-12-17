@@ -5,10 +5,15 @@
 //! hold reads so. Home judges: a hold its book started strict and a
 //! node that gives no yes each read nothing more than the machine
 //! was given, in whatever words the node gives; a node that gives no
-//! answer is one to ask again; and a machine beside this one, or a
-//! worker whose name was only said, is never read to so.
+//! answer is one to ask again; and a worker whose name was only said
+//! is never read to so. A machine beside this one whose ask names a
+//! hold is read to as a worker is, and any other its link proved by
+//! the book alone (`read_as_here/`).
 
 use super::*;
+
+mod beside;
+mod proved;
 
 /// The hold the asking session runs in on tern, as tern's node says.
 pub(super) const HELD: &str = "5e551011";
@@ -23,8 +28,8 @@ pub(super) const BY: &str = "the worker's session in 5e551011";
 pub(super) const OURS: &str = "QEST-20261124-SKIFF7";
 
 /// What an end is told of a quest it doesn't reach, held here or not.
-const UNREACHED: &str = "skiff answers tern for a quest it was given that is shared still, and \
-                         for one under such a quest, and this is neither. Nothing above a quest \
+const UNREACHED: &str = "skiff answers tern for a hypha it was given that is shared still, and \
+                         for one under such a hypha, and this is neither. Nothing above a hypha \
                          is answered yet. Ask for a share of it";
 
 /// The node's yes: its book holds no strict start of the hold.
@@ -86,10 +91,7 @@ struct Home {
     here: Places,
     /// Where skiff's node listens.
     node: PathBuf,
-    asks: mpsc::UnboundedReceiver<Value>,
-    lines: FarLines,
-    writing: WriteHalf<DuplexStream>,
-    _kept: tempfile::TempDir,
+    link: Linked,
 }
 
 impl Home {
@@ -142,22 +144,35 @@ impl Home {
         Self {
             here: kept,
             node,
-            asks,
-            lines: BufReader::new(far_reading).lines(),
-            writing,
-            _kept: dir,
+            link: Linked {
+                asks,
+                lines: BufReader::new(far_reading).lines(),
+                writing,
+                _kept: dir,
+            },
         }
     }
 
     /// What skiff answers tern's ask `ask` for [`OURS`], asked with
     /// the words `runs`, and each ask its node heard for it.
     async fn answers(&mut self, ask: u64, runs: &Value) -> (Reply, Vec<Value>) {
-        self.answers_of(ask, OURS, runs).await
+        self.link.answers(ask, OURS, runs).await
     }
+}
 
-    /// What skiff answers tern's ask `ask` for `quest`, as
-    /// [`Self::answers`] says.
-    async fn answers_of(&mut self, ask: u64, quest: &str, runs: &Value) -> (Reply, Vec<Value>) {
+/// Tern's end of a link with skiff, what skiff's node tells of each
+/// ask it hears, and the folder skiff keeps its own in.
+struct Linked {
+    asks: mpsc::UnboundedReceiver<Value>,
+    lines: FarLines,
+    writing: WriteHalf<DuplexStream>,
+    _kept: tempfile::TempDir,
+}
+
+impl Linked {
+    /// What skiff answers tern's ask `ask` for `quest`, asked with
+    /// the words `runs`, and each ask its node heard for it.
+    async fn answers(&mut self, ask: u64, quest: &str, runs: &Value) -> (Reply, Vec<Value>) {
         says(&mut self.writing, &[asked_for(ask, quest, runs)]).await;
         let answer = started_for(&mut self.lines, &[ask]).await.remove(&ask);
         // The node tells of an ask before it answers it, so each it
@@ -177,6 +192,12 @@ fn asked_since(before: usize) -> Vec<String> {
         .collect()
 }
 
+/// What reads `quest`'s record and no document of it.
+fn record_alone(quest: &str) -> Response {
+    let (record, document) = (json!({"id": quest}), None);
+    Response::Hypha(Box::new(crate::wire::Hypha { record, document }))
+}
+
 /// The ask skiff's node hears of whether `held` on tern reads as
 /// here, for the session [`SESSION`].
 fn of_the_book(held: &str) -> Value {
@@ -186,11 +207,27 @@ fn of_the_book(held: &str) -> Value {
 /// What skiff tells tern of a session its book doesn't read as one
 /// of its own, for `reason`.
 fn not_as_here(reason: &str) -> String {
+    not_as_here_of(OURS, reason)
+}
+
+/// [`not_as_here`], of a session that asked for `quest`.
+fn not_as_here_of(quest: &str, reason: &str) -> String {
     format!(
-        "skiff reads a quest to a session of tern's as it would to the same session here, by \
+        "skiff reads a hypha to a session of tern's as it would to the same session here, by \
          the fence skiff's own book of starts wrote for its hold, and no hold of tern's in \
-         that book reads so: {reason}. A quest's open view is answered to any cell: `mycelium \
-         hyphae show {OURS} --open`"
+         that book reads so: {reason}. A hypha's open view is answered to any cell: `mycelium \
+         hyphae show {quest} --open`"
+    )
+}
+
+/// What skiff tells tern of `quest`, asked for a session its book
+/// reads as here, where skiff holds none of it or the quest keeps its
+/// documents home.
+fn no_document_of(quest: &str) -> String {
+    format!(
+        "skiff's node answers tern no document of {quest}: it holds none of it, or the hypha \
+         keeps its documents home. Its open view is answered to any cell: `mycelium hyphae \
+         show {quest} --open`"
     )
 }
 
@@ -214,10 +251,7 @@ async fn a_session_this_machines_book_started_is_read_a_quest_its_machine_was_ne
         .await;
     assert_eq!(
         answer,
-        Ok(Response::Hypha(Box::new(crate::wire::Hypha {
-            record: json!({"id": OURS}),
-            document: None,
-        }))),
+        Ok(record_alone(OURS)),
         "a quest tern was never given is answered to a session skiff's book started"
     );
     let asked_by = json!({"machine": "tern", "by": BY});
@@ -258,7 +292,7 @@ async fn a_hold_grown_below_another_is_judged_by_the_hold_above_it() {
 async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff doesn't hold, told the same"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -267,8 +301,8 @@ async fn a_session_read_as_here_is_read_no_quest_that_keeps_its_documents_home()
             .await;
         assert_eq!(
             (answer, heard),
-            (Err(UNREACHED.to_owned()), vec![of_the_book(HELD)]),
-            "{why}: refused as a quest tern doesn't reach, its node asked for no quest"
+            (Err(no_document_of(OURS)), vec![of_the_book(HELD)]),
+            "{why}: refused in words that name no share, its node asked for no quest"
         );
     }
 }
@@ -309,7 +343,7 @@ async fn a_hold_this_machines_book_reads_as_none_of_its_own_is_refused_with_a_ca
         // refused as before, and the book is asked nothing of it.
         let runs = json!({"held": HELD, "session": SESSION});
         assert_eq!(
-            home.answers_of(2, "$(no quest's id)", &runs).await,
+            home.link.answers(2, "$(no quest's id)", &runs).await,
             (Err(UNREACHED.to_owned()), Vec::new()),
             "an id that is no quest's is refused as unreached, skiff's node asked nothing"
         );
@@ -358,7 +392,7 @@ async fn a_node_that_gives_no_yes_reads_no_session_as_here() {
 #[tokio::test]
 async fn a_node_that_gives_no_answer_of_its_book_is_one_to_ask_again() {
     let runs = json!({"held": HELD, "session": SESSION});
-    let gone = Err("skiff's node gave no answer for the quest; ask again".to_owned());
+    let gone = Err("skiff's node gave no answer for the hypha; ask again".to_owned());
     for (hangs_up, why) in [
         (true, "a node that hangs up on the ask"),
         (false, "a node that isn't there"),
@@ -411,7 +445,7 @@ async fn a_worker_whose_name_was_only_said_is_read_no_quest_by_its_word_of_a_hol
     let quests: Vec<String> = std::iter::once(OURS.to_owned()).chain(nobodys).collect();
     for (ask, quest) in (1..).zip(&quests) {
         assert_eq!(
-            home.answers_of(ask, quest, &runs).await,
+            home.link.answers(ask, quest, &runs).await,
             (Err(UNREACHED.to_owned()), Vec::new()),
             "{quest}: refused as a quest tern doesn't reach, and the book is asked nothing"
         );
@@ -589,56 +623,6 @@ async fn a_quest_its_machine_was_given_is_read_whatever_the_book_says_of_the_ses
     );
 }
 
-// A machine beside this one is no worker of its, and no book of this
-// machine's started a session there: its word of a hold is weighed
-// by nothing, so it reads what the machine that made both said it
-// reaches and no more, and this machine's node is asked of no hold.
-#[tokio::test]
-async fn a_machine_beside_this_one_is_read_no_quest_as_here() {
-    const BOTH: &str = "QEST-20261124-SKIFF1";
-    const ALONE: &str = "QEST-20261124-ALONE1";
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("skiff");
-    let here = quests_given_to_tern(&kept, &[BOTH, ALONE]);
-    maker_says(&here, &[BOTH, ALONE], &json!({BOTH: ["tern"]}));
-    let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
-    // Skiff's node would say yes of any hold, and tells of each ask:
-    // it listens where the node that link was made with did.
-    std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");
-    let mut asks = book_node(&kept.join("node.sock"), YES);
-    let runs = json!({"held": HELD, "session": SESSION});
-
-    let before = crate::lines::said().len();
-    says(&mut far_writing, &[asked_for(1, ALONE, &runs)]).await;
-    assert_eq!(
-        started_for(&mut lines, &[1]).await.remove(&1),
-        Some(Err(BESIDE.to_owned())),
-        "a quest its maker never said tern reaches is refused as to any machine beside"
-    );
-    let line = format!(
-        "mycelium: tern asked skiff for {ALONE}'s record, for {BY:?}, which it doesn't reach, \
-         and was refused"
-    );
-    assert_eq!(
-        asked_since(before),
-        [line],
-        "wanted the log to say of a machine beside only that it doesn't reach the quest"
-    );
-    says(&mut far_writing, &[asked_for(2, BOTH, &runs)]).await;
-    let answer = started_for(&mut lines, &[2]).await.remove(&2);
-    assert!(
-        matches!(answer, Some(Ok(Response::Hypha(_)))),
-        "one its maker said both were given is answered as before: {answer:?}"
-    );
-    let asked_by = json!({"machine": "tern", "by": BY});
-    let heard: Vec<Value> = std::iter::from_fn(|| asks.try_recv().ok()).collect();
-    assert_eq!(
-        heard,
-        [json!({"Hypha": {"quest": BOTH, "asked_by": asked_by}})],
-        "and all its node heard is that quest's ask: of a hold, nothing"
-    );
-}
-
 // An id shaped as no quest's is refused before the book is asked of
 // the hold its ask names, and the log says it as a quest the end
 // doesn't reach and no more: the line names no id, and says so.
@@ -648,12 +632,12 @@ async fn an_id_shaped_as_no_quests_is_said_in_the_log_as_plainly_unreached() {
     let before = crate::lines::said().len();
     let runs = json!({"held": HELD, "session": SESSION});
     assert_eq!(
-        home.answers_of(1, "$(no quest's id)", &runs).await,
+        home.link.answers(1, "$(no quest's id)", &runs).await,
         (Err(UNREACHED.to_owned()), Vec::new()),
         "an id that is no quest's is refused as unreached, skiff's node asked nothing"
     );
     let line = format!(
-        "mycelium: tern asked skiff for a quest named as none is's record, for {BY:?}, which \
+        "mycelium: tern asked skiff for a hypha named as none is's record, for {BY:?}, which \
          it doesn't reach, and was refused"
     );
     assert_eq!(
@@ -692,14 +676,14 @@ async fn an_ask_that_names_no_hold_is_said_in_the_log_as_one_that_named_none() {
 
 // A session the book reads as here is still read no quest that keeps
 // its documents home, and none this machine holds no README of. The
-// end is told what it is told of any quest it doesn't reach; the
-// log, which is this machine's own, says that the session read as
-// here and what kept the quest from it.
+// end is told so, in words that send it for no share; the log,
+// which is this machine's own, says that the session read as here
+// and what kept the quest from it.
 #[tokio::test]
 async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
     let marked = "---\ndocuments: home\n---\n# Ours\n";
     for (readme, why) in [
-        (Some(marked), "a quest marked to keep its documents home"),
+        (Some(marked), "a hypha marked to keep its documents home"),
         (None, "a quest skiff holds no README of"),
     ] {
         let mut home = Home::linked(YES, readme).await;
@@ -707,12 +691,12 @@ async fn a_quest_kept_home_from_a_session_read_as_here_is_said_so_in_the_log() {
         let runs = json!({"held": HELD, "session": SESSION});
         assert_eq!(
             home.answers(1, &runs).await,
-            (Err(UNREACHED.to_owned()), vec![of_the_book(HELD)]),
-            "{why}: refused as a quest tern doesn't reach, once the book said yes"
+            (Err(no_document_of(OURS)), vec![of_the_book(HELD)]),
+            "{why}: refused in words that name no share, once the book said yes"
         );
         let line = format!(
             "mycelium: tern asked skiff for {OURS}'s record, for {BY:?}, which it doesn't \
-             reach, and its session reads as here but the quest keeps its documents home, or \
+             reach, and its session reads as here but the hypha keeps its documents home, or \
              skiff holds no README of it that it can read, and was refused"
         );
         assert_eq!(
@@ -771,4 +755,29 @@ async fn a_quest_refused_an_end_that_doesnt_reach_it_is_counted_on_this_machine(
         "the quest is answered a session skiff's book reads as here: {answer:?}"
     );
     assert_eq!(counted(&read), none, "and an answer is counted as none");
+}
+
+// A quest given to a worker while its link is up is answered at its
+// next ask. The case lets the quest's ledger go as it is written: a
+// link looks at what it shares each second and waits there for a
+// ledger another holds, hearing and sending nothing meanwhile, so
+// a case that held it to its own end lost its answer whenever a
+// look fell before it.
+#[tokio::test]
+async fn a_quest_given_while_the_link_is_up_is_answered_at_the_next_ask() {
+    let mut home = Home::linked(STRICT, Some("# Ours\n")).await;
+    let (refused, _) = home.answers(1, &json!({})).await;
+    assert_eq!(
+        refused,
+        Err(UNREACHED.to_owned()),
+        "wanted the quest refused before tern was given it"
+    );
+    let ledgers = home.here.ledgers();
+    (ledgers.hold(OURS).expect("its ledger held").keep()).expect("the quest shared");
+    home.here.give("tern", OURS).expect("the quest given");
+    let (given, _) = home.answers(2, &json!({})).await;
+    assert!(
+        matches!(given, Ok(Response::Hypha(_))),
+        "wanted the quest answered once tern was given it: {given:?}"
+    );
 }

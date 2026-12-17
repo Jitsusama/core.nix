@@ -28,7 +28,10 @@
  * It then writes the counts a run asked from another machine may
  * read, a file a section, into the `counts` folder of the package's
  * state, and says which it wrote and which it left out
- * (counts-shared.ts). A
+ * (counts-shared.ts). Run by its timer, a day's measure then ends
+ * on the realm's waits on one named cell or machine for that day,
+ * each machine its node lists as ready asked for its own count
+ * (waits-of-realm.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -98,6 +101,10 @@ import {
 	stampedPass,
 } from "../extensions/spend-workflow/keeper.ts";
 import {
+	type ShedSettled,
+	shedHere,
+} from "../extensions/spend-workflow/shed.ts";
+import {
 	openLedgerReader,
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
@@ -107,7 +114,7 @@ import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
 import { contextSection } from "./context-count.ts";
-import { shareCounts } from "./counts-shared.ts";
+import { type Counted, type LeftOut, shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
@@ -120,7 +127,8 @@ import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
-import { waitsSection } from "./waits-on-one.ts";
+import { realmSection } from "./waits-of-realm.ts";
+import { waitsOfSpan } from "./waits-on-one.ts";
 import { leftOfDay } from "./what-left.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -149,6 +157,12 @@ export async function measure(opts: {
 	 * figures waits on no machine.
 	 */
 	nodes?: Ask;
+	/**
+	 * What reads a day's waits on one named cell or machine from every
+	 * machine of the realm; a day's measure ends on it only where given,
+	 * so a measure made for its other figures asks no machine a run.
+	 */
+	realm?: (day: string) => Promise<string>;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -252,6 +266,7 @@ export async function measure(opts: {
 		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
 		opts.now,
 	);
+	const waits = waitsOfSpan(opts.now, SENSED_DAYS, lastWholeDay(opts.now));
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -285,11 +300,13 @@ export async function measure(opts: {
 			: []),
 		idle.trimEnd(),
 		"",
-		waitsSection(opts.now, SENSED_DAYS).trimEnd(),
+		waits.section.trimEnd(),
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? await daysEnd(opts.now) : []),
+		...(opts.span === "day"
+			? await daysEnd(opts.now, waits.counted, opts.realm)
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -303,9 +320,16 @@ export async function measure(opts: {
  * machines, what each node's judge let leave the machine, the cells
  * started, the recalls that named a record another machine keeps,
  * and the counts written where a run from another machine may read
- * them, each section offered there by the count it is of.
+ * them, each section offered there by the count it is of: `waits`
+ * is the waits on one named cell or machine, counted further up.
+ * Where `realm` is given it ends on the realm's waits, read after
+ * this machine's own are written, so its own day is among them.
  */
-async function daysEnd(now: number): Promise<string[]> {
+async function daysEnd(
+	now: number,
+	waits: Counted | LeftOut,
+	realm?: (day: string) => Promise<string>,
+): Promise<string[]> {
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
 	const left = leftOfDay(day);
@@ -320,8 +344,13 @@ async function daysEnd(now: number): Promise<string[]> {
 		"",
 		recallsSection(day).trimEnd(),
 		"",
-		shareCounts(day, [runs.counted, left.counted], runs.machines).trimEnd(),
+		shareCounts(
+			day,
+			[runs.counted, left.counted, waits],
+			runs.machines,
+		).trimEnd(),
 		"",
+		...(realm === undefined ? [] : [(await realm(day)).trimEnd(), ""]),
 	];
 }
 
@@ -490,6 +519,7 @@ async function main(): Promise<void> {
 			now: Date.now(),
 			span,
 			nodes: ask,
+			realm: realmSection,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),
@@ -497,6 +527,36 @@ async function main(): Promise<void> {
 	console.log(
 		`Wrote the ${span === "week" ? "weekly" : "daily"} measure to ${out}.`,
 	);
+	if (span === "day") console.log(await shedAfter(() => shedHere()));
+}
+
+/**
+ * Shed the ledger of its old rows once the day's report is written,
+ * here because this unit is the one place it runs by itself: in the
+ * background, its memory bound, in no session. After the report, so a
+ * shedding that fails costs the day no measure, and its failure is
+ * said, not thrown.
+ */
+export async function shedAfter(
+	shed: () => Promise<ShedSettled>,
+): Promise<string> {
+	try {
+		const settled = await shed();
+		if (settled.kind === "none") return "Shed nothing from the ledger.";
+		if (settled.kind === "held") {
+			return "Left the ledger's shedding to a pass that holds it.";
+		}
+		if (settled.kind === "refused") return settled.why;
+		const rows = settled.record.tables.reduce((sum, t) => sum + t.shed, 0);
+		const paused = settled.record.paused;
+		return `Shed ${rows} rows from the ledger${
+			paused === undefined ? "." : `, and paused: ${paused}`
+		}`;
+	} catch (error) {
+		return `The ledger's shedding failed: ${
+			error instanceof Error ? error.message : String(error)
+		}`;
+	}
 }
 
 if (import.meta.main) {

@@ -2,9 +2,11 @@
  * A session on a worker machine answers, over its bus, for the sayer
  * that says a line typed on the connection holding its presence; a
  * session off one has none, and says a line typed at its node's own
- * socket instead.
+ * socket instead. The first text its start handed it is asked of on
+ * that same connection.
  */
 
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { findTypedSayer } from "../../../lib/mesh/typed-mark.ts";
@@ -64,5 +66,90 @@ describe("the sayer a session on the mesh opens for a typed line", () => {
 		const { emit } = await startSession(noNode(), { isIdle: () => true });
 
 		expect(findTypedSayer({ emit })).toBeUndefined();
+	});
+});
+
+describe("the first text a start handed a session on a worker machine", () => {
+	const FIRST = "The person sprouted this session from their words: mend it";
+	const asked = {
+		WasStarted: {
+			session,
+			sha: createHash("sha256").update(FIRST, "utf8").digest("hex"),
+		},
+	};
+
+	it("is asked of on the connection that holds its presence, once the node holds it, and marks who drives it by the node's word", async () => {
+		const held = await node((said, on) =>
+			"WasStarted" in said
+				? [
+						JSON.stringify({
+							Ok: { WasStarted: { surface: null, at: AT, typed: true } },
+						}),
+					]
+				: "Leases" in said
+					? ['{"Ok":"Leased"}']
+					: agreed()(said, on),
+		);
+		const { entries } = await startSession(
+			{
+				...noNode(),
+				MYCELIUM_WORKER_SOCKET: join(dir, "worker.sock"),
+				QUEST_WORKFLOW_FIRST_TEXT: FIRST,
+			},
+			{ isIdle: () => true },
+		);
+
+		// The link holds no presence as the session starts: asked again a
+		// node's patience on, which is when the node hears it.
+		await vi.waitFor(
+			() =>
+				expect(
+					entries.filter((one) => one.type === "session-start-asked"),
+				).toEqual([
+					{
+						type: "session-start-asked",
+						data: {
+							sha: asked.WasStarted.sha,
+							answer: "marked",
+							surface: null,
+							at: AT,
+							typed: true,
+						},
+					},
+				]),
+			{ timeout: 5_000 },
+		);
+
+		const holding = held.connections.filter(present);
+		expect(
+			holding.flatMap((on) => on.said),
+			"on the connection that holds the presence",
+		).toContainEqual(asked);
+		expect(
+			held.connections
+				.filter((on) => !present(on))
+				.flatMap((on) => on.said)
+				.filter((said) => "WasStarted" in (said as object)),
+			"and on no other",
+		).toEqual([]);
+		await vi.waitFor(() =>
+			expect(
+				holding
+					.flatMap((on) => on.said)
+					.flatMap((said) =>
+						"Presence" in (said as object)
+							? [
+									(said as { Presence: { presence: unknown } }).Presence
+										.presence,
+								]
+							: [],
+					)
+					.at(-1),
+				"said in its presence from then",
+			).toMatchObject({
+				driven: true,
+				spoken_at: new Date(AT).toISOString(),
+			}),
+		);
 	});
 });

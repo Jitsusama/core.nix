@@ -127,7 +127,7 @@ rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
 
-Three things such lines have read are outputs already:
+Eight things such lines have read are outputs already:
 
 ```nix
 # The command that exits 0 while a call is on, 1 while none is and 69 when
@@ -135,6 +135,11 @@ Three things such lines have read are outputs already:
 # only on 0, as core's daily read of its code is, runs when it can't tell;
 # work that must never run beside a call runs on 1 alone.
 aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
+# git's own clean-up for the repositories under the roots it is given, for
+# a unit of the machine's own where the night's job (homeModules.git-upkeep)
+# doesn't fit. Only the command comes with it, and what follows this list
+# says what its unit must then give it.
+gitUpkeep = lib.getExe (core.lib.gitUpkeep pkgs);
 # The terminal kit's crate alone, which a Rust package lays beside its own
 # crate (commands.md says how its Cargo.toml names it).
 kit = core.lib.terminalKit;
@@ -146,7 +151,45 @@ boots = core.lib.pytestVmTest pkgs {
   tests = ./boots-vm-test.py;
   nodes.machine = { };
 };
+# The text `pi-carry brings` is worded in, at the core this lock holds,
+# which is the harness that core's own modules install: `says` words each
+# line, `ends` names each end and `folder` reads the folder asked of. A
+# check holds each line and end its unit believes to this text, so core
+# wording one anew fails that check when the lock moves. Read as
+# `core.lib.carryBrings or null`, a lock from before it reads as null:
+# build the unit to believe nothing then, never as if every word held.
+brings = core.lib.carryBrings;
+# The shell's source, for a piece of the machine's own linted beside it as
+# an account's shell lays them out: its folder whole, and by name the
+# daemon, the sessions list, the piece every piece builds on, the keys a
+# query binds, the script that writes the folder's module list, the people
+# source and the compositor's binds.
+shell = core.lib.shellSource;
+# The shell's key clock, which its daemon imports, for that lint's path:
+# built on Linux alone, on this pkgs' Qt, and not the one the shell loads.
+keyTimesQml = "${core.lib.keyTimes pkgs}/lib/qt-6/qml";
+# qmllint printing every message it counts toward its exit.
+qmllint = lib.getExe (core.lib.qmllintCounted pkgs);
 ```
+
+A unit that runs `gitUpkeep` gives it what `homeModules.git-upkeep` gave its
+own, since the command holds none of it:
+
+- The account that owns the repositories, never root: git runs as the unit does.
+- `--keep` only for a root where no fenced command can write a clone's config,
+  which git reads and may be told to run a program by; every other root goes to
+  `--name`, which counts and names and runs git nowhere. Core's
+  `modules/git-upkeep/README.md` says which roots those are on a machine core fences.
+- Every `--keep` root before any `--name` root, and no `--name` root inside a kept
+  one: a repository belongs to the first root whose listing reaches it.
+- Its ends read as the module's unit reads them: 75 is a rest or a bar and no
+  failure, and a run stopped at its time ends by the signal that stopped it,
+  having said so in its line.
+- A bound on its time, and a limit on its memory: the command stops git by its own
+  cgroup's memory pressure, which shows only where the unit is held to a limit, as
+  the module's is to 2 GiB.
+- What it must not run beside, as a call: the module asks before it starts the
+  command.
 
 Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it

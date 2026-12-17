@@ -198,6 +198,9 @@ ShellRoot {
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
+        // Whether the daemon kept an answer, the node refusing to hand it its session just
+        // then, which Agents' answerKept tells as held: neither put nor refused.
+        property bool keeps: false
         // What it gives For You, as a source's `forYou` (ForYou.js's given).
         property var forYou: []
 
@@ -253,6 +256,10 @@ ShellRoot {
             chose.answers.says === undefined ? {} : { says: chose.answers.says },
             chose.beside === undefined ? {} : { beside: chose.beside })]);
             answeredHis = answeredHis.concat([his === true]);
+            if (keeps) {
+                then(false, "", false, false, true);
+                return;
+            }
             if (!puts && unheard)
                 unheardAt = Object.assign({}, unheardAt, { [address]: Date.now() });
             if (untakes !== "") {
@@ -4191,7 +4198,8 @@ ShellRoot {
         Sessions.running = heldBefore[0].concat([lister, ownOne, { address: "STOOD1",
             title: "Session S", reachable: true, presence: { session: "s-2", wants: null,
                 quest: "QEST-1-ABCDEF", looks: [stoodSaid({}), stoodSaid({ id: "stood-2",
-                    title: "Stood T", choices: [], asks: false }), stoodSaid({ id: "stood-3",
+                    title: "Stood T", choices: [], asks: false, kind: "page",
+                    target: "http://sites.localhost:8484/disk/" }), stoodSaid({ id: "stood-3",
                     title: "Stood U", choices: [] })] } }]);
         const stoodIs = said => one => one.id === `stood:STOOD1:${said}`;
         const stoodOne = now.looks.waiting.find(stoodIs("stood-1")) ?? null;
@@ -4260,14 +4268,11 @@ ShellRoot {
                 .map(one => one.file), ["stood-1.json"]);
         now.lookTexts = textsStood;
         // A look that asks nothing and points only at its own session's window, as a seat
-        // lays one to say news: Return on its row is the reading of it. It goes to no
-        // window, tells its session he saw it and leaves his list at that press, kept out
-        // with what he took out, so it stays gone while its session says it still; its
-        // row says so and the launcher stays up for the next. A walk's Open of one takes
-        // nothing off his list and tells its session nothing. A page of this machine's
-        // own sites that a room's look points at opens here, and leaves the same way
-        // (Joel, 2026-12-11: "it just goes to the pi session, and does nothing, and never
-        // goes away").
+        // laid one to say news, is on neither of his lists and in no band: its row led to
+        // a window that said nothing of why he was there (LookStands.js's openable; Joel,
+        // 2026-12-11: "it just goes to the pi session, and does nothing, and never goes
+        // away"). A page of this machine's own sites that a room's look points at is
+        // listed, opens here, and leaves as he opens it.
         const readSaid = more => Object.assign({ at: root.lookedAt, state: "waiting",
             kind: "terminal", target: "s-r", asks: false, choices: [], act: "Just See",
             happened: "It landed" }, more);
@@ -4289,49 +4294,23 @@ ShellRoot {
         const readFrom = [Sessions.steered.length, Niri.spawned.length];
         const readSent = () => Sessions.steered.slice(readFrom[0]).map(one => [one.address,
             one.fields?.look, one.fields?.value]);
-        const readRow = newsOf("read-1") === null ? null
-            : now.lookRow(newsOf("read-1"), Date.now());
         const pageRow = newsOf("read-2") === null ? null
             : now.lookRow(newsOf("read-2"), Date.now());
-        root.same("a look that asks nothing and would open only its session's window says "
-            + "Return reads it and it goes, the launcher staying, where one naming a page "
-            + "of this machine's sites is opened as any page is",
-            [readListed(), readRow?.verb, readRow?.stays === true, readRow?.later === true,
-                readRow?.name, pageRow?.verb, pageRow?.stays === true, newsOf("read-2")?.kind],
-            [["stood:STOODR:read-1", "stood:STOODR:read-2", "stood:STOODR:read-3"],
-                "read", true, false, "Read R", "open", false, "page"]);
-        readRow?.run();
-        const readThen = [readListed(), Sessions.wentTo, Niri.spawned.length - readFrom[1],
-            readSent()];
-        // Its session says it still, its presence told again: it stays off his list.
-        now.lookAnswers = {};
-        Sessions.running = heldBefore[0].concat([readSeat()]);
-        readThen.push(readListed());
-        root.same("his Return on it goes to no window and opens nothing, tells its session "
-            + "he saw it, and takes it off his list, where it stays while its session "
-            + "says it still",
-            readThen, [["stood:STOODR:read-2", "stood:STOODR:read-3"], null, 0,
-                [["STOODR", "read-1", "seen"]],
-                ["stood:STOODR:read-2", "stood:STOODR:read-3"]]);
-        theLauncher.walkTold = [];
-        theLauncher.walking = true;
-        const readWalked = newsOf("read-3") !== null && now.openLook(newsOf("read-3"));
-        const readRefused = theLauncher.walkTold;
-        theLauncher.walking = false;
-        theLauncher.walkTold = null;
-        root.same("a walk's Open of one reads nothing: it takes nothing off his list, tells "
-            + "its session nothing, goes to no window, and is told why",
-            [readWalked, readListed(), readSent().length, Sessions.wentTo, readRefused],
-            [false, ["stood:STOODR:read-2", "stood:STOODR:read-3"], 1, null,
-                ["a look is read only by Return on it in the launcher "
-                    + "\u00b7 nothing asked from outside reads one"]]);
+        const readOnLists = ["read-1", "read-3"].map(said => now.looks.waiting
+            .concat(now.looks.reading).some(one => one.id === `stood:STOODR:${said}`));
+        root.same("a look that asks nothing and would open only its session's window is on "
+            + "neither of his lists and in no band, where one naming a page of this "
+            + "machine's sites is listed and opened as any page is",
+            [readListed(), readOnLists, pageRow?.verb, pageRow?.stays === true,
+                newsOf("read-2")?.kind],
+            [["stood:STOODR:read-2"], [false, false], "open", false, "page"]);
         const pageOpened = newsOf("read-2") !== null && now.openLook(newsOf("read-2"));
         root.same("a page of this machine's own sites a room's look points at opens here, "
             + "its session told he saw it, and leaves his list as he opened it",
-            [pageOpened, Niri.spawned.slice(readFrom[1]), readSent().slice(1), readListed(),
+            [pageOpened, Niri.spawned.slice(readFrom[1]), readSent(), readListed(),
                 Sessions.wentTo],
             [true, [["xdg-open", "http://sites.localhost:8484/disk/"]],
-                [["STOODR", "read-2", "seen"]], ["stood:STOODR:read-3"], null]);
+                [["STOODR", "read-2", "seen"]], [], null]);
         now.givenLeaves(readStood[0]);
         Sessions.wentTo = readStood[1];
         now.lookAnswers = readStood[2];
@@ -6006,6 +5985,31 @@ ShellRoot {
                 && misparked?.verbs()[2]?.ask
                     === "your answer \u00b7 kept until its session is heard again",
             JSON.stringify([misparked?.side, misparked?.verbs()[2]?.ask]));
+        // One whose machine is out of reach (Sessions.qml's unheardAsks marks it) says
+        // that, at its side and in its drawer, whatever its record reads of its session:
+        // heard still by the daemon's word and not parked, as the daemon says one for
+        // the minute before it reads it unheard, it is no session waking. His answer is
+        // asked kept as an unheard one's is, and the foot says where it goes.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { beyondReach: true, unheard: false, parked: false })];
+        const beyond = goneRow();
+        const beyondFacts = (beyond?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        beyond?.verbs()[0].run();
+        const beyondSaid = [beyond?.side, beyondFacts.slice(-1), beyond?.verbs()[2]?.ask,
+            theLauncher.said[0][0], Sessions.unheardAnswered,
+            actsOf(beyond ?? { verbs: () => [] })];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an ask whose machine is out of reach says so on its row and in its drawer, "
+            + "offers what an unheard one does, and his answer is asked kept",
+            JSON.stringify(beyondSaid) === JSON.stringify(["out of reach",
+                [["Session", "out of reach"]],
+                "your answer \u00b7 kept until its session is heard again",
+                "North kept \u00b7 it's given once its session is heard again",
+                [["GONEA", { want: `question@${goneAt}`, value: "north" }]], actsOf(gone)]),
+            JSON.stringify(beyondSaid));
         // As Super+N's letter it is said from that record too, the only place it
         // stands: named for its session, saying its line and what led to it, each
         // answer below saying what follows it, and held still, with no session
@@ -6587,6 +6591,7 @@ ShellRoot {
         now.lookTexts = {};
         cellsHeaded(forYou, toDo, lookAt);
         ownToDoLeads(forYou);
+        farToDoStands(forYou);
         answersInPlace(forYou);
         nextLetterOpens(toDo);
         answeredLetterGoes();
@@ -6607,6 +6612,55 @@ ShellRoot {
         historyAddsUp(toDo);
         shut(piece, toDo);
         remakesWhatChanged(toDo);
+    }
+
+    // A to-do a session on another machine says (WaitingOnYou.qml's afar)
+    // is a row as one of this machine's is, and differs in three things.
+    // It offers Mark It Done only where the to-do daemon gave it a done
+    // to ask, since a session that gives no address and name has nobody a
+    // done could be told to, and keeps Put It Off either way. It blocks
+    // no session here, its quest and owner being its session's own words.
+    // And a word of his the daemon refused, which no press mends, is said
+    // on the launcher's next opening, its row standing again.
+    function farToDoStands(forYou) {
+        const ask = act => ({ ask: "act", act, item: "QEST-E:sign-afar", of: "FARAWY/Far",
+            said: "1 x" });
+        const afar = done => ({ v: 2, title: "Sign Afar", quest: "QEST-E", from: "ACTED",
+            ready: true, raisedAt: Date.now(), far: { key: "to-do:QEST-E:sign-afar",
+                of: "FARAWY/Far", done: false, putOff: false, owed: null,
+                asks: { done: done ? ask("done") : null, notNow: ask("notNow") } } });
+        const wanting = { address: "ACTED", title: "Session E", presence: { session: "s-e",
+            owns: ["QEST-E"], quest: "QEST-E", addresses: ["ACTED"],
+            wants: { kind: "action", said: "Sign it" } } };
+        const stood = [WaitingOnYou.now, Sessions.running, Sessions.wanting,
+            WaitingOnYou.sessionOf];
+        Sessions.running = [wanting];
+        Sessions.wanting = [wanting];
+        WaitingOnYou.sessionOf = {};
+        const settles = () => forYou().find(row => row.key === "on:waiting:item:Sign Afar")
+            ?.verbs().map(act => act.name)
+            .filter(name => name === "Mark It Done" || name === "Put It Off") ?? null;
+        WaitingOnYou.now = [afar(true)];
+        const named = settles();
+        WaitingOnYou.now = [afar(false)];
+        const unnamed = settles();
+        expect("a to-do said on another machine offers Done only where the daemon gave one",
+            JSON.stringify([named, unnamed])
+                === JSON.stringify([["Mark It Done", "Put It Off"], ["Put It Off"]]),
+            JSON.stringify([named, unnamed]));
+        const home = Object.assign({}, afar(true));
+        delete home.far;
+        const blocks = [now.itemThing(home).blocks, now.itemThing(afar(true)).blocks];
+        expect("it blocks no session here, where this machine's own of that quest blocks one",
+            JSON.stringify(blocks) === "[1,0]", JSON.stringify(blocks));
+        const toldBefore = theLauncher.toldShut.length;
+        WaitingOnYou.unkept(afar(true), "done");
+        const told = theLauncher.toldShut.slice(toldBefore).map(one => one[0][0][1]);
+        expect("his word the to-do daemon refused is said on the launcher's next opening",
+            JSON.stringify(told) === JSON.stringify([now.waitingSaid("unkept", {})])
+                && told[0] !== "",
+            JSON.stringify(told));
+        [WaitingOnYou.now, Sessions.running, Sessions.wanting, WaitingOnYou.sessionOf] = stood;
     }
 
     // What needs Joel now stands under the cell behind each (What Needs Me,
@@ -7586,6 +7640,18 @@ ShellRoot {
                     "Session E may not have your answer: nothing said whether it arrived", ""]]),
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.unheard = false;
+        theLauncher.said = [];
+        // One the daemon kept, the node refusing to hand it on while its machine was out of
+        // reach, says kept on the foot: not answered, which its session hasn't heard, and
+        // not refused, which sent him to answer again a row that had left his list.
+        agents.keeps = true;
+        inside[0].run();
+        expect("an answer the daemon kept for a session the node couldn't tell says kept",
+            agents.answered.length === 3 && !theLauncher.saidLoose
+                && JSON.stringify(theLauncher.said) === JSON.stringify([[
+                    "Yes, push it kept \u00b7 it's given once its session is heard again", ""]]),
+            JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
+        agents.keeps = false;
         agents.answered = agents.answered.slice(0, 1);
         theLauncher.said = [];
         // Refused by answerKept, a second to an ask he answered, it says why on the foot.

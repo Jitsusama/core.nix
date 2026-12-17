@@ -138,7 +138,7 @@ fn a_ledger_kept_shares_what_its_holder_left_alone_with_the_one_read_before() {
 #[test]
 fn a_ledger_read_on_from_a_line_shares_what_the_line_left_alone() {
     let (dir, ledgers, _first) = kept_in_parts();
-    kept_notes(&ledgers, "two");
+    left_beside(dir.path(), "two");
     let read = ledgers.look(QUEST).expect("looked");
     line_added(dir.path(), "three");
     let after = ledgers.look(QUEST).expect("looked again");
@@ -399,5 +399,71 @@ fn a_look_at_a_file_never_held_that_is_not_there_leaves_the_files_shared() {
     assert!(
         held.ledger.files.same(&read.files),
         "and takes no file to change, so the files are the kept copy's still"
+    );
+}
+
+// A file crossing to a machine has that machine say what it holds
+// once a file, so a word that copied a column it changes nothing of
+// copied a quest's whole column for each of its files.
+#[test]
+fn a_word_said_again_of_what_a_machine_holds_copies_no_column() {
+    let (_dir, ledgers, read) = kept_in_parts();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let said = BTreeMap::from([(NOTES.to_owned(), state("one"))]);
+    assert!(
+        !held.ledger.heard("tern", said),
+        "what tern says again changes nothing the ledger holds of it"
+    );
+    assert!(
+        held.ledger.theirs.same_column(&read.theirs, "tern"),
+        "wanted tern's column the kept copy's still, as the word changed none of it"
+    );
+}
+
+#[test]
+fn a_workers_word_that_it_holds_a_file_copies_no_column_the_word_leaves_as_it_was() {
+    let (_dir, ledgers, _first) = kept_in_parts();
+    kept(&ledgers, |ledger| {
+        let copy = vec![holding("one").hash.expect("a file held has a hash")];
+        let sent = BTreeMap::from([(NOTES.to_owned(), copy)]);
+        ledger.sent.insert("tern".to_owned(), sent);
+    });
+    let read = ledgers.look(QUEST).expect("looked");
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let said = BTreeMap::from([(PLAN.to_owned(), state("a plan"))]);
+    assert!(
+        held.ledger.read_by("tern", said),
+        "the word changes what tern is kept as holding"
+    );
+    assert!(
+        !held.ledger.read.same_column(&read.read, "tern"),
+        "what tern said it holds is the holder's own once the word is entered"
+    );
+    assert!(
+        held.ledger.sent.same_column(&read.sent, "tern"),
+        "wanted what tern was sent the kept copy's still, as the word changed none of it"
+    );
+    assert!(
+        held.ledger.read.same_column(&read.read, "wren"),
+        "and what wren said it holds"
+    );
+}
+
+// A keep says what moved by comparing the ledger with the one the
+// disk holds, and a ledger of a large quest is some megabytes: a
+// part both hold as one in memory moved nothing, so it is compared
+// by nothing.
+#[test]
+fn a_keep_compares_no_part_its_holder_left_as_it_was() {
+    let (_dir, ledgers, _read) = kept_in_parts();
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let tern = held.ledger.theirs.entry("tern".to_owned()).or_default();
+    tern.insert(NOTES.to_owned(), state("two"));
+    let before = since::compared_here();
+    held.keep().expect("kept");
+    assert_eq!(
+        since::compared_here() - before,
+        2,
+        "wanted the keep to compare tern's column alone, its one key before and after"
     );
 }

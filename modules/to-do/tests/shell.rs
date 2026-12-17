@@ -1,7 +1,8 @@
 //! What wakes the daemon in a folder kept for the shell, his word's or
 //! the looks': a name there wakes a judging only while a to-do waits
 //! toward that folder, his word's own among them, and what a receptor
-//! caught wakes none. What wakes it in a folder of its own is in
+//! caught wakes none; and what its journal is told of a look that
+//! leaves what waits. What wakes it in a folder of its own is in
 //! `hears.rs`.
 
 use std::fs;
@@ -430,6 +431,45 @@ fn a_look_wakes_no_judging_while_no_to_do_waits_among_the_looks() {
     fs::write(dir.path().join("looks/waiting"), "{}").unwrap();
     let ticks = ticks_in_a_second(&mut running, &told);
     assert_eq!(ticks, 0, "a look nothing waits on woke a judging: {ticks}");
+}
+
+/// The next line the daemon says of a look that left, within five
+/// seconds.
+fn left(told: &mpsc::Receiver<String>) -> Option<String> {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while let Some(rest) = deadline.checked_duration_since(Instant::now()) {
+        match told.recv_timeout(rest) {
+            Ok(line) if line.contains(" left: ") => return Some(line),
+            Ok(_) => {}
+            Err(_) => break,
+        }
+    }
+    None
+}
+
+#[test]
+fn the_journal_is_told_why_a_look_left_what_waits() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("looks/a1.json");
+    let look = |stands: &str| {
+        format!(
+            r#"{{"v":1,"id":"a1","kind":"page","title":"A Page",
+            "target":"https://example.com/a","at":"2026-12-17T07:40:00.000Z",{stands}}}"#
+        )
+    };
+    fs::create_dir_all(dir.path().join("looks")).unwrap();
+    written(&file, &look(r#""state":"waiting""#));
+    // Its first tick is past its first reading of the looks, so the
+    // look was served as waiting, with nobody watching the socket.
+    let (_running, told) = beside_the_looks(dir.path());
+    refusal(&told).expect("the daemon said nothing of the file beside");
+    // As its session takes it back, by the harness's own word for it.
+    written(&file, &look(r#""state":"resolved","how":"taken back""#));
+    assert_eq!(
+        left(&told).as_deref(),
+        Some("<6>to-do: look \"a1\" left: its session took it back"),
+        "the journal wasn't told why the look left"
+    );
 }
 
 #[test]

@@ -401,13 +401,20 @@ pub fn failed<'a>(carries: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
     newest
 }
 
+/// The reasons only a node can know of a session, as its record keys
+/// them (mycelium's `record/stuck.rs`).
+const THE_NODES: [&str; 3] = ["gone", "carry-stuck", "not-presenting"];
+
 /// What the node says holds a cell stuck, or none: its record's own word
 /// first, which only the node knows (its process gone, its start
-/// refused), then its presence's, which its harness knows.
+/// refused), then its presence's, which its harness knows. A session
+/// writes its own presence, so one saying there a reason only a node
+/// can know says nothing, and is passed over.
 fn said_stuck(session: Session<'_>) -> Option<&Value> {
     let of_presence = session
         .presence()
-        .and_then(|presence| presence.get("stuck"));
+        .and_then(|presence| presence.get("stuck"))
+        .filter(|stuck| !THE_NODES.iter().any(|why| stuck["why"] == *why));
     [session.0.get("stuck"), of_presence]
         .into_iter()
         .flatten()
@@ -442,12 +449,22 @@ fn carried<'a>(session: Session<'_>, failed: &[&'a Value]) -> Option<&'a Value> 
 }
 
 /// What holds a cell stuck, or none: the node's own word first, then a
-/// job past its time, then a carry that failed.
+/// job past its time, then a carry that failed. Where the node's word
+/// is that its carry is stuck and that carry is among those that
+/// failed, the carry is what holds it, and where its session's word is
+/// that a job is late and that job is past its time here, the job is:
+/// its row then notes what the carry's or the job's own rule does, and
+/// stands since that rule's time, so one fact reads one way wherever
+/// it is said.
 pub fn stuck<'a>(session: Session<'a>, beside: &Beside<'a>) -> Option<Stuck<'a>> {
-    said_stuck(session)
-        .map(Stuck::Said)
-        .or_else(|| late(session, beside.now_ms).map(|(wait, until)| Stuck::Late(wait, until)))
-        .or_else(|| carried(session, beside.failed).map(Stuck::Carry))
+    let carry = || carried(session, beside.failed).map(Stuck::Carry);
+    let past = || late(session, beside.now_ms).map(|(wait, until)| Stuck::Late(wait, until));
+    match said_stuck(session) {
+        Some(said) if said["why"] == "carry-stuck" => carry().or(Some(Stuck::Said(said))),
+        Some(said) if said["why"] == "job-late" => past().or(Some(Stuck::Said(said))),
+        Some(said) => Some(Stuck::Said(said)),
+        None => past().or_else(carry),
+    }
 }
 
 /// Whether the node says a cell's machine is out of reach: its session's
@@ -653,6 +670,13 @@ mod tests {
         record
     }
 
+    /// The same, the node saying any `value` as `field` of it.
+    fn said_of(presence: &Value, field: &str, value: Value) -> Value {
+        let mut record = live(presence);
+        record[field] = value;
+        record
+    }
+
     /// How a cell stands with nothing in the queue and nothing put off.
     fn stands(record: &Value) -> &'static str {
         stood(
@@ -700,9 +724,10 @@ mod tests {
 
     #[test]
     fn a_cell_wanting_nothing_stands_as_its_presence_and_the_node_say() {
-        let peer = json!({"case": "peer", "on": "TIDE01"});
+        let peer = json!({"why": "peer-silent", "since": NOON, "by": "session",
+            "of": "[4c1d09aa] to TIDE01"});
         let mut node_stuck = live(&json!({"busy": true}));
-        node_stuck["stuck"] = json!({"case": "process-gone"});
+        node_stuck["stuck"] = json!({"why": "gone", "since": NOON, "by": "node"});
         let cases = [
             ("his own pause", live(&json!({"state": "paused"})), "paused"),
             (
@@ -711,6 +736,22 @@ mod tests {
                 "stuck",
             ),
             ("one the node alone says is stuck", node_stuck, "stuck"),
+            (
+                "one its harness says is stuck, for no reason said",
+                live(&json!({"busy": true, "stuck": {"since": NOON, "by": "session"}})),
+                "stuck",
+            ),
+            (
+                "one the node says is stuck, for no reason said",
+                said_of(&json!({"busy": true}), "stuck", json!({"since": NOON})),
+                "stuck",
+            ),
+            (
+                "one whose own presence says what only a node can know",
+                live(&json!({"busy": true,
+                    "stuck": {"why": "gone", "since": NOON, "by": "node"}})),
+                "moving",
+            ),
             (
                 "one paused that the node says is stuck",
                 live(&json!({"state": "paused", "stuck": peer})),
@@ -833,7 +874,7 @@ mod tests {
             "of two past their time it's held by the longest so, since its time ended"
         );
         let mut said = waiting(&[Some(NOON - 9 * MINUTE)]);
-        said["stuck"] = json!({"why": "its process is gone", "since": NOON - MINUTE});
+        said["stuck"] = json!({"why": "gone", "since": NOON - MINUTE, "by": "node"});
         let held = stuck(Session(&said), &beside);
         assert!(
             matches!(held, Some(Stuck::Said(_))),
@@ -843,6 +884,32 @@ mod tests {
             held.and_then(|held| held.since()),
             Some(NOON - MINUTE),
             "and since when is the node's"
+        );
+        // Its own harness says the same job late, a limit sooner than
+        // this rule's five minutes.
+        let own = |until: i64| {
+            let mut own = waiting(&[Some(until)]);
+            own["presence"]["stuck"] = json!({"why": "job-late", "since": until,
+                "by": "session", "of": "cargo test"});
+            own
+        };
+        let held = |until: i64| {
+            let record = own(until);
+            let held = stuck(Session(&record), &beside);
+            (
+                matches!(held, Some(Stuck::Late(..))),
+                held.and_then(|held| held.since()),
+            )
+        };
+        assert_eq!(
+            [held(NOON - 9 * MINUTE), held(NOON - MINUTE)],
+            [
+                (true, Some(NOON - 9 * MINUTE)),
+                (false, Some(NOON - MINUTE))
+            ],
+            "a job its session says is late is said by this rule where it's past its \
+             time here too, so one late job reads one way, and by the session's word \
+             while it's within this rule's grace"
         );
         let mut asking = waiting(&[Some(NOON - 9 * MINUTE)]);
         asking["presence"]["wants"] = json!({"kind": "approval"});
@@ -934,6 +1001,52 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_nodes_word_of_a_stuck_carry_is_said_by_that_carry_where_it_is_kept() {
+        const HOUR: i64 = 3_600_000;
+        let carries = [
+            json!({"session": "s-1", "address": "TIDE01", "state": "stuck",
+            "at": clock::text_of(NOON - HOUR)}),
+        ];
+        let failed = failed(carries.iter());
+        let beside = Beside {
+            now_ms: NOON,
+            failed: &failed,
+        };
+        let by_node = |why: &str, session: &str, address: &str| {
+            let cell = json!({"busy": true, "session": session, "addresses": [address]});
+            let mut said = live(&cell);
+            said["stuck"] = json!({"why": why, "since": NOON - HOUR / 2, "by": "node",
+                "of": "tern never answered"});
+            said
+        };
+        let held = |record: &Value| {
+            let held = stuck(Session(record), &beside)?;
+            let by = match held {
+                Stuck::Carry(carry) => carry["address"].as_str(),
+                Stuck::Said(said) => said["why"].as_str(),
+                Stuck::Late(..) => None,
+            };
+            Some((by?.to_owned(), held.since()?))
+        };
+        assert_eq!(
+            [
+                held(&by_node("carry-stuck", "s-1", "TIDE01")),
+                held(&by_node("carry-stuck", "s-5", "LAMP01")),
+                held(&by_node("gone", "s-1", "TIDE01")),
+            ],
+            [
+                Some(("TIDE01".to_owned(), NOON - HOUR)),
+                Some(("carry-stuck".to_owned(), NOON - HOUR / 2)),
+                Some(("gone".to_owned(), NOON - HOUR / 2))
+            ],
+            "the node's word that a carry is stuck is said by that carry where it is \
+             among those kept, since the carry was ordered as Carried says it, by the \
+             word itself and its own time where it isn't, and any other word of the \
+             node's is read ahead of the carry"
+        );
+    }
+
     /// The node's cells say how each stands in words of their own, and
     /// a paused one's has been `stuck` and is to be `paused` (VTE40Q,
     /// 2026-12-14). This rule reads a session's record and never those
@@ -1010,7 +1123,8 @@ mod tests {
             "unreachable",
             "by the node's word alone, what it asked still counts nowhere"
         );
-        let stuck = json!({"busy": false, "stuck": {"on": "REEF01"}});
+        let stuck = json!({"busy": false, "stuck": {"why": "peer-silent", "since": NOON,
+            "by": "session", "of": "[4c1d09aa] to REEF01"}});
         assert_eq!(
             stands(&away(&stuck)),
             "unreachable",

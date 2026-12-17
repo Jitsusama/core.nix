@@ -155,8 +155,8 @@ they spoke in the log it left. A start its node says has no person
 is nobody's ask. Where a node can be asked of the start, a log
 from before starts were kept has its first line left out, and a
 roll from before says nothing. A session nobody is behind is held
-to the list; its refusal tells it to say what it would post to its
-orchestrator or to the session that started it, and never to have
+to the list; its refusal tells it to say what it would post to the cell
+that asked for its work or to the session that started it, and never to have
 the person type; where they read the session themselves it posts
 once they have said anything there. Each review and
 remark that lands is written to `<state>/review/posted.jsonl`
@@ -474,7 +474,11 @@ their return and refused until then, a remark, a review and an act
 alike. Otherwise, where the session has no screen to ask on, as
 inside a subagent, a remark or a review is refused, never sent,
 since it goes out in the person's name (`confirmBatch`), and an act
-of `review_offer` goes ahead (`confirmWrite`).
+of `review_offer` goes ahead (`confirmWrite`). A session its host
+bound with no screen of pi's has a person, reading it from a window
+that is not pi's: there the refusal says the session could not ask
+and sends the agent to its own reply, and the act that goes ahead
+is reported to the transcript as its panel would have shown it.
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments
@@ -899,7 +903,9 @@ the merge with the gate not run again where a yes stands
   twelve characters of a commit, for a change bound for `main`.
 - That commit is where the base stands on origin now, or an ancestor
   of it with no path moved since that the change moves too. The
-  checkout is asked this of its own objects, nothing fetched.
+  checkout is asked this of its own objects, and fetches the base
+  from origin first (`git fetch origin` of that one branch, whole)
+  where it doesn't hold where the base stands now.
 
 The answer then says the gate was not run again here, with the
 status's own words and the minute it was written, and its details
@@ -907,7 +913,8 @@ carry `mergeGate: "standing"`. The host still judges the merge, and
 the base is read once more after the merge is approved, as for any
 gate. Anything else runs the gate as before: no such status, a
 failure or a pending one, a yes past its minutes, a base that moved
-a path of the change's, a checkout that lacks one of the commits, a
+a path of the change's, a base that couldn't be fetched, a checkout
+that still lacks one of the commits, a
 host that can't be read or reads no statuses, or a file that can't
 be read as one. Where the gate then refuses, the refusal opens with
 why the yes wasn't taken. It reads paths alone, not what a moved
@@ -980,7 +987,10 @@ nothing built. One move of the base goes on to the merge, since a
 busy base moves under nearly every read: a base that still holds
 the commit the gate read it at and has moved no path the change
 moves, asked of the checkout's own objects as a standing yes's base
-is, and the answer says the move. A backend that doesn't report the head can't be
+is, fetched the same way, and the answer says the move. A move that
+couldn't be read, as where that fetch fails, is refused in words of
+its own: merge again as it stands, with no word of a rebase, which
+would cost the head its gate. A backend that doesn't report the head can't be
 gated, and says so before the gate runs. A push during the
 confirmation after the gate is left to the backend's own guard:
 the merge is held to the head the gate was handed. No backend

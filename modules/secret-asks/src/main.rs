@@ -132,8 +132,8 @@ fn ask_help() -> Help {
             "the variable it's given in, RELEASED if not",
         )
         .option("--session NAME", "who asks, you if not")
-        .option("--quest-id ID", "the quest it's for, with --quest-title")
-        .option("--quest-title TITLE", "that quest's title")
+        .option("--quest-id ID", "the hypha it's for, with --quest-title")
+        .option("--quest-title TITLE", "that hypha's title")
         .words_unsaid()
         .exit(
             Exit::Failed,

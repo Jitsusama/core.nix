@@ -20,6 +20,9 @@ The parts of `../steer.rs` kept apart from it:
   before either step, for a writer that asks its mark of another
   process, and the one sum both writers of an inbox name a steer's
   mark by.
+- `node_lays.rs`: what only its node lays on an ordered carry's
+  steer, and the passing over of an asker's word of it that has a
+  shape the node never gives it.
 - `waking.rs`: the wake file a steer writes where a parked session's
   holder looks for it, which steers wake none and so count for none
   waiting unread, and what is said of a wake that can't be written

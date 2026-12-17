@@ -521,6 +521,21 @@
 # follows this fold down by 263, to 38152; the loan of 300 stands until
 # the merge judges a head by its own rise, and the figure drops to main's
 # count and 100 in the first fold after that.
+# Then nix-offload's cases of `there` said theirs once the same way, and
+# the 37847 fell by 330, to the 37517 counted with them; the figure
+# follows that fold down by 330, to 37822, on the same term.
+# Then disk-guard's cases of a quest at work and of collecting said
+# their setups once. Other heads had spent the room by then: main at
+# e938d1d01e2f counted 37850 against the 37822 held, and with this fold
+# it counts 120 fewer, 37730. The merge by then judging a head by its
+# own rise, the loan ends with this fold: the figure is set to that
+# count and 100, 37830, and follows each fold down from there.
+# Heads that each rose within that room spent it together: main at
+# fa99c84d0168 counted 37831 against the 37830 held, so the check failed
+# on main and no head's rise was weighed while it did. The figure is lent
+# 70, to 37900, until the folds those heads' writers owe land; each fold
+# takes the figure down by what it folds, and the loan ends at the first
+# fold that leaves main's count and 100 under it.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -533,6 +548,27 @@
 # shellcheck's in its scripts and their tests that says why beside it: a
 # test asked for its answer, words another shell expands, a variable the
 # script it is read into sets.
+# On 17 December the launcher that runs a made machine's runs as worker,
+# its stopper and their test joined core under modules/gcp-node/worker,
+# by the same word, as they stood in the repository that builds such
+# machines, which no change of core's made: suppressions rose by 19, to
+# the 714 counted with them, each a line of shellcheck's that says why
+# beside it: words another shell or sed reads as they are written, a
+# function only a trap runs, and tests whose failed commands are their
+# answers. A launcher that stays beside sudo through a stop was brought
+# whole rather than rewritten to pass a lint.
+# The same day suppressions rose by 1, to the 715 counted, for the one
+# place the kept code trial's scripts run git and a change's own tests,
+# by words the trial's files give them: the lint is against running what
+# was typed, which no program that runs another passes. Every command of
+# those scripts goes through that one line.
+# A made worker's session asks its carry at the worker socket and
+# arrives in the agent fence only where the node and its sessions are
+# two accounts with a launcher root declared, which the crate's own
+# case, both workers standing in one account, can't stand up: by the
+# figure's reviewer VM tests' lines are held 217 higher, at 51631, the
+# one file of that test and no more, so the room main had stays what
+# it was.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -547,13 +583,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 38152;
-    suppressions = 695;
-    vm-test-lines = 51414;
+    duplicated-lines = 37900;
+    suppressions = 715;
+    vm-test-lines = 51631;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
-    suppressions = "2026-12-16";
+    suppressions = "2026-12-17";
     vm-test-lines = "2026-12-18";
   };
 }

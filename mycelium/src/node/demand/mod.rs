@@ -25,6 +25,7 @@ use crate::made::{Book, Doubt, Made, Marks, Via};
 use crate::offer::Costs;
 
 mod cordons;
+mod heard;
 mod marked;
 mod name;
 mod taints;
@@ -34,7 +35,7 @@ use marked::Shown;
 pub use marked::marked;
 pub use name::{MOST_NAME_BYTES, names_a_machine};
 use taints::Taints;
-pub use taints::{Tainted, taint, taints_said};
+pub use taints::{Tainted, UNREAD, taint, taints_said};
 
 /// How long a room made for agents stands with no work in it or on its
 /// way ([`Seen::how_used`]) before it is let go: long enough that a cell
@@ -77,10 +78,12 @@ pub struct Demand {
     pub makes: Arc<Makes>,
     /// The file `--vias-taints` names, if any, and what is held of it.
     taints: Taints,
-    /// The machines this node keeps work off of its own accord.
+    /// The machines this node turns new work from of its own accord.
     cordons: cordons::Cordons,
     /// The runs this node turned away for want of cores or memory.
     waits: waited::Waits,
+    /// What it has seen of the nodes that say they cordon machines.
+    heard: heard::Heard,
 }
 
 /// The marks of each machine made, by name, with the place it was made
@@ -170,12 +173,13 @@ impl Demand {
             taints: Taints::at(given.taints),
             cordons: cordons::Cordons::default(),
             waits: waited::Waits::default(),
+            heard: heard::Heard::default(),
         }
     }
 
     /// What the taints file says now, read at each ask, as the agent
     /// rooms are, and held between its reads as `taints.rs` says, and
-    /// beside it each machine this node keeps work off itself
+    /// beside it each machine this node turns new work from itself
     /// ([`Demand::cordon`]).
     #[must_use]
     pub fn tainted(&self) -> Tainted {
@@ -184,15 +188,38 @@ impl Demand {
         tainted
     }
 
-    /// Keeps new work off `machine` from now, for `why`, as a taint by
-    /// the cordon's key that refuses outright, in memory alone: a node
-    /// that starts again has forgotten it.
+    /// What [`Demand::tainted`] says, and beside it the cordon of each
+    /// of `machines`, the others of the realm at `now`, that a node
+    /// this one believes says it cordons (`heard.rs`), `spoke` saying
+    /// whether a link spoke of a machine since this node began.
+    #[must_use]
+    pub fn tainted_among(
+        &self,
+        machines: &[facts::Machine],
+        spoke: impl Fn(&str) -> bool,
+        now: tokio::time::Instant,
+    ) -> Tainted {
+        let mut tainted = self.tainted();
+        self.heard.join(machines, spoke, now, &mut tainted);
+        tainted
+    }
+
+    /// Turns new work from `machine` from now, for `why`, as a taint
+    /// by the cordon's key that only prefers not, in memory alone: a
+    /// node that starts again has forgotten it.
     pub fn cordon(&self, machine: &str, why: &str) {
         self.cordons.keep(machine, why);
     }
 
-    /// Keeps work off `machine` no longer of this node's own accord,
-    /// answering whether it did.
+    /// The machines this node cordons itself, in the order of their
+    /// names.
+    #[must_use]
+    pub fn cordoned(&self) -> Vec<String> {
+        self.cordons.names()
+    }
+
+    /// Turns new work from `machine` no longer of this node's own
+    /// accord, answering whether it did.
     pub fn uncordon(&self, machine: &str) -> bool {
         self.cordons.lift(machine)
     }

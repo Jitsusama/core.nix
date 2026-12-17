@@ -47,7 +47,7 @@ use crate::room::Limit;
 
 mod hours;
 pub(crate) mod moves;
-mod pack;
+pub(crate) mod pack;
 mod paid;
 mod part;
 mod shown;
@@ -55,10 +55,10 @@ mod would;
 
 pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
 pub use moves::WouldMove;
-pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
+pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld, read_past};
 pub use paid::Paid;
 pub use shown::said;
-pub use would::{Act, Would};
+pub use would::{Act, Would, at_work};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";
@@ -416,7 +416,7 @@ pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) ->
     if imbalance.is_some_and(|spread| spread > IMBALANCE) {
         flags.push(Flag::Imbalanced);
     }
-    let pack = pack::read(machines, sessions, &loads, now).map(Box::new);
+    let pack = pack::read(machines, sessions, &loads, now, &[]).map(Box::new);
     Reading {
         measures: MEASURES.to_owned(),
         at: now.to_string(),

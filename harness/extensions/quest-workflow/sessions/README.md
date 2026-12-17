@@ -52,8 +52,16 @@ of every session is here.
   hypha open with nobody alive, looked for an hour apart at the least,
   and one with a second live session; each once a day, and which were
   said kept in a small file of the realm's.
+- `home-seal.ts`: this machine's copy of a hypha sealed as home
+  sealed it, for that look where a node says home ended one a worker
+  machine still holds open: its status, and its Journey naming the
+  scratch and trees that still stand here. It removes nothing.
 - `first-read.ts`: the necromass a session with no turns yet is told
   first, the newest a cell on its quest left as it ended.
+- `left-close.ts`: what a close the person left is told, and the
+  two roads their word in the session still has to it: a yes as
+  their next line, and a press of the row put back for a call
+  inside a run a line of theirs began.
 - `far-parks-asked.ts`: what a call that seals a hypha says to the
   sessions parked on it that no wake file here reaches, and which
   hyphae a call sealed.

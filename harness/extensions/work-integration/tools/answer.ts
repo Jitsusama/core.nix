@@ -162,7 +162,7 @@ export async function answerWork(
 			case "rebase":
 			case "resume":
 			case "abandon":
-				return await replay(exec, found, action, args.onto, signal);
+				return await replay(exec, found, action, args, signal);
 			case "stack":
 			case "track":
 			case "untrack":

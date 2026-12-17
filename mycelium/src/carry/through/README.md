@@ -8,8 +8,11 @@ What `../through.rs` keeps apart from itself for its length:
 - `looks.rs`: how long the hands sleep between two looks at what a
   wait is for: little before a wait's first look and twice as long
   before each after it, up to the steady pace.
+- `mark_named.rs`: whether a session's name can name a mark in a
+  handover, and whether a line is the one line a mark keeps.
 - `may_be_given.rs`: whether a worker may be given a session on a
-  quest for a carry asked from here, or why none is.
+  quest for a carry asked from here, or one a worker this node
+  made told it of, or why none is.
 - `named_in.rs`: which process the system's list of locks names as
   holding a done file.
 - `pi_carry_said.rs`: why `pi-carry` failed, as a carry says it: what

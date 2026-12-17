@@ -1,0 +1,43 @@
+# Bring Her Over a Floating Window Nose First and Bat With a Lifted Paw: pull request 11974 of this repository, as a session is asked for it.
+from = "Pull request 11974 of Jitsusama/core.nix, merged as 02033d813b; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/margin-cat/` (the cat that lives in the desktop's margin: JavaScript read by QML, her drawings in `modules/theme/`). Her cases run as one flake check: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds it in about two minutes and sees uncommitted files. The check that runs this change's cases is: `the-margin-cat-sits-above-its-column`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Bring Her Over a Floating Window Nose First and Bat With a Lifted Paw
+
+## Problem
+
+Joel, 15 December: "the batting does not look like her paw is attached to her" and "jumping on to any surface makes sense". Two places still showed her old drawings. Climbing a floating window's side she went from her walk to clinging with no drawing between, came over its top nose down and crouched a quarter turn round; sprung up beside one she stretched twice in the air. Playing with her yarn or a butterfly, she stared straight out past it, then a paw was out low on it from nowhere and back again.
+
+## Solution
+
+Onto a floating window she rears to its side out of her walk and comes over its top nose first, at her walking pace, and lands only where she stops; where its top is over the screen's top she walks on as before. Sprung up beside one she makes one leap: stretched as she rises, tucked over its corner, reaching down onto its top.
+
+At her yarn or a butterfly by her paws she stares first, in two new drawings (`eyeing`, `eyeingSwish`): her face turned to it and down, her tail's tip twitching. Her bat, now 200 ms rather than 160, brings her paw up, through and out low, a drawing each; walked up to the yarn she is half turned first and swings in what is left. She sets the paw down as she looks after the yarn and after she has pinned it. Beat names are unchanged.
+
+The ledge lookups move from `MarginCatFloats.js` to `MarginCatLedges.js` to keep the first under its 500 lines.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/margin-cat/tests/margin-cat-floats.qml`, `modules/margin-cat/tests/margin-cat-games.qml`, `modules/theme/checks.nix`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

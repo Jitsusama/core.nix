@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use super::super::{Flag, IMBALANCE, Load, Reading, why_kept};
+use super::super::{Flag, IMBALANCE, Load, Pack, Reading, why_kept};
 use super::{aged, named, percent};
 use crate::swarm::unmarked;
 
@@ -221,6 +221,29 @@ pub(super) fn listed(machines: &[&str]) -> String {
         ([one], 0) => one.clone(),
         ([first @ .., last], 0) => format!("{} and {last}", first.join(", ")),
         (all, more) => format!("{} and {more} more", all.join(", ")),
+    }
+}
+
+/// What the pack's sentence says, after its figures, of the machines
+/// being emptied that hold runs or sessions still ([`Pack::laden`]):
+/// how many, the cores of their work that are weighed as landing on
+/// the rest, or that no machine is let go where one doesn't say its
+/// figures, and which, as [`listed`] names them. Nothing where none
+/// does.
+pub(super) fn laden(pack: &Pack) -> String {
+    let names: Vec<&str> = pack.laden.iter().map(String::as_str).collect();
+    let which = listed(&names);
+    let (those, their) = match names.len() {
+        0 => return String::new(),
+        1 => ("1 machine being emptied holds".to_owned(), "its"),
+        many => (format!("{many} machines being emptied hold"), "their"),
+    };
+    let still = format!("; {those} runs or sessions still");
+    match pack.laden_cores {
+        Some(cores) => format!(
+            "{still}, {their} {cores:.0} cores of work weighed as landing on the rest: {which}"
+        ),
+        None => format!("{still} and not each says its figures, so no machine is let go: {which}"),
     }
 }
 

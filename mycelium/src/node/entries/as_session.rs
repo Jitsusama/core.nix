@@ -225,7 +225,7 @@ impl<S: Store> Shared<S> {
         };
         Err(format!(
             "session {asker} reads none of session {session}'s entries: {here}'s {why}; ask \
-             its quest for them"
+             its hypha for them"
         ))
     }
 
@@ -289,8 +289,8 @@ pub(in crate::node) const ONLY_A_LINK: &str = "a session of another machine is r
 /// machine first, and last what the session may do.
 fn stays_here(here: &str, asker: &str, session: &str) -> String {
     format!(
-        "{here}'s node gives {asker} none of {session}'s entries: its quest names another \
-         realm or keeps its documents home; ask a session of that quest"
+        "{here}'s node gives {asker} none of {session}'s entries: its hypha names another \
+         realm or keeps its documents home; ask a session of that hypha"
     )
 }
 

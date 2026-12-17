@@ -129,19 +129,27 @@ line of its read, ends the look only once the node is read and a
 silent one told: so the ask is made once, and the read's line is
 written before its telling, which may take a minute. Such an ask's
 line is never written later either, and the looks after it say
-nothing, the commit being asked for already. An ask that can't itself
-be kept is said, its line written and its node read all the same, and
-only then ends the look, 69. The next look asks again, and each after
-it while the file stays so, building nothing: that moves the node of a
-Mac already there nowhere, though update-to-main then takes whatever
-the machine's own main has moved to. Where the green was set back
-behind the commit meanwhile, the next look gives the pass up instead.
-What is kept of an ask that ended badly ends its look the same way
-where it can't be written: one put off counts no further, one that
-failed is asked for as if for the first time, each said and each after
-the node a switch started is read. A giving up that can't be kept is
-told to nobody, since every look after would tell it again, and the
-commit is asked for at the next look. And a log that
+nothing, the commit being asked for already. A look does nothing
+whose ending it can't keep, read before it builds or asks without
+making or changing a file: it builds nothing where it can't write
+what it keeps of a pass or of a red, and asks for nothing where it
+can't write what it keeps of an ask that went through or of one that
+failed, since each would else be built or asked for again at every
+look, the ask a switch of the system each time. It says which file,
+writes one line of the record for it and ends the look, 69, at each
+look until the file can be written. A file that could be written as
+the look read it and can't be once the build or the ask has ended is
+said, and ends the look the same way once the node a switch started
+is read: an ask that went through has its line written, and the look
+after asks for nothing while the file stays so; a failure is taken
+as if none had been, its commit asked for again only once the file
+can be written; a giving up, of an ask or of a pass under a green
+set back, is told to nobody, since every look after would tell it
+again. What is kept of an ask
+put off is not read so, since one put off switches nothing: where it
+can't be written its refusals count no further, which is said and
+ends the look the same way. A wait that can't be remembered is a line
+of the record at each look, and ends its look so too. And a log that
 can't be written ends no look, which then builds, asks and tells with
 nothing said of it but in the record's lines. What is held so
 is a record or a log that fails by itself, as where a folder lies at

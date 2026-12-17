@@ -44,36 +44,33 @@ export async function ask(
 	return said === "" ? undefined : said;
 }
 
-/** Where origin's own branches are tracked; trunk must be one of them. */
-const ORIGIN_REFS = "refs/remotes/origin/";
-
 /**
- * The remote's trunk as a ref, or nothing when the checkout has no
- * remote trunk to judge by. A local trunk is not asked, since a commit
- * on it may never have been pushed.
+ * The trunk of `remote`, origin unless another is named, as a ref, or
+ * nothing when the checkout has no trunk of that remote's to judge by.
+ * A local trunk is not asked, since a commit on it may never have been
+ * pushed.
  *
- * origin/HEAD is taken only when it names one of origin's own branches
- * and that branch is there: one left dangling by a rename, or pointed at
- * a local branch by hand, falls back to origin/main rather than judging
- * by something that is not the remote's trunk.
+ * The remote's HEAD is taken only when it names one of the remote's own
+ * branches and that branch is there: one left dangling by a rename, or
+ * pointed at a local branch by hand, falls back to the remote's main
+ * rather than judging by something that is not the remote's trunk.
  */
 export async function remoteTrunk(
 	exec: Exec,
 	checkout: string,
+	remote = "origin",
 ): Promise<string | undefined> {
+	// Where the remote's own branches are tracked; trunk must be one of them.
+	const refs = `refs/remotes/${remote}/`;
 	const git = (...args: string[]) => exec("git", ["-C", checkout, ...args]);
 	const there = async (ref: string) =>
 		(await git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`)).code ===
 		0;
-	const head = await git("symbolic-ref", "--quiet", `${ORIGIN_REFS}HEAD`);
+	const head = await git("symbolic-ref", "--quiet", `${refs}HEAD`);
 	const named = head.code === 0 ? head.stdout.trim() : "";
-	if (
-		named.startsWith(ORIGIN_REFS) &&
-		named !== `${ORIGIN_REFS}HEAD` &&
-		(await there(named))
-	)
+	if (named.startsWith(refs) && named !== `${refs}HEAD` && (await there(named)))
 		return named;
-	const main = `${ORIGIN_REFS}main`;
+	const main = `${refs}main`;
 	return (await there(main)) ? main : undefined;
 }
 

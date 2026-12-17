@@ -1,0 +1,96 @@
+# Overlaps
+
+Two cells on the same work, or on work that clashes, were found
+by a hub, by the person or at a merge, and nothing kept that they
+settled it. On 9 December Joel met several cells on one quest:
+"that is not supposed to be possibleec right?" and "I thought
+every cell is meant to have its own purpose". By one machine's
+node on 16 December, three quests had more than one live session,
+of 22, 4 and 2, on up to four machines, and no line anywhere said
+who held what. The session that loaded a quest was told of
+another only where both ran on one machine, by session id and
+with no rule.
+
+So each session is told by its own harness, the cells settle it
+between them by a rule every one of them reads, and what each
+said is written in its quest's record. Nothing here rules:
+"Having somebody own an issue does not scale" (12 November).
+
+## What a Session Is Told
+
+At each prompt a session on a quest reads the presences that name
+its quest (`lib/mesh/on-quest.ts`). A session counts only where
+the machine says it surely runs: not ended, not at rest, and with
+a process that answers. One that can't be told is left out, since
+a stale record named as a live peer teaches a reader to pass over
+the telling.
+
+While it has not said what it holds, the session is told who the
+others are, by address and machine, what stance each has taken,
+and the rule (`overlapSaid` in `lib/mesh/overlap.ts`). The words
+are the harness's own, filled only with a quest id, addresses,
+machine names and counts: never a peer's words. It is standing
+context (`mesh-overlap`), so it is said once, said again only
+when it changes, kept through a compaction, and starts no turn.
+
+A session that has said hears of its quest again only where what
+was said can't stand beside its own word: it holds the whole and
+so does another, or every session says it holds none. A newcomer
+is told at its start and carries the settling to the others, so a
+fleet of helpers is not told of each joiner.
+
+## The Rule
+
+One holds the whole and the others end or take a named part of
+it, or each holds a named part of one purpose. The cells apply
+it; what two can't settle goes to the network as a need, never
+to a steward or an orchestrator for a ruling.
+
+What a cell holds is where the others bring what touches it,
+never ground closed to them, and work goes on while it is
+settled: "we need to scale by collaborating, not by creating
+fiefdoms" (25 November) and "we can't slow down work" (26
+November). The rule says so each time it is told.
+
+A quest with several live sessions is settled when every one of
+them has said what it holds, at most one says the whole, and not
+all say none (`questStanding`).
+
+## The Record
+
+`attachments/overlaps-from-<machine>.jsonl` in the quest's folder,
+a line a saying, appended whole. A file a machine because the
+node shares a quest's folder between machines and takes no file
+two of them changed. Every reader lays all of a quest's files
+together, oldest first, and passes over a torn line.
+
+- `told`: the harness told this session of other live sessions on
+  its quest. `{ kind, at, quest, cell, session, about, with }`,
+  written once for each session it had not been told of.
+- `holds`: a cell said what it holds. The same fields, with `how`
+  (`whole`, `part` or `none`), `holds` (its words, one line, at
+  most 300 characters) and `found` (who found the overlap:
+  `harness`, `cells`, `hub`, `person` or `merge`).
+
+`about` is `quest` for sessions sharing the quest itself, and
+otherwise the cells' own words for what two quests share, each
+side written in its own quest's record. `found` is `harness`
+where a `told` line of the session came first, and else what the
+cell said, `cells` when it said nothing.
+
+Each saying is a Journey entry too, so the record reads without
+the file. The time an overlap took to settle is its last `holds`
+line less its first `told`.
+
+## mesh_settle
+
+Loaded on demand. With nothing given it reads how the session's
+quest stands: who is on it, what each said, the other's words in
+quotes, and whether it is settled. With `how` it writes the
+session's own saying. It sends nothing for a shared quest, since
+every session on it reads the one record.
+
+With `with` and `about` it writes the session's side of work
+shared with cells on other quests, and tells each of them that
+is on the mesh once, as an fyi that starts no turn, to say its
+own side in its own record.

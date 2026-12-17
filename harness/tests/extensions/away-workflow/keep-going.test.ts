@@ -4,10 +4,13 @@ import {
 	afterRun,
 	combine,
 	earlierAskOf,
+	earlierBlockedOf,
 	freshMemory,
 	MAX_IDLE_RUNS,
 	MAX_NUDGES,
+	NOTHING_RUN,
 	type RunSummary,
+	restsQuiet,
 	summarize,
 } from "../../../extensions/away-workflow/keep-going.ts";
 
@@ -239,7 +242,7 @@ describe("after a run, while the person is away", () => {
 });
 
 describe("reading a run from pi's messages", () => {
-	it("takes the last assistant text, every tool call, and whether it was stopped", () => {
+	it("takes the last assistant text, every tool call, those that may change something, and whether it was stopped", () => {
 		const run = summarize([
 			{ role: "assistant", content: [{ type: "toolCall", name: "read" }] },
 			{ role: "toolResult", content: [] },
@@ -254,7 +257,49 @@ describe("reading a run from pi's messages", () => {
 			},
 		]);
 
-		expect(run).toEqual({ lastText: "last", toolCalls: 2, aborted: true });
+		expect(run).toEqual({
+			lastText: "last",
+			toolCalls: 2,
+			changes: 1,
+			aborted: true,
+		});
+	});
+
+	it.each([
+		["read", 0],
+		["review_see", 0],
+		["mesh_read", 0],
+		["standing", 0],
+		["bash", 1],
+		["edit", 1],
+		["mesh_send", 1],
+		["a_tool_nobody_listed", 1],
+	])("counts a call to %s as %i that may change something", (name, changes) => {
+		const content = [{ type: "toolCall", name }];
+
+		expect(summarize([{ role: "assistant", content }]).changes).toBe(changes);
+	});
+
+	it("counts a call with no name as one that may change something", () => {
+		const content = [{ type: "toolCall" }];
+
+		expect(summarize([{ role: "assistant", content }]).changes).toBe(1);
+	});
+
+	it("reads a run that made no call as having changed nothing, and one nobody counted as unknown", () => {
+		expect(summarize([]).changes, "no call made").toBe(0);
+		expect(NOTHING_RUN.changes, "nothing run").toBe(0);
+		const uncounted = { lastText: "b", toolCalls: 1, aborted: false };
+
+		expect(
+			combine(NOTHING_RUN, uncounted).changes,
+			"a part nobody counted",
+		).toBeUndefined();
+		expect(
+			combine({ ...uncounted, changes: 2 }, { ...uncounted, changes: 1 })
+				.changes,
+			"two parts counted",
+		).toBe(3);
 	});
 
 	it("adds up a run that ended more than once before it settled", () => {
@@ -291,6 +336,7 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 		expect(run).toEqual({
 			lastText: "Told the peer.",
 			toolCalls: 0,
+			changes: 0,
 			aborted: false,
 			repliedAt: 2_300,
 			earlierAsk: { lastText: ASK, endedAt: 1_500 },
@@ -382,5 +428,172 @@ describe("an ask a reply ended on, with a reply after it in the same settling", 
 		expect(cut("toolUse").earlierAsk).toBeUndefined();
 		expect(cut("error").earlierAsk).toBeUndefined();
 		expect(cut("aborted").earlierAsk).toBeUndefined();
+	});
+
+	const BLOCKED = "Blocked: the deploy key to turn.";
+
+	it("has a `Blocked:` beside it, kept until a reply ends Done:, Waiting: or on another", () => {
+		const kept = (...after: string[]) =>
+			earlierBlockedOf(
+				summarize(
+					[
+						said(BLOCKED, { timestamp: 1_000, durationMs: 500 }),
+						...after.map((one) => said(one)),
+					],
+					9_000,
+				),
+			);
+		const block = { lastText: BLOCKED, endedAt: 1_500 };
+
+		expect(kept("Told the peer.")).toEqual(block);
+		expect(kept(ASK)).toEqual(block);
+		expect(kept(ASK, "Told the peer.")).toEqual(block);
+		expect(kept("Needs you: nothing")).toEqual(block);
+		expect(kept("Done: a peer turned it.")).toBeUndefined();
+		expect(kept("Done: a peer turned it.", "Told.")).toBeUndefined();
+		expect(kept("Waiting: the merge.", "Told.")).toBeUndefined();
+		expect(kept("Blocked: their word.")).toBeUndefined();
+		expect(kept("Blocked: their word.", "Told.")).toEqual({
+			lastText: "Blocked: their word.",
+			endedAt: 9_000,
+		});
+	});
+
+	it("brings no `Blocked:` back in runs added up after a reply ended it", () => {
+		const blocked = summarize([said(BLOCKED), said("Waiting on j27.")], 1_000);
+		const answer = summarize(
+			[said("Done: j27 turned it."), said("Told.")],
+			2_000,
+		);
+
+		expect(blocked.earlierBlocked).toBeDefined();
+		expect(combine(blocked, answer).earlierBlocked).toBeUndefined();
+		expect(
+			combine(blocked, summarize([said("Told.")], 2_000)).earlierBlocked,
+		).toEqual({ lastText: BLOCKED, endedAt: 1_000 });
+	});
+});
+
+// An absence lists no `Needs you:` line, and its send-back named none.
+describe("an ask a reply ended on while the person is away", () => {
+	const ASK = "Two ways on.\n\nNeeds you: say which of the two.";
+	const KEPT = { lastText: ASK, endedAt: 1_000 };
+	const asks = (toolCalls = 1): RunSummary => ({
+		...ran(ASK, toolCalls),
+		repliedAt: 1_000,
+	});
+	const NAMED =
+		'asks the person: "say which of the two.". It has reached nobody';
+	const RESTS =
+		'This session rests with a question for the person: "say which of the two.". Away mode stopped';
+	/** The verdict once `memory`'s session is sent back no more. */
+	const stopped = (memory: ReturnType<typeof freshMemory>) => {
+		let verdict = afterRun(ran("ok", 0), ABSENCE, memory);
+		while (verdict.kind === "nudge")
+			verdict = afterRun(ran("ok", 0), ABSENCE, memory);
+		return verdict;
+	};
+
+	it("is named in its send-back and handed on with it, once", () => {
+		const memory = freshMemory();
+
+		const first = afterRun(asks(), ABSENCE, memory);
+		const next = afterRun(ran("Told the peer."), ABSENCE, memory);
+
+		expect(first).toMatchObject({ kind: "nudge", ask: KEPT });
+		expect(first.kind === "nudge" && first.text).toContain(
+			`Your last reply ${NAMED}`,
+		);
+		expect(next.kind === "nudge" && next.text).toContain(
+			`An earlier reply of yours ${NAMED}`,
+		);
+		expect(next).not.toHaveProperty("ask");
+	});
+
+	it("is named where a reply to a peer followed it before the run settled", () => {
+		const run = { ...ran("Told the peer."), earlierAsk: KEPT };
+
+		const verdict = afterRun(run, ABSENCE, freshMemory());
+
+		expect(verdict).toMatchObject({ kind: "nudge", ask: KEPT });
+		expect(verdict.kind === "nudge" && verdict.text).toContain(
+			`An earlier reply of yours ${NAMED}`,
+		);
+	});
+
+	it("is handed on once the session is sent back no more, and opens the note", () => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+
+		const verdict = stopped(memory);
+
+		expect(verdict).toMatchObject({ kind: "stop", ask: KEPT });
+		expect(verdict.kind === "stop" && verdict.note).toContain(RESTS);
+		expect(afterRun(ran("ok"), ABSENCE, memory)).toEqual({ kind: "quiet" });
+	});
+
+	it("is handed on by the run that makes it after the sending back stopped", () => {
+		const memory = freshMemory();
+		expect(stopped(memory)).not.toHaveProperty("ask");
+
+		expect(afterRun(asks(), ABSENCE, memory)).toEqual({
+			kind: "quiet",
+			ask: KEPT,
+		});
+		expect(afterRun(ran("ok"), ABSENCE, memory)).toEqual({ kind: "quiet" });
+	});
+
+	it.each([
+		"Done: the goal is met.",
+		"Waiting: on the merge of the pull.",
+		"Blocked: say which of the two.",
+		"A peer answered it.\n\nNeeds you: nothing",
+	])("is kept no longer once a reply ends %j", (text) => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+
+		afterRun(ran(text), ABSENCE, memory);
+
+		expect(restsQuiet(memory)).toEqual({ kind: "quiet" });
+		expect(stopped(memory)).not.toHaveProperty("ask");
+	});
+
+	it("is kept no longer once a reply before a run's last took it back", () => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+
+		afterRun({ ...ran("Told."), askCleared: true }, ABSENCE, memory);
+
+		expect(restsQuiet(memory)).toEqual({ kind: "quiet" });
+	});
+
+	it("gives way to the ask of a later reply", () => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+		const other = "Needs you: say when.";
+
+		afterRun({ ...ran(other), repliedAt: 5_000 }, ABSENCE, memory);
+
+		expect(restsQuiet(memory)).toEqual({
+			kind: "quiet",
+			ask: { lastText: other, endedAt: 5_000 },
+		});
+	});
+
+	it("is handed on as the absence ends, and only once", () => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+
+		expect(restsQuiet(memory)).toEqual({ kind: "quiet", ask: KEPT });
+		expect(restsQuiet(memory)).toEqual({ kind: "quiet" });
+	});
+
+	it("is not carried into the next absence", () => {
+		const memory = freshMemory();
+		afterRun(asks(), ABSENCE, memory);
+
+		afterRun(ran("ok"), { ...ABSENCE, since: "later" }, memory);
+
+		expect(restsQuiet(memory)).toEqual({ kind: "quiet" });
 	});
 });

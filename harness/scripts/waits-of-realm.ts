@@ -1,0 +1,368 @@
+/**
+ * The realm's waits on one named cell or machine for a UTC day, read
+ * from every machine by whoever asks, with no cell on any of them
+ * asked.
+ *
+ * Each machine counts its own waits (`waits-on-one.ts`) and writes
+ * them where a run asked from another machine may read them
+ * (`counts-shared.ts`). This asks each machine its node lists as
+ * ready for the day's file, by a run of `cat` there in the one form
+ * a session on a worker machine may ask a run in, reads its own
+ * machine's file where it lies, and says the
+ * machines side by side and their sum: the waits that day on a named
+ * cell or machine for an act any cell could safely do, the hours
+ * sessions stood in them, and the same for the acts one place must
+ * do. Under them it sums each act's waits over the seven days each
+ * machine's file holds.
+ *
+ * What a machine answers is read as a stranger's: its section, its
+ * day and every value are held to what such a count may hold
+ * (`notHeld`), and an answer that fails is said as unread, with why,
+ * never passed on. Questions are in no sum: one put on the mesh is
+ * heard on every machine, so each machine's count holds it.
+ *
+ * Node runs it as it stands, stripping the types:
+ *
+ *   node scripts/waits-of-realm.ts [--day YYYY-MM-DD]
+ *
+ * Without a day it reads the UTC day before today. The daily measure
+ * run by a timer ends on the same reading as a section of its own
+ * (`measure.ts`), so the realm's day is in the morning's report with
+ * no cell reading it out.
+ */
+
+import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { hostname } from "node:os";
+import { join } from "node:path";
+import { COUNTS_IN_HOME, countsDir } from "../lib/internal/counts-folder.ts";
+import { isRecord } from "../lib/internal/record.ts";
+import { notHeld, wordsOf } from "./counts-shared.ts";
+import { machinesListed } from "./runs-refused-there.ts";
+
+const DAY_MS = 86_400_000;
+
+/** The section each machine is asked for. */
+const SECTION = "waits-on-one";
+
+/**
+ * How long one machine is waited on for its file: one with room
+ * answers in two seconds, and a run waits its turn on a busy one.
+ */
+const ASKED_WITHIN_MS = 20_000;
+
+/** How many machines are asked at once. */
+const AT_ONCE = 16;
+
+/** The largest answer read from a machine, in bytes. */
+const ANSWER_MOST_BYTES = 1024 * 1024;
+
+/** One machine's day, as its file says it. */
+export interface MachinesDay {
+	readonly sessions: number;
+	readonly needless: number;
+	readonly needlessHours: number;
+	readonly onePlace: number;
+	readonly onePlaceHours: number;
+	/** Each act's waits and hours over the days the file holds. */
+	readonly acts: readonly ActOver[];
+}
+
+/** An act's waits over the days a machine's file holds. */
+export interface ActOver {
+	readonly act: string;
+	readonly safely: string;
+	readonly waits: number;
+	readonly hours: number;
+}
+
+/** What a machine gave: its day, or why it gave none. */
+export type Read =
+	| { readonly machine: string; readonly day: MachinesDay }
+	| { readonly machine: string; readonly unread: string };
+
+/** `value` as a count of things or of hours, nought where it is neither. */
+function amount(value: unknown): number {
+	return typeof value === "number" && Number.isFinite(value) && value >= 0
+		? value
+		: 0;
+}
+
+/**
+ * The day `day` in `answer`, the text of a machine's file, or why it
+ * holds none that may be read. The reason is of fixed words and the
+ * check's own, which name a column and a row and never a value.
+ */
+export function dayIn(answer: string, day: string): MachinesDay | string {
+	let file: unknown;
+	try {
+		file = JSON.parse(answer);
+	} catch {
+		return "its answer is no file of a count";
+	}
+	if (!isRecord(file) || file.section !== SECTION || file.day !== day) {
+		return "its answer is no count of this day";
+	}
+	const { rows } = file;
+	if (!Array.isArray(rows)) return "its answer holds no rows";
+	const why = notHeld(rows, wordsOf(SECTION) ?? [], undefined);
+	if (why !== undefined) return why;
+	const held = rows.filter(isRecord);
+	const own = held.find((row) => row.kind === "day" && row.day === day);
+	if (own === undefined) return "its count holds no row of this day";
+	return {
+		sessions: amount(own.sessions),
+		needless: amount(own.needless),
+		needlessHours: amount(own["needless-hours"]),
+		onePlace: amount(own["one-place"]),
+		onePlaceHours: amount(own["one-place-hours"]),
+		acts: held.flatMap((row) =>
+			row.kind === "act" &&
+			typeof row.act === "string" &&
+			typeof row.safely === "string"
+				? [
+						{
+							act: row.act,
+							safely: row.safely,
+							waits: amount(row.waits),
+							hours: amount(row.hours),
+						},
+					]
+				: [],
+		),
+	};
+}
+
+/** `value` to two places, as a count's hours are said. */
+function hours(value: number): number {
+	return Math.round(value * 100) / 100;
+}
+
+/**
+ * The realm's day as a report: a row a machine that gave its day,
+ * their sum, each act's sum, and the machines that gave none with
+ * why. `reads` is every machine asked.
+ */
+export function renderRealm(day: string, reads: readonly Read[]): string {
+	const gave = reads.flatMap((read) => ("day" in read ? [read] : []));
+	const none = reads.flatMap((read) => ("unread" in read ? [read] : []));
+	const sum = (of: (one: MachinesDay) => number) =>
+		hours(gave.reduce((total, read) => total + of(read.day), 0));
+	const lines = [
+		`# Waits on One Named Cell or Machine Across the Realm, ${day}`,
+		"",
+		`${gave.length} of the ${reads.length} machines asked gave their day. A wait is a thing a session's own line said it waited on; its hours are how long that line stood. Questions are in no sum: each machine's count holds every question its mesh heard.`,
+		"",
+		"| Machine | Sessions | Waits any cell could have ended | Hours | Waits one place must end | Hours |",
+		"| --- | --- | --- | --- | --- | --- |",
+		...[...gave]
+			.sort(
+				(a, b) =>
+					b.day.needless - a.day.needless || a.machine.localeCompare(b.machine),
+			)
+			.map(
+				({ machine, day: one }) =>
+					`| ${machine} | ${one.sessions} | ${one.needless} | ${one.needlessHours} | ${one.onePlace} | ${one.onePlaceHours} |`,
+			),
+		`| **All ${gave.length}** | ${sum((one) => one.sessions)} | ${sum((one) => one.needless)} | ${sum((one) => one.needlessHours)} | ${sum((one) => one.onePlace)} | ${sum((one) => one.onePlaceHours)} |`,
+		"",
+	];
+	const acts = new Map<string, ActOver>();
+	for (const { day: one } of gave) {
+		for (const act of one.acts) {
+			const so = acts.get(act.act);
+			acts.set(act.act, {
+				...act,
+				waits: (so?.waits ?? 0) + act.waits,
+				hours: (so?.hours ?? 0) + act.hours,
+			});
+		}
+	}
+	if (acts.size > 0) {
+		lines.push(
+			"By act, over the seven days each machine's file holds:",
+			"",
+			"| Act | Could the waiting cell safely do it | Waits | Hours |",
+			"| --- | --- | --- | --- |",
+			...[...acts.values()]
+				.sort((a, b) => b.hours - a.hours || a.act.localeCompare(b.act))
+				.map(
+					(act) =>
+						`| ${act.act} | ${act.safely} | ${act.waits} | ${hours(act.hours)} |`,
+				),
+			"",
+		);
+	}
+	if (none.length > 0) {
+		const by = new Map<string, string[]>();
+		for (const { machine, unread } of none) {
+			by.set(unread, [...(by.get(unread) ?? []), machine]);
+		}
+		lines.push("Gave no day:", "");
+		for (const [why, machines] of by) {
+			lines.push(
+				`- ${machines.length}: ${why} (${machines.sort().join(", ")})`,
+			);
+		}
+		lines.push("");
+	}
+	return lines.join("\n");
+}
+
+/**
+ * The machines in `printed`, as `mycelium machines -o json` prints
+ * them, that say they are ready, or undefined where it lists none.
+ */
+export function readyIn(printed: string | undefined): string[] | undefined {
+	let answer: unknown;
+	try {
+		answer = JSON.parse(printed ?? "");
+	} catch {
+		return undefined;
+	}
+	const ok = isRecord(answer) ? answer.Ok : undefined;
+	const machines = isRecord(ok) ? ok.Machines : undefined;
+	if (!Array.isArray(machines)) return undefined;
+	return machines.flatMap((machine) =>
+		isRecord(machine) &&
+		typeof machine.name === "string" &&
+		machine.state === "ready"
+			? [machine.name]
+			: [],
+	);
+}
+
+/** This machine's own file of `day`, or nothing where it keeps none. */
+function ownFile(day: string): string | undefined {
+	try {
+		return readFileSync(join(countsDir(), day, `${SECTION}.json`), "utf8");
+	} catch {
+		// Not counted here that day, or not offered.
+		return undefined;
+	}
+}
+
+/**
+ * What `machine` answers when asked for its file of `day`, or
+ * nothing. This machine is asked nothing: no run names the machine
+ * it is asked from.
+ */
+function asked(machine: string, day: string): Promise<string | undefined> {
+	if (machine === hostname()) return Promise.resolve(ownFile(day));
+	const file = `${COUNTS_IN_HOME}/${day}/${SECTION}.json`;
+	return new Promise((resolve) => {
+		execFile(
+			"mycelium",
+			[
+				"run",
+				"--need",
+				`machine=${machine}`,
+				"--",
+				"sh",
+				"-c",
+				`cat "$HOME/${file}"`,
+			],
+			{
+				encoding: "utf8",
+				maxBuffer: ANSWER_MOST_BYTES,
+				timeout: ASKED_WITHIN_MS,
+			},
+			(failed, out) => resolve(failed ? undefined : out),
+		);
+	});
+}
+
+/**
+ * Each of `machines`' day, a few asked at once through `ask`, in the
+ * order they were given. A machine that answers nothing keeps no
+ * file of the day, refused the run or had no room for it in time.
+ */
+export async function readRealm(
+	machines: readonly string[],
+	day: string,
+	ask: (machine: string, day: string) => Promise<string | undefined> = asked,
+): Promise<Read[]> {
+	const reads: Read[] = [];
+	const left = [...machines.entries()];
+	const one = async (): Promise<void> => {
+		for (let next = left.shift(); next; next = left.shift()) {
+			const [at, machine] = next;
+			const answer = await ask(machine, day);
+			const read =
+				answer === undefined
+					? "it gave no file of the day, or no answer"
+					: dayIn(answer, day);
+			reads[at] =
+				typeof read === "string"
+					? { machine, unread: read }
+					: { machine, day: read };
+		}
+	};
+	await Promise.all(Array.from({ length: AT_ONCE }, one));
+	return reads;
+}
+
+/**
+ * The realm's `day` as a section of the daily measure: the machines
+ * `listed` gives, each asked through `ask`. A node that lists no
+ * machines, or a reading that throws, is said in the section's
+ * place: a day's measure is worth more than one section of it.
+ */
+export async function realmSection(
+	day: string,
+	listed: () => string[] | undefined = () => readyIn(machinesListed()),
+	ask?: (machine: string, day: string) => Promise<string | undefined>,
+): Promise<string> {
+	const title = `## Waits on One Named Cell or Machine Across the Realm, ${day}\n\n`;
+	try {
+		const machines = listed();
+		if (machines === undefined) {
+			return `${title}This machine's node lists no machines to ask.\n`;
+		}
+		return renderRealm(day, await readRealm(machines, day, ask)).replace(
+			/^#/,
+			"##",
+		);
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `${title}Not read this time: ${why}\n`;
+	}
+}
+
+const USAGE = "Usage: node scripts/waits-of-realm.ts [--day YYYY-MM-DD]";
+
+/** The day a run was told, the day before `now` where it was told none, or nothing. */
+export function dayTold(
+	args: readonly string[],
+	now: number,
+): string | undefined {
+	if (args.length === 0) {
+		return new Date(now - DAY_MS).toISOString().slice(0, 10);
+	}
+	const [flag, day, ...more] = args;
+	const dated =
+		flag === "--day" &&
+		day !== undefined &&
+		more.length === 0 &&
+		/^\d{4}-\d{2}-\d{2}$/.test(day) &&
+		Number.isFinite(Date.parse(`${day}T00:00:00.000Z`));
+	return dated ? day : undefined;
+}
+
+async function main(): Promise<void> {
+	const day = dayTold(process.argv.slice(2), Date.now());
+	if (day === undefined) {
+		console.error(USAGE);
+		process.exit(2);
+	}
+	const machines = readyIn(machinesListed());
+	if (machines === undefined) {
+		console.error("This machine's node lists no machines to ask.");
+		process.exit(1);
+	}
+	process.stdout.write(renderRealm(day, await readRealm(machines, day)));
+}
+
+if (import.meta.main) {
+	await main();
+}

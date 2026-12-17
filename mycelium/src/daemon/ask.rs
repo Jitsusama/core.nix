@@ -76,6 +76,9 @@ pub enum What {
     /// lines it asks of each and how long it waits. The daemon that
     /// answers it reads and bounds it; this interface only hands it on.
     Recall(Value),
+    /// The sessions the viewers this client draws for show now, in
+    /// place of all its connection said before.
+    Shows(super::shows::Shown),
 }
 
 /// Why an ask can't be answered, by the interface's codes.
@@ -87,6 +90,14 @@ pub enum Refusal {
     UnknownKind(String),
     /// A line that isn't an ask at all.
     NotAnAsk(String),
+    /// A steer that is none by what it says, and why: nobody takes
+    /// it however often it is asked, where one that is
+    /// [`Self::Refused`] may be told once it is asked again.
+    NotASteer(String),
+    /// A steer handed nowhere because the machine its session runs
+    /// on is out of reach, and why: nothing of it was written, so
+    /// it may be kept and asked again as it stands.
+    Unreached(String),
     /// An ask understood, which the daemon couldn't do, and why.
     Refused(String),
 }
@@ -99,6 +110,8 @@ impl Refusal {
             Self::UnknownAsk(_) => "unknown-ask",
             Self::UnknownKind(_) => "unknown-kind",
             Self::NotAnAsk(_) => "not-an-ask",
+            Self::NotASteer(_) => "not-a-steer",
+            Self::Unreached(_) => "unreached",
             Self::Refused(_) => "refused",
         }
     }
@@ -110,7 +123,7 @@ impl Refusal {
             Self::UnknownAsk(ask) => format!("this node doesn't answer {ask:?}"),
             Self::UnknownKind(kind) => format!("this node holds no {kind:?}"),
             Self::NotAnAsk(why) => format!("not an ask: {why}"),
-            Self::Refused(why) => why.clone(),
+            Self::NotASteer(why) | Self::Unreached(why) | Self::Refused(why) => why.clone(),
         }
     }
 }
@@ -207,6 +220,11 @@ pub fn read(line: &str) -> Result<Ask, (Value, Refusal)> {
             why: value.get("why").and_then(Value::as_str).map(str::to_owned),
         },
         "recall" => What::Recall(value.clone()),
+        "shows" => {
+            let keys = value.get("keys").and_then(Value::as_array);
+            let unnamed = || refused(Refusal::NotAnAsk("a shows names no `keys`".to_owned()));
+            What::Shows(super::shows::Shown::read(keys.ok_or_else(unnamed)?))
+        }
         other => return Err(refused(Refusal::UnknownAsk(other.to_owned()))),
     };
     Ok(Ask { id, what })

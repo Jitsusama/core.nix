@@ -34,8 +34,8 @@
  * with no prefix has every ref listed for it.
  */
 
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import {
 	callSignal,
 	type Exec,
@@ -411,7 +411,7 @@ async function present(
  * update-ref transaction: deleting first frees a name such as `x` that a
  * ref `x/y` written after needs. Answers why not, or nothing.
  */
-async function setRefs(
+export async function setRefs(
 	git: ViewGit,
 	gone: readonly string[],
 	set: readonly (readonly [string, string])[],
@@ -465,7 +465,7 @@ export function gitIn(exec: Exec, path: string): ViewGit {
 		// kept in the tree's own .git, which goes with it if it's refused.
 		let folder: string | undefined;
 		try {
-			folder = mkdtempSync(join(path, ".git", "carry-in-"));
+			folder = mkdtempSync(join(await keptIn(run, path), "carry-in-"));
 			const file = join(folder, "in");
 			writeFileSync(file, `${lines.join("\n")}\n`);
 			return await exec("sh", [
@@ -504,6 +504,23 @@ export function gitIn(exec: Exec, path: string): ViewGit {
 			fed: (lines, ...args) => timed(seconds, () => fed(lines, args)),
 		}),
 	};
+}
+
+/**
+ * Where the tree at `path` keeps what git holds of it: its `.git`, or
+ * for a tree cut as a worktree, whose `.git` is a file, the folder git
+ * names for it in the checkout it was cut from. Throws where git names
+ * none, rather than have a file written wherever an empty word leads.
+ */
+async function keptIn(run: ViewGit["run"], path: string): Promise<string> {
+	const own = join(path, ".git");
+	if (statSync(own, { throwIfNoEntry: false })?.isDirectory()) return own;
+	const said = await run("rev-parse", "--absolute-git-dir");
+	const named = said.code === 0 ? said.stdout.trim() : "";
+	if (!isAbsolute(named)) {
+		throw new Error(`git names no folder of its own for ${path}`);
+	}
+	return named;
 }
 
 /**

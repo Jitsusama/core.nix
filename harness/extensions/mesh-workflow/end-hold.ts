@@ -15,6 +15,10 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { approvalUnder, fenced } from "../../lib/guardian/apply.ts";
 import { GUARDS } from "../../lib/internal/guardian/guards.ts";
+import {
+	CANT_ASK_HERE,
+	drawsNothing,
+} from "../../lib/internal/session/no-screen.ts";
 import { clock, type Message, shortId } from "../../lib/mesh/message.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { frameTitle } from "../../lib/ui/frame.ts";
@@ -48,6 +52,10 @@ export async function confirmEnd(
 	if (approval.kind === "go") return undefined;
 	if (approval.kind === "held") return approval.reason;
 	if (!ctx?.hasUI) {
+		// Bound with no screen of pi's, its person reads it elsewhere and
+		// can't be asked this there yet: the reply is what reaches them.
+		if (drawsNothing())
+			return `only ${hold.from} may end [${shortId(hold)}] unless the person confirms it, and ${CANT_ASK_HERE}. Ask ${hold.from} to answer its hold instead, or say in your reply what waits on their yes and why.`;
 		return `only ${hold.from} may end [${shortId(hold)}] unless the person confirms it, and this session has nobody to ask. Ask ${hold.from} to answer its hold instead.`;
 	}
 	const asked = await approval.asked((closer) =>

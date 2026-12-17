@@ -1,6 +1,6 @@
 //! Whether a run made on a merge's tree still stands once main has
 //! moved past the main it was made with: told, term by term, and
-//! refused only where the merge's tree doesn't compile.
+//! refused only where clippy refuses the merge's tree.
 //!
 //! The road (`mod.rs`) asks a run on the merge's tree made since main
 //! last moved one of the head's files. Where main moves a head's
@@ -24,10 +24,10 @@
 //! run again. (3) No name the crate loses by the head and no quoted
 //! string the head takes out under the folder is in a line main
 //! added there since, a name being looked for in no page's line.
-//! (4) `cargo check --all-targets` ends 0 on the merge's tree: run
-//! here, in that tree's own shell (`past/check.rs`), where a run is
-//! named, main moved a file of the head's since and the three
-//! before it passed.
+//! (4) Clippy, asked of every target as main's check asks it, ends
+//! 0 on the merge's tree: run here, in that tree's own shell
+//! (`past/check.rs`), where a run is named, main moved a file of the
+//! head's since and the three before it passed ([`linted_here`]).
 //!
 //! Each is plain reading. A line main changed is one the merge's tree
 //! holds that the merge of the head with the run's main doesn't, and
@@ -37,7 +37,8 @@
 //! (`past/words.rs`), where no line the head lays defines it again
 //! and no line of Rust under the folder defines it still at the
 //! head: of two things of one name the crate loses neither's name,
-//! and the fourth term compiles what this one lets by. It is counted
+//! and the fourth term compiles, as it lints, what this one lets by.
+//! It is counted
 //! as a whole word, in the lines main added to files that are no
 //! page: a method named as a word of prose is would fail on every
 //! sentence that holds the word. A string is one a line the head
@@ -60,10 +61,11 @@
 //!
 //! This reads no run: that the run named was green is its writer's
 //! to say. The first three terms are signs, told and owing nothing.
-//! The fourth is a fact: a merge's tree that doesn't compile is a red
-//! at main the minute it lands, so one that ran and failed withholds
-//! the yes until the head is remade on main, and one that couldn't
-//! run withholds nothing and stays the writer's.
+//! The fourth is a fact: a merge's tree clippy refuses, one that
+//! doesn't compile among them, is a red at main the minute it lands,
+//! so one that ran and failed withholds the yes until the head is
+//! remade on main, and one that couldn't run withholds nothing and
+//! stays the writer's.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
@@ -78,19 +80,30 @@ pub(super) mod lines;
 mod near;
 mod words;
 
-use check::{ASKED, Checked, Merge, Runs};
+use check::{ASKED, BEING, Checked, Merge, Runs};
 
 /// The word of an ask's environment that names the main a merge's
 /// tree was run with.
 pub const RAN_WITH: &str = "MERGED_RUN_MAIN";
 
-/// What a head hears of the fourth term where it isn't run: no run
-/// is named, or none stands by the terms before it.
-const CHECK: &str = "(4) not run here: `cargo check --all-targets` in mycelium/ on that tree is \
-     its writer's to run and to say with its end";
+/// Where the fourth term is its writer's to run, as a head hears it
+/// where it isn't run here or couldn't be.
+const WRITERS: &str = "in mycelium/ on that tree, in the crate's shell,";
+
+/// Whether the fourth term is run here, for a head main moved a
+/// file of: where its writer `named` the main a run was made with
+/// and that run `stands` by the terms before. It lints for minutes,
+/// and a head that names no run, or whose run doesn't stand, runs
+/// the road's whole again on a tree main will have moved past. The
+/// one place that says when: a join of two heads that share no
+/// file, or of a head that names no run, is linted nowhere before
+/// it lands, and widening this is what would lint it.
+const fn linted_here(named: bool, stands: bool) -> bool {
+    named && stands
+}
 
 /// Why the fourth term isn't run for a head a gate before it
-/// refused: it compiles for minutes, and the head is asked again.
+/// refused: it lints for minutes, and the head is asked again.
 const REFUSED: &str = "a gate before it refused the head in this ask, and it is run once none does";
 
 /// Why the old-words list's program is still to run after a run
@@ -232,6 +245,18 @@ fn same<'a>(met: &Meeting, tree: Option<&'a str>) -> Result<&'a str, String> {
             shown(moved.merged.as_deref()),
             short(tree)
         )),
+    }
+}
+
+/// What the first term says besides where it passed files by their
+/// own lines alone, main having laid lines beside their change:
+/// nothing where it passed none so.
+fn by_own(met: &Meeting) -> String {
+    let own = met.shared.iter().filter(|shared| shared.own.is_some());
+    match own.count() {
+        0 => String::new(),
+        1 => ", 1 file by its own lines alone, made with `--unified=0`".to_owned(),
+        own => format!(", {own} files by their own lines alone, made with `--unified=0`"),
     }
 }
 
@@ -409,10 +434,13 @@ fn closes(
     tree: &str,
 ) -> Result<String, String> {
     let fourth = match checked {
-        None => CHECK.to_owned(),
+        None => format!(
+            "(4) not run here: {ASKED} {WRITERS} is its writer's to run and to say with its \
+             end"
+        ),
         Some(Checked::Passed(seconds)) => format!(
-            "(4) passed: {ASKED} ended 0 in {seconds} s in {JUDGED} on that tree, in the \
-             tree's own shell"
+            "(4) passed: {ASKED}, {BEING}, ended 0 in {seconds} s in {JUDGED} on that tree, \
+             in the tree's own shell"
         ),
         Some(Checked::Kept(on)) => format!(
             "(4) passed: as on the tree {}, whose {JUDGED}, flake and lock these are, where \
@@ -420,16 +448,17 @@ fn closes(
             short(on)
         ),
         Some(Checked::Unrun(why)) => format!(
-            "(4) could not be run here, since {}, so `cargo check --all-targets` in {JUDGED} \
-             on that tree stays its writer's to run and to say with its end",
+            "(4) could not be run here, since {}, so {ASKED} {WRITERS} stays its writer's \
+             to run and to say with its end",
             plainly(why)
         ),
         Some(Checked::Failed { seconds, said }) => {
             return Err(format!(
-                "(4) FAILED: {ASKED} ended 101, as a target that doesn't compile or a \
-                 manifest cargo can't read does, after {seconds} s in {JUDGED} on the tree \
-                 {}, in the tree's own shell: {}; a merge that doesn't compile is a red at \
-                 main, so no yes is said of it, and {REMADE}",
+                "(4) FAILED: {ASKED}, {BEING}, ended 101, as a line clippy refuses, a \
+                 target that doesn't compile or a manifest cargo can't read does, after \
+                 {seconds} s in {JUDGED} on the tree {}, in the tree's own shell: {}; a \
+                 merge clippy refuses is a red at main, so no yes is said of it, and \
+                 {REMADE}",
                 short(tree),
                 plainly(said)
             ));
@@ -484,8 +513,8 @@ fn unmoved(opens: &str, met: &Meeting, owed: Option<&str>) -> String {
     format!("{opens}, so a run made on that merge's tree stands{still}")
 }
 
-/// What a head is told of a run, or what it owes where the merge's
-/// tree doesn't compile.
+/// What a head is told of a run, or what it owes where clippy
+/// refuses the merge's tree.
 type Said = Result<String, String>;
 
 /// What `commit`, which moves `moves` under the folder, is told of a
@@ -567,8 +596,9 @@ fn read(
     };
     let terms = format!(
         "{opens}: (1) passed: git merges the two with no conflict as the tree {} and each \
-         file's change reads the same over it as at the head; {second}; {third}",
-        short(tree)
+         file's change reads the same over it as at the head{}; {second}; {third}",
+        short(tree),
+        by_own(&met)
     );
     let merge = Merge {
         repo: &met.repo,
@@ -576,7 +606,7 @@ fn read(
         commit,
         tree,
     };
-    let checked = (named.is_some() && stands).then(|| runs(&merge));
+    let checked = linted_here(named.is_some(), stands).then(|| runs(&merge));
     Ok(Some(match closes(checked.as_ref(), stands, owed, tree) {
         Ok(closes) => Ok(format!("{terms}; {closes}")),
         Err(failed) => Err(format!("{terms}; {failed}")),
@@ -588,7 +618,7 @@ fn read(
 /// this ask's environment: nothing where the head moves no file of
 /// the folder. Where git couldn't be read the head is told that, and
 /// whether a run stands is its writer's to read. What it owes is a
-/// merge's tree that doesn't compile, by the check run here
+/// merge's tree clippy refuses, by the check run here
 /// (`check.rs`), which is run only where the gates before it let the
 /// head by, as `stands` says.
 pub fn here(

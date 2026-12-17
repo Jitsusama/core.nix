@@ -621,9 +621,10 @@ ShellRoot {
     }
 
     // A refusal the : line takes, a share or a screen's option, goes to its
-    // `later` with the daemon's words and its code, so the launcher's line
-    // can say the code whatever the reports setting (Launcher.qml's
-    // commandSetSteps, SetWords.later).
+    // `later` with the daemon's words and its code, quoted as the journal
+    // says one (ActsSaid.codeShown), so the launcher's line can say the
+    // code whatever the reports setting (Launcher.qml's commandSetSteps,
+    // SetWords.later).
     readonly property string refusedOption: "refused-here"
     property var laterHeard: []
 
@@ -631,7 +632,7 @@ ShellRoot {
         const said = laterHeard.map(one => `${one.why} ${one.failed} ${one.code}`).sort();
         Expect.expect("each refusal reaches the line's later with its words and its code",
             JSON.stringify(said) === JSON.stringify(["DP-1 Harbour takes no such true "
-                + "unknown-option", "couldn't dim DP-1 Harbour true unread"]),
+                + '"unknown-option"', 'couldn\'t dim DP-1 Harbour true "unread"']),
             JSON.stringify(said));
         waiting = "done";
         Qt.exit(0);

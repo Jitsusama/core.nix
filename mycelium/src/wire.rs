@@ -18,9 +18,8 @@ use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
 use crate::group::Pattern;
-use crate::offer::Offer;
-use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Message, Session};
+use crate::placement::{Placement, Work};
+use crate::record::{Message, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -42,6 +41,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod dial_turn;
+pub use dial_turn::DialTurn;
 mod draft;
 pub use draft::Draft;
 mod entries;
@@ -51,9 +52,16 @@ pub use event::Event;
 mod fork;
 pub use fork::{Fork, Forked};
 mod hypha;
-pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
+pub use hypha::{
+    AskedBy, Document, FROM_ITS_START, Hypha, HyphaFrom, HyphaPiece, Kept, Piece, Shares, Taken,
+    TakenUp,
+};
 mod joined;
 pub use joined::{Afar, Joined};
+mod kept_hold;
+pub use kept_hold::KeptHold;
+mod laid;
+pub use laid::{Laid, LaidAs, LaidStands, OfLaid};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 pub mod marked;
@@ -61,25 +69,35 @@ mod model;
 pub use model::Model;
 mod none_joined;
 pub use none_joined::NoneJoined;
+mod offers;
+pub use offers::Offers;
+mod open;
+pub use open::{CELL, CELLS, Cell, Cells, Holder, OPEN, Open, OpenItem, Opened, View};
+mod or_none;
+use or_none::{Keys, OrNone, once, text};
 mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
 mod regrow;
-pub use regrow::{Regrew, Regrow};
+pub use regrow::{Regrew, Regrow, RegrowFor};
 pub mod relayed_ended;
 mod rests;
 pub use rests::{Rest, Rests};
 mod returned;
 pub use returned::{Returned, Unread};
+mod run;
+pub use run::Run;
 mod saying;
 pub use saying::Saying;
 mod sprout;
 pub use sprout::{Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
+mod start;
+pub use start::{Start, TITLE_LONGEST, title_refused};
 mod started;
-pub use started::{CutTree, Started};
+pub use started::{CutTree, NOTHING_STARTED, Started, nothing_started};
 mod stay;
 pub use stay::Stay;
 mod starts_act;
@@ -247,6 +265,12 @@ pub enum Request {
     /// session of this machine not strictly fenced or the node asks
     /// it. Answered once it is present, with [`Response::Regrew`].
     Regrow(Regrow),
+    /// As [`Request::Regrow`], asked of another machine's node and
+    /// handed to this one by the end of its link with that machine
+    /// alone ([`RegrowFor`]). A variant of its own: no asker's
+    /// `Regrow` says where it came from, and a node too old to know
+    /// this refuses it whole.
+    RegrowFor(RegrowFor),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -259,6 +283,9 @@ pub enum Request {
     /// from it ([`crate::guarded`]): answered with
     /// [`Response::Guarded`].
     Guarded {},
+    /// The hyphae this node took up from the workers that began
+    /// them: answered with [`Response::TakenUp`].
+    TakenUp {},
     /// Whether a session in a hold on another machine reads a quest
     /// here as it would here, as an end of a link asks before it
     /// hands on that machine's ask for a quest it was not given:
@@ -807,6 +834,12 @@ pub enum Request {
         /// can't read; a link that doesn't say is handed none.
         #[serde(default)]
         chemosense: bool,
+        /// Whether the link carries a node's ask to regrow a session
+        /// of the machine it reaches ([`RegrowFor`]), which one
+        /// older than that can't read; a link that doesn't say is
+        /// handed none.
+        #[serde(default)]
+        regrows: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -978,257 +1011,6 @@ pub enum Request {
     },
 }
 
-/// A program to start held, and where.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Start {
-    /// What the machine it starts on must be.
-    pub work: Work,
-    /// The folder it starts in on that machine: a full path, or a path
-    /// within its home, since only that machine knows where its home is.
-    /// It starts in its home when this names none. Naming a folder that
-    /// machine hasn't, it is refused where `strict`, and where it came
-    /// in a fence to a machine that begins it under another account's
-    /// home; any other still starts in that machine's home, until the
-    /// callers that lean on that name none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
-    /// Whether a `folder` named that the machine hasn't refuses the start
-    /// rather than beginning it at home, as a sprout's must, its folder
-    /// being the work's. Left out when not, so an older node still reads
-    /// the start, and begins it at home.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub strict: bool,
-    /// The program and its arguments, run through the login shell there.
-    pub command: Vec<String>,
-    /// Whether a machine may be made for it from a provider's offer, which
-    /// may cost money, where no machine of the realm takes it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub may_cost: bool,
-    /// Whether it brings in a session the person carried: set by the node
-    /// first asked, which judged who asked, only for the person's start
-    /// of a carry's command, and passed on as it relays it. What an asker
-    /// says of it is never taken, so no agent's start is taken for a carry.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub carries: bool,
-    /// Whether no terminal ever joined the session it brings in, where
-    /// it is a carry's arrival: set by the node first asked, of a
-    /// session that leaves its own machine for another, where the
-    /// hold that session is seen in there says none ever joined it,
-    /// and passed on as it relays it. What an asker says of it is
-    /// never taken, and the node it is relayed to keeps it only of a
-    /// carry's arrival from the machine that relayed it, asked by the
-    /// end of a link whose key proved that machine, where no hold it
-    /// kept of that session says otherwise; so kept, the arrival's
-    /// holder is told none ever joined, and the session isn't listed
-    /// as having lost a terminal it never had. Left out when not, so an older
-    /// node still reads the start; one that drops the word starts the
-    /// arrival as it did before it, its session listed from its
-    /// arrival on, never hidden.
-    #[serde(default, skip_serializing_if = "NoneJoined::unsaid")]
-    pub none_joined: NoneJoined,
-    /// The asker's own name for this one start, which it asks again
-    /// under when no answer came: an ask under a name the same asker
-    /// already asked joins that start, landing or landed, rather than
-    /// starting and counting another. A node that knows no such name
-    /// passes over it and starts each ask.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub once: Option<String>,
-    /// What its cell is called on the map in place of its window's name,
-    /// kept in the book with the start and carried with it as it is
-    /// relayed. A node that knows no title passes over it, and its cell
-    /// goes by its window's name as before.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-    /// The cell that owns the work, by its address, as the asker names it:
-    /// kept in the book with the start and carried with it as it is
-    /// relayed, so a map says whose work a session does. Its word alone,
-    /// so it proves nothing, unlike the starter the node finds itself.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-    /// The zone its work is in, within the checkout it was asked from,
-    /// as `home/someone/harbour`, where a rule moved it out of that
-    /// checkout ([`crate::sprout::Sprouted::cut`]): a machine declaring
-    /// how to cut a tree ([`crate::declared::Trees`]) cuts one with that
-    /// zone and begins it there. A node that knows no zone passes over
-    /// it, and begins it where it would have.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub zone: Option<PathBuf>,
-    /// Who asked for its cell, as the asker says: kept in the book with
-    /// the start for as long as the book holds its line, so a map says
-    /// which cell made which. The starter the node finds itself is the
-    /// hand the start came by, which for a cell started through another
-    /// is that other, whoever asked it. This is the asker's word alone,
-    /// so it proves nothing and nothing weighs it: it is drawn, never
-    /// judged by. One left out names none, an end that knows no maker
-    /// passes over it, and one this build can't read, or whose cell
-    /// could be no address, is read as none: a start that didn't read
-    /// would end the link it came over, for a word nothing rests on.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Maker::or_none"
-    )]
-    pub made_by: Option<Maker>,
-    /// Who asked it and when, with a hash of its seed's words, as the
-    /// node that counted it at its own socket says to the machine it
-    /// relays it to ([`Asked`]). Never the asker's word: a node drops
-    /// whatever a client or a worker's session hands it here and says
-    /// its own, and a node it is relayed to keeps it whole only from the
-    /// machine that made it, over a link whose key proved that one, and
-    /// of any other proven relay only which session asked. One left out
-    /// says nothing, as a node from before it says nothing, and one this
-    /// build can't read is read as none, costing the start this word alone.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Asked::or_none"
-    )]
-    pub asked: Option<Asked>,
-    /// The cell the book of the machine it left names the starter of
-    /// the session this start carries in, where it is a carry's
-    /// arrival: `{"cell": ADDRESS}`, as the node that carries the
-    /// session read its own book of the hold the session left, which
-    /// of a session carried to it is the word it kept of the node
-    /// before. Never the asker's word: a node drops whatever a client
-    /// or a worker's session hands it here and says its own, or none,
-    /// and a node it is relayed to keeps it only of a carry's arrival
-    /// from the machine that relayed it, asked by the end holding its
-    /// claim on that machine over a link whose key proved that one, or
-    /// where its own carry of that session there kept the same cell.
-    /// One left out says nothing, and anything but a cell that could
-    /// be an address is read as none, costing the start this word alone.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "Maker::a_cell_or_none"
-    )]
-    pub starter: Option<Maker>,
-    /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
-    #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
-    pub arrival_kept: ArrivalKept,
-    /// Asked of the node that keeps the session, not of the machine
-    /// it starts on: that nobody attends the session this starts, so
-    /// whatever it would put to the person it holds back. The node
-    /// that starts it keeps the word on its book's line, and that
-    /// line alone answers a session that asks who started its hold.
-    /// It only makes a start stricter, so it is kept on any asker's
-    /// word and any relay's, with no proof of who said it, and a
-    /// node says it itself of every start asked from a hold its book
-    /// keeps so, whatever that ask said or left out. Left out where
-    /// false. A node from before it passes over the word, so a start
-    /// that says it crosses a link only to an end whose hello says
-    /// `unattended`, and is refused of any other.
-    #[serde(default, skip_serializing_if = "Unattended::unsaid")]
-    pub unattended: Unattended,
-    /// Asked of a node at its own socket by a cell's session: that
-    /// the person is behind that session, its word alone. That node
-    /// takes the word off the start and keeps it in what it says
-    /// asked the start ([`Asked`]), beside how the asking hold stood
-    /// as it read it, only where the process that asks is the very
-    /// one that session's presence names its owner. Said on any
-    /// other road it is nobody's word and nothing reads it. Left
-    /// out where false. A node from before it passes over the
-    /// word, and the start begins as one that said nothing of who
-    /// is behind it. A word of any shape but a boolean is no start
-    /// at all.
-    #[serde(default, skip_serializing_if = "Behind::nobody")]
-    pub behind: Behind,
-}
-
-/// The words of one thing said key by key, each kept as often as it
-/// was said, and what they make once all are read ([`OrNone`]).
-trait Keys: Default {
-    /// What the words make.
-    type Made;
-    /// What it is, for a reader told it was looked for.
-    const WHAT: &'static str;
-
-    /// Keeps the value said under `key`, or reads past one it doesn't
-    /// know.
-    fn key<'de, A: serde::de::MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        said: &mut A,
-    ) -> Result<(), A::Error>;
-
-    /// What was said, where each word it needs was said once and as
-    /// what it is.
-    fn made(self) -> Option<Self::Made>;
-}
-
-/// Reads what is said of one thing, whatever its shape: a map key by
-/// key ([`Keys`]), and anything else as none.
-struct OrNone<S>(std::marker::PhantomData<S>);
-
-impl<S> Default for OrNone<S> {
-    fn default() -> Self {
-        Self(std::marker::PhantomData)
-    }
-}
-
-impl<'de, S: Keys> serde::de::Visitor<'de> for OrNone<S> {
-    type Value = Option<S::Made>;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(S::WHAT)
-    }
-
-    fn visit_unit<E>(self) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_bool<E>(self, _: bool) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_i64<E>(self, _: i64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_u64<E>(self, _: u64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_f64<E>(self, _: f64) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    fn visit_str<E>(self, _: &str) -> Result<Self::Value, E> {
-        Ok(None)
-    }
-
-    /// A list says none, and is read to its end as a value is.
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        while said.next_element::<words::Word>()?.is_some() {}
-        Ok(None)
-    }
-
-    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut said: A) -> Result<Self::Value, A::Error> {
-        let mut words = S::default();
-        while let Some(key) = said.next_key::<String>()? {
-            words.key(&key, &mut said)?;
-        }
-        Ok(words.made())
-    }
-}
-
-/// One word, where it was said once and as what it is.
-fn once<T>(said: Vec<Option<T>>) -> Option<T> {
-    let mut said = said.into_iter();
-    match (said.next(), said.next()) {
-        (Some(one), None) => one,
-        _ => None,
-    }
-}
-
-/// Text, where a value is text.
-fn text(said: serde_json::Value) -> Option<String> {
-    match said {
-        serde_json::Value::String(text) => Some(text),
-        _ => None,
-    }
-}
-
 /// Who asked for a cell, as a [`Start`] says it: `{"cell": ADDRESS}` or
 /// `"person"`. Apart from the person rather than an address left out,
 /// so a start that says the person asked is told from one that says
@@ -1341,26 +1123,6 @@ impl<'de> serde::de::Visitor<'de> for Said {
             }
         }
         Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
-    }
-}
-
-/// The longest title a start may name, in characters, so a cell's name
-/// fits a line of the map.
-pub const TITLE_LONGEST: usize = 120;
-
-/// Why `title` can't name a start's cell, if it can't: it is empty, longer
-/// than [`TITLE_LONGEST`] characters, or holds a control character, a line
-/// break among them, which would break the map's one line per cell.
-#[must_use]
-pub fn title_refused(title: &str) -> Option<String> {
-    if title.trim().is_empty() {
-        Some("a title says something".to_owned())
-    } else if title.chars().count() > TITLE_LONGEST {
-        Some(format!("a title is at most {TITLE_LONGEST} characters"))
-    } else if title.chars().any(char::is_control) {
-        Some("a title is one line, with no control characters".to_owned())
-    } else {
-        None
     }
 }
 
@@ -1480,361 +1242,6 @@ impl Secret {
     }
 }
 
-/// A command to run, and where. It never makes a machine, since a run
-/// is over long before one would link.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Run {
-    /// What the machine it runs on must be.
-    pub work: Work,
-    /// The folder it runs in there, as for [`Start`]. An agent's run
-    /// that machine's launcher runs as another account is refused one
-    /// that machine hasn't; any other begins in its home then, until
-    /// its caller names none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub folder: Option<PathBuf>,
-    /// The command and its arguments, run through the login shell there,
-    /// or the plain one where `asked_by` says so, with nothing on its
-    /// standard input.
-    pub command: Vec<String>,
-    /// Who asks it, as the machine it was asked of judged them. A node
-    /// takes what is said here only as stricter than what it judges, and
-    /// a run from another machine that says nothing as a strictly fenced
-    /// agent's.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub by: Option<By>,
-    /// The machine it was asked of, for the record of runs, and so that a
-    /// run asked elsewhere is told no session here (`PI_SESSION_ID`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-    /// The person, where they asked it and their node sent it to a room
-    /// made for agents as an agent's (`by`). It runs there through a
-    /// shell that reads no profile, since the home it runs in is the
-    /// agent's to write, and the record of runs there keeps who asked.
-    /// Only a node says it: one asking here has it cleared.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_by: Option<By>,
-    /// The quest of the session the node it was asked of proved asks it,
-    /// so an agent's run is told that quest's scratch there as its
-    /// temporary folder, which is how pi-fence knows the one quest whose
-    /// scratch it may write. Only a node says it: one asking here has it
-    /// cleared, and set from the session it proves.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quest: Option<String>,
-    /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked: a pinned key proved
-    /// that room, and the machine that made this one said the room
-    /// was given the run's quest. Left out where false, so a node
-    /// from before it reads a run as it did. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node that keeps which machine made it believes it only of
-    /// a link's end, and runs what is so marked strictly fenced in
-    /// the scratch of its quest, counted apart and bounded.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
-    /// Whether a link's end, handing this run to its own node, says
-    /// the machine that made this one asked it: the link's key proved
-    /// that machine, and this machine's record of its maker names it,
-    /// as for a start it relays ([`Request::Relayed`]). Left out where
-    /// false, so a node from before it reads a run as it did. Only a
-    /// link's end says it: what a far end says of it is dropped as the
-    /// run is heard. A worker's node that keeps which machine made it
-    /// believes it, of the askers it believes a relayed start's word of, and
-    /// runs it as that machine's node judged it; a run any other
-    /// machine asks it runs strictly fenced where a person works,
-    /// and where none does only one its end marked a room beside's
-    /// ([`Self::proven`]).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made: bool,
-    /// Whether a link's end, handing this run to its own node, let it
-    /// as one a room beside this machine asked on no word of the
-    /// quest it names: that room was proved as a sibling is, by a
-    /// pinned key or by this node's dial of its line, the machine
-    /// that made this one gave the room no part in that quest, or
-    /// one in a quest this machine doesn't share itself, and the
-    /// room said on that link that the same machine made it too.
-    /// Never said with [`Self::proven`]: a node from before it reads
-    /// a run so marked as one no end marked, and where no person
-    /// works refuses it, where one it read as `proven` would begin in
-    /// the scratch of the quest named, which the asking room was
-    /// given no part in. Left out where false. Only a link's end says
-    /// it: what a far end says of it is dropped as the run is heard.
-    /// A node believes it as it believes [`Self::proven`], and only
-    /// where it reads for itself which machine made it; what is so
-    /// marked runs strictly fenced in a scratch kept for the asking
-    /// room alone, for no quest, counted apart and bounded.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made_alike: bool,
-    /// The act this run is, where it is one ([`Act`]): it names no
-    /// command then, and the machine it names runs the words it
-    /// declares for the act, as its node's own account, through no
-    /// launcher and no shell. Left out where none, so a run is read as
-    /// it was. A node or a link's end from before the word reads past
-    /// it and is left a run that names no command, which every node
-    /// refuses before anything runs: an act asked of an older machine
-    /// runs nothing. A node that knows the word refuses a run saying
-    /// it beside any command, whole.
-    /// Boxed, so a frame that carries a run is no larger for the word.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub act: Option<Box<Acting>>,
-    /// The command this run is fed its asker's input for, and how many
-    /// bytes follow the ask ([`crate::run::fed`]): it names none of its
-    /// own then. Left out where none, so an older node or end reads a
-    /// run that names no command, as for [`Self::act`], and runs nothing.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fed: Option<Box<crate::run::fed::Fed>>,
-    /// The worker the node that hands this run on took it from, where
-    /// it hands on one a worker it dialled asked: that node's own
-    /// word, which the link that carries it proves nothing of. The
-    /// machine that hears it keeps it beside `from` in its record of
-    /// runs, only in a machine's name's shape, and steers nothing by
-    /// it. Left out where none, so a run is read as it was, and a
-    /// node or an end from before the word reads past it. Only a node
-    /// handing on its worker's run says it: one asked here keeps none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asked_on: Option<String>,
-    /// The commit this run runs at, where it runs at one, and the
-    /// command it runs there ([`crate::run::at_commit`]): it names
-    /// none of its own then. Left out where none, so an older node
-    /// or end reads a run that names no command, as for
-    /// [`Self::act`], and runs nothing with no commit laid.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub commit: Option<Box<crate::run::at_commit::Commit>>,
-    /// Whether the code it runs is not the person's own
-    /// ([`crate::run::stranger`]). Written only where it is, and a
-    /// node from before the word reads past it, so it is asked only
-    /// of a machine that says the words such a run goes through.
-    #[serde(default, skip_serializing_if = "crate::run::stranger::Whose::is_own")]
-    pub stranger: crate::run::stranger::Whose,
-}
-
-/// The word that asks for a quest's open view ([`Open`]), standing
-/// where a document's name would.
-pub const OPEN: &str = "open";
-
-/// The word that asks for the open view of one cell ([`Cells`]),
-/// standing where a document's name would, with the cell's id or an
-/// address of its where a quest's id would.
-pub const CELL: &str = "cell";
-
-/// The word that asks for the open view of each cell of one machine
-/// ([`Cells`]), standing where a document's name would, with the
-/// machine's name where a quest's id would.
-pub const CELLS: &str = "cells";
-
-/// What an ask names with a word of the wire's own where a document's
-/// name would stand: something the answering node says of the subject
-/// in its own bounded words, which is no document of it. Each word is
-/// one no document is ever named, having no `.md` and no folder, and
-/// every view's word stands here, so none is taken twice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum View {
-    /// What a quest leaves open ([`Open`]), asked by [`OPEN`].
-    Open,
-    /// How one cell stands ([`Cells`]), asked by [`CELL`].
-    Cell,
-    /// How each cell of one machine stands ([`Cells`]), asked by
-    /// [`CELLS`].
-    Cells,
-}
-
-impl View {
-    /// The view `name` asks for, where it is a view's word whole and
-    /// as written: any other name, one that differs by a letter's case
-    /// or holds the word in a path among them, names a document and is
-    /// held to every rule a document is.
-    #[must_use]
-    pub fn named(name: &str) -> Option<Self> {
-        match name {
-            OPEN => Some(Self::Open),
-            CELL => Some(Self::Cell),
-            CELLS => Some(Self::Cells),
-            _ => None,
-        }
-    }
-
-    /// The word that asks for this view.
-    #[must_use]
-    pub const fn word(self) -> &'static str {
-        match self {
-            Self::Open => OPEN,
-            Self::Cell => CELL,
-            Self::Cells => CELLS,
-        }
-    }
-
-    /// Whether `answer` is this view's own and nothing else: a quest's
-    /// open view beside its record, or a cell's view beside no record
-    /// at all, since it is of no quest. Nothing else crosses a link
-    /// for a view's word, nor is taken for one.
-    #[must_use]
-    pub fn answers(self, answer: &Hypha) -> bool {
-        match (self, &answer.document) {
-            (Self::Open, Some(Document::Open(_))) => true,
-            (Self::Cell | Self::Cells, Some(Document::Cells(_))) => answer.record.is_null(),
-            _ => false,
-        }
-    }
-}
-
-/// What a quest leaves open, as the node whose store holds it says to
-/// a cell that has none of its files: of each document its record
-/// names but its journey, the stage and the first line of each item
-/// left unticked; its README's Summary; and the sessions working on
-/// it. Each is cut short and none shaped like a token is said, and a
-/// quest that keeps its documents home says only that it does.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Open {
-    /// The first paragraph of its README's Summary, cut; none where it
-    /// has none, or it holds something shaped like a token.
-    #[serde(default)]
-    pub summary: Option<String>,
-    /// Each document its record names, but its journey.
-    #[serde(default)]
-    pub documents: Vec<Opened>,
-    /// The sessions the answering node knows work on it.
-    #[serde(default)]
-    pub holders: Vec<Holder>,
-    /// Whether it keeps its documents home, so that none is said.
-    #[serde(default)]
-    pub home: bool,
-    /// Whether more stood open than one answer says.
-    #[serde(default)]
-    pub more: bool,
-}
-
-impl Open {
-    /// Cuts this view, where it says its quest keeps its documents
-    /// home, and `record`, the record beside it, to what is said of
-    /// such a quest to an end it wasn't given: that it is kept home,
-    /// and which quest it is, by its id and the key and kind that
-    /// say no more than the id does. No title, status, priority or
-    /// parent, each a word its README says and the title maybe the
-    /// matter itself; no document's name; and nobody who works on
-    /// it, since a session's own row says its quest's title. The
-    /// node that answers cuts it so, and so does each link's end it
-    /// crosses, whatever its node said.
-    pub fn keeps_home(&mut self, record: &mut serde_json::Value) {
-        if !self.home {
-            return;
-        }
-        *self = Self {
-            home: true,
-            ..Self::default()
-        };
-        let mut alone = serde_json::Map::new();
-        for field in ["id", "key", "kind"] {
-            if let Some(said) = record.get_mut(field) {
-                alone.insert(field.to_owned(), said.take());
-            }
-        }
-        alone.insert("documents".to_owned(), serde_json::Value::Array(Vec::new()));
-        *record = serde_json::Value::Object(alone);
-    }
-}
-
-/// What one document of a quest leaves open.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Opened {
-    /// The name its quest's record lists it under.
-    pub name: String,
-    /// The stage its front matter says, where that is one plain word.
-    #[serde(default)]
-    pub stage: Option<String>,
-    /// Each item it leaves unticked, in the order it holds them.
-    #[serde(default)]
-    pub items: Vec<OpenItem>,
-    /// Why nothing of it is said, where nothing is.
-    #[serde(default)]
-    pub kept: Option<Kept>,
-    /// How many unticked items it holds that aren't said: each shaped
-    /// like a token, and each past what one answer says.
-    #[serde(default)]
-    pub dropped: u64,
-}
-
-/// One item a document leaves unticked.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OpenItem {
-    /// The line of the document it stands on, counted from one.
-    pub line: u64,
-    /// The heading it stands under, cut; none where it stands under
-    /// none that is said.
-    #[serde(default)]
-    pub heading: Option<String>,
-    /// Its first line, cut.
-    pub text: String,
-    /// Whether its first line was longer than is said.
-    #[serde(default)]
-    pub cut: bool,
-}
-
-/// A session that works on a quest, as the answering node knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Holder {
-    /// Its address.
-    pub address: String,
-    /// The machine it runs on.
-    pub machine: String,
-    /// How it stands: busy, idle, ended or unreachable.
-    pub state: String,
-    /// Since when it has stood so, where it says a time.
-    #[serde(default)]
-    pub since: Option<String>,
-    /// When its last turn ended, where the answering node holds that;
-    /// never when it was last heard.
-    #[serde(default)]
-    pub last_turn: Option<String>,
-}
-
-/// How cells stand, as the node that holds a whole presence of each
-/// says to a cell that can't read them: the open view of one cell or
-/// of each of one machine's. It names no quest and says nothing a
-/// cell's own files hold.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Cells {
-    /// The machine whose node answered.
-    pub machine: String,
-    /// Each cell asked for that the answering node holds.
-    #[serde(default)]
-    pub cells: Vec<Cell>,
-    /// Whether it holds more of them than one answer says.
-    #[serde(default)]
-    pub more: bool,
-}
-
-/// One cell, as the answering node knows it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Cell {
-    /// Its session's id.
-    pub id: String,
-    /// The addresses it goes by.
-    #[serde(default)]
-    pub addresses: Vec<String>,
-    /// The machine it runs on.
-    pub machine: String,
-    /// How it stands: busy, idle, ended or unreachable.
-    pub state: String,
-    /// Since when it has stood so, where it says a time.
-    #[serde(default)]
-    pub since: Option<String>,
-    /// When its last turn ended, where the answering node holds that;
-    /// never when it was last heard.
-    #[serde(default)]
-    pub last_turn: Option<String>,
-    /// Its title on one line, cut as a stub's is; none where it has
-    /// none, or it holds something shaped like a token.
-    #[serde(default)]
-    pub title: Option<String>,
-    /// Whether its hold still runs a program, said only by the node of
-    /// the machine it runs on, of a hold that node keeps.
-    #[serde(default)]
-    pub process: Option<bool>,
-    /// The memory that program and all below it hold resident, in
-    /// bytes, where that node could add it up.
-    #[serde(default)]
-    pub memory: Option<u64>,
-}
-
 /// The folders a node was started with, as it reads and writes them,
 /// each a whole path from the root, and with them the name it is told
 /// the machine that keeps copies says. A later node may say more, and
@@ -1883,17 +1290,6 @@ pub struct Keeps {
     pub copies_in: Option<String>,
 }
 
-/// Where a node keeps the quests it shares.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Shares {
-    /// The quest store: a folder a quest.
-    pub quests: PathBuf,
-    /// The quests' scratch folders: one a quest, by its id.
-    pub scratch: PathBuf,
-    /// The account's home folder.
-    pub home: PathBuf,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -1937,32 +1333,6 @@ pub type Reply = Result<Response, String>;
 /// follows, after `: `. An asker of a later build knows an older node
 /// by these words, so they stay as they are.
 pub const NO_SUCH_ASK: &str = "not an ask of the worker socket";
-
-/// What a link's end opens its refusal of a carried session's arrival
-/// with, to an end that said it reads this (`seats` in its hello):
-/// that ask started nothing and never will, since the end refused it
-/// before it handed anything to its machine's node. Why follows. No
-/// other failure of an end that says `seats` opens so: what its node
-/// answers of a start handed on is never worded this way by the end
-/// that sends it back, to any end, and an end older than these words
-/// refuses in others and sends its node's words back as they came.
-/// The words speak for the one ask they answer: a start asked before
-/// under the same name, with no answer heard, may have been handed
-/// on then. So the asker may start its session again where it was
-/// only where every ask it made of that start was answered in these
-/// words by an end that said `seats`, and on no other failure, after
-/// which the session may have started there.
-pub const NOTHING_STARTED: &str = "nothing started: ";
-
-/// Whether `why`, a start's failure as another machine's end of a
-/// link answered it, says that the ask started nothing there
-/// ([`NOTHING_STARTED`]). It reads the words alone: that the end
-/// which answered said `seats`, and that no earlier ask of that start
-/// went unanswered, are the caller's to hold before it goes by them.
-#[must_use]
-pub fn nothing_started(why: &str) -> bool {
-    why.starts_with(NOTHING_STARTED)
-}
 
 /// The node's answer to a request that may be refused by a flow: a
 /// [`Reply`]'s `Ok` or `Err`, or `Refused`, with a code a sender tells
@@ -2032,12 +1402,19 @@ pub enum Response {
     /// The networks the node was started to guard, in the order given;
     /// none where it was started with none ([`Request::Guarded`]).
     Guarded(Vec<String>),
+    /// The hyphae the node took up from the workers that began them;
+    /// none where it shares none ([`Request::TakenUp`]).
+    TakenUp(TakenUp),
     /// Whether the hold asked of reads a quest here as it would here
     /// ([`Request::ReadsAsHere`]).
     ReadsAsHere(ReadsAs),
     /// The quest's record asked for, with the document asked for of it if
     /// one was, boxed since a document is larger than any other answer.
     Hypha(Box<Hypha>),
+    /// The same as a machine beside the node answered it, written under
+    /// the same name and never read back ([`HyphaFrom`]).
+    #[serde(rename = "Hypha", skip_deserializing)]
+    HyphaFrom(Box<HyphaFrom>),
     /// What each machine asked said of its own quests' words
     /// ([`Request::Chemosense`]).
     Chemosense(Chemosensed),
@@ -2282,134 +1659,8 @@ pub enum Response {
     Weighed,
 }
 
-/// A node's answer to what asks its turn to dial a machine
-/// ([`Request::DialTurn`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum DialTurn {
-    /// Dial once this long has passed.
-    In {
-        /// How long from the answer, in milliseconds.
-        millis: u64,
-    },
-    /// No dial yet. Either the node's own link to the machine is
-    /// down, so a dial now would reach nothing the node could carry;
-    /// or as many dials of the machine as may are not known to have
-    /// reached their login, seven in fifteen seconds and five of
-    /// them turns asked, so one more could shut its sshd to the
-    /// address they come from. Ask again, held (`within`), to be
-    /// told as the link stands and the count clears.
-    NotYet,
-}
-
-/// A session a node keeps a line of, so that it comes back after a
-/// boot, and how it stands now ([`Request::HoldsKept`]): what a hand
-/// or a shell reads to know what a boot would bring back, and what
-/// the boot before this one ended that is not back yet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct KeptHold {
-    /// The session, by its own id.
-    pub session: String,
-    /// The address it goes by. Left out where it is `unkept` and
-    /// stands in no hold, so none is known.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub address: String,
-    /// The quest it said it is on, if any.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quest: Option<String>,
-    /// The hold it is in now, by the id `holds ID attach` takes: its
-    /// line's own where it `stands`, the hold that holds it where it
-    /// is `unkept`, and of one a boot ended the one hold here that
-    /// names it and is no view, asked by its node or begun by
-    /// another. Left out where none lies here, or more than one
-    /// names it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hold: Option<String>,
-    /// The hold a boot before this one ended it in. Left out where
-    /// it `stands`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub was: Option<String>,
-    /// The folder its hold's program started in.
-    pub folder: PathBuf,
-    /// Whether its hold was parked. Left out where it wasn't.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub parked: bool,
-    /// The boot its line was kept in. Left out where it is `unkept`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub boot: Option<String>,
-    /// What its line keeps of the node's last ask to begin it again,
-    /// whole and as the line says it, with why it began nothing where
-    /// it didn't. Left out where it was never asked.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[serde(deserialize_with = "words::or_none")]
-    pub again: Option<serde_json::Value>,
-    /// How it stands, in one of five words: [`Self::STANDS`],
-    /// [`Self::ASKED`], [`Self::WAITS`], [`Self::FAILED`] or
-    /// [`Self::UNKEPT`]. A reader leaves alone one that says any
-    /// other word, as a later build may.
-    pub state: String,
-    /// Who begins it again, of one a boot ended, as its row says
-    /// it ([`crate::record::Returning::begins`]). Left out of any
-    /// other.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub begins: Option<Begins>,
-    /// Why no look of its node begins it, where a hand does.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub cause: Option<Cause>,
-    /// The fence it ran in, said wherever `begins` is
-    /// ([`crate::record::Returning::ran`]).
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::record::word_or_none"
-    )]
-    pub ran: Option<Kind>,
-}
-
-impl KeptHold {
-    /// It stands in its hold, in this boot.
-    pub const STANDS: &'static str = "stands";
-    /// A boot ended it and the node began it again in this one.
-    pub const ASKED: &'static str = "asked";
-    /// A boot ended it and the node has yet to begin it again: it
-    /// isn't asked yet, or was refused for a cause that may pass and
-    /// is asked again while this boot lasts.
-    pub const WAITS: &'static str = "waits";
-    /// A boot ended it and its start was refused for good in this
-    /// boot, so nothing begins it again before the machine next
-    /// boots.
-    pub const FAILED: &'static str = "failed";
-    /// A hold here holds it and the node keeps no line of that hold,
-    /// so a boot would end it and nothing would begin it again.
-    pub const UNKEPT: &'static str = "unkept";
-}
-
-/// What a node's providers' programs offer, and why any couldn't say.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Offers {
-    /// Every shape offered, by each program in the order it was given.
-    pub offers: Vec<Offer>,
-    /// Why a program couldn't say what it offers, by the program, so
-    /// none of them is taken as offering nothing.
-    pub unanswered: BTreeMap<String, String>,
-    /// The needs without a value a sprout may name that this node places
-    /// by, such as [`Need::Cloud`], so a client offers work needing one
-    /// only where it is placed by it. A node from before says none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub needs: Vec<Need>,
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     mod arrange;
     mod as_said;
     mod asker;
@@ -2417,960 +1668,26 @@ mod tests {
     mod bid;
     mod bulk;
     mod chemosense;
+    mod document;
     mod entries_as;
     mod event;
     mod folders;
     mod made_said;
     mod marked;
+    mod offers;
+    mod proved;
+    mod recall;
     mod regrow;
     mod relayed_ended;
+    mod returns;
     mod runs;
+    mod secret;
     mod senses;
     mod spawned;
+    mod sprouts;
+    mod starts;
     mod steer;
+    mod taken_up;
+    mod takes;
     mod watch;
-
-    // Our council 000102: a document's kinds had no catch-all, so an
-    // end that met one from a later build couldn't read the frame it
-    // rode in and ended its link there. One it doesn't know is read
-    // as a kind of its own, and is written on as that.
-    #[test]
-    fn a_document_of_a_kind_this_build_doesnt_know_is_read_and_said_as_otherwise() {
-        let answered = |document: serde_json::Value| {
-            let said = serde_json::json!({"Hypha": {"record": {"id": "QEST-20261116-KESTRL"}, "document": document}});
-            serde_json::from_value::<Response>(said).map(|read| {
-                serde_json::to_value(read).expect("an answer is written")["Hypha"]["document"]
-                    .clone()
-            })
-        };
-        for later in [
-            serde_json::json!({"Later": {"cells": [], "more": false}}),
-            serde_json::json!({"Later": null}),
-            serde_json::json!("Later"),
-            serde_json::json!("Otherwise"),
-        ] {
-            let read = answered(later.clone()).map_err(|error| error.to_string());
-            assert_eq!(
-                read,
-                Ok(serde_json::json!("Otherwise")),
-                "a kind from a later build is read, as none it knows: {later}"
-            );
-        }
-        // The kinds it knows are read as they were.
-        for known in [
-            serde_json::json!({"Said": "what it says"}),
-            serde_json::json!({"Kept": "Home"}),
-            serde_json::json!({"Kept": "a later reason"}),
-            serde_json::json!({"Open": {
-                "summary": null, "documents": [], "holders": [], "home": false, "more": false,
-            }}),
-        ] {
-            let read = answered(known.clone()).map_err(|error| error.to_string());
-            let kind = known.as_object().and_then(|kind| kind.keys().next());
-            assert!(
-                read.as_ref()
-                    .is_ok_and(|read| read.get(kind.expect("a kind")).is_some()),
-                "a kind it knows is read as that kind: {known} read as {read:?}"
-            );
-        }
-        // And one it knows whose body it can't read still fails, as
-        // does what is no kind at all.
-        for unread in [
-            serde_json::json!({"Said": 7}),
-            serde_json::json!({"Open": "no view"}),
-            serde_json::json!({"Said": "one", "Kept": "Home"}),
-            serde_json::json!(7),
-        ] {
-            assert!(answered(unread.clone()).is_err(), "unread: {unread}");
-        }
-    }
-
-    // KP0L6A's 45a01eb2, 6 December 2026: a carry the machine that
-    // made a room asks of it for the person was refused by the room's
-    // node, where no person works, before any session was told, since
-    // nothing said what the link's end had proved of who asked. This
-    // holds the word's shape alone: the refusal stands until an end
-    // says the word and a node reads it.
-    #[test]
-    fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
-        let steer = |proven| {
-            Request::Steer(
-                Tell::to(
-                    "@20KSI7",
-                    serde_json::json!({"act": "carry", "from": "person"}),
-                )
-                .proven(proven),
-            )
-        };
-        let takes = |proven| {
-            Request::Takes(Taking {
-                proven,
-                ..Taking::of(Vec::new())
-            })
-        };
-        for (kind, said) in [
-            ("Steer", &steer as &dyn Fn(bool) -> Request),
-            ("Takes", &takes),
-        ] {
-            let unproven = serde_json::to_value(said(false)).expect("it writes");
-            assert_eq!(
-                unproven[kind].get("proven"),
-                None,
-                "{kind}: one no link proved leaves it out, as nodes before it wrote one"
-            );
-            assert_eq!(
-                serde_json::from_value::<Request>(unproven).expect("it reads back"),
-                said(false),
-                "{kind}: and one that leaves it out reads as proven by no link"
-            );
-            let proven = serde_json::to_value(said(true)).expect("it writes");
-            assert_eq!(
-                proven[kind]["proven"],
-                serde_json::json!(true),
-                "{kind}: one a link's end proved says so"
-            );
-            assert_eq!(
-                serde_json::from_value::<Request>(proven).expect("it reads back"),
-                said(true),
-                "{kind}: and reads back as said"
-            );
-        }
-    }
-
-    // J181AW's 14e6c0d2 and KP0L6A's afd99a88, 6 December 2026: a node
-    // asked what a room senses couldn't tell a later ask of a source
-    // from the one it took the place of, nor one link's asks from the
-    // next's, since the request said neither the ask's number nor its
-    // link.
-    #[test]
-    fn a_worker_machines_senses_say_their_asks_number_and_when_their_link_opened() {
-        let asked = Request::MachineSenses {
-            machine: "tern".to_owned(),
-            source: "threads".to_owned(),
-            units: vec!["threads/harbour/channels/1".to_owned()],
-            after: 7,
-            ask: 3,
-            opened: 1_796_500_000_000,
-            fences: BTreeMap::new(),
-        };
-        let written = serde_json::to_value(&asked).expect("it writes");
-        assert_eq!(
-            written["RoomSenses"]["ask"],
-            serde_json::json!(3),
-            "the number the room's end gave the ask"
-        );
-        assert_eq!(
-            written["RoomSenses"]["opened"],
-            serde_json::json!(1_796_500_000_000_i64),
-            "and when the link it came over opened"
-        );
-        assert_eq!(
-            serde_json::from_value::<Request>(written).expect("it reads back"),
-            asked,
-            "both read back as said"
-        );
-        let older = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[]}}"#;
-        assert_eq!(
-            serde_json::from_str::<Request>(older).expect("an older end's reads"),
-            Request::MachineSenses {
-                machine: "tern".to_owned(),
-                source: "threads".to_owned(),
-                units: Vec::new(),
-                after: 0,
-                ask: 0,
-                opened: 0,
-                fences: BTreeMap::new(),
-            },
-            "one an end built before the words wrote reads as nought of each"
-        );
-    }
-
-    // A row of 10 December 2026: the fence each unit's cell runs in on
-    // a room is said by the unit, in the words a fence reads by, and
-    // none is written where none is said.
-    #[test]
-    fn a_worker_machines_senses_say_the_fence_of_each_units_cell_and_write_none_unsaid() {
-        use crate::declared::Kind;
-        let fenced = BTreeMap::from([
-            ("threads/harbour/channels/1".to_owned(), Kind::None),
-            ("threads/harbour/channels/2".to_owned(), Kind::Strict),
-        ]);
-        let asked = |fences: BTreeMap<String, Kind>| Request::MachineSenses {
-            machine: "tern".to_owned(),
-            source: "threads".to_owned(),
-            units: vec!["threads/harbour/channels/1".to_owned()],
-            after: 7,
-            ask: 3,
-            opened: 1_796_500_000_000,
-            fences,
-        };
-        let written = serde_json::to_value(asked(fenced.clone())).expect("it writes");
-        assert_eq!(
-            written["RoomSenses"]["fences"],
-            serde_json::json!({
-                "threads/harbour/channels/1": "none",
-                "threads/harbour/channels/2": "strict",
-            }),
-            "each unit's fence by the unit, in a fence's own words"
-        );
-        assert_eq!(
-            serde_json::from_value::<Request>(written).expect("it reads back"),
-            asked(fenced),
-            "and reads back as said"
-        );
-        let unsaid = serde_json::to_value(asked(BTreeMap::new())).expect("it writes");
-        assert_eq!(
-            unsaid["RoomSenses"].get("fences"),
-            None,
-            "none is written where none is said, so an older node reads it as before"
-        );
-        let unknown = r#"{"RoomSenses":{"room":"tern","source":"threads","units":[],"fences":{"threads/harbour/channels/1":"loose"}}}"#;
-        assert!(
-            serde_json::from_str::<Request>(unknown).is_err(),
-            "a fence of a word this end doesn't know fails the ask whole, as the page says"
-        );
-    }
-
-    #[test]
-    fn a_run_saying_its_quest_reads_and_writes_as_said_and_one_naming_none_says_nothing() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern","quest":"QEST-20261201-HARBOR"}}"#;
-        let request = serde_json::from_str::<Request>(said).expect("a run reads");
-        let Request::Run(run) = &request else {
-            panic!("a run: {request:?}");
-        };
-        assert_eq!(run.quest.as_deref(), Some("QEST-20261201-HARBOR"));
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(
-            written.contains(r#""quest":"QEST-20261201-HARBOR""#),
-            "{written}"
-        );
-        let none = Run {
-            quest: None,
-            ..run.clone()
-        };
-        assert!(
-            !serde_json::to_string(&none)
-                .expect("a run writes")
-                .contains("quest"),
-            "a run of no quest says nothing of one, as nodes before it wrote runs"
-        );
-    }
-
-    // A link that comes in never hears its node's start line, so the
-    // node says the name it is told the machine that keeps copies
-    // says with its folders (the design row of 9 December 2026).
-    #[test]
-    fn a_nodes_folders_carry_the_name_it_is_told_for_copies() {
-        let told = serde_json::json!({"Ok": {"Keeps": {
-            "steers": "/s", "waiting": "/w", "parked": "/p",
-            "held": "/h", "mesh": "/m", "state": "/st", "copies": "tern",
-        }}});
-        let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
-        assert_eq!(
-            serde_json::to_value(&read).expect("it writes"),
-            told,
-            "the name is read, and written again as it was said"
-        );
-    }
-
-    // A node that the machine that keeps copies dials says that
-    // name apart, so a link that comes in lets it in by a key whose
-    // line says so and keeps no record of it (the security seat's
-    // row on a room, 10 December 2026).
-    #[test]
-    fn a_nodes_folders_carry_the_name_of_a_machine_that_keeps_copies_and_dials_it() {
-        let told = serde_json::json!({"Ok": {"Keeps": {
-            "steers": "/s", "waiting": "/w", "parked": "/p",
-            "held": "/h", "mesh": "/m", "state": "/st", "copies_in": "tern",
-        }}});
-        let read: Answer = serde_json::from_value(told.clone()).expect("its answer reads");
-        assert_eq!(
-            serde_json::to_value(&read).expect("it writes"),
-            told,
-            "the name is read, and written again as it was said"
-        );
-    }
-
-    // KP0L6A's 93b90d67, 6 December 2026: a room's node started where
-    // no person works can't tell what the machine that made it relays
-    // from a room beside it's, so it takes each as an agent's or not at
-    // all. Its link's end says which its maker asked, in a word an
-    // older node passes over.
-    #[test]
-    fn a_relay_and_a_run_say_their_maker_asked_only_where_it_did_so_an_older_node_reads_them() {
-        fn relay(made: bool) -> Request {
-            Request::Relayed {
-                from: "kestrel".to_owned(),
-                start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
-                proven: true,
-                made,
-            }
-        }
-        fn run(made: bool) -> Request {
-            let run: Run =
-                serde_json::from_str(r#"{"work":{},"command":["true"]}"#).expect("a run");
-            Request::Run(Run { made, ..run })
-        }
-        let holds = |kind: &str, said: fn(bool) -> Request| {
-            let unmade = serde_json::to_value(said(false)).expect("it writes");
-            assert_eq!(
-                unmade[kind].get("made"),
-                None,
-                "{kind}: one its maker didn't ask leaves the word out: {unmade}"
-            );
-            assert_eq!(
-                serde_json::from_value::<Request>(unmade).expect("it reads back"),
-                said(false),
-                "{kind}: and one that leaves it out reads as not its maker's"
-            );
-            let made = serde_json::to_value(said(true)).expect("it writes");
-            assert_eq!(
-                made[kind]["made"],
-                serde_json::Value::Bool(true),
-                "{kind}: one its maker asked says so: {made}"
-            );
-            assert_eq!(
-                serde_json::from_value::<Request>(made).expect("it reads back"),
-                said(true),
-                "{kind}: and reads back as said"
-            );
-        };
-        holds("Relayed", relay);
-        holds("Run", run);
-    }
-
-    #[test]
-    fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
-        let start = |proven| Request::Relayed {
-            from: "tern".to_owned(),
-            start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
-            proven,
-            made: false,
-        };
-        let unproven = serde_json::to_value(start(false)).expect("a relay writes");
-        assert_eq!(
-            unproven["Relayed"].get("proven"),
-            None,
-            "a relay no key proved leaves it out: {unproven}"
-        );
-        assert_eq!(
-            serde_json::from_value::<Request>(unproven).expect("it reads back"),
-            start(false),
-            "and one that leaves it out reads as unproven"
-        );
-        let proven = serde_json::to_value(start(true)).expect("a relay writes");
-        assert_eq!(
-            proven["Relayed"]["proven"],
-            serde_json::Value::Bool(true),
-            "one a key proved says so"
-        );
-    }
-
-    // A recall a link's end asks its node for the machine at the
-    // link's other end. Written as text, so the test reads as an
-    // end built before the ask would write it.
-    #[test]
-    fn a_recall_asked_for_another_machine_says_its_two_words_only_where_they_hold() {
-        let read_back = |said: &str| {
-            serde_json::from_str::<Request>(said)
-                .map(|asked| serde_json::to_string(&asked).expect("it writes"))
-                .map_err(|error| error.to_string())
-        };
-        let bare = r#"{"Recall":{"from":"kestrel","asked":{"sessions":[]}}}"#;
-        assert_eq!(
-            read_back(bare),
-            Ok(bare.to_owned()),
-            "one no key proved, of a machine that made nothing here, says neither word"
-        );
-        let whole =
-            r#"{"Recall":{"from":"kestrel","asked":{"sessions":[]},"proven":true,"made":true}}"#;
-        assert_eq!(
-            read_back(whole),
-            Ok(whole.to_owned()),
-            "and one its maker asked over a link its key proved says both"
-        );
-        let answer = r#"{"Recalled":{"recalled":[],"unread":["s-a"],"unread_why":{"s-a":"no reader here"}}}"#;
-        let read = serde_json::from_str::<Response>(answer)
-            .map(|answered| serde_json::to_string(&answered).expect("it writes"));
-        assert_eq!(
-            read.map_err(|error| error.to_string()),
-            Ok(answer.to_owned()),
-            "and its answer is the recall's own, whole"
-        );
-    }
-
-    #[test]
-    fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
-        let said =
-            r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium"}}"#;
-        let take = Request::Take {
-            machine: "kestrel".to_owned(),
-            kind: crate::take::Kind::Mycelium,
-            path: "/nix/store/abc-mycelium".into(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: crate::take::Onward::No,
-        };
-        assert_eq!(
-            serde_json::from_str::<Request>(said).expect("a take reads"),
-            take,
-            "{said}"
-        );
-        let for_tern = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern"}}"#;
-        assert!(
-            matches!(
-                serde_json::from_str::<Request>(for_tern),
-                Ok(Request::Take { from: Some(from), .. }) if from == "tern"
-            ),
-            "a link's end says which machine it asks for: {for_tern}"
-        );
-        assert_eq!(
-            serde_json::to_string(&take).expect("a take writes"),
-            said,
-            "it names the machine, the kind and the path, and no key"
-        );
-        let taken = serde_json::json!({"kind": "harness", "path": "/nix/store/abc-harness",
-            "ended": "took", "at": "2026-12-01T12:00:00Z"});
-        assert_eq!(
-            serde_json::to_value(Response::Taken(taken.clone())).expect("its answer writes"),
-            serde_json::json!({"Taken": taken}),
-            "the answer is the `taken` fact"
-        );
-    }
-
-    // A link's end hands its node a take with whether a room beside
-    // the machine said its node proved the build and passes it on. A
-    // take that says nothing of it, as an older end hands one and a
-    // client asks one, reads as one that wasn't, and is written
-    // without the word, so an older node reads it.
-    #[test]
-    fn a_take_says_it_was_passed_on_only_where_it_was() {
-        let passed = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern","passed":true}}"#;
-        let written = |said: &str| {
-            let take = serde_json::from_str::<Request>(said).expect("a take reads");
-            serde_json::to_string(&take).expect("a take writes")
-        };
-        assert_eq!(written(passed), passed, "the word crosses whole");
-        let asked = passed.replace(r#","passed":true"#, "");
-        assert_eq!(written(&asked), asked, "one that wasn't says nothing of it");
-        assert_eq!(
-            written(&passed.replace("true", "false")),
-            asked,
-            "and one said not to be is written as one that says nothing"
-        );
-    }
-
-    // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to
-    // go onward, from the machine that takes it to the rooms beside
-    // it, with a word of its own. A take that says nothing of it, as
-    // each did before the word, is of the one machine, and is written
-    // without it, so an older node reads the take it always read.
-    #[test]
-    fn a_take_says_it_goes_onward_only_where_it_was_asked_so() {
-        let onward = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern","passed":true,"onward":true}}"#;
-        let written = |said: &str| {
-            let take = serde_json::from_str::<Request>(said).expect("a take reads");
-            serde_json::to_string(&take).expect("a take writes")
-        };
-        assert_eq!(written(onward), onward, "the word crosses whole");
-        let alone = onward.replace(r#","onward":true"#, "");
-        assert_eq!(
-            written(&alone),
-            alone,
-            "one of the one machine says nothing"
-        );
-        assert_eq!(
-            written(&onward.replace(r#""onward":true"#, r#""onward":false"#)),
-            alone,
-            "and one said not to go onward is written as one that says nothing"
-        );
-    }
-
-    // KP0L6A a64e853f, 7 December 2026: the word went to every room
-    // in reach of each room that took the build. A take names the
-    // rooms its build may go onward to, and is written with them and
-    // never with the bare word beside them: a node from before rooms
-    // were named drops the names and reads a take of the one machine,
-    // where the bare word would have it pass the build to every room.
-    #[test]
-    fn a_take_that_names_its_worker_machines_is_written_with_them_and_without_the_bare_word() {
-        let take = |word: &str| {
-            let asked = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium""#;
-            format!("{asked}{word}}}}}")
-        };
-        let written = |said: &str| {
-            let take = serde_json::from_str::<Request>(said).expect("a take reads");
-            serde_json::to_string(&take).expect("a take writes")
-        };
-        let named = take(r#","to":["tern","wren"]"#);
-        assert_eq!(written(&named), named, "the rooms cross whole");
-        assert_eq!(
-            written(&take(r#","onward":true,"to":["wren","tern"]"#)),
-            named,
-            "rooms said with the bare word beside them are the word, and it is dropped"
-        );
-        let all = take(r#","onward":true,"to_all":true"#);
-        assert_eq!(
-            written(&all),
-            all,
-            "every room is said in a word of its own, with the bare word a node from before \
-             reads as it"
-        );
-    }
-
-    #[test]
-    fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
-        let said = r#"{"work":{},"command":["pi"]}"#;
-        let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");
-        assert_eq!(
-            (&start.title, &start.owner),
-            (&None, &None),
-            "it names neither"
-        );
-        let written = serde_json::to_string(&start).expect("a start writes");
-        assert!(
-            !written.contains("title") && !written.contains("owner"),
-            "{written}"
-        );
-        let titled = Start {
-            title: Some("Draws the lane".to_owned()),
-            owner: Some("OAR001".to_owned()),
-            ..start
-        };
-        let written = serde_json::to_string(&titled).expect("a start writes");
-        assert_eq!(
-            serde_json::from_str::<Start>(&written).expect("a titled start reads"),
-            titled,
-            "the title and owner cross whole, as a relay carries them"
-        );
-    }
-
-    // A start says who asked for its cell, a cell or the person, apart
-    // from the hand that ran the start; one that names none, as an older
-    // end writes it, reads as before, and one whose word this build
-    // can't read is still a start, without it.
-    #[test]
-    fn a_start_carries_who_asked_for_its_cell_and_reads_without_one() {
-        let bare = r#"{"work":{},"command":["pi"]}"#;
-        let start = serde_json::from_str::<Start>(bare).expect("a start naming none reads");
-        let written = serde_json::to_string(&start).expect("a start writes");
-        assert!(!written.contains("made_by"), "{written}");
-        // Each is read from a line's text, as a socket and a link read
-        // it: a word read out of a value already held proves less.
-        let read = |maker: &str| {
-            let said = format!(r#"{{"work":{{}},"command":["pi"],"made_by":{maker}}}"#);
-            serde_json::from_str::<Start>(&said)
-        };
-        for maker in [r#"{"cell":"TERN01"}"#, r#""person""#] {
-            let start = read(maker).expect("a start naming one reads");
-            let written = serde_json::to_value(&start).expect("a start writes");
-            assert_eq!(
-                written["made_by"].to_string(),
-                maker,
-                "who asked is written as it was read"
-            );
-        }
-        // A start that didn't read would end the link it came over, so a
-        // word a later build may write, or one that could be no cell's,
-        // costs the start that word alone. Only a word written as this
-        // build writes it names a maker.
-        for unread in [
-            "null",
-            r#""TERN01""#,
-            r#"{"cell":7}"#,
-            r#"{"machine":"kestrel"}"#,
-            r#"{"cell":"TERN 01"}"#,
-            r#"{"cell":""}"#,
-            r#"{"person":null}"#,
-            r#"{"cell":"TERN01","machine":"kestrel"}"#,
-            r#"{"cell":"OSPREY","cell":"TERN01"}"#,
-            r#"{"cell":"TERN01","cell":"TERN01"}"#,
-            r#"["person"]"#,
-            "[]",
-            "7",
-            "0.5",
-            "true",
-        ] {
-            let start = read(unread).expect("still a start");
-            assert_eq!(
-                (start.command.as_slice(), &start.made_by),
-                (["pi".to_owned()].as_slice(), &None),
-                "{unread} names no maker, and its start reads without one"
-            );
-        }
-        // What a line's read can't hold at all is no start.
-        let deep = format!("{}7{}", "[".repeat(200), "]".repeat(200));
-        for unheld in ["1e999", r#""\ud800""#, &deep] {
-            assert!(read(unheld).is_err(), "{unheld} is held by no read");
-        }
-        let twice = r#"{"work":{},"command":["pi"],"made_by":"person","made_by":"person"}"#;
-        assert!(
-            serde_json::from_str::<Start>(twice).is_err(),
-            "nor is a start one that says it twice"
-        );
-    }
-
-    // A start carries the zone its work is in to the machine that
-    // begins it, and an older end, knowing none, reads it as before.
-    #[test]
-    fn a_start_carries_its_zone_and_one_with_none_says_nothing_of_it() {
-        let said = r#"{"work":{},"command":["pi"]}"#;
-        let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");
-        assert_eq!(start.zone, None, "one that doesn't say has no zone");
-        let written = serde_json::to_string(&start).expect("a start writes");
-        assert!(
-            !written.contains("zone"),
-            "so an older end reads it: {written}"
-        );
-        let zoned = Start {
-            zone: Some(PathBuf::from("home/someone/harbour")),
-            ..start
-        };
-        let written = serde_json::to_string(&zoned).expect("a start writes");
-        assert!(
-            written.contains(r#""zone":"home/someone/harbour""#),
-            "{written}"
-        );
-        assert_eq!(
-            serde_json::from_str::<Start>(&written).expect("a zoned start reads"),
-            zoned,
-            "the zone crosses whole, as a relay carries it"
-        );
-    }
-
-    #[test]
-    fn a_title_is_one_short_line() {
-        assert_eq!(title_refused("Draws the lane"), None);
-        assert_eq!(
-            title_refused(&"é".repeat(TITLE_LONGEST)),
-            None,
-            "characters, not bytes"
-        );
-        for refused in [
-            String::new(),
-            "  ".to_owned(),
-            "x".repeat(TITLE_LONGEST + 1),
-            "two\nlines".to_owned(),
-            "a\tgap".to_owned(),
-            "an \u{1b}[31mescape".to_owned(),
-        ] {
-            assert!(title_refused(&refused).is_some(), "{refused:?}");
-        }
-    }
-
-    #[test]
-    fn a_start_not_strict_says_nothing_of_it_so_an_older_node_reads_it() {
-        let said = r#"{"work":{},"folder":"src/skiff","command":["pi"]}"#;
-        let start = serde_json::from_str::<Start>(said).expect("a start reads");
-        assert!(!start.strict, "a start that doesn't say is not strict");
-        assert!(
-            !serde_json::to_string(&start)
-                .expect("a start writes")
-                .contains("strict"),
-            "one not strict is written as before it was said"
-        );
-        let strict = Start {
-            strict: true,
-            ..start
-        };
-        let written = serde_json::to_string(&strict).expect("a start writes");
-        assert!(written.contains(r#""strict":true"#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Start>(&written).expect("a strict start reads"),
-            strict
-        );
-        // A field this end doesn't know is passed over, as an older end
-        // passes over strict.
-        let later = r#"{"work":{},"folder":"src/skiff","command":["pi"],"said_later":true}"#;
-        assert!(
-            serde_json::from_str::<Start>(later).is_ok(),
-            "a start saying more than this end knows still reads"
-        );
-    }
-
-    #[test]
-    fn a_sprout_saying_more_than_this_node_knows_is_refused() {
-        let cloud = r#"{"Sprout":{"words":["fix it"],"needs":["cloud"]}}"#;
-        let Request::Sprout(read) = serde_json::from_str::<Request>(cloud).expect("it reads")
-        else {
-            panic!("a sprout reads as a sprout");
-        };
-        assert_eq!(read.needs, vec![Need::Cloud]);
-        let later = r#"{"Sprout":{"words":["fix it"],"needs_later":["cloud"]}}"#;
-        assert!(
-            serde_json::from_str::<Request>(later).is_err(),
-            "a field it can't read may say where the work must go, so it never starts unsaid"
-        );
-    }
-
-    #[test]
-    fn a_sprout_says_the_model_it_names_and_reads_no_other_word_as_one() {
-        let named = r#"{"Sprout":{"words":["fix it"],"model":"anthropic/claude-fable-5-2"}}"#;
-        let read = serde_json::from_str::<Request>(named).expect("a sprout may name its model");
-        assert_eq!(
-            serde_json::to_string(&read).expect("it writes"),
-            named,
-            "said again as it was read"
-        );
-        let plain = r#"{"Sprout":{"words":["fix it"]}}"#;
-        let read = serde_json::from_str::<Request>(plain).expect("it reads");
-        assert_eq!(
-            serde_json::to_string(&read).expect("it writes"),
-            plain,
-            "one naming none says none, so a node from before reads it"
-        );
-        for (model, why) in [
-            ("-p", "a flag"),
-            ("--session", "a flag that reopens"),
-            ("/tmp/model", "a path"),
-            ("./model", "a path from here"),
-            ("x/../../model", "a path climbing"),
-            ("a b", "two words"),
-            ("m;sh", "a shell's words"),
-            ("", "no name"),
-        ] {
-            let asked = serde_json::json!({"Sprout": {"words": ["fix it"], "model": model}});
-            let refused = serde_json::from_value::<Request>(asked).expect_err(why);
-            assert!(
-                refused.to_string().contains("names no model"),
-                "{why}: {refused}"
-            );
-        }
-    }
-
-    #[test]
-    fn the_needs_a_node_places_by_are_said_with_its_offers_and_an_older_node_says_none() {
-        let placed = Offers {
-            needs: vec![Need::Cloud],
-            ..Offers::default()
-        };
-        assert_eq!(
-            serde_json::to_string(&placed).expect("offers write"),
-            r#"{"offers":[],"unanswered":{},"needs":["cloud"]}"#
-        );
-        let older: Offers = serde_json::from_str(r#"{"offers":[],"unanswered":{}}"#)
-            .expect("an older answer reads");
-        assert!(older.needs.is_empty(), "an older node places by none");
-    }
-
-    /// A value no other test's words say, as it is said raw, in
-    /// base64 and in hex.
-    fn canary() -> [String; 3] {
-        use base64::Engine;
-        let raw = "kestrel-canary-7f3a91c2";
-        [
-            raw.to_owned(),
-            base64::engine::general_purpose::STANDARD.encode(raw),
-            raw.bytes()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<Vec<_>>()
-                .concat(),
-        ]
-    }
-
-    /// A secret's value as a request says it, its value being
-    /// `value`.
-    fn secret_asked(value: &str) -> serde_json::Value {
-        serde_json::json!({"Secret": {
-            "session": "s-harbour", "want": "secret-ask-1", "given": "TOKEN",
-            "argv": ["gh", "auth", "status"], "minutes": 5, "value": value,
-        }})
-    }
-
-    // The person, 10 December 2026: «cloud machines and non cloud
-    // machines need to be treated the same». A room's session asked
-    // for a secret as one on his laptop does, and its command ran at
-    // home, where none of the room's work is. So the value crosses to
-    // the room's node, and is held there as a type that says nothing
-    // of itself: whatever prints a request that holds one, a log's
-    // line or a panic's, prints none of it.
-    #[test]
-    fn a_secret_s_value_is_said_in_no_print_of_the_request_that_holds_it() {
-        let [raw, coded, hex] = canary();
-        let asked = secret_asked(&coded);
-        let request: Request =
-            serde_json::from_value(asked.clone()).expect("a secret's value reads");
-        let printed = format!("{request:?} {:#?}", request.clone());
-        for said in [&raw, &coded, &hex] {
-            assert!(
-                !printed.contains(said.as_str()),
-                "it prints nothing of the value: {printed}"
-            );
-        }
-        assert!(
-            printed.contains("hidden"),
-            "and says that it hides one: {printed}"
-        );
-        assert_eq!(
-            serde_json::to_value(&request).expect("it is written"),
-            asked,
-            "written again it is the line that was read, so it crosses whole"
-        );
-    }
-
-    // What a parser says of a line it can't read may quote the line.
-    // A value that isn't base64 is refused in fixed words that say
-    // nothing of it.
-    #[test]
-    fn a_secret_s_value_that_does_not_read_is_refused_in_words_that_quote_none_of_it() {
-        let [raw, ..] = canary();
-        let refused = serde_json::from_value::<Request>(secret_asked(&format!("{raw}!")))
-            .expect_err("no value")
-            .to_string();
-        assert_eq!(
-            refused, "a hidden value that doesn't read",
-            "in fixed words"
-        );
-    }
-
-    // Our council 000157 (F18), 11 December 2026: a node's answer of
-    // its sessions' returns was read whole or not at all, so one word
-    // of one session in a shape this build can't read, as a state a
-    // later build adds, cost every session the answer named its
-    // words, and the end that asked read the node as failing. Such a
-    // word is read as none said, as a frame's is and a record's: it
-    // costs that word alone.
-    #[test]
-    fn a_word_of_a_return_this_build_cant_read_costs_that_word_and_no_other() {
-        let said = serde_json::json!({"Returns": {
-            "lane01": {
-                "held_before": ["hold01"],
-                "returning": {"state": "later", "was": "hold01"},
-            },
-            "lane02": {
-                "held_before": "hold01",
-                "returning": {"state": "asked", "was": "hold02"},
-            },
-            "lane03": {"held_before": ["hold03", 4, "hold02"], "returning": 7},
-        }});
-        let read = match serde_json::from_value::<Response>(said) {
-            Ok(Response::Returns(read)) => read,
-            other => panic!("the answer is read as one of returns: {other:?}"),
-        };
-        let was = |lane: &str| read[lane].returning.as_ref().map(|back| back.was.as_str());
-        let holds = |lane: &str| read[lane].held_before.join(" ");
-        assert_eq!(
-            (holds("lane01").as_str(), was("lane01")),
-            ("hold01", None),
-            "a state this build doesn't know costs the return and not the holds beside it"
-        );
-        assert_eq!(
-            (holds("lane02").as_str(), was("lane02")),
-            ("", Some("hold02")),
-            "holds that are no list cost the holds and not the return beside them"
-        );
-        assert_eq!(
-            (holds("lane03").as_str(), was("lane03")),
-            ("hold03 hold02", None),
-            "and what is no string among the holds is left out alone"
-        );
-    }
-
-    // KP0L6A's ruling on that change (R2), 11 December 2026: a
-    // session whose whole entry was no map of words still failed the
-    // whole answer, so one such entry cost every session its words
-    // as one word had. It costs that session alone.
-    #[test]
-    fn an_entry_of_returns_that_is_no_map_of_words_costs_its_session_and_no_other() {
-        let said = serde_json::json!({"Returns": {
-            "lane01": "said-some-later-way",
-            "lane02": {"held_before": ["hold01"]},
-            "lane03": ["hold02"],
-        }});
-        let read = match serde_json::from_value::<Response>(said) {
-            Ok(Response::Returns(read)) => read,
-            other => panic!("the answer is read as one of returns: {other:?}"),
-        };
-        assert_eq!(
-            read["lane02"].held_before,
-            ["hold01"],
-            "a session beside one whose entry can't be read keeps its words"
-        );
-        let wordless = |lane: &str| {
-            read.get(lane)
-                .is_none_or(|one| one.held_before.is_empty() && one.returning.is_none())
-        };
-        assert!(
-            wordless("lane01") && wordless("lane03"),
-            "and an entry that can't be read says neither word: {read:?}"
-        );
-    }
-
-    // Our council 000158 (F2), 11 December 2026: a node leaves a
-    // word it has none of out of its answer, and nothing held what
-    // that reads as; nor a word said as null, as some writer may
-    // say none. Each is none said, the same as a session left out.
-    #[test]
-    fn a_word_of_a_return_left_out_or_said_as_null_is_none_said() {
-        let said = serde_json::json!({"Returns": {
-            "lane01": {},
-            "lane02": {"held_before": null, "returning": null},
-            "lane03": {"returning": {"state": "asked", "was": "hold03"}},
-        }});
-        let read = match serde_json::from_value::<Response>(said) {
-            Ok(Response::Returns(read)) => read,
-            other => panic!("the answer is read as one of returns: {other:?}"),
-        };
-        assert_eq!(
-            (&read["lane01"], &read["lane02"]),
-            (&Returned::default(), &Returned::default()),
-            "words left out and words said as null are none said"
-        );
-        assert!(
-            read["lane03"].held_before.is_empty() && read["lane03"].returning.is_some(),
-            "and holds left out cost the return beside them nothing: {read:?}"
-        );
-    }
-
-    // The same council (3FF1KI's c): a return that says a word more
-    // than this build knows, as a later node's may, is read past
-    // that word with all it does know.
-    #[test]
-    fn a_return_with_a_word_this_build_doesnt_know_is_read_past_that_word() {
-        let said = serde_json::json!({"Returns": {"lane01": {
-            "later": ["a word of a later build"],
-            "returning": {"state": "asked", "was": "hold01", "later": 7},
-        }}});
-        let read = match serde_json::from_value::<Response>(said) {
-            Ok(Response::Returns(read)) => read,
-            other => panic!("the answer is read as one of returns: {other:?}"),
-        };
-        let back = read["lane01"].returning.as_ref();
-        assert_eq!(
-            back.map(|back| back.was.as_str()),
-            Some("hold01"),
-            "a word beside the ones this build knows costs none of them: {read:?}"
-        );
-    }
-
-    // The person, 11 December 2026: "we need to support running
-    // commands across machines connected to the mycelium", having just
-    // run one by hand as root on a machine of his to let a cell use it.
-    // A named act is asked of a node by its name and its machine and
-    // by nothing else, so no word of an asker's is there to reach what
-    // runs: an ask saying more, or less, is no request at all.
-    #[test]
-    fn an_act_is_asked_by_its_name_and_its_machine_and_by_no_other_word() {
-        let said = r#"{"Act":{"name":"wake-watcher","on":"tern"}}"#;
-        let request = serde_json::from_str::<Request>(said).expect("an act reads");
-        assert_eq!(
-            serde_json::to_string(&request).expect("an act writes"),
-            said,
-            "an act writes as it was said"
-        );
-        for other in [
-            r#"{"Act":{"name":"wake-watcher","on":"tern","command":["true"]}}"#,
-            r#"{"Act":{"name":"wake-watcher","on":"tern","folder":"/"}}"#,
-            r#"{"Act":{"name":"wake-watcher","on":"tern","asker":"K3STR1"}}"#,
-            r#"{"Act":{"name":"wake-watcher"}}"#,
-            r#"{"Act":{"on":"tern"}}"#,
-        ] {
-            assert!(
-                serde_json::from_str::<Request>(other).is_err(),
-                "an act saying more than its name and its machine, or less, is no request: \
-                 {other}"
-            );
-        }
-    }
 }

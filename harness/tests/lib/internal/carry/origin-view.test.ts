@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { chmodSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExecResult } from "../../../../lib/core/exec/index.ts";
 import { spawnExec } from "../../../../lib/core/exec/index.ts";
@@ -110,6 +110,47 @@ describe("git in a tree, as arrive runs it", () => {
 		expect(done.stdout.trim(), "the blob of its lines, each ended").toBe(
 			createHash("sha1").update("blob 8\0one\ntwo\n").digest("hex"),
 		);
+	});
+
+	// A tree cut from a checkout is a worktree: its .git is a file, and
+	// the input lies in the folder that file names.
+	it.each([
+		["whole", (_side: string, named: string) => named],
+		["from the tree", (side: string, named: string) => relative(side, named)],
+	])(
+		"feeds git in a worktree, whose .git is a file naming its folder %s",
+		async (_how, written) => {
+			const side = join(folder(made, "side"), "tree");
+			await git(await tree(), "worktree", "add", "-q", "--orphan", side);
+			const named = readFileSync(join(side, ".git"), "utf8")
+				.replace(/^gitdir: /, "")
+				.trim();
+			writeFileSync(join(side, ".git"), `gitdir: ${written(side, named)}\n`);
+
+			const done = await gitIn(exec, side).fed(
+				["one"],
+				"hash-object",
+				"--stdin",
+			);
+
+			expect(done.stderr, "said against it").toBe("");
+			expect(done.stdout.trim(), "the blob of its line").toBe(
+				createHash("sha1").update("blob 4\0one\n").digest("hex"),
+			);
+			expect(
+				readdirSync(named).filter((name) => name.startsWith("carry-in-")),
+				"its input is gone",
+			).toEqual([]);
+		},
+	);
+
+	it("answers that it failed, and throws nothing, where the folder has no .git to feed through", async () => {
+		const bare = folder(made, "no-tree");
+
+		const done = await gitIn(exec, bare).fed(["one"], "hash-object", "--stdin");
+
+		expect(done.code, "its code").toBe(1);
+		expect(done.stderr, "why").toContain(bare);
 	});
 
 	it("runs fed git in English whatever the machine's language, since what it says is matched", async () => {

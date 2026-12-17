@@ -69,6 +69,60 @@ describe("memory store", () => {
 		expect(await store.recall({ scope: quest })).toEqual([]);
 	});
 
+	it("says which of the words asked after its scope once kept and no longer does: a fact invalidated, and one amended to other words", async () => {
+		const wrong = await store.retain({ scope: quest, text: "wrong" });
+		const old = await store.retain({ scope: quest, text: "old words" });
+		await store.retain({ scope: quest, text: "kept" });
+		await store.invalidate(wrong.id);
+		await store.edit(old.id, { text: "new words" });
+
+		const asked = ["kept", "old words", "never said", "new words", "wrong"];
+
+		expect(await store.forgotten(quest, asked)).toEqual(["old words", "wrong"]);
+		expect(await store.forgotten(other, asked), "another scope's").toEqual([]);
+	});
+
+	it("forgets no words for an amendment that leaves them as they were", async () => {
+		const fact = await store.retain({ scope: quest, text: "as it was" });
+		await store.edit(fact.id, { tags: ["tagged"] });
+		await store.edit(fact.id, { text: "as it was" });
+
+		expect(await store.forgotten(quest, ["as it was"])).toEqual([]);
+	});
+
+	it("says words forgotten no longer once a fact of its scope says them again", async () => {
+		const fact = await store.retain({ scope: quest, text: "said again" });
+		await store.invalidate(fact.id);
+		await store.retain({ scope: quest, text: "said again" });
+
+		expect(await store.forgotten(quest, ["said again"])).toEqual([]);
+	});
+
+	it("keeps none of the words a fact was amended away from, only what tells them from others", async () => {
+		const folder = mkdtempSync(join(tmpdir(), "store-forgot-"));
+		const path = join(folder, "memory.db");
+		const before = await openMemoryStore(path);
+		const fact = await before.retain({ scope: quest, text: "the old words" });
+		await before.edit(fact.id, { text: "the new words" });
+		await before.close();
+
+		const db = await openDb(path);
+		const rows = await db.all<Record<string, unknown>>(
+			"SELECT * FROM forgotten",
+		);
+		await db.close();
+		const after = await openMemoryStore(path);
+		const forgotten = await after.forgotten(quest, ["the old words"]);
+		await after.close();
+		rmSync(folder, { recursive: true, force: true });
+
+		expect(rows).toHaveLength(1);
+		expect(JSON.stringify(rows)).not.toContain("the old words");
+		expect(forgotten, "kept where the store is opened again").toEqual([
+			"the old words",
+		]);
+	});
+
 	it("archives a whole scope on conclusion and stops recalling it", async () => {
 		await store.retain({ scope: quest, text: "a" });
 		await store.retain({ scope: quest, text: "b" });

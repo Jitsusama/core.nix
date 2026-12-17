@@ -1,0 +1,133 @@
+# AMI TS3003d, its first 600 s: AMI Meeting Corpus, CC BY 4.0.
+0.00 0.00 A Good afternoon
+11.79 12.04 A So
+20.70 22.19 A Hello
+22.96 28.91 D Good afternoon Sorry I'm a little late Got stuck in the traffic
+26.98 27.56 A No problem
+29.17 42.47 A Okay That's possible on uh this time of day Starts at three o'clock Uh Uh let me see Our
+37.42 37.78 D Yeah
+42.47 44.50 A fourth and last meeting
+47.74 48.70 A There he is
+51.99 52.65 A Yes
+55.70 69.16 A Okay this our last meeting In this meeting we will discuss our final design And we will do some evaluation about the not only the product but also the
+69.16 80.27 A project And then we're going to close the project today as well So after this you will be uh free to go and uh spend all your money
+80.95 93.91 A And this uh design detailed design meeting uh we will discuss uh the look-and-feel of the design the usability interface design and we will do the product
+93.91 100.53 A evaluation Um in order to do that we have this agenda
+101.36 114.96 A We'll have the prototype presentation first Then we will set up some evaluation um criteria Then we will look at the finance Uh we will have to see if everything we wanna
+114.96 128.45 A do is also possible within our budget Because everything costs money and the more functions you wanna have the more money it will cost So we have to see if it fits within the twelve and a half Euro per
+128.45 141.06 A remote But we will see that later Then we will do the project uh evaluation and the closing after that We've got forty minutes So we will be finished at half past
+141.06 144.58 A three But first um
+145.80 152.43 A we will do the this is prototype presentation So if
+153.33 153.97 C Okay
+153.39 155.36 A yeah if somebody wants step forward
+157.91 171.43 C Well this is what me and Richard came up with The default spot for the on-off button The mute button just below that Then there's the volume and channel selectors
+172.79 184.59 C Simple plus-minus button Uh we thought of a help button If you hold it and you press another button uh the help goes to the L_C_D_ screen
+185.33 195.47 C Then there's the zero to one to zero buttons A button for teletext A button for the subtitles And the company logo
+196.65 205.09 C So it's rather simple prototype And uh we'll have to see from testing uh how the users take it
+206.27 206.74 A Okay
+207.34 213.37 D Um is this the moment where we ask or can ask questions about the functionality
+210.86 211.29 B So
+213.75 216.03 C Sure uh just pop in at any time
+213.99 214.56 B Yeah Yeah
+216.29 225.26 D Um when you're in teletext there usually are buttons where you just you just press it and you go to the next teletext page
+226.94 235.15 B Uh that's just uh the normal uh as as the normal uh remote controls uh So um
+236.26 250.13 B You put it uh you um came in uh page uh one hundred Now you can use the normal uh one to zero buttons And you But you can also uh use the um button for uh
+240.92 241.32 D Mm-hmm
+250.13 261.56 B changing the the channel so uh the shifting uh button Uh for uh yeah shifting up in uh on on uh teletext and shifting uh down So
+255.36 255.67 D Okay
+262.33 265.09 D Okay Um
+267.26 267.54 D Yeah
+269.19 282.26 A Okay Uh but um I thought in a few meetings earlier we uh uh tried to keep it uh simple Uh just a few buttons and large
+280.20 280.81 B Oh yeah
+282.26 289.15 A buttons But uh I think these are altogether quite a quite a few buttons
+291.07 295.59 A So I'm wondering if we if we neely really need all of those buttons
+297.38 298.57 C I think if you look at
+300.00 313.05 C most controls they've got more buttons than this And well the on-off button it's it's a necessity You can't drop that one The volume and channel buttons you need you obviously need those those
+302.83 303.38 A That's right
+303.27 303.53 B Yeah
+306.53 306.69 B Yeah
+306.60 306.96 A Yeah
+313.43 313.92 A Yeah
+314.35 328.25 C The mute button could be replaced uh by pressing the volume-down button twice So we could cancel that one I think the help button really is necessary because there's no
+326.65 327.23 B Yeah yeah
+328.25 331.98 C other way to know when someone wants to know what a button does
+334.71 335.50 A Mm
+334.76 348.68 B Uh or you can build in uh when you press uh one button uh uh Yeah But Yeah We discuss that already But uh we think uh old people uh don't know that uh option So
+338.73 341.27 A Long time Yeah If you put
+348.68 353.32 B uh they just put in uh put press uh the button and uh
+354.72 356.22 A Yeah Okay
+356.60 357.96 C Well you can't
+359.30 361.07 C leave out the number buttons I guess
+361.06 361.37 B And uh
+361.37 366.08 A Yeah Uh teletext and subtitles are yeah necessary Okay
+362.63 363.00 C And
+364.35 367.75 C Yeah So it's rather basic already
+364.71 364.98 B Oh
+365.09 365.37 D Yeah
+368.18 375.80 D Yeah Think so That's what I pointed out earlier If you just make a control for just the T_V_ there's just not much to gain here
+375.66 375.85 B Yeah
+376.01 376.41 A Yep
+378.02 380.21 A Okay So we had somebody about
+381.11 383.00 A Something about the design of the buttons there
+383.38 397.17 C Yeah they're It's rather hard to draw on the white-board But they're supposed to be equal sized round with a with a little logo on it for the for the volume the the triangle and
+384.52 386.17 B Yeah Yeah it
+384.53 386.60 A Just normal plain buttons
+396.21 398.52 B Yeah yeah Just to recognise it so uh
+396.54 398.43 A Yeah 'Kay
+397.17 399.22 C stuff Just for recognition
+399.39 402.49 B Uh yeah and now we don't need uh LEDs or um
+402.83 403.30 A No
+403.71 413.48 B uh some uh remote controls uh do it also but um uh because we use the little display we don't uh have to use it Uh so
+407.12 407.55 A No
+412.94 414.50 A Yeah Okay
+414.53 423.26 C So and for the materials we've just chosen for rubber buttons With a a different colour than the case So they jump out
+417.84 418.16 B Nay
+418.75 418.95 A Yep
+425.16 439.07 A Okay That's nice Then because we only have thirty minutes left I will move on to the finance part which is pretty exciting to see if it's all possible what
+425.30 426.72 C And uh that's about it
+439.07 443.13 A we wanna do And I can tell you
+445.14 451.84 A that we're going to have a pretty hard time producing this for twelve and a half Euros
+453.54 453.85 B Mm
+454.20 465.71 A If we see I don't know if I've filled in correctly so just correct me if you see uh something wrong I counted two batteries But maybe we can also use one I don't know if it's possible
+465.13 466.24 D Since it rechargeable
+466.88 468.29 A It's rechargeable That's right
+467.88 469.73 B Yeah we can just uh
+471.59 479.64 A Okay That's two Euros off We need the advanced chip So there's not much to uh
+474.77 475.48 B 'Kay
+478.04 478.45 C Yep
+482.04 494.16 A to save there Here we have the single curves Uh we can see that the difference between uncurved and the single curved is one Euro Um
+492.78 493.35 B Mm
+495.67 507.71 A I don't know but I think the single curved is good for design and also for the display to have a prominent place on the remote control I think we have to keep that
+500.35 500.83 B Yeah
+505.85 506.25 C Yes
+507.60 507.79 B Yeah
+508.94 522.53 A Then we have the case material supplements It's plastic It's the cheapest one we need So that's uh not much to save either But then the biggest costs are the buttons
+523.09 536.26 A So maybe we really should try to discard some buttons to uh keep our costs low Because you have to we will have to get the twelve and a half Euros at the
+527.01 527.67 B Okay
+530.79 531.00 B Yeah
+536.26 539.22 A end Um
+540.91 552.82 A so if we Let's first count the buttons we have now Because I Sixteen Nah that will be even more then Eighteen Euros
+543.35 543.72 B Uh
+545.05 546.40 B Sixteen I believe so
+556.26 556.97 A So
+556.47 557.37 B Uh seventeen
+558.37 559.04 A seventeen
+558.84 559.30 D Um
+559.58 560.74 B Uh with the help button
+562.21 569.73 A Okay including the help Yeah Uh seventeen I think we can uh discard the help and the mute button
+562.31 562.61 C Yep
+563.03 563.42 D Damn
+563.58 563.81 B Yeah
+570.93 575.77 A uh by pressing down volume long or pressing down a a number
+577.11 577.33 C Yep
+577.58 583.47 A long That saves us uh one Euro already 'Cause then we have got fifteen I think
+583.29 583.54 C Yeah
+584.80 587.37 D Wouldn't Yeah No That wouldn't be an option
+585.68 587.29 A Fifteen buttons
+589.11 589.82 A And this is
+589.28 594.35 D Uh I assume you'd count the volume and channel thingies for two buttons each right
+594.59 596.38 A No those are one I think
+595.75 596.09 B Yeah
+597.67 600.00 D Well think actually there're two buttons aren't they
+597.97 598.79 B Where did uh
+599.56 600.00 B Uh

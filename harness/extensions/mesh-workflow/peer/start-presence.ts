@@ -143,6 +143,11 @@ export function presenceAtStart(
 	at: Starting,
 ): Peer {
 	const { branch, session, owner, previous } = at;
+	// pi starts a session again with no shutdown between, as when one
+	// already bound is given a screen. The peer that stood tells what
+	// it still held and says no more: its timer would otherwise write
+	// its presence over this one's (lib/mesh/presence-pace.ts).
+	m.peer?.dispose();
 	const host = hosted();
 	m.hostKey = host?.key;
 	// When the host opened this conversation, or reloaded it: a hosted

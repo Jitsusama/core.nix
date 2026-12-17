@@ -6,9 +6,7 @@
 use super::routine::Moment;
 use super::{Guard, Senses};
 
-#[cfg(target_os = "linux")]
 pub(super) use by_night::Counts;
-#[cfg(target_os = "linux")]
 pub use by_night::{Counter, Hears, Lost, Moving, Placing};
 
 impl Guard {
@@ -18,28 +16,17 @@ impl Guard {
     /// spare it, or the three days' bound of `moment` lets it go.
     pub(super) fn read_disks(&mut self, now: f64, senses: &Senses, moment: Moment) {
         self.measure_holders(now);
-        // Only a Linux machine's guard counts by night.
-        #[cfg(target_os = "linux")]
         self.count_disks(now, self.count_powered(senses, moment, now));
-        #[cfg(not(target_os = "linux"))]
-        let _ = (senses, moment);
     }
 }
 
-#[cfg(target_os = "linux")]
 mod lock;
-#[cfg(target_os = "linux")]
 mod night;
-#[cfg(target_os = "linux")]
 mod one;
-#[cfg(target_os = "linux")]
 mod roots;
-#[cfg(target_os = "linux")]
 mod says;
-#[cfg(target_os = "linux")]
 mod store;
 
-#[cfg(target_os = "linux")]
 mod by_night {
     use super::Guard;
     use super::lock::{self, Under};
@@ -50,9 +37,12 @@ mod by_night {
     use crate::accounting::Counted;
     use crate::band::Band;
     use crate::config::{Class, Scope};
+    #[cfg(target_os = "linux")]
+    use crate::counting::disk as trees;
     use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
+    use crate::pool::placed;
     use std::collections::{BTreeMap, BTreeSet};
     use std::io;
     use std::path::{Path, PathBuf};
@@ -79,12 +69,34 @@ mod by_night {
     /// night `walks`, and of a Btrfs disk's trees alone where it
     /// doesn't, a disk of another kind then answered as one no count
     /// reads and passed by.
-    fn own(walks: bool) -> Counter {
+    pub(super) fn own(walks: bool) -> Counter {
         if walks {
             Arc::new(crate::counting::of_any_kind)
         } else {
-            Arc::new(crate::counting::disk)
+            Arc::new(trees)
         }
+    }
+
+    /// A count of a disk's trees on a Mac, whose disks keep none a
+    /// count could read: each is answered as a disk of another kind.
+    #[cfg(target_os = "macos")]
+    fn trees(
+        path: &Path,
+        _declared: &BTreeMap<String, Class>,
+        _swaps: &[PathBuf],
+        _state: &Path,
+        _stop: &dyn Fn() -> bool,
+    ) -> io::Result<Option<Counted>> {
+        Err(crate::counting::said::another_kind(path))
+    }
+
+    /// Puts the calling thread at idle priority for the processor and
+    /// the disk, as each kind of machine lowers one thread.
+    pub(super) fn lowered() {
+        #[cfg(target_os = "linux")]
+        crate::commands::idle();
+        #[cfg(target_os = "macos")]
+        crate::commands::idle_thread();
     }
 
     /// What names the operation moving the disk a path is on, where one
@@ -103,7 +115,8 @@ mod by_night {
     pub type Lost = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 
     /// What says which disk a root is on where a count may go through
-    /// it, and none for a link, as `crate::linux::placed` does.
+    /// it, and none for a link, as `crate::linux::placed` does, and
+    /// `crate::pool::placed` on a Mac.
     pub type Placing = Arc<dyn Fn(&Path) -> io::Result<Option<u64>> + Send + Sync>;
 
     /// Says `line` of a count, and hands it to `hears` where a case
@@ -160,8 +173,13 @@ mod by_night {
         /// When the wait for the lock a count reads under was last
         /// said, in wall seconds, while another holds it.
         locked_out: Option<f64>,
-        /// The roots passed over as links, each said once.
-        linked: BTreeSet<PathBuf>,
+        /// What was said of each root passed over, as a link or as
+        /// on a mount served from elsewhere: each said once.
+        passed_over: BTreeSet<String>,
+        /// The disks whose count a stop cut short, as the last pass
+        /// left them, for the night that begins after it however that
+        /// one ended. A guard started again knows of none.
+        short: Vec<u64>,
         /// The reads of what keeps the store, one owed as a night ends.
         store: super::store::Reads,
         /// What counts a disk, where a case gave its own.
@@ -245,7 +263,7 @@ mod by_night {
             let passed = |root: &Path, disk: u64| {
                 night.done.contains(&disk) || waiting.contains(&disk) || night.asked.contains(root)
             };
-            let Some((root, disk)) = untried(&found.placed, &passed) else {
+            let Some((root, disk)) = untried(&found.placed, &passed, &night.short) else {
                 // A root on no disk, or a link in a root's place, may
                 // be all there is of a disk a count reads.
                 break (found.lost(with.lost), found.declared());
@@ -277,8 +295,11 @@ mod by_night {
                     night.holds(root, with.hears);
                     continue;
                 }
-                One::Kept { disk, spared } => {
-                    night.done.insert(disk);
+                One::Kept { disk: kept, spared } => {
+                    night.done.insert(kept);
+                    // By the look's name for it too, which is the
+                    // one a count cut short was noted under.
+                    night.kept(disk, kept);
                     night.tried.any = true;
                     Some(spared)
                 }
@@ -307,6 +328,9 @@ mod by_night {
                 return (lines, Ended::Moved, night);
             }
             if stopped {
+                if spared.is_none() {
+                    night.cut_short(disk);
+                }
                 return (lines, Ended::Short, night);
             }
         };
@@ -338,12 +362,13 @@ mod by_night {
             std::thread::Builder::new()
                 .name("account".to_owned())
                 .spawn(move || {
-                    // At idle priority, as the measure of the holders is.
-                    crate::commands::idle();
+                    // At idle priority, as a Linux machine's measure of
+                    // the holders is.
+                    lowered();
                     let counter = counter.unwrap_or_else(|| own(walks));
                     let lost =
                         lost.unwrap_or_else(|| Arc::new(move |root| reads_there(root, walks)));
-                    let placing = placing.unwrap_or_else(|| Arc::new(crate::linux::placed));
+                    let placing = placing.unwrap_or_else(|| Arc::new(placed));
                     let began = std::cell::Cell::new(false);
                     let with = With {
                         by: &counter,
@@ -453,17 +478,28 @@ mod by_night {
             let real: Moving = Arc::new(crate::moving::moving);
             let moving = self.counts.moving.as_ref().unwrap_or(&real);
             let hears = self.counts.hears.as_ref();
-            let real: Placing = Arc::new(crate::linux::placed);
+            let real: Placing = Arc::new(placed);
             let found = roots(classes, self.counts.placing.as_ref().unwrap_or(&real));
             let first = found.first();
-            for root in found.linked {
-                if self.counts.linked.insert(root.clone()) {
-                    let passed_over = format!(
-                        "disk-guard: {} is reached through a link, so by night the disk \
-                         it leads to isn't counted through it: declare the path the link \
-                         leads to",
-                        root.display()
-                    );
+            let linked = found.linked.iter().map(|root| {
+                format!(
+                    "disk-guard: {} is reached through a link, so by night the disk it \
+                     leads to isn't counted through it: declare the path the link leads to",
+                    root.display()
+                )
+            });
+            // A root on a share nobody meant counted is refused as one
+            // on a program's mount is, which a walk may have counted
+            // until the night this refused it: unsaid, that root's
+            // class held nothing from then on, with no line of why.
+            let away = found.away.iter().map(|(root, why)| {
+                format!(
+                    "disk-guard: {} isn't counted by night: {why}",
+                    root.display()
+                )
+            });
+            for passed_over in linked.chain(away) {
+                if self.counts.passed_over.insert(passed_over.clone()) {
                     said(hears, &passed_over);
                 }
             }
@@ -582,7 +618,9 @@ mod by_night {
             // The night a pass left goes on, but one begun most of a
             // day ago or after now, by a clock since set back.
             let left = self.counts.night.take().filter(|night| !night.stale(now));
-            let night = left.unwrap_or_else(|| Night::beginning(now));
+            // A disk whose count a stop cut short goes last on the
+            // nights after too.
+            let night = left.unwrap_or_else(|| Night::beginning(now, self.counts.short.clone()));
             self.counts.began = night.began;
             let unstarted = night.clone();
             let asked = (under, self.config.account.walks);
@@ -697,6 +735,7 @@ mod by_night {
                 self.counts.last = Some(self.counts.began);
                 return;
             };
+            self.counts.short.clone_from(&night.short);
             // The store is read where the night's count is over, once
             // what the count did is kept and journalled below.
             if ended.over(&night) {
@@ -722,5 +761,31 @@ mod by_night {
                 }
             }
         }
+    }
+}
+
+// No case runs a night on a Mac, so its night is held only as far as
+// its own two answers go: this one, and where a root lies.
+#[cfg(all(test, target_os = "macos"))]
+mod on_a_mac {
+    use crate::counting::said::{Answer, answer};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    #[test]
+    fn a_mac_s_night_unasked_answers_every_disk_as_one_of_another_kind() {
+        let count = super::by_night::own(false);
+        let asked = count(
+            Path::new("/"),
+            &BTreeMap::new(),
+            &[],
+            Path::new("/"),
+            &|| false,
+        );
+        assert_eq!(
+            asked.err().as_ref().and_then(answer),
+            Some(Answer::AnotherKind),
+            "so a night passes the disk by, and says nothing was amiss"
+        );
     }
 }

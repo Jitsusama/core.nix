@@ -545,3 +545,33 @@ fn a_hello_says_whether_its_end_reads_a_steers_surface() {
         "wanted such an end to carry a steer yet: {back}"
     );
 }
+
+// An end is told how the holds its machine's relayed starts began
+// ended only where its hello says it takes the telling, in a word of
+// its own: an end from before the frame would skip it. This build's
+// says so, and one from before the word reads as saying it takes
+// none.
+#[test]
+fn a_hello_says_whether_its_end_takes_how_relayed_holds_ended() {
+    let mut said =
+        serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+    assert_eq!(
+        said["ended_here"], true,
+        "what this build's hello says: {said}"
+    );
+
+    let reads: Hello = serde_json::from_value(said.clone()).expect("a hello is read");
+    let back = serde_json::to_value(reads).expect("a hello is written");
+    assert_eq!(
+        back["ended_here"], true,
+        "a hello that says it, written back: {back}"
+    );
+
+    (said.as_object_mut().expect("a hello is an object")).remove("ended_here");
+    let older: Hello = serde_json::from_value(said).expect("an older hello is read");
+    let back = serde_json::to_value(older).expect("a hello is written");
+    assert_eq!(
+        back["ended_here"], false,
+        "an older hello, written back: {back}"
+    );
+}

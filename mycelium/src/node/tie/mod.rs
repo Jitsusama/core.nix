@@ -32,6 +32,7 @@
 
 pub(super) mod folded;
 mod named;
+pub(super) mod names;
 mod standing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

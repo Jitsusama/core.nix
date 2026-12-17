@@ -197,6 +197,31 @@ export function asItRuns(roster: Roster, sessionModel?: string): Roster {
 }
 
 /**
+ * The roster a range of documents alone is put to: its first reviewer,
+ * at medium thinking, and `chosen` saying so. Six lines of a README
+ * paid a council of four before their change could be marked ready
+ * (17 December): our own review still comes first and the round counts
+ * as any does, but prose with no line of program needs one reader. A
+ * round that named its set or who it asks chose its readers, so it is
+ * `deliberate` and left whole, as is any range of more than documents.
+ */
+export function forDocumentsAlone(
+	roster: Roster,
+	chosen: string,
+	deliberate: boolean,
+	documents: boolean,
+): { readonly roster: Roster; readonly chosen: string } {
+	const [first] = roster.reviewers;
+	if (deliberate || !documents || first === undefined) {
+		return { roster, chosen };
+	}
+	return {
+		roster: { ...roster, reviewers: [{ ...first, thinkingLevel: "medium" }] },
+		chosen: `${chosen}, its first reviewer alone at medium thinking, since the range changes documents alone; name \`set\` or \`who\` to ask them all`,
+	};
+}
+
+/**
  * Each named set and how many reviewers it asks, for the listing.
  * A set that would not parse counts what its reviewers array holds,
  * since the round that names it says what is wrong with it.

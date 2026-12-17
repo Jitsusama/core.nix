@@ -772,7 +772,7 @@ pub(super) mod tests {
         let seen = RefCell::new(Vec::new());
         let weigh = |main: &str| {
             seen.borrow_mut().push(leaning());
-            leant();
+            leant("a gate");
             let moved = (main == "aaaa").then(|| "bbbb".to_owned());
             WEIGHED.with_borrow_mut(|at| at.as_mut().expect("an ask in hand").1 = moved);
             Ok(ExitCode::SUCCESS)

@@ -44,7 +44,7 @@ describe("what a cell waits on, said where a look stands for it", () => {
 
 	it("says a cell's look want as a look in person_needs", () => {
 		const now = Date.parse(since) + 5 * 60_000;
-		const need = { name: "C8FA57E1", title: "Probe", since };
+		const need = { name: "C8FA57E1", title: "Probe", askedSince: since };
 
 		expect(
 			needLine({ ...need, asks: `${LOOK_SAID}The room's page` }, now),

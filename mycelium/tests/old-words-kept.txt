@@ -23,6 +23,8 @@ src/balance/pack.rs room how much more a machine can take
 src/balance/pack.rs roomier of a machine: with more space for more work
 src/balance/pack.rs roomless of a machine: with no space for more work
 src/balance/pack.rs roomy of a machine: with space for more work
+src/balance/pack/emptiest_first.rs ROOM how much more a machine can take
+src/balance/pack/laden.rs room how much more a machine can take
 src/balance/pack/tests/machines.rs Room how much more a machine can take
 src/balance/pack/tests/machines.rs room how much more a machine can take
 src/balance/shown/mod.rs Room how much more a machine can take
@@ -47,6 +49,7 @@ src/carry/easing.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing.rs room how much more a machine or a day's lines can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/crowded.rs room how much more a machine can take
+src/carry/easing/tests/crowded/saturated.rs room how much more a machine can take
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
 src/carry/kept/untold.rs room when there is space for a carry's start
@@ -179,6 +182,7 @@ src/room.rs room how much more a machine can take
 src/room/felt.rs ROOM how much more a machine can take
 src/room/felt.rs Room how much more a machine can take
 src/room/felt.rs room how much more a machine can take
+src/room/felt/shared.rs room how much more a machine can take
 src/room/tests/idle_cores.rs room how much more a machine can take
 src/share/exchange.rs room how much more a disk or a handover can take
 src/sprout.rs room how much more a machine can take

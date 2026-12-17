@@ -164,6 +164,19 @@ does"). Once it's in, no laying takes over seven seconds.
 Then it goes to its seat in one arc: turned about, out past its seat,
 and turned to her as it sits, square on to him for one drawing of each
 turn and never held so (Joel, 2026-12-15: "he just starees at me"). It
+turns through a step and never on the spot (`Mail.TURNED`): turning
+away its body is none, one and two pixels on over the turn's three
+drawings and its trot is whole from the first stride; coming round it
+is one, two and two on, and down, where it used to pivot, creep, trot,
+creep and pivot. With a letter in its jaws it turns the same, and with
+its bag on wherever a trot begins or ends in a turn (`Rounds.about`):
+as it turns from her to go, to run after her or along its top, and as
+it comes round to her after a way in by her other side, at a column's
+end, and where her seat moved along its top. Only with her to watch
+first, and up from its sit as it waits, does it turn where it stands.
+Turned from her to go by the air with no room for a trot to where it
+would spring from, it springs from where the turn leaves it: it crept
+those two pixels. It
 sits side on, turned to her and the pile, wags, and looks up at her.
 
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
@@ -201,21 +214,33 @@ at a stop is kept for its hail beside her and for its waits; the
 fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
-over its last two pixels. Known wrong: holding a letter out its head
-doesn't go after her; sat with its bag on it has no blink or breath;
-and called from lying it gets to its feet through its old crouch.
+over its last two pixels. Called from lying it gets up as a dog does,
+back through its slide and on to its feet (`Mail.rises`): its chest
+up, its rump up, 26 frames. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it blinks as it waits
+(`Waits.blinks`) and has no breath.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,
 and sits up holding the letter out inside two and a half seconds of
-getting there; a forepaw flicks the others out of the bag, drawn back
-and then reached, and they slide out all together inside a third of a
-second as it goes to sit (`MarginCatFollows.js`'s `sweeps`). Those that
-come later, as it sits holding one out, still slide out by themselves
-as it wags, and a pile that waited to close up, its top letters dealt
-with while its jaws were full, closes up as they come, two pixels a
-frame with them, so they lie where the pile's next letters do however
-often letters go and come. Come by her other side, it turns to her
+getting there; a forepaw sweeps the others out of the bag, drawn back
+as they start under its lip and reached as they go, on them until the
+last lies still, and only then does it turn to go and sit
+(`MarginCatFollows.js`'s `sweeps`, the rake it packs with played the
+other way). Those that come later, as it sits holding one out, it
+fetches (Joel, 2026-12-14: "I want them to be brought in"): up with
+the letter in its jaws, to its bag at a hurry, the same sweep, and back
+to its seat at its own pace to hold the letter out again, three
+seconds in all, the new one lying still after 1.1 (`Posts.slips`).
+They slid out by themselves while it wagged at its seat, 25 pixels
+off. What else comes on its way to the bag goes out under the one
+sweep; and from its seat it fetches no more than once in ten seconds
+(`Posts.fetches`), so a burst of letters is one trip and never a puppy
+shuttling: the ones that wait are in its bag, unseen, for those
+seconds. A pile that waited to close up, its top letters dealt
+with while its jaws were full, closes up under the same sweep, two
+pixels a frame with them, so they lie where the pile's next letters do
+however often letters go and come. Come by her other side, it turns to her
 where the bag goes with both, the letter laid over it for the one
 drawing square on. Where it has no way in, her top ending short of the bag's place, or
 its bag is on beside her with no letter held, that letter is the first
@@ -322,7 +347,8 @@ ledge is drawn there and it runs to her along that top
 it sits; with no way it goes by the air (`Leaps.quits`).
 
 - Down or up its own column it goes to the column's end that's the
-  shorter way round, turns to face the window, stands, squats and hops
+  shorter way round, turns to face the window and squats with no stand
+  between, up from its sit there in 19 frames, and hops
   back off the end, five pixels up; falls or springs beside the
   window's side facing it, in the margin there; and comes in forward on
   the next top's end. It never moves backward but in that one hop. It
@@ -405,7 +431,7 @@ a second after she sits; its landing is its hail, which she glances at.
 The bag comes off at once, the pile comes out in one tug, two for a
 fan, and one shove of its nose takes it home: laid about 1.8 seconds
 after she sat, and then it goes to its seat as ever. With a letter
-waited on it lands with that in its jaws, flicks the rest out and
+waited on it lands with that in its jaws, sweeps the rest out and
 hurries to its seat with it: held out inside two seconds of her
 sitting. On a long walk of hers the pile is away for her walk and two
 seconds more, the puppy out of sight; onto a stack's lower window it

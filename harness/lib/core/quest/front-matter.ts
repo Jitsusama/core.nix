@@ -70,7 +70,7 @@ export function setQuestParent(
 		parent: newParent,
 	}));
 	if (!result.ok) return result;
-	appendJourneyByPath(questDir, `Reparented to ${newParent ?? "top level"}.`);
+	appendJourneyByPath(questDir, `Rebranched to ${newParent ?? "top level"}.`);
 	return { ok: true };
 }
 

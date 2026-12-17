@@ -2,8 +2,9 @@
 //! guard of a machine that asks for a walk, count a disk the same way:
 //! by its trees where it is Btrfs, and by a walk of each class's roots
 //! where it is of another kind, which keeps no trees a count could
-//! read. Counted by hand alone, a walked disk's count is let go thirty
-//! days on beside every night's count of a Btrfs one.
+//! read, as every disk of a Mac's is. Counted by hand alone, a walked
+//! disk's count is let go thirty days on beside every night's count of
+//! a Btrfs one.
 
 use super::said;
 use crate::accounting::Counted;
@@ -27,7 +28,10 @@ const WHO: &str = "the machine's guard";
 /// at a Btrfs disk since would have that disk walked, and its trees'
 /// count replaced by the walk's. A Btrfs disk whose trees can't be
 /// reached, as where its sysfs isn't mounted, is answered as one no
-/// count reads (`said::unreached`).
+/// count reads (`said::unreached`). A path on a mount served from
+/// elsewhere is refused before anything is asked of it, as
+/// `crate::pool::unserved` has it.
+#[cfg(target_os = "linux")]
 pub fn of_any_kind(
     path: &Path,
     declared: &BTreeMap<String, Class>,
@@ -35,6 +39,7 @@ pub fn of_any_kind(
     state: &Path,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
+    crate::pool::unserved(path)?;
     let counted = super::disk(path, declared, swaps, state, stop);
     let Err(error) = &counted else {
         return counted;
@@ -52,7 +57,38 @@ pub fn of_any_kind(
     crate::walked::disk(&on, path, declared, swaps, state, WHO, stop)
 }
 
-#[cfg(test)]
+/// Counts the disk `path` is on by a walk of each class's roots there,
+/// as `crate::walked::disk` does: none where `stop` said to stop before
+/// the count's end. A Mac's disk keeps no trees a count could read, so
+/// every one is walked. The path is opened as it stands, through no
+/// link anywhere along it, since by night whoever owns a folder on the
+/// way to a root could aim it anywhere: a caller that was handed a link
+/// says where it leads first. It is opened to be asked about and never
+/// read, so without waiting, where a pipe's open would wait for a
+/// writer; what is neither a file nor a folder is none to count a disk
+/// through. The thread that asks is left fetching nothing for good, as
+/// `crate::walked::disk` leaves it.
+#[cfg(target_os = "macos")]
+pub fn of_any_kind(
+    path: &Path,
+    declared: &BTreeMap<String, Class>,
+    swaps: &[PathBuf],
+    state: &Path,
+    stop: &dyn Fn() -> bool,
+) -> io::Result<Option<Counted>> {
+    use rustix::fs::FileType;
+    let Some(on) = crate::pool::held_unlinked(path).map_err(|error| said::unfound(path, error))?
+    else {
+        return Err(said::linked(path));
+    };
+    let kind = FileType::from_raw_mode(rustix::fs::fstat(&on)?.st_mode);
+    if !matches!(kind, FileType::Directory | FileType::RegularFile) {
+        return Err(said::neither(path));
+    }
+    crate::walked::disk(&on, path, declared, swaps, state, WHO, stop)
+}
+
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
 
@@ -69,8 +105,9 @@ mod tests {
         let counted = count(root).unwrap().unwrap();
         assert_eq!(
             (counted.walked_of.as_deref(), counted.subvolumes),
-            (Some(root), 1),
-            "the disk wasn't walked through the root it was asked of: {:?}",
+            (Some(Path::new("/proc")), 1),
+            "the disk wasn't walked through the root it was asked of, or its count \
+             isn't kept under the topmost folder of that disk: {:?}",
             counted.notes
         );
         let stopped = of_any_kind(root, &declared, &[], state.path(), &|| true);

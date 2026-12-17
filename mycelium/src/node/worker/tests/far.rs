@@ -228,7 +228,7 @@ async fn a_quest_a_worker_machines_node_doesnt_hold_is_asked_of_the_machine_it_h
     assert!(
         refused["Err"]
             .as_str()
-            .is_some_and(|why| why.ends_with("osprey answered another quest than was asked")),
+            .is_some_and(|why| why.ends_with("osprey answered another hypha than was asked")),
         "a record keyed as another quest's is refused: {refused}"
     );
 
@@ -420,7 +420,7 @@ async fn a_worker_machines_node_asks_the_machine_it_hangs_from_for_two_quests_at
     assert_eq!(
         third.expect("the reader's run"),
         json!({"Err":
-            "this node is asking osprey for as many quests as it asks at once; ask again"}),
+            "this node is asking osprey for as many hyphae as it asks at once; ask again"}),
         "a third that found no turn is told to ask again"
     );
     assert!(
@@ -641,7 +641,7 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_
     let named = json!({"Hyphae": {"quest": token, "document": "README.md"}});
     assert_eq!(
         asking(&machine, named).await.expect("the reader's run"),
-        json!({"Err": "this node's store holds that quest and its index doesn't; ask again"}),
+        json!({"Err": "this node's store holds that hypha and its index doesn't; ask again"}),
         "what the store holds under a token's name is asked of no machine"
     );
     assert_eq!(
@@ -698,7 +698,7 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_
     let said = crate::lines::said();
     for line in [
         "the worker's session in 5e551011 read osprey's record of QEST-20261101-LOGGED",
-        "the worker's session in 5e551011 asked osprey for a quest and was refused",
+        "the worker's session in 5e551011 asked osprey for a hypha and was refused",
     ] {
         assert!(
             said.iter().any(|said| said == line),
@@ -783,7 +783,7 @@ async fn a_node_that_cant_read_its_store_asks_no_machine_for_a_quest() {
             .expect("the reader's run");
         assert_eq!(
             refused,
-            json!({"Err": "this node can't read its quest store now; ask again"}),
+            json!({"Err": "this node can't read its store of hyphae now; ask again"}),
             "{ask} is refused as its own store's to answer first"
         );
     }
