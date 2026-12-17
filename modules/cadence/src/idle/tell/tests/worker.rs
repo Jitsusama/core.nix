@@ -3,8 +3,7 @@
 //! machine holds its asks but one of a session idle two hours; and its
 //! hypha's asker is read from its README.
 //! A presence is read as running only where it names this machine's
-//! boot, which each case reads as the tick does, so on a machine with
-//! no `/proc` to say one, where no tick asks anyone, they show nothing.
+//! boot, which each case gives the tick as `BOOT`.
 
 use super::*;
 
@@ -15,11 +14,8 @@ const HYPHA: &str = "QEST-20261217-WORKR1";
 const HEARS: &str = "CGFUHT, which asked for its hypha, hears of it if this is unanswered at two \
                      hours idle.";
 
-/// This machine's boot, as a tick reads it.
-fn boot() -> Option<String> {
-    let id = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
-    Some(id.trim().to_owned())
-}
+/// The boot each tick here reads its machine as running.
+const BOOT: &str = "b-worker";
 
 fn stamp(at: i64) -> String {
     jiff::Timestamp::from_second(at)
@@ -52,6 +48,7 @@ fn holding(session: &str) -> Here {
     Here {
         load: None,
         held: Some(BTreeSet::from([session.to_owned()])),
+        boot: Some(BOOT.to_owned()),
     }
 }
 
@@ -93,10 +90,13 @@ fn laid(scratch: &Scratch) -> Vec<(String, String, String)> {
 
 #[test]
 fn a_session_its_node_holds_here_is_asked_though_its_presence_is_the_nodes() {
-    let Some(boot) = boot() else { return };
     let scratch = Scratch::new();
-    lay(&scratch, &boot, TICK - WAKE_AFTER);
-    tick(&scratch, TICK, &Here::default());
+    lay(&scratch, BOOT, TICK - WAKE_AFTER);
+    let unasked = Here {
+        boot: Some(BOOT.to_owned()),
+        ..Here::default()
+    };
+    tick(&scratch, TICK, &unasked);
     assert!(
         laid(&scratch).is_empty(),
         "told of no node, a session whose presence names no pi was asked: {:?}",
@@ -131,9 +131,8 @@ fn a_session_its_node_holds_here_is_asked_though_its_presence_is_the_nodes() {
 
 #[test]
 fn a_tick_on_a_machine_too_busy_holds_its_ask_says_why_and_asks_once_it_is_under() {
-    let Some(boot) = boot() else { return };
     let scratch = Scratch::new();
-    lay(&scratch, &boot, TICK - WAKE_AFTER);
+    lay(&scratch, BOOT, TICK - WAKE_AFTER);
     let loaded = |one: f64| Here {
         load: Some(Load {
             one,
@@ -172,9 +171,8 @@ fn a_tick_on_a_machine_too_busy_holds_its_ask_says_why_and_asks_once_it_is_under
 
 #[test]
 fn a_tick_on_a_machine_too_busy_asks_a_session_idle_two_hours_through_it() {
-    let Some(boot) = boot() else { return };
     let scratch = Scratch::new();
-    lay(&scratch, &boot, TICK - IDLE_FOR);
+    lay(&scratch, BOOT, TICK - IDLE_FOR);
     let busy = Here {
         load: Some(Load {
             one: 47.55,
@@ -201,10 +199,9 @@ fn a_tick_on_a_machine_too_busy_asks_a_session_idle_two_hours_through_it() {
 
 #[test]
 fn a_hyphas_asker_is_read_from_its_readme_and_told_of_its_cells_unanswered_ask() {
-    let Some(boot) = boot() else { return };
     let scratch = Scratch::new();
     let turned = TICK - WAKE_AFTER;
-    lay(&scratch, &boot, turned);
+    lay(&scratch, BOOT, turned);
     let hypha = scratch.root.path().join("quests").join(HYPHA);
     fs::create_dir_all(&hypha).expect("its folder");
     let readme = format!(

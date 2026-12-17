@@ -64,6 +64,8 @@ impl Load {
     /// as a Mac has none, or can't say how many processors it has.
     fn read() -> Option<Self> {
         let processors = std::thread::available_parallelism().ok()?.get();
+        // A machine with no `/proc`, as a Mac, has no load to read
+        // here, and a load unread holds no ask.
         let loadavg = fs::read_to_string("/proc/loadavg").ok()?;
         Self::parsed(&loadavg, u32::try_from(processors).ok()?)
     }
@@ -106,6 +108,10 @@ pub struct Here {
     /// presence's owner is. None where no node was asked, as on the
     /// person's machine, whose sessions are read by their pids alone.
     pub held: Option<BTreeSet<String>>,
+    /// This boot's id, which a presence's owner names where its session
+    /// runs here; none on a machine with no `/proc` to say one, where
+    /// no presence reads as this boot's and nobody is asked.
+    pub boot: Option<String>,
 }
 
 impl Here {
@@ -130,9 +136,13 @@ impl Here {
             })
             .ok()
         });
+        // A machine with no `/proc`, as a Mac, names no boot: no
+        // presence is of this boot there, so its tick asks nobody.
+        let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok();
         Self {
             load: Load::read(),
             held,
+            boot: boot.map(|id| id.trim().to_owned()),
         }
     }
 }

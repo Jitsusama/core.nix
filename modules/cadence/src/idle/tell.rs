@@ -523,9 +523,6 @@ pub fn tell_idle(
             .as_ref()
             .is_some_and(|ids| ids.contains(&p.session))
     };
-    let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
-        .ok()
-        .map(|id| id.trim().to_owned());
     let logged = mesh::logs_written(logs);
     let read = quests_read(quests);
     let alone = left_alone(&read);
@@ -551,7 +548,7 @@ pub fn tell_idle(
             Quiet::from(
                 p,
                 logged.get(&p.session).copied(),
-                boot.as_deref(),
+                here.boot.as_deref(),
                 (mesh.is_parked(&p.session), jobs),
                 |p| held(p) || p.runs(start::is_pi, start::is_host),
             )
