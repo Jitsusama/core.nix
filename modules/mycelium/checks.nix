@@ -7104,7 +7104,7 @@ onLinux {
   # and systemd splits an unquoted one at whitespace.
   mycelium-changes-reader-asks-gh-for-the-owners-named-alone =
     holds "mycelium-changes-reader-asks-gh-for-the-owners-named-alone"
-      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment."
+      "A machine naming owners for GitHub's changes to be read through gh doesn't hand the reader exactly those owners and its account's gh, or one naming none hands it either or leaves either to the user manager's own environment, or either leaves it a word of a tool gateway."
       (
         let
           sensing = both // {
@@ -7122,18 +7122,24 @@ onLinux {
           service = home: home.systemd.user.services.sense-reader-changes.Service;
           environment = home: (service home).Environment or [ ];
           unset = home: (service home).UnsetEnvironment or [ ];
+          gateway = [
+            "CHANGES_GITHUB_THROUGH_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY"
+            "CHANGES_GITHUB_GATEWAY_TOKEN"
+          ];
         in
         environment named == [
           "CHANGES_GITHUB_THROUGH_GH=Someone,other-one"
           "CHANGES_GITHUB_GH=${lib.getExe named.programs.gh.package}"
         ]
-        && unset named == [ ]
+        && unset named == gateway
         && environment (linux sensing) == [ ]
         &&
           unset (linux sensing) == [
             "CHANGES_GITHUB_THROUGH_GH"
             "CHANGES_GITHUB_GH"
           ]
+          ++ gateway
       );
 
   # What a machine lends reaches its home realm's node from the store, as the
