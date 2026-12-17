@@ -84,7 +84,8 @@ and is then asked again from what the node holds, each restart
 counted anew. Where the node answers none of sixteen reads running,
 leaves sixteen waits running unanswered, or the wait's own time
 passes first, the session is told once that the wait is gone and how
-to lay it again ([`tools/sense-cut.ts`](../tools/sense-cut.ts)).
+to lay it again
+([`extensions/mesh-workflow/tools/sense-cut.ts`](../tools/sense-cut.ts)).
 Where a node keeps the tray and can't yet wait on it (a wait
 refused twice running, each at once beside a read that answers),
 the wait reads again every quarter minute until there is word or its
