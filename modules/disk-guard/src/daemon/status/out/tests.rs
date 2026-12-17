@@ -2,15 +2,19 @@
 //! apart from it so neither passes 800 lines.
 
 use super::{Asking, By, Lay, Out};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// A lay that notes each path as on the disk beside it.
+/// A lay whose watch found each folder on the disk beside it.
 fn noted(lies: &[(&str, &str)]) -> Lay {
-    let mut lay = Lay::default();
-    for (path, disk) in lies {
-        lay.lies_on(Path::new(path), Path::new(disk));
+    let mut under: BTreeMap<&Path, BTreeSet<PathBuf>> = BTreeMap::new();
+    for (folder, disk) in lies {
+        let on = under.entry(Path::new(disk)).or_default();
+        on.insert(PathBuf::from(folder));
     }
+    let mut lay = Lay::default();
+    lay.watched(under.iter().map(|(disk, under)| (*disk, under)));
     lay
 }
 
@@ -211,20 +215,24 @@ fn a_step_names_none_beside_the_silent_disk_after_it_nor_plainly_after_a_warning
 // and of the very state the heartbeat's thread writes as of
 // it too; a measure behind that thread's write is said of
 // the disk the state lies on, where it is: said as beside,
-// one disk read as two that might each answer. And that
-// thread is said back from its write,
-// not answered, since a keeper hands back no failure.
+// one disk read as two that might each answer. A folder it
+// looks up behind that write is said on the same disk where
+// its watch found it there. And that thread is said back from
+// its write, not answered, since a keeper hands back no
+// failure.
 #[test]
 fn a_write_into_the_state_is_said_as_a_write_and_not_as_a_measure() {
     let (state, silent) = (Path::new("/data/state"), Path::new("/data"));
-    let (write, lay) = (Asking::Write, noted(&[("/data/state", "/data")]));
+    let (write, mut lay) = (Asking::Write, noted(&[("/data/builds", "/data")]));
+    lay.lies_on(state, Some(silent));
     let mut probe = Out::asked(state, 100.0, By::Step).of(write);
     let unanswered = [probe.unanswered(110.0), probe.unanswered(140.0)];
     let answered = probe.answered(150.0, None);
     let mut measure = Out::asked(silent, 100.0, By::Heartbeat);
     let under = [100.5, 103.0].map(|now| measure.followed((state, write), &lay, now));
     let mut keeps = Out::asked(state, 100.0, By::Heartbeat).of(write);
-    let onto = [(state, write, 100.5), (silent, Asking::Room, 103.0)]
+    let builds = (Path::new("/data/builds"), Asking::Place, 103.0);
+    let onto = [(state, write, 100.5), (silent, Asking::Room, 103.0), builds]
         .map(|(path, asking, now)| keeps.followed((path, asking), &lay, now));
     let back = keeps.back(104.0);
     let warns = crate::WARNING_LEVEL;
@@ -252,19 +260,26 @@ fn a_write_into_the_state_is_said_as_a_write_and_not_as_a_measure() {
              3 s, and the step now measures /data, the disk it lies on: until it \
              answers {idle}"
         ),
+        format!(
+            "{warns}disk-guard: /data/state hasn't answered the heartbeat's write for \
+             3 s, and the step now looks up /data/builds on the same disk: until it \
+             answers {idle}"
+        ),
         "disk-guard: the heartbeat's thread is back from its write into /data/state \
          after 4 s"
             .to_owned(),
     ];
     let [first, second] = unanswered;
-    let ([third, fourth], [fifth, sixth]) = (under, onto);
+    let ([third, fourth], [fifth, sixth, seventh]) = (under, onto);
+    let told = [second, answered, third, fourth, fifth, sixth, seventh, back];
     assert_eq!(
-        (first, [second, answered, third, fourth, fifth, sixth, back]),
+        (first, told),
         (None, said.map(Some)),
         "a write into the state the step is out on isn't named as a write at the \
          second beat to find it, or its answer isn't; or a step that writes there \
          behind the heartbeat's measure, or behind that thread's own write, or \
-         measures behind that write, says another thing than which; or the \
+         measures behind that write, or looks up a folder found on the state's \
+         disk behind it, says another thing than which; or the \
          heartbeat's thread isn't said back from a write it was warned of"
     );
 }
@@ -388,7 +403,10 @@ fn a_run_few_of_whose_beats_found_the_step_out_is_said_plainly() {
 // another namespace's, its name may lie under a watched disk
 // it isn't on. Said as a folder of the guard's own, a line
 // sent its reader to a disk that answers, and read one under
-// the heartbeat's silent disk as that disk's.
+// the heartbeat's silent disk as that disk's. So is a name
+// that is a folder the watch found on that disk, or the
+// disk's own path: what a writer names says nothing of where
+// its file lies.
 #[test]
 fn a_writers_open_file_is_said_as_one_and_as_under_no_disk() {
     let file = Path::new("/data/log (deleted)");
@@ -400,8 +418,16 @@ fn a_writers_open_file_is_said_as_one_and_as_under_no_disk() {
     let mut heartbeats = Out::asked(Path::new("/data"), 100.0, By::Heartbeat);
     let open = (file, Asking::Open);
     let other = (Path::new("/data/other"), Asking::Open);
-    let asks = [(open, 100.5), (open, 100.6), (open, 103.0), (other, 104.0)];
-    let follows = asks.map(|(asked, now)| heartbeats.followed(asked, &Lay::default(), now));
+    let silent = (Path::new("/data"), Asking::Open);
+    let asks = [
+        (open, 100.5),
+        (open, 100.6),
+        (open, 103.0),
+        (other, 104.0),
+        (silent, 104.5),
+    ];
+    let lay = noted(&[("/data/log (deleted)", "/data")]);
+    let follows = asks.map(|(asked, now)| heartbeats.followed(asked, &lay, now));
     let warns = crate::WARNING_LEVEL;
     let idle = "the guard does nothing, and its status goes unstamped";
     assert_eq!(
@@ -431,13 +457,15 @@ fn a_writers_open_file_is_said_as_one_and_as_under_no_disk() {
                      for 3 s, and the step now looks up a writer's open file \
                      /data/log (deleted): while neither answers {idle}"
                 )),
+                None,
                 None
             ]
         ),
         "a writer's open file the step is out looking up wasn't named as one \
-         before its name; or one whose name lies under the heartbeat's silent \
-         disk was said as under it, or said twice before the disk was warned \
-         of; or a second file of the walk was said after the warning"
+         before its name; or one whose name a watch found on the heartbeat's \
+         silent disk was said as on it, or said twice before the disk was warned \
+         of; or a second file of the walk, or one named as the silent disk \
+         itself, was said after the warning"
     );
     assert!(
         run.is_some_and(|run| run.ends_with(

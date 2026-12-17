@@ -2913,12 +2913,20 @@ name.
   a folder is on the silent disk by where it was found and not
   by its path: by the two paths, every folder was said on a
   silent disk mounted at the root, and none that a link led
-  onto one was. A measure behind the heartbeat's write into a
-  state so found is said of the disk the state lies on. What
-  was found on no disk, as every folder is at a guard's first
-  watch and the state is on a Mac, where no probe is made, is
-  said as beside the silent disk, which holds whichever disk
-  it lies on. After either, none beside it is named of
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -2951,8 +2959,8 @@ name.
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping
