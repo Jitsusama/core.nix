@@ -88,7 +88,9 @@ onLinux {
   # as ended, as unheard, or as it was where its session is heard in no
   # state to say it, gone only once its own session, running with its
   # hypha loaded, has twice said its to-dos without it, or said them
-  # without it once and then ended, parked or was heard no more, told
+  # without it once and then ended, parked or was heard no more, its
+  # first saying after a start counting for nothing, and judged by what
+  # its session names as held wherever its presence names that, told
   # still by a daemon started where its session is gone, his done on
   # it kept beside it and told from the first by a daemon started
   # after, resting only for a session that has ended and handed to one

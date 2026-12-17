@@ -3,7 +3,8 @@
 //! worded as one, its signal judged as this machine gives it, its check
 //! left to its session, Joel's word on it kept by the daemon alone, a
 //! key the folder says left the folder's, each gone once its session
-//! has twice said its to-dos without it, one kept on this machine's disk
+//! has twice said its to-dos without it, one its session settles as it
+//! ends gone with that one writing, one kept on this machine's disk
 //! told still by a daemon started where its session is gone, his done
 //! on it sent as to any and kept beside it, so a daemon started after
 //! tells it done from the first, a done resting for a session that

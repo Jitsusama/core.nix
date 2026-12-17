@@ -15,15 +15,26 @@ sessions on other machines say of themselves, beside this machine's
 A session that ends, parks, loads another hypha or leaves the node says
 its to-dos no more, and nothing in that says one of them no longer waits
 on Joel. So each one listed is kept, in the file `--far` names
-([`src/far/kept.rs`][kept]), until its own session takes it back: that
-session, running with the to-do's hypha loaded and saying fewer to-dos
-than a presence holds, says them without it. While it goes on running
-the to-do leaves at the second such saying running, since a session
-says none in the moment it starts. Where it says them without it once
-and then ends, parks or is heard no more, that one saying was its
-taking back, as of every session that settles its last to-do and
-closes. A session says only its own, so no other session's silence
-takes one back. The file is this account's alone (mode 0600), holds
+([`src/far/kept.rs`][kept]), until its own session takes it back.
+
+Where that session's presence names the to-dos it still holds
+(`toDosHeld`, each as `<hypha>:<id>`, 64 at most), the to-do is judged
+by that alone: it leaves where it isn't named and stays where it is,
+whether the session runs, is parked or has ended. A session that settles
+its to-do and ends in one writing of its presence so takes it back, heard
+at that moment or not.
+
+A session whose presence names none of that is judged by what it is
+heard to say: running with the to-do's hypha loaded and saying fewer
+to-dos than a presence holds, it says them without it. While it goes on
+running the to-do leaves at the second such saying running. Where it
+says them without it once and then ends, parks or is heard no more, that
+one saying was its taking back. The first saying heard under a new start
+of its process (its presence's `began`) counts for nothing, since a
+session says none in the moment it starts. A session says only its own,
+so no other session's silence takes one back.
+
+The file is this account's alone (mode 0600), holds
 each item as the daemon laid it, and is laid again as it is read, so
 nothing written into it names a check to run or a file to look for.
 
@@ -52,9 +63,14 @@ What it does not do:
 - A session carried to another machine without its waiting file, which
   then runs with the hypha loaded and twice says no to-dos, is believed:
   its to-dos leave.
-- A session that settles its to-do and ends inside one writing of its
-  presence is never heard to say its to-dos without it: its to-do
-  stands, its owner `ended`, until he answers it.
+- A session whose presence names none it holds, as one on a harness
+  from before that naming, that settles its to-do and ends inside one
+  writing of its presence is never heard to say its to-dos without it:
+  its to-do stands, its owner `ended`, until he answers it.
+- Such a session reloaded in place keeps its process, so its first
+  saying after reads as a later one: parked or unheard before it says
+  its to-dos again, it loses its to-do, which is listed anew when it is
+  heard.
 - A done that rests for a session that has ended is handed to a session
   that says that saying of the to-do as its own, the same count and the
   same words. One that only loads the to-do's hypha is not handed it.

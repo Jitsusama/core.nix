@@ -17,16 +17,29 @@
 //! presence holds).
 //!
 //! Only the session that said a to-do takes it back: the one of its
-//! owner's name and address, heard running and in reach with that
-//! to-do's hypha loaded, saying fewer than a presence holds, that says
-//! its to-dos without it. While it goes on running, one such saying is
+//! owner's name and address. Where that session's presence names the
+//! to-dos it still holds (`toDosHeld`, which a harness says once it
+//! has read what it keeps, and says still as it parks and as it ends),
+//! the to-do is judged by that alone: it leaves where it isn't named
+//! and stays where it is, whether its session runs, is parked or has
+//! ended, and no saying is counted. That is a state, so a session that
+//! settles its to-do and ends in one writing takes it back though this
+//! machine heard neither (DM2UB0 177c87e4).
+//!
+//! A session whose presence names none of that is from before, and is
+//! judged by what it is heard to say: heard running and in reach with
+//! that to-do's hypha loaded, saying fewer than a presence holds, it
+//! says its to-dos without it. While it goes on running, one such saying is
 //! not enough: a session says none in the moment it starts, before it
 //! has read what it keeps, so the to-do leaves at the second running.
 //! But a session that settles its to-do and then ends, parks or is
 //! heard no more says nothing twice: one saying without the to-do,
 //! followed by anything but that to-do said again, is its taking back
 //! (DM2UB0 74f5e5e7), or the row of every session that closes behind
-//! its last to-do would stand for good. An answer that says the
+//! its last to-do would stand for good. The first saying heard under
+//! a new start of its process (its presence's `began`) is that
+//! moment's and counts for nothing, so a start followed by a park, an
+//! end or silence takes nothing back (DM2UB0 cc52c84a). An answer that says the
 //! records whole is what the node holds, heard lately or not, and is
 //! no saying. One a session says that is left out for the many said in
 //! all is said still: it is kept, unlisted, and nothing is made of its
@@ -81,7 +94,12 @@ const SAID_WITHOUT: u8 = 2;
 /// saying new ones over and over.
 const LINES_MOST: usize = 512;
 
-/// The most letters of an id or a quest the journal is told.
+/// The most to-dos a presence may name as held: one naming more can't
+/// say, as the harness has it.
+const HELD_MOST: usize = 64;
+
+/// The most letters of an id or a quest the journal is told, and of
+/// when a process began.
 const PLAIN_MOST: usize = 64;
 
 /// The most bytes of the words a done kept was given on, well past
@@ -101,6 +119,9 @@ struct Kept {
     /// How many changes running its own session has said its to-dos
     /// without it.
     without: u8,
+    /// When the process of its own session began that it was last
+    /// heard to say its to-dos under, with this one or without.
+    began: Option<String>,
     /// His done on it, where he gave one that still stands.
     done: Option<Answered>,
 }
@@ -114,6 +135,8 @@ enum Left {
     /// Its own session said its to-dos without it and says them no
     /// more.
     ThenQuiet,
+    /// Its own session names the to-dos it holds, and not this one.
+    Settled,
 }
 
 /// What the sessions' watch holds as the to-dos are weighed.
@@ -132,8 +155,11 @@ pub(super) struct Heard<'a> {
 /// Where a to-do no session says stands.
 enum Stands<'a> {
     /// Its own session runs, in reach, with its hypha loaded, and says
-    /// it no longer: the record of that session's key.
-    Without(&'a str),
+    /// it no longer: the record of that session's key, and when its
+    /// process began where a saying of its may be counted.
+    Without(&'a str, Option<&'a str>),
+    /// Its own session names the to-dos it holds, and not this one.
+    Settled,
     /// Its own session has ended.
     Ended,
     /// Its own session is heard and in reach, but in no state to say
@@ -226,7 +252,7 @@ impl Book {
     /// by key. One whose own session says its to-dos without it twice
     /// running leaves.
     pub fn weighed(&mut self, said: Vec<ToDo>, heard: &Heard<'_>) -> Vec<ToDo> {
-        let mut news = self.taken(&said);
+        let mut news = self.taken(&said, heard.sessions);
         let now: BTreeSet<String> = said.iter().map(|todo| todo.key.clone()).collect();
         let mut listed = said;
         let mut left = Vec::new();
@@ -246,11 +272,24 @@ impl Book {
                 listed.extend(relaid(&kept.item, Some("unheard")));
                 continue;
             }
-            let stands = stands(&kept.item, heard.sessions);
+            let (stands, named) = stands(&kept.item, heard.sessions);
+            if named {
+                kept.without = 0;
+            }
             let (state, why) = match stands {
-                Stands::Without(session) => {
-                    if heard.spoke.contains(session) {
-                        kept.without = kept.without.saturating_add(1);
+                Stands::Settled => {
+                    left.push((key.clone(), Left::Settled));
+                    continue;
+                }
+                Stands::Without(session, began) => {
+                    // The first heard under a start of its process is
+                    // the one it makes before it has read what it keeps.
+                    match began.filter(|_| heard.spoke.contains(session)) {
+                        Some(began) if kept.began.as_deref() == Some(began) => {
+                            kept.without = kept.without.saturating_add(1);
+                        }
+                        Some(began) => kept.began = Some(began.to_owned()),
+                        None => {}
                     }
                     if kept.without >= SAID_WITHOUT {
                         left.push((key.clone(), Left::Twice));
@@ -322,6 +361,7 @@ impl Book {
                 }
                 Left::ThenEnded => "said its to-dos without it and has ended since",
                 Left::ThenQuiet => "said its to-dos without it and isn't heard saying them since",
+                Left::Settled => "says which to-dos it still holds, and this is not one of them",
             };
             news.push(format!(
                 "{} left the list: {}, which said it, {why}",
@@ -334,10 +374,12 @@ impl Book {
 
     /// Keeps each to-do `said` now as it is said, and gives what the
     /// journal is told of each first listed and each said again.
-    fn taken(&mut self, said: &[ToDo]) -> Vec<String> {
+    fn taken(&mut self, said: &[ToDo], sessions: &[(&str, &Value)]) -> Vec<String> {
         let mut news = Vec::new();
         for todo in said {
             let mut item = todo.item.clone();
+            let began = own(&item, sessions).and_then(|(_, session)| began(session));
+            let began = began.map(str::to_owned);
             if let Some(owner) = item.get_mut("owner").and_then(Value::as_object_mut) {
                 owner.remove("state");
             }
@@ -350,6 +392,7 @@ impl Book {
                     ));
                 }
                 kept.without = 0;
+                kept.began = began;
                 kept.item = item;
             } else {
                 news.push(format!(
@@ -361,6 +404,7 @@ impl Book {
                     item,
                     unsaid: None,
                     without: 0,
+                    began,
                     done: None,
                 };
                 self.kept.insert(todo.key.clone(), kept);
@@ -470,6 +514,9 @@ impl Book {
         let kept: Map<String, Value> = (self.kept.iter())
             .map(|(key, kept)| {
                 let mut one = json!({"item": kept.item, "unsaid": kept.unsaid});
+                if let Some(began) = &kept.began {
+                    one["began"] = json!(began);
+                }
                 if let Some(done) = &kept.done {
                     one["done"] = json!({"of": done.of, "raised": done.raised,
                         "said": done.said, "at": done.at, "owed": done.owed,
@@ -500,13 +547,13 @@ impl Book {
     }
 }
 
-/// Where the to-do `item`, which no session says now, stands by what
-/// the node holds of the session that said it.
-fn stands<'a>(item: &Value, sessions: &[(&'a str, &Value)]) -> Stands<'a> {
+/// The record of the session that said the to-do `item`, by its key:
+/// the one on another machine of its owner's name and address.
+fn own<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> Option<(&'a str, &'a Value)> {
     let owner = |name: &str| item["owner"][name].as_str().unwrap_or_default();
     let (name, address) = (owner("session"), owner("address"));
     if name.is_empty() {
-        return Stands::Unheard;
+        return None;
     }
     let its = |session: &Value| {
         let goes_by = Some(text_at(session, "/address")).filter(|one| shaped(one));
@@ -514,26 +561,62 @@ fn stands<'a>(item: &Value, sessions: &[(&'a str, &Value)]) -> Stands<'a> {
             && text_at(session, "/presence/session") == name
             && goes_by.unwrap_or_default() == address
     };
-    let Some((key, session)) = sessions.iter().find(|(_, session)| its(session)) else {
-        return Stands::Unheard;
+    sessions.iter().find(|(_, session)| its(session)).copied()
+}
+
+/// When the process of `session` began, as its presence says it: none
+/// where it says none, or more than a time holds.
+fn began(session: &Value) -> Option<&str> {
+    Some(text_at(session, "/presence/began"))
+        .filter(|began| !began.is_empty() && began.len() <= PLAIN_MOST)
+}
+
+/// Whether `session` names the to-do `item` among those it still
+/// holds: none where its presence names none it holds, as one from a
+/// harness before the naming, one that hasn't read what it keeps, or
+/// one that holds more than it may name.
+fn holds(session: &Value, item: &Value) -> Option<bool> {
+    let held = session.pointer("/presence/toDosHeld")?.as_array()?;
+    if held.len() > HELD_MOST {
+        return None;
+    }
+    let key = format!("{}:{}", item["quest"].as_str()?, item["id"].as_str()?);
+    Some(held.iter().any(|one| one.as_str() == Some(&key)))
+}
+
+/// Where the to-do `item`, which no session says now, stands by what
+/// the node holds of the session that said it, and whether that
+/// session names it as one it still holds.
+fn stands<'a>(item: &Value, sessions: &[(&'a str, &'a Value)]) -> (Stands<'a>, bool) {
+    let Some((key, session)) = own(item, sessions) else {
+        return (Stands::Unheard, false);
     };
+    let holds = holds(session, item);
+    let named = holds == Some(true);
+    if holds == Some(false) {
+        return (Stands::Settled, named);
+    }
     if ended(session) {
-        return Stands::Ended;
+        return (Stands::Ended, named);
     }
     if text_at(session, "/state") == "unreachable" {
-        return Stands::Unheard;
+        return (Stands::Unheard, named);
     }
     if text_at(session, "/state") == "ended" || text_at(session, "/presence/state") == "parked" {
-        return Stands::Silent(Quiet::Parked);
+        return (Stands::Silent(Quiet::Parked), named);
     }
     if Some(loaded(session)) != item["quest"].as_str() {
-        return Stands::Silent(Quiet::Elsewhere);
+        return (Stands::Silent(Quiet::Elsewhere), named);
     }
     let says = session.pointer("/presence/toDos").and_then(Value::as_array);
     if says.is_some_and(|says| says.len() >= MOST) {
-        return Stands::Silent(Quiet::Full);
+        return (Stands::Silent(Quiet::Full), named);
     }
-    Stands::Without(key)
+    // Named as held, it is kept by that state, and no saying counts.
+    (
+        Stands::Without(key, began(session).filter(|_| !named)),
+        named,
+    )
 }
 
 /// A kept item laid again as one newly said is, its owner in `state`:
@@ -655,6 +738,8 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
             continue;
         }
         let unsaid = one.get("unsaid").and_then(Value::as_u64);
+        let began = one.get("began").and_then(Value::as_str);
+        let began = began.filter(|began| began.len() <= PLAIN_MOST);
         let done = one
             .get("done")
             .and_then(|done| done_in(done, key, &todo.item));
@@ -662,6 +747,7 @@ fn kept_in(text: &str) -> Option<(u64, BTreeMap<String, Kept>)> {
             item: todo.item,
             unsaid: unsaid.map(|unsaid| unsaid.min(turn)),
             without: 0,
+            began: began.map(str::to_owned),
             done,
         };
         kept.insert(key.clone(), one);
