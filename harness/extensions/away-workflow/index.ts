@@ -134,6 +134,12 @@ import {
 	type TakenBack,
 	takeBackOnNothingLeft,
 } from "./carry-on.ts";
+import {
+	absenceEnded,
+	askJudge,
+	judgeAbsent,
+	judgeEarlier,
+} from "./earlier-ask.ts";
 import { FOLDED_ENTRY } from "./folded.ts";
 import { keptBeforeStart, takeUpAtStart } from "./forgotten-ask.ts";
 import { hearFromAway } from "./from-away.ts";
@@ -145,13 +151,7 @@ import {
 	moveWaits,
 	sendOnHeldBack,
 } from "./held-back.ts";
-import {
-	absenceEnded,
-	askJudge,
-	hereWants,
-	judgeAbsent,
-	judgeEarlier,
-} from "./here.ts";
+import { hereWants } from "./here.ts";
 import { afterJobWait, freshJobWait } from "./job-wait.ts";
 import {
 	afterRun,
