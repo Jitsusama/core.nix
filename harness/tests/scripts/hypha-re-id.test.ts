@@ -14,6 +14,7 @@ import {
 	asked,
 	nodesShares,
 	nodeTakesHyph,
+	storesOf,
 } from "../../scripts/hypha-re-id.ts";
 
 it("only says what it would do when run bare", () => {
@@ -91,6 +92,21 @@ it("holds to the shares it found where none is named", () => {
 	});
 	expect(asked(["--shared", "/a"], ["/found"]).shared, "named").toEqual(["/a"]);
 	expect(asked(["--no-node"], ["/found"]).shared, "no node").toEqual([]);
+});
+
+it("reads the store a machine's sessions share with its node, then each realm's", () => {
+	const realms = ["/data/quest-workflow", "/data/realms/work/quest-workflow"];
+
+	expect(storesOf("/world/shared/quests", realms)).toEqual([
+		"/world/shared/quests",
+		"/data/quest-workflow/quests",
+		"/data/realms/work/quest-workflow/quests",
+	]);
+	expect(storesOf(undefined, realms)).toEqual([
+		"/data/quest-workflow/quests",
+		"/data/realms/work/quest-workflow/quests",
+	]);
+	expect(storesOf("/data/quest-workflow/quests", realms)).toHaveLength(2);
 });
 
 it("refuses a word it doesn't know, and a folder beside no node", () => {
