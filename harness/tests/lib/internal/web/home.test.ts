@@ -73,6 +73,18 @@ describe("what an act is handed on its standard input", () => {
 		});
 	});
 
+	it("is bytes as they are, where the act is fed more than text", async () => {
+		await standIn("od -An -tx1 | tr -d ' \\n'");
+
+		const ran = await homeRoad({}).acts(
+			["act"],
+			undefined,
+			Uint8Array.from([0x7b, 0x7d, 0x0a, 0x00, 0xff, 0x50]),
+		);
+
+		expect(ran).toMatchObject({ code: 0, stdout: "7b7d0a00ff50" });
+	});
+
 	it("says how a run ended that read none of it", async () => {
 		await standIn("echo refused >&2; exit 5");
 

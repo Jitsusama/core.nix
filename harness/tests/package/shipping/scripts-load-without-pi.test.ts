@@ -88,6 +88,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/number-ledger.ts": () => import("../../../scripts/number-ledger.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
+	"scripts/pi-branch-push-at-home.ts": () =>
+		import("../../../scripts/pi-branch-push-at-home.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),
 	"scripts/pi-cloud-judge.ts": () =>
 		import("../../../scripts/pi-cloud-judge.ts"),
@@ -98,6 +100,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/pi-machine-ask.ts"),
 	"scripts/pi-page-at-home.ts": () =>
 		import("../../../scripts/pi-page-at-home.ts"),
+	"scripts/pi-pull-update-at-home.ts": () =>
+		import("../../../scripts/pi-pull-update-at-home.ts"),
 	"scripts/pi-recall.ts": () => import("../../../scripts/pi-recall.ts"),
 	"scripts/pi-review-at-home.ts": () =>
 		import("../../../scripts/pi-review-at-home.ts"),

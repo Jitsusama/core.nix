@@ -51,7 +51,7 @@ const ran = (code: number, stdout = "", stderr = ""): Ran => ({
 
 /** A node standing in for the machine's own: it answers each ask in turn. */
 function standIn(...answers: Ran[]) {
-	const asked: { words: readonly string[]; input: string | undefined }[] = [];
+	const asked: { words: readonly string[]; input: unknown }[] = [];
 	const paused: number[] = [];
 	const road: HomeRoad = {
 		home: async () => "kestrel",
@@ -91,9 +91,9 @@ describe("asking the person's own machine to post a review", () => {
 
 		expect(await postingHome(road)(PAGE, DRAFT)).toEqual(POSTED);
 		expect(asked.map((one) => one.words)).toEqual([
-			["act", "review-post", "--on", "kestrel", "--", PAGE],
+			["act", "review-post", "--on", "kestrel", "--input", "--", PAGE],
 		]);
-		expect(draftFrom(asked[0]?.input ?? "")).toEqual(DRAFT);
+		expect(draftFrom(String(asked[0]?.input))).toEqual(DRAFT);
 	});
 
 	it("asks again where that machine was posting for another, and says how long it waited", async () => {
