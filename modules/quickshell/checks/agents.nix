@@ -915,7 +915,13 @@ in
         readonly property string home: Quickshell.env("HOME")
         property var running: []
         property var told: []
-        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
+        function tell(words, folder, program, press) {
+          told = told.concat([[words, folder, program, press]]);
+        }
+        // The realm a start's row is given to draw, none until a case
+        // says two are linked.
+        property string drawn: ""
+        function realmDrawn() { return drawn; }
         function talk(address, words) { return true; }
       '';
     in

@@ -81,7 +81,11 @@
         readonly property string machine: "anchor"
         readonly property string realm: "personal"
         property var startedOn: null
-        function startOn(on, quest, folder, realm) { startedOn = [on, quest, folder, realm]; }
+        function startOn(on, quest, folder, to) { startedOn = [on, quest, folder, to]; }
+        // Whether a start's row is given its realm to draw, as where two
+        // or more are linked, which a case says.
+        property bool draws: false
+        function realmDrawn(among) { return draws ? among || realm : ""; }
       '';
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
