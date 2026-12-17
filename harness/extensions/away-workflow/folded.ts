@@ -39,8 +39,8 @@ export interface Folded {
 	readonly beside?: { readonly own: number; readonly others: number };
 	/**
 	 * Where it was left to a go a gate asked already (go-asked.ts):
-	 * when that approval began to stand, as an ISO time. The line is
-	 * kept nowhere, and counted each time a reply ends on it so.
+	 * when that approval began to stand, as an ISO time. Counted each
+	 * time a reply ends on it so, whether or not it is said later.
 	 */
 	readonly go?: string;
 }

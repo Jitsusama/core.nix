@@ -663,16 +663,21 @@ A gate's go is one ask too. A call a guard gates lists an approval
 and rings; where that call runs in the background and a reply of its
 session closes on a `Needs you:` line while the approval stands, the
 line is not listed and nothing rings again: on 17 December one go
-rang twice, 96 seconds apart. The line is kept nowhere, since every
-way a panel ends gives its session a run whose reply asks anew, and
-each is written to the session's log (`away-ask-folded`, with `go`
-saying since when the approval stood; `go-asked.ts`). Listed as
+rang twice, 96 seconds apart. The line is held: once the approval
+leaves your list, a session that rests, has no command under way and
+has ended no reply since lists it as a question of its own, since
+then, which rings. A reply ended since lets it go, and so does a run
+or a command under way, whose reply says what the session needs by
+then. It is held in memory, so a host that restarts loses it. Each
+line left so is written to the session's log (`away-ask-folded`, with
+`go` saying since when the approval stood; `go-asked.ts`). Listed as
 before: a line while a question already stands by itself, a reply
 that answers a line of yours, a line beside a look or a call held for
 your return, and a line whose approval rose only after its reply
 ended. Nothing tells whether the line asks for that go, so a line
-asking something else while an approval stands is listed only once a
-later reply ends on it with none standing.
+asking something else is listed only once the approval leaves, and
+where a command is under way then, only if the reply of the run its
+end begins closes on it.
 
 On a machine whose launcher reads the look list, what the session
 keeps of its looks follows that list at each reading of it: a look

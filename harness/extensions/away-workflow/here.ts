@@ -109,13 +109,14 @@
  * and no held call stands since before a reply ended, a line that
  * reply closes on is left to that row and said by nothing: on 17
  * December a guard's panel and the closing line asking for its go
- * rang 96 seconds apart (go-asked.ts). Nothing tells whether the
- * line asks that go, and here the line is kept nowhere, since every
- * way a panel ends gives its session a run whose reply asks anew.
- * So it is weighed as a look is: never over a question that stood
- * by itself, nor for a reply that answers a line of theirs. What is
- * left: a line asking something else while a go stands reaches them
- * only once a later reply ends on it with no go asked.
+ * rang 96 seconds apart (go-asked.ts). It is weighed as a look is:
+ * never over a question that stood by itself, nor for a reply that
+ * answers a line of theirs. Nothing tells whether the line asks
+ * that go, so it is held: as the go leaves, a session that rests
+ * with no command under way and no reply ended since says it as a
+ * question of its own, since then. What is left: a line asking
+ * something else waits for the go to leave, and where a command is
+ * under way then, for the reply of the run its end begins.
  */
 
 import type {
@@ -615,20 +616,30 @@ export function hereWants(
 			// A gate's go that stood before this reply ended is the ask
 			// its line makes, weighed as a look is: its row is the one bell.
 			const go = stood === undefined && !answers ? gate.since() : undefined;
+			const raise = (since: Date) => {
+				// What makes it whole, where the reply said any under its mark.
+				const parts = askPartsIn(text);
+				const more = parts === undefined ? undefined : { parts };
+				// The line it last said, whole as it was: nothing is said anew.
+				if (saidAlready("question", asked, answers, more)) return;
+				// Its line asks; the launcher shows the whole.
+				wanting.say("question", asked, since, text, false, false, more);
+				// Said beside a look that asks and folded with none: counted.
+				wanting.unfolded(asked, asking().length, beside());
+			};
 			if (go !== undefined && go <= now) {
 				wanting.leftToGo(asked, new Date(go));
+				const session = ctx.sessionManager.getSessionId();
+				// Held, not dropped: said as the go leaves, a new asking, where
+				// nothing of the session is to run and so to close on a line.
+				gate.holds(() => {
+					if (rests(ctx) && !gate.underWay(session)) raise(new Date());
+				});
 				return;
 			}
-			// What makes it whole, where the reply said any under its mark.
-			const parts = askPartsIn(text);
-			const more = parts === undefined ? undefined : { parts };
-			// The line it last said, whole as it was: nothing is said anew.
-			if (saidAlready("question", asked, answers, more)) return;
-			// Its line asks; the launcher shows the whole. From when its
-			// reply ended, which for an earlier reply is before now.
-			wanting.say("question", asked, at, text, false, false, more);
-			// Said beside a look that asks and folded with none: counted.
-			wanting.unfolded(asked, asking().length, beside());
+			// From when its reply ended, which for an earlier reply is
+			// before now.
+			raise(at);
 			return;
 		}
 		// What the session itself asked stands, whatever this reply
@@ -753,6 +764,7 @@ export function hereWants(
 		},
 		passed(now = Date.now(), ran = undefined, stopped = false) {
 			ended = now;
+			gate.passed();
 			unjudged(stopped && ran ? { ...ran, aborted: true } : ran, now);
 			unasked();
 			return answersLine(answering, now);
