@@ -39,6 +39,7 @@
  * over it.
  */
 
+import { join, relative } from "node:path";
 import { otherPathsOf } from "../carry/other-paths.ts";
 import { within } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
@@ -77,8 +78,12 @@ export function byHomeName(
 	others: readonly string[],
 ): string {
 	const other = others.find((name) => within(path, name));
-	return other === undefined ? path : `${home}${path.slice(other.length)}`;
+	return other === undefined ? path : beneath(home, relative(other, path));
 }
+
+/** `rest`, a path from a folder, under the folder `name`. */
+const beneath = (name: string, rest: string) =>
+	rest === "" ? name : join(name, rest);
 
 /**
  * bubblewrap's arguments `args` with each mount they lay in the home
@@ -87,9 +92,12 @@ export function byHomeName(
  * going with the mount it is for. A mount is laid where it lands once
  * its links are followed, as bubblewrap lays it: one a link leads out
  * of the home holds that place by its own name already, and isn't laid
- * twice. A mount is left out where its path isn't there by the other
- * name as it is by the home's, and a remount where the mount it
- * follows was.
+ * twice. One a link leads to the home by another name is a mount of the
+ * home's too: that name's own mounts, laid after it, would lie over it,
+ * so it is laid again among them, and the home's own name is then laid
+ * again whole, so the mount is there by it in its order. A mount is
+ * left out where its path isn't there by the other name as it is by
+ * the home's, and a remount where the mount it follows was.
  */
 export function heldByEachName(
 	args: readonly string[],
@@ -100,27 +108,41 @@ export function heldByEachName(
 	if (others.length === 0) return [...args];
 	const names = spellings(home, disk);
 	const mounts = mountsOf(args);
-	const again = others.flatMap((other) => {
-		const laid = new Set<string>();
-		return mounts.flatMap(({ at, option, from, to }, index) => {
-			if (to === undefined || !names.some((one) => within(to, one))) return [];
-			const lands = disk.real?.(to) ?? to;
-			const name = names.find((one) => within(lands, one));
-			if (name === undefined) return [];
-			const there = `${other}${lands.slice(name.length)}`;
-			const stands =
-				option === "--remount-ro"
-					? laid.has(there)
-					: disk.kind(there) === disk.kind(lands);
-			if (!stands) return [];
-			laid.add(there);
-			const words = args.slice(at, mounts[index + 1]?.at ?? args.length);
-			// A bind of a path over itself binds the other name over itself.
-			if (from === to) words[words.length - 2] = there;
-			words[words.length - 1] = there;
-			const mode = args[at - 2] === "--perms" ? args.slice(at - 2, at) : [];
-			return [...mode, ...words];
-		});
+	const all = [...names, ...others];
+	// Each mount named in the home by any of its names that lands there,
+	// with its path from the home. A mode is no mount: its digits name no
+	// path. A link is made where it is named, and one named elsewhere is
+	// in a folder of the fence's own, whatever the disk holds by its name.
+	const inHome = mounts.flatMap(({ at, option, from, to }, index) => {
+		if (to === undefined || option === "--perms") return [];
+		if (!all.some((one) => within(to, one))) return [];
+		const lands = option === "--symlink" ? to : (disk.real?.(to) ?? to);
+		const name = all.find((one) => within(lands, one));
+		if (name === undefined) return [];
+		const words = args.slice(at, mounts[index + 1]?.at ?? args.length);
+		const mode = args[at - 2] === "--perms" ? args.slice(at - 2, at) : [];
+		const own = from === to;
+		return [
+			{ option, lands, name, rest: relative(name, lands), words, mode, own },
+		];
 	});
+	const strays = inHome.some(({ name }) => others.includes(name));
+	const again = [...(strays ? names.slice(-1) : []), ...others].flatMap(
+		(name) => {
+			const laid = new Set<string>();
+			return inHome.flatMap(({ option, lands, rest, words, mode, own }) => {
+				const there = beneath(name, rest);
+				const stands =
+					option === "--remount-ro"
+						? laid.has(there)
+						: disk.kind(there) === disk.kind(lands);
+				if (!stands) return [];
+				laid.add(there);
+				// A bind of a path over itself binds that name over itself.
+				const kept = words.slice(0, own ? -2 : -1);
+				return [...mode, ...kept, ...(own ? [there] : []), there];
+			});
+		},
+	);
 	return [...args, ...again];
 }

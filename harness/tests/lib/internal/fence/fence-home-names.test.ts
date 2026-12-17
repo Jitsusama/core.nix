@@ -269,12 +269,26 @@ describe("the home by every name the mount table gives it", () => {
 		]);
 	});
 
+	it("lays no link again that is made outside the home, wherever the disk's leads", () => {
+		// The fence makes the link in a folder of its own; on the disk the
+		// same name is a link into the home, which the fence never follows.
+		const link = "/run/user/1000/link";
+		const disk: Disk = {
+			...twiceNamed(),
+			kind: () => "folder",
+			real: (path) => (path === link ? `${HOME}/.cache/other` : path),
+		};
+		const args = ["--symlink", `${HOME}/.cache/other`, link];
+		expect(heldByEachName(args, HOME, disk)).toEqual(args);
+	});
+
 	it("reads a mode as no mount, whatever folder its digits name", () => {
 		// A home that holds the folder the cases run in, so a bare word
 		// read as a path would lie in it.
 		const here = process.cwd();
 		const disk: Disk = {
 			kind: () => "folder",
+			entries: () => [],
 			mounts: () =>
 				[line(30, "8:16", "/", "/volume"), line(31, "8:16", "/h", here)].join(
 					"\n",
@@ -309,7 +323,7 @@ describe("the home by every name the mount table gives it", () => {
 		);
 		expect(read(OTHER)).toBe(HOME);
 		expect(read(`${OTHER}/`)).toBe(HOME);
-		expect(read(`/volume//homes/someone/.config`)).toBe(`${HOME}/.config`);
+		expect(read("/volume//homes/someone/.config")).toBe(`${HOME}/.config`);
 		expect(read(`${OTHER}-else/.config`)).toBe(`${OTHER}-else/.config`);
 		expect(read("/volume/work/notes.md")).toBe("/volume/work/notes.md");
 	});
