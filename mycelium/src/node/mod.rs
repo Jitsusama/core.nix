@@ -40893,7 +40893,7 @@ esac
                 && told.contains(": its find failed: ")
                 && told.ends_with("is taken back, since no session started there"),
             "a room is served only what it was given, so the node that asks a carry \
-             there gives it a seat on the quest first, and takes it back where the \
+             there gives it a seat on the hypha first, and takes it back where the \
              node asked says it carried nothing: {answered}"
         );
 
