@@ -37,7 +37,6 @@ import { sayDid, stageTitle } from "../../../lib/internal/session/events.ts";
 import { asText, drawInto, renderToolCall } from "../../../lib/ui/tool-call.ts";
 import { firstText } from "../../../lib/ui/tool-result.ts";
 import { spawnedBy, watchFirstTurn } from "../first-turn-watch.ts";
-import { withRenamedAction, withTagsNamed } from "../renames.ts";
 import {
 	collapseListingPreview,
 	collapseText,
@@ -48,7 +47,8 @@ import type { QuestState } from "../state.ts";
 import { handle, type QuestToolParams } from "../transitions.ts";
 import { cutReadAdvice } from "../verbs/document.ts";
 import { currentSessionId } from "../verbs/shared.ts";
-import { QUEST_PARAMETERS } from "./parameters.ts";
+import { KEPT_PARAMETERS, QUEST_PARAMETERS } from "./parameters.ts";
+import { withRenamedAction, withTagsNamed } from "./renames.ts";
 import { updateScoreboard } from "./scoreboard.ts";
 
 /** The actions that take a hypha's kind, where others take a document's. */
@@ -103,9 +103,14 @@ export function registerQuestTool(pi: ExtensionAPI, state: QuestState): void {
 	pi.registerTool(hypha);
 	// The name it had, taken and never listed: the tool above leaves its
 	// declaration out, and with it its guidelines, which are the same.
+	// It takes the acts of a rank too, which the hypha tool offers no
+	// longer, so a rank a record keeps can still be put right.
 	pi.registerTool({
 		...hypha,
 		name: OLD_TOOL,
+		parameters: KEPT_PARAMETERS,
+		prepareArguments: (args) =>
+			hypha.prepareArguments?.(args) as Static<typeof KEPT_PARAMETERS>,
 		prepareLoadout: () => undefined,
 	});
 }
@@ -128,7 +133,7 @@ function hyphaTool(
 			"title, extend one by its tag, focus a document and take it " +
 			"through forage, colonise and fruit until it sporulates or aborts.",
 		promptGuidelines: [
-			"A hypha is one thread of the mycelium: a piece of the person's work, with its purpose, documents and journey. A ramus is a branch off one, part of its work; an anastomosis is a hypha fused to the one it came up beside. A hypha is named by its tag, six letters and digits such as F0BKO3; a long id ending in that tag (QEST-20261128-F0BKO3) names the same one.",
+			"A hypha is one thread of the mycelium: a piece of the person's work, with its purpose, documents and journey. A ramus is a branch off one, part of its work; an anastomosis is a hypha fused to the one it came up beside. A hypha is named by its tag, six letters and digits such as F0BKO3; a long id ending in that tag (QEST-20261128-F0BKO3) names the same one. A hypha says what it is joined to with `tie`: it fuses with another, nourishes one or draws from one; `tie` alone reads the web around it.",
 			"`germinate` starts a hypha; a session at no hypha's tip is put at its tip, and one already extending a hypha stays there. `extend` takes up an existing one: this session becomes its growing tip. `inoculate` starts a new session on one. The status line shows the hypha this session extends at all times.",
 			"Edit a hypha's document with `journal` (add a Journey entry), `tick`/`untick` (a checkbox item) and `section` (replace one `##` section), not with edit or write: the workflow rewrites these files between reads, and hand edits miss. They act on the focused document, or the README when nothing is focused; `id` names any document or any hypha's README, loaded or not, and `journal` takes a document's id as its hypha's. Never extend a hypha just to write to it. A document's stage moves only by forage, colonise, fruit, sporulate and abort.",
 			"Read a hypha's document with `show` rather than reading or grepping its file: its `id` gives the outline (sections and their sizes, open items, the next), `title` one section, `query` one item and its notes, by its number or first words. `query` with words and a hypha's id finds the lines holding them in its README and its Journey. Plans grow past 400 KB.",

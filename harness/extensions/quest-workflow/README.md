@@ -55,7 +55,15 @@ shipped and tested.
   minted.
 - **Priority and rank**: `promote`, `demote`, `drive`,
   `park`, `defer`, `top`, `bottom`, `bump`, `sink`,
-  `before`, `after`, `renumber`.
+  `before`, `after`, `renumber`. The hypha tool offers none
+  of the seven that rank one quest above another, since a
+  hypha keeps a growth and no place in a queue; the name the
+  tool had still takes them.
+- **Ties**: `tie` keeps on a quest's front matter the quests
+  it is tied to, each by its cause (`fuses`, `nourishes` or
+  `draws`), `untie` takes one off, and `tie` with no `ref`
+  reads the web around a quest from both ends
+  (`ties/tie.ts`).
 - **The machine's queue**: `queue-first` marks the quest `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.
