@@ -19,7 +19,7 @@ use crate::common::{RELEASED_VALUE, Running, until};
 
 /// The machine the asks here say they're from, and the tree there.
 const MACHINE: &str = "room-8";
-const TREE: &str = "/world/trees/core.nix";
+const TREE: &str = "/rooms/trees/core.nix";
 
 /// The session's key pair, RFC 9180's recipient of A.2.1: the private
 /// key in hex, and the public as an ask says it.
