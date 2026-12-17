@@ -297,6 +297,37 @@ async fn a_run_refused_the_machine_it_names_is_counted_each_time() {
     );
 }
 
+// A hold its node doesn't say it started looser than strict asks no
+// run beside its machine, and what it was told was counted nowhere. A
+// session on a machine made for the person asks its node's own
+// socket, which asks no such word of its hold: so each is counted, as
+// its fence's and not as the machine's it named.
+#[tokio::test]
+async fn a_run_refused_for_its_holds_fence_is_counted_each_time() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, _given, _book) = skiff_made_to_work(dir.path());
+    let state = dir.path().join("state");
+    keeps_in(&mut skiff, &state);
+    let _tern = skiff.asks.running_as("tern", Vec::new());
+    let asks_none = "so 5e551011 asks no run on a room beside skiff: only a hold its node says \
+                     it started looser than strict asks one";
+    fs::remove_file(skiff.held.join("5e551011.fenced")).expect("what said its fence goes");
+    assert_eq!(
+        refused(&skiff, on("tern")).await,
+        format!("this node said no fence it started 5e551011 in, {asks_none}"),
+    );
+    crate::hold::say_fenced(&skiff.held, "5e551011", Kind::Strict).expect("said strict");
+    assert_eq!(
+        refused(&skiff, on("tern")).await,
+        format!("this node says 5e551011 runs strictly fenced, {asks_none}"),
+    );
+    assert_eq!(
+        counted(&state),
+        [("socket:run-fence".to_owned(), 2)],
+        "one whose fence was never said and one said strict"
+    );
+}
+
 // KP0L6A, 7 December 2026 (3808df17): a room names the room beside it
 // for a lane on that room's own word of which machine made it, and
 // the room named let a run only where its maker said the asking room

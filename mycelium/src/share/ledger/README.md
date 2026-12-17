@@ -27,5 +27,6 @@ What `../ledger.rs` keeps in files of their own:
   machine's copies: which copy its next write is built on, and
   which file it holds cut to nothing.
 - `stopped.rs`: what is kept of a quest as its sharing stops here,
-  its README's state and every other file's of its record, and what
-  a quest shared again starts each from.
+  its README's state and every other file's of its record, what a
+  quest shared again starts each from, and which machine an ended
+  quest shared again is shared for.

@@ -52,6 +52,7 @@ mod begun_listed;
 mod carry_named;
 mod emptied;
 mod ended_here;
+mod ended_owed;
 mod gifts_moved;
 mod given_kept;
 mod kept_word;
@@ -3297,7 +3298,7 @@ pub enum Begun {
 /// administer, so what its word alone makes here has a bound, as many
 /// as it names on one link ([`MOST_NAMED`]) and more than a machine
 /// holds sessions. One stands while shared here and [`BEGUN_STANDS`] after.
-const MOST_BEGUN: usize = 1024;
+const MOST_BEGUN: usize = MOST_NAMED;
 
 /// What a quest's mark under `begun` holds once the quest was taken up
 /// whole ([`Places::begin_for`]): given to its worker to write, and
@@ -4156,10 +4157,10 @@ pub struct Exchange {
     /// The quests of the other end's this link has said aren't taken up
     /// for a person's stop of them here, each said once a link.
     stopped_said: BTreeSet<String>,
-    /// The quests ended here that this link has said a Holds of the
-    /// other end's brings no record back for ([`Self::take_up`]): of
-    /// one said so, a Holds naming no README says no more.
-    ended_said: BTreeSet<String>,
+    /// What this link keeps of the quests ended here that the other
+    /// end names live: which it has said bring no record back, and
+    /// which it shares again for an end the other end missed.
+    ended: ended_owed::Ended,
     /// The quests a Shares of the other end's named on this link and its
     /// last names no longer, at most [`MOST_UNNAMED`]. Only of these is
     /// a Holds asked of nothing ([`Self::hear_unnamed`]): one it has yet
@@ -5099,7 +5100,7 @@ impl Exchange {
             refused: BTreeSet::new(),
             stopped_holds: BTreeMap::new(),
             stopped_said: BTreeSet::new(),
-            ended_said: BTreeSet::new(),
+            ended: ended_owed::Ended::default(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
             living_there: BTreeSet::new(),
@@ -7497,62 +7498,6 @@ impl Exchange {
             .insert(key.to_owned());
     }
 
-    /// Whether taking up quest `id`, ended here and shared here no
-    /// longer, brings a record back for the one it moves aside: the
-    /// other end's last Shares names it live, as one reopened there is,
-    /// and what it holds of it, `files`, has a README whose changes are
-    /// not this machine's alone. Anything less would move the ended record aside for
-    /// nothing, or for an older one: what the other end said before it
-    /// stopped too, a link's Holds heard before its first Shares, an end
-    /// whose own record was moved aside and so names the quest live with
-    /// nothing of it to give, or one that never heard of the end and
-    /// holds only a README this machine wrote, so no newer than the one
-    /// that ended here, as a laptop away while a quest ends does; or one
-    /// another machine once changed that holds no change the README this
-    /// machine stopped sharing lacked ([`Ledgers::stopped_at`]), as that
-    /// laptop holds where it wrote to the quest before it left. A machine
-    /// that held the end is held to no such version where every change
-    /// its README counts is its own: its ledger began anew as it shared
-    /// the quest again, so a README of another hash than the one that
-    /// ended is one it changed since. One counting another machine's
-    /// changes is a copy it took from a third, held to the version as
-    /// any. What it lacks, it says.
-    fn brings_back(&self, id: &str, files: &BTreeMap<String, State>) -> Result<(), &'static str> {
-        let Some(theirs) = self.theirs.as_ref() else {
-            return Err("has said nothing yet of what it shares");
-        };
-        if !theirs.quests.contains(id) {
-            return Err("no longer shares it");
-        }
-        if theirs.ended.contains(id) {
-            return Err("says it has ended there too");
-        }
-        let Some(readme) = files.get(README) else {
-            return Err("says it is live in a Holds that names no README of it");
-        };
-        if readme.hash.is_none() {
-            return Err("says it is live but holds no README of it");
-        }
-        if !readme.version.is_unchanged() && readme.version.of(&self.machine) == readme.version {
-            return Err("holds only a README this machine wrote, none newer than its end");
-        }
-        let Some(stopped) = self.places.ledgers().stopped_at(id) else {
-            return Ok(());
-        };
-        // Begun anew: every change it counts is that machine's own. One
-        // counting another's is a copy it took, held to what was kept.
-        let anew = readme.version.of(&self.other) == readme.version;
-        if anew && stopped.held.contains(&self.other) && readme.hash != stopped.readme.hash {
-            return Ok(());
-        }
-        match readme.version.against(&stopped.readme.version) {
-            Standing::Older | Standing::Same => {
-                Err("holds a README with no change the one that ended here lacks")
-            }
-            _ => Ok(()),
-        }
-    }
-
     /// Whether quest `id` has ended at the other end as far as this end
     /// knows: it said so, or it no longer names it at all. Never at
     /// the machine that keeps copies, which names no quest that is
@@ -7877,6 +7822,8 @@ impl Exchange {
         // A quest made here that nothing shared is shared before
         // the look, which then says it with the rest.
         self.shares_made_here();
+        // So is one ended here whose end the other end missed.
+        self.shares_ended_again();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -11151,7 +11098,7 @@ impl Exchange {
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
-    /// here is taken up only as [`Self::brings_back`] says, the log
+    /// here is taken up only as [`Self::ended_stays`] says, the log
     /// told why not at the first Holds of it on this link that brings
     /// none back and at each that names its README, as one joined to
     /// a Holds kept back that named it does, and one a
@@ -11176,21 +11123,7 @@ impl Exchange {
         if ledgers.shares(id) {
             return self.takes_shared(id);
         }
-        if self.places.ended(id)
-            && let Err(why) = self.brings_back(id, files)
-        {
-            // A Holds naming no README is some of a quest said in
-            // several, or of files changed since: where one of the
-            // quest brought none back on this link before, that one
-            // said why, so this says no more.
-            let first = self.ended_said.insert(id.to_owned());
-            if first || files.contains_key(README) {
-                said!(
-                    "{id} has ended here, and {} {why}, so this machine's record of it \
-                     stays where it is",
-                    self.other
-                );
-            }
+        if self.places.ended(id) && self.ended_stays(id, files) {
             return Ok(false);
         }
         let above = self
@@ -16083,6 +16016,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod emptied_then_written;
+    mod ended_owed;
     mod ended_unread;
     mod gift_named_next;
     mod given_read_once;
@@ -31271,16 +31205,22 @@ mod tests {
 
         // Kestrel links again and names it live, under the copy it held.
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
-        for _ in 0..3 {
+        for _ in 0..6 {
             talk(&mut near, &mut far);
         }
         assert_eq!(
             (skiff.read("README.md"), shares(&skiff)),
-            (Some(ended), false),
+            (Some(ended.clone()), false),
             "a copy older than the one that ended here brings nothing back"
+        );
+        assert_eq!(
+            (kestrel.read("README.md"), shares(&kestrel)),
+            (Some(ended), false),
+            "and is sent the end it missed, so it ends there too"
         );
 
         kestrel.write("README.md", &format!("{changed}reopened on kestrel\n"));
+        kestrel.places.offer(QUEST, &[]).expect("shared again");
         for _ in 0..3 {
             talk(&mut near, &mut far);
         }
@@ -31395,11 +31335,19 @@ mod tests {
             "kestrel, with nothing kept, takes osprey's older copy up"
         );
 
-        talks(&skiff, &kestrel);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        for _ in 0..6 {
+            talk(&mut near, &mut far);
+        }
         assert_eq!(
             (skiff.read("README.md"), shares(&skiff)),
-            (Some(ended), false),
+            (Some(ended.clone()), false),
             "which brings nothing back where the end was kept"
+        );
+        assert_eq!(
+            kestrel.read("README.md"),
+            Some(ended),
+            "and kestrel is sent the end again"
         );
     }
 

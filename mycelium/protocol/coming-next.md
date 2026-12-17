@@ -25,12 +25,14 @@ Each lands behind a seam above, or as a seam of its own:
   `Discovery`; membership then checks the realm's enrolled keys. SSH
   and providers' programs stay the only dials until per-pair keys become
   the burden, or SSH itself makes a link miss 5 ms.
-- **The bulk road's sending end:** a machine lands the parts of a
-  carried session's scratch that another sends it over a stream of
-  their own ([The Bulk Road](the-bulk-road.md#the-bulk-road)); next,
-  a node sends them, asked by a carry at its socket once the handover
-  is held where the session goes, dialling the machine by the way it
-  keeps to it and going on from what is staged after a stream drops.
+- **What a carry asks of its node to send a scratch's parts:** a
+  machine lands the parts of a carried session's scratch that another
+  sends it over a stream of their own, and the end that sends them
+  goes on from what is staged after a stream drops
+  ([The Bulk Road](the-bulk-road.md#the-bulk-road)); next, a node
+  sends them, asked by a carry at its socket once the handover is
+  held where the session goes, dialling the machine by the way it
+  keeps to it, and says how each part fared to the carry that asks.
   Then a provider's program carries the stream too: until it does, no
   part crosses between a machine and one it reaches only by such a
   program, as a laptop reaches the workers a provider lent it.

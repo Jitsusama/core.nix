@@ -449,6 +449,18 @@ export function councilFirst(
 	);
 }
 
+/**
+ * What a draft put up with no council is told of the wait ahead of it.
+ * A draft asks nobody to look, so it asks no council, and five sessions
+ * in a day on one machine first heard of the wait as a refusal at
+ * ready. It says when the council is needed, not to start one at once:
+ * a draft cut again would pay for a round that read what no longer
+ * stands.
+ */
+export function councilBeforeReady(base: string, head: string): string {
+	return `Marking it ready waits on a council of ours over ${base}..${head}: run review_ask start on it at its head before you mark it ready; it counts once started.`;
+}
+
 /** {@link councilFirst}'s judgement, untimed. */
 async function judged(
 	exec: Exec,

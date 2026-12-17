@@ -221,7 +221,7 @@ describe("spawn verbs", () => {
 		});
 		if (!result.ok) throw new Error(result.guidance);
 		expect(calls[0]?.cwd).toBe(checkout);
-		expect(result.message).toContain("(a parent quest's repo)");
+		expect(result.message).toContain("(a leading hypha's repo)");
 		expect((result.details as { cwdSource?: string }).cwdSource).toBe(
 			"ancestorRepoRoot",
 		);
@@ -307,6 +307,6 @@ describe("spawn verbs", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unexpected ok");
-		expect(result.guidance).toContain("No quest with id");
+		expect(result.guidance).toContain("No hypha with id");
 	});
 });

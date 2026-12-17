@@ -339,8 +339,8 @@ describe("a new conversation", () => {
 		const reply = await supervisor.begin(asked, Date.now() - 6_000);
 
 		const message = reply.ok ? "" : reply.error.message;
-		expect(reported.map(String), "one line, its quest named").toEqual([
-			`Request open-21 forged for quest QEST-20261123-AAAAAA Host stopped: ${message}`,
+		expect(reported.map(String), "one line, its hypha named").toEqual([
+			`Request open-21 forged for hypha QEST-20261123-AAAAAA Host stopped: ${message}`,
 		]);
 	});
 

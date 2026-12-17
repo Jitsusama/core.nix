@@ -14,6 +14,23 @@ tree record the broker keeps, and each changes for its own reason;
 the eighteen sweep files, which share the most, are the first to go to
 a folder of their own.
 
+## A Record Before Its Tree
+
+A tree is written down before it is cut, where its provider says where
+it will stand (`willStandAt`), marked as being cut, and the mark goes
+once the provider answers (`cut-afresh.ts`). A cut that throws clears
+the record unless it left something standing; a cut that was killed
+leaves it, so the next ask has the provider finish the tree and a
+sweep judges it as any other. A provider that can't say where is
+written down after its cut, as every provider once was.
+
+A record whose path doesn't read is its provider's to judge
+(`stands`), asked through the memory the session's broker keeps
+(`standsBy`, `being-cut.ts`). Only its word that the tree is gone drops
+the record. A provider without the method is asked of the folder
+alone, and a record nobody can speak for, its provider not loaded or
+its folder unreadable, stays on disk and out of every listing.
+
 ## Hosted Holders
 
 Tree memory records the calling conversation's session owner in a host,

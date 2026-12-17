@@ -197,7 +197,7 @@ describe("a session being carried", () => {
 		const { ctx, home } = session("s-questless", 0, seen);
 
 		await expect(carryThisSession(ctx, "skiff", { home })).rejects.toThrow(
-			/no quest is loaded/,
+			/this session extends no hypha/,
 		);
 
 		expect(seen[0]?.line, "it took nothing while it waited").toBe(LEAVING);
@@ -213,7 +213,7 @@ describe("a session being carried", () => {
 
 		await expect(
 			carryThisSession(ctx, "skiff", { home, hold }),
-		).rejects.toThrow(/no quest is loaded/);
+		).rejects.toThrow(/this session extends no hypha/);
 
 		expect(hold.holds(), "its hold is kept by whoever took it").toBe(true);
 		expect(turnedAway("s-questless")).toBeUndefined();
@@ -357,7 +357,7 @@ describe("a session being carried", () => {
 		rmSync(join(sessionRegistryDir(), "s-again.json"));
 
 		await expect(carryThisSession(ctx, "laptop", { home })).rejects.toThrow(
-			/no quest is loaded/,
+			/this session extends no hypha/,
 		);
 
 		expect(turnedAway("s-again")).toMatch(/was carried to skiff/);

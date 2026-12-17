@@ -22,6 +22,9 @@
 //! tree is taken from across one. What it costs is the cache of work
 //! in the background, about half of all the machine holds for a model
 //! this size, which that work reads back from the disk afterwards.
+//! And none is asked for while the memory free is under the least
+//! the machine names for a making to begin with, as none of the
+//! account's own is (ask.rs says why): it's turned back `short`.
 //!
 //! It runs for whoever connects to its socket (the machine's
 //! modules/call-transcripts/nixos.nix says who may), takes nothing
@@ -147,23 +150,30 @@ pub struct Machine<W: Write> {
     floors: Option<BTreeMap<PathBuf, u64>>,
     /// How often a floor has been taken from since the first read.
     rose: u64,
+    /// The least memory free a making begins with, or why what the
+    /// machine names for it isn't read.
+    least: Result<u64, String>,
 }
 
 impl<W: Write> Machine<W> {
     /// The machine this runs on, for whoever `waits`, its round's time
     /// kept in `stamp`.
     fn here(waits: W, stamp: &Path) -> Self {
-        Self::in_tree(
-            Path::new(GROUPS),
-            Path::new("/proc"),
-            Lists::here(),
-            waits,
-            stamp,
-        )
+        Self {
+            least: freed::least_free_here(),
+            ..Self::in_tree(
+                Path::new(GROUPS),
+                Path::new("/proc"),
+                Lists::here(),
+                waits,
+                stamp,
+            )
+        }
     }
 
     /// A machine whose tree of groups is in `groups` and whose kernel
-    /// says its memory in `proc`, ranking pages by `lists`.
+    /// says its memory in `proc`, ranking pages by `lists`, a making
+    /// beginning with any memory free.
     fn in_tree(groups: &Path, proc: &Path, lists: Lists, waits: W, stamp: &Path) -> Self {
         Self {
             groups: groups.to_owned(),
@@ -174,6 +184,7 @@ impl<W: Write> Machine<W> {
             unmarked: None,
             floors: None,
             rose: 0,
+            least: Ok(0),
         }
     }
 }
@@ -181,6 +192,10 @@ impl<W: Write> Machine<W> {
 impl<W: Write> Memory for Machine<W> {
     fn free(&mut self) -> Result<u64, String> {
         freed::free_by(&self.proc)
+    }
+
+    fn least_free(&mut self) -> Result<u64, String> {
+        self.least.clone()
     }
 
     fn available(&mut self) -> Result<u64, String> {
@@ -336,6 +351,9 @@ fn made(size: u64, memory: &mut dyn Memory) -> Rooted {
     if free >= room {
         eprintln!("call-transcripts: {}", ask::room_free(room, free));
         return Rooted::Made;
+    }
+    if let Err(short) = ask::free_to_begin(free, memory) {
+        return turned_back(short);
     }
     if let Err(short) = ask::within_reach(size, free, memory) {
         return turned_back(short);

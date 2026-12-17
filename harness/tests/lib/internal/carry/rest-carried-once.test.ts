@@ -46,7 +46,7 @@ const keptFor = (home: string, kept: string, done: string) =>
 
 describe("a snapshot carried once, whose checkout has gone since", () => {
 	it.each(["bundle", "patch"])(
-		"is still refused where the quest's earlier carry holds a %s of it, saying which done file names it",
+		"is still refused where the hypha's earlier carry holds a %s of it, saying which done file names it",
 		async (kind) => {
 			const { home, trees, into } = await restingHome(made, "kept");
 			const kept = trees.kept ?? "";
@@ -292,7 +292,7 @@ describe("a snapshot carried once, whose checkout has gone since", () => {
 	// carried it for a session it lists, which rests by the next and
 	// carries its own. The session's carry leaves the tree, and the
 	// quest's, run after it, would take the quest's earlier bundle out.
-	it("keeps the quest's earlier carry as it was where a resting session's carry left it here", async () => {
+	it("keeps the hypha's earlier carry as it was where a resting session's carry left it here", async () => {
 		const { home, trees, into } = await restingHome(made, "kept", "other");
 		const kept = trees.kept ?? "";
 		const other = trees.other ?? "";
@@ -338,7 +338,7 @@ describe("a snapshot carried once, whose checkout has gone since", () => {
 				under: QUEST,
 				path: other,
 				did: "refused",
-				why: `held back, since ${kept} was refused and a quest's own trees go together; its earlier carry stays as it was`,
+				why: `held back, since ${kept} was refused and a hypha's own trees go together; its earlier carry stays as it was`,
 			}),
 		);
 		expect(third.whole, "nor is a third").toBe(false);

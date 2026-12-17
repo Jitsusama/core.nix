@@ -335,7 +335,9 @@ describe("ancestorTreesOf", () => {
 
 describe("describeCwdSource", () => {
 	it("says where a parent's repo chose the folder", () => {
-		expect(describeCwdSource("ancestorRepoRoot")).toBe("a parent quest's repo");
+		expect(describeCwdSource("ancestorRepoRoot")).toBe(
+			"a leading hypha's repo",
+		);
 	});
 });
 

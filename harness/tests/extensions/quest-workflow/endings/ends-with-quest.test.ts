@@ -39,7 +39,7 @@ function endsAt(
 	return endedAt;
 }
 
-describe("a session whose quest has ended", () => {
+describe("a session whose hypha has ended", () => {
 	it("ends once nothing is left in it for two looks in a row, and only once", () => {
 		expect(ENDS_AFTER_LOOKS).toBe(2);
 		expect(endsAt([ended, ended, ended])).toBe(2);
@@ -58,7 +58,7 @@ describe("a session whose quest has ended", () => {
 		expect(endsAt([ended, busy, ended, ended])).toBe(4);
 	});
 
-	it("keeps running while its quest is open, or it can't be looked at", () => {
+	it("keeps running while its hypha is open, or it can't be looked at", () => {
 		expect(endsAt([open, open, open])).toBeUndefined();
 		expect(endsAt([ended, undefined, ended])).toBeUndefined();
 	});
@@ -83,7 +83,7 @@ describe("a look at a session", () => {
 		ui: { getEditorText: () => over.typed ?? "" },
 	});
 
-	it("reads its quest as another session left it, and sees what is typed", async () => {
+	it("reads its hypha as another session left it, and sees what is typed", async () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		const created = await handle(
 			state,
@@ -119,7 +119,7 @@ describe("a look at a session", () => {
 		expect(look({ idle: false })).toMatchObject({ busy: true });
 	});
 
-	describe("of a quest the session sealed itself", () => {
+	describe("of a hypha the session sealed itself", () => {
 		/** A session by its id, and what the quest tool does in it. */
 		function sessionNamed(session: string) {
 			const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
@@ -160,7 +160,7 @@ describe("a look at a session", () => {
 
 			await run({ action: "conclude", id });
 
-			expect(endedBy(state)).toBe(`itself, having concluded its quest ${id}`);
+			expect(endedBy(state)).toBe(`itself, having concluded its hypha ${id}`);
 		});
 
 		it("says the session ended itself, having retired it", async () => {
@@ -168,7 +168,7 @@ describe("a look at a session", () => {
 
 			await run({ action: "retire", id, reason: "no longer wanted" });
 
-			expect(endedBy(state)).toBe(`itself, having retired its quest ${id}`);
+			expect(endedBy(state)).toBe(`itself, having retired its hypha ${id}`);
 		});
 
 		it("names the rule again once another session reopened and sealed it", async () => {
@@ -197,7 +197,7 @@ describe("a look at a session", () => {
 			delete state.sealedHere;
 
 			expect(endedBy(state, "sess-1")).toBe(
-				`itself, having concluded its quest ${id}`,
+				`itself, having concluded its hypha ${id}`,
 			);
 		});
 
@@ -345,13 +345,13 @@ describe("a look at a session", () => {
 			expect(ask).toHaveBeenCalledTimes(1);
 		});
 
-		it("ends nothing while its quest is reopened, and asks afresh at its next end", async () => {
+		it("ends nothing while its hypha is reopened, and asks afresh at its next end", async () => {
 			const { state, ctx, shutdown, setStatus } = await concludedSession([]);
 			const ask = vi.fn(() => setStatus("active"));
 			watchForQuestEnd(state, ctx, 5, { ask });
 			await vi.waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
 			await manyLooks();
-			expect(shutdown, "a reopened quest ends nothing").not.toHaveBeenCalled();
+			expect(shutdown, "a reopened hypha ends nothing").not.toHaveBeenCalled();
 			ask.mockImplementation(() => undefined);
 			setStatus("concluded");
 			await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
@@ -381,7 +381,7 @@ describe("a look at a session", () => {
 		});
 	});
 
-	it("never ends a session with no quest loaded", () => {
+	it("never ends a session with no hypha loaded", () => {
 		const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 		expect(
 			lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]),

@@ -191,7 +191,7 @@ describe("concluding a hypha of theirs that merged a change, with nothing else o
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).not.toContain("merged");
-		expect(row(), "a row was raised for a quest delivered").toBeUndefined();
+		expect(row(), "a row was raised for a hypha delivered").toBeUndefined();
 	});
 
 	it("concludes where no node answers, saying the merge is all that is known", async () => {

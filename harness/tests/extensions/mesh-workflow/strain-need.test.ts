@@ -73,13 +73,17 @@ const NO_NEED: NeedPut = { id: "", about: [], by: [], passed: [] };
 /** A cell that works on none of it. */
 const FAR = { key: "cell:K205V7", title: "Watch a Carry" };
 
-/** The fixture's session on its quest, titled as its node keeps it. */
-function onItsQuest(): void {
+/**
+ * The fixture's session on its quest, titled as its node keeps it,
+ * its README's front matter stating `more` beside what every one says.
+ */
+function onItsQuest(title = "A Web, Not a Funnel", more = ""): void {
 	const dir = join(fixture.paths.quests, "QEST-20261021-7M6JKG");
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(
 		join(dir, "README.md"),
-		"---\nid: QEST-20261021-7M6JKG\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\n---\n# A Web, Not a Funnel\n",
+		"---\nid: QEST-20261021-7M6JKG\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-21\nupdated: 2026-10-21\n" +
+			`${more}---\n# ${title}\n`,
 	);
 }
 
@@ -225,7 +229,10 @@ describe("a session put more by address in an hour than a cell can take", () => 
 			},
 		});
 		expect(need?.text).toContain(
-			`7M6JKG was sent ${OVERLOADED_FROM} messages by address in the last hour, where the median cell was sent 2`,
+			`7M6JKG was sent ${OVERLOADED_FROM} messages by address in the last hour by ${FIVE.length} cells, where the median cell was sent 2`,
+		);
+		expect(need?.text).toContain(
+			`Of them 0 are questions and findings, which ask something of it, and ${OVERLOADED_FROM} are news, which asks nothing`,
 		);
 		await until("its record is kept", () => keptStrains().length === 3);
 		const key = overloadedKey("7M6JKG");
@@ -235,6 +242,7 @@ describe("a session put more by address in an hour than a cell can take", () => 
 				strain: key,
 				moved: "stands",
 				heard: OVERLOADED_FROM,
+				asks: 0,
 				median: 2,
 				by: FIVE.length,
 				cells: 3,
@@ -251,6 +259,29 @@ describe("a session put more by address in an hour than a cell can take", () => 
 		const line = JSON.parse(keptNeedFile().trim());
 		expect(line).toMatchObject({ asker: "7M6JKG", fit: "5HJZ8Z" });
 		expect(line.notMine, "no cell turned it away").toBeUndefined();
+	}, 30_000);
+
+	// A lead's need went by its hypha's title, which named work it had
+	// left, to two cells of that work and then started a third.
+	it("routes its need by its mission beside a title that no longer says its work", async () => {
+		onItsQuest(
+			"Rows in the Launcher",
+			"purpose: Make a funnel a web.\ndone-when: No cell is a funnel.\n" +
+				"mission-by: cell\nmission-at: 2026-12-16T10:00:00.000Z\nmission-changes: 0\n",
+		);
+		peer("session-c", ["5HJZ8Z"], []);
+		const env = await node([asker, NEAR, FAR], [tiedTo("5HJZ8Z")]);
+		beside();
+		await startSession(env);
+
+		await putTo(OVERLOADED_FROM);
+
+		await until("the need is put", () => ownSent().length === 1);
+		const [need] = ownSent();
+		expect(need).toMatchObject({
+			to: ["@5HJZ8Z"],
+			omni: { need: { by: expect.arrayContaining(["funnel", "web"]) } },
+		});
 	}, 30_000);
 
 	it("is told nothing of it, and takes no turn for it", async () => {

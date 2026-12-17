@@ -67,25 +67,25 @@ describe("where a machine works, as its queue and guards ask it", () => {
 			"can't be read at all",
 			{ unread: { ownMachine: "config", timedProjects: "config" } },
 			{},
-			"No heavy build is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
+			"No heavy build is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `hypha config` names the file.",
 		],
 		[
 			"tells timed projects out of shape",
 			{ unread: { timedProjects: "shape" }, ownMachine: "tern" },
 			{ ownMachine: "tern" },
-			"None of this machine's runs is timed: the workplace section of this machine's package config isn't in the shape read, where timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says which projects are timed. `quest config` names the file.",
+			"None of this machine's runs is timed: the workplace section of this machine's package config isn't in the shape read, where timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says which projects are timed. `hypha config` names the file.",
 		],
 		[
 			"tells a machine's name out of shape",
 			{ unread: { ownMachine: "shape" }, timedProjects: ["tideline"] },
 			{ timedProjects: ["tideline"] },
-			"No heavy build is refused on this machine: the workplace section of this machine's package config isn't in the shape read, where ownMachine, spelt so, is a machine's short name: letters, digits and hyphens, at most 63, with no dot, so nothing says whether it is the person's own. `quest config` names the file.",
+			"No heavy build is refused on this machine: the workplace section of this machine's package config isn't in the shape read, where ownMachine, spelt so, is a machine's short name: letters, digits and hyphens, at most 63, with no dot, so nothing says whether it is the person's own. `hypha config` names the file.",
 		],
 		[
 			"tells only its timed projects, beside the sections",
 			{ unread: { timedProjects: "beside" } },
 			{},
-			"None of this machine's runs is timed: workplace is written beside \"sections\" in this machine's package config, not in it, where nothing reads it, so nothing says which projects are timed. `quest config` names the file.",
+			"None of this machine's runs is timed: workplace is written beside \"sections\" in this machine's package config, not in it, where nothing reads it, so nothing says which projects are timed. `hypha config` names the file.",
 		],
 		// A machine told in its place is told its timed projects beside
 		// it only as a second section's (council 000033, F75).
@@ -93,13 +93,13 @@ describe("where a machine works, as its queue and guards ask it", () => {
 			"tells its machine in its place and its timed projects in a second section",
 			{ unread: { timedProjects: "second" }, ownMachine: "tern" },
 			{ ownMachine: "tern" },
-			"None of this machine's runs is timed: a second workplace is written beside \"sections\" in this machine's package config, where nothing reads it, so nothing says which projects are timed. `quest config` names the file.",
+			"None of this machine's runs is timed: a second workplace is written beside \"sections\" in this machine's package config, where nothing reads it, so nothing says which projects are timed. `hypha config` names the file.",
 		],
 		[
 			"holds a section that is no object",
 			{ unread: { ownMachine: "section", timedProjects: "section" } },
 			{},
-			"No heavy build is refused on this machine, and none of its runs is timed: the workplace section of this machine's package config isn't an object holding its keys, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
+			"No heavy build is refused on this machine, and none of its runs is timed: the workplace section of this machine's package config isn't an object holding its keys, so nothing says whether it is the person's own or which projects are timed. `hypha config` names the file.",
 		],
 		// Each key failed its own way, so each is said with its own why
 		// (council 000032, F42).
@@ -107,13 +107,13 @@ describe("where a machine works, as its queue and guards ask it", () => {
 			"tells its timed projects out of shape and its machine in a second section",
 			{ unread: { ownMachine: "second", timedProjects: "shape" } },
 			{},
-			"No heavy build is refused on this machine: a second workplace is written beside \"sections\" in this machine's package config, where nothing reads it, so nothing says whether it is the person's own. None of this machine's runs is timed: the workplace section of this machine's package config isn't in the shape read, where timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says which projects are timed. `quest config` names the file.",
+			"No heavy build is refused on this machine: a second workplace is written beside \"sections\" in this machine's package config, where nothing reads it, so nothing says whether it is the person's own. None of this machine's runs is timed: the workplace section of this machine's package config isn't in the shape read, where timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says which projects are timed. `hypha config` names the file.",
 		],
 		[
 			"tells neither key in the shape read",
 			{ unread: { ownMachine: "shape", timedProjects: "shape" } },
 			{},
-			"No heavy build is refused on this machine, and none of its runs is timed: the workplace section of this machine's package config isn't in the shape read, where ownMachine, spelt so, is a machine's short name (letters, digits and hyphens, at most 63, with no dot) and timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
+			"No heavy build is refused on this machine, and none of its runs is timed: the workplace section of this machine's package config isn't in the shape read, where ownMachine, spelt so, is a machine's short name (letters, digits and hyphens, at most 63, with no dot) and timedProjects, spelt so, is a list of at most 16 words a folder's name holds, each of 3 to 63 letters, digits, dots, hyphens and underscores, led by a letter or digit, so nothing says whether it is the person's own or which projects are timed. `hypha config` names the file.",
 		],
 	] as const)(
 		"is what the fault spared where the config %s, said once with what it undoes",

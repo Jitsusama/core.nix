@@ -337,16 +337,16 @@ describe("what a release is told of a tree whose work has ended", () => {
 
 	it.each([
 		[
-			"the quest adopted",
+			"the hypha adopted",
 			{ origin: "adopted" as const },
 			NOBODY,
-			"the quest didn't cut the tree",
+			"the hypha didn't cut the tree",
 		],
 		[
 			"no record marks as scaffolded",
 			{ origin: undefined },
 			NOBODY,
-			"the quest didn't cut the tree",
+			"the hypha didn't cut the tree",
 		],
 		[
 			"another provider cut",
@@ -364,7 +364,7 @@ describe("what a release is told of a tree whose work has ended", () => {
 			"nobody could be read to be within or not",
 			{},
 			{ ...NOBODY, whole: false },
-			"the quest's sessions couldn't be read whole",
+			"the hypha's sessions couldn't be read whole",
 		],
 	])("says nothing of a tree %s, and why", async (_, over, within, why) => {
 		const { state, provider } = await questWithTrees();
@@ -429,7 +429,7 @@ describe("what a release is told of a tree whose work has ended", () => {
 		[
 			"that the machine wasn't asked, where the quest's record withheld the word as it would have been",
 			undefined,
-			"the quest's own record withheld the word a moment before, so the machine wasn't asked who else stands within it",
+			"the hypha's own record withheld the word a moment before, so the machine wasn't asked who else stands within it",
 		],
 	])(
 		"says nothing of a tree nobody of the quest stands in, for %s",

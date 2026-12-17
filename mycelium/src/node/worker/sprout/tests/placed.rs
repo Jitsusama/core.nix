@@ -251,3 +251,29 @@ async fn a_lane_placed_beside_begins_in_a_tree_cut_for_the_zone_its_askers_tree_
     );
     assert!(!given.exists(), "and nothing is started on skiff");
 }
+
+// A lane that asks for the strict fence is a strict hold's lane to
+// every judge: no machine beside begins it, so the placing weighs it
+// by nothing, and in its sessions' home it is refused as that one is.
+#[tokio::test]
+async fn a_lane_naming_nothing_that_asks_for_the_strict_fence_is_placed_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    at_home_and_full(&mut skiff, dir.path());
+    let asked = json!({"words": ["plan the trip"], "fence": "strict"});
+    let refused = match sprouts(&skiff, asked).await {
+        Ok(sprouted) => panic!(
+            "a lane asked strict is refused its sessions' home: it began on {}",
+            sprouted.machine
+        ),
+        Err(why) => why,
+    };
+    assert!(
+        refused.contains("which its strict fence won't let it write"),
+        "it is refused the home its fence won't let it write: {refused}"
+    );
+    neither_asked(&tern, &wren);
+    assert!(!given.exists(), "and nothing is started on skiff");
+}
