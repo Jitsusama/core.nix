@@ -88,9 +88,15 @@ ends 1, nothing being left to merge, before it asks whether it is main's own.
 A yes is said, printed and kept where origin's main, read again, still
 stands where the head was weighed against it, or moved and left the head
 alone: it moved nothing that reaches the head's change, as a kept weighing
-is asked, and git merges the two with no conflict. A head that moves a file
-under `harness/`, a main that moved merge-net's own files, and
-a main that doesn't come after the one weighed are never read so. A head
+is asked, and git merges the two with no conflict. A main that moved
+merge-net's own files, and a main that doesn't come after the one weighed,
+are never read so. A head that moves a file under `harness/` is read so only
+where main's move left alone what the harness's gate reads of main and the
+folder that lands: main's `harness/` is the same tree, the `harness/` git
+makes of the head and main is the same tree, main moved no entry that gate
+refuses and no path its list of judges names, and the pass is not read at a
+join (`tools/merge-net/src/ready/harness/met.rs`). The yes then says which
+main its gate was read on. A head
 that moves a file under `mycelium/` is read so only where main moved no file
 of `mycelium/` or `modules/mycelium/`, and no gate of its weighing judged
 nothing of the head: the crate's folder then lands as it was
@@ -158,6 +164,14 @@ head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
 as that build ends well. The log alone is still the pass. The checks left
 are built on what merged, by the set mycelium's keeper lays at each main,
 which is where what only an optimised or a static build shows is found.
+
+A check `tools/merge-net/left-to-the-net.txt` names first on a line is built
+by no run before a merge, whatever the change moves; the line's second name
+is the twin a gate builds in its place (`docs/testing.md`). The net builds
+such a check as it builds any, at each main that moved it, and holds its
+failure as any check's. `ready` reads no list for it: it says again, with its
+yes, each line in which a run the head merges on said what it left
+(`tools/merge-net/src/ready/own/left.rs`).
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the

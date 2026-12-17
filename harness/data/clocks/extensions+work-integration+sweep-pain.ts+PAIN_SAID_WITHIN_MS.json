@@ -1,0 +1,7 @@
+{
+	"name": "PAIN_SAID_WITHIN_MS",
+	"where": "extensions/work-integration/sweep-pain.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "The longest a tree sweep's end waits on its own pain being kept in the machine's count: a line's append and its mark's read are milliseconds, so two seconds lets them land without a run's return hanging on a folder that won't answer. The sweep's lock is given back before it, so no other sweep waits: what it holds up is the run's own end, and in the outside runner the rows it ends and its stamp. Past it the run ends as it did, and the say goes on behind it until it lands or the process ends."
+}
