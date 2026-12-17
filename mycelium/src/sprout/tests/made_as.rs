@@ -242,7 +242,9 @@ fn a_seed_left_out_for_its_words_says_the_id_went_with_it() {
 #[test]
 fn a_lane_whose_seed_is_left_out_has_no_command_and_says_the_id_went() {
     let long = "a".repeat(SEED_MOST + 1);
-    let (command, left_out) = Sprouted::lane_made_under(("4UHC5Q", None), &long, None, UNDER);
+    let none = crate::wire::PersonsModel::default();
+    let under = (Some(UNDER), &none);
+    let (command, left_out) = Sprouted::lane_made_under(("4UHC5Q", None), &long, None, under);
 
     assert!(
         command.is_none(),

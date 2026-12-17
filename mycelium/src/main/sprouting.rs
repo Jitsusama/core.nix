@@ -10,7 +10,7 @@ use std::io;
 use std::path::PathBuf;
 
 use mycelium::placement::Need;
-use mycelium::wire::{Answer, NO_SUCH_ASK, Sprout};
+use mycelium::wire::{Answer, NO_SUCH_ASK, PersonsModel, Sprout};
 
 use super::{Output, model, need};
 
@@ -122,6 +122,18 @@ pub(super) struct Sprouting {
     /// through a shell says it, and the lane starts all the same.
     #[arg(long, hide_short_help = true)]
     pub(super) behind: bool,
+    /// The models the person named, as a cell's session says them.
+    ///
+    /// From a cell's session: the models the person named to it,
+    /// as that session says them, in JSON: a list of one to eight
+    /// `{"model": the model's name in small letters, "at": when
+    /// the person typed it, in milliseconds}`. The lane's session
+    /// is handed them in its seed as that session's word; they are
+    /// left out as `--typed` is where a command the session fenced
+    /// or started through a shell says them, and the lane starts
+    /// all the same. Any other shape is refused and nothing asked.
+    #[arg(long, value_name = "JSON", hide_short_help = true)]
+    pub(super) persons_model: Option<PersonsModel>,
     /// The quest its session works, where one is made.
     ///
     /// The quest its session works, by that quest's id, where one is
@@ -222,6 +234,7 @@ impl Sprouting {
             surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
             screen: self.screen.unwrap_or_default(),
             quest_as: self.quest_as.clone(),
+            persons_model: self.persons_model.clone().unwrap_or_default(),
         }
     }
 }
@@ -535,6 +548,9 @@ pub(super) fn named_too(
     if asked.behind {
         more.insert("behind".to_owned(), true.into());
     }
+    if let Some(named) = &asked.persons_model {
+        more.insert(PersonsModel::KEY.to_owned(), named.seeded());
+    }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {
             more.insert("typed".to_owned(), typed);
@@ -579,7 +595,7 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
 /// before one: those of the person its asker says, and the id its
 /// hypha is made under. Each by its key on the ask, how a line says
 /// a sprout said it, and what comes of a sprout asked without it.
-const ASKED_WITHOUT: [(&str, &str, &str); 4] = [
+const ASKED_WITHOUT: [(&str, &str, &str); 5] = [
     (
         "typed",
         "what was typed",
@@ -599,6 +615,11 @@ const ASKED_WITHOUT: [(&str, &str, &str); 4] = [
         "quest_as",
         "the id its hypha is made under",
         "its session makes that hypha under an id of its own",
+    ),
+    (
+        PersonsModel::KEY,
+        "which models the person named",
+        "its session is told of none",
     ),
 ];
 
@@ -663,6 +684,7 @@ pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String>
         "typed" => asked.typed.take().is_some(),
         "surface" => asked.surface.take().is_some(),
         "quest_as" => asked.quest_as.take().is_some(),
+        PersonsModel::KEY => !std::mem::take(&mut asked.persons_model).unsaid(),
         _ => std::mem::take(&mut asked.behind),
     };
     said.then_some(without)

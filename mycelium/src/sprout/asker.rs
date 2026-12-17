@@ -20,6 +20,14 @@ const WITH_THE_PERSONS: &str = "a sprout that says a cell asks it says nothing o
                                 so nothing was started: leave those out, or leave the asker \
                                 out where the person asks";
 
+/// Why a sprout is refused that names its asker and says which
+/// models the person named: a cell's ask is never told as the
+/// person's, and its start keeps nothing its asker says of them.
+const WITH_THEIR_MODELS: &str = "a sprout that says a cell asks it says nothing of the person, \
+                                 and this one says which models they named, so nothing was \
+                                 started: leave `persons_model` out, or leave the asker out \
+                                 where the person asks";
+
 /// Why a sprout is refused that names its asker and is of a link
 /// alone: a link's page is told as others' words already, and nobody
 /// has needed a cell's word on one.
@@ -43,7 +51,8 @@ const WITH_NO_SCREEN: &str = "a sprout that says a cell asks it starts a session
 ///
 /// When the asker is no address ([`crate::forage::is_address`]), is
 /// said with what the person typed or that they are behind the
-/// sprout, or with no screen of pi's, or the sprout is of a link
+/// sprout, or with which models they named, or with no screen of
+/// pi's, or the sprout is of a link
 /// alone (`seed`): each in one line that ends on a way.
 pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str>, Refusal> {
     let Some(cell) = sprout.asker.as_deref() else {
@@ -53,6 +62,8 @@ pub(super) fn said<'a>(sprout: &'a Sprout, seed: &Seed) -> Result<Option<&'a str
         NO_ADDRESS
     } else if sprout.behind || sprout.typed.is_some() {
         WITH_THE_PERSONS
+    } else if !sprout.persons_model.unsaid() {
+        WITH_THEIR_MODELS
     } else if sprout.screen.is_absent() {
         WITH_NO_SCREEN
     } else if matches!(seed, Seed::Link(_)) {
