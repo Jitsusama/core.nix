@@ -1071,7 +1071,9 @@ ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
 and to no other ([Chemosense](chemosense.md#chemosense)). A node
 that hangs from a machine asks that machine the same words besides,
-once, and says what it answered, or why it said nothing, second.
+once, and says what it answered, or why it said nothing, second. One
+that hangs from none asks each machine its links reach, once, and
+says those after its own.
 
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
