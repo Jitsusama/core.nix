@@ -111,7 +111,12 @@ merge-net's own files, and a main that doesn't come after the one weighed,
 are never read as leaving a head alone. Nor is a move under a weighing one
 of whose gates judged nothing of the head, which the head is told. A head
 that moves a file under `mycelium/` is weighed again where main moved a
-`Cargo.lock` at the top or under `mycelium/`. A head that moves a file under
+`Cargo.lock` at the top or under `mycelium/`, `mycelium/Cargo.toml`, or a
+file the crate's gate is made of, which ready's gate for the crate reads
+from main for every head: any file under `mycelium/scripts` or
+`mycelium/nix` but the two scripts of the pages, by the one list a lent gate
+is held to (`GATE` less `ASIDE` in
+`tools/merge-net/src/ready/writers/lent.rs`). A head that moves a file under
 `harness/` is weighed again where main moved an entry its gate refuses, a
 file that gate reads from main for every head (a script or a list at the
 top of `harness/scripts/`, `harness/package.json`, `harness/pnpm-lock.yaml`)

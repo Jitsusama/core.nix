@@ -79,8 +79,12 @@ use crate::state::{State, now, short};
 const GATED: &str = "harness/";
 
 /// The crate's folder: a head of it is weighed again where main
-/// moved a lock the crate is built from ([`locks`]).
+/// moved a lock the crate is built from ([`locks`]), its
+/// [`MANIFEST`] or a file its gate is made of ([`of_its_gate`]).
 const CRATE: &str = "mycelium/";
+
+/// The crate's own `Cargo.toml`.
+const MANIFEST: &str = "mycelium/Cargo.toml";
 
 /// The files at the top that each check's derivation is read from:
 /// any head is weighed again where main moved one.
@@ -127,17 +131,31 @@ fn locks(file: &str) -> bool {
     file == "Cargo.lock" || (file.starts_with(CRATE) && file.ends_with("/Cargo.lock"))
 }
 
+/// Whether `file` is one every head of the crate's is built under
+/// or judged by, beside its locks: the crate's own `Cargo.toml`,
+/// whose lints and features a head is built under, or a file the
+/// writers' gate is made of. Ready's gate for the crate reads its
+/// scripts from main for every head, so a yes that stood past a
+/// move of one would land a head judged by a script main has since
+/// replaced. The list is the one a lent gate is held to.
+fn of_its_gate(file: &str) -> bool {
+    file == MANIFEST || crate::ready::writers::lent::of_the_gate(file)
+}
+
 /// Whether a head that moves `head` may stand past a main that moved
 /// `main`, by their names alone: the head moves a file, and main
 /// moved none the head moves, none of this program's own, neither of
 /// [`FLAKE`], and under a head of the crate's no lock the crate is
-/// built from. A path taken away or renamed is named among what its
-/// side moved. A head of the harness's is asked after by more than
-/// names, and told what met it (`left_alone`).
+/// built from, nor its `Cargo.toml`, nor a file its gate is made of.
+/// A path taken away or renamed is named among what its side moved.
+/// A head of the harness's is asked after by more than names, and
+/// told what met it (`left_alone`).
 fn may_stand(head: &[String], main: &[String]) -> bool {
     let of_crate = under(head, CRATE);
     let meets = |file: &String| {
-        head.contains(file) || FLAKE.contains(&file.as_str()) || (of_crate && locks(file))
+        head.contains(file)
+            || FLAKE.contains(&file.as_str())
+            || (of_crate && (locks(file) || of_its_gate(file)))
     };
     !head.is_empty() && !under(main, FOLDER) && !main.iter().any(meets)
 }
@@ -203,7 +221,8 @@ fn line((files, of_crate, gated): Moves, at: &str, is: &str) -> String {
         format!("the {files} files the head moves")
     };
     let lock = if of_crate {
-        ", a Cargo.lock the crate is built from"
+        ", mycelium/Cargo.toml, a Cargo.lock the crate is built from, a file the crate's gate \
+         is made of"
     } else {
         ""
     };
@@ -530,6 +549,18 @@ mod tests {
                 "the top's lock under a head of the crate's",
             ),
             (
+                "apart-manifest",
+                &["mycelium/Cargo.toml"][..],
+                &["mycelium/src/b.rs"][..],
+                "the crate's Cargo.toml under a head of the crate's",
+            ),
+            (
+                "apart-gate",
+                &["mycelium/nix/counts.sh"][..],
+                &["mycelium/src/b.rs"][..],
+                "a script the crate's gate is made of under a head of the crate's",
+            ),
+            (
                 "apart-flake",
                 &["flake.nix"][..],
                 &["docs/b.md"][..],
@@ -560,7 +591,8 @@ mod tests {
 
     /// What a yes that stands says main didn't move under a head of
     /// the crate's, and under one of the harness's.
-    const LOCK: &str = ", a Cargo.lock the crate is built from";
+    const LOCK: &str = ", mycelium/Cargo.toml, a Cargo.lock the crate is built from, a file the \
+                        crate's gate is made of";
     const READ: &str = ", a file the harness's gate reads from main for every head or judges by";
 
     // As on the night of 17 December: main moved other files of the

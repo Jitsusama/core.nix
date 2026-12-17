@@ -62,6 +62,43 @@ fn a_head_may_stand_by_its_names_where_main_moved_none_of_them_nor_what_it_is_bu
     );
 }
 
+// Ready's gate for the crate reads its scripts from main for every
+// head of the crate's, so a yes left standing past a move of one
+// would land a head judged by a script main has since replaced.
+#[test]
+fn a_crates_head_is_weighed_again_where_main_moved_what_its_gate_is_made_of() {
+    let past = |head: &str, main: &str| may_stand(&[head.to_owned()], &[main.to_owned()]);
+    let stands = |main: &str| past("mycelium/src/b.rs", main);
+    assert_eq!(
+        [
+            stands("mycelium/scripts/merge-gate.sh"),
+            stands("mycelium/nix/counts.sh"),
+            stands("mycelium/nix/checks/a.nix"),
+            stands("mycelium/Cargo.toml"),
+        ],
+        [false; 4],
+        "a crate's head under a main that moved a script of its gate, a file of its \
+         Nix or the crate's Cargo.toml is read as one that may stand by its names"
+    );
+    assert_eq!(
+        [
+            // The pages' two scripts, which the gate neither runs nor
+            // reads, a folder named alike and another's Cargo.toml.
+            stands("mycelium/scripts/protocol-pages.sh"),
+            stands("mycelium/scripts/protocol-pages-test.sh"),
+            stands("mycelium/scripts-kept/a.sh"),
+            stands("mycelium/spec/Cargo.toml"),
+            // Under a head that moves nothing of the crate's.
+            past("docs/b.md", "mycelium/nix/counts.sh"),
+            past("docs/b.md", "mycelium/Cargo.toml"),
+        ],
+        [true; 6],
+        "a crate's head under a main that moved a script the gate isn't made of, or a \
+         head of no file of the crate's under one that moved its gate, isn't read as \
+         one that may stand by its names"
+    );
+}
+
 // Git follows the rename and merges the two with no conflict, so
 // only the names tell that main moved the file the head moves.
 #[test]
