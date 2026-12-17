@@ -568,12 +568,15 @@ fn a_notice_put_away_is_asked_closed_by_no_withdrawal_and_shown_at_the_next_caus
 // telling takes them in while it waits for its answer: a burst of them
 // between two looks failed the telling, and the guard dialled afresh
 // and showed a second notice beside one it could no longer replace.
+// The burst is more than twice what the connection queues and no
+// more than a socket holds unread: nobody reads the guard's end past
+// its queue until the telling, so a longer one would wait on it here.
 #[test]
 fn a_burst_of_closes_past_what_a_connection_queues_fails_no_telling() {
     let (connection, heard, server) = closing();
     let mut notifier = Notifier::new(connection);
     notifier.tell(&show("first", Urgency::Normal)).unwrap();
-    said_closed(&server, 1000..1400, PUT_AWAY);
+    said_closed(&server, 1000..1160, PUT_AWAY);
     notifier.tell(&show("second", Urgency::Normal)).unwrap();
     assert_eq!(
         *heard.lock().unwrap(),
