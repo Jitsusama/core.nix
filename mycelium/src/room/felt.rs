@@ -21,12 +21,19 @@
 //! processors saturated and the machine over them, and eases it
 //! after two such looks on end, not the minutes a pressure must
 //! hold ([`crate::carry::ease`]).
+//!
+//! Short of memory is said of the whole machine, and the sessions a
+//! node holds can be held to less: where a group they all run below
+//! is at its ceiling with all its work stalling, the machine is over
+//! its memory with most of its own free ([`shared`]).
 
 use std::fs;
 use std::path::Path;
 
 use super::{Limit, Room, felt_from};
 use crate::balance::ROOM_PROCESSOR;
+
+mod shared;
 
 /// The load of the last minute, for each core, from which a machine's
 /// processors are saturated: as much work running or waiting as it
@@ -37,10 +44,12 @@ const SATURATED: f64 = 1.0;
 /// (Linux's `/proc`, or a stand-in for it) and said `at`: the pressure
 /// from `pressure/cpu`, `pressure/memory` and `pressure/io`, the memory
 /// free from `meminfo`, the load from `loadavg` and the cores from
-/// `stat`, and the limits it is past judged here by
-/// [`crate::balance`]'s lines, its processors saturated and the
-/// machine over them where its load is at its cores, whatever its
-/// pressure. It is what a node eases its machine by,
+/// `stat`, the memory of the groups its sessions share from
+/// `self/cgroup`, `self/mounts` and those groups' own counts, and
+/// the limits it is past judged here by [`crate::balance`]'s lines,
+/// its processors saturated and the machine over them where its
+/// load is at its cores, whatever its pressure. It is what a node
+/// eases its machine by,
 /// since a queue's record is a file any session can write, and none of
 /// it is. A machine whose kernel says none of it, as a Mac's, has no room
 /// felt, so its node never judges it over. It takes nothing, since a
@@ -73,6 +82,12 @@ pub fn felt(procs: &Path, at: &str) -> Option<Room> {
         over.push(Limit::Cpu);
     }
     room.saturated = saturated.then_some(true);
+    if let Some(over) = room.over.as_mut()
+        && !over.contains(&Limit::Memory)
+        && shared::spent(procs)
+    {
+        over.insert(0, Limit::Memory);
+    }
     Some(room)
 }
 
