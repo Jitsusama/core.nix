@@ -227,7 +227,6 @@ const PROCESS_TESTS = [
 	"tests/scripts/pi-machine-ask.test.ts",
 	"tests/scripts/pi-carry-lays.test.ts",
 	"tests/lib/internal/carry/tree-turns-processes.test.ts",
-	"tests/scripts/pi-carry-says.test.ts",
 ];
 
 /**
