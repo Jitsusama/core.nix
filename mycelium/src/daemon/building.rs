@@ -1,10 +1,10 @@
 //! What building each kind's records for its watches takes: how often
 //! a kind is asked for, how often it is built anew, and how long the
-//! building took, counted for the one process a node is. On 17
-//! December 2026 a quarter of one node's processor time went to
-//! building records for its watches (1,127 of 4,474 samples), and
-//! nothing it wrote said which kinds' watches woke or how often, so
-//! nobody cutting that cost could count what moved at rest.
+//! building took, counted for the one process a node is. Building
+//! records for its watches can take a quarter of a node's processor
+//! time (1,127 of 4,474 samples of one), and nothing else a node
+//! writes says which kinds' watches woke or how often, so without
+//! this nobody cutting that cost can count what moves at rest.
 //!
 //! An ask is counted once it is answered, for a kind the daemon
 //! holds; a build only where the daemon is asked to make the records,
