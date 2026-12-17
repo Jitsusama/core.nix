@@ -87,6 +87,14 @@ machine's own word; the rest are another machine's, and are judged again each pa
 machine that lists a longer log under another's session keeps that session's line unwritten
 for as long as it does, and a pass of machines named compares those alone, and the humus.
 
+Who asked a session's end is its machine's node's alone to say: an end asked through a
+session's hold reaches its pi as a signal, and its log names no asker. So a machine is asked
+how its node says the sessions asked about stand, and where the node says an end was asked,
+and by whom, necromass there is told that as who ended it, which makes the line one ended by
+tending. An end a session asked of itself is left to its own log and record, which say it
+better; a node that says nothing of who asked, and a machine with none to ask, leave the
+line as its log alone makes it.
+
 `--leaving` is for a machine about to be let go for good, which takes its logs with it:
 every log there a pass may read gets its line now, a parked session's and one nothing says
 has ended too, and so does a session still running there, whose line names who let the
@@ -267,6 +275,12 @@ CLOCK = re.compile(r"now (\d{1,10})")
 ABOUT = re.compile(rf"about ({SESSION})")
 # A record or a presence is the 65,536 bytes far.sh reads of one at most, as base64.
 KEPT = re.compile(r"(sessions|presence) ([A-Za-z0-9+/=]{0,87384})")
+# How a machine's node says the sessions asked about stand, as far.sh takes as much of.
+STANDS = re.compile(r"stands ([A-Za-z0-9+/=]{0,87384})")
+# Who asked an end, as a node says it: a cell's address as a node writes one, or the
+# person. One a session asked of itself is said so, and is left to its own log.
+ASKER = re.compile(r"[A-Za-z0-9]{1,32}")
+ITSELF = "itself"
 FOUND = re.compile(r"log (\d{1,15}) (\d{1,10})")
 # A day's sum as a machine lists it, by its file's name, and as it answers one: its day,
 # then the 2,049 bytes far.sh reads of its file at most, as base64.
@@ -592,6 +606,8 @@ class About:
     record: bytes | None = None
     presence: bytes | None = None
     parked: bool = False
+    # Who asked its end, where the machine's node says one was asked and by whom.
+    asked_by: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1049,6 +1065,28 @@ def in_runs(ask: Ask, sessions: list[str]) -> list[list[str]]:
     return runs
 
 
+def asked_by(held: str, sessions: list[str]) -> dict[str, str]:
+    """Give who asked each of these sessions' ends, as their machine's node says they stand.
+
+    Only of an end the node says was asked, and by a cell's address or the person: what it
+    says is that machine's word, taken by its shape alone.
+    """
+    try:
+        said = base64.b64decode(held, validate=True).splitlines()
+    except ValueError:
+        return {}
+    asked: dict[str, str] = {}
+    # One object keyed by each session, or one a line: a node says either.
+    for stood in map(read, said):
+        for session in sessions:
+            one = within(stood, session)
+            who = words(within(one, "asked_by"))
+            was_asked = (within(one, "is"), within(one, "how")) == ("ended", "asked")
+            if was_asked and who and who != ITSELF and ASKER.fullmatch(who):
+                asked[session] = who
+    return asked
+
+
 def about(ask: Ask, machine: str, sessions: list[str]) -> dict[str, About]:
     """Ask a machine what it kept of each of these sessions, which one run carries."""
     kept: dict[str, About] = {}
@@ -1057,6 +1095,9 @@ def about(ask: Ask, machine: str, sessions: list[str]) -> dict[str, About]:
         if found := ABOUT.fullmatch(line):
             # Only of a session asked about, so it says no more than was asked for.
             of = kept.setdefault(found.group(1), About()) if found.group(1) in sessions else None
+        elif found := STANDS.fullmatch(line):
+            for session, who in asked_by(found.group(1), sessions).items():
+                kept.setdefault(session, About()).asked_by = who
         elif of is not None and line == "parked":
             of.parked = True
         elif of is not None and (found := KEPT.fullmatch(line)):
@@ -1456,10 +1497,10 @@ class Far:
             lives = None if leaving else has_ended(log, of, self.listing.now, self.ask.told)
             if lives is None and (why := self.later()):
                 lives = (LATER, why)
-            self.became[log.name] = lives or self.reads(log)
+            self.became[log.name] = lives or self.reads(log, of.asked_by)
             roster.keep(log, *self.became[log.name])
 
-    def reads(self, log: Log) -> tuple[str, str]:
+    def reads(self, log: Log, asked: str | None) -> tuple[str, str]:
         """Have one ended log read where it lies and take its line, or say why not.
 
         A run that fails where the ask before it answered is that log's to answer for, one
@@ -1468,8 +1509,9 @@ class Far:
         """
         self.ask.holds(self.machine)
         self.read += 1
-        # What still ran here was ended by whoever lets the machine go.
-        by = self.ask.by if log.session in self.ends else None
+        # What still ran here was ended by whoever lets the machine go, and what had ended
+        # by whoever its node says asked that.
+        by = self.ask.by if log.session in self.ends else asked
         try:
             became = reads(self.ask, self.machine, log, by)
         except UnreachedError as lost:
