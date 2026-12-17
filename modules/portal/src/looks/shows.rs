@@ -10,7 +10,7 @@
 use serde_json::Value;
 
 use super::{Look, among};
-use crate::cells::{self, Wants};
+use crate::cells::{self, Cell, Wants};
 
 /// The looks among `sessions` that are the wants of `wants` and
 /// ask him nothing but to have seen them, each under its cell's
@@ -28,13 +28,25 @@ pub fn only(wants: &Wants, sessions: &[Value]) -> Vec<Look> {
     looks
 }
 
+/// Stands each of `all` that needs him only for such a look, as
+/// `only` says of its address, as a cell that shows him one: a list
+/// then places it among the cells that don't need him and marks it
+/// as a look, so its first row is the cell the key that goes to
+/// the next one that needs him goes to. A cell that stands any
+/// other way is left as the node says it.
+pub fn stand(all: &mut [Cell], only: impl Fn(&str) -> bool) {
+    let _ = (all, only);
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::super::tests::cut_to;
     use super::*;
-    use crate::cells::Want;
+    use crate::cells::{Order, Standing, Waits, Want};
+    use crate::finder;
+    use crate::line::standing_mark;
     use crate::node::WAITS;
 
     /// A session as the node holds one whose want is a look at
@@ -60,6 +72,62 @@ mod tests {
     fn listed(sessions: &[Value]) -> Vec<Value> {
         let cut = |session: &Value| cut_to(session, &WAITS);
         sessions.iter().map(cut).collect()
+    }
+
+    #[test]
+    fn a_cell_stood_as_showing_a_look_is_opened_by_no_bare_portal_before_one_that_asks() {
+        let cell = |address: &str, standing: Standing| Cell {
+            address: address.to_owned(),
+            name: address.to_owned(),
+            session: address.to_owned(),
+            standing,
+            quest: String::new(),
+        };
+        let mut all = vec![
+            cell("SEEN01", Standing::NeedsYou),
+            cell("ASKS01", Standing::NeedsYou),
+            cell("STUCK1", Standing::Stuck),
+        ];
+        stand(&mut all, |address| address != "ASKS01");
+        let (seen, stuck) = (all[0].standing, all[2].standing);
+        assert_eq!(seen.word(), "shows you a look", "what its row says");
+        let look: (&[&str], &str) = (&["look"], "muted");
+        assert_eq!(standing_mark(seen), look, "what its row wears");
+        assert_eq!(stuck, Standing::Stuck, "a cell that needed him for nothing");
+        // The one that shows has waited longest, which places it
+        // nowhere: the one that asks is the first listed, and the
+        // one a portal asked for no cell opens on.
+        let waits = [
+            ("SEEN01", "2026-12-08T08:00:00"),
+            ("ASKS01", "2026-12-08T10:00:00"),
+        ];
+        let waits: Waits = waits
+            .map(|(address, since)| (address.into(), since.into()))
+            .into();
+        let order = Order {
+            waits,
+            ..Order::default()
+        };
+        let listed: Vec<String> = finder::matching(&all, "", &order)
+            .into_iter()
+            .map(|cell| cell.address)
+            .collect();
+        assert_eq!(listed[0], "ASKS01", "the list's first row of {listed:?}");
+        let opening = finder::opening(&all, &order, None, |_| Ok(Ok(())));
+        let opening = opening.expect("a cell opens");
+        assert_eq!(
+            opening.cell.address, "ASKS01",
+            "what a bare portal opens on"
+        );
+        assert!(!opening.chooses, "the finder floats over a cell that asks");
+        // With none that asks, it opens as any cell he didn't come
+        // for does: the finder over it, for him to choose.
+        let opening = finder::opening(&all[..1], &order, None, |_| Ok(Ok(())));
+        let opening = opening.expect("a cell opens");
+        assert!(
+            opening.chooses,
+            "a cell that asks nothing opened as one he came for"
+        );
     }
 
     #[test]
