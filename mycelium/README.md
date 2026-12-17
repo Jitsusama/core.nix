@@ -247,10 +247,15 @@ The harness mesh's messages and presence, carried between machines:
   taint that says never, named in `refusing`, in order, since
   placement sends it no work that doesn't tolerate its key and its
   free cores carry nothing of another's; one that takes runs still
-  is weighed and is not named there. Those of `refusing` that hold a
-  run in hand or a session are named in `laden`, in order, left out
-  when none does, and while it names any the pack never reads
-  `one_fewer`, since their work is on no machine weighed. It says
+  is weighed and is not named there. Those of `refusing` being
+  emptied, which refuse by the cordon's key, that hold a run in hand
+  or a session are named in `laden`, in order, left out when none
+  does. Their work lands on the rest, so the cores taken on them are
+  said as `laden_cores` and the pack reads `one_fewer` only where the
+  rest would carry those too, their memory and sessions with them.
+  Where one of them doesn't say its figures `laden_cores` is left
+  out and the pack never reads `one_fewer`. One that refuses by
+  another key keeps the work it holds and changes nothing. It says
   of those weighed the `cores` work
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
@@ -541,9 +546,28 @@ The harness mesh's messages and presence, carried between machines:
   `quiet` where it counts one fewer of this machine and hasn't for
   twenty minutes, with the seconds it has under `quiet`; and `due`
   where its watch would stop or empty the machine at this look,
-  which the lines of the asking or the emptying carry on from. A
-  file that names no machine adds no `machines`. Where such a node
-  is the one to act
+  which the lines of the asking or the emptying carry on from. An
+  entry whose `why` is `stopped` says too, under `start`, where
+  the machine's start stands at that look, the first of these
+  that is so: `asking` where an asking of it by the node is
+  under way, a look's or a start at need; `started` where a start of
+  it at need ended well inside ten minutes and no reading counts
+  it; `just-asked` where an asking of it ended inside twenty
+  minutes, however it ended; `stop-unproved` where the node didn't
+  stop it by a look and its provider's word of the stop is under
+  twenty minutes old or says it runs still; `no-need` where the
+  look's watch would start none and no two readings together
+  between two looks say one more, as a start at need asks of
+  them; `settling` where one more is
+  wanted and the starts that are out cover it, or a look's start
+  ended well inside ten minutes; `another` where more is wanted and
+  another machine is asked first, named under `of`; and `due` where
+  it is the one a start would ask next. `due` says a start would be
+  asked, by the readings between two looks or by a look whose watch
+  holds one more, and not that one was: the start's own line says
+  how it went. An entry says no `start` where the node's file of the
+  machines it stopped can't be read. A file that names no machine
+  adds no `machines`. Where such a node is the one to act
   and its watch would stop a machine the file names, it asks that
   machine stopped, one machine at a time and none again inside
   twenty minutes of its last asking's end. The asking judges anew:
@@ -800,7 +824,12 @@ The harness mesh's messages and presence, carried between machines:
   line: for each act, how many there were and how many failed, the
   middle, the ninetieth and the worst of the whole and of each step, and
   the slowest step. PROTOCOL.md says what each line in its `timings`
-  folder holds.
+  folder holds. With `--moves` it says the moves of those hours
+  instead, each a session carried from one machine to another, from
+  the carries this machine kept and those the machines it made laid
+  for it: one line of how many there were, how many software began,
+  the middle and the slowest with its slowest step, and how many
+  landed whole, then a line a move; nothing where there were none.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start

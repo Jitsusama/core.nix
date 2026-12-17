@@ -83,18 +83,19 @@ describe("a lost need's refusal", () => {
 		expectSentToTheOwner(said);
 	});
 
-	it("says the same to a peer heading its own orchestration", async () => {
+	it("says the same to a peer whose own hypha still carries a mark", async () => {
 		questHeadedBy("7M6JKG");
 
 		const said = await lostNeed();
 
 		expect(said).toContain("Not sent: no word of its about");
 		expectSentToTheOwner(said);
-		// The head was recognised, not merely given no roles at all.
+		// It signs with its hypha's address, and says it heads nothing.
 		const self = createPresences(join(fixture.paths.mesh, "presence"))
 			.all()
 			.find((one) => one.addresses.includes("7M6JKG"));
-		expect(self?.orchestrates).toBe("7M6JKG");
+		expect(self).toBeDefined();
+		expect(Object.keys(self ?? {})).not.toContain("orchestrates");
 	});
 
 	// Another live session signs with the quest's address and so plays its

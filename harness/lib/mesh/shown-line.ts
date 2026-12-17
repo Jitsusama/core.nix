@@ -9,9 +9,8 @@
  * still written as JSON text (\u001b) is quoted as that text. One copy,
  * for a sprout's own refusal (sprout.ts), the node's refusal of a start
  * (node.ts) or a placement (placement.ts and the quest workflow's
- * spawn), mycelium share's, a sprouted session's tie (the quest
- * workflow's sprout start) and an orchestration claim's journal line
- * (orchestrates.ts), so they can't drift apart. It cleans only what
+ * spawn), mycelium share's and a sprouted session's tie (the quest
+ * workflow's sprout start), so they can't drift apart. It cleans only what
  * these quote; other mesh code quotes a peer's words its own way.
  */
 

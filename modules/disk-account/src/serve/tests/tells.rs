@@ -175,7 +175,7 @@ fn account() -> Value {
                 "alone_bytes": 1, "shared_bytes": 0, "ended": "not said",
             }],
             "quests_unread": [
-                "A folder of this account's quests couldn't be listed, so no owner is \
+                "A folder of this account's hyphae couldn't be listed, so no owner is \
                  said to have ended: \"/hidden/quests\": Not a directory (os error 20).",
             ],
             "trees_unread": [
@@ -188,7 +188,7 @@ fn account() -> Value {
         },
         "budgets": budgets(),
         "quests_unread_long": [
-            "A quest has been unread since 2026-12-01T00:00:00Z, and until it reads no \
+            "A hypha has been unread since 2026-12-01T00:00:00Z, and until it reads no \
              tree's builds are cleared as nobody's or as idle: \
              \"/hidden/quests/AAAAAA/README.md\" has a frontmatter that never closes.",
         ],

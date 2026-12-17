@@ -248,7 +248,7 @@ impl Said {
         }
         if odd && !std::mem::replace(&mut self.told_odd, true) {
             self.lines.push(
-                "a session on another machine says a to-do whose quest or id is no name, \
+                "a session on another machine says a to-do whose hypha or id is no name, \
                  which isn't listed, and no more of these are told of until the to-do \
                  daemon starts again"
                     .to_owned(),

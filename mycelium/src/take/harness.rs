@@ -30,6 +30,12 @@
 //! is answered by the profile: taken once it resolves to the build, and
 //! refused at [`READ_WITHIN`] otherwise, saying whether the ask was
 //! read.
+//!
+//! Nix collects what no root holds, and a pass of its collector swept
+//! a harness between the node's fetch of it and the unit's look. So nix
+//! holds the path by a root of the node's own from the fetch until the
+//! unit's word of it is read, and a build the unit all the same says
+//! the store lacks is fetched and asked once more ([`fetched_and_asked`]).
 
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
@@ -53,6 +59,10 @@ pub struct Profiled {
     pub noun: &'static str,
     /// What a sentence calls it where there is none, after `no`.
     pub thing: &'static str,
+    /// What a build of it the unit refuses is counted as, a thing a
+    /// machine made for the person, which has no such unit, never
+    /// meets ([`crate::unlike`]).
+    pub counted: crate::unlike::Kind,
 }
 
 /// The harness's profile.
@@ -60,6 +70,7 @@ pub static HARNESS: Profiled = Profiled {
     name: NAME,
     noun: "the harness",
     thing: "harness",
+    counted: crate::unlike::Kind::TakeHarness,
 };
 
 /// Pi's profile: the pi a session on the machine starts, over the one
@@ -68,6 +79,7 @@ pub static PI: Profiled = Profiled {
     name: "node-pi",
     noun: "pi",
     thing: "pi",
+    counted: crate::unlike::Kind::TakePi,
 };
 
 /// How long the unit has to read an ask before it is taken as not
@@ -128,14 +140,106 @@ pub fn said_before(places: &Places) -> Option<Written> {
     Some((said.ino(), said.mtime(), said.mtime_nsec()))
 }
 
+/// Why a build the unit was asked to take stays untaken.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Untaken {
+    /// Why, as whoever asked the take is told.
+    pub why: String,
+    /// Whether the unit itself said it refused the build. An ask
+    /// nothing read, and one the unit has said nothing of, is a unit
+    /// that isn't there or is still at work, which refuses nothing.
+    pub refused: bool,
+    /// Whether it refused the build as one the store lacks
+    /// ([`LACKS`]), which a fetch mends.
+    pub lacked: bool,
+}
+
+impl From<String> for Untaken {
+    /// A build left untaken for `why`, which no unit said.
+    fn from(why: String) -> Self {
+        Self {
+            why,
+            refused: false,
+            lacked: false,
+        }
+    }
+}
+
+/// What the unit's reason opens with where the store lacks the build
+/// it was asked to take, the path following each: the unit's own
+/// words, of a path gone as it looked, one nix couldn't hold as it took
+/// it, and one gone once its link was made.
+const LACKS: [&str; 3] = [
+    "not valid in the store: ",
+    "not held in the store as it was taken: ",
+    "not read valid in the store once its link was made, and the link is as it was: ",
+];
+
+/// Fetches the build `take` names, holds it to its floor against
+/// `linked`, the build its profile names, and asks the machine's unit
+/// to take it as `profile`'s. Nix holds the path against its
+/// collection meanwhile, by a root of the node's own beside its link,
+/// from the fetch until the unit's word is read: from then the profile
+/// holds it, or nothing need. A build the unit says the store lacks
+/// ([`Untaken::lacked`]), swept by a pass that read its roots before
+/// this one was made, is fetched and asked once more, and is then as
+/// the unit says.
+///
+/// # Errors
+///
+/// When the root's folder can't be made, nix can't fetch the build or
+/// doesn't find it signed, its floor refuses it, or as [`ask`] refuses.
+pub(super) async fn fetched_and_asked(
+    given: &super::Given,
+    take: &super::Take,
+    profile: &'static Profiled,
+    linked: Option<&Path>,
+) -> Result<(), Untaken> {
+    std::fs::create_dir_all(&given.links)
+        .map_err(|error| format!("{} can't be made: {error}", given.links.display()))?;
+    let root = given.links.join(format!("{}.fetched", profile.name));
+    let places = given.harness.of(profile);
+    let ended = match once(given, take, (&places, &root), linked).await {
+        Err(untaken) if untaken.lacked => {
+            said!(
+                "mycelium: the harness's unit says the store lacks {}, so it is fetched again \
+                 and asked once more",
+                take.path.display()
+            );
+            once(given, take, (&places, &root), linked).await
+        }
+        ended => ended,
+    };
+    let _ = std::fs::remove_file(&root);
+    ended
+}
+
+/// Fetches `take`'s build, held by `root`, holds it to its floor
+/// against `linked` and asks the unit of `places` to take it.
+async fn once(
+    given: &super::Given,
+    take: &super::Take,
+    (places, root): (&Places, &Path),
+    linked: Option<&Path>,
+) -> Result<(), Untaken> {
+    // What its unit takes it by, so root takes the build signed.
+    let described = super::fetched(given, &take.path, Some(root), None).await?;
+    // Read only now: until nix found it signed, what the path holds is
+    // anyone's, the file its revision is said in too.
+    super::floored::of(take.kind).passes(&take.path, linked, super::floored::now())?;
+    let hash = hash_said(&take.path, &described)?;
+    ask(places, &take.path, &hash).await
+}
+
 /// Asks the harness's unit to move the profile to `path`, whose hash
 /// nix says is `hash`, and waits until it says it has.
 ///
 /// # Errors
 ///
 /// When the ask can't be written, nothing reads it within
-/// [`READ_WITHIN`], or the unit refuses it, in the unit's words.
-pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), String> {
+/// [`READ_WITHIN`], or the unit refuses it, in the unit's words, and
+/// only then as refused ([`Untaken::refused`]).
+pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), Untaken> {
     // Watched before the ask is written, so what follows at once is heard.
     let (heard, mut moved) = mpsc::unbounded_channel();
     let _watching =
@@ -143,13 +247,8 @@ pub async fn ask(places: &Places, path: &Path, hash: &str) -> Result<(), String>
     drop(heard);
     let before = said_before(places);
     write(places, path, hash)?;
-    taken(
-        places,
-        (path, before),
-        &mut moved,
-        (READ_WITHIN, SAID_WITHIN),
-    )
-    .await
+    let within = (READ_WITHIN, SAID_WITHIN);
+    ended(places, (path, before), &mut moved, within).await
 }
 
 /// A watch of `folder` telling `heard` each time something there is
@@ -299,10 +398,26 @@ fn said_of(word: &str, path: &Path) -> Option<Found> {
 /// profile is where it was.
 pub async fn taken(
     places: &Places,
+    asked: (&Path, Option<Written>),
+    moved: &mut mpsc::UnboundedReceiver<()>,
+    within: (Duration, Duration),
+) -> Result<(), String> {
+    let ended = ended(places, asked, moved, within).await;
+    ended.map_err(|untaken| untaken.why)
+}
+
+/// Waits as [`taken`] does, and answers a build left untaken with
+/// whether the unit itself refused it beside why.
+///
+/// # Errors
+///
+/// As [`taken`] refuses.
+pub(super) async fn ended(
+    places: &Places,
     (path, before): (&Path, Option<Written>),
     moved: &mut mpsc::UnboundedReceiver<()>,
     (unread, unsaid): (Duration, Duration),
-) -> Result<(), String> {
+) -> Result<(), Untaken> {
     let mut last = before;
     let first = looked(places, (path, &mut last), moved, unread, &[Found::Nothing]).await;
     let found = match first {
@@ -318,35 +433,44 @@ pub async fn taken(
         || format!("no {}", places.profile.thing),
         |target| target.display().to_string(),
     );
-    match found {
-        Found::Took => Ok(()),
-        Found::Refused(why) => Err(format!(
-            "the harness's unit refused {}: {}",
-            path.display(),
-            super::told::without_secrets(&why)
-        )),
+    let why = match found {
+        Found::Took => return Ok(()),
+        Found::Refused(why) => {
+            let lacked = LACKS.iter().any(|opens| why.starts_with(opens));
+            let why = format!(
+                "the harness's unit refused {}: {}",
+                path.display(),
+                super::told::without_secrets(&why)
+            );
+            return Err(Untaken {
+                why,
+                refused: true,
+                lacked,
+            });
+        }
         Found::Nothing if ask.exists() => {
             // Taken away, so a unit that wakes later moves nothing unasked.
             let _ = std::fs::remove_file(&ask);
-            Err(format!(
+            format!(
                 "nothing read the ask at {} within {unread:?}, so {noun} still names \
                  {names} and the ask is taken away: is the unit that takes asks, \
                  node-harness-take, there?",
                 ask.display()
-            ))
+            )
         }
-        Found::Nothing => Err(format!(
+        Found::Nothing => format!(
             "the harness's unit read the ask and {noun} still names {names} after \
              {unread:?}, so it refused {} or is still checking it: its journal says which, as \
              `node-harness-take`",
             path.display()
-        )),
-        Found::Read => Err(format!(
+        ),
+        Found::Read => format!(
             "the harness's unit read the ask and has said nothing of {} after {unsaid:?}, and \
              {noun} names {names}: its journal says more, as `node-harness-take`",
             path.display()
-        )),
-    }
+        ),
+    };
+    Err(why.into())
 }
 
 /// What is found of the ask for `path` once it is none of `waits`,

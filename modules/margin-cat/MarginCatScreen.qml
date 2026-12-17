@@ -396,6 +396,21 @@ PanelWindow {
             wantsAs = "";
         }
     }
+    // The window it sits over, wanted by a name of this screen's own beside
+    // the one the keys are in (MarginCat.qml's `over`): the shell hears a
+    // tile only while something wants it and lets go one nothing follows
+    // (Niri.forgetTiles), so as the keys went to another window its seat
+    // read as no tile until its rest wanted them all, and what lay beside
+    // it took its ground as gone (a real niri, 2026-12-17, nine of eleven
+    // window changes: her puppy came back by a drop from the screen's top).
+    // None while it's away for a share or the overview, as `over` is; said
+    // once the change is done, as its tiles are (wantsTiles).
+    readonly property var seatWanted: window.scene.shared || Niri.overview ? null : sat
+    onSeatWantedChanged: Qt.callLater(wantsSeat)
+    function wantsSeat(): void {
+        if (!gone)
+            Niri.wantTile(`cat ${named} seat`, seatWanted);
+    }
 
     // Where the keys' column now has it: nowhere, once it's held
     // nowhere a moment (leaving); from
@@ -1408,6 +1423,7 @@ PanelWindow {
             window.scene.placedOn -= 1;
         if (wantsAs !== "")
             Niri.wantTiles(wantsAs, false);
+        Niri.wantTile(`cat ${named} seat`, null);
     }
 
     // Every frame of a walk, a move or a play is asked of as it begins,
@@ -2255,10 +2271,17 @@ PanelWindow {
 
         anchors.fill: parent
         // What lies beside her goes aside with her as a gesture drags her
-        // window's view.
+        // window's view, and rides her window with her as niri scrolls it,
+        // her lag short of where it's laid and rounded as she's drawn, so
+        // it's a piece with her to the pixel (Letters.reads; Joel,
+        // 2026-12-16 06:17Z: "same with the dog & mail &etc").
         transform: Translate {
-            x: window.snapped(window.aside)
-            y: window.snapped(window.lifted + window.rodeOff)
+            x: window.snapped(window.aside) + (window.place
+                ? window.snapped(window.place.x + window.lag.x) - window.snapped(window.place.x)
+                : 0)
+            y: window.snapped(window.lifted + window.rodeOff) + (window.place
+                ? window.snapped(window.place.y + window.lag.y) - window.snapped(window.place.y)
+                : 0)
         }
         pixel: window.pixel
         ratio: window.ratio

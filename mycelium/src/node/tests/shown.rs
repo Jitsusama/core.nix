@@ -33,6 +33,16 @@ pub(super) fn storeless(socket: PathBuf) -> PathBuf {
     socket
 }
 
+/// Where a machine keeps the quests it shares, under `places`.
+pub(in crate::node::tests) fn shares_in(places: &Path) -> Places {
+    Places {
+        quests: places.join("quests"),
+        scratch: places.join("scratch"),
+        home: places.join("home"),
+        state: places.join("state"),
+    }
+}
+
 /// `places`, each of [`QUESTS`] that has no README there laid one
 /// that names `realm`, so the sessions on them are shown to be
 /// that realm's work, as a carry asks of them; a README a case

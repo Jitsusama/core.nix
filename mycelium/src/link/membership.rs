@@ -372,6 +372,12 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it takes a worker's word of the lines it got by
+    /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
+    /// copy of one so named. An end older than this skips the
+    /// frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub got: bool,
 }
 
 /// Which machines a node links with.
@@ -594,6 +600,7 @@ impl Membership for Realm {
             ended_here: true,
             chemosense: true,
             steers_surface: true,
+            got: true,
         }
     }
 

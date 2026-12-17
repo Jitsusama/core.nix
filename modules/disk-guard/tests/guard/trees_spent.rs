@@ -85,7 +85,7 @@ fn an_entry_a_readme_lists_that_is_no_tree_to_clear_by_is_said_once() {
     let [line] = refused.as_slice() else {
         panic!("said other than once: {said}");
     };
-    assert!(line.starts_with("disk-guard: a quest lists \""), "{line}");
+    assert!(line.starts_with("disk-guard: a hypha lists \""), "{line}");
     let names = "/trees\", no tree to clear by: an entry that lies in no folder walked for";
     assert!(line.contains(names), "{line}");
     assert!(

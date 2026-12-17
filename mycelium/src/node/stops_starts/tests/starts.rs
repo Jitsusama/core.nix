@@ -33,7 +33,7 @@ const TERMINATED: &str = "osprey-place is TERMINATED";
 /// The machine `name` as skiff's node keeps it where its own way in
 /// said, since `ago` seconds before `now`, that it is stopped, in
 /// the words `by`.
-fn stopped_since(name: &str, (now, ago): (Timestamp, i64), by: &str) -> facts::Machine {
+pub(super) fn stopped_since(name: &str, (now, ago): (Timestamp, i64), by: &str) -> facts::Machine {
     let mut said = osprey(Some(0), 0, ago + 600);
     said.name = name.to_owned();
     said.state = Readiness::Stopped;

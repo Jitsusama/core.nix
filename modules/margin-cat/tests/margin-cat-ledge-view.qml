@@ -144,7 +144,10 @@ ShellRoot {
         interval: 150000
         running: true
         onTriggered: {
-            root.failures.push(`never came: ${root.waits?.name ?? "the end"}`);
+            // With how the ledge stood then, so a stall can be told from a wrong plan.
+            const stood = [ledge.pose, ledge.beat, ledge.lie.length, MarginSays.letters,
+                ledge.showing === null ? "at rest" : root.beats(ledge.showing)];
+            root.failures.push(`never came: ${root.waits?.name ?? "the end"}, at ${stood}`);
             root.ends();
         }
     }
@@ -223,9 +226,45 @@ ShellRoot {
             after(300, () => {
                 expect("her seat said again: nothing went meanwhile and he came by no way in",
                     [shown(), seen.slice(drew).some(on => on.beat === "comes")], [was, false]);
-                until("at rest by his pile again", () => rests(2), leaves);
+                until("at rest by his pile again", () => rests(2), () => rides(40, ridesBack));
             });
         });
+    }
+
+    // Her window rides `by` across the screen with her sat on it, as niri
+    // scrolls the strip: her seat's tile is said moved first, her ride a
+    // report later, her place set to her seat at once (her screen's
+    // rideTo). The row goes with her whole, laid at her new seat in that
+    // turn, nothing packed and nothing brought anew (Joel, 2026-12-16
+    // 06:17Z: "staying fixed on the window it is perched on, same with
+    // the dog & mail &etc"); her screen draws it her lag short of there.
+    function rides(by: int, then: var): void {
+        const [was, drew] = [shown(), seen.length];
+        const anew = () => seen.slice(drew).some(on =>
+            ["comes", "packs", "loads", "unloads", "goes", "follows"].includes(on.beat));
+        column = { left: column.left + by, top: column.top, width: column.width };
+        home = { x: home.x + by, y: home.y };
+        after(20, () => {
+            expect(`her seat moved ${by} under her, her ride not yet said: the row stays as it lay`,
+                [shown(), ledge.drawnAt?.x], [was, home.x - by]);
+            doing = does({ riding: true });
+            after(60, () => {
+                expect(`her window rides ${by} with her sat on it: the row is laid at her new seat`,
+                    [shown(), ledge.drawnAt?.x, ledge.lies?.middle, anew()],
+                    [was, home.x, home.x + 32, false]);
+                doing = does({});
+                after(300, () => {
+                    expect(`her ride of ${by} done: nothing went and nothing was brought anew`,
+                        [shown(), ledge.drawnAt?.x, anew()], [was, home.x, false]);
+                    until("at rest after her ride", () => rests(2), then);
+                });
+            });
+        });
+    }
+
+    // And back, so the cases after find her where they left her.
+    function ridesBack(): void {
+        rides(-40, leaves);
     }
 
     function leaves(): void {

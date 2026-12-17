@@ -612,9 +612,9 @@ fn a_disk_of_another_kind_is_walked_by_night_where_its_machine_asks_and_its_coun
     let kept = kept(&home.root.join("state"));
     let of: Vec<_> = kept.iter().map(|count| count.walked_of.clone()).collect();
     assert_eq!(
-        of,
-        [Some(root.to_owned())],
-        "the walk's count isn't kept: {:?}",
+        (of, root.starts_with("/proc")),
+        (vec![Some("/proc".into())], true),
+        "the walk's count isn't kept, under the topmost folder of its root's disk: {:?}",
         heard.lock().unwrap()
     );
     let walks = walks(&home, "account");
@@ -700,4 +700,68 @@ fn a_walk_s_line_says_no_read_spared_of_the_roots_it_couldn_t_read() {
         Some(0),
         "a walk of three roots that read two: {walks:?}"
     );
+}
+
+// A look at a root on a share whose server is gone waits as long as
+// the mount does, so one placed there is looked at no further: it is
+// on no disk of this machine's, and lost to none. It is said once,
+// with its mount: a program's mount is refused as a share is, and
+// unsaid, a root a walk counted until then held nothing with no word.
+#[test]
+fn a_root_on_a_mount_served_from_elsewhere_is_no_disk_s_and_is_looked_at_no_further() {
+    let home = Home::new();
+    let (config, first, second) = two_roots(&home);
+    let own = first.clone();
+    let (mut guard, heard, asked) = answering(&home, config, move |root| found_on(&own, root));
+    let away = second.clone();
+    let placing: Placing = Arc::new(move |root| {
+        if root.starts_with(&away) {
+            return Err(disk_guard::pool::away(&away));
+        }
+        Ok(Some(OWN))
+    });
+    guard.count_placed_with(placing);
+    let looked = Asked::default();
+    let noted = Arc::clone(&looked);
+    let lost: Lost = Arc::new(move |root| {
+        noted.lock().unwrap().push(root.to_owned());
+        true
+    });
+    guard.count_lost_with(lost);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    assert_eq!(
+        (
+            asked.lock().unwrap().clone(),
+            looked.lock().unwrap().contains(&second)
+        ),
+        (vec![first], false),
+        "a root on a mount served from elsewhere was counted through, or asked whether \
+         it lies where a count reads"
+    );
+    let said = "isn't counted by night: it lies on";
+    heard_only(&heard, &[said]);
+    let (line, named) = (heard.lock().unwrap()[0].clone(), second.display());
+    assert!(
+        line.starts_with(&format!("disk-guard: {named} isn't"))
+            && line.contains(&format!("lies on {named}, which is served")),
+        "the root and its mount aren't named: {line}"
+    );
+    // Alone on a machine it leaves a night with no more to say, and
+    // none begun again: said as a night that counted nothing, every
+    // night of a machine whose roots are a share's named a mend that
+    // nobody can make.
+    let solitary = Home::new();
+    let mut config = solitary.config("100%", "100%");
+    (config.scope, config.account.hours) = (Scope::System, None);
+    let share = solitary.root.join("share");
+    also(&mut config, "shared", &share);
+    let (mut guard, heard, asked) = answering(&solitary, config, |_| Ok(None));
+    let refused: Placing = Arc::new(move |_| Err(disk_guard::pool::away(&share)));
+    guard.count_placed_with(refused);
+    until(&mut guard, NIGHT, &|| !heard.lock().unwrap().is_empty());
+    taken_up(&mut guard);
+    heard_only(&heard, &[said]);
+    assert_eq!(asked.lock().unwrap().len(), 0, "no disk is tried");
+    assert!(!begins(&mut guard, NIGHT), "nor the night begun again");
 }
