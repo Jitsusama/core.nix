@@ -11,7 +11,6 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import {
 	forgetLookTeller,
-	LOOK_PICKED,
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import { registerTools } from "../../../extensions/mesh-workflow/tools.ts";
@@ -22,6 +21,7 @@ import {
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
+import { LOOK_PICKED } from "../../../lib/mesh/looks/picked.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 
 afterEach(() => {

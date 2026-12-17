@@ -18,6 +18,12 @@
  * raises nothing; a draft that changed is shown again, in the place
  * of the one before; and one they pressed to post that could not be
  * read as the one they pressed on is shown again once for that press.
+ * A row that comes back says why ({@link HeldReview.again}): one that
+ * read as the first did told them, after a press to post, that
+ * nothing they said lets the review go.
+ *
+ * A press the session was told of, where their node holds none, is
+ * kept as a line of its own (`../bidden/press-unkept.ts`).
  *
  * The document says first what posting sends, each thread resolved
  * or reopened and each reaction with it, since the press lets all of
@@ -44,9 +50,13 @@ import {
 	type Went,
 } from "../../../lib/core/review/posting/shown.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
-import { askShown } from "../../../lib/internal/session/held-review.ts";
+import {
+	askShown,
+	type HeldReview,
+} from "../../../lib/internal/session/held-review.ts";
 import { writtenAt } from "../../../lib/internal/session/person-behind.ts";
 import type { HeldRow } from "../bidden/held-row.ts";
+import { UNKEPT_ENTRY, unkeptPress } from "../bidden/press-unkept.ts";
 import type { Says } from "./draft-approved.ts";
 
 /**
@@ -88,6 +98,11 @@ async function pruned(folder: string, now: number): Promise<void> {
 	}
 }
 
+/** Where `draft` is written out as a document: what its row opens. */
+function documentOf(draft: ReviewDraft): string {
+	return join(shownFolder(), `${draft.id}.md`);
+}
+
 /**
  * Write `draft` out as a document, what posting it sends first, and
  * answer its absolute path; nothing where it could not be written.
@@ -97,7 +112,7 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 	try {
 		await mkdir(folder, { recursive: true });
 		await pruned(folder, Date.now());
-		const file = join(folder, `${draft.id}.md`);
+		const file = documentOf(draft);
 		await writeFile(
 			file,
 			`${renderSends(draft.state)}\n\n${draft.render().markdown}\n`,
@@ -108,6 +123,22 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 		// words stand, and the review is held as it was before a row.
 		return undefined;
 	}
+}
+
+/**
+ * Why a row is laid again: for a press to post that could not be
+ * matched to the review, whatever was shown before; else, where one
+ * was `shown` before, for a review that is the `same` and whose row
+ * has left their list, or for one that changed. Nothing for a first.
+ */
+function backFor(
+	row: HeldRow,
+	shown: boolean,
+	same: boolean,
+): HeldReview["again"] {
+	if (row.pressed !== undefined) return "pressed";
+	if (!shown) return undefined;
+	return same ? "unanswered" : "changed";
 }
 
 /**
@@ -126,18 +157,28 @@ export async function shownOnRow(
 ): Promise<string | undefined> {
 	if (!sends(draft.state)) return undefined;
 	const showing = showingOf(row.change, draft.state);
-	const stood = shownIn(ctx.sessionManager.getEntries(), row.change, writtenAt);
+	const branch = ctx.sessionManager.getEntries();
+	const stood = shownIn(branch, row.change, writtenAt);
+	// Told they pressed to post since it was shown, and held all the
+	// same with no such press at their node: a line of its own, once.
+	const unkept =
+		row.pressed === undefined && stood !== undefined
+			? unkeptPress(branch, row.change, documentOf(draft), stood.at, writtenAt)
+			: undefined;
+	if (unkept !== undefined) pi.appendEntry(UNKEPT_ENTRY, unkept);
+	const same = stood !== undefined && sameShowing(stood.showing, showing);
 	// The same review on a fresh row is not shown twice, unless they
 	// pressed to post and it could not be read as the one they pressed
 	// on; and then once for that press, not at every try.
 	if (
 		stood !== undefined &&
 		Date.now() - stood.at < SHOWN_STANDS_MS &&
-		sameShowing(stood.showing, showing) &&
+		same &&
 		(row.pressed === undefined || stood.showing.after === row.pressed)
 	) {
 		return row.why;
 	}
+	const again = backFor(row, stood !== undefined, same);
 	const file = await written(draft);
 	if (file === undefined) return undefined;
 	const remarks = draft.state.items.filter(
@@ -155,6 +196,7 @@ export async function shownOnRow(
 				: { verdict: draft.state.verdict }),
 			remarks,
 			held: row.held,
+			...(again === undefined ? {} : { again }),
 		},
 		ctx,
 		signal,

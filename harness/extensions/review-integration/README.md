@@ -233,15 +233,28 @@ could not be read as made on it, and none is laid for a change they
 declined, for a plan, in the strict sandbox, in a session started
 with no person, or where no node lists their biddings, since no
 press could come back. Where no row is laid the refusal says what
-it said before.
+it said before. A row that comes back says why in its own words:
+their press to post could not be matched to the review, the review
+changed since it was shown, or its row left their list unanswered.
 
-Known wrong, 16 December. A worker machine's node serves a session
-neither kind until the node's change of that day reaches it, so a
-session there reads nothing said and lays no row. No link carries
-an arrangement, so a worker machine's node keeps none. Nothing asks
-a node to keep either say yet: the launcher's press is not built,
-and a node drops the bid from a want's choice until its own change
-carries it. A press is read as made after a showing by two
+The person's surface asks their node to keep a press before it
+tells the session, and tells no session of a press the node did not
+keep. A session told they pressed to post, whose own node holds no
+such press when it publishes, is held as before, says so once, and
+keeps a `review-press-unkept` entry in its log naming the change
+(`bidden/press-unkept.ts`), once for each telling: an answer of
+theirs the session did not get.
+
+Known wrong, 17 December. A worker machine's node serves a session
+neither kind until it runs the node's change of 16 December, so a
+session there reads nothing said and lays no row. No surface asks
+a node to keep an arrangement; the list root declares is the one
+maker of a standing say with no press. A press kept at the
+person's own node that a worker machine's node hears late finds
+the session's publish held: nothing publishes again by itself, so
+the review waits until the session next tries. A row leaves the
+list as its session ends, as any look does, and a press after that
+reaches no session. A press is read as made after a showing by two
 machines' clocks, the node's that kept the press and the session's
 that dated the showing; where they disagree by more than the time
 they took to press, the review is shown again, once; where the

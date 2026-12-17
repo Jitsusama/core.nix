@@ -23,6 +23,7 @@ import type {
 import {
 	answerShown,
 	type HeldReview,
+	POST_IT,
 } from "../../../lib/internal/session/held-review.ts";
 import {
 	NO_PERSON,
@@ -58,6 +59,29 @@ const HELD: Record<HeldReview["held"], string> = {
 	unexpected: "Nothing you said or arranged lets it be posted in your name.",
 };
 
+/** Their press to post, which nothing was posted by. */
+const UNMATCHED =
+	"Your press to post it could not be matched to this review, so nothing was posted.";
+
+/** Why a row is back with nothing pressed, ahead of why it is held. */
+const BACK: Record<"changed" | "unanswered", string> = {
+	changed: "It changed since it was shown to you.",
+	unanswered: "It was shown to you before and went unanswered.",
+};
+
+/**
+ * Why nothing is posted yet, and why the row is back where it is
+ * shown again. A row that came back reading as the first did told
+ * them, after they pressed to post, that nothing they said lets it be
+ * posted; so a press that could not be matched is said in that
+ * sentence's place, and the other two before it.
+ */
+function waits(review: HeldReview): string {
+	if (review.again === "pressed") return UNMATCHED;
+	const held = HELD[review.held];
+	return review.again === undefined ? held : `${BACK[review.again]} ${held}`;
+}
+
 /** What the review does, in one sentence: its verdict and its remarks. */
 function does(review: HeldReview): string {
 	const says = SAYS[review.verdict ?? "comment"];
@@ -78,9 +102,9 @@ export function heldReviewLook(review: HeldReview): Pointing {
 		why: "",
 		ask: "",
 		happened: `A review of ${author}'s change is written and waits on you before it is posted.`,
-		matters: `${HELD[review.held]} ${does(review)}`,
+		matters: `${waits(review)} ${does(review)}`,
 		act: "Read the Review",
-		choices: ["Post It", "Don't Post It"],
+		choices: [POST_IT, "Don't Post It"],
 		follows: [
 			"It is posted in your name as it stands.",
 			"Nothing is posted, and it stays a draft for you alone.",
