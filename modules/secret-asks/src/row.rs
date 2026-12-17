@@ -29,7 +29,11 @@ pub enum State {
     Ran {
         exit: Option<i32>,
     },
-    /// Said yes to, but the value couldn't be read or the command run.
+    /// Said yes to, and the value sealed to the session that asked on
+    /// another machine, where its command runs; nothing ran here.
+    Sealed,
+    /// Said yes to, but the value couldn't be read, the command run or
+    /// the value sealed.
     Failed {
         why: String,
     },
@@ -45,6 +49,7 @@ impl State {
             State::Waiting => "waiting",
             State::Releasing => "releasing",
             State::Ran { .. } => "ran",
+            State::Sealed => "sealed",
             State::Failed { .. } => "failed",
             State::Refused => "refused",
             State::Ended => "ended",
@@ -113,6 +118,12 @@ pub fn digest_lasting(ask: &Ask, tree: &Tree, lasts: Option<&str>) -> String {
     // the line opens with; an ask from here keeps the digest it had.
     if let (Some(machine), Value::Array(said)) = (&ask.from, &mut said) {
         said.push(json!({"from": machine}));
+    }
+    // And the key its value is sealed to, where its command runs on
+    // that machine: no line shows a key, but a yes is to send the
+    // value to one session, and so to its key.
+    if let (Some(key), Value::Array(said)) = (&ask.sealed_to, &mut said) {
+        said.push(json!({"sealedTo": key}));
     }
     let hash = Sha256::digest(said.to_string().as_bytes());
     hash.iter().fold(String::new(), |mut hex, byte| {
@@ -183,6 +194,7 @@ fn side(held: &Held, words: &Words) -> Value {
         State::Waiting => return json!([came]),
         State::Releasing => "side:releasing",
         State::Ran { .. } => "side:released",
+        State::Sealed => "side:sealed",
         State::Failed { .. } => "side:failed",
         State::Refused => "side:refused",
         State::Ended => "side:ended",
@@ -203,6 +215,10 @@ fn outcome(held: &Held, words: &Words) -> Option<Value> {
         State::Releasing => words.fill("releasing", &[]),
         State::Ran { exit: Some(code) } => words.fill("ran", &[("exit", &code.to_string())]),
         State::Ran { exit: None } => words.fill("stopped", &[]),
+        State::Sealed => {
+            let machine = held.ask.from.as_deref().unwrap_or_default();
+            words.fill("sealed", &[("machine", machine)])
+        }
         State::Failed { why } => words.fill("failed", &[("why", why)]),
         State::Refused => words.fill("refused", &[]),
         State::Ended => words.fill("ended", &[]),
@@ -232,8 +248,13 @@ fn asker(ask: &Ask, words: &Words) -> String {
 
 /// Where an ask's command runs, as its In fact says: its tree and the
 /// commit it's at, or, for one from another machine, apart from all
-/// that's here.
+/// that's here, or on that machine in the tree it names there. That
+/// tree's path is said whole: the home it may lie in is that
+/// machine's, not the one a path here is shortened by.
 fn place(held: &Held, home: &str, words: &Words) -> String {
+    if let Some((machine, _)) = held.ask.sealed() {
+        return words.fill("there", &[("path", &held.ask.tree), ("machine", machine)]);
+    }
     if held.ask.from.is_some() {
         return words.fill("apart", &[]);
     }
@@ -304,13 +325,20 @@ pub fn row_lasting(
     }
     // A yes is for the command in its tree, so the tree's own code
     // runs with the secret too (ISXEG8, 14 November), and he's told. An
-    // ask from another machine runs in no tree, so no code but its
-    // command's does.
-    if ask.from.is_none() {
-        facts.push(json!({
-            "name": words.fill("fact:trusts", &[]),
-            "said": words.fill("trusts", &[("tree", &tree_name(&ask.tree))]),
-        }));
+    // ask from another machine that runs here runs in no tree, so no
+    // code but its command's does. One that runs on that machine runs
+    // in a tree there, whose code this machine can't read: he's told
+    // that too, since no commit or change of it is shown him.
+    let trusted = match (&ask.from, ask.sealed()) {
+        (_, Some((machine, _))) => Some(words.fill(
+            "trustsThere",
+            &[("tree", &tree_name(&ask.tree)), ("machine", machine)],
+        )),
+        (None, None) => Some(words.fill("trusts", &[("tree", &tree_name(&ask.tree))])),
+        (Some(_), None) => None,
+    };
+    if let Some(said) = trusted {
+        facts.push(json!({"name": words.fill("fact:trusts", &[]), "said": said}));
     }
     if let Some(kept) = uncommitting(&held.tree.checkout).filter(|_| says_commits) {
         facts.push(json!({"name": words.fill("fact:commits", &[]), "said": words.fill(kept, &[])}));
@@ -400,6 +428,7 @@ mod tests {
                 given: "RELEASED".to_owned(),
                 minutes: 1,
                 from: None,
+                sealed_to: None,
             },
             tree: Tree {
                 commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),
@@ -419,6 +448,13 @@ mod tests {
             ("from", "{session} \u{b7} {quest}"),
             ("elsewhere", "from {machine} \u{b7} {asker}"),
             ("apart", "an empty folder, your home out of reach"),
+            ("there", "{path} on {machine}, where the secret goes"),
+            (
+                "trustsThere",
+                "{tree}'s own code on {machine}, unseen from here",
+            ),
+            ("sealed", "sent to {machine}"),
+            ("side:sealed", "sent"),
             ("fact:runs", "Runs"),
             ("fact:in", "In"),
             ("at", "{path} at {commit}"),
@@ -512,6 +548,72 @@ mod tests {
             "where it runs"
         );
         assert_eq!(place["identifies"], true, "where it runs is laid whole");
+    }
+
+    /// An ask as `held` makes it, asked on another machine to run
+    /// there, in a tree of that machine's, its value sealed to a key.
+    fn held_there() -> Held {
+        let mut held = held_elsewhere();
+        held.ask.tree = "/home/joel/src/tree".to_owned();
+        held.ask.sealed_to = Some("QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio".to_owned());
+        held
+    }
+
+    #[test]
+    fn an_ask_that_runs_on_its_own_machine_says_the_machine_the_tree_and_whose_code_runs() {
+        // The home given is this machine's: the tree is another's, so
+        // its path is said whole, never shortened by it.
+        let row = row(&held_there(), "/home/joel", &words(), true);
+        assert_eq!(
+            row["note"], "from room-8 \u{b7} S1 \u{b7} Try the Line",
+            "the row's note"
+        );
+        assert_eq!(
+            named(&row),
+            ["Runs", "In", "Also Runs", "Given As", "Waits Until"],
+            "the facts"
+        );
+        let facts = &row["drawer"]["facts"];
+        assert_eq!(
+            facts[1]["said"], "/home/joel/src/tree on room-8, where the secret goes",
+            "where it runs"
+        );
+        assert_eq!(facts[1]["identifies"], true, "where it runs is laid whole");
+        assert_eq!(
+            facts[2]["said"], "tree's own code on room-8, unseen from here",
+            "whose code gets the secret"
+        );
+    }
+
+    #[test]
+    fn an_ask_whose_value_was_sealed_says_where_it_was_sent() {
+        let mut held = held_there();
+        held.state = State::Sealed;
+        let row = row(&held, "", &words(), true);
+        assert_eq!(row["acts"], json!([]), "an answered ask offers an act");
+        assert_eq!(row["side"][0]["said"], "sent", "its side");
+        let outcome = row["drawer"]["facts"]
+            .as_array()
+            .expect("facts")
+            .iter()
+            .find(|fact| fact["name"] == "Outcome")
+            .expect("an outcome");
+        assert_eq!(outcome["said"], "sent to room-8", "what came of it");
+        assert_eq!(outcome["hue"], Value::Null, "a value sent was warned of");
+    }
+
+    #[test]
+    fn a_yes_to_send_a_value_is_to_its_tree_and_its_key_and_no_yes_to_run_it_here() {
+        let there = held_there();
+        let mut moved = held_there();
+        moved.ask.tree = "/home/joel/src/other".to_owned();
+        let mut rekeyed = held_there();
+        rekeyed.ask.sealed_to = Some("A".repeat(43));
+        let apart = held_elsewhere();
+        let digests = [&there, &moved, &rekeyed, &apart].map(|held| digest(&held.ask, &held.tree));
+        assert_ne!(digests[0], digests[1], "two trees there read as one");
+        assert_ne!(digests[0], digests[2], "two sessions' keys read as one");
+        assert_ne!(digests[0], digests[3], "sent there read as run apart here");
     }
 
     #[test]

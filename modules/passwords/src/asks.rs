@@ -608,6 +608,13 @@ impl Releaser for Passwords {
         if let Some(stuck) = lock(&self.shared).stuck.get(manager) {
             return Some(stuck.to_session(manager));
         }
+        // An ask whose command runs on the machine it was asked on
+        // runs nothing here: it names no program of this machine's, and
+        // no fence or tree of this machine's is its to be kept from.
+        // Whether its reference is listed is all that's asked of it.
+        if ask.sealed().is_some() {
+            return None;
+        }
         let named = ask.argv.first().map_or("", String::as_str);
         if let Err(why) = self.program(named) {
             return Some(why.to_owned());
@@ -627,8 +634,12 @@ impl Releaser for Passwords {
 
     /// The program as `program` resolves it, root's choice alone, so a
     /// standing yes covers the same file and never one a later profile or
-    /// link would come to.
+    /// link would come to. None for an ask whose command runs on the
+    /// machine it was asked on, whose program is that machine's.
     fn program(&self, ask: &Ask) -> Option<PathBuf> {
+        if ask.sealed().is_some() {
+            return None;
+        }
         self.program(ask.argv.first()?).ok()
     }
 
@@ -639,6 +650,13 @@ impl Releaser for Passwords {
     /// An ask from another machine runs in a folder made for it, with
     /// the home emptied whole (`command`).
     fn keeps_apart(&self) -> bool {
+        true
+    }
+
+    /// A listed reference's value goes to the machine an ask was asked
+    /// on, sealed to the session that asked, on the person's yes to a
+    /// line naming that machine and the tree its command runs in there.
+    fn seals(&self) -> bool {
         true
     }
 
@@ -746,6 +764,11 @@ impl Releaser for Passwords {
     /// November). An ask from another machine had no tree: the folder
     /// made for it goes, with all its command left there.
     fn after(&self, ask: &Ask) -> Vec<String> {
+        // An ask that ran on the machine it was asked on left nothing
+        // here to remove or sweep.
+        if ask.sealed().is_some() {
+            return Vec::new();
+        }
         if ask.from.is_some() {
             apart::removed(&self.runtime, &ask.id);
             return Vec::new();

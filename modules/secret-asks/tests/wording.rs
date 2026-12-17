@@ -71,6 +71,7 @@ fn held(state: State) -> Held {
             given: "KILN_TOKEN".to_owned(),
             minutes: 3,
             from: None,
+            sealed_to: None,
         },
         tree: Tree {
             commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),
