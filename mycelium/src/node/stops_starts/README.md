@@ -45,7 +45,27 @@ What `../stops_starts.rs` keeps in files of their own:
   machines at once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
-- `tests/`: the cases of those eight.
+- `whys.rs`: why an armed node stops no machine at a look: for
+  each machine root's file names, the one thing that keeps the
+  node from stopping it then, read from the look's own line, its
+  reading and the count its watch holds, and how the look's line
+  is kept with that beside it.
+- `unstarted.rs`: why an armed node starts no machine that reads
+  stopped at a look: the one thing that holds each one's start
+  then, read from what the node holds of its askings and of
+  need, its file of the machines it stopped and the records it
+  keeps of the others, and said in the look's line beside why
+  the machine isn't stopped.
+- `passes.rs`: which machines an armed node's look reads the
+  balance past, so that one it may never stop holds back no
+  stop of another: its own and each root's file doesn't name;
+  and what its kept line says of those its reading passed.
+- `stops_itself.rs`: how a node asks for its own machine to be
+  stopped: the file of root's that arms it by naming its machine,
+  which look has it judge, what keeps the machine up, that one
+  machine goes at a time, and the asking itself, a line of the
+  day's file and then one request for root to read.
+- `tests/`: the cases of those twelve.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back

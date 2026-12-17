@@ -256,7 +256,7 @@ fn a_seat_says_its_quest_how_many_it_has_open_and_only_then_that_it_is_not_on_th
     assert_eq!(
         (&off["name"], &off["side"], &off["glyph"]),
         (
-            &json!("LOOSE, a session with no quest"),
+            &json!("LOOSE, a session with no hypha"),
             &json!([{"said": "1 open"}, {"said": "not on it"}]),
             &json!("failed"),
         ),
@@ -315,7 +315,7 @@ fn a_pain_says_his_words_talks_to_its_seat_and_tells_a_fix_only_where_one_is_nam
     assert_eq!(
         named["drawer"]["facts"],
         json!([
-            {"name": "Answered By", "said": "HOLDER, a session with no quest"},
+            {"name": "Answered By", "said": "HOLDER, a session with no hypha"},
             {"name": "Said", "said": "", "at": NOON * 1000, "as": "on"},
             {"name": "What Went Wrong", "said": "what went wrong with the bar is slow"},
             {"name": "Fix", "said": "bar::opens_in_a_frame"},

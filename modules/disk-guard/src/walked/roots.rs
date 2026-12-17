@@ -62,6 +62,9 @@ pub(super) fn root_of<F: Folders>(
     let no_folder = match folders.root(path) {
         Ok(folder) if folders.disk(&folder)? != on => return Ok(None),
         Ok(folder) => return Ok(Some(Root::Folder(folder))),
+        // A mount served from elsewhere is no disk of this machine's,
+        // whichever disk the folder it is mounted on lies on.
+        Err(error) if crate::pool::is_away(&error) => return Ok(None),
         Err(error) => error,
     };
     if !declared_on(folders, path, on)? {

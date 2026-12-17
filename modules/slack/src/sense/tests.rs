@@ -5,6 +5,8 @@
 //! once. A unit's own cases are beside it (unit/tests.rs), and what is
 //! held to the machine's table is in grammar.rs.
 
+mod direct;
+mod lent;
 mod rests;
 
 use super::*;
@@ -62,7 +64,7 @@ pub(super) fn said(messages: Vec<Raised>) -> Said {
     }
 }
 
-fn sense() -> Sense {
+pub(super) fn sense() -> Sense {
     Sense::named(
         Some("/run/mycelium".into()),
         Some("work".into()),
@@ -98,7 +100,7 @@ pub(super) fn sorted(id: &str) -> Option<Sort> {
 }
 
 /// `units`, each as a unit read here with what it asks.
-fn shaped(units: &[&str]) -> Vec<(Unit, Wanted)> {
+pub(super) fn shaped(units: &[&str]) -> Vec<(Unit, Wanted)> {
     units
         .iter()
         .map(|said| {

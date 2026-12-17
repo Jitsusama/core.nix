@@ -320,6 +320,11 @@ pub struct Hello {
     /// skips the frame, as one it can't read, so none is sent it.
     #[serde(default)]
     pub watched: bool,
+    /// How many names of a [`Frame::Watched`](super::Frame::Watched)
+    /// this end takes. An end that says none takes eight and is never
+    /// said a view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watched_most: Option<usize>,
     /// Whether it reads which session asks a session's entries (the
     /// key `asker` of [`Frame::Entries`](super::Frame::Entries)) and
     /// hands such an ask to its node as that session's
@@ -348,6 +353,13 @@ pub struct Hello {
     /// can't read, so none is sent to an end that doesn't say this.
     #[serde(default)]
     pub arrangements: bool,
+    /// Whether it takes how the holds its machine's relayed starts
+    /// began on the other end's machine ended
+    /// ([`Frame::EndedHere`](super::Frame::EndedHere)) for its own
+    /// node. An end older than this skips one, as a frame it can't
+    /// read, so none is sent to an end that doesn't say this.
+    #[serde(default)]
+    pub ended_here: bool,
     /// Whether it answers a chemosense asked of its node
     /// ([`Frame::Chemosense`](super::Frame::Chemosense)), or refuses
     /// it saying why, and reads the answer to one it asked. An end
@@ -365,6 +377,12 @@ pub struct Hello {
     /// page asked.
     #[serde(default)]
     pub steers_surface: bool,
+    /// Whether it takes a worker's word of the lines it got by
+    /// other links ([`Frame::Got`](super::Frame::Got)) and sends no
+    /// copy of one so named. An end older than this skips the
+    /// frame, as one it can't read, so none is sent it.
+    #[serde(default)]
+    pub got: bool,
 }
 
 /// Which machines a node links with.
@@ -580,12 +598,15 @@ impl Membership for Realm {
             lists: true,
             unattended: true,
             watched: true,
+            watched_most: Some(super::presence::told::watched::WATCHED_MOST),
             entries_as: true,
             away: true,
             biddings: true,
             arrangements: true,
+            ended_here: true,
             chemosense: true,
             steers_surface: true,
+            got: true,
         }
     }
 

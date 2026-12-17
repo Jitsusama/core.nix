@@ -53,7 +53,7 @@ pub fn scope(said: &Value, stream: &UnixStream) -> Value {
     let asked = match said.get("quest") {
         None | Some(Value::Null) => None,
         Some(Value::String(quest)) if place::is_quest(quest) => Some(quest.as_str()),
-        Some(_) => return refuse("bad-quest", "a quest is lowercase letters and digits"),
+        Some(_) => return refuse("bad-quest", "a hypha is lowercase letters and digits"),
     };
     let quest = place::quest_for(&origin, asked);
     let slice = place::slice_for(quest.as_deref());

@@ -8,11 +8,58 @@
 //! ([`Shared::ended_from`]), so the book that counted a start says a
 //! program that left as it began there, as it does of one begun
 //! here.
+//!
+//! The end of a link the other machine dialled runs apart from this
+//! node and says both at its socket. One the node keeps in its own
+//! process asks at no socket: it reads and writes the book the node
+//! hands its links as it is made ([`read_by`]).
 
+use crate::link::Book;
+use crate::link::starts::Asks;
 use crate::node::Shared;
+use crate::node::starts::Starts;
 use crate::store::Store;
-use crate::wire::relayed_ended::{Asked, Told};
+use crate::wire::relayed_ended::{Answered, Asked, HoldEnded, Told};
 use crate::wire::{Reply, Response};
+use std::sync::Arc;
+
+/// This node's book of starts, as the ends of the links the node
+/// keeps in its own process read and write it ([`Book`]).
+///
+/// Nothing is proved of who reads it, as an asker at the socket is
+/// proved the end of a link ([`Shared::relayed_ended`]): only the
+/// node's own links are handed it, and each end holds for itself
+/// which machine it tells and whose telling it takes.
+struct Own {
+    /// The book.
+    starts: Arc<Starts>,
+    /// The machine this node runs on, whose holds the book says the
+    /// ends of.
+    here: String,
+}
+
+impl Book for Own {
+    fn relayed_ended(&self, from: &str) -> Answered {
+        self.starts.relayed_ended(&self.here, from)
+    }
+
+    fn ended_from(&self, from: &str, ended: &[HoldEnded]) -> (usize, usize) {
+        self.starts.ended_from(from, ended)
+    }
+}
+
+/// Hands the `links` the node on `here` keeps in its own process its
+/// `book` of starts ([`Asks::ends_read_of`]), and gives the book
+/// back: said once, as the node is made, so each such link's end
+/// reads of it how the holds the other machine relayed ended and
+/// gives it what the other end tells.
+pub(in crate::node) fn read_by(book: Arc<Starts>, links: &Asks, here: &str) -> Arc<Starts> {
+    links.ends_read_of(Arc::new(Own {
+        starts: Arc::clone(&book),
+        here: here.to_owned(),
+    }));
+    book
+}
 
 impl<S: Store> Shared<S> {
     /// Answers how the holds that `asked`'s machine's relayed starts

@@ -8,7 +8,8 @@
 // too: a session started in another quest's scratch folder owns that one.
 .pragma library
 
-const SHAPE = /^(?:QEST-[0-9]{8}-)?[A-Z0-9]{6}$/u;
+// A long id opens with QEST, or with HYPH as a hypha's id is minted.
+const SHAPE = /^(?:(?:QEST|HYPH)-[0-9]{8}-)?[A-Z0-9]{6}$/u;
 
 // Whether `id` is shaped as a quest's id, long or short.
 function shaped(id) {

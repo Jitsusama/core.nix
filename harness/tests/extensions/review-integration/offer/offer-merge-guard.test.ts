@@ -564,6 +564,16 @@ describe("merging behind a head guard", () => {
 		expect(JSON.stringify(answer), "and when").toContain(
 			"while the merge was being approved",
 		);
+		expect(
+			JSON.stringify(answer),
+			"the way on is to ask again, which costs the head nothing",
+		).toContain(
+			"Not merged; merge again as it stands, and the gate reads it against main as it stands then.",
+		);
+		expect(
+			JSON.stringify(answer),
+			"a rebase would cost the head its gate",
+		).not.toContain("rebase");
 		expect(merges, "a pair nothing built isn't merged").toEqual([]);
 	});
 

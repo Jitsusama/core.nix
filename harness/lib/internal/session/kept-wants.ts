@@ -141,12 +141,10 @@ function keptFrom(data: unknown): KeptWant | undefined {
 		kind === "question" ? firstSinceOf(data.firstSince, since) : undefined;
 	// Only a question is put whole: a block says what it is in its line.
 	const parts = kind === "question" ? partsOf(data.parts) : undefined;
-	// Only a question stands through a line written to it.
+	// A question and a block each stand through a line written to it.
 	const { writtenTo } = data;
 	const written =
-		kind === "question" &&
-		typeof writtenTo === "string" &&
-		!Number.isNaN(Date.parse(writtenTo));
+		typeof writtenTo === "string" && !Number.isNaN(Date.parse(writtenTo));
 	return {
 		kind,
 		said,

@@ -22,7 +22,7 @@
 
 import { randomBytes } from "node:crypto";
 import {
-	type Dir,
+	type Dirent,
 	existsSync,
 	mkdirSync,
 	readdirSync,
@@ -33,7 +33,7 @@ import {
 	statSync,
 	watch,
 } from "node:fs";
-import { opendir } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { processGlobal } from "../internal/process/process-global.ts";
 import { clearWriting, writeWhole } from "../internal/write-whole.ts";
@@ -69,18 +69,19 @@ export interface Transport {
 	 */
 	recentIds(): string[];
 	/**
-	 * The recent ids, as {@link recentIds} answers, read a little at a
-	 * time, for a reader that looks again on a clock and can wait.
+	 * The recent ids, as {@link recentIds} answers, read off the thread,
+	 * for a reader that looks again on a clock and can wait.
 	 */
 	listIds(): Promise<string[]>;
 	/**
-	 * Every id, as {@link ids} answers, read a little at a time, for a
-	 * reader on a host's thread, which every conversation it holds waits on.
+	 * Every id, as {@link ids} answers, read off the thread, a folder at a
+	 * time, for a reader on a host's thread, which every conversation it
+	 * holds waits on.
 	 */
 	listAllIds(): Promise<string[]>;
 	/**
 	 * The ids from the day this id was stamped on, as {@link idsFromDayOf}
-	 * answers, read a little at a time, for a peer catching up as it
+	 * answers, read off the thread, for a peer catching up as it
 	 * starts on a host's thread; and those at the top, as
 	 * {@link listIds} answers, from the same listing, since listing the
 	 * top twice at once was the slowest step of a start.
@@ -184,25 +185,6 @@ export function stampedAt(id: string): number | undefined {
 	return Number.isFinite(at) && at > 0 ? at : undefined;
 }
 
-/**
- * How many names a listing reads at a time. A week of messages is tens
- * of thousands of files (46,838 on 10 November 2026), and reading them
- * in one go held pi's main thread 70 to 95 ms on a loaded machine, with
- * every key typed meanwhile waiting; in batches of this size no one
- * step took more than 3 ms.
- *
- * Each batch is read synchronously from the open folder, then the
- * thread is given back. Iterating the folder with `for await` instead
- * made a promise and more for every entry: on 11 November an idle pi
- * allocated 260 MB in 90 s that way, one listing a minute, and the
- * collections that followed paged swapped heap back in.
- */
-const LISTING_BATCH = 256;
-
-/** Gives the thread back, so what waits on it runs before the next batch. */
-const yieldThread = (): Promise<void> =>
-	new Promise((resolve) => setImmediate(resolve));
-
 /** Whether a file in a transport folder holds a message. */
 function isMessageFile(file: string): boolean {
 	return file.endsWith(".json") && !file.startsWith(".");
@@ -278,42 +260,40 @@ interface Listed {
 }
 
 /**
- * The message ids and day folders in one folder, read a little at a
- * time; none when it won't list, and what was read of it when it goes
- * while listed.
+ * The message ids and day folders in one folder, or none when it won't
+ * list. The disk is read off the thread, in one read of the whole
+ * folder: on 16 November a batch read with the thread held, on a
+ * stalled disk, held a host and every conversation on it 5 to 17 s at
+ * a time.
+ *
+ * Its names come back at once rather than an entry at a time. A wait
+ * for each entry makes a promise and more for it, whether by `for
+ * await` or by a read of the open folder: on 11 November an idle pi
+ * allocated 260 MB in 90 s that way, and on 17 December a look listing
+ * 23,340 messages a minute so was half of all an idle pi allocated,
+ * 26 MB a look. Whole, the same folder costs 36 ms of processor where
+ * it cost 60, and 7 scavenges where it made 35; the thread is held
+ * about 20 ms once while its names are made, where an entry at a time
+ * held it 2 ms at a time.
  */
 async function listedIn(dir: string): Promise<Listed> {
 	const listed: Listed = { ids: [], days: [] };
-	let folder: Dir;
+	let entries: Dirent[];
 	try {
-		folder = await opendir(dir, { bufferSize: LISTING_BATCH });
+		entries = await readdir(dir, { withFileTypes: true });
 	} catch {
-		// A folder not made yet holds no messages, as ids() answers.
+		// A folder not made yet holds no messages, as ids() answers, and
+		// one taken away while listed holds none either.
 		return listed;
 	}
-	try {
-		for (;;) {
-			for (let read = 0; read < LISTING_BATCH; read++) {
-				// Off the thread: a batch read at once waits on the disk with
-				// every conversation the host holds.
-				const entry = await folder.read();
-				if (entry === null) return listed;
-				// A file alone: a pipe so named would hold its read, off the
-				// thread, until something wrote to it, and the catch-up with it.
-				if (isMessageFile(entry.name) && entry.isFile())
-					listed.ids.push(idOf(entry.name));
-				else if (isDay(entry.name)) listed.days.push(entry.name);
-			}
-			await yieldThread();
-		}
-	} catch {
-		// A folder taken away while listed answers what was read of it.
-		return listed;
-	} finally {
-		await folder.close().catch(() => {
-			// Closed already, or gone: nothing is left open either way.
-		});
+	for (const entry of entries) {
+		// A file alone: a pipe so named would hold its read, off the
+		// thread, until something wrote to it, and the catch-up with it.
+		if (isMessageFile(entry.name) && entry.isFile())
+			listed.ids.push(idOf(entry.name));
+		else if (isDay(entry.name)) listed.days.push(entry.name);
 	}
+	return listed;
 }
 
 /**

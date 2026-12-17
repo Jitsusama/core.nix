@@ -65,7 +65,7 @@ import {
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
-import { recallForNeed } from "./recall.ts";
+import { heldByKey, recallForNeed } from "./recall.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
 /**
@@ -119,6 +119,13 @@ export type NeedDetails = SendDetails & { readonly lost?: boolean };
  * is context alone, and a hold or a pivot is no need.
  */
 const STARTS_A_CELL: ReadonlySet<string> = new Set(["question", "finding"]);
+
+/**
+ * A pain's id as a machine's count says it in the need it has a session
+ * put: the same on every machine for the same refusal, so the hypha a
+ * first need of it started is found by it from any other.
+ */
+const PAIN_KEY = /\bpain-[0-9a-f]{10}\b/u;
 
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
@@ -212,6 +219,40 @@ export async function needRead(
 		});
 		return startSaid(came, asker, now);
 	};
+	// The hypha that holds the pain this need carries a key of, asked of
+	// the records once however often the need is weighed here. An fyi
+	// wants nothing, so none is asked for one.
+	let asked: Promise<string | undefined> | undefined;
+	const holderOfPain = (): Promise<string | undefined> => {
+		if (asked !== undefined) return asked;
+		const key = STARTS_A_CELL.has(params.intent)
+			? PAIN_KEY.exec(`${written} ${params.text}`)?.[0]
+			: undefined;
+		asked =
+			key === undefined
+				? Promise.resolve(undefined)
+				: heldByKey(at, key, standing.present, now);
+		return asked;
+	};
+	// One pain was put from three machines in seven hours and started a
+	// cell each time. So a need carrying a pain's key starts none where a
+	// hypha holds that key already: its asker is told the hypha, and its
+	// cell is sent nothing, since every machine that counts the pain
+	// would otherwise wake it.
+	const heldAlready = async (why: string): Promise<NeedRead | undefined> => {
+		if (fromText || at.startForNeed === undefined) return undefined;
+		const holder = await holderOfPain();
+		if (holder === undefined) return undefined;
+		return refused(`${why} No cell was started for it: ${holder}`, true);
+	};
+	// Another pain was put by six sessions in thirteen hours, and each
+	// need went to the live cell on the hypha that holds its key, which
+	// answered six times. So on its first way such a need goes to nobody
+	// either, whatever cell works on its words.
+	if (turned.length === 0) {
+		const holder = await holderOfPain();
+		if (holder !== undefined) return refused(holder);
+	}
 	// A cell begun for a need takes time to stand and answer, and the
 	// records may hold the answer now, so they are said here too. A need
 	// a started cell holds was put, as one counted lost was.
@@ -254,6 +295,8 @@ export async function needRead(
 				? `${asker} asks it past itself`
 				: `${away.join(", ")} said it is no work of ${away.length === 1 ? "its own" : "theirs"}`;
 		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
+		const holder = await heldAlready(why);
+		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "));
 		if (cell?.holds) return held(why, cell);
 		return refused(
@@ -267,6 +310,10 @@ export async function needRead(
 				true,
 			);
 		}
+		const holder = await heldAlready(
+			"no word of its about is one any cell works on.",
+		);
+		if (holder !== undefined) return holder;
 		const cell = await cellFor(saidAs(words, written).join(" "));
 		if (cell?.holds) {
 			return held("no word of its about is one any cell works on.", cell);

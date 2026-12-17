@@ -41,16 +41,18 @@ use crate::link::End;
 use crate::link::tally::Counted;
 use crate::store::Store;
 
-/// The most sessions a worker's end names as shown in one frame. A
-/// viewer shows a session a pane, and eight panes fill a wide
-/// window; what an end holds of it is eight names a link, and what
-/// it sends for a set that stands is eight status lines a pace. A
-/// set that moves costs more: each session newly named goes as its
-/// own pace allows, so an end that turns its set over is sent a
-/// presence a name. The number is the wire's: an end of this build
-/// drops a longer frame whole, so no end says more until a hello
-/// says how many its end takes.
-pub(in crate::link) const WATCHED_MOST: usize = 8;
+/// The most sessions this end takes as shown in one frame, which
+/// its hello says (`watched_most`). A launcher draws fifty rows of
+/// a place and the cell that is open, so this many hold what one
+/// viewer shows of one machine; what an end holds of it is that
+/// many names a link, and what it sends a worker for a set that
+/// stands is a status line a name a pace. A set that moves costs
+/// more: each session newly named goes as its own pace allows, so
+/// an end that turns its set over is sent a presence a name. An
+/// end drops a longer frame whole. One whose hello says no number
+/// takes eight, as every end did before any said one, and is named
+/// nothing ([`super::shown`]).
+pub(in crate::link) const WATCHED_MOST: usize = 64;
 
 /// The longest name of a frame that is held, in bytes; a session's
 /// id is 36. A longer one is taken as naming no session and left
@@ -94,14 +96,13 @@ impl<S: Store> End<S> {
         if sessions.len() > WATCHED_MOST {
             if std::mem::replace(&mut self.watched_past_most, PastMost::Said) == PastMost::Unsaid {
                 said!(
-                    "{other} said it shows {} of {}'s sessions, and a worker says \
-                     {WATCHED_MOST} at most: the frame is dropped whole and what {other} said \
-                     before stands, so a viewer on {other} draws its own bar for each session \
-                     it is told without a footer. A node of this build says no more than \
-                     {WATCHED_MOST}, so what mends it is {other}'s node taking such a build, \
-                     which is for whoever keeps {other} to bring about.",
+                    "{other} said it shows {} of {here}'s sessions, and this end takes \
+                     {WATCHED_MOST} at most, as its hello says: the frame is dropped whole and \
+                     what {other} named before stands, so a viewer on {other} draws its own bar \
+                     for each session it is told without a footer. It mends itself once \
+                     {other}'s viewers show {WATCHED_MOST} of {here}'s sessions or fewer.",
                     sessions.len(),
-                    self.here,
+                    here = self.here,
                     other = self.other
                 );
             }

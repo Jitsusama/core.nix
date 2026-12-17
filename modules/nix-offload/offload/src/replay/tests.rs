@@ -2,6 +2,9 @@ use super::*;
 
 use std::process::Command;
 
+mod apart;
+mod listed;
+
 /// A git tree of the test's own, whose commits it makes by name.
 struct Tree {
     folder: tempfile::TempDir,
@@ -9,10 +12,16 @@ struct Tree {
 
 impl Tree {
     fn new() -> Self {
+        Self::of("sha1")
+    }
+
+    /// One whose objects are named by `format`'s hashes.
+    fn of(format: &str) -> Self {
         let tree = Self {
             folder: tempfile::tempdir().expect("no folder for a tree"),
         };
-        tree.said(&["init", "-q", "-b", "main"]);
+        let format = format!("--object-format={format}");
+        tree.said(&["init", "-q", "-b", "main", &format]);
         tree
     }
 
@@ -187,6 +196,21 @@ fn a_change_isnt_checked_where_main_moved_beside_it() {
             None,
             "main moved only what the change doesn't reach"
         );
+        // 17 December: a module listed on main, in a list of its own
+        // file, with the module's folder.
+        assert_eq!(
+            refusal(
+                &[
+                    "home-modules.nix".to_owned(),
+                    "modules/two/home.nix".to_owned()
+                ],
+                &change,
+                forward,
+                &none
+            ),
+            None,
+            "a module main listed, which the change doesn't touch, sent it to its own base"
+        );
     }
 }
 
@@ -218,6 +242,36 @@ fn a_change_is_checked_where_main_moved_its_own_files_as_ready_takes() {
             "refused over {file}, whose lines ready reads apart"
         );
     }
+    // A change listing a module of its own in each list, where main
+    // listed another in one: only a list the change touches is beside
+    // it, so each is asked of a change that touches it.
+    let lists = [
+        "darwin-modules.nix",
+        "home-modules.nix",
+        "nixos-modules.nix",
+    ];
+    let listing: Vec<String> = lists
+        .iter()
+        .chain(&["modules/one/home.nix"])
+        .map(|file| (*file).to_owned())
+        .collect();
+    for file in lists {
+        assert_eq!(
+            refusal(&[file.to_owned()], &listing, false, &none),
+            None,
+            "refused over {file}, a list of modules ready reads apart"
+        );
+    }
+    assert!(
+        refusal(
+            &["README.md".to_owned()],
+            &["README.md".to_owned()],
+            false,
+            &none
+        )
+        .is_some(),
+        "replayed back over a file at the top both moved, which ready reads whole"
+    );
     assert!(
         refusal(&["modules/one/a".to_owned()], &change, false, &none).is_some(),
         "replayed back over main moving its own code, where ready refuses the pass"
@@ -499,9 +553,18 @@ fn a_commit_that_doesnt_apply_isnt_replayed() {
     let theirs = tree.wrote("modules/one/a", "theirs\n", "theirs");
     tree.said(&["checkout", "-q", "-b", "change", &start]);
     let ours = tree.wrote("modules/one/a", "ours\n", "ours");
-    let why = applied(tree.top(), &ours, &theirs, scratch.path());
+    let why = replayed(
+        tree.top(),
+        &start,
+        &ours,
+        "main",
+        &kept(&[&theirs]),
+        scratch.path(),
+    );
     assert!(
         why.as_ref().is_err_and(|why| why.contains("doesn't apply")),
         "a conflicting commit was replayed: {why:?}"
     );
+    let left = fs::read_dir(scratch.path()).expect("no scratch").count();
+    assert_eq!(left, 0, "a replay that was refused left its repository");
 }

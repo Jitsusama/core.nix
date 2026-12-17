@@ -265,13 +265,13 @@ impl RefusedAt {
 
     /// What a line says in place of a refusal that says back the
     /// quest a sprout named, which is no quest's id.
-    pub const NO_QUEST: &str = "the quest it names isn't a quest's id";
+    pub const NO_QUEST: &str = "the hypha it names isn't a hypha's id";
 
     /// What a line says in place of a refusal of the id a sprout
     /// named for its quest to be made under, which says that id back
     /// or says it beside a quest that stands.
     pub const NOT_MADE_AS: &str =
-        "the id it names for its quest to be made under isn't one it may name";
+        "the id it names for its hypha to be made under isn't one it may name";
 
     /// What a line says in place of a refusal by `code`: the code's
     /// own clause, since such a refusal says back the folder, the

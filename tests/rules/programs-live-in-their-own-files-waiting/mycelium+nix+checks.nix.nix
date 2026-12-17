@@ -1,1 +1,1 @@
-{ "mycelium/nix/checks.nix" = 7; }
+{ "mycelium/nix/checks.nix" = 6; }

@@ -168,8 +168,10 @@ describe("the tree a prune acts on", () => {
 		expect(seen.pruned).toEqual([]);
 		expect(treesOn(state)).toEqual([first, second]);
 		if (!result.ok) {
-			expect(result.guidance).toContain(first);
-			expect(result.guidance).toContain(second);
+			// As the tool writes a path, which a temporary folder under the
+			// home folder, a session's on a hypha, shortens.
+			expect(result.guidance).toContain(displayPath(first));
+			expect(result.guidance).toContain(displayPath(second));
 		}
 	});
 

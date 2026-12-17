@@ -27,7 +27,8 @@ scrubber, the stored results and the secret-run tool.
   secret-scrub extension and by a host's tool round alike.
 - **`scrubbed-reread.ts`**: a reader that keeps what a file read as,
   for a parse that scrubs: what it kept is answered only while the
-  credentials known are those it was scrubbed by.
+  credentials known are those it was scrubbed by; and how a folder's
+  mirror reads such files, with what says so once for all it keeps.
 - **`secrets.ts`**: the shapes a credential takes in a tool's output,
   and how one is replaced by a mark naming its kind, for the answers,
   the saved output and the stored results that hold them; and one

@@ -324,12 +324,17 @@ export function forAModel(waits: WhatWaits): WhatWaits {
 	};
 }
 
-/** The records a stored answer cites, each saying what it is. */
+/**
+ * The records a stored answer cites, each saying what it is. A need's
+ * record names when its session began `sessionSince`, so a model that
+ * queries one never reads that time as how long the ask has waited.
+ */
 export function waitingRecords(waits: WhatWaits): readonly unknown[] {
 	return [
-		...(waits.needs.ok ? waits.needs.needs : []).map((need) => ({
+		...(waits.needs.ok ? waits.needs.needs : []).map(({ since, ...need }) => ({
 			type: "need",
 			...need,
+			...(since === undefined ? {} : { sessionSince: since }),
 		})),
 		...(waits.looks.ok ? waits.looks.looks : []).map((look) => ({
 			type: "look",
@@ -383,13 +388,18 @@ export function saidLine(said: SaidTo, now: number): string {
 	return `to ${said.address}${where}, ${lastedText(now - Date.parse(said.at))} ago: ${said.text || "(an act)"} (${said.standing})`;
 }
 
-/** One cell's want of the person, on a line. */
+/**
+ * One cell's want of the person, on a line. It says how long the ask
+ * has waited only where the node's line says when the ask began: a
+ * line that doesn't says no wait at all, never the age of its session,
+ * which would tell the person they kept it waiting for days.
+ */
 export function needLine(need: Need, now: number): string {
 	const where = need.machine ? ` on ${need.machine}` : "";
 	const waited =
-		need.since === undefined
+		need.askedSince === undefined
 			? ""
-			: `, waiting ${lastedText(now - Date.parse(need.since))}`;
+			: `, waiting ${lastedText(now - Date.parse(need.askedSince))}`;
 	const about = need.title ? ` (${need.title})` : "";
 	// A room's look comes as a want, said as the look it is (WCJQSG, 2
 	// December); the cells listing carries only its line.
@@ -449,7 +459,7 @@ export function whatWaitsText(waits: WhatWaits, now: number): string {
 							]),
 				];
 	return [
-		"Cells needing the person, longest waiting first:",
+		"Cells needing the person, oldest session first (a wait is said only of an ask whose start the node gives):",
 		...needs,
 		"",
 		"The person's look list, newest first:",

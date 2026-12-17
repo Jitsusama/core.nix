@@ -82,6 +82,12 @@
 //! are main's own, which those tests passed over there. So the yes
 //! says they were not run, and which run they run in.
 //!
+//! A head lent its second step takes the lender's `needs` with it
+//! across what the step is lent across, and no further
+//! (`lent/carried.rs`). A head that keeps its own side of the notes
+//! is lent neither without its writer's word, by `needs` as by
+//! `ready`.
+//!
 //! Not lent: a head whose own lines in a page differ from the earlier
 //! head's finds no second step, since its id is another, and nor
 //! does one that adds a line to a note; and nothing here reads the
@@ -94,8 +100,11 @@ use std::time::SystemTime;
 
 use super::super::which;
 use crate::state::short;
-use notes::{WORD, differing, dropped, left_out, worded};
+use notes::{WORD, differing, dropped, left_out, unworded, worded};
 
+pub use carried::beyond;
+
+mod carried;
 mod notes;
 
 /// The checks that read mycelium's pages, built at what a head lands
@@ -323,9 +332,7 @@ fn merged(
     branched: &str,
 ) -> Result<(String, Vec<String>), String> {
     let from = format!("--merge-base={base}");
-    let ran = crate::gits::git()
-        .arg("-C")
-        .arg(repo)
+    let ran = crate::gits::plain(repo)
         .args(["merge-tree", "--write-tree", "-z", "--name-only"])
         .args(["--no-messages", from.as_str(), branched, lender])
         .output()
@@ -530,23 +537,30 @@ fn step(
 /// keeps its own side of the notes is lent it only on its writer's
 /// word of the tests that read the source ([`WORD`]), and told so.
 pub fn unnoted(repo: &Path, main: &str, lender: &str, head: &str) -> Option<String> {
+    let word = std::env::var(WORD).ok().and_then(|said| worded(&said));
+    let builds = super::super::merged::builds_here();
+    let say = |said: String| eprintln!("{said}");
+    noted_on(repo, (main, lender, head), (word, builds), say)
+}
+
+/// [`unnoted`], on the writer's `word` and whether this machine
+/// `builds` the checks that read a page, each given as it was read.
+/// A head that keeps its own side of the notes and has no word is
+/// lent nothing and told why through `say` ([`unworded`]).
+fn noted_on(
+    repo: &Path,
+    (main, lender, head): (&str, &str, &str),
+    (word, builds): (Option<String>, bool),
+    say: impl FnOnce(String),
+) -> Option<String> {
     let base_of = |at: &str| crate::git_at(repo, &["merge-base", main, at]).ok();
     let (base, branched) = (base_of(lender)?, base_of(head)?);
     let (notes, own) = left_out(repo, (&base, lender), (&branched, head))?;
-    let word = std::env::var(WORD).ok().and_then(|said| worded(&said));
     if own && word.is_none() {
-        eprintln!(
-            "merge-net: {head} is {} made again with its own side of the notes kept, and \
-             is lent that head's second step only on its writer's word of the tests that \
-             read the source: run `cargo test --test sources` at it and ask again as \
-             `{WORD}='N passed; 0 failed' merge-net ready {head}`",
-            short(lender),
-            head = short(head)
-        );
+        say(unworded(lender, head, builds));
         return None;
     }
     let left = (notes, word.filter(|_| own));
-    let builds = super::super::merged::builds_here();
     step(repo, (main, lender, head), left, builds)
 }
 

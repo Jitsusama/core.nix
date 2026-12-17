@@ -1,4 +1,5 @@
-//! The guard's scenarios, one binary so they build once.
+//! The guard's scenarios, a file for each module, one binary so they
+//! build once.
 
 #[cfg(target_os = "linux")]
 mod account_kept;
@@ -135,6 +136,7 @@ mod pace;
 #[cfg(target_os = "linux")]
 mod pain;
 mod parked;
+mod parked_boot;
 mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]

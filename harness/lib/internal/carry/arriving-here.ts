@@ -24,6 +24,7 @@ import { type Listings, listArrived, unlistedSaid } from "./listed-here.ts";
 import { messageOf } from "./message.ts";
 import { runsByRecord } from "./quest-here.ts";
 import { laidSaid, type ScratchLaid } from "./scratch-laid.ts";
+import type { TakenSaid } from "./scratch-taken.ts";
 import { scratchLacks, tellScratchLacks } from "./scratch-told.ts";
 import { type TreesLeft, tellTreesLeft, treesLeftSaid } from "./trees-left.ts";
 
@@ -40,6 +41,11 @@ export interface ArrivingHere {
 	readonly records: string;
 	/** The room's shared folders; nothing on any other machine. */
 	readonly room: Arriving["room"];
+	/**
+	 * What lays the arriving session's fence for its trees
+	 * (arrival-fence.ts); left out, as a test does, none is laid.
+	 */
+	readonly fenceFor?: Arriving["fenceFor"];
 	/** Says a line where the arrival's lines go. */
 	readonly say: (line: ArrivalLine) => void;
 	/**
@@ -54,15 +60,24 @@ export interface ArrivesHere {
 	/** What `arrive` is handed of this machine. */
 	readonly arriving: Pick<
 		Arriving,
-		"room" | "runsHere" | "moved" | "say" | "scratchLaid" | "treesLeft"
+		| "room"
+		| "fenceFor"
+		| "runsHere"
+		| "moved"
+		| "say"
+		| "scratchLaid"
+		| "archiveTaken"
+		| "treesLeft"
 	>;
 	/**
 	 * What of the quest's scratch the arrival laid, the trees its
 	 * carry left where they stood, and the trees it listed in its
 	 * quest's record for this machine or couldn't, as its records say
 	 * them; nothing of each where the arrival was told nothing of it.
+	 * With it, what an earlier arrival's record says of its scratch's
+	 * archive taken away since, carried on.
 	 */
-	readonly laid: () => {
+	readonly laid: () => Partial<TakenSaid> & {
 		readonly scratch?: ScratchLaid;
 		readonly treesLeft?: TreesLeft;
 		readonly listed?: Listings["listed"];
@@ -129,6 +144,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	};
 	const trees = treeTeller(steers, session, records, warn);
 	let scratch: ScratchLaid | undefined;
+	let taken: TakenSaid | undefined;
 	let lacks: { readonly laid: ScratchLaid; readonly from: string } | undefined;
 	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
 	const placed = () => {
@@ -191,6 +207,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	return {
 		arriving: {
 			room: here.room,
+			fenceFor: here.fenceFor,
 			runsHere: () => runsByRecord(here.registry, session, true),
 			moved: (line) => {
 				trees.said(line);
@@ -206,6 +223,9 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 				const line = laidSaid(laid, from);
 				if (line !== undefined) warn(line);
 			},
+			archiveTaken: (said) => {
+				taken = said;
+			},
 			treesLeft: (named, from) => {
 				left = { trees: named, from };
 				warn(treesLeftSaid(named, from));
@@ -214,6 +234,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 		said,
 		laid: () => ({
 			...(scratch === undefined ? {} : { scratch }),
+			...taken,
 			...(left === undefined ? {} : { treesLeft: left.trees }),
 			...(listings === undefined || listings.listed.length === 0
 				? {}

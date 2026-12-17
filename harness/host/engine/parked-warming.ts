@@ -9,7 +9,7 @@
  * (lib/internal/cache/warming-carry.ts). The host takes the schedule on from
  * there, as the session would have kept it: a warm 54 minutes after the
  * entry was last refreshed, then 54 minutes after each warm, at most
- * four in all counting the session's own, each sending the last
+ * twelve in all counting the session's own, each sending the last
  * request again with a one-token cap. Each warm rewrites the carry, so
  * the session's next start, or the host after a restart, carries on
  * from it, and is kept for that start to record, since only the
@@ -47,13 +47,10 @@
  */
 
 import {
-	cacheLifetimeOf,
-	LONG_CACHE_LIFETIME_MS,
 	MAX_IDLE_WARMS,
+	nextWarm,
 	prefixMissed,
 	replayable,
-	warmDeadline,
-	warmingDelayMs,
 	warmingPayload,
 } from "../../lib/internal/cache/cache-warming.ts";
 import { CALL_LOOK_MS } from "../../lib/internal/cache/calls.ts";
@@ -162,16 +159,7 @@ export function parkedWarming(options: {
 	};
 
 	/** When its next warm falls due and when that is too late, or nothing to warm. */
-	const due = (carry: WarmingCarry) => {
-		if (carry.warms >= MAX_IDLE_WARMS) return undefined;
-		const lifetimeMs = cacheLifetimeOf(carry.payload);
-		if (lifetimeMs !== LONG_CACHE_LIFETIME_MS) return undefined;
-		const delayMs = warmingDelayMs(lifetimeMs);
-		if (delayMs === undefined) return undefined;
-		const dueAt = carry.refreshedAt + delayMs;
-		const deadline = warmDeadline(dueAt, lifetimeMs);
-		return Date.now() > deadline ? undefined : { dueAt, deadline };
-	};
+	const due = (carry: WarmingCarry) => nextWarm(carry, Date.now());
 
 	const schedule = (sessionId: string, warming: Warming, at: number) => {
 		warming.timer = setTimeout(

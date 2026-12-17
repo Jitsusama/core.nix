@@ -203,7 +203,7 @@ impl Walks {
         if self.said.unshared.len() >= MOST_NAMED_A_LINE {
             if !std::mem::replace(&mut self.said.more, true) {
                 said!(
-                    "more quests kept here and shared by nothing went unshared so than the \
+                    "more hyphae kept here and shared by nothing went unshared so than the \
                      {MOST_NAMED_A_LINE} named, none of them named; this is said once an \
                      hour while that link stands"
                 );
@@ -236,14 +236,14 @@ impl Walks {
         }
         match untold {
             Untold::SaidFirst => said!(
-                "this node shares no quest made here that nothing shared as its link to \
+                "this node shares no hypha made here that nothing shared as its link to \
                  {maker} looks, since its record that {maker} made this machine was kept on \
                  {maker}'s own first word: a hand that knows its maker writes that machine's \
                  name to made-by in this machine's state where it isn't the name there, and \
                  then removes the mark said-made-by beside it, with the node stopped"
             ),
             Untold::Unmarked(error) => said!(
-                "this node shares no quest made here that nothing shared as its link to \
+                "this node shares no hypha made here that nothing shared as its link to \
                  {maker} looks, since whether its record that {maker} made this machine was \
                  kept on {maker}'s own first word can't be looked for ({error}): it looks \
                  again at its next walk"
@@ -254,7 +254,7 @@ impl Walks {
                 places.quests.display()
             ),
             Untold::Unlooked(quest, error) => said!(
-                "this node can't tell whether {quest} was shared here before, so no quest \
+                "this node can't tell whether {quest} was shared here before, so no hypha \
                  made here that nothing shared is shared until it can: {error}"
             ),
         }
@@ -273,7 +273,7 @@ impl Walks {
         };
         said!(
             "this node leaves unshared what is kept here, shared by nothing and said ended \
-             by its own README or that of a quest above it: {}{more}",
+             by its own README or that of a hypha above it: {}{more}",
             first.join(", ")
         );
     }
@@ -446,9 +446,9 @@ impl Exchange {
         let why = match self.places.offer_for_a_session(id, maker) {
             Ok(Ok(stands)) if stands.how() == How::Now => {
                 said!(
-                    "this node shared {id}, a quest made here that nothing had shared, as its \
-                     link to {maker} looked: {maker} takes it up where it holds no quest of \
-                     that id and fewer than {MOST_BEGUN} quests this machine began stand there"
+                    "this node shared {id}, a hypha made here that nothing had shared, as its \
+                     link to {maker} looked: {maker} takes it up where it holds no hypha of \
+                     that id and fewer than {MOST_BEGUN} hyphae this machine began stand there"
                 );
                 return Tried::Shared;
             }

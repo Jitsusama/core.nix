@@ -39,7 +39,7 @@ fn moves_aside_for_the_makers_copy(write: bool) {
         "and tern's own is kept aside"
     );
     assert_eq!(
-        crate::lines::said_holding("a quest made here that nothing had shared"),
+        crate::lines::said_holding("a hypha made here that nothing had shared"),
         Vec::<String>::new(),
         "tern's node shares it as no quest made there"
     );

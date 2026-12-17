@@ -16,12 +16,12 @@ import {
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AbsentJudge } from "../../../extensions/away-workflow/earlier-ask.ts";
 import {
 	forgottenAsk,
 	keptBeforeStart,
 	takeUpAtStart,
 } from "../../../extensions/away-workflow/forgotten-ask.ts";
-import type { AbsentJudge } from "../../../extensions/away-workflow/here.ts";
 import awayWorkflow from "../../../extensions/away-workflow/index.ts";
 import {
 	NOTHING_RUN,
@@ -180,8 +180,10 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 			earlier: (ran: RunSummary) =>
 				ran.earlierAsk && { ...ran.earlierAsk, asked: LINE, stood: false },
 			earlierBlocked: () => undefined,
-			settled: (_ctx: unknown, text: string, at?: number) => {
-				listed.push([text, at]);
+			// A judged ask is handed whole, with what its settling may
+			// have changed; these cases read its words alone.
+			settled: (_ctx: unknown, ran: { lastText: string }, at?: number) => {
+				listed.push([ran.lastText, at]);
 			},
 		};
 		const ctx = {

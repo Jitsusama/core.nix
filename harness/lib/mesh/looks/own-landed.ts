@@ -55,6 +55,7 @@ import { writeWhole } from "../../internal/write-whole.ts";
 import { asReadHere, standingAsLeft } from "./as-left.ts";
 import { carriedOf } from "./carried.ts";
 import { type PullRef, pullOf } from "./github.ts";
+import { MOST_FILES_READ, type Moves, movesSaid } from "./grounds.ts";
 import {
 	changeKeptIn,
 	proposedFiles,
@@ -143,6 +144,12 @@ export interface Stands extends WrittenBy {
 	 * every merge of the day before it was laid.
 	 */
 	readonly mergeRead?: true;
+	/**
+	 * What it moved, which says what it is held against to be live
+	 * (grounds.ts), where the read that found it merged asked. One kept
+	 * before reads asked is asked of once more.
+	 */
+	readonly moves?: Moves;
 }
 
 /** A host asked of a change and giving no answer for it. */
@@ -227,9 +234,14 @@ function mergedAsCarried(file: string, kept: Kept): Kept {
 	return { ...kept, stands: { ...stands, mergedAt: merged } };
 }
 
-/** Whether a change's host need never be asked of it again. */
-function settled(stands: Stands | undefined): boolean {
+/** Whether a change is merged onto trunk, which it never leaves. */
+function landed(stands: Stands | undefined): boolean {
 	return stands?.state === "merged" && stands.onTrunk === true;
+}
+
+/** Whether a change's host need never be asked of it again: landed, and read as what it moved. */
+function settled(stands: Stands | undefined): boolean {
+	return landed(stands) && stands?.moves !== undefined;
 }
 
 /**
@@ -319,7 +331,7 @@ export function keepStands(
 	stands: Stands,
 ): void {
 	const kept = readKept(change.file);
-	if (settled(kept.stands)) return;
+	if (settled(kept.stands) || (landed(kept.stands) && !landed(stands))) return;
 	if (kept.stands && kept.stands.readAt > stands.readAt) return;
 	const later =
 		kept.unanswered && kept.unanswered.at > stands.readAt
@@ -448,7 +460,7 @@ function aliasOf(at: number): string {
 export function ownQueryFor(pulls: readonly PullRef[]): string {
 	const asked = pulls.map(
 		(pull, at) =>
-			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }`,
+			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } changedFiles files(first: ${MOST_FILES_READ}) { nodes { path } } } }`,
 	);
 	return `query { viewer { login } ${asked.join(" ")} }`;
 }
@@ -576,6 +588,7 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
+			moves: movesSaid(pull),
 			...writtenBy(author, own),
 			...landedAsSaid(pull, own),
 		};
@@ -591,7 +604,8 @@ export function standsFrom(
  * not named is left unplaced, counted as on trunk and asked of again.
  * Its title and the commit it merged as are kept where it says them;
  * how it made that commit is not read, so a merge there is never
- * known to be `review_offer`'s by its commit.
+ * known to be `review_offer`'s by its commit. Nor are its files, so
+ * it is taken to have moved both grounds.
  */
 export function standsOf(
 	read: {
@@ -611,7 +625,9 @@ export function standsOf(
 	return {
 		...(title === undefined ? {} : { title }),
 		...(commit === undefined ? {} : { commit }),
-		...(read.state === "merged" ? { mergeRead: true as const } : {}),
+		...(read.state === "merged"
+			? { mergeRead: true as const, moves: "both" as const }
+			: {}),
 		state: read.state,
 		readAt: now,
 		...(read.state === "merged" && base !== undefined

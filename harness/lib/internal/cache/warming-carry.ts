@@ -12,6 +12,12 @@
  * in a folder of its own, as a line of the record a warm leaves, for
  * the session's next start to record in its log, which no other writer
  * touches.
+ *
+ * A carry no host warms on says which budget its requests drew on
+ * (`drawsOn`), and its file is given the time its entry was last
+ * refreshed: a live session on the same budget warms it on
+ * (extensions/compaction-workflow/warm-neighbours.ts), and learns which
+ * carry is due from the folder's listing, reading none until it sends.
  */
 
 import {
@@ -26,6 +32,7 @@ import {
 	appendFile as appendFileOff,
 	mkdir as mkdirOff,
 	readFile as readFileOff,
+	utimes as utimesOff,
 } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -54,6 +61,12 @@ export interface WarmingCarry {
 	readonly refreshedAt: number;
 	/** The warms it has had since the request. */
 	readonly warms: number;
+	/**
+	 * The budget its requests drew on, null for the machine's default,
+	 * said only by a session no pi host runs: another key reads another
+	 * cache, so only a session drawing on the same sends its warms.
+	 */
+	readonly drawsOn?: string | null;
 }
 
 /** No pending warm is kept longer than this for a session that never starts. */
@@ -74,12 +87,15 @@ export function pendingWarmsDir(): string {
 }
 
 /** A session id as a file's name, with nothing that could leave the folder. */
-function nameFor(sessionId: string): string {
+export function nameFor(sessionId: string): string {
 	return sessionId.replace(/[^A-Za-z0-9._-]/g, "_");
 }
 
+/** What a carry's file name ends with, after its session's name. */
+export const CARRY_SUFFIX = ".json.gz";
+
 const carryFile = (dir: string, sessionId: string) =>
-	join(dir, `${nameFor(sessionId)}.json.gz`);
+	join(dir, `${nameFor(sessionId)}${CARRY_SUFFIX}`);
 
 const pendingFile = (dir: string, sessionId: string) =>
 	join(dir, `${nameFor(sessionId)}.jsonl`);
@@ -107,10 +123,17 @@ export async function writeWarmingCarryOff(
 	await mkdirOff(dir, { recursive: true, mode: OWNER_ONLY_DIR });
 	const packed = await gzipOff(JSON.stringify(carry));
 	if (signal?.aborted) return false;
-	return await writeWholeOff(carryFile(dir, carry.sessionId), packed, {
+	const file = carryFile(dir, carry.sessionId);
+	const written = await writeWholeOff(file, packed, {
 		mode: OWNER_ONLY,
 		signal,
 	});
+	if (written && carry.drawsOn !== undefined) {
+		const refreshed = new Date(carry.refreshedAt);
+		// Gone already means its session started and took it, which is fine.
+		await utimesOff(file, refreshed, refreshed).catch(() => undefined);
+	}
+	return written;
 }
 
 /** A session's carry, left where it is, or nothing when none reads as one. */
@@ -267,6 +290,9 @@ function isCarry(value: unknown): value is WarmingCarry {
 		typeof value.at === "number" &&
 		typeof value.refreshedAt === "number" &&
 		typeof value.warms === "number" &&
+		(value.drawsOn === undefined ||
+			value.drawsOn === null ||
+			typeof value.drawsOn === "string") &&
 		Object.values(value.headers).every(
 			(header) => typeof header === "string" || header === null,
 		)

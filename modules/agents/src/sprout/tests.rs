@@ -45,7 +45,7 @@ fn what_joel_said_is_the_sprout_the_node_takes() {
         ),
         "a machine named goes as said"
     );
-    for place in ["core.nix", "//system/reef"] {
+    for place in ["core.nix", "//shoals/reef"] {
         assert_eq!(
             request_of(&ask(&json!({"folder": place, "needs": ["cloud"]}))),
             Ok(

@@ -78,7 +78,7 @@ const counted = (): GuardReport[] => {
 const AGAIN = /^⊘ Not posted yet, and nothing is refused\./;
 
 /** What every refusal that rests on the reading tells a session to do. */
-const TELL_ABOVE = "tell your orchestrator";
+const TELL_ABOVE = "tell the cell that asked for this work";
 
 describe("a post not let go, in a session with no line of the person's", () => {
 	useStandInNode();

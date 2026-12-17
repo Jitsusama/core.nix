@@ -72,7 +72,7 @@ second, so the wait was on something only a real session reaches.
 - Says who asked a pi to quit: `pi: quitting session S, asked by X`
   in the system's log. The session's log gets nothing, so a hosted
   conversation's record keeps plain pi's shape. The
-  asker is whatever named itself just before (a mesh close, the quest
+  asker is whatever named itself just before (a mesh close, the hypha
   ending, a park, a restart onto fresh code, one-writer), the
   person's exit key, second clear key or `/quit` as they bound them,
   or the TERM or HUP the watch heard first. An ask lasts 30 seconds,

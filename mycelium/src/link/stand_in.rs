@@ -89,7 +89,7 @@ impl Asks {
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let Asked::Hypha { quest, .. } = asked else {
-                    let _ = answer.send(Err("only a quest is asked here".to_owned()));
+                    let _ = answer.send(Err("only a hypha is asked here".to_owned()));
                     continue;
                 };
                 if hand.send((quest, answer)).is_err() {
@@ -208,6 +208,37 @@ impl Asks {
                     ..crate::wire::Started::held_on(machine.clone(), held.clone(), Vec::new())
                 };
                 let _ = answer.send(Ok(Response::Started(Box::new(started))));
+            }
+            drop(reaching);
+        });
+        starts
+    }
+}
+
+impl Asks {
+    /// Stands in for a link reaching `machine`, whose far end refuses
+    /// each start asked of it in the words `why`, as an end does that
+    /// hands its node nothing, and anything else too. What this
+    /// answers holds each start it was asked, in order. The link
+    /// stands for as long as these asks do.
+    pub(crate) fn refusing_starts_as(
+        &self,
+        machine: &str,
+        why: &str,
+    ) -> Arc<Mutex<Vec<crate::wire::Start>>> {
+        let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut asked, reaching) = self.reach(machine, there);
+        let starts = Arc::new(Mutex::new(Vec::new()));
+        let (kept, why) = (starts.clone(), why.to_owned());
+        tokio::spawn(async move {
+            while let Some(Ask { asked, answer, .. }) = asked.recv().await {
+                if let Asked::Start(start) = asked {
+                    // Kept before it is answered, as a start begun is.
+                    kept.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(start);
+                }
+                let _ = answer.send(Err(why.clone()));
             }
             drop(reaching);
         });

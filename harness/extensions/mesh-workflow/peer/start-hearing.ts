@@ -1,7 +1,7 @@
 /**
  * A start hearing afresh: the classifier looked for, what an earlier
- * session took forgotten, a fresh watch on the transport with the
- * minute's look behind it, and the hub its own tells go to.
+ * session took forgotten, and a fresh watch on the transport with the
+ * minute's look behind it.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -12,10 +12,7 @@ import {
 	SLOW_LOOKUP,
 } from "../../../lib/classifier/jev.ts";
 import { settledWithin } from "../../../lib/internal/settled.ts";
-import { nodeSocket, tiesAmong } from "../../../lib/mesh/node.ts";
-import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { type Entry, handedIn } from "../glances.ts";
-import { keepHub } from "../tools/above.ts";
 import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import { MESH_CLASSIFIER_ENV, type MeshState } from "./mesh.ts";
@@ -80,29 +77,4 @@ export function hearAfresh(
 	clearInterval(m.lookClock);
 	m.lookClock = setInterval(f.lookOnTheClock, m.lookAgainMs);
 	m.lookClock.unref?.();
-	// Where the mesh's own tells and notices go on a quest with no
-	// mark, found now and kept, since they are said without waiting. A
-	// finding kept for want of anyone to hear it is told once one is.
-	m.hub?.stop();
-	m.hub = keepHub(
-		() =>
-			m.peer
-				? {
-						peer: m.peer,
-						presences: m.presences,
-						ties: () =>
-							tiesAmong(
-								[workerSocket(m.env), nodeSocket(m.env)],
-								m.peer?.addresses ?? [],
-							),
-					}
-				: undefined,
-		{
-			...m.hubTiming,
-			found: () => {
-				if (m.onNoModelUntold) f.tellNoModel(m.onNoModelUntold);
-				if (m.endingsUntold.length > 0) f.tellConcluded();
-			},
-		},
-	);
 }

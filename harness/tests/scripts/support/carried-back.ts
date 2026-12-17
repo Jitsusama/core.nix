@@ -38,12 +38,10 @@ import { inboxOf, takeSteers } from "../../../lib/mesh/steer.ts";
 import {
 	bareOrigin,
 	cloneAt,
-	folder,
 } from "../../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
-	machineIn,
 	piCarry,
 	piCarrySaid,
 } from "./carry-machines.ts";
@@ -92,9 +90,7 @@ export async function carriedToWhereItRan(
 	quest: string,
 	session: string,
 ) {
-	const cache = folder(made, "cache");
-	const from = await leavingWith(made, cache, quest, session);
-	const to = machineIn(made, "arriving", cache);
+	const { cache, from, to } = await leavingAndArriving(made, quest, session);
 	const before = join(to.home, "before");
 	const sessions = join(to.home, ".pi", "agent", "sessions");
 	const store = sessionFolderOf(sessions, before);

@@ -11,13 +11,13 @@ use super::*;
 const ADDRESS: &str = "HERE01";
 
 /// The pi that owns that session.
-const PI: i32 = P7003;
+pub(super) const PI: i32 = P7003;
 
 /// Skiff under `dir`, answering the program its machine declares as
 /// proving its surfaces, which the person's login runs, with one
 /// session listening there as [`ADDRESS`] that the pi [`PI`] is
 /// proved to own, and its steers' inboxes kept under `dir`.
-fn skiff_listening(dir: &Path) -> Shared<Memory> {
+pub(super) fn skiff_listening(dir: &Path) -> Shared<Memory> {
     let mut skiff = skiff_proving(dir, By::Person);
     let socket = dir.join("node.sock");
     let mut presence = listening("s-here", &[ADDRESS]);
