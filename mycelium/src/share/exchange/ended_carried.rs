@@ -30,7 +30,10 @@
 //! ([`Places::carried_on_a_word`]). The hold is that long and no
 //! longer: the quest's end stops its share and takes its scratch
 //! at the first look after, and its maker's next word that it
-//! knows the quest ends the share.
+//! knows the quest ends the share, but for a quest that hasn't
+//! ended on the machine landed on, whose share there stands for as
+//! long as that machine holds it on the other's own word
+//! ([`Places::holds_live_on_a_word`]).
 
 use std::collections::BTreeSet;
 use std::fs;
