@@ -37,7 +37,7 @@ import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
 import { isEphemeral, MESH_ENV, type MeshState } from "./mesh.ts";
-import type { SensingLoad } from "./node/sensing.ts";
+import type { SensingLoad } from "./sensing.ts";
 import { catchUpAtStart } from "./start-catch-up.ts";
 import { hearAfresh } from "./start-hearing.ts";
 import { pickUpKept } from "./start-kept.ts";
@@ -203,7 +203,7 @@ export function onSessionStart(
 		// A focus report that came before it was on the mesh again.
 		m.screen.onMesh(peer);
 		// Watches other extensions run may ask this load's watcher from
-		// here on (node/sensing.ts).
+		// here on (sensing.ts).
 		f.startSensing();
 		// In the handler's order, which the pieces lean on: what is picked
 		// up again is said before the hearing forgets what was seen and

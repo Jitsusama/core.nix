@@ -110,7 +110,7 @@ worker the line is still taken at its name, whatever answers at
 the path a node's own socket would have, and the log entry says it
 rests on the name alone. That stands until a worker's node can
 be asked who answers to an address; the one place it is asked is
-`answersElsewhere` in `peer/node/vouched.ts`.
+`answersElsewhere` in `peer/vouched.ts`.
 
 ## Clocks and Bounds
 

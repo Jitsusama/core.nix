@@ -99,11 +99,11 @@ import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
-import { workerLinkFor } from "./node/worker-linked.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { REFUSAL_ENTRY } from "./refusal-kept.ts";
 import { createStuckSaying } from "./stuck.ts";
 import { createWaits } from "./waits.ts";
+import { workerLinkFor } from "./worker-linked.ts";
 
 /** The state one peer starts with, on the mesh at these paths. */
 export function createState(

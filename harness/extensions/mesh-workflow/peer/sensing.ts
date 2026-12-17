@@ -20,10 +20,10 @@ import {
 	announceSenseWatcher,
 	createSenseWatcher,
 	type OwnSenseWatcher,
-} from "../../../../lib/mesh/sense-watch.ts";
-import { commandTray } from "../../../../lib/mesh/sensed.ts";
-import { SENSED_RUNS } from "../../../../lib/mesh/sensed-below.ts";
-import type { MeshState } from "../mesh.ts";
+} from "../../../lib/mesh/sense-watch.ts";
+import { commandTray } from "../../../lib/mesh/sensed.ts";
+import { SENSED_RUNS } from "../../../lib/mesh/sensed-below.ts";
+import type { MeshState } from "./mesh.ts";
 
 /** What announcing the watcher gives the parts that make and end the peer. */
 export interface SensingLoad {

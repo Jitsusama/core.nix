@@ -40,8 +40,8 @@ import type { Handing } from "./handing.ts";
 import type { Hearing } from "./hearing.ts";
 import type { HeavyWork } from "./heavy.ts";
 import { countLoad, delivered, handedMark, type MeshState } from "./mesh.ts";
-import type { SensingLoad } from "./node/sensing.ts";
 import { ownWindowNow } from "./own-window.ts";
+import type { SensingLoad } from "./sensing.ts";
 import { CARRY_NAME } from "./start.ts";
 
 /** Why a glance is recorded a second time, as its entry says it. */

@@ -105,12 +105,12 @@ import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
 import { ledBy, type MeshState } from "./mesh.ts";
-import { askNodeFor } from "./node/vouched.ts";
 import {
 	askAboutThisQuests,
 	keepFaultRoad,
 	shareThisQuests,
 } from "./own-landed.ts";
+import { askNodeFor } from "./vouched.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";

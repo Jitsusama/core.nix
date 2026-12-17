@@ -25,18 +25,15 @@
  * say is what its watch tells.
  */
 
-import { thisMachine } from "../../../../lib/internal/machine/machine.ts";
-import {
-	heldElsewhereIn,
-	sessionAddress,
-} from "../../../../lib/mesh/address.ts";
-import type { Message } from "../../../../lib/mesh/message.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { heldElsewhereIn, sessionAddress } from "../../../lib/mesh/address.ts";
+import type { Message } from "../../../lib/mesh/message.ts";
 import {
 	nodeSessionsAt,
 	nodeSocket,
 	servedAt,
-} from "../../../../lib/mesh/node.ts";
-import { readsAsNode, vouchedNow } from "../../../../lib/mesh/node-word.ts";
+} from "../../../lib/mesh/node.ts";
+import { readsAsNode, vouchedNow } from "../../../lib/mesh/node-word.ts";
 import {
 	readsAsReceptor,
 	type Served,
@@ -44,9 +41,9 @@ import {
 	unvouched,
 	VOUCH_AGAIN_MS,
 	vouchedOnly,
-} from "../../../../lib/mesh/receptor.ts";
-import { HELD_ELSEWHERE, UNVOUCHED } from "../../delivery.ts";
-import type { MeshState } from "../mesh.ts";
+} from "../../../lib/mesh/receptor.ts";
+import { HELD_ELSEWHERE, UNVOUCHED } from "../delivery.ts";
+import type { MeshState } from "./mesh.ts";
 
 /** The messages to route, and those dropped unshown, each with why. */
 export interface Vouched {

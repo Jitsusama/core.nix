@@ -95,7 +95,7 @@ export interface Local {
 	readonly nodeWord?: NodeWord;
 	/**
 	 * What serves the node's own word to this session, which on a worker
-	 * is nothing (peer/node/vouched.ts). Without it, the node is asked for none.
+	 * is nothing (peer/vouched.ts). Without it, the node is asked for none.
 	 */
 	readonly nodeWordServed?: Served;
 	/**

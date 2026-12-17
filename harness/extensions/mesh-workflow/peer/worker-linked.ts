@@ -7,8 +7,8 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { Transport } from "../../../../lib/mesh/transport.ts";
-import { heldAwayIn } from "../../../../lib/mesh/worker-given-up.ts";
+import type { Transport } from "../../../lib/mesh/transport.ts";
+import { heldAwayIn } from "../../../lib/mesh/worker-given-up.ts";
 import {
 	createWorkerLink,
 	keptIn,
@@ -16,12 +16,12 @@ import {
 	refusalText,
 	type WorkerLink,
 	type WorkerLinkOptions,
-} from "../../../../lib/mesh/worker-link.ts";
-import type { WorkerSends } from "../../../../lib/mesh/worker-sends.ts";
-import { workerSocket } from "../../../../lib/mesh/worker-socket.ts";
-import type { TidyKind } from "../../../../lib/mesh/worker-tidies.ts";
-import { WORKER_REFUSED } from "../../delivery.ts";
-import { uncountedTelling } from "../../uncounted-told.ts";
+} from "../../../lib/mesh/worker-link.ts";
+import type { WorkerSends } from "../../../lib/mesh/worker-sends.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import type { TidyKind } from "../../../lib/mesh/worker-tidies.ts";
+import { WORKER_REFUSED } from "../delivery.ts";
+import { uncountedTelling } from "../uncounted-told.ts";
 
 /**
  * The link to the node's worker socket where the machine names one, each

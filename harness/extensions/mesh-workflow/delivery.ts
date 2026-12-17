@@ -36,7 +36,7 @@ export const GLANCE = "mesh-glance";
  * node speaks as that the node didn't vouch for: a receptor's, dropped
  * unshown, a node's own question, read as any peer's, and a line that
  * a session elsewhere holds an address, which moved nothing
- * (peer/node/vouched.ts).
+ * (peer/vouched.ts).
  */
 export const UNVOUCHED = "mesh-unvouched";
 
@@ -44,7 +44,7 @@ export const UNVOUCHED = "mesh-unvouched";
  * The customType of the log entry for a line under a node's name that
  * a session on another machine answers to an address this one signed
  * with, which its own node bore out or, on a worker, couldn't be asked
- * (peer/node/vouched.ts), after
+ * (peer/vouched.ts), after
  * which it signs as itself until it starts or reloads again, and for
  * its own node's refusal of a presence, after which it answers to the
  * address no longer: written only when the word moved its signature,

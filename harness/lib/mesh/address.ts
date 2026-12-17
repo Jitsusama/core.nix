@@ -155,7 +155,7 @@ const HELD_ELSEWHERE =
  * can write and no node here vouches for (node-word.ts). So it is the
  * nudge to ask this machine's own node who answers to the address,
  * and is taken at its name only where that node can't be asked
- * (extensions/mesh-workflow/peer/node/vouched.ts). Read only from a node's
+ * (extensions/mesh-workflow/peer/vouched.ts). Read only from a node's
  * name and only when sent to `own` alone, so a word to the quest's
  * address never has its real holder asked to give it up.
  */

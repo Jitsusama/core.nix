@@ -86,7 +86,7 @@ hour at a time under the one job, an hour passing starts no turn,
 and a move carries it as `still`. One that names `seconds` ends
 then and says so, for a session with something to do at that time.
 A watch another extension runs, as of a change's checks, asks
-through the session's sense watcher ([`peer/node/sensing.ts`](../peer/node/sensing.ts),
+through the session's sense watcher ([`peer/sensing.ts`](../peer/sensing.ts),
 `lib/mesh/sense-watch.ts`), which says a sense of its own, marked
 as a watch's, and holds one wait on the tray for every such watch.
 The watcher ends with its load: as the session shuts down or

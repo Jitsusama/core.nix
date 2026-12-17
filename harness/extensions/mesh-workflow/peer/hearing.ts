@@ -110,13 +110,13 @@ import {
 	type MeshState,
 	STOPPED,
 } from "./mesh.ts";
+import { ownWindowNow } from "./own-window.ts";
 import {
 	heedHeldElsewhere,
 	sayUnvouched,
 	vouchedArrivals,
 	vouchedSince,
-} from "./node/vouched.ts";
-import { ownWindowNow } from "./own-window.ts";
+} from "./vouched.ts";
 
 /** Wakes kept to tell a later ask from a first, before they are let go. */
 const MOST_ASKED = 1000;
@@ -338,7 +338,7 @@ export function createHearing(m: MeshState, f: Handing) {
 		// judged leaves the rest undone (see session_shutdown).
 		const routedFor = m.peer;
 		// A name is only what its sender wrote, so what is done for the
-		// node alone waits on the node's own say (node/vouched.ts): a receptor's
+		// node alone waits on the node's own say (vouched.ts): a receptor's
 		// signal it doesn't serve is dropped, a line under its name is its
 		// word only where it said it at a socket, and a line that says a
 		// session elsewhere holds this peer's address only has the node
