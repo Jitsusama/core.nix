@@ -580,6 +580,25 @@ mod tests {
             side(&made, "footprint:memory"),
             &json!([{"said": "\u{2026}"}])
         );
+        // Each mark says how many of its cells say what they use, in a
+        // drawer of its own that an act of its opens.
+        let rest = " of its cells say what they use, and each of the rest says why on its own page";
+        for id in ["footprint", "footprint:processor", "footprint:memory"] {
+            let key = format!("row:network/ties.reef02:{id}");
+            let row = made.rows.iter().find(|row| row["key"] == key.as_str());
+            let row = row.expect("the row is made");
+            let why = row["drawer"]["facts"][0]["said"]
+                .as_str()
+                .unwrap_or_default();
+            let mut counts = why.split(' ').filter_map(|word| word.parse::<usize>().ok());
+            let (read, all) = (counts.next(), counts.next());
+            assert!(
+                why.ends_with(rest) && read.is_some() && read < all,
+                "{id} says how many of its cells are read, short of them all: {why}"
+            );
+            let acts = row["acts"].as_array().expect("its acts");
+            assert_eq!(acts.last(), Some(&page::peek()), "and {id} opens it");
+        }
     }
 
     // A network's Health judges the node's list of sessions, as Health's
@@ -597,11 +616,25 @@ mod tests {
                 ..read.survey()
             };
             let mail = place(&survey, "outside.mail").expect("the mail's network is listed");
-            side(&mail, "health")[0]["said"].clone()
+            let row = mail
+                .rows
+                .iter()
+                .find(|row| row["key"] == "row:network/outside.mail:health");
+            let why = row.map(|row| row["drawer"]["facts"][0]["said"].clone());
+            [
+                side(&mail, "health")[0]["said"].clone(),
+                why.unwrap_or_default(),
+            ]
         };
         assert_eq!(
             [health(false), health(true)],
-            [json!("\u{2026}"), json!("all well")],
+            [
+                [
+                    json!("\u{2026}"),
+                    json!("the watch of its cells hasn't answered yet")
+                ],
+                [json!("all well"), Value::Null]
+            ],
             "the sessions' list not counted read, what the network names is not ruled \
              out stuck; counted read, it names a receptor and no cell, so none is. What \
              counts it read through a node away is surveyed.rs's to hold"

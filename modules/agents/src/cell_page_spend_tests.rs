@@ -540,6 +540,88 @@ fn a_sum_over_a_cell_an_earlier_id_held_the_address_of_is_a_floor_that_says_so()
     );
 }
 
+// No figure says the unread mark alone (B3QV1X's rule, 2026-12-17): a
+// row that did said nothing of whether its figure was a moment away
+// or read by nothing at all.
+#[test]
+fn each_mark_of_a_cells_page_says_what_it_waits_on_in_its_drawer() {
+    let why = |inputs: &Inputs, cell: &str, id: &str| {
+        let row = page(inputs, cell)(id);
+        let marks = row["side"] == json!([{"said": "\u{2026}"}]);
+        let opens = row["acts"] == json!([{"key": "verb:details", "step": "drawer"}]);
+        let said = row["drawer"]["facts"][0]["said"].as_str();
+        said.filter(|_| marks && opens).map(str::to_owned)
+    };
+    let said = |said: &str| Some(said.to_owned());
+    let stuck = contract::inputs_but(|realm| {
+        realm["session"]["s-nets01"]["presence"]["stuck"] =
+            json!({"by": "session", "since": "soon"});
+    });
+    assert_eq!(
+        why(&stuck, "NETS01", "since"),
+        said("its record writes when in a form that isn't read here"),
+        "a time written in a form that can't be read"
+    );
+    let started = |by: Value| {
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["started_by"] = by;
+            realm["session"]["s-tide01"]["asked_by"] = Value::Null;
+        });
+        why(&inputs, "TIDE01", "started-by")
+    };
+    assert_eq!(
+        [started(Value::Null), started(json!(7))],
+        [
+            said("its node's record doesn't say who started it"),
+            said("its node names who started it in a word that isn't read here"),
+        ],
+        "a record that says nothing of who started it, and one that names nobody"
+    );
+    let unbudgeted = |budgets: Option<Value>| {
+        let mut inputs = contract::inputs();
+        inputs.budgets = budgets;
+        why(&inputs, "TIDE01", "spend:budget")
+    };
+    assert_eq!(
+        [unbudgeted(None), unbudgeted(Some(json!({"sessions": {}})))],
+        [
+            said("the budgets aren't read here now"),
+            said("the budgets name none for this cell"),
+        ],
+        "no book of budgets read, and one that names none for the cell"
+    );
+    let runless = contract::inputs_but(|realm| realm["spend"]["helpers"] = Value::Null);
+    assert_eq!(
+        why(&runless, "TIDE01", "spend:runs"),
+        said("the spend watch keeps no book of runs"),
+        "a Today read by a watch with no book of its runs"
+    );
+    let held = contract::inputs_but(|realm| {
+        realm["spend"]["findings"] = json!([{"key": "held"}]);
+    });
+    let no_reading = said("the spend watch has no reading now");
+    assert_eq!(
+        ["spend", "spend:today", "spend:runs"].map(|id| {
+            let row = page(&held, "TIDE01")(id);
+            row["drawer"]["facts"][0]["said"]
+                .as_str()
+                .map(str::to_owned)
+        }),
+        [no_reading.clone(), no_reading.clone(), no_reading],
+        "a day nothing read says so on the part, its Today and its runs alike"
+    );
+    let silent = contract::inputs_but(|realm| {
+        realm["session"]["s-tide01"]["held"] = json!("h-tide01");
+        realm["session"]["s-tide01"]["here"] = json!(true);
+        realm["uses"] = json!([]);
+    });
+    assert_eq!(
+        why(&silent, "TIDE01", "footprint:memory"),
+        said("its machine's node was asked a moment ago, and its answer follows"),
+        "a figure of what it uses says what its part's drawer does"
+    );
+}
+
 /// What `cell`'s drawer says rebuilding its context cost, then what
 /// its page's Context Rebuilt says at its right and what Return on it
 /// copies.
@@ -561,7 +643,11 @@ fn rebuilt(inputs: &Inputs, cell: &str) -> (Option<String>, Value, Value) {
 #[test]
 fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
     let said = |said: &str| (None, json!([said]), json!([said]));
-    let unread = (None, json!(["\u{2026}"]), json!([]));
+    // The mark's one act is the peek at why, which copies nothing.
+    let unread = (None, json!(["\u{2026}"]), json!([null]));
+    let why = |inputs: &Inputs, cell: &str| {
+        page(inputs, cell)("rebuilt")["drawer"]["facts"][0]["said"].clone()
+    };
     // As the watch writes a session that spent today and rebuilt under
     // a cent: named in its book of today, in no words.
     let inputs = contract::inputs_but(|realm| {
@@ -584,6 +670,14 @@ fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
          no word of rebuilding, and one it doesn't name, in the spans or nowhere, is \
          unread"
     );
+    assert_eq!(
+        why(&inputs, "NETS01"),
+        json!(
+            "the spend watch's reading doesn't name this cell, as of one that spent \
+             nothing or whose logs it wasn't brought"
+        ),
+        "a mark of a day the watch read says its reading doesn't name the cell"
+    );
     let spanless = contract::inputs_but(|realm| realm["spend"]["sessionsOver"] = Value::Null);
     let held = contract::inputs_but(|realm| {
         realm["spend"]["findings"] = json!([{"key": "held"}]);
@@ -591,6 +685,11 @@ fn a_cells_page_and_its_drawer_say_one_reading_of_what_rebuilding_cost() {
     let dayless = contract::inputs_but(|realm| realm["spend"]["sessionsToday"] = Value::Null);
     let mut shared = contract::inputs();
     shared.sharing = true;
+    assert_eq!(
+        why(&held, "TIDE01"),
+        json!("the spend watch has no reading now"),
+        "and a mark of a watch that read no day says so"
+    );
     assert_eq!(
         [&spanless, &held, &dayless, &shared].map(|inputs| rebuilt(inputs, "TIDE01")),
         [

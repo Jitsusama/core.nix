@@ -1503,4 +1503,128 @@ mod tests {
             "nothing can be started or updated there"
         );
     }
+
+    /// Why the row `id` of `made` says the unread mark: what its drawer
+    /// says, where its side is the mark and its last act opens it.
+    fn why<'a>(made: &'a Made, id: &str) -> Option<&'a str> {
+        let row = row(made, id);
+        let marks = row["side"] == json!([{"said": "\u{2026}"}]);
+        let opens = row["acts"].as_array().and_then(|acts| acts.last()) == Some(&page::peek());
+        let said = row["drawer"]["facts"][0]["said"].as_str();
+        said.filter(|_| marks && opens)
+    }
+
+    #[test]
+    fn each_mark_of_a_machines_page_says_what_it_waits_on() {
+        let read = Read::new();
+        let page = |machine: &Value| {
+            let survey = Survey {
+                machines: vec![machine],
+                ..read.survey()
+            };
+            place(&survey, "kestrel").expect("kestrel is listed")
+        };
+        let bare = page(&json!({"name": "kestrel", "state": "ready"}));
+        let said = |made: &Made, ids: &[&str]| -> Vec<Option<String>> {
+            let each = ids.iter().map(|id| why(made, id).map(str::to_owned));
+            each.collect()
+        };
+        let figures = [
+            "footprint:slice",
+            "footprint:traffic",
+            "footprint:queue",
+            "footprint:holds",
+            "footprint:node",
+            "footprint:up-since",
+            "health:link-drops",
+        ];
+        let causes = |causes: [&str; 7]| causes.map(|cause| Some(cause.to_owned())).to_vec();
+        let unreached = "its node doesn't reach it now, and what it last said isn't of now";
+        let elsewhere = "no node says what the agents' slice takes of another machine yet";
+        let unread_yet = "nothing reads it yet";
+        let drops = "the node says no count of its link's drops, as one from before it counted \
+                     them does";
+        assert_eq!(
+            said(&bare, &figures),
+            causes([
+                elsewhere,
+                "its node says no count of what its network carried",
+                "its node says nothing of heavy work in hand on it",
+                unread_yet,
+                "its record says nothing of what its node takes",
+                "its node says no time it booted that is read here",
+                drops,
+            ]),
+            "a machine elsewhere whose record says none of them says why of each"
+        );
+        let lost = page(&json!({"name": "kestrel", "state": "unreachable"}));
+        assert_eq!(
+            said(&lost, &figures),
+            causes([
+                elsewhere, unreached, unreached, unread_yet, unreached, unreached, drops
+            ]),
+            "one out of reach says that of what its node would say of it"
+        );
+        let young = page(&json!({
+            "name": "kestrel", "state": "ready", "here": true,
+            "measured_at": "2026-12-14T12:00:00Z",
+            "booted": {"at": "2026-12-14T02:00:00Z", "received": 5, "sent": 5},
+            "link": {"refused": {}},
+        }));
+        assert_eq!(
+            said(&young, &["footprint:slice", "footprint:traffic"]),
+            [
+                Some("it is read while a place shows it, and a rate takes two readings".to_owned()),
+                Some("it has been up under a day, and traffic is said as a day's".to_owned()),
+            ],
+            "this machine's slice waits on its own reader, and a day's traffic on a day up"
+        );
+        let untimed = page(&json!({"name": "kestrel", "state": "ready",
+            "link": {"dropped_last_day": 0, "refused": {}}}));
+        assert_eq!(
+            why(&untimed, "health:link-refused"),
+            Some("the node keeps no moment of the refusal"),
+            "a refusal with no moment kept says so"
+        );
+    }
+
+    #[test]
+    fn a_spend_part_that_says_a_mark_says_what_each_mark_waits_on() {
+        let read = Read::new();
+        let cause = |survey: &Survey, machine: &str| {
+            let made = place(survey, machine).expect("the machine is listed");
+            let row = row(&made, "spend");
+            let opens = row["acts"].as_array().and_then(|acts| acts.last()) == Some(&page::peek());
+            assert!(opens, "{machine}'s AI Spend opens why it says a mark");
+            row["drawer"]["facts"][0]["said"]
+                .as_str()
+                .map(str::to_owned)
+        };
+        let rent = "the spend watch says no rent of it now, and a lent machine costs something";
+        assert_eq!(
+            cause(&read.survey(), "osprey").as_deref(),
+            Some(rent),
+            "rent unread beside its cells' spend says why rent is"
+        );
+        let held = Survey {
+            spend_seen: SpendSeen::Unread,
+            ..read.survey()
+        };
+        let no_reading = "the spend watch has no reading now";
+        assert_eq!(
+            ["harbour", "heron"].map(|machine| cause(&held, machine)),
+            [Some(no_reading.to_owned()), Some(no_reading.to_owned())],
+            "a collection that read no day says so of its cells, beside rent or alone"
+        );
+        let nothing = json!({"sessionsOver": {}});
+        let unnamed = Survey {
+            spans: spend_spans::Book::bare(Some(&nothing)),
+            ..read.survey()
+        };
+        let short = cause(&unnamed, "osprey").unwrap_or_default();
+        assert!(
+            short.starts_with(rent) && short.contains("the spend watch has read 0 of "),
+            "rent unread and cells unread say both causes, rent's first: {short}"
+        );
+    }
 }
