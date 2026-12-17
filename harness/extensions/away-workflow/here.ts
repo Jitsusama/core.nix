@@ -173,9 +173,17 @@ export interface HereWants {
 	 * in other words; an answer listed as unseen is no such question.
 	 * A question their line was written to stands only as
 	 * {@link HereWants.settled} keeps it: the reply to them that asks
-	 * otherwise asks anew.
+	 * otherwise asks anew. What `ran` may have changed is weighed here
+	 * too, as {@link HereWants.ran} weighs it.
 	 */
 	asksAnew(ran: Ran | string): string | undefined;
+	/**
+	 * A run ended, whoever judges it and whether or not it is sent
+	 * back: what it may have changed is weighed, so a question kept
+	 * for the same ask in other words rests on every run since their
+	 * line, the ones nothing else here is told of among them.
+	 */
+	ran(run: Ran | undefined): void;
 	/**
 	 * A run their absence judges rests blocked, on `text`: what it is
 	 * blocked on is said for them, once while that line stands, as with
@@ -561,6 +569,7 @@ export function hereWants(
 			// back nor asked anew: the question asks by itself now.
 			unasked();
 		},
+		ran: (run) => ranOn(run),
 		asksAnew(ran) {
 			ranOn(ran);
 			const standing = wanting.standing("question");

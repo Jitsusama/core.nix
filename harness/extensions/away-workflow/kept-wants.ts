@@ -734,7 +734,11 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			session();
 			const kept = held.get("question");
 			if (kept?.writtenTo === undefined) return false;
-			logOutcome(kept, "reply", now, keptLine(said));
+			try {
+				logOutcome(kept, "reply", now, keptLine(said));
+			} catch {
+				// Unwritten: one fewer is counted, and the ask is said all the same.
+			}
 			return true;
 		},
 		asksOn(said) {

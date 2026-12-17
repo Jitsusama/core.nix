@@ -69,18 +69,18 @@ export const NOTHING_RUN: RunSummary = {
 
 /**
  * The tools a call to which changes nothing a question could rest
- * on: they read, or say where the session is on its own strip. Any
- * other call may have, a shell command and a tool nobody listed
- * among them: a question kept quiet rests on the run having changed
- * nothing, and a new choice left unrung costs its person more than a
- * bell for nothing.
+ * on: every act of theirs reads, or says where the session is on its
+ * own strip. Any other call may have, a shell command, a tool with
+ * one act that writes and a tool nobody listed among them: a
+ * question kept quiet rests on the run having changed nothing, and a
+ * new choice left unrung costs its person more than a bell for
+ * nothing.
  */
 const READS: ReadonlySet<string> = new Set([
 	"read",
 	"grep",
 	"find",
 	"ls",
-	"lsp",
 	"web_search",
 	"web_read",
 	"result_query",

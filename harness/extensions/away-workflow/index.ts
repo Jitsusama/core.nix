@@ -867,6 +867,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		latest = ctx;
 		const ran = run;
 		run = NOTHING_RUN;
+		here.ran(ran);
 		const fromOutside = takeStoppedFromOutside();
 		// A stopped run answers no send-back: the next bare wait starts afresh.
 		if (settledAborted(event) || ran.aborted) {

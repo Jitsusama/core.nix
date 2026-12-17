@@ -15,12 +15,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Ran } from "../../../extensions/away-workflow/here.ts";
+import { readKept } from "../../../lib/internal/session/kept-wants.ts";
 import { askingIn } from "./support/asking.ts";
 
 const ASK =
 	"Needs you: whether I override the review bot's check in your name on the conductor and program layers, so the four layers merge as soon as the checks are green.";
 const REWORDED =
 	"Needs you: whether I override the review bot's check in your name on the conductor and program layers. If yes, the four layers merge as soon as the checks are green.";
+/** The ask narrowed by what their line said: its opening and most of its words kept. */
+const NARROWED =
+	"Needs you: whether I override the review bot's check in your name on the conductor and program layers, or on the conductor layer alone as you said.";
 const OTHER = "Needs you: which region should the new store open in first?";
 /** The line of an ask, as a session's wants keep it. */
 const lineOf = (ask: string) => ask.slice("Needs you: ".length);
@@ -63,6 +67,39 @@ describe("the same ask in other words, after a line of theirs and a run that cha
 			first?.ask?.raised,
 		);
 		expect(wants.standing("question")?.said).toBe(lineOf(REWORDED));
+	});
+
+	it("is kept so in its file, with the parts the reply says under its mark", () => {
+		const { ends, first } = writtenTo();
+		const run = ran(`${REWORDED}\nHolds up: the four layers.`, 0);
+
+		ends(run);
+
+		const kept = readKept("sess-reworded", dir);
+		expect(kept).toEqual([
+			expect.objectContaining({
+				said: lineOf(REWORDED),
+				since: first?.since,
+				parts: { holdsUp: "the four layers." },
+			}),
+		]);
+		expect(kept?.[0], "the mark is off").not.toHaveProperty("writtenTo");
+	});
+
+	// What the ruling takes as its cost: the ask their line narrowed
+	// opens as the ask did, and is kept with no bell. Its log line, with
+	// both lines whole, is how such a one is found.
+	it("keeps an ask their line narrowed too, and its log line says both lines", () => {
+		const { ends, ended, logged } = writtenTo();
+
+		ends(ran(NARROWED, 0));
+
+		expect(ended("question"), "it never ended").toBe(false);
+		expect(logged[0]).toMatchObject({
+			reworded: true,
+			asked: lineOf(ASK),
+			askedAs: lineOf(NARROWED),
+		});
 	});
 
 	it("writes one line to its log: kept by the reply, reworded, with the line it stood on and the line it is asked on", () => {
@@ -112,6 +149,28 @@ describe("the same ask in other words, after a line of theirs and a run that may
 		ends(ran(REWORDED, 0));
 
 		expect(ended("question"), "the one they wrote to ended").toBe(true);
+	});
+
+	it("is a new ask though a second line of theirs came since, while the first still marked it", () => {
+		const { ends, ended, here } = writtenTo();
+		here.ran(ran(REWORDED, 1));
+		here.wrote(Date.now() + 2_000);
+
+		ends(ran(REWORDED, 0));
+
+		expect(ended("question"), "the one they wrote to ended").toBe(true);
+	});
+
+	it("is a new ask in a session loaded anew with the mark on, which knows of no run before", () => {
+		writtenTo();
+		const loaded = askingIn(dir, "sess-reworded");
+		loaded.here.restore();
+		loaded.wants.written(new Date());
+		expect(loaded.marked(), "the question is marked").toBe(true);
+
+		loaded.ends(ran(REWORDED, 0));
+
+		expect(loaded.ended("question"), "the one they wrote to ended").toBe(true);
 	});
 
 	it("is kept again once a later line of theirs starts a run that changes nothing", () => {

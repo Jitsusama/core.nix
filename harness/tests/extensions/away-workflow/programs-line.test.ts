@@ -33,6 +33,8 @@ const FIRST = new Date(Date.now() - 27 * 60_000).toISOString();
 const ASK = "merge it now, or hold it for the release?";
 /** The reply that asked it, kept with it: its mark is what tells it asks. */
 const ASKED = `The head is ready.\n\nNeeds you: ${ASK}`;
+/** The same ask in other words: it opens as the ask does and says more. */
+const REWORDED = `${ASK} The head is ready either way.`;
 /**
  * What a node starts a session it carried with, letter for letter as
  * mycelium's carry says it (`carry_on`), the machine's name apart.
@@ -101,14 +103,15 @@ function activate() {
 			const params = { goal: "carry on with the plan" };
 			await tool.execute("t1", params, undefined, undefined, ctx as never);
 		},
-		/** A run ends on `text`. */
-		async runEnds(text: string) {
+		/** A run ends on `text`, having called each tool of `calls`. */
+		async runEnds(text: string, calls: readonly string[] = []) {
+			const called = calls.map((name) => ({ type: "toolCall", name }));
 			await fire("agent_end", {
 				messages: [
 					{
 						role: "assistant",
 						stopReason: "stop",
-						content: [{ type: "text", text }],
+						content: [...called, { type: "text", text }],
 					},
 				],
 			});
@@ -226,6 +229,45 @@ describe("a question a session was carried with", () => {
 				cause: "unmarked",
 			},
 		]);
+	});
+});
+
+// On 17 December 2026 a question rang, its person typed a line asking
+// it back, and the reply ended on the same ask in other words: a second
+// row rose and rang for nothing.
+describe("the ask they wrote to, asked in other words by the reply to their line", () => {
+	it("stays the one want, the mark off and its words the new ones, where the run only read", async () => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+
+		await session.runEnds(`Only the merge.\n\nNeeds you: ${REWORDED}`, [
+			"read",
+		]);
+
+		expect(new Set(session.known()), "one want, never ended").toEqual(
+			new Set([wantId("question", FIRST)]),
+		);
+		expect(readKept(SESSION)).toEqual([
+			expect.objectContaining({ said: REWORDED, since: FIRST }),
+		]);
+		expect(readKept(SESSION)?.[0]).not.toHaveProperty("writtenTo");
+		expect(session.logged()).toMatchObject([
+			{ cause: "reply", reworded: true, asked: ASK, askedAs: REWORDED },
+		]);
+	});
+
+	it("is over, and the ask a new one, where the run ran a command, though the ask sent back is said again by words alone", async () => {
+		await session.fire("session_start");
+		await session.reads("what do you want me to look at?");
+		const reply = `Only the merge.\n\nNeeds you: ${REWORDED}`;
+
+		await session.runEnds(reply, ["bash"]);
+		await session.runEnds(reply);
+
+		expect(session.known(), "the one they wrote to ended").toContain(
+			"question ended",
+		);
+		expect(session.logged().at(0)).toMatchObject({ cause: "other ask" });
 	});
 });
 
