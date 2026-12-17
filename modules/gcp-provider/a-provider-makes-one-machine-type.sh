@@ -14,10 +14,9 @@ provider=$1
 work=$(mktemp -d)
 export HOME=${work}/home XDG_STATE_HOME=${work}/state CLOUD=${work}/cloud ASKED=${work}/asked
 export LC_ALL=C
-mkdir -p "${HOME}" "${CLOUD}"
-touch "${ASKED}"
 state=${XDG_STATE_HOME}/kept-apart/gcp-provider
-mkdir -p "${state}"
+mkdir -p "${HOME}" "${CLOUD}" "${state}"
+touch "${ASKED}"
 printf '%s\n' '{"image":"made-gcp-machine-node-standin","id":"4485624313914713517"}' \
   >"${state}/images.jsonl"
 
