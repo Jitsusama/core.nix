@@ -1,9 +1,10 @@
 /**
- * The one telling at the bound: on a worker machine that was never
- * sent the word `laid`, a session whose row for the person's say is
- * still unmarked two minutes after it was written is told so once, in
- * a line that starts its turn, since nothing else wakes a session at
- * rest there. Once the machine was sent the word, nothing is told.
+ * The one telling at the bound: on a worker machine, a session whose
+ * row for the person's say is still unmarked two minutes after it was
+ * written is told so once, in a line that starts its turn, since
+ * nothing else wakes a session at rest there. The bound is the same
+ * whether or not the machine was ever sent the word `laid` for
+ * another row, and a word that comes later tells nothing.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -92,7 +93,7 @@ function sessionHolding(
 	return { folder, waiting, sent, waits: createWaits(m) };
 }
 
-describe("a row for the person's say on a worker machine never sent the word laid", () => {
+describe("a row for the person's say on a worker machine the word laid has not come for", () => {
 	it("is told to its session once, in a line that starts its turn, two minutes after it was written", async () => {
 		const one = sessionHolding([row()]);
 
@@ -103,7 +104,7 @@ describe("a row for the person's say on a worker machine never sent the word lai
 		expect(one.sent.length, "one line").toBe(1);
 		expect(one.sent[0]?.turn, "that starts its turn").toBe(true);
 		expect(one.sent[0]?.said).toBe(
-			`Not confirmed at the person's side: the row ${ROW} this session wrote for their say is not marked laid, and their machine's to-do daemon has never said the word \`laid\` to this machine, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that a word typed in this session can't end it. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`,
+			`Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${ROW} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that a word typed in this session can't end it. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`,
 		);
 
 		await one.waits.tellUnlaid(DUE + 60_000);
@@ -133,15 +134,18 @@ describe("a row for the person's say on a worker machine never sent the word lai
 		expect(one.sent.map((line) => line.as)).toEqual(["followUp"]);
 	});
 
-	it("is told to no session once this machine was sent the word, for this row or any", async () => {
+	it("is told the same on a machine that was sent the word for another row, and nothing once its own word comes later", async () => {
 		const one = sessionHolding([row()]);
 		// Another item's word, which marks nothing of this row.
 		takeLaid(one.waiting, { want: `to-do:${QUEST}:gone`, raised: 3 });
 
 		await one.waits.tellUnlaid(DUE);
+		expect(one.sent.length, "the same bound everywhere").toBe(1);
+		const own = { want: `to-do:${QUEST}:${ROW}`, raised: WRITTEN };
+		expect(takeLaid(one.waiting, own), "its word, late").toBe(true);
 		await one.waits.tellUnlaid(DUE + 3_600_000);
 
-		expect(one.sent).toEqual([]);
+		expect(one.sent.length, "nothing is told of the late word").toBe(1);
 	});
 
 	it.each([

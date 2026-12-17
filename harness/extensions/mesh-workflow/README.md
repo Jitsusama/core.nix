@@ -279,22 +279,20 @@ Pieces, so a change to one piece touches that piece's note.
     alone, from its to-do program, naming the row's key and the
     saying it was laid for. It starts no turn and tells the
     session nothing; it marks the row for that saying
-    (`lib/mesh/waiting-laid.ts`), and this machine as one that
-    was sent the word. A later call reads the marks: a row marked
-    for the saying it was last written under holds the session as
-    a row at home does; unmarked on a machine that was sent the
-    word, it is not confirmed yet and the session rests; unmarked
-    on a machine never sent it, the session puts the ask to them
-    on its own `Needs you:` line, once. The first answer names no
-    such line, which would be a second row for one hold once
-    theirs is laid. So that a session at rest on a machine never
-    sent the word still asks, it is told once, in a line that
-    starts its turn, of a row unmarked two minutes after it was
-    written; the two minutes bound a wait on the word, and the
-    telling goes once every machine of the person's says it
-    (`UNLAID_AFTER_MS` there). Until then such a machine,
-    with the person's machine asleep past the two minutes, may
-    show them the ask beside the row once it wakes. Such a row is
+    (`lib/mesh/waiting-laid.ts`). A later call reads the mark: a
+    row marked for the saying it was last written under holds the
+    session as a row at home does; unmarked, it is not confirmed
+    yet and the session rests. The first answer names no
+    `Needs you:` line, which would be a second row for one hold
+    once theirs is laid. So that no hold rests seen by nobody,
+    the session is told once, in a line that starts its turn, of
+    a row unmarked two minutes after it was written, on any
+    worker machine, and puts the ask to them on its own
+    `Needs you:` line, once; a later call then says that ask
+    stands, word for word. The two minutes bound a wait on the
+    word (`UNLAID_AFTER_MS` there); a word that comes after them
+    tells the session nothing and takes no ask back, so the ask
+    may stand beside the row once their machine lays it. Such a row is
     not taken back where no steward was told, so their own answer
     by the presence still finds it. A record that names nobody
     has no row written on a worker machine where nothing shows

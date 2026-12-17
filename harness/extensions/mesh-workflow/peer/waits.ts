@@ -89,10 +89,10 @@ export function createWaits(m: WaitsOn) {
 	};
 	/**
 	 * Tell this session, once, of the row for the person's say it wrote
-	 * that stands unmarked on a machine never sent the word `laid`
-	 * (lib/mesh/waiting-laid.ts): a turn of its own when idle, since nothing else wakes
-	 * a session at rest where their machine can't draw the row, and
-	 * after the run under way if not. It rings nothing, and nothing ends.
+	 * that stands unmarked two minutes on, the word `laid` not come for
+	 * it (lib/mesh/waiting-laid.ts): a turn of its own when idle, since
+	 * nothing else wakes a session at rest on a row nothing confirms,
+	 * and after the run under way if not. It rings nothing, and nothing ends.
 	 */
 	const tellUnlaid = async (now = Date.now()) => {
 		const { waiting, ctx } = m;

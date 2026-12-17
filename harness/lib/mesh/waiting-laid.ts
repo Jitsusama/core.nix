@@ -1,6 +1,6 @@
 /**
  * The mark that an item waiting on the person is laid at their side,
- * and the mark that this machine was ever sent the word that says so.
+ * and the one telling of a row that stands without it.
  *
  * On a worker machine no launcher reads the folder an item is written
  * in: the person's own machine reads it from the session's presence
@@ -12,12 +12,11 @@
  * later number and is unconfirmed until the word for that saying, and
  * a settled item takes its mark with it.
  *
- * The other mark is the machine's: a file in the folder of what
- * waits, there once any session on this machine has taken a
- * well-formed `laid`, whatever it named. It tells a machine whose
- * person's daemon says the word, where an unmarked item is only not
- * confirmed yet, from one that daemon has never reached, where no
- * word will ever come and a session has to ask them by its own road.
+ * A row a session's own end wrote that stands unmarked two minutes
+ * on is told to that session once, which then asks them by its own
+ * road ({@link unlaidToTell}): the same bound on every worker
+ * machine, whether or not the word ever came for another row there,
+ * so no hold rests seen by nobody.
  *
  * A session takes the word by {@link takeLaid}. It starts no turn and
  * writes no line a session reads: what reads the mark is the
@@ -30,9 +29,6 @@
  * since nothing of the person's is lost by it.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { access } from "node:fs/promises";
-import { join } from "node:path";
 import { isOwnEndRow } from "./remains.ts";
 import type { Steer } from "./steer.ts";
 import { TO_DO_WANT } from "./steer-laid.ts";
@@ -62,6 +58,20 @@ export interface LaidWaiting {
 /** Whether `item` is laid at the person's side as it was last said. */
 export function isLaid(item: Pick<WaitingItem, "said" | "laid">): boolean {
 	return item.laid !== undefined && item.laid === item.said;
+}
+
+/**
+ * Whether the session that wrote `item` was told, at the bound, that
+ * it stands unmarked as it was last said, and so wrote its ask.
+ */
+export function unlaidAsked(
+	item: Pick<WaitingItem, "said" | "laid" | "unlaidTold">,
+): boolean {
+	return (
+		!isLaid(item) &&
+		item.unlaidTold !== undefined &&
+		item.unlaidTold === item.said
+	);
 }
 
 /**
@@ -114,43 +124,8 @@ function markUnlaidTold(
 }
 
 /**
- * The machine's mark, in the `folder` of what waits: named with a dot
- * and no `.json`, so no reader of the folder takes it for a hypha's
- * file.
- */
-function laidWordFile(folder: string): string {
-	return join(folder, ".laid-word-heard");
-}
-
-/** Whether any session on this machine was ever sent the word `laid`. */
-export function laidWordHeard(folder: string): boolean {
-	return existsSync(laidWordFile(folder));
-}
-
-/** {@link laidWordHeard}, read off the thread. */
-async function laidWordHeardOff(folder: string): Promise<boolean> {
-	return access(laidWordFile(folder)).then(
-		() => true,
-		() => false,
-	);
-}
-
-/**
- * Keep that this machine was sent the word `laid`, at `now`. It is
- * written once and never taken away: a machine the person's daemon
- * has reached stays one it reaches.
- */
-function keepLaidWordHeard(folder: string, now = new Date()): void {
-	if (laidWordHeard(folder)) return;
-	mkdirSync(folder, { recursive: true });
-	writeFileSync(laidWordFile(folder), `${now.toISOString()}\n`);
-}
-
-/**
  * Take the machine's word that the item `word` names is laid at the
- * person's side: whether it marked an item of this session's. Any
- * well-formed word marks this machine as sent it, whether or not its
- * key still names an item here.
+ * person's side: whether it marked an item of this session's.
  */
 export function takeLaid(
 	waiting: LaidWaiting,
@@ -160,7 +135,6 @@ export function takeLaid(
 	const { want, raised } = word;
 	if (want === undefined || raised === undefined) return false;
 	try {
-		keepLaidWordHeard(waiting.folder, now);
 		const quest = waiting.quest();
 		const owner = waiting.owner?.();
 		const opens = `${TO_DO_WANT}${quest}:`;
@@ -182,40 +156,34 @@ export function takeLaid(
 
 /**
  * How long a row for the person's say may stand unmarked, on a worker
- * machine never sent the word `laid`, before its session is told.
+ * machine, before its session is told.
  *
  * This bounds a wait on a named thing, the word `laid` for the row,
  * and is no schedule: nothing is done every two minutes, and a row
  * marked inside them is told nothing. It is long enough for a
  * presence to cross a link and a daemon's word to come back.
  *
- * The telling is for one case alone: a machine the person's to-do
- * daemon has never said the word to, where no word will come for any
- * row, the row can't be drawn at their side, and nothing else wakes a
- * session at rest to say so. Once this machine is sent the word the
- * telling is silent for every session on it, and an unmarked row past
- * its two minutes is only not confirmed yet, which its session reads
- * at its next call and is woken for by nothing.
+ * The bound is the same wherever the word has not come for that
+ * saying, whether or not this machine was ever sent it for another
+ * row: a row the word never comes for would else rest unconfirmed
+ * with its session at rest, a hold seen by nobody. Nothing wakes a
+ * session at rest to say so but this telling. A word that comes
+ * after it tells the session nothing and takes no ask back.
  *
- * What ends this branch for good: every machine of the person's whose
- * to-do daemon reads worker machines' presences says the word, which
- * the keeper of that daemon says once it is so. `unlaidToTell`, its
- * caller in extensions/mesh-workflow/peer/waits.ts, `unlaidTold`, the
- * item's `unlaidTold` and this bound's row in data/clocks/ are deleted
- * then, with the machine's mark if nothing else reads it.
- *
- * Known wrong until then: a machine never yet sent the word, whose
- * person's machine sleeps past the two minutes, tells its session
- * once, and the ask that session writes may stand beside the row once
- * their machine wakes and lays it. The first `laid` this machine
- * hears ends that for every later row.
+ * Known wrong: a row whose word comes later than the two minutes, as
+ * where the person's machine sleeps past them or its to-do daemon
+ * does not say the word yet, has its session ask once, and that ask
+ * stands beside the row once their machine lays it. That it shows
+ * once is for the launcher to keep, by drawing no such row of a
+ * session while an ask of that session stands on their list; until
+ * it does, both show.
  */
 export const UNLAID_AFTER_MS = 2 * 60_000;
 
 /**
  * The row for the person's say this session wrote that it is to be
  * told stands unmarked, at `now` in milliseconds, or nothing: only on
- * a worker machine (`far`) that was never sent the word, for a row
+ * a worker machine (`far`), for a row
  * its own end laid ({@link isOwnEndRow}), unmarked for the saying it
  * was last written under two minutes or more ago, and once for that
  * saying, which is kept on the row as this answers. An item mesh_wait
@@ -240,7 +208,6 @@ export async function unlaidToTell(
 			now - one.said >= UNLAID_AFTER_MS,
 	);
 	if (due?.said === undefined) return undefined;
-	if (await laidWordHeardOff(waiting.folder)) return undefined;
 	const { said } = due;
 	const item = { quest, id: due.id, session: owner.session };
 	const tell = () => markUnlaidTold(waiting.folder, item, said, new Date(now));
@@ -250,5 +217,5 @@ export async function unlaidToTell(
 
 /** What a session is told of the row `id` it wrote that stands unmarked. */
 export function unlaidTold(id: string): string {
-	return `Not confirmed at the person's side: the row ${id} this session wrote for their say is not marked laid, and their machine's to-do daemon has never said the word \`laid\` to this machine, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that a word typed in this session can't end it. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`;
+	return `Not confirmed at the person's side two minutes on: their machine's to-do daemon has not said the word \`laid\` for the row ${id} this session wrote for their say, so nothing here can tell whether they can read it. Put it to them by this session's own road, once: end this reply on a \`Needs you:\` line (\`Blocked:\` while they are away) saying what is undelivered and what ending now would leave undone, offering that this session carry on or stay resting, and saying plainly that a word typed in this session can't end it. Where this session already wrote that line, it stands word for word: write no other. Nothing ends, and the row stands for their own answer.`;
 }

@@ -3,5 +3,5 @@
 	"where": "lib/mesh/waiting-laid.ts",
 	"number": 2,
 	"unit": "min",
-	"why": "How long a row a session wrote for the person's say may stand unmarked, on a worker machine never sent the word laid, before that session is told once to ask them in its reply. It bounds a wait on a named thing, the word for that row, and is no schedule: a row marked inside it is told nothing, and on a machine that was sent the word nothing is told at all. Long enough for a presence to cross a link and a daemon's word to come back. It goes, with the telling, once every machine of the person's says the word."
+	"why": "How long a row a session wrote for the person's say may stand unmarked, on a worker machine, before that session is told once to ask them in its reply. It bounds a wait on a named thing, the word laid for that row, and is no schedule: a row marked inside it is told nothing, and a word that comes after it tells nothing and takes no ask back. The same bound on every worker machine, so no hold rests seen by nobody. Long enough for a presence to cross a link and a daemon's word to come back."
 }

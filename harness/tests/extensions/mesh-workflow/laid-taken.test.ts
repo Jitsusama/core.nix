@@ -17,7 +17,7 @@ import {
 	type WaitingItem,
 	waitingOf,
 } from "../../../lib/mesh/waiting.ts";
-import { isLaid, laidWordHeard } from "../../../lib/mesh/waiting-laid.ts";
+import { isLaid } from "../../../lib/mesh/waiting-laid.ts";
 
 const ADDRESS = "A1B2C3";
 const SESSION = "s-laid";
@@ -185,15 +185,5 @@ describe("the machine's word that a to-do is laid at the person's side, taken", 
 
 		expect(one.kept()).toEqual([held]);
 		expect(one.reached).toEqual([]);
-	});
-
-	it("keeps that this machine was sent the word, whether or not its key still matches", () => {
-		const one = sessionHolding([item()]);
-		expect(laidWordHeard(one.waiting), "never sent it").toBe(false);
-
-		one.said({ want: `to-do:${QUEST}:gone`, raised: 3 });
-
-		expect(laidWordHeard(one.waiting), "sent it now").toBe(true);
-		expect(one.kept().map(isLaid), "and marks no item by it").toEqual([false]);
 	});
 });

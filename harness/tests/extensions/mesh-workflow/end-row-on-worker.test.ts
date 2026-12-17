@@ -11,7 +11,8 @@
  * The row reads as laid at their side only once their machine's to-do
  * daemon has said the word `laid` for it (lib/mesh/steer-laid.ts):
  * marked, a later call answers as at home; unmarked, it answers by
- * whether this machine was ever sent the word. And a hypha whose
+ * whether the session was told at the two-minute bound that the word
+ * has not come, and so wrote its ask. And a hypha whose
  * record names nobody, where nothing shows the person asked for its
  * work, has no row written at all.
  */
@@ -23,7 +24,11 @@ import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
 import { flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { saidAt } from "../../../lib/mesh/remains.ts";
 import { waitingOf } from "../../../lib/mesh/waiting.ts";
-import { takeLaid } from "../../../lib/mesh/waiting-laid.ts";
+import {
+	takeLaid,
+	UNLAID_AFTER_MS,
+	unlaidToTell,
+} from "../../../lib/mesh/waiting-laid.ts";
 import {
 	agreed,
 	dir,
@@ -120,6 +125,10 @@ const own = () => ({
 const saidLaid = (id: string, raised: number | undefined) =>
 	takeLaid(own(), { want: `to-do:${QUEST}:${id}`, raised });
 
+/** The session told, at the bound, that the word has not come for its row. */
+const toldUnlaid = async () =>
+	unlaidToTell(own(), true, (rowNow()?.said ?? 0) + UNLAID_AFTER_MS);
+
 /** The names of the to-dos the session's presence says. */
 const inPresence = () => ownPresence()?.toDos?.map((one) => one.id) ?? [];
 
@@ -206,11 +215,12 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 		expect(quits).toEqual([]);
 	});
 
-	it("answers a later call that the row is unanswered and unconfirmed, holding it on nobody still", async () => {
+	it("answers a later call, once told the word has not come, that the ask it wrote stands, holding it on nobody still", async () => {
 		stewarded();
 		askedByPerson();
 		const { end, fire, quits } = await ending();
 		await end({ undelivered: UNDELIVERED });
+		expect((await toldUnlaid())?.id, "told at the bound").toBe(ROW);
 
 		const again = await end();
 
@@ -266,13 +276,11 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 		expect(again).not.toMatch(/holds this session/u);
 	});
 
-	it("answers a later call, unmarked on a machine that was sent the word, that it is not confirmed yet, and asks for no line", async () => {
+	it("answers a later call, before it is told the word has not come, that it is not confirmed yet, and asks for no line", async () => {
 		stewarded();
 		askedByPerson();
 		const { end, fire, quits } = await ending();
 		await end({ undelivered: UNDELIVERED });
-		// Another item's word: this machine's daemon link is live.
-		saidLaid("another-item", 3);
 
 		const again = await end();
 
@@ -281,9 +289,11 @@ describe("a session on a worker machine ending itself on the person's ask", () =
 		);
 		expect(again).toContain(UNCONFIRMED);
 		expect(again).toContain(
-			"Their machine's to-do daemon has said the word `laid` to this machine before and has not said it for this row, so the row is not confirmed at their side yet.",
+			"Their machine's to-do daemon has not said the word `laid` for this row, so it is not confirmed at their side yet.",
 		);
-		expect(again).toContain("Write no `Needs you:` line for it");
+		expect(again).toContain(
+			"Write no `Needs you:` line for it now: this session is told if the word has not come two minutes after the row was written.",
+		);
 		expect(again, "no ask is written or said again").not.toMatch(
 			/end this reply on|already wrote/u,
 		);

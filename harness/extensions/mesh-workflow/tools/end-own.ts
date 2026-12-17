@@ -22,7 +22,7 @@ import { rowName, saidAt } from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
 import { personMayHaveAskedStart } from "../../../lib/mesh/started-own.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
-import { isLaid, laidWordHeard } from "../../../lib/mesh/waiting-laid.ts";
+import { isLaid, unlaidAsked } from "../../../lib/mesh/waiting-laid.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { sayToDos, waitOnPerson } from "../wait.ts";
 import { waitTold } from "./ask.ts";
@@ -86,16 +86,12 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 	// steward is told, and neither says the person's side holds it: only
 	// their machine's to-do daemon does, by the mark its word leaves.
 	const far = at.onARoom === true;
-	const marked = () =>
-		waiting !== undefined &&
-		quest !== undefined &&
-		(waitingKnown(waiting.folder, quest)?.some(
-			(item) =>
-				item.id === row &&
-				item.owner?.session === at.peer.session &&
-				isLaid(item),
-		) ??
-			false);
+	const written = () =>
+		waiting === undefined || quest === undefined
+			? undefined
+			: waitingKnown(waiting.folder, quest)?.find(
+					(item) => item.id === row && item.owner?.session === at.peer.session,
+				);
 	// Said in its presence, and the steward told as a courtesy: whether
 	// that line went is said, and decides nothing.
 	const told = (outcome: ReturnType<typeof waitOnPerson>) => {
@@ -104,10 +100,12 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 	};
 	return {
 		get side() {
-			if (!far || marked()) return "laid" as const;
-			return waiting !== undefined && laidWordHeard(waiting.folder)
-				? ("awaited" as const)
-				: ("unheard" as const);
+			if (!far) return "laid" as const;
+			const item = written();
+			if (item !== undefined && isLaid(item)) return "laid" as const;
+			return item !== undefined && unlaidAsked(item)
+				? ("asked" as const)
+				: ("awaited" as const);
 		},
 		state: (since, now) => {
 			if (waiting === undefined || quest === undefined) return "gone";

@@ -170,9 +170,9 @@ export interface WaitingItem {
 	 */
 	readonly laid?: number;
 	/**
-	 * The saying its session was told stands unmarked, on a worker
-	 * machine never sent the word `laid`, so it is told once
-	 * (waiting-laid.ts).
+	 * The saying its session was told stands unmarked two minutes on,
+	 * on a worker machine, so it is told once and a later call knows
+	 * its ask was written (waiting-laid.ts).
 	 */
 	readonly unlaidTold?: number;
 	/**

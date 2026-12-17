@@ -140,12 +140,12 @@ export interface OwnEnding {
 		 * session's presence, only once their machine's to-do daemon has
 		 * said the word `laid` for the saying it was last written under
 		 * (lib/mesh/waiting-laid.ts). Until then it holds the session on
-		 * nobody and nothing ends: `awaited`, on a machine that was sent
-		 * the word for some row, where this row is only not confirmed yet;
-		 * `unheard`, on a machine never sent it, where no word will come
-		 * and the session asks them by its own road.
+		 * nobody and nothing ends: `awaited`, where the session was not
+		 * yet told the word has not come and the row is only not
+		 * confirmed yet; `asked`, once it was told so at the bound and
+		 * asked them by its own road.
 		 */
-		readonly side: "laid" | "awaited" | "unheard";
+		readonly side: "laid" | "awaited" | "asked";
 		/**
 		 * Where the row laid at `since` stands at `now`: it waits, also
 		 * where the rows can't be read; the session was told within the
@@ -323,9 +323,10 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * said only of what is confirmed there, so the session is told it is
  * held on nobody. Nothing ends: an end would take its presence and the
  * row with it, and close what the person asked for with no say of
- * theirs. What it does then is said after this, by whether the word
- * `laid` can come for the row: it rests, or it asks them by the road
- * that is its own, an ask in its reply.
+ * theirs. What it does then is said after this, by whether it was
+ * told at the bound that the word `laid` has not come for the row: it
+ * rests, or it asks them by the road that is its own, an ask in its
+ * reply.
  *
  * The ask offers only what an answer to it can do today. Their say is
  * kept from their own answer to the row alone (wait.ts), so a word to
@@ -340,18 +341,18 @@ const UNCONFIRMED =
  * What a session does about such a row as it is first written: it
  * rests, and writes no ask. Their machine's to-do daemon says `laid`
  * for the row once it stands at their side, and an ask in the
- * session's reply would then be a second row for one hold. On a
- * machine that daemon has never said the word to, the session is told
- * at the bound to write the ask after all (lib/mesh/waiting-laid.ts).
+ * session's reply would then be a second row for one hold. Where the
+ * word has not come at the bound, the session is told to write the
+ * ask after all (lib/mesh/waiting-laid.ts).
  */
-const UNLAID_FIRST = `${UNCONFIRMED} Their machine's to-do daemon says the word \`laid\` to this session once the row stands at their side, and the next call of mesh_end reads whether it has. Write no \`Needs you:\` line for it now: once the row stands at their side, such a line would be a second row for one hold. End the turn and rest: call mesh_end again once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
+const UNLAID_FIRST = `${UNCONFIRMED} Their machine's to-do daemon says the word \`laid\` to this session once the row stands at their side, and the next call of mesh_end reads whether it has. Write no \`Needs you:\` line for it now: once the row stands at their side, such a line would be a second row for one hold. This session is told if the word has not come two minutes on. End the turn and rest: call mesh_end again once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
 
 /**
- * What a session does about such a row at a later call, on a machine
- * that was sent the word `laid` for some row and not for this one:
- * the word may yet come, so it waits and asks nothing.
+ * What a session does about such a row at a later call, before it is
+ * told at the bound that the word `laid` has not come: the word may
+ * yet come, so it waits and asks nothing.
  */
-const UNLAID_AWAITED = `${UNCONFIRMED} Their machine's to-do daemon has said the word \`laid\` to this machine before and has not said it for this row, so the row is not confirmed at their side yet. Write no \`Needs you:\` line for it. Rest, and call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
+const UNLAID_AWAITED = `${UNCONFIRMED} Their machine's to-do daemon has not said the word \`laid\` for this row, so it is not confirmed at their side yet. Write no \`Needs you:\` line for it now: this session is told if the word has not come two minutes after the row was written. Rest, and call mesh_end again only once this session is told the row was answered or taken back, or with carryOn: true if it carries on, which takes its own row back.`;
 
 /**
  * What a session is told where its hypha's record names nobody and
@@ -363,8 +364,9 @@ const NAMES_NOBODY =
 	"Nothing ended, and no row is written: nothing shows who asked for this hypha's work. Its record names nobody, the person wrote nothing in this session, and its node doesn't say they asked its start, so nobody is rung. Where a cell asked for this work, write `asker: ADDRESS`, with that cell's address, in the front matter of the hypha's README with your edit tool, and call mesh_end again, which then goes by the cell's road. Where you can't tell who asked, say what is open to the cell that started this session, or to need, and rest.";
 
 /**
- * What a session does about such a row at a later call, on a machine
- * never sent the word `laid`. The ask it wrote stands: said anew, in
+ * What a session does about such a row at a later call, once it was
+ * told at the bound that the word `laid` has not come. The ask it
+ * wrote stands: said anew, in
  * other words, it would be a second ask and a second notice for one
  * hold.
  */
