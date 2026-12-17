@@ -255,7 +255,7 @@ to a worker's session as it is said (The Worker Socket). The
 sender of a message that stays is told so by the node, in one
 finding that answers it, once a day for each reason: `MACHINE
 sends your line ID to no other machine: its node finds your
-session on no quest its realm shares, so nothing shows its words
+session on no hypha its realm shares, so nothing shows its words
 may leave: say it to a cell here instead`, the one line whatever
 the judge's reason, 234 characters at a machine's name of 34 and
 an id of 36; or, of a word unknown, `…: it bears a word this
@@ -11544,7 +11544,7 @@ machine that is none of the person's own, as a carry is (Carrying
 a Quest). A session shown to be the realm's work has its run sent
 on; any other, and an agent no session is proved of, is refused
 before anything is said to a link, as `MACHINE sends TO no run of
-this session: its node finds it on no quest its realm shares, so
+this session: its node finds it on no hypha its realm shares, so
 its words stay: run it on MACHINE instead`, one line for every
 reason, 219 characters at machines' names of 34, the reason kept
 as a line of the day's file in the folder `leaves`. The person's
