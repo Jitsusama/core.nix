@@ -457,6 +457,18 @@ describe("the outline of a document kept here", () => {
 		expect(outline.message).toContain("Sections, with their sizes in bytes:");
 		expect(outline.message).toContain("`tick` and `section` change them.");
 	});
+
+	it("says how to find lines holding any of several words", async () => {
+		const { run, planPath } = await questWithPlan();
+
+		const outline = succeeded(
+			await run({ action: "show", id: basename(planPath, ".md") }),
+		);
+
+		expect(outline.message).toContain(
+			"`query` with words no item reads (`a|b` for either) lists the lines holding them.",
+		);
+	});
 });
 
 describe("a cut read of one section", () => {
