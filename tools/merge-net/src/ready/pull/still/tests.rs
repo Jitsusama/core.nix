@@ -398,3 +398,64 @@ fn a_kept_yes_stands_past_a_rule_main_moved_and_a_file_beside_one_of_its_lists()
          merge-net's, or a file of the harness's that main's list of judges doesn't name"
     );
 }
+
+/// What the gates of mycelium's crate are made of, as the tree keeps
+/// it: five scripts, the rule the counts are read by and the list of
+/// the checks left to the writers' gate.
+fn gates_parts() -> Vec<String> {
+    let scripts = ["merge-gate", "writers-gate", "writers-gate-address"];
+    let rest = ["writers-gate-watched", "writers-gate-held"];
+    let kept = |name: &&str| format!("mycelium/scripts/{name}.sh");
+    let mut made_of: Vec<String> = scripts.iter().chain(&rest).map(kept).collect();
+    made_of.push("mycelium/nix/counts.sh".to_owned());
+    made_of.push("tools/merge-net/left-to-the-gate.txt".to_owned());
+    made_of
+}
+
+#[test]
+fn a_kept_yes_of_a_mycelium_head_is_let_go_where_main_moved_what_its_gates_are_made_of() {
+    let heads = ["mycelium/src/b.rs", "modules/mycelium/b.nix"];
+    let made_of = gates_parts();
+    assert_eq!(
+        made_of.len(),
+        7,
+        "the gates' parts aren't the seven the tree keeps"
+    );
+    for (nth, file) in made_of.iter().map(String::as_str).enumerate() {
+        let on_head = heads[nth % heads.len()];
+        let name = format!("crate-{nth}");
+        let (got, _) = past_of(&name, &[], &[file, "modules/a.nix"], &[on_head]);
+        assert_eq!(
+            got,
+            Err(format!(
+                "main has since moved {file}, which a gate of the crate under mycelium/ \
+                 is made of"
+            )),
+            "a head that moves {on_head} kept its yes past a move of {file}, which its \
+             crate's gates are made of, or isn't told the file"
+        );
+    }
+}
+
+#[test]
+fn what_myceliums_gates_are_made_of_lets_go_no_other_heads_yes_nor_does_a_file_beside_it() {
+    let made_of = gates_parts();
+    let made_of: Vec<&str> = made_of.iter().map(String::as_str).collect();
+    let (apart, _) = past_of("crate-apart", &[], &made_of, &["modules/b.nix"]);
+    let near = ["modules/mycelium-built-from/b.nix"];
+    let (near, _) = past_of("crate-near", &[], &made_of, &near);
+    let beside = [
+        "mycelium/scripts/writers-gate-test.sh",
+        "mycelium/scripts/red-first.sh",
+        "mycelium/src/a.rs",
+        "tools/merge-net/left-to-the-net.txt",
+    ];
+    let (within, _) = past_of("crate-beside", &[], &beside, &["mycelium/src/b.rs"]);
+    assert_eq!(
+        [apart, near, within].map(|got| got.map(|past| past.pages)),
+        [Ok(vec![]), Ok(vec![]), Ok(vec![])],
+        "a head that moves no path under mycelium/ or modules/mycelium/ had its yes let \
+         go for what the crate's gates are made of, or a head of the crate's for a file \
+         that is no part of them"
+    );
+}

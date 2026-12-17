@@ -316,6 +316,15 @@ lands under.
 Where main's list of judges can't say, a head that moves a path under
 `harness/` is let go where the list may hide a judge among main's
 moves, and no other head is.
+A head that moves a path under `mycelium/` or `modules/mycelium/`, and
+no other head, is let go too where main has since moved what the
+crate's gates are made of: `mycelium/scripts/merge-gate.sh`,
+`mycelium/nix/counts.sh`, `mycelium/scripts/writers-gate.sh`,
+`mycelium/scripts/writers-gate-address.sh`,
+`mycelium/scripts/writers-gate-watched.sh`,
+`mycelium/scripts/writers-gate-held.sh` or
+`tools/merge-net/left-to-the-gate.txt`.
+A head that adds a script to one of those gates adds it to that list.
 
 What that gives up: the status is taken at its word, and any login that
 may push can write one, so a yes written with no ask stands here too.
@@ -331,6 +340,10 @@ A move under `tests/rules/` alone lets no yes go, since a held figure
 moves with every fold and a stop there would let go nearly every kept
 yes: main's own run says a red there after the merge, and one revert
 cures it.
+Nor does a move of merge-net's own source, though a newer `ready` may
+refuse what an older one passed: it moves many times a day, a head that
+moves it merges with no other merge under way, and one revert cures a
+yes the newer tool would have refused.
 A yes of any age stands, and a pull request made a draft since the yes
 isn't marked ready again.
 
