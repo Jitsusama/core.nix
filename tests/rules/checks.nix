@@ -585,6 +585,10 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };
         firmware-settings = pkgs.callPackage ../../modules/firmware-settings/package.nix { };
         gcloud-broker = pkgs.callPackage ../../modules/gcloud-broker/package.nix { };
+        # On the settings its own checks make up, since it has none of its own.
+        gcp-provider = pkgs.callPackage ../../modules/gcp-provider/package.nix (
+          import ../../modules/gcp-provider/made-up.nix { inherit pkgs; }
+        );
         git-engine = pkgs.callPackage ../../modules/git-engine/package.nix { };
         github-broker = pkgs.callPackage ../../modules/github-broker/package.nix { };
         inherit google;

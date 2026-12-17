@@ -213,6 +213,9 @@
         fontconfig = ./modules/fontconfig/home.nix;
         fzf = ./modules/fzf/home.nix;
         gcloud-broker = ./modules/gcloud-broker/home.nix;
+        gcp-provider = moduleFrom ./modules/gcp-provider/home.nix {
+          inherit (self.homeModules) mycelium;
+        };
         gh = ./modules/gh/home.nix;
         ghostty = moduleFrom ./modules/ghostty/home.nix { inherit wallpapers; };
         gimp = moduleFrom ./modules/gimp/home.nix { inherit (self.homeModules) niri quickshell; };
@@ -663,6 +666,17 @@
       # machine is, which that machine runs as root before sshd starts
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
+
+      # How a repository built on core reads what the provider of cloud
+      # machines is written to make, to hold it to a table of its own, as
+      # a price for each machine type and kind of disk: the files
+      # homeModules.gcp-provider's program is built from.
+      lib.gcpProviderWrittenIn = [
+        ./modules/gcp-provider/provider.sh
+        ./modules/gcp-provider/keep.sh
+        ./modules/gcp-provider/list.sh
+        ./modules/gcp-provider/package.nix
+      ];
 
       # How a repository built on core holds work of its own back while a
       # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`

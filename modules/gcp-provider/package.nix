@@ -1,0 +1,284 @@
+# The provider, provider.sh, as a program with its settings in place:
+# home.nix builds it from the account's options, and the checks with a
+# stand-in gcloud put first on the path. Every setting that names a
+# project, an account or a place is asked for and has no default, since
+# those are of whoever builds on this.
+{
+  lib,
+  writeShellApplication,
+  writeText,
+  coreutils,
+  findutils,
+  gawk,
+  gnugrep,
+  gnused,
+  jq,
+  openssh,
+  util-linux,
+  stdenv,
+  systemd,
+  # The gcloud that holds the link's tunnel, or none, which leaves it
+  # the gcloud on the path.
+  tunnelGcloud ? null,
+  # The light tunnel, which holds it in a place whose `tunnel` file
+  # names it (provider.sh's `iap_tunnel`).
+  iapTunnel ? null,
+  # Put first on the path, for the gcloud that makes, finds and deletes
+  # machines; none leaves the path as it's found.
+  gcloudPath ? null,
+  # The image its machines boot, by its name in the project, and what
+  # each of its nodes declares.
+  image,
+  # The oldest image a make falls back to while `image` has no id logged,
+  # by its place among the images the image's make logged with one and
+  # a landed commit, the first being 1 (provider.sh's `logged_image`),
+  # and the name each line of that log says its landed commit by.
+  imageFloor,
+  imageLandedAs,
+  declared,
+  # The realm a made machine's node joins, and this machine's name in it.
+  realm,
+  from,
+  # The project its machines are made in, and the account every gcloud
+  # call acts as, whoever runs the provider.
+  project,
+  actsAs,
+  # What every machine's name opens with, ending at a hyphen, so the
+  # account it acts as may be held to those names; a node image's name
+  # opens with it and `node-`. And the network tag each machine carries,
+  # which a firewall may hold it by.
+  namePrefix,
+  networkTag,
+  # The folder of the account's state it keeps its places, keys and logs
+  # under, from that state's top: one a fence empties for a fenced
+  # command keeps a machine's private keys from it. It has no folder of
+  # its own to fall to, since one nobody named is one no fence was told
+  # to empty.
+  stateFolder,
+  # The file this machine is fed an access token in, which every call
+  # starts from and still acts as `actsAs`, for a machine with no login
+  # of gcloud's; or none, which leaves gcloud its own login
+  # (provider.sh's `token_file`). A path as words, never a store
+  # path: the token is fed long after this is built.
+  tokenFile ? null,
+  # Where the realm's necromass gatherer is linked
+  # (jitsusama.necromass.gathers, by home.nix), which a release runs
+  # before it deletes a VM; or none, which gathers nothing. A path as
+  # words, never the gatherer's store path: the gatherer names this
+  # provider among the node's, so it is linked after this is built.
+  gather ? null,
+  # The zones a make tries, in order, and the subnet its machines join:
+  # one whose network gives a machine with no public address its way
+  # out.
+  zones,
+  subnet,
+  # The labels every machine made here carries, as gcloud takes them.
+  labels,
+  # Whether a room is made as `roomAccount`, the one account that may
+  # only read a cache its image mounts, and that account, or none.
+  roomReadsCache ? false,
+  roomAccount ? null,
+  # The most VMs made here that may run at once, for any askers: a
+  # ceiling over what runs, since each bills; a stopped machine's place
+  # isn't counted. Not `most`, which callPackage would fill with
+  # nixpkgs' pager of that name.
+  placesAtMost,
+  # Each machine's boot disk: its size in GiB, a whole number from 1
+  # to the 65,536 of Compute Engine's largest disk, which the provider
+  # refuses under the image's own, and its kind, one of `diskTypes`
+  # below (provider.sh's `disk_gib`).
+  diskGib,
+  diskType ? "pd-balanced",
+  # Each machine's data disk, which its image mounts: its name, the
+  # device's and, after the machine's, the disk's; its size in GiB and
+  # its kind, held as the boot disk's are (provider.sh's `data_gib`).
+  # A snapshot of a larger disk still makes one of the snapshot's size.
+  dataDisk ? "data",
+  dataGib,
+  dataType ? "pd-balanced",
+  # A script every machine made here runs as root at each boot, passed
+  # at its make as Compute Engine's startup-script, or none
+  # (provider.sh's `room_bar`). A path, so
+  # the provider holds a copy of the file as it was when it was built,
+  # or a file's whole path as words; never a name alone, which would be
+  # read from the folder of whoever runs the provider.
+  roomBar ? null,
+  # The cells on this machine that feed an agents' shared machine its
+  # session credentials: `run` opens for them on a machine listed in
+  # agent-rooms or agent-machines, whoever made it (ISXEG8 5aee7820).
+  # None by default.
+  feeders ? [ ],
+  # The most sessions one machine made here holds, each with a home and
+  # a runs folder of its own.
+  sessionsAtMost,
+  # The shapes offered, of provider.sh's. A room is made only where
+  # it's offered (provider.sh's make_machine).
+  offered,
+  # The one machine type made and offered: a shape of another type isn't
+  # offered or made, whatever `offered` names. Null makes any type.
+  machineType ? null,
+  # The provider's script, as its text, which a check hurries its waits
+  # in: text, so the hurried one is read from no build.
+  text ? builtins.readFile ./provider.sh,
+  # Its keep, read in before its dispatch, which asks for it, and after
+  # the shellcheck lines that hold for the whole of provider.sh.
+  keepScript ? ./keep.sh,
+  # Its list, read in before its dispatch as its keep is.
+  listScript ? ./list.sh,
+}:
+let
+  # The kinds of disk a c3 machine, the series of provider.sh's shapes
+  # but the 96-core room, takes, by Compute Engine's tables of 1 December
+  # 2026: pd-balanced and pd-ssd, which machines have been made with, and
+  # hyperdisk-balanced, which none has yet. Not pd-standard or
+  # pd-extreme, which those tables give c3 neither of. A shape of
+  # another series changes this list with it. A kind outside it fails
+  # here, as the provider is evaluated, before any machine is asked for.
+  diskTypes = [
+    "pd-balanced"
+    "pd-ssd"
+    "hyperdisk-balanced"
+  ];
+  # The kinds an n2 machine, the 96-core room's series, has been made
+  # with: both disks of all 39 that stood on 3 December were pd-ssd or
+  # pd-balanced. Those tables weren't read for n2, so a provider
+  # offering that room takes one of these two for each disk.
+  n2DiskTypes = [
+    "pd-balanced"
+    "pd-ssd"
+  ];
+  offersN2 = lib.any (lib.hasPrefix "n2-") offered;
+  # Whether `gib` is a disk's size: a whole number of GiB that Compute
+  # Engine makes a disk of.
+  isGib = gib: builtins.isInt gib && gib >= 1 && gib <= 65536;
+  dispatch = "\ncase \${1:-} in\n";
+  provider = text;
+  withKeep =
+    lib.replaceStrings
+      [ dispatch ]
+      [ "\n${builtins.readFile keepScript}\n${builtins.readFile listScript}${dispatch}" ]
+      provider;
+  # What the script is told, each a variable it reads (provider.sh's
+  # opening lines).
+  settings = {
+    GCP_PROVIDER_PROJECT = project;
+    GCP_PROVIDER_ACTS_AS = actsAs;
+    GCP_PROVIDER_ZONES = lib.concatStringsSep " " zones;
+    GCP_PROVIDER_SUBNET = subnet;
+    GCP_PROVIDER_IMAGE = image;
+    GCP_PROVIDER_IMAGE_FLOOR = toString imageFloor;
+    GCP_PROVIDER_IMAGE_LANDED = imageLandedAs;
+    GCP_PROVIDER_PREFIX = namePrefix;
+    GCP_PROVIDER_TAG = networkTag;
+    GCP_PROVIDER_STATE = stateFolder;
+    GCP_PROVIDER_LABELS = labels;
+    GCP_PROVIDER_MOST = toString placesAtMost;
+    GCP_PROVIDER_DISK_GIB = toString diskGib;
+    GCP_PROVIDER_DISK_TYPE = diskType;
+    GCP_PROVIDER_DATA_DISK = dataDisk;
+    GCP_PROVIDER_DATA_GIB = toString dataGib;
+    GCP_PROVIDER_DATA_TYPE = dataType;
+    GCP_PROVIDER_SESSIONS = toString sessionsAtMost;
+    GCP_PROVIDER_OFFERED = lib.concatStringsSep " " offered;
+    GCP_PROVIDER_MACHINE_TYPE = if machineType == null then "" else machineType;
+    GCP_PROVIDER_REALM = realm;
+    GCP_PROVIDER_FROM = from;
+    GCP_PROVIDER_ROOM_READS_CACHE = if roomReadsCache then "1" else "0";
+    GCP_PROVIDER_ROOM_ACCOUNT = if roomAccount == null then "" else roomAccount;
+    GCP_PROVIDER_FEEDERS = lib.concatStringsSep " " feeders;
+    GCP_PROVIDER_DECLARED = "${writeText "declared.json" (builtins.toJSON declared)}";
+    # Each said on every build, blank where none is named: left unsaid,
+    # the provider would read it from whoever runs it, and the script
+    # is root's on every machine it makes, as a tunnel's program is what
+    # ssh runs to reach one.
+    GCP_PROVIDER_ROOM_BAR = if roomBar == null then "" else "${roomBar}";
+    GCP_PROVIDER_TOKEN_FILE = if tokenFile == null then "" else tokenFile;
+    GCP_PROVIDER_GATHER = if gather == null then "" else gather;
+    GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
+    GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
+  };
+  # The longest name a disk of a machine's may take: its opening, an
+  # asker's sixteen letters, a hyphen and the ten digits of its time,
+  # then a hyphen and the data disk's name, and the `-read` a copy of it
+  # for another machine ends with.
+  longestDisk = lib.stringLength namePrefix + 27 + 1 + lib.stringLength dataDisk + 5;
+  # Each said in the script's own words, in single quotes, rather than
+  # as writeShellApplication's runtimeEnv, which writes a plain word
+  # bare: shellcheck reads a bare word with dashes in it, as a project's
+  # name is, as a sum meant and not worked out, and fails the build.
+  told = lib.concatStrings (
+    lib.mapAttrsToList (
+      name: value: "export ${name}='${lib.replaceStrings [ "'" ] [ "'\\''" ] value}'\n"
+    ) settings
+  );
+in
+assert lib.assertMsg
+  (machineType == null || lib.all (lib.hasPrefix "${toString machineType}-") offered)
+  "gcp-provider offers ${toString offered}, but makes ${toString machineType} alone, so a shape of another type would be offered and refused";
+assert lib.assertOneOf "gcp-provider's diskType" diskType diskTypes;
+assert lib.assertOneOf "gcp-provider's dataType" dataType diskTypes;
+assert lib.assertMsg (!offersN2 || (lib.elem diskType n2DiskTypes && lib.elem dataType n2DiskTypes))
+  "gcp-provider offers an n2 room on ${diskType} and ${dataType} disks, not each one of ${toString n2DiskTypes}";
+# A size that isn't one fails here too, rather than in the arithmetic of
+# an offer or at Compute Engine's create.
+assert lib.assertMsg (isGib diskGib)
+  "gcp-provider's diskGib is ${builtins.toJSON diskGib}, not a whole number of GiB from 1 to 65536";
+assert lib.assertMsg (isGib dataGib)
+  "gcp-provider's dataGib is ${builtins.toJSON dataGib}, not a whole number of GiB from 1 to 65536";
+assert lib.assertMsg
+  (tokenFile == null || (builtins.isString tokenFile && lib.hasPrefix "/" tokenFile))
+  "gcp-provider's tokenFile is null or the whole path of a file, as words: blank or a path from elsewhere would have gcloud use its own login";
+assert lib.assertMsg (gather == null || (builtins.isString gather && lib.hasPrefix "/" gather))
+  "gcp-provider's gather is null or the whole path of a link, as words: a store path would make the gatherer, which names this provider, a part of it";
+assert lib.assertMsg (roomBar == null || lib.hasPrefix "/" "${roomBar}")
+  "gcp-provider's roomBar is null or a file by its whole path: a name alone would be read from the folder of whoever runs the provider, and the script is root's on every machine it makes";
+assert lib.assertMsg (!roomReadsCache || roomAccount != null)
+  "gcp-provider's roomReadsCache is set with no roomAccount, the account a room reading the cache is made as";
+# A name that doesn't end at a hyphen would run into the asker's, and one
+# of other letters is no VM's name; provider.sh reads it into patterns.
+assert lib.assertMsg (builtins.match "[a-z][a-z0-9-]{0,30}-" namePrefix != null)
+  "gcp-provider's namePrefix is ${builtins.toJSON namePrefix}, not small letters, digits and hyphens ending at a hyphen";
+# The data disk's name is one word: a read copies a machine's disks by
+# its name and one word after it, and would pass over a disk of two.
+assert lib.assertMsg (builtins.match "[a-z][a-z0-9]{0,15}" dataDisk != null)
+  "gcp-provider's dataDisk is ${builtins.toJSON dataDisk}, not one short word of small letters and digits";
+# Compute Engine names nothing past 63 characters, and would refuse the
+# disk at a make or its copy at a read, for an asker of a long name alone.
+assert lib.assertMsg (longestDisk <= 63)
+  "gcp-provider's namePrefix and dataDisk would name a disk's copy in ${toString longestDisk} characters, past Compute Engine's 63";
+# The made machine keeps a maker only by a plain name, and lets in no key
+# said by another, so one it would refuse is refused before a machine is
+# made and billed that nothing then reaches.
+assert lib.assertMsg (builtins.match "[a-z0-9][a-z0-9-]*" from != null)
+  "gcp-provider's from is ${builtins.toJSON from}, not a plain name of small letters, digits and hyphens, which a made machine keeps its maker by";
+# The field is read into jq as a name, and the image's make holds it to
+# this shape where it writes it.
+assert lib.assertMsg (builtins.match "[a-z0-9_-]{1,32}" imageLandedAs != null)
+  "gcp-provider's imageLandedAs is ${builtins.toJSON imageLandedAs}, not a field's name of small letters, digits, hyphens and underscores";
+assert lib.assertMsg
+  (builtins.match "[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*" stateFolder != null)
+  "gcp-provider's stateFolder is ${builtins.toJSON stateFolder}, not a folder's path from the top of the account's state";
+assert lib.assertMsg (
+  withKeep != provider
+) "provider.sh has no dispatch to read keep.sh and list.sh in before";
+writeShellApplication {
+  name = "gcp-provider";
+  # systemd-run gives each ssh master a scope of its own (provider.sh's
+  # own_scope); a Mac has none, and dials its masters bare.
+  runtimeInputs = [
+    coreutils
+    findutils
+    gawk
+    gnugrep
+    gnused
+    jq
+    openssh
+    util-linux
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux systemd;
+  text = ''
+    ${told}
+    ${lib.optionalString (gcloudPath != null) ''PATH="${gcloudPath}:$PATH"''}
+    ${withKeep}
+  '';
+}
