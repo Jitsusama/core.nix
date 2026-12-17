@@ -30,7 +30,9 @@
  * they hold `"now": true`; a peer's or the machine's `now` is not
  * honoured, so an agent naming itself never breaks into another's task. A
  * program of the machine's writes `"from": "machine"` and may name itself
- * as `by` (`"by": "nix-offload"`), which the session is told. An
+ * as `by` (`"by": "nix-offload"`), which the session is told. A steer that
+ * names a program so is the machine's whomever its `from` claims, the
+ * person or nobody among them (`steerFrom`). An
  * orchestrator's ordered carry, `{"act": "ordered-carry", "to", "why", "by"}`,
  * which mycelium's node writes stamped with the orchestrator's address as
  * `by` and `from`, is read as `ordered`, never as an act, so nothing that
@@ -98,6 +100,7 @@ import {
 	type OrderedCarry,
 	type OrderedSteer,
 	orderedFrom,
+	programNamed,
 } from "./steer-who.ts";
 import { isTalkId } from "./talk.ts";
 
@@ -152,9 +155,6 @@ function cellMay(act: SteerAct, from: string | undefined): boolean {
 		isAddress(from)
 	);
 }
-
-/** A program's name as a machine steer's `by` may give it. */
-const PROGRAM_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** How the words a session is given for the machine's own steer open. */
 export const MACHINE_SAYS = "[Said by this machine's ";
@@ -376,8 +376,15 @@ export function steerFrom(
 		return undefined;
 	}
 	if (typeof parsed !== "object" || parsed === null) return undefined;
-	const from =
+	const claimed =
 		"from" in parsed && typeof parsed.from === "string" ? parsed.from : "";
+	const program = programNamed(parsed);
+	// A steer that names the program that wrote it is the machine's,
+	// though it claims the person or nobody: a file says whom it claims,
+	// never who wrote it, and this one says a program did. Its words go
+	// under the harness's header and its acts are a machine's two.
+	const from =
+		program !== undefined && isFromPerson(claimed) ? FROM_MACHINE : claimed;
 	const ordered = orderedFrom(parsed, from, here);
 	if (ordered) {
 		const at = "at" in parsed && typeof parsed.at === "string" ? parsed.at : "";
@@ -464,13 +471,7 @@ export function steerFrom(
 	const re = "re" in parsed && isTalkId(parsed.re) ? parsed.re : undefined;
 	const now =
 		text !== "" && "now" in parsed && parsed.now === true ? true : undefined;
-	const by =
-		from === FROM_MACHINE &&
-		"by" in parsed &&
-		typeof parsed.by === "string" &&
-		PROGRAM_NAME.test(parsed.by)
-			? parsed.by
-			: undefined;
+	const by = from === FROM_MACHINE ? program : undefined;
 	return {
 		text,
 		...(act ? { act } : {}),

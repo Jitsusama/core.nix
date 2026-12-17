@@ -145,8 +145,8 @@ export function remainsSaid(remains: Remains): string {
 	const open = remains.open;
 	const record =
 		remains.quest === undefined
-			? "It is on no quest, so no record holds anything of it."
-			: `Its quest ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live quest under it", "live quests under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the quest is left open, not sealed.`;
+			? "It is on no hypha, so no record holds anything of it."
+			: `Its hypha ${remains.quest} holds open ${counted(open?.planUnchecked, "unchecked plan item", "unchecked plan items")}, ${counted(open?.liveChildren, "live hypha under it", "live hyphae under it")}, ${counted(open?.changes, "open change", "open changes")} and ${counted(open?.waiting, "row waiting on the person", "rows waiting on the person")}; the hypha is left open, not sealed.`;
 	return [
 		`${REMAINS_OPEN}${remains.cell} means to end itself with its work unfinished: nothing flows to it and nothing holds it.`,
 		record,

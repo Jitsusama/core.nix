@@ -181,14 +181,14 @@ export function setLoadedKind(
 	state: QuestState,
 	kind: QuestFrontMatter["kind"],
 ): { ok: true; changed: boolean } | { ok: false; guidance: string } {
-	if (!state.questDir) return { ok: false, guidance: "Load a quest first." };
+	if (!state.questDir) return { ok: false, guidance: "Extend a hypha first." };
 	let changed = false;
 	let refusal: string | undefined;
 	const result = writeQuestFrontMatter(state.questDir, (fm) => {
 		if (fm.kind === kind) return undefined;
 		if (kind === "subquest" && (fm.parent ?? null) === null) {
 			refusal =
-				"A subquest needs a parent to rank within; reparent it under a quest first.";
+				"A ramus needs a leading hypha to rank within; rebranch it under one first.";
 			return undefined;
 		}
 		changed = true;
@@ -204,7 +204,7 @@ export function setLoadedStatus(
 	state: QuestState,
 	status: QuestStatus,
 ): { ok: true; changed: boolean } | { ok: false; guidance: string } {
-	if (!state.questDir) return { ok: false, guidance: "Load a quest first." };
+	if (!state.questDir) return { ok: false, guidance: "Extend a hypha first." };
 	let changed = false;
 	const result = writeQuestFrontMatter(state.questDir, (fm) => {
 		if (fm.status === status) return undefined;

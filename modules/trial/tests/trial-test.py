@@ -1256,16 +1256,36 @@ def a_report_says_what_good_enough_costs_and_who_leads(program: str, here: Path)
     assert "`at_least` is 70, and read-cold gives a mark from 1 to 10" in unsound.stdout, unsound
 
 
-def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path) -> None:
+# What a session said that nobody else may read: a sentence, words too long for five to stand
+# in forty letters, one word that long by itself, and a line a file would write with escapes.
+SAID = "The copy to the second disk ran out of room on both nights."
+LONG = "Kubernetes deployment configuration references production credentials"
+ADDRESS = "https://example.invalid/sessions/0123456789abcdef?token=sesame"
+KEY = "sk-live-0123456789abcdefghijklmnopqrstuvwxyzABCD"
+QUOTED = 'She said "the résumé of the outage is overdue" twice that week.'
+
+
+def made_private(program: str, here: Path) -> Path:
+    """Lay and run a trial whose first item's context holds what a session said."""
     with Models() as models:
         folder = laid(program, here, models)
         assert trial(program, "run", str(folder)).returncode == 0
+    with (folder / "items" / "first" / "context.txt").open("a") as context:
+        # The sentence lies across a line's end, as a paragraph that was wrapped holds it.
+        broken = SAID.replace(" out ", " out\n")
+        context.write(f"\nIt went on for a week. {broken} Nobody saw it.\n{LONG}\n")
+        context.write(f"See {ADDRESS}\n{QUOTED}\nTOKEN={KEY}\n")
+    return folder
+
+
+def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path) -> None:
+    folder = made_private(program, here)
     # An item is private unless it says otherwise: the first says so, the second doesn't.
     with (folder / "items" / "first" / "item.toml").open("a") as item:
         item.write("private = false\n")
     # What a private item says of itself is private too, so the two can't say the same.
-    theirs = "written for this folder; put a real one in its place"
-    changed(folder / "items" / "second" / "item.toml", theirs, "of somebody else")
+    scaffold = "written for this folder; put a real one in its place"
+    changed(folder / "items" / "second" / "item.toml", scaffold, "of somebody else")
     assert trial(program, "publish", str(folder)).returncode == USAGE, "it has to say where"
     out = here / "out"
     dry = answered(program, "publish", str(folder), "--into", str(out), "--dry-run")
@@ -1285,31 +1305,77 @@ def publishing_lays_no_piece_and_refuses_a_private_line(program: str, here: Path
     assert json.loads((out / "report.json").read_text())["schema"] == "trial.report/1"
     # A sentence out of the middle of an item's context that reached the question, and so
     # the report, stops it all; and so does a sentence of a piece.
-    line = "The copy to the second disk ran out of room on both nights."
-    with (folder / "items" / "first" / "context.txt").open("a") as context:
-        context.write(f"\nIt went on for a week. {line} Nobody saw it.\n")
     again = here / "again"
     piece = "The backup failed because the second disk was full."
-    for sentence, where in ((line, "items/first/context.txt"), (piece, "records/pieces/")):
+    private = [(SAID, "items/first/context.txt"), (piece, "records/pieces/")]
+    private += [(LONG, "items/first/context.txt"), (ADDRESS, "items/first/context.txt")]
+    # Five words copied with another mark at their end, and a key written against a bracket.
+    ending = LONG.split(" ", 1)[1] + ","
+    private += [(ending, "items/first/context.txt"), (f"({KEY})", "items/first/context.txt")]
+    # What the second item asks is private too, though its file is never laid.
+    theirs = "which of the three disks was it that filled up on the night?"
+    asks = 'ask = "where are we at overall?"'
+    changed(folder / "items" / "second" / "item.toml", asks, f'ask = "{theirs}"')
+    private += [(theirs, "items/second/item.toml")]
+    for sentence, where in private:
         changed(folder / "trial.toml", 'question = "', f'question = "{sentence} ')
         refused = trial(program, "publish", str(folder), "--into", str(again))
         assert (refused.returncode, again.exists()) == (1, False), refused
         assert f"report.txt holds a line of {where}" in refused.stderr, refused
         changed(folder / "trial.toml", f"{sentence} ", "")
+    # The items that send the person's line out are named, by an older scaffold's word or not.
+    named = trial(program, "publish", str(folder), "--into", str(again), "--dry-run")
+    assert "1 items say `private = false`" in named.stderr, named
+    assert "goes out: first" in named.stderr, named
+
+
+def a_public_file_is_laid_as_it_is_or_not_at_all(program: str, here: Path) -> None:
+    folder = made_private(program, here)
+    again = here / "again"
     # A file the trial says holds nothing private goes out with the rest, searched as they
     # are: one that quotes the context is refused like any other.
-    changed(folder / "trial.toml", "public = []", 'public = ["texts/standard.txt"]')
+    named = '"texts/standard.txt", "./raw.dat", "notes.json"'
+    changed(folder / "trial.toml", "public = []", f"public = [{named}]")
+    # One that isn't text is laid byte for byte, by its name however the path was written.
+    raw = b"ends as it was written\r\n\xff\r"
+    (folder / "raw.dat").write_bytes(raw)
+    (folder / "notes.json").write_text(json.dumps({"note": "nothing of anybody's"}))
     said = answered(program, "publish", str(folder), "--into", str(again))
-    assert "texts/standard.txt" in str(said["files"]), said
+    assert "'texts/standard.txt'" in str(said["files"]), said
+    assert "'raw.dat'" in str(said["files"]), said
+    assert (again / "raw.dat").read_bytes() == raw, "a public file is laid as it is"
+    # A string is looked for as it reads, where its file writes a quote and an é as escapes.
+    (folder / "notes.json").write_text(json.dumps({"note": QUOTED}))
+    third = here / "third"
+    escaped = trial(program, "publish", str(folder), "--into", str(third))
+    assert "notes.json holds a line of items/first/context.txt" in escaped.stderr, escaped
+    (folder / "notes.json").write_text("{}")
     with (folder / "texts" / "standard.txt").open("a") as standard:
-        standard.write(f"\n{line}\n")
-    quoted = trial(program, "publish", str(folder), "--into", str(here / "third"))
-    assert "texts/standard.txt holds a line of items/first/context.txt" in quoted.stderr, quoted
-    # Only a file of the trial's own that isn't a record is named as public.
-    changed(folder / "trial.toml", "texts/standard.txt", "records/declared.json")
+        standard.write(f"\n{SAID}\n")
+    copied = trial(program, "publish", str(folder), "--into", str(third))
+    assert "texts/standard.txt holds a line of items/first/context.txt" in copied.stderr, copied
+    assert [str(path) for path in here.glob("*third*")] == [], "nothing is laid of it"
+    changed(folder / "trial.toml", named, '"texts/standard.txt"')
+    # Only a file of the trial's own that isn't a record, the models file or a private
+    # item's is named as public, however its path is written.
+    named = "texts/standard.txt"
+    for behind in ("records/declared.json", "./models.toml", "items/second/context.txt"):
+        changed(folder / "trial.toml", named, behind)
+        unsound = trial(program, "check", str(folder))
+        assert unsound.returncode == BAD_INPUT, unsound
+        assert f"`public` names {behind}, which stays behind" in unsound.stdout, unsound
+        named = behind
+    # A second name for the models file is the models file, and a path that climbs is no file.
+    os.link(folder / "models.toml", folder / "copy.toml")
+    for behind, why in (("copy.toml", "stays behind"), ("texts/../copy.toml", "is no file")):
+        changed(folder / "trial.toml", named, behind)
+        unsound = trial(program, "check", str(folder))
+        assert f"`public` names {behind}, which {why}" in unsound.stdout, unsound
+        named = behind
+    changed(folder / "trial.toml", named, "./report.txt")
+    (folder / "report.txt").write_text("a stray file of the trial's own\n")
     unsound = trial(program, "check", str(folder))
-    assert unsound.returncode == BAD_INPUT, unsound
-    assert "`public` names records/declared.json, which stays behind" in unsound.stdout, unsound
+    assert "`public` names ./report.txt, which publishing lays itself" in unsound.stdout, unsound
 
 
 def main() -> None:
@@ -1339,6 +1405,7 @@ def main() -> None:
         the_person_picks_blind_and_each_reader_is_held_to_them,
         a_report_says_what_good_enough_costs_and_who_leads,
         publishing_lays_no_piece_and_refuses_a_private_line,
+        a_public_file_is_laid_as_it_is_or_not_at_all,
     ]
     program = str(Path(sys.argv[1]).resolve())
     for case in cases:

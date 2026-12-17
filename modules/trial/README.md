@@ -74,8 +74,9 @@ only of an item that says so.
 `trial.toml` may say two things of its report. `[good_enough]` names a
 `measure` and the least a piece's figure by it has to be, `at_least`: a
 panel's overall mark, a quiz's share of its key answered right from 0 to 1,
-or tests' 1 for an item solved. `public` lists files of the trial's that hold
-nothing private, which publishing copies out with the report.
+or tests' 1 for an item solved, the only figure tests give. `public` lists
+files of the trial's that hold nothing private, which publishing copies out
+with the report.
 
 ## The Measures
 
@@ -320,15 +321,25 @@ pieces stand as they were shown and their arms are still read side by side.
 
 `trial publish DIR --into OUT` lays in `OUT` the report as text, Markdown and
 JSON, `trial.toml`, the arms, the `item.toml` of each item that isn't private
-and the files under `public`. Contexts, texts, pieces, records and the models
-file stay behind, and `public` can name none of them. An item is private
-unless its file says `private = false`; one that does sends the person's line
-in it out. Before anything is laid, every run of forty characters and five
-words in the trial's named files, its private items' files and its pieces is
-looked for in what would be published, the files under `public` with the
-rest, wherever in a paragraph it stands, and one found refuses it all. That
-is a check, not a proof: a sentence reworded passes it, and so does a line
-shorter than that. `--dry-run` says what would be laid.
+and the files under `public`, each byte for byte. Pieces, records, trees, the
+models file and what a private item holds (its context, its real piece, the
+tests it is scored by) stay behind, and `public` can name none of them,
+however the path is written and whatever link it goes by; a path that climbs
+with `..` is refused. A text sent with an ask may be named
+there. An item is private unless its file says `private =
+false`; one that does sends the person's line in it out, and publish names
+each such item before it lays anything, since a trial laid by an older `trial
+new` says it of every item. Before anything is laid, every run of the trial's
+named files, its private items' files and its pieces, a session's change with
+them, is looked for in what would be published, the files under `public` with
+the rest, wherever in a paragraph it stands, and one found refuses it all. A
+run opens a word and reaches forty characters on, or to where its fifth word
+opens where that is further, so a copy that ends in another mark is found;
+forty characters with no gap, an address or a key, are a run by themselves,
+whatever bracket or `=` they were written against. That is a check, not a
+proof: a sentence reworded passes it, and so does a line, an address or a
+key shorter than that. `OUT` is laid
+whole or not at all. `--dry-run` says what would be laid.
 
 [glossary]: ../../docs/glossary.md#trials
 [skill]: SKILL.md

@@ -155,7 +155,7 @@ export function linesAnswer(
 		if (given(asked.status) !== undefined) {
 			return {
 				refused:
-					"Name the line by `query`, the start of its sha256, as `quest lines` lists it.",
+					"Name the line by `query`, the start of its sha256, as `hypha lines` lists it.",
 			};
 		}
 		return read(quest, questDir, asked.limit ?? SAID_AT_FIRST);
@@ -194,5 +194,5 @@ export function pageWithLines(page: string, questDir: string): string {
 	}
 	return counted === undefined
 		? page
-		: `${page}\n\n${counted} \`quest lines\` reads them.`;
+		: `${page}\n\n${counted} \`hypha lines\` reads them.`;
 }

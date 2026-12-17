@@ -426,8 +426,8 @@ export function cameSaidOf(line: KeptLine): string {
 		return `${to} on ${line.machine}, carried here by ${need}${sender}`;
 	}
 	const judged = {
-		within: "judged this quest's own",
-		stayed: "asked beyond this quest and went nowhere",
+		within: "judged this hypha's own",
+		stayed: "asked beyond this hypha and went nowhere",
 		unjudged: "judged by nothing",
 	}[line.came];
 	return `${to} on ${line.machine}, ${judged}`;
@@ -504,7 +504,7 @@ export function setLineState(
 		);
 		const [line, another] = named;
 		if (line === undefined) {
-			return { refused: `This quest holds no line whose sum starts ${start}.` };
+			return { refused: `This hypha holds no line whose sum starts ${start}.` };
 		}
 		if (another !== undefined) {
 			return {

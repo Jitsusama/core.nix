@@ -24,7 +24,7 @@ const plain = (line: string) => line.replace(/<\/?[a-z]+>/g, "");
  * them, or the owner, whose quest can be checked.
  */
 const grants = (person: string) =>
-	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address.`;
+	`Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${person}, or from the work's owner: the peer whose own hypha holds it (mesh_groups names each peer's own hypha), named by address.`;
 
 const message = (over: Partial<Message> = {}): Message => ({
 	v: 1,
@@ -260,7 +260,7 @@ describe("the mesh on screen", () => {
 			{ stewards: "WCJQSG" },
 		);
 		expect(own).toContain(
-			"otherwise in your next reply, since your quest is the person's steward",
+			"otherwise in your next reply, since your hypha is the person's steward",
 		);
 		expect(own).toContain(
 			"find the owner in mesh_groups and ask it by address.",
@@ -299,7 +299,7 @@ describe("the mesh on screen", () => {
 			[{ address: "5GV2AH", by: "use" } as const, TOLD_HERE],
 			[
 				undefined,
-				"otherwise in your next reply, since no orchestrator is above your quest",
+				"otherwise in your next reply, since no orchestrator is above your hypha",
 			],
 		] as const) {
 			expect(advisory(above)).toContain(

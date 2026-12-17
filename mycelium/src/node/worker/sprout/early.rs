@@ -4,7 +4,7 @@
 //! reading of a hold, and the node's log says a line of it, since no
 //! line after would.
 
-use super::asked::{Sprouting, a_quests_id};
+use super::asked::{STRICT, Sprouting, a_quests_id};
 use crate::sprout::{RefusedAt, keys_refused, origin_cell};
 
 /// The most bytes of words a sprout takes: a page of what to do, not a
@@ -17,17 +17,22 @@ type Said<'a> = (String, Option<&'a str>, Option<&'a str>);
 
 /// What `asked` says that its lane is told, its words joined and
 /// trimmed, each held to what a sprout may say at a socket of the
-/// node of `realm`.
+/// node of `realm` on `machine`.
 ///
 /// # Errors
 ///
 /// When it says no words, more than [`WORDS_MOST`] bytes of them, an
-/// asker, a cell that is none, a quest that is no id, or more taints or a
+/// asker, a fence other than the strict one, a cell that is none, a
+/// quest that is no id, or more taints or a
 /// longer one than a sprout may name ([`keys_refused`]): in the
 /// words its asker hears, of which the log says its line
 /// ([`RefusedAt::said`]).
-pub(super) fn judged<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, String> {
-    read(asked, realm).map_err(|(why, in_its_place)| {
+pub(super) fn judged<'a>(
+    asked: &'a Sprouting,
+    realm: &str,
+    machine: &str,
+) -> Result<Said<'a>, String> {
+    read(asked, realm, machine).map_err(|(why, in_its_place)| {
         RefusedAt::Worker.say(in_its_place.unwrap_or(&why));
         why
     })
@@ -38,7 +43,7 @@ pub(super) fn judged<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, 
 type Refused = (String, Option<&'static str>);
 
 /// As [`judged`] reads it, or what refuses it.
-fn read<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, Refused> {
+fn read<'a>(asked: &'a Sprouting, realm: &str, machine: &str) -> Result<Said<'a>, Refused> {
     let words = asked.words.join(" ");
     let words = words.trim();
     if words.is_empty() {
@@ -63,6 +68,15 @@ fn read<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, Refused> {
              {realm} sprout -- WORDS`"
         );
         return Err((said, None));
+    }
+    // A word that could loosen a lane is no word a sprout says.
+    if asked.fence.as_deref().is_some_and(|fence| fence != STRICT) {
+        let other = format!(
+            "{machine} starts a sprout in the strict fence or in its asker's, never a \
+             looser one, so nothing was started: ask again with --fence strict or without \
+             the option"
+        );
+        return Err((other, None));
     }
     // Told to the lane in a command it runs, so held to a cell's name.
     let from = asked.from.as_deref().map(origin_cell).transpose();

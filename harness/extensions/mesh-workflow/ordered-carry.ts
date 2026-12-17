@@ -781,7 +781,7 @@ export async function refuseInHandover(
 	const quest = await questLoadedIn(session);
 	if (quest === undefined) {
 		throw new Error(
-			"no quest is loaded, so its refusal has no handover to go in",
+			"this session extends no hypha, so its refusal has no handover to go in",
 		);
 	}
 	let here: string;

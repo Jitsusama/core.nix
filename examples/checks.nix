@@ -208,6 +208,12 @@
       inherit nixpkgs;
     }
   );
+  example-cloud-node = evaluates "example-cloud-node" (
+    import ./cloud-node.nix {
+      core = self;
+      inherit nixpkgs;
+    }
+  );
   example-darwin = evaluates "example-darwin" (
     import ./darwin.nix {
       core = self;
