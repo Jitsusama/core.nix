@@ -1455,7 +1455,7 @@ def start_ended_once(desktop: Desktop, since: str, how: str) -> str:
     """
     # A line of the shell's opens with its level and category, so the line isn't anchored.
     ended = re.compile(
-        rf"launcher: new work asked \d+ s before is SPROUT on \S+: {re.escape(how)}$",
+        rf'launcher: new work asked \d+ s before is SPROUT on "[^"\s]+": {re.escape(how)}$',
         re.MULTILINE,
     )
     read: list[str] = [""]
