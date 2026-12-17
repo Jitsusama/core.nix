@@ -28,7 +28,8 @@
  * kept as a line of its own (`../bidden/press-unkept.ts`). A row they
  * pressed on is never said to have gone unanswered: after a press to
  * post it comes back as one that could not be matched, and after a
- * press not to post no row is laid for that review again.
+ * press not to post no row is laid for the change's review again,
+ * changed or not.
  *
  * The document says first what posting sends, each thread resolved
  * or reopened and each reaction with it, since the press lets all of
@@ -134,7 +135,7 @@ async function written(draft: ReviewDraft): Promise<string | undefined> {
 
 /**
  * What a session is told where the person pressed, on the review's
- * row, not to post it, and it tries the same review again.
+ * row, not to post it, and it tries to publish the review again.
  */
 const LEFT_A_DRAFT =
 	"The person pressed not to post it on its row, so it is not shown to them again: leave it a draft, and say so in your reply.";
@@ -192,8 +193,9 @@ export async function shownOnRow(
 		stood === undefined
 			? undefined
 			: toldPick(branch, documentOf(draft), stood.at, writtenAt);
-	// A review they pressed not to post is theirs alone: no row again.
-	if (same && picked === LEAVE_IT && row.pressed === undefined) {
+	// A review they pressed not to post is theirs alone: no row again,
+	// changed or not, as none is where their node kept that press.
+	if (picked === LEAVE_IT && row.pressed === undefined) {
 		return `${row.why} ${LEFT_A_DRAFT}`;
 	}
 	// The same review on a fresh row is not shown twice, unless they
