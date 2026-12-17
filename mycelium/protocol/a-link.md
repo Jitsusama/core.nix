@@ -6094,7 +6094,9 @@ Three seams shape a link:
   each other heard of each other's sessions twice, from the machine and
   from this node. One told ends there as its machine is said, and is
   told again once the end says it links that machine no longer. A
-  machine with more than 64 sessions here keeps its stubs all the same,
+  machine with more sessions here than the end keeps of another
+  worker's, 256 where the end's hello says `many` and else 64,
+  keeps its stubs all the same,
   since over their own link the end may be told fewer of them than this
   node tells it, and other ones; each counts while its stub stands, so a
   machine this node reaches no longer keeps them through the hold
@@ -6109,7 +6111,16 @@ Three seams shape a link:
   of by no stub while that lasts, with no line in the log, which by
   the count leaves the end with what that machine tells it of its
   sessions itself. The hold is kept with the link, so a link made
-  again starts with none. An end that truly links a machine no
+  again starts with none. A link just opened tells a worker whose
+  hello says `facts` no stub until the first frame that worker says
+  behind its `Have`: its `Machine`, which says what it links, so
+  that no stub it would refuse is told it and ended again. Any
+  other frame said there ends the wait as well, and the stubs are
+  told at once, as they are to an end that says no `facts`: a
+  worker whose build says another frame first behind its `Have` is
+  told each stub it refuses. One that says nothing behind its
+  `Have` is told its stubs five looks on.
+  An end that truly links a machine no
   longer is told its sessions those 20 seconds later, and knows them
   until then by that machine's own word, out of reach, which a stub
   told sooner would have waited behind. What an end says it links
