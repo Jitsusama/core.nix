@@ -4107,7 +4107,9 @@ the power and weighs each new look against it.
 - A Linux machine with no battery is on mains whatever its supplies read. A desktop's
   USB port that can give power shows as a supply of the system's, offline for good, and
   read as off the charger it kept routine work waiting for ever. A Mac on a UPS still
-  reads as off the charger with no battery, since `pmset` says so itself.
+  reads as off the charger with no battery, since `pmset` says so itself. A Mac's
+  reading waits five seconds for `pmset` and no longer, as its desktop's commands do:
+  asked with no bound, one that wedged held the step and every pass with it.
 - One look that reads the charger come or gone is doubted until the next agrees. Gone,
   because a dock or a USB supply settling its contract anew reads so for a moment, and
   that look stopped a count or a deduplication under way, the deduplication to begin

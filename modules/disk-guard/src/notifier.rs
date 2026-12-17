@@ -32,8 +32,10 @@ pub struct Desktop {
     profile: Option<(Instant, bool)>,
 }
 
-/// What a command printed, or why it failed.
-fn ran(argv: &[&str]) -> Result<String, String> {
+/// What a command printed, or why it failed, a command that runs
+/// past `PATIENCE` among them. The step's reading of where power
+/// comes from asks through it too, to be held no longer.
+pub(crate) fn ran(argv: &[&str]) -> Result<String, String> {
     let job = Job {
         argv: argv.iter().map(OsString::from).collect(),
         cwd: None,
