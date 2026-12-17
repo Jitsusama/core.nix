@@ -10692,7 +10692,6 @@ impl<S: Store> Shared<S> {
     fn carry_records(&self) -> BTreeMap<String, serde_json::Value> {
         let since = shown_since();
         let now = jiff::Timestamp::now();
-        let sightings = self.sightings();
         let here = self.carries_here(since).into_iter().map(|carry| {
             let seen = self.handed(&carry);
             (self.machine.clone(), carry, seen)
@@ -10711,7 +10710,9 @@ impl<S: Store> Shared<S> {
                     .map(|(carry, seen)| (machine.clone(), carry, seen))
                     .collect::<Vec<_>>()
             });
-        here.chain(heard)
+        let carries: Vec<_> = here.chain(heard).collect();
+        let sightings = self.sightings_for(carries.iter().map(|(_, carry, _)| carry));
+        (carries.into_iter())
             .map(|(machine, carry, seen)| {
                 let seen = sightings.seen(&carry, seen);
                 let mut fields = kept::fields(&carry, &kept::judged(&carry, &seen, now));
@@ -12339,18 +12340,6 @@ impl<S: Store> Shared<S> {
                 said!("the carries {machine} told of can't be let go: {error}");
             }
         }
-    }
-
-    /// Where the node's state sees each session, by its id, and each
-    /// quest, for judging carries, with the sessions other machines ran
-    /// that it let go as ended.
-    fn sightings(&self) -> kept::Sightings {
-        let sessions = self.lock().state.shared_sessions();
-        sightings_of(
-            sessions,
-            &self.store.gone(),
-            jiff::Timestamp::now().as_millisecond(),
-        )
     }
 
     /// Where each session seen running, or parked, runs, by its id: all
@@ -16029,8 +16018,8 @@ impl<S: Store> Shared<S> {
     /// that the person did ([`Self::told_by_its_link`]). Where the node
     /// proved which surface `asked` it, the line it writes into an inbox
     /// here bears who asked ([`Steer::asked_by`]) and the answer names
-    /// the surface; a steer a link takes to another machine, or a park,
-    /// bears none. One said typed is laid so or refused ([`Steer::seen`]).
+    /// the surface; one a link takes to another machine is handed on
+    /// bearing it ([`Steer::afar_as`]). A typed one: [`Steer::seen`].
     async fn steer_seen(
         &self,
         address: &str,
@@ -16106,7 +16095,8 @@ impl<S: Store> Shared<S> {
                     "{address} runs on {machine}, and a wake reaches only here"
                 ));
             }
-            let steered = self.asks.steer(&machine, steer.clone()).await;
+            let afar = steer.afar_as(asked.as_deref());
+            let steered = self.asks.steer(&machine, afar).await;
             if matches!(steered, Ok(Response::Steered { .. })) {
                 // Said only once it is told, so the log never speaks of
                 // an answer to words that didn't arrive.
@@ -40476,12 +40466,7 @@ esac
                 messages: Vec::new(),
                 living: Some(Vec::new()),
             },
-            link::Frame::Steer {
-                ask: 7,
-                address: "16V6F4".to_owned(),
-                steer: json!({"text": "carry on"}),
-                checked: false,
-            },
+            link::Frame::steer(7, "16V6F4", json!({"text": "carry on"}), false),
         ]
     }
 

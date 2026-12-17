@@ -2065,9 +2065,9 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
-        /// The surface the node proved asks it and laid on its line, where
-        /// it laid one: a word [`Sprout::is_a_surface`] passes, though any
-        /// text reads here. A node too old to say lays none.
+        /// The surface the node proved asks it, where it laid one on its
+        /// line, or on its mark where it crossed a link: a word
+        /// [`Sprout::is_a_surface`] passes, though any text reads here.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         surface: Option<String>,
     },
