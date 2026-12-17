@@ -37,7 +37,8 @@ that refuses named so still; and what it holds unplaced summed.
 weighed and leads those that could go when idle, one holding
 sessions goes only where another that takes them has the space and
 the memory, and one more is wanted where none that takes sessions
-has space.
+has space. `runs/` holds what a pack makes of a machine that
+refuses work and holds work still, and its own page says which.
 
 `unplaced.rs` holds what a pack makes of the runs machines say they
 hold unplaced: their cores count whole beside the cores taken, over
