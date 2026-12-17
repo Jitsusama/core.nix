@@ -769,6 +769,8 @@ pub fn here(repo: &Path, commit: &str, main: &str, files: &[String]) -> Option<S
 pub mod past;
 
 #[cfg(test)]
+mod beside_tests;
+#[cfg(test)]
 mod counted_tests;
 #[cfg(test)]
 mod list_tests;
