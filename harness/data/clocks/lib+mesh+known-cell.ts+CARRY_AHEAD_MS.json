@@ -1,0 +1,7 @@
+{
+	"name": "CARRY_AHEAD_MS",
+	"where": "lib/mesh/known-cell.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How far ahead of this machine's clock a carry's start may be and still be read as under way. The start is the time the carried session's machine wrote, so two machines' clocks a little apart must not turn a carry begun seconds ago into one no clock here places; a start further ahead is said only as begun."
+}

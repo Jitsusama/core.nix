@@ -837,25 +837,18 @@ and its backslashes doubled, cut from the middle to 1000 characters.
 One that went through is told only where the orderer was not among the
 sessions carried, which know they arrived. A finding starts no turn.
 Where it failed and a session it carried doesn't run here again, the
-node tells the cell that orchestrates the carry's quest too, once,
-where that cell is neither who ordered the carry nor one of its
-sessions: the one whose session claimed the quest in this node's
-record of orchestrations, as it was last kept, and never the one the
-carried session's presence names, so no session chooses whom the node
-speaks to. So a session that asked its own carry, told at an address
-it reads no more once closed, and one its node carried to ease the
-machine, ordered by no address, each has who answers for it hear why
-it rests. A node keeps only what an orchestrator's session told it
-over its own connection, and no link carries that record: where the
-quest's orchestrator runs on another machine, as where the person
-alone heads the quest, this node's record names none, nobody more is
-told, and its log says so. The cell that started such a session
-hears too, once, wherever it runs, where the carry's line names one
-(`starter`) that is none of those: the finding says it is told as the
-cell that started the session, since who started a session need not
-orchestrate its quest, and the node knows no more of a cell elsewhere
-than that. A session the person started has none, and nobody more is
-told of it. It is said as the carry fails; a node
+node tells the cell that started that session too, once, wherever it
+runs, where the carry's line names one (`starter`) that is neither
+who ordered the carry nor one of its sessions. The starter is this
+node's reading of its book of starts as the carry was kept, never a
+cell the carried session's presence names, so no session chooses
+whom the node speaks to. So a session that asked its own carry, told
+at an address it reads no more once closed, and one its node carried
+to ease the machine, ordered by no address, each has the cell that
+started it hear why it rests. The finding says it is told as the
+cell that started the session, and the node knows no more of a cell
+elsewhere than that. A session the person started has none, and
+nobody more is told of it. It is said as the carry fails; a node
 stopped between keeping the failure and telling of it tells once it
 is started again, as below.
 
@@ -906,8 +899,8 @@ agent and its fence, the session its starts count toward and the
 sessions that showed it unfenced, each with its quest; the last two
 only where there is one. No carry shown to a client holds it.
 
-Once it has told whoever ordered the carry and whoever orchestrates
-its quest, or found nobody to tell, it keeps a second line of its
+Once it has told whoever ordered the carry and whoever started its
+session, or found nobody to tell, it keeps a second line of its
 own, `{"told": "<session>:<at>", "said"}`. A node tells in the one
 task that carried the carry on, which a stop of the node ends, so one
 stopped between the two lines told nobody. At each look at its
@@ -916,7 +909,7 @@ the week or owed a start here whenever it was ordered (`held`,
 `paced`, below), whose `failed` line holds `why` and has no `told` line,
 unless this run of the node kept that `failed` line itself: whoever
 ordered it, where that is a cell other than the session carried,
-the quest's orchestrator by its own record and the cell its line
+and the cell its line
 names as the session's starter, each once, as a finding
 that opens by saying the node was stopped before it told and tells
 now that it runs again. Then it keeps the `told` line.
@@ -956,7 +949,7 @@ by which a start may have been asked where the carry went, nor
 where the line names no quest or no session by a name of one. The
 finding ends as one told when a carry fails does, with what the node
 did here, or, where that is nothing, by saying that the session may
-rest closed here. The starter and the orchestrator hear nothing of a
+rest closed here. The starter hears nothing of a
 session that runs here again. A `failed` line with no `why`, as a
 node from before this kept, is told of by none. At most 16 are
 told of at a look.
@@ -1172,8 +1165,8 @@ forgotten as it closes. It keeps of them only the steps it writes
 such a word at, each once, and nothing where the presence says no
 list, so a session puts nothing else in the node's record by it.
 Where it doesn't, the word stays for a harness that knows it,
-nothing is started, and whoever ordered the carry, the quest's
-orchestrator and the session's starter are told that nothing
+nothing is started, and whoever ordered the carry and the
+session's starter are told that nothing
 started where it went, that it doesn't run again here, and why.
 
 A carry that fails at its `answer` step had its session's start
@@ -2797,6 +2790,22 @@ quest's README has crossed to the machine it landed on, at the two
 machines' next look of their link; and a session of a quest the
 machine beside holds any of waits on its maker's word as before.
 
+A session whose quest ended on the made machine it rests on is
+carried off it the same way, on that machine's own word, since
+the machine that made it gives a quest that ended to no machine.
+Its own asking goes so, and so does that of a program on the
+machine that made it, whose asking keeps no word of a gift for
+such a quest (The Socket, `"CarryAsked"`). The handover the
+session writes after the end crosses with it, the one folder of
+an ended quest's scratch that does, and for six hours from the
+carry's marks neither of the two machines stops its share of the
+quest or takes that scratch away (A Shared Quest). KNOWN WRONG:
+a machine beside it that holds any of the quest, as one given it
+before it ended, takes it on no machine's own word, so such a
+session is carried only to a machine that holds none of it; and
+its handover crosses only to a made machine beside it, and by no
+road to the machine that made them.
+
 Before a made machine's node keeps or tells a carry of a session to a
 made machine beside it (the session's own, one a program on its maker
 asks, or one it makes to ease itself), it asks that made machine, with
@@ -3285,7 +3294,7 @@ a carry a person runs starts it. How the carry ended
 is told to no session, since none ordered it: the log says it, and a
 failure is kept beside its line as any carried-on carry's is, and
 one that leaves its session closed is told, as any carried-on
-carry's is, to the cell that orchestrates its quest and the cell
+carry's is, to the cell
 that started its session, where there is one. A
 session whose carry failed before any start was asked is brought back
 here by the same node and asked to go on, where any carried-on

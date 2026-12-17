@@ -1095,9 +1095,11 @@ if [[ -n $MERGED ]]; then
         unsaid=1
       fi
       # A path that is itself a test, and that the report doesn't name.
+      # Both lanes take a test by the ending `.test.ts` alone, so one
+      # named as a test under another ending is in neither.
       unreached=()
       for path in "${by_tests[@]}"; do
-        [[ $path == *.test.ts && -f $here/work/$path ]] || continue
+        [[ ${path##*/} == *.test.* && -f $here/work/$path ]] || continue
         among "$path" "${passed[@]}" "${failed[@]}" "${unrun[@]}" || unreached+=("$path")
       done
       each_said related-failed "${failed[@]}"
@@ -1105,6 +1107,11 @@ if [[ -n $MERGED ]]; then
         say "related: vitest ended $worst over what git made of the two and its report names no test file that failed, as where an error rose outside every case or it couldn't start: out/related.log says which, and the run is laid again where the machine failed it, else $again"
       elif [[ $worst != 0 ]]; then
         say "related: vitest ended $worst over what git made of the two, where ${#failed[@]} test file(s) that reach a path both moved failed, each on a line above opening 'related-failed ', and out/related.log says how: what the two changes make of those files together is broken, so $again"
+      elif [[ ${#failed[@]} -gt 0 ]]; then
+        # The report is the closer word of the two: an end of 0 beside
+        # a file it names as failed is no pass.
+        say "related: vitest ended 0 and its report names ${#failed[@]} test file(s) that reach a path both moved as failed, each on a line above opening 'related-failed ', so its end isn't taken for a pass and no line is left: out/related.log says how they failed, and $again"
+        worst=90
       elif [[ -n $unsaid ]]; then
         say "related: vitest ended 0 and left no report of which tests ran (out/related.json), so what ran isn't known and no line is left: out/related.log says what it said, and the run is laid again as it is"
         worst=90

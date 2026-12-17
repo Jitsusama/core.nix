@@ -20,6 +20,7 @@ import {
 	knownCellSaid,
 	machinesStandIn,
 } from "../../../lib/mesh/known-cell.ts";
+import { clock } from "../../../lib/mesh/message.ts";
 
 let hyphae: string;
 
@@ -279,6 +280,78 @@ describe("what a sender is told of a known cell", () => {
 		expect(knownCellSaid(known({ went: false, stands: "stopped" }))).toBe(
 			`${was} is stopped, and no session here goes by ZQ7K2M. ${WAY}`,
 		);
+	});
+
+	describe("whose session was let go in a carry", () => {
+		const carried = { to: "osprey", since: "2026-12-17T19:05:00.000Z" };
+		const at = (time: string) => new Date(time);
+		// The time it began, as a reader at `now` is told it.
+		const since = (now: Date) => clock({ at: carried.since }, now);
+
+		// The machine it left is stopped once it is emptied, and stands
+		// ready where it isn't: neither says the cell ended.
+		it.each(["ready", "stopped", "unreachable", undefined] as const)(
+			"says the carry and where it lands, with the machine it left %s",
+			(stands) => {
+				const now = at("2026-12-17T19:10:55.000Z");
+
+				const said = knownCellSaid(
+					known({ carried, ...(stands ? { stands } : {}) }),
+					now,
+				);
+
+				expect(said).toBe(
+					`ZQ7K2M is being carried from kestrel to osprey, since ${since(now)}: kestrel tells of its session no more, and osprey tells of it once it lands there. Send it again once mesh_groups lists ZQ7K2M on osprey.`,
+				);
+			},
+		);
+
+		it("names the other cells showing a presence on its hypha as a way to take now", () => {
+			const now = at("2026-12-17T19:10:55.000Z");
+
+			expect(knownCellSaid(known({ carried, on: ["XP2B6K"] }), now)).toContain(
+				"Send it again once mesh_groups lists ZQ7K2M on osprey, or now to XP2B6K, which shows a presence on its hypha QEST-20261217-ZQ7K2M.",
+			);
+			expect(
+				knownCellSaid(known({ carried, on: ["XP2B6K", "P9R1KI"] }), now),
+			).toContain(
+				"or now to XP2B6K or P9R1KI, which show a presence on its hypha QEST-20261217-ZQ7K2M.",
+			);
+		});
+
+		// A carry lands or fails inside the hour a node keeps its two
+		// machines' turn for: past it, only what the record proves is said.
+		it("says an hour on only that it left in a carry and that none tells of it since", () => {
+			const now = at("2026-12-17T20:05:00.000Z");
+
+			const said = knownCellSaid(known({ carried, stands: "stopped" }), now);
+
+			expect(said).toBe(
+				`ZQ7K2M left kestrel in a carry to osprey at ${since(now)}, and no machine here has told of its session since. ${WAY}`,
+			);
+		});
+
+		it("says a carry begun after now as one an hour on, which no clock here places", () => {
+			const said = knownCellSaid(
+				known({ carried }),
+				at("2026-12-17T18:00:00.000Z"),
+			);
+
+			expect(said).toContain("ZQ7K2M left kestrel in a carry to osprey at");
+		});
+
+		it("says the cell ended where its hypha is sealed, carried or not", () => {
+			const sealed = { ...hypha, status: "retired" };
+
+			expect(
+				knownCellSaid(
+					known({ hypha: sealed, carried }),
+					at("2026-12-17T19:10:55.000Z"),
+				),
+			).toContain(
+				"kestrel, the machine ZQ7K2M was last on, tells of no session by that address: its cell ended.",
+			);
+		});
 	});
 
 	it("ends on the other cells showing a presence on its hypha", () => {

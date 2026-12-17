@@ -50,6 +50,11 @@ import { endBranchOf } from "./offer-ends-branch.ts";
 import { gateReads, headMovedWhileGated } from "./offer-gate-reads.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
+import {
+	askedAgainSaid,
+	askedAsBaseStands,
+	type Held,
+} from "./offer-merge-again.ts";
 import type { OfferParams } from "./offer-request.ts";
 import {
 	type Answer,
@@ -332,17 +337,7 @@ async function gated(
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 	expectedHead: string | undefined,
 	method: string | undefined,
-): Promise<
-	| { refused: string }
-	| {
-			passed?: string;
-			base?: { name: string; at: string };
-			unnamed?: string;
-			ran?: Gate;
-			stood?: string;
-			moved?: string;
-	  }
-> {
+): Promise<{ refused: string } | Held> {
 	if (!gating) return {};
 	if (gating.unread !== undefined) {
 		return {
@@ -487,6 +482,48 @@ function faulted(
 	);
 }
 
+/**
+ * What a merge says of the gate its head was held to, as `said`: that
+ * none is named, said on top of what the person is asked and in the
+ * answer; or what was said of a yes that stood at the host or of a
+ * base that moved while the gate read; and what the answer's details
+ * carry of it.
+ */
+function gateSaid(
+	gating: MergeGating | undefined,
+	said: Held,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+): {
+	noGate: string | undefined;
+	stood: string | undefined;
+	said: string;
+	details: { mergeGate?: "none" | "standing" };
+} {
+	// A repo no gate is named for merged with a gated merge's own words,
+	// so a machine laid without the entry let every merge through unread
+	// and said nothing of it. It is said on top of what the person is
+	// asked, who can still stop it, and in the answer, which is all a
+	// session with nobody watching reads.
+	const noGate =
+		gating !== undefined && said.unnamed !== undefined
+			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
+			: undefined;
+	// A gate whose yes was read from the host says so here, with the
+	// status's own words, since nothing ran that a reader could look for.
+	const stood = said.stood;
+	const ofGate = noGate ?? stood ?? said.moved;
+	return {
+		noGate,
+		stood,
+		said: ofGate ? ` ${ofGate}` : "",
+		details: noGate
+			? { mergeGate: "none" }
+			: stood
+				? { mergeGate: "standing" }
+				: {},
+	};
+}
+
 /** Land the change. */
 export async function merge(
 	ctx: Parameters<Parameters<ExtensionAPI["registerTool"]>[0]["execute"]>[4],
@@ -524,28 +561,10 @@ export async function merge(
 	const method = params.method?.trim() || undefined;
 	// The repo's own say comes before the person is asked, so a head its
 	// gate refuses never reaches a confirmation.
-	const said = await gated(gating, bound, change, guard.head, method);
-	if ("refused" in said) return refuse(said.refused);
-	const expectedHead = guard.head ?? said.passed;
-	// A repo no gate is named for merged with a gated merge's own words,
-	// so a machine laid without the entry let every merge through unread
-	// and said nothing of it. It is said on top of what the person is
-	// asked, who can still stop it, and in the answer, which is all a
-	// session with nobody watching reads.
-	const noGate =
-		gating !== undefined && said.unnamed !== undefined
-			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
-			: undefined;
-	// A gate whose yes was read from the host says so here, with the
-	// status's own words, since nothing ran that a reader could look for.
-	const stood = "stood" in said ? said.stood : undefined;
-	const ofGate = stood ?? ("moved" in said ? said.moved : undefined);
-	const noGateSaid = noGate ? ` ${noGate}` : ofGate ? ` ${ofGate}` : "";
-	const ungated = noGate
-		? { mergeGate: "none" }
-		: stood
-			? { mergeGate: "standing" }
-			: {};
+	const first = await gated(gating, bound, change, guard.head, method);
+	if ("refused" in first) return refuse(first.refused);
+	const expectedHead = guard.head ?? first.passed;
+	const { noGate } = gateSaid(gating, first, change);
 
 	const decision = await confirmWrite(
 		ctx,
@@ -562,40 +581,52 @@ export async function merge(
 		),
 	);
 	if (!decision.approved) return declined(decision, "Not merged.");
-	const moved = await baseMovedWhileAsked(
-		gating,
-		"base" in said ? said.base : undefined,
-		change,
-	);
+	const moved = await baseMovedWhileAsked(gating, first.base, change);
 	if (moved !== undefined) return refuse(moved);
 
-	// Every commit an agent writes names the model and pi, the merge's
-	// own included (Joel, 2 December).
-	const outcome = await authoring
-		.merge(change, {
-			...(method === undefined ? {} : { method }),
-			...(expectedHead === undefined ? {} : { expectedHead }),
-			trailer: coAuthorTrailer(ctx.model?.id ?? null),
-		})
-		.catch(async (error: unknown) => {
-			// A host that wants a status no gate here earned says only its
-			// name: eight merges were refused so, each left to find the gate.
-			const unearned =
-				gating === undefined
-					? undefined
-					: await unearnedStatus(messageOf(error), {
-							label: change.label,
-							head: async () =>
-								expectedHead ?? (await readAgain(bound))?.headCommit,
-							cwd: gating.cwd,
-							ran: said.ran,
-							...(stood === undefined ? {} : { stood: true }),
-							why: said.unnamed,
-							run: gating.run,
-						});
-			if (unearned !== undefined) throw new Error(unearned);
-			throw faulted(error, bus, change, expectedHead, method);
-		});
+	// A host that says the base moved as it merged is asked again, the
+	// head held to its gate anew before each asking (offer-merge-again.ts).
+	const asked = await askedAsBaseStands(first, {
+		label: change.label,
+		ask: () =>
+			authoring.merge(change, {
+				...(method === undefined ? {} : { method }),
+				...(expectedHead === undefined ? {} : { expectedHead }),
+				// Every commit an agent writes names the model and pi, the
+				// merge's own included (Joel, 2 December).
+				trailer: coAuthorTrailer(ctx.model?.id ?? null),
+			}),
+		heldAgain: () => gated(gating, bound, change, expectedHead, method),
+	});
+	if ("refused" in asked) return refuse(asked.refused);
+	// What is said of the gate is of the asking that was answered.
+	const {
+		stood,
+		said: ofGate,
+		details: ungated,
+	} = gateSaid(gating, asked.held, change);
+	if ("failed" in asked) {
+		// A host that wants a status no gate here earned says only its
+		// name: eight merges were refused so, each left to find the gate.
+		const unearned =
+			gating === undefined
+				? undefined
+				: await unearnedStatus(messageOf(asked.failed), {
+						label: change.label,
+						head: async () =>
+							expectedHead ?? (await readAgain(bound))?.headCommit,
+						cwd: gating.cwd,
+						ran: asked.held.ran,
+						...(stood === undefined ? {} : { stood: true }),
+						why: asked.held.unnamed,
+						run: gating.run,
+					});
+		if (unearned !== undefined) throw new Error(unearned);
+		throw faulted(asked.failed, bus, change, expectedHead, method);
+	}
+	const { outcome, again } = asked;
+	const noGateSaid = `${askedAgainSaid(again, asked.held)}${ofGate}`;
+	const askedAgain = again === 0 ? {} : { askedAgain: again };
 
 	// This used to say `merged` whatever came back, which is true on a backend
 	// that merges when asked and a lie on one fronted by a queue, where the
@@ -623,6 +654,7 @@ export async function merge(
 				enqueued: true,
 				...(unnoted === "" ? {} : { noted: false }),
 				...ungated,
+				...askedAgain,
 			},
 		);
 	}
@@ -684,6 +716,7 @@ export async function merge(
 				? {}
 				: { branchEnded: { remote: ended.remote, local: ended.local } }),
 			...ungated,
+			...askedAgain,
 		},
 	);
 }

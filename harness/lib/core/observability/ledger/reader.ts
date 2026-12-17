@@ -8,6 +8,7 @@
  */
 
 import { openDb } from "../../internal/sqlite/db.ts";
+import { shapeOf } from "./numbered.ts";
 import type { QueryAnswer } from "./types.ts";
 
 /**
@@ -38,6 +39,13 @@ export interface LedgerReader {
 export async function openLedgerReader(dbPath: string): Promise<LedgerReader> {
 	const db = await openDb(dbPath, { readOnly: true });
 	await db.exec("PRAGMA query_only = ON; PRAGMA busy_timeout = 5000;");
+	try {
+		// A shape this harness does not know is refused, not read wrongly.
+		await shapeOf(db);
+	} catch (error) {
+		await db.close().catch(() => undefined);
+		throw error;
+	}
 	return {
 		query: async (sql) => {
 			const statement = singleSelect(sql);

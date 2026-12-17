@@ -9,7 +9,9 @@
  * need is built from the record, never written by a model, put through
  * the need's road, and the session is told where it went (`told.ts`).
  * Which sessions' lines may leave their machine is the machine's to
- * say (`settings.ts`), read afresh at each line. A line that stays
+ * say (`settings.ts`), read afresh at each line, and on a machine a
+ * person sits at only a session shown to be of its realm has its
+ * lines read at all (`shown.ts`). A line that stays
  * with its session's quest, and a carried line that reaches a session
  * as a message or as the words it was started with, is kept whole in
  * that quest's own record (`held.ts`), as the mesh hands it and
@@ -65,6 +67,7 @@ import { keptUnasked, letByNode } from "./let-by-node.ts";
 import { carriedVouch, nodeDoor, typedElsewhere, typedVouch } from "./marks.ts";
 import { missionOf, questOf } from "./mission.ts";
 import { carriesIn, settledLineNeeds } from "./settings.ts";
+import { ownHere, type Shown, shownOf } from "./shown.ts";
 import { LINE_TOLD, NODE_OLDER_TOLD, TOLD_NODE_OLDER } from "./told.ts";
 
 /**
@@ -124,6 +127,24 @@ function typedTo(
 		branch: () => ctx.sessionManager.getBranch(),
 		log: () => ctx.sessionManager.getEntries(),
 	};
+}
+
+/**
+ * Whether the session `typed` is shown to be of the realm named
+ * `realm`, read from this machine as its line arrives: nothing on a
+ * room, where no list asks it, and of a session that names no realm.
+ */
+async function shownHere(
+	typed: Typed,
+	realm: string | undefined,
+	room: boolean,
+): Promise<Shown | undefined> {
+	if (room || realm === undefined) return undefined;
+	const own = await ownHere(typed.session, typed.quest, {
+		presences: join(stateDir("mesh-workflow"), "presence"),
+		quests: questsDir(),
+	});
+	return shownOf(realm, own);
 }
 
 /** Wire the workflow; see the module comment. */
@@ -368,8 +389,13 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 				counts.push(sayLineCounted(bus, row));
 			});
 			const read = { words, at: event.message.timestamp, terminal };
+			const realm = sessionRealmName(env);
+			const room = onRoom(env);
+			// Read at each line too: a hypha comes to name its realm, and a
+			// presence says its starter's word, while the session lives.
+			const shown = await shownHere(typed, realm, room);
 			await carryLine(read, typed, {
-				carries: carriesIn(settings, sessionRealmName(env), onRoom(env)),
+				carries: carriesIn(settings, realm, room, shown),
 				...("settings" in settings && { settings: settings.settings }),
 				mission: () =>
 					missionOf(

@@ -22,7 +22,12 @@ mission.
 - **`mission.test.ts`**: what a line is judged against, read from a
   hypha's README on disk and from a session's log.
 - **`settings.test.ts`**: which sessions' lines may be carried, by
-  realm and by room, and the section of the config that says so.
+  realm, by room and by what shows a session to be of its realm, and
+  the section of the config that says so.
+- **`shown.test.ts`**: what shows a session to be of its realm, a
+  starter's word in its own presence on no hypha or on one naming
+  no other realm, that a hypha naming the realm shows nothing by
+  itself, and both as they are read from a machine's disk.
 - **`marks.test.ts`**: what a session says to its machine's node and
   asks of it: a line said typed only where the terminal gave it and
   before it is asked of, the answer held to the line's session and
@@ -39,6 +44,11 @@ mission.
   session's own hypha, address and model reach the road, pi is
   answered before any model is, a session's end waits on a road under
   way, and a hypha's record holds the lines that are its own.
+- **`index-shown.test.ts`**: the wiring on a machine a person sits
+  at whose config lists realms. A line typed to a session that only
+  took the realm its machine starts in is read by no model, kept
+  nowhere and counted once, whatever realm its hypha names; one
+  typed to a session a starter chose the realm for goes as before.
 - **`index-marks.test.ts`**: the wiring and the machine's node. A
   stand-in node hears what is said and asked: the terminal's line
   alone is said typed, before the judge is asked, a carried line is
