@@ -188,7 +188,7 @@ fn the_log_says_how_many_files_that_lack_it_were_left_and_why() {
     let line = format!(
         "{FIRST}: the folder's group is now given what the owner has on 1 of the files \
          laid here earlier, and 1 that lack it are left as they were: 1 with a second \
-         name; each is tried again the next time a link first says the quest"
+         name; each is tried again the next time a link first says the hypha"
     );
     assert_eq!(
         said_of_laid(),
@@ -213,7 +213,7 @@ fn a_walk_that_gives_no_file_says_how_many_it_left_and_why() {
     let line = format!(
         "{FIRST}: the folder's group is now given what the owner has on 0 of the files \
          laid here earlier, and 2 that lack it are left as they were: 2 with a second \
-         name; each is tried again the next time a link first says the quest"
+         name; each is tried again the next time a link first says the hypha"
     );
     assert_eq!(
         said_of_laid(),
@@ -245,7 +245,7 @@ fn a_file_its_account_cant_open_is_said_as_left_with_the_systems_error() {
         "{FIRST}: the folder's group is now given what the owner has on 1 of the files \
          laid here earlier, and 1 that lack it are left as they were: 1 this account \
          could not open, the first because: {denied}; each is tried again the next \
-         time a link first says the quest"
+         time a link first says the hypha"
     );
     assert_eq!(
         said_of_laid(),
