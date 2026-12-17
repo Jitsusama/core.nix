@@ -282,6 +282,28 @@ describe("a scratch's parts that land after its arrival came on", () => {
 		);
 	});
 
+	it("are said as laid at the second their laying ended, not the one it was asked at", async () => {
+		const one = await cameOn();
+		one.lands(1);
+		one.lands(2);
+		const ended = LANDED + 20_000;
+		const asking = {
+			workspaces: one.workspaces,
+			session: SESSION,
+			now: LANDED,
+			room: false,
+			ended: () => ended,
+		};
+
+		laysLate(asking);
+
+		const record = recorded(one.scratch);
+		expect(record.scratchLate).toBe(iso(ended));
+		expect(
+			laidLateSaid(SESSION, "kestrel", one.scratch, record)?.said,
+		).toContain(`were laid at ${iso(ended)}: 2 files, 12 bytes, `);
+	});
+
 	it("are laid by an arrival asked again once they have landed", async () => {
 		const one = await cameOn();
 		one.lands(1);
