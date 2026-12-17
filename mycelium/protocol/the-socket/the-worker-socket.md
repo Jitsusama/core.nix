@@ -2596,8 +2596,8 @@ sprouted from another hold, since an address is what a session
 says of itself and the hold is the kernel's word. A cell reopened
 in a new hold ends its earlier lanes by its orchestrator's route
 or the person. A lane the book says landed on this machine the
-node ends itself, as its own socket ends a hold for its starter,
-and what that lane sprouted ends with it (below). For a lane that
+node ends itself, as its own socket ends a hold for its starter:
+that lane alone, and what it sprouted lives (below). For a lane that
 landed on another machine it asks
 that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
@@ -2730,11 +2730,13 @@ took one answers `{"Err": "not an ask of the worker socket: ..."}`,
 and nothing is ended or begun.
 
 A hold sprouted from another ends with it only where that one was
-ended by an act that means what it sprouted too: an end asked of it
-for another than the session in it. That is the person's end of it,
-at the node's own socket or over a proven link, its orchestrator's,
-its starter's (`End` as its starter, and `EndStarted` of a lane held
-here), and the node's own as it ends such a family. As such an end
+ended by an act that means what it sprouted too: the person's own
+end of it, at the node's own socket or over a proven link, and the
+node's own as it ends such a family. An end a cell asks ends the
+one hold, whoever the cell is to it: its orchestrator's, its
+starter's (`End` as its starter, and `EndStarted` of a lane held
+here) and an orphan's each leave what it sprouted living. As such
+an end
 is asked the node keeps that it was, in a folder of its own beside
 the folder of held sessions, that folder's path with the extension
 `families`: a file named by the hold's id, holding the id and a
@@ -2746,7 +2748,8 @@ saying so. Once a hold so kept
 is gone here, the node ends each hold sprouted from it, and each
 sprouted from that in turn, each as its parent was, as what is held
 changes and each minute after. A hold gone any other way ends
-nothing it sprouted: one its own session ended (`EndOwn`), one
+nothing it sprouted: one a session ended, its own (`EndOwn`) or
+another cell's, one
 carried to another machine, one parked, a fork's, one lost to a boot
 or to a machine short of memory, and one that went by no act at
 all, killed or its machine stopped, each leave their sprouts living,
