@@ -484,6 +484,40 @@ mod tests {
         assert_eq!(kept.kinds.len(), 2, "and no kind that wasn't refused");
     }
 
+    // A count nobody reads moves nobody: on the first day machines
+    // counted, two stood at their bar and past it and nothing came of
+    // either. Whatever follows the log reads fixed words, so the count
+    // says one line as a kind reaches its bar, and none before it or
+    // past it that day, however often a session is refused.
+    #[test]
+    fn a_kind_that_reaches_its_bar_is_said_in_the_log_once_that_day() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let state = dir.path();
+        let said = || crate::lines::said_holding(" was refused ");
+        add(state, Kind::SproutThere, None, NOW).expect("the first");
+        add(state, Kind::SproutThere, None, NOW + 1).expect("the second");
+        add(state, Kind::RunThere, None, NOW + 2).expect("one of another kind");
+        assert!(
+            said().is_empty(),
+            "nothing is said under the bar: {:?}",
+            said()
+        );
+        add(state, Kind::SproutThere, None, NOW + 3).expect("the third");
+        add(state, Kind::SproutThere, None, NOW + 4).expect("the fourth");
+        let line = "mycelium: socket:sprout-there was refused 3 times this UTC day on this \
+                    machine, the bar at which a refusal counts as a pain of the machine";
+        assert_eq!(
+            said(),
+            [line],
+            "once as it reaches the bar, and not past it"
+        );
+        for later in 0..4 {
+            let at = MIDNIGHT + 86_400 + later;
+            add(state, Kind::SproutThere, None, at).expect("the day after");
+        }
+        assert_eq!(said(), [line, line], "and once the day after, counted anew");
+    }
+
     #[test]
     fn the_file_is_plain_json_any_program_of_the_account_reads() {
         let dir = tempfile::tempdir().expect("a folder");
