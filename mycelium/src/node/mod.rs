@@ -25946,6 +25946,8 @@ mod tests {
     mod held_open;
     // And a carry a room's seat asks of itself.
     mod carries_itself;
+    // And a carry of a quest its machine couldn't share.
+    mod shared_from;
     // And a share of a quest made there that a seat asks of its node.
     mod shares_quest;
     // And the fence such a seat is judged by for what it senses.
