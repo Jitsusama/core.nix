@@ -42,7 +42,9 @@ in
       default = 7427;
       description = ''
         The port on the machine's own address that worker's model
-        calls come to, and no other account's.
+        calls come to, and no other account's. The rule that keeps it
+        to worker reads the port alone, so name one below the range
+        the kernel gives a connection's own end from.
       '';
     };
     gateway = lib.mkOption {
@@ -52,7 +54,11 @@ in
             address = lib.mkOption {
               # Dotted, since the bridge dials it as written and is
               # held to it alone as a range of one.
-              type = lib.types.strMatching "([0-9]{1,3}\\.){3}[0-9]{1,3}";
+              type =
+                let
+                  part = "(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])";
+                in
+                lib.types.strMatching "(${part}\\.){3}${part}";
               example = "192.0.2.7";
               description = "The gateway's IPv4 address, in dotted form.";
             };

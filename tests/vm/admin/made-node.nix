@@ -73,6 +73,10 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         }
       ];
       environment.etc."made-key".source = keys.snakeOilEd25519PrivateKey;
+      # Every login of the tests comes from the machine itself, and
+      # sshd would soon take none from an address whose logins it had
+      # refused, so the refused ones would stand for nothing.
+      services.openssh.settings.PerSourcePenaltyExemptList = "127.0.0.1";
       environment.etc."made-launcher".source = worker.launcher {
         name = "made";
         inherit level;

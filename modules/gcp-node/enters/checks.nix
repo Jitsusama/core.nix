@@ -82,7 +82,12 @@ onLinux {
         && refused [ "ssh-ed25519 AAAAmade one\nssh-ed25519 AAAAalso two" ]
         && !refused [ "ssh-ed25519 AAAAmade one" ]
         && asked.from.type.check "192.0.2.0/24"
-        && !asked.from.type.check "192.0.2.0/24\" no-pty"
+        && asked.from.type.check "192.0.2.7,*.made.example,!198.51.100.?"
+        && lib.all (wrong: !asked.from.type.check wrong) [
+          "192.0.2.0/24\""
+          "192.0.2.0/24 no-pty"
+          "192.0.2.0/24\\"
+        ]
         && lib.getExe builder.shell == lib.getExe shared.node.pkgs.bashInteractive
         && builder.isSystemUser
         && builder.home == "/var/empty"

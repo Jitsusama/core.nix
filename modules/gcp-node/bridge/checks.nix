@@ -73,7 +73,12 @@ onLinux {
             }
           ''
         && gateway.address.type.check "192.0.2.7"
-        && !gateway.address.type.check "gateway.example"
+        && lib.all (wrong: !gateway.address.type.check wrong) [
+          "gateway.example"
+          "192.0.2.999"
+          "010.0.0.7"
+          "192.0.2"
+        ]
         && socket.wantedBy == [ "sockets.target" ]
         && socket.requires == [ "nftables.service" ]
         && socket.after == [ "nftables.service" ]

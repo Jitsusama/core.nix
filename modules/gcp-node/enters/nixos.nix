@@ -20,7 +20,10 @@ in
       description = ''
         The public half of the key that signs the certificates one made
         machine enters another by, each naming the machine it opens by
-        its name. With none, sshd takes no certificate.
+        its name. With none, sshd takes no certificate. The block that
+        names whom a certificate opens is laid after everything else
+        sshd is given, at order 2000, so a line the machine's
+        repository gives sshd for every account goes before that.
       '';
     };
     builders = {
@@ -38,9 +41,11 @@ in
         '';
       };
       from = lib.mkOption {
-        # No quote or space, either of which would end the range early
-        # in the line sshd reads.
-        type = lib.types.strMatching "[^\"[:space:]]+";
+        # Only what an address, a name or sshd's own patterns are
+        # spelt with: a quote or a space would end the range early in
+        # the line sshd reads, and a backslash would keep its closing
+        # quote from closing it.
+        type = lib.types.strMatching "[0-9A-Za-z.:/,*?!_-]+";
         example = "192.0.2.0/24";
         description = ''
           The range of addresses sshd takes a builder's key from, as
@@ -63,8 +68,10 @@ in
         AuthorizedPrincipalsFile = "/etc/ssh/no-principals";
       };
       # After every line the machine's repository adds, since sshd
-      # reads each line under a Match as part of it until the next.
-      services.openssh.extraConfig = lib.mkAfter ''
+      # reads each line under a Match as part of it until the next:
+      # later than mkAfter, so a repository's own line laid there
+      # still comes first.
+      services.openssh.extraConfig = lib.mkOrder 2000 ''
         Match User worker
           AuthorizedPrincipalsFile ${cfg.said}/name
       '';
@@ -94,7 +101,7 @@ in
         '') cfg.builders.keys;
       };
       # After every line the machine's repository adds, as above.
-      services.openssh.extraConfig = lib.mkAfter ''
+      services.openssh.extraConfig = lib.mkOrder 2000 ''
         Match User builder
           AuthorizedKeysFile /etc/ssh/builder-keys
       '';

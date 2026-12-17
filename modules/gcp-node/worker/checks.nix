@@ -84,8 +84,10 @@ onLinux {
   # more, then run-as-worker.sh whole, which reads no word it wasn't
   # given: a level that starts no session names none, one that does
   # names its program and level, and the beside launcher alone says it
-  # is one. And each level's opening asks where it is by coreutils'
-  # own pwd.
+  # is one. A word given with a space or a quote in it is laid as one
+  # word, and a trees' folder not spelt as the kernel would name it is
+  # refused as the machine is built. And each level's opening asks
+  # where it is by coreutils' own pwd.
   a-made-machines-launcher-says-what-its-level-was-given =
     let
       bare = laid { };
@@ -94,6 +96,15 @@ onLinux {
         sessionLevel = "strict";
       };
       beside = laid { besideOnly = true; };
+      spaced = laid {
+        level = "/made/a level";
+        cut = "/made/it's cut";
+        treeCut = "/made/tree cut";
+        treeOwn = "/made/tree own";
+        session = "/made/a session";
+        sessionLevel = "strict level";
+      };
+      trees = shared.node.options.jitsusama.gcp-node.worker.trees.type;
     in
     holds "a-made-machines-launcher-says-what-its-level-was-given"
       "The launcher gcp-node builds for a level no longer says what the level was given, the machine's trees or stops, the system's mycelium or the stopper, so a run would go to another program than sudo's rule names, or start a session where none may."
@@ -126,6 +137,23 @@ onLinux {
             "mycelium=${plain (lib.getExe shared.asTaken)}"
           ]
         && lib.hasSuffix "-stop-worker-runs" (stopper bare)
+        && lib.all (says spaced) [
+          "level='/made/a level'"
+          "cut='/made/it'\\''s cut'"
+          "treeCut='/made/tree cut'"
+          "treeOwn='/made/tree own'"
+          "session='/made/a session'"
+          "sessionLevel='strict level'"
+        ]
+        && trees.check "/srv/trees"
+        && trees.check "/srv/.trees/..kept"
+        && lib.all (wrong: !trees.check wrong) [
+          "/srv/trees/"
+          "/srv/trees/."
+          "/srv/../trees"
+          "srv/trees"
+          "/"
+        ]
         && says starts "session=/made/session"
         && says starts "sessionLevel=strict"
         && says beside "besideOnly=1"

@@ -90,10 +90,12 @@ in
 {
   options.jitsusama.gcp-node.worker = {
     trees = lib.mkOption {
-      # From the root and with no slash at its end, since the launcher
-      # tells a start standing in it by the kernel's own name for
-      # where the start stands, letter for letter.
-      type = lib.types.strMatching "(/[^/]+)+";
+      # From the root, with no slash at its end and no part that is a
+      # dot or two, since the launcher tells a start standing in it by
+      # the kernel's own name for where the start stands, letter for
+      # letter. A link in it can't be told here, so the description
+      # says it.
+      type = lib.types.strMatching "(/([^/.]|[.][^/.]|[.][.][^/])[^/]*)+";
       example = "/srv/trees";
       description = ''
         The folder every tree a session works in is cut in, as the
@@ -133,6 +135,10 @@ in
         worker, the `level` and `cut` programs; as root, the
         `session` program. A launcher with no rule for one fails only
         when it first needs it, at a run, a stop or a session's start.
+
+        The `session` program is run as root with its level and then
+        the words of the start as its asker gave them, so it reads
+        each as an asker's and trusts none as the launcher's own.
       '';
     };
     entered = lib.mkOption {

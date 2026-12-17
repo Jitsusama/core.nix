@@ -163,6 +163,20 @@ def test_workers_model_calls_alone_reach_the_nodes_lend(made: BaseMachine) -> No
     # Another account's is refused before it connects (7), not held as worker's is.
     other = as_account(made, call, account="mycelium").strip()
     assert other == "7", f"another account's call was not refused at the port: {other}"
+    # With lend serve away worker's call ends at once, so what held it was lend serve.
+    lend = "systemctl --user --machine=mycelium@ {} mycelium-lend.service"
+    made.succeed(lend.format("stop"))
+    away = as_account(made, call, account="worker", runtime=WORKER).strip()
+    made.succeed(lend.format("start"))
+    made.wait_until_succeeds("test -S /run/user/1000/lend/agents.sock", timeout=FOLLOWING)
+    assert away in {"52", "56"}, f"with no lend serve, worker's call was still held: {away}"
+
+
+def refused(made: BaseMachine, entering: str) -> None:
+    """Fail unless sshd took the connection and then refused what it was shown."""
+    ended, said = made.execute(f"{entering} 2>&1")
+    assert ended, f"sshd let in what it should refuse: {entering}"
+    assert "Permission denied" in said, f"the login failed before sshd refused it: {said}"
 
 
 def test_a_builders_key_reaches_the_nix_daemon_and_nothing_else(made: BaseMachine) -> None:
@@ -176,7 +190,7 @@ def test_a_builders_key_reaches_the_nix_daemon_and_nothing_else(made: BaseMachin
     # A command of the builder's own choosing is not run: the daemon is, and says nothing.
     asked = made.execute(f"{ENTER} -i /root/made-key builder@127.0.0.1 id -un </dev/null")[1]
     assert "builder" not in asked, f"a builder's key ran its own command: {asked}"
-    made.fail(f"{ENTER} -i /root/made-key worker@127.0.0.1 true")
+    refused(made, f"{ENTER} -i /root/made-key worker@127.0.0.1 true")
 
 
 def test_a_certificate_opens_worker_only_by_the_machines_name(
@@ -190,9 +204,11 @@ def test_a_certificate_opens_worker_only_by_the_machines_name(
     made.succeed(f"{sign} -n {values['name']} /root/enters.pub")
     who = made.succeed(f"{enter} worker@127.0.0.1 id -un").strip()
     assert who == "worker", f"a certificate naming the machine entered as {who!r}"
-    made.fail(f"{enter} mycelium@127.0.0.1 true")
-    made.succeed(f"{sign} -n another-machine,worker /root/enters.pub")
-    made.fail(f"{enter} worker@127.0.0.1 true")
+    refused(made, f"{enter} mycelium@127.0.0.1 true")
+    # One naming another machine and each account by its own name opens neither account.
+    made.succeed(f"{sign} -n another-machine,worker,mycelium /root/enters.pub")
+    refused(made, f"{enter} worker@127.0.0.1 true")
+    refused(made, f"{enter} mycelium@127.0.0.1 true")
 
 
 def test_nothing_the_machine_starts_has_failed(made: BaseMachine) -> None:
