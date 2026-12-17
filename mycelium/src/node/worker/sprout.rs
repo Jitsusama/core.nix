@@ -63,7 +63,7 @@ use within::{asks_none, folder_within};
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected ([`own::asker_hold`]),
-/// as a bare `pi` in the strict fence on this machine, or the agent
+/// in the strict fence on this machine, or the agent
 /// fence where it is a room and the hold is one the node says is
 /// looser than strict ([`fenced_as`]), through the
 /// node's own start, so its limits, the person's stop and the machine's
@@ -74,8 +74,8 @@ use within::{asks_none, folder_within};
 /// its answer must leave ([`below::present`]). Its start says how
 /// the asking hold stood and what was said typed ([`stood`]), and
 /// its seed holds the models its asker said the person named. One
-/// that names the id its quest is made under, or whose asker's realm
-/// a starter chose, runs a sprout's own command ([`lane`]). One that names a
+/// that names no quest to work, or whose asker's realm a starter
+/// chose, runs a sprout's own command ([`lane`]). One that names a
 /// machine beside this one ([`beside::begins`]) is placed there by the
 /// same start, which asks it of that room through the link reaching
 /// it, saying which cell asked and declaring the agent fence, under
