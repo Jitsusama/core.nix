@@ -535,6 +535,8 @@ fn logs(folder: &Path, commit: &str) -> Vec<(String, String)> {
         .filter_map(Result::ok)
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
+            // A file that can't be read as text is no gate's log, so it
+            // lends nothing, and the head is told it owes its gate.
             let log = fs::read_to_string(entry.path()).ok()?;
             let (head, ..) = super::laid(&log)?;
             let whole = head.len() == 40 && head.bytes().all(|letter| letter.is_ascii_hexdigit());

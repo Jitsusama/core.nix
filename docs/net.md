@@ -172,9 +172,9 @@ differs, `mycelium-says-its-pages`, `mycelium-protocol-reads-as-one` and
 `mycelium-markdown-is-clean` are built at what the head lands as, and
 `mycelium-tree-keeps-its-rules` where a note does, so a machine that builds
 none of them lends nothing. Nothing of cargo is built for a note: the tests
-that read the source run in the run laid on what lands, and the yes says so. A yes that stands on a lent pass says so: the
-head that lent it, the log and each page apart, in the line of the yes and
-in the status at GitHub. A head refused for want of its gate is told of
+that read the source run in the run laid on what lands, and the yes says so.
+A yes that stands on a lent pass says so: the head that lent it, the log and
+each page apart, in the line of the yes and in the status at GitHub. A head refused for want of its gate is told of
 each pass in the folder that lends it nothing, with the file that is no
 page, and to lay the gate again. A head that was lent a gate leaves no log,
 so no lend rests on another. A head whose own log is in the folder is
