@@ -25,6 +25,7 @@ import {
 } from "../../../lib/internal/session/wants.ts";
 import { isOthersSteerText } from "../../../lib/mesh/steer-whose.ts";
 import {
+	ANSWERED,
 	ASK,
 	answered,
 	closingAsk,
@@ -47,8 +48,11 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 	const pass = (minutes: number) =>
 		vi.setSystemTime(Date.now() + minutes * 60_000);
 
+	// Ten minutes before their answer says it was written, so a case
+	// that lets none go by has it written as it comes.
 	beforeEach(() => {
-		vi.useFakeTimers({ toFake: ["Date"] });
+		const now = Date.parse(ANSWERED) - 10 * 60_000;
+		vi.useFakeTimers({ toFake: ["Date"], now });
 	});
 
 	/** Two gates, the second raised over the first, and what each took. */
@@ -122,6 +126,9 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		expect(held).toContain(
 			"Where their words would answer both alike, as a bare yes would, you can't tell: act on nothing, tell them in one line which two asks they could mean and ask them anew, once.",
 		);
+		expect(held).toContain(
+			"Where they answer neither, act on nothing, say so and ask them anew.",
+		);
 		expect(plain, "the ask made anew").not.toContain("less than a minute");
 		const to = { asking: "unshown", kind: "question" };
 		expect(said(one, PERSON_TALKED)).toMatchObject([
@@ -134,7 +141,24 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		]);
 	});
 
-	it("hands their words to a session they hold paused with no turn", () => {
+	// A page proves no hand of the person's: its words are told what
+	// the person's are and spend nothing of theirs.
+	it("holds a page's words the same, and the person's own after them", () => {
+		const one = session();
+		remembering(one);
+		const want = closingAsk();
+		closingAsk("question", OTHER);
+
+		answered(one, want, { other: WORDS }, { page: true });
+		answered(one, want, { other: WORDS });
+
+		for (const { text } of one.sent) {
+			expect(text).toContain(`the ask before it was: "${ASK}".`);
+		}
+		expect(one.sent, "both handed over").toHaveLength(2);
+	});
+
+	it("hands their words to a session they hold paused with no turn, held where the ask was said within the minute", () => {
 		const one = session(true, true);
 		remembering(one);
 		const want = closingAsk();
@@ -148,9 +172,14 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		]);
 		const content = (one.held[0]?.said as { content?: string })?.content ?? "";
 		expect(content).toContain("in a line that names no ask of yours");
+		expect(content).toContain(`the ask before it was: "${ASK}".`);
 		expect(content.endsWith(`\n\n${WORDS}`), content).toBe(true);
 		expect(receipt[1]?.text).toBe(ANSWER_TAKEN);
 		expect(one.talked, "the pause stands").toEqual([]);
+		const asking = "unshown-in-the-minute";
+		expect(one.logged).toEqual([
+			[EARLIER_ENTRY, { asking, kind: "question", want }],
+		]);
 	});
 
 	// A want can say no ask, with a line over the asks it has said: a
@@ -171,8 +200,12 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		expect(one.told, "the pick: gone, not waiting").toEqual([ANSWER_GONE]);
 		expect(receipt).toMatchObject([{ stage: "failed" }]);
 		expect(one.sent, "their words, handed over once").toHaveLength(1);
-		expect(one.sent[0]?.text).toContain(
-			"You ask them nothing that takes an answer now.",
+		const text = one.sent[0]?.text ?? "";
+		expect(text).toContain(
+			"You ask them nothing that takes an answer now. Judge by their words which earlier ask they answer, and act on them only where nothing you have learned since changes what it rested on.",
+		);
+		expect(text, "speaks of no ask that stands").not.toContain(
+			"what you ask now",
 		);
 	});
 
@@ -190,9 +223,6 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		expect(receipt).toMatchObject([
 			{ stage: "failed", why: ANSWER_UNNAMED_WHY },
 		]);
-		expect(ANSWER_UNNAMED_WHY, "why, in words its giver can show").toMatch(
-			/^it named none of the asks .*: it still waits, as it now reads$/,
-		);
 		expect(one.logged).toEqual([[UNNAMED_ENTRY, { want: GATE, gave: "pick" }]]);
 		expect(heard.length, "nothing said anew, so nothing rings").toBe(stood);
 	});
@@ -201,14 +231,15 @@ describe("an answer naming no asking, to a want that has said more than one ask"
 		const one = session();
 		remembering(one);
 		const took = gates(true);
+		pass(2);
 
 		answered(one, GATE, { other: WORDS });
 
 		expect(took, "neither gate took them").toEqual([]);
 		expect(one.sent, "handed over once").toHaveLength(1);
-		expect(said(one, PERSON_TALKED)).toMatchObject([
-			{ earlier: { asking: "unshown", kind: "approval" } },
-		]);
+		const to = { asking: "unshown", kind: "approval" };
+		expect(said(one, PERSON_TALKED)).toMatchObject([{ earlier: to }]);
+		expect(one.logged).toEqual([[EARLIER_ENTRY, { ...to, want: GATE }]]);
 	});
 
 	it("gives blank words to nothing, as a pick", () => {

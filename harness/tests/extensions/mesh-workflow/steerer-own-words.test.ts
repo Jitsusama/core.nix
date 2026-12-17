@@ -239,10 +239,13 @@ describe("the person's own words, written to an asking that has given way", () =
 		expect(frame).toContain("Tell them first, in one sentence");
 	});
 
-	it("quote a line of the session's with no bracket that would close the frame early, nor a mark that would end the quotation", () => {
+	it("quote a line of the session's with no bracket that would close the frame early, nor a mark a reader may take to end the quotation", () => {
 		const one = session();
 		const count = remembering(one);
-		const want = closingAsk("question", 'Needs you: merge [the first] "now"?');
+		const want = closingAsk(
+			"question",
+			'Needs you: merge [the first] "now\u201d?',
+		);
 		const raised = count();
 		closingAsk("question", OTHER);
 

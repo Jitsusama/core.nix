@@ -65,19 +65,26 @@ function asking() {
 describe("words written to an asking that gave way to another ask", () => {
 	const to: Earlier = { asking: "other", kind: "question", was: FIRST };
 
-	it("mark and end nothing the session waits on", () => {
-		const { wants, here, told, ended, marked } = asking();
-		wants.say("question", NOW, ASKED);
-		wants.say("blocked", BLOCK, ASKED);
+	// A want that has said more than one ask can't show which of them
+	// words naming none were written to, so they are held as these are:
+	// marked as the answer to what stands, a yes to the first question
+	// ended the second.
+	it.each<Earlier>([to, { asking: "unshown", kind: "question" }])(
+		"mark and end nothing the session waits on: $asking",
+		(wrote) => {
+			const { wants, here, told, ended, marked } = asking();
+			wants.say("question", NOW, ASKED);
+			wants.say("blocked", BLOCK, ASKED);
 
-		const answered = here.wrote(ASKED.getTime() + 1_000, true, false, to);
+			const answered = here.wrote(ASKED.getTime() + 1_000, true, false, wrote);
 
-		expect(answered, "nothing was answered").toEqual([]);
-		expect(marked(), "the question is not written to").toBe(false);
-		expect(ended("question"), "the question stands").toBe(false);
-		expect(ended("blocked"), "the block stands").toBe(false);
-		expect(told, "no note of a line to what stands").toEqual([]);
-	});
+			expect(answered, "nothing was answered").toEqual([]);
+			expect(marked(), "the question is not written to").toBe(false);
+			expect(ended("question"), "the question stands").toBe(false);
+			expect(ended("blocked"), "the block stands").toBe(false);
+			expect(told, "no note of a line to what stands").toEqual([]);
+		},
+	);
 
 	it.each([
 		"Your line came for the merge I asked about before; I left it.",
@@ -170,28 +177,6 @@ describe("words written to an asking that gave way to another ask", () => {
 		expect(wants.standing("blocked"), "the block is said").toMatchObject({
 			said: BLOCK,
 		});
-	});
-});
-
-// A want that has said more than one ask can't show which of them
-// words naming none were written to: marked as the answer to what
-// stands, a yes to the first question ended the second.
-describe("words that named no asking, to a want that has said more than one ask", () => {
-	it("mark and end nothing the session waits on", () => {
-		const { wants, here, told, ended, marked } = asking();
-		wants.say("question", NOW, ASKED);
-		wants.say("blocked", BLOCK, ASKED);
-		const to: Earlier = { asking: "unshown", kind: "question" };
-
-		const answered = here.wrote(ASKED.getTime() + 1_000, true, false, to);
-
-		expect(answered, "nothing was answered").toEqual([]);
-		expect(marked(), "the question is not written to").toBe(false);
-		expect([ended("question"), ended("blocked")], "both stand").toEqual([
-			false,
-			false,
-		]);
-		expect(told, "no note of a line to what stands").toEqual([]);
 	});
 });
 
