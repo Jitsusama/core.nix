@@ -188,7 +188,7 @@ use presence::heard::unkept::unjudged;
 #[cfg(test)]
 use presence::told::built;
 use presence::told::parks::{self, parked_in, says_ended};
-use presence::told::{held_once, interest, left_out, patch, returns, started, watched};
+use presence::told::{interest, left_out, moved_alone, patch, returns, started, watched};
 use sending::handover::Handover;
 use sending::share::{Doing, exchange_with};
 use starts::{Asked, Asking, Starting};
@@ -1413,6 +1413,7 @@ async fn run_paced<S: Store>(
         untold: HashSet::new(),
         light: HashSet::new(),
         judging: Judging::default(),
+        passed: None,
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
@@ -3412,6 +3413,9 @@ struct End<S: Store> {
     /// own presence, so a pass looks again only at those that moved
     /// ([`Self::judging`]).
     judging: Judging,
+    /// What this end's last pass over its sessions read, where one
+    /// that weighs only what moved may follow it ([`moved`]).
+    passed: Option<moved_alone::Passed>,
     /// Those of them this link never told, left out while the other end
     /// had yet to say its machine: each is said ended once that end is
     /// heard to be a worker ([`Self::retell`]), and never where it
@@ -3722,7 +3726,7 @@ impl<S: Store> End<S> {
             Change::Presence => {
                 self.names_back(writing).await?;
                 self.put_unkept().await;
-                self.send_presence(writing).await
+                self.send_what_moved(writing).await
             }
             // What a watch lost may have been a change in presence,
             // so the names held are read as at one before the rest
@@ -6375,8 +6379,26 @@ impl<S: Store> End<S> {
         if self.copies().is_some() {
             return Ok(());
         }
-        let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
-        self.relink(&reading, writing).await?;
+        let read = self.read_away(Store::carried_leases).await?;
+        self.pass_whole(read, None, writing).await
+    }
+
+    /// [`Self::send_presence`] of what `read` holds, every session
+    /// weighed: what a pass that weighs only what moved stands on
+    /// after ([`moved`]). Such a pass that found it must be whole
+    /// hands on the `stubs` it was told, its machine said again
+    /// already.
+    async fn pass_whole(
+        &mut self,
+        read: moved_alone::Read<Arc<store::Carried>>,
+        stubs: Option<moved_alone::Told>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let (reading, carried) = (Arc::clone(&read.reading), Arc::clone(&read.first));
+        let mut living = self.lived(&read);
+        if stubs.is_none() {
+            self.relink(&reading, writing).await?;
+        }
         // A room beside this one is told as a worker is: whole only
         // what works with a session of its own, or that one of its
         // own leads. So is a machine held by its reach.
@@ -6392,7 +6414,9 @@ impl<S: Store> End<S> {
         self.told_first
             .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
-        let told = self.stubs_into(&reading, &mut living);
+        let told = stubs.map_or_else(|| self.stubs_told(&reading), |moved_alone::Told(told)| told);
+        let stubs = told.iter().flat_map(|told| &told.stubs);
+        living.extend(stubs.map(|(session, stub)| (session.clone(), (Arc::clone(stub), None))));
         let beside = self.beside_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
@@ -6406,7 +6430,7 @@ impl<S: Store> End<S> {
                 .await?;
         }
         self.say_ended(ended, &reading, writing).await?;
-        self.ask_starters(&living);
+        let asked = self.ask_starters(&living);
         let now = tokio::time::Instant::now();
         let (pass, mut due) = self.judging(interest.as_ref(), &carried, now);
         due.extend(self.stuck_moved(&reading));
@@ -6423,62 +6447,21 @@ impl<S: Store> End<S> {
         // line waits on its sayer.
         let mut come = Vec::new();
         first.sort_by_cached_key(|(session, _)| taken_in_a_have(session));
-        for (session, (body, held)) in first.into_iter().chain(rest) {
-            if self.judged(&session, &body, held.as_deref(), pass) && !due.contains(&session) {
-                continue;
-            }
-            // A stub is cut to who its session is already, and one a
-            // worker is told past those it is told whole is cut to that.
-            let stub = beside.contains(&session) || stubs::tells(told.as_deref(), &session);
-            let light = self.light.contains(&session);
-            let whole = Arc::clone(&body);
-            let started_by = held
-                .as_deref()
-                .and_then(|held| self.starters.of(held))
-                .map(str::to_owned);
-            let tied = (interest.as_ref(), started_by.as_deref());
-            let body = self.as_read(&session, &body, tied, (stub, light));
-            // An end told as a worker is, or a session told as who it is alone, reads no
-            // step, and ticks as to a worker, which reads a far `at` ten minutes older.
-            let lightly = light || self.sends_to_a_worker();
-            let read_as = self.read_as(lightly, held.as_deref());
-            let read = self.pacing.read(&session, &body, read_as);
-            let leases = if stub || light {
-                Vec::new()
-            } else {
-                carried.get(&session).cloned().unwrap_or_default()
-            };
-            let said = Sent::of(body, read, leases, held, started_by);
-            let mut said = self.with_its_nodes_words(&session, said, &reading);
-            said.judge(&whole, pass);
-            // A session new, or whose leases, holder or starter moved,
-            // or what its node says of its return or of the holds it
-            // stood in before, goes at once; one whose far read moved,
-            // or its node's word of it stuck, when its pace allows, and one that only ticked when
-            // a minute does, or ten to a worker, which reads a far `at` older by that much more
-            // (`paced` says what by it), each as it then reads; one the
-            // same as sent goes not.
-            match said.after(self.sent.get(&session)) {
-                paced::Going::Not => {
-                    self.pacing.settled(&session);
-                    continue;
-                }
-                going if !self.pacing.allows(&session, now, &going, lightly) => {
-                    continue;
-                }
-                _ => {}
-            }
-            send(writing, &self.saying(&session, &said)).await?;
-            self.pacing.sent(&session, now);
-            if !stub && self.ahead.waits() {
-                come.extend(names(&session, &whole));
-            }
-            let said = said.going_after(self.sent.get(&session));
-            if self.sent.insert(session, said).is_none() {
-                self.chosen.forget();
-            }
+        let by = moved_alone::By {
+            reading: &reading,
+            interest: interest.as_ref(),
+            carried: &carried,
+            told: told.as_deref(),
+            beside: &beside,
+            pass,
+            due: &due,
+            now,
+        };
+        for (session, said) in first.into_iter().chain(rest) {
+            self.says(session, said, &by, &mut come, writing).await?;
         }
         self.ahead.behind(&come);
+        self.passed_whole(read, asked, told.is_some());
         self.say_again(writing).await
     }
 
@@ -6513,13 +6496,8 @@ impl<S: Store> End<S> {
     ) -> (u64, Vec<String>) {
         let few = (self.homed.tells_few(), self.most_between_workers());
         let all = self.homed.reads_all(self.said.facts);
+        let same = self.judging.interest.as_ref() == interest && self.judging_stands(carried, now);
         let by = &mut self.judging;
-        let same = by.interest.as_ref() == interest
-            && (Arc::ptr_eq(&by.carried, carried) || by.carried == *carried)
-            && by.light == self.light
-            && by.few == few
-            && by.all == all
-            && by.anew.is_some_and(|anew| now < anew);
         if !same {
             by.pass += 1;
             by.interest = interest.cloned();
@@ -6791,14 +6769,14 @@ impl<S: Store> End<S> {
         stubbed
     }
 
-    /// Puts into `living` a stub of each session living through another
-    /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers what was told,
-    /// as kept for the link: none where it tells no stubs.
+    /// What the other end is told of the sessions living through
+    /// another link, a stub of each, where that link or this one is a
+    /// worker's and this end's node is nobody's worker ([`stubs`]), as
+    /// kept for the link: none where it tells no stubs.
     /// Those left out are counted, each once for as long as the link
     /// stands, for a keep to say in a line of all of them with why
     /// ([`left_out`]).
-    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> Option<Arc<stubs::Told>> {
+    fn stubs_told(&mut self, reading: &Reading) -> Option<Arc<stubs::Told>> {
         self.unstubbed.as_ref()?;
         if self.linked.opening.holds(self.worker && self.said.facts) {
             return None;
@@ -6843,8 +6821,6 @@ impl<S: Store> End<S> {
                 self.left_out.add(why);
             }
         }
-        let stubs = told.stubs.iter();
-        living.extend(stubs.map(|(session, stub)| (session.clone(), (Arc::clone(stub), None))));
         Some(told)
     }
 
@@ -7058,37 +7034,9 @@ impl<S: Store> End<S> {
         &mut self,
         first: impl FnOnce(&S) -> T + Send + 'static,
     ) -> io::Result<(Arc<Reading>, Living, T)> {
-        // One reading of presence, and of holds, shared by every link told
-        // of the same change, read away from the node's one thread, as is
-        // what `first` reads, such as the leases held, a folder of their own.
-        // Read first, a lease moved between the two reads is left for the
-        // next pass, its own change's, which sends it at once with a body
-        // as new as it. Read after, a lease went with a body older than
-        // it wherever presence was read afresh.
-        let (store, holder) = (self.store.clone(), self.held.clone());
-        let (reading, (held, ended), read_first) = tokio::task::spawn_blocking(move || {
-            let read_first = first(&store);
-            let reading = store.reading_away();
-            let held = (holder.as_deref())
-                .map(|dir| (held_once::held(dir, &reading), parks::ended(dir, &reading)))
-                .unwrap_or_default();
-            (reading, held, read_first)
-        })
-        .await
-        .map_err(io::Error::other)?;
-        self.parks_ended = ended;
-        self.last_words.arrived_from(&held, &self.other);
-        let living = self.living_in(&reading, &held);
-        // No end told few is told what a holder counts, a machine a
-        // reach holds among them, whatever it is sent.
-        self.joined = if self.worker || self.homed.tells_few() {
-            HashMap::new()
-        } else {
-            held.iter()
-                .filter_map(|one| Some((one.id.clone(), held_once::joined_said(one)?)))
-                .collect()
-        };
-        Ok((reading, living, read_first))
+        let read = self.read_away(first).await?;
+        let living = self.lived(&read);
+        Ok((read.reading, living, read.first))
     }
 
     /// Every presence held, read away from the node's one thread, which

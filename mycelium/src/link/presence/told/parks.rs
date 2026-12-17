@@ -38,6 +38,12 @@ impl Ended {
         self.by.contains_key(session)
     }
 
+    /// Whether this says of each park what `other` says, and waits
+    /// on the folder of holds as it does.
+    pub(in crate::link) fn same(&self, other: &Self) -> bool {
+        self.waits == other.waits && (Arc::ptr_eq(&self.by, &other.by) || self.by == other.by)
+    }
+
     /// Whether the folder of holds `dir` changed since a park naming no
     /// wake was found not yet ended in it, so its hold may have ended
     /// since: one look at the folder, and none where no such park waits.
