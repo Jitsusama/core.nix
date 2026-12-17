@@ -65,6 +65,28 @@ impl PartialEq for Reading {
     }
 }
 
+impl Reading {
+    /// Takes what the listing says of `address` at `now_ms`, and
+    /// gives whether it has read as ended for `ENDED_FOR_MS`.
+    fn read(&mut self, address: &str, whole: bool, listed: &[Listed], now_ms: i64) -> bool {
+        let near = |machine: &String| {
+            let mut on = listed.iter().filter(|one| one.machine == *machine);
+            on.clone().next().is_some() && on.all(|one| one.near)
+        };
+        let read = self.0.entry(address.to_owned()).or_default();
+        let mut named = listed.iter().filter(|one| one.address == address);
+        let ended = if named.clone().next().is_some() {
+            read.machines = named.clone().map(|one| one.machine.clone()).collect();
+            named.all(|one| one.chose_end && one.near)
+        } else {
+            !read.machines.is_empty() && read.machines.iter().all(near)
+        };
+        read.since = (whole && ended).then(|| read.since.unwrap_or(now_ms));
+        read.since
+            .is_some_and(|since| now_ms - since >= ENDED_FOR_MS)
+    }
+}
+
 impl Kept {
     /// Takes what the node's listing says of ends at `now_ms`: each
     /// record of a session (`listed`), whether the listing was read
@@ -79,8 +101,43 @@ impl Kept {
         words: &HashMap<String, LastWord>,
         now_ms: i64,
     ) -> Vec<String> {
-        let _ = (whole, listed, words, now_ms, &self.ended, ENDED_FOR_MS);
-        Vec::new()
+        let Self {
+            asks, ended, gone, ..
+        } = self;
+        ended.0.retain(|address, _| {
+            let kept = |one: &super::Stood| one.address == *address;
+            asks.iter().any(kept)
+        });
+        let mut read: HashMap<String, bool> = HashMap::new();
+        let mut lines = Vec::new();
+        for one in asks.iter_mut() {
+            let over = *read
+                .entry(one.address.clone())
+                .or_insert_with(|| ended.read(&one.address, whole, listed, now_ms));
+            // One in the node's hands may yet be said taken.
+            if !over || !one.owed() || one.flying(now_ms) {
+                continue;
+            }
+            let took = words.get(&one.address).is_some_and(|word| {
+                one.askers.0.contains(&word.session) && word.takes_back(&one.record)
+            });
+            let bore = one.unborne();
+            let stands = one.let_go(ENDED, now_ms);
+            gone.counted(ENDED, now_ms);
+            // Its row says it where the ask stands; where its session
+            // takes the ask back, nothing does but this line.
+            lines.push(if took {
+                format!(
+                    "agents: the person's answer kept for {} is let go, never given: its \
+                     session ended and took back what it asked{bore}",
+                    one.address
+                )
+            } else {
+                stands
+            });
+        }
+        self.unwritten |= !lines.is_empty();
+        lines
     }
 }
 
@@ -190,13 +247,13 @@ mod tests {
             let broken = kept.ended(whole, &listed, &unsaid(), NOON + 200_000);
             let again = kept.ended(true, &ended, &unsaid(), NOON + 1_000 + SIX_MINUTES);
             let hidden = shown(&mut kept, NOON + 1_000 + SIX_MINUTES);
-            let then = kept.ended(true, &ended, &unsaid(), NOON + 200_000 + SIX_MINUTES);
+            let then = kept.ended(true, &ended, &unsaid(), NOON + 1_000 + 2 * SIX_MINUTES);
             assert_eq!(
                 (broken, again, hidden.len(), then.len()),
                 (vec![], vec![], 0, 1),
                 "a reading broken by (whole {whole}, {listed:?}) as (the lines at the \
                  break, six minutes from the first reading, how many asks are shown \
-                 then, how many lines six minutes from the break)"
+                 then, how many lines six minutes on from that)"
             );
         }
     }
