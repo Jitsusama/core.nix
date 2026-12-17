@@ -15500,12 +15500,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_home_end_says_nothing_of_a_machine_back_over_its_most_soon() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let skiff = home_of_workers(stubs::MOST + 1);
         let (_skiff_end, mut far_writing, mut lines) =
             home_with_a_made(&skiff, dir.path(), "wren063").await;
         wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
 
-        given_a_session(&skiff, "wren065", "wren");
+        given_a_session(&skiff, "wren257", "wren");
         time_passes(Duration::from_secs(4)).await;
         given_a_session(&skiff, "gull01", "gull");
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
@@ -15560,12 +15560,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_home_end_tells_a_machine_that_stayed_over_its_most_once_its_hold_is_past() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = home_of_workers(stubs::MOST_FROM + 1);
+        let skiff = home_of_workers(stubs::MOST + 1);
         let (_skiff_end, mut far_writing, mut lines) =
             home_with_a_made(&skiff, dir.path(), "wren063").await;
         wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
 
-        given_a_session(&skiff, "wren065", "wren");
+        given_a_session(&skiff, "wren257", "wren");
         let over = tokio::time::Instant::now();
         time_passes(stubs::SPARED_FOR.saturating_sub(LOOK_EVERY)).await;
         let (first, told) = (Cell::new(None), Cell::new(0));
@@ -15598,7 +15598,7 @@ mod tests {
         let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
         says(far_writing, &[linking(&kestrel, &["wren"])]).await;
         skiff
-            .remove_presence("wren064", "wren")
+            .remove_presence("wren256", "wren")
             .expect("a session ended");
         let ended = Cell::new(0);
         heard_until(lines, |frame| {

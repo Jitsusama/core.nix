@@ -12,6 +12,11 @@
 
 use super::*;
 
+/// How many looks a home end waits on a worker that says nothing
+/// behind its Have before it tells the worker stubs unheard, as
+/// `stubs::spared` sets it.
+const LOOKS: u32 = 5;
+
 /// A link of skiff's, a home node holding `skiff`, with kestrel, a
 /// worker that opened it saying `hello`; and what kestrel then
 /// writes and reads.
@@ -174,5 +179,77 @@ async fn a_worker_that_says_a_session_behind_its_have_is_told_its_stubs_as_that_
     assert!(
         took < LOOK_EVERY,
         "its stubs wait on no look, and were told {took:?} after it opened"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_keeps_many_is_told_no_stub_of_a_linked_machine_of_sixty_five() {
+    // Proves a worker that says it keeps `many` of a worker's
+    // sessions is spared the stubs of a machine it links that holds
+    // more than 64 and no more than those many: that machine tells
+    // it each of them itself, so each stub was refused there.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = home_of_workers(stubs::MOST_FROM + 1);
+    let (_skiff_end, mut far_writing, mut lines) =
+        opened_by(&skiff, dir.path(), realm("kestrel").hello()).await;
+    says(&mut far_writing, &[kestrel_linking(&[])]).await;
+    let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
+
+    says(&mut far_writing, &[kestrel_linking(&["wren"])]).await;
+    heard.extend(heard_through_gull(&skiff, &mut lines).await);
+
+    assert_eq!(
+        wrens_ended(&heard),
+        stubs::MOST_FROM,
+        "each stub told of a machine it links, of 65 sessions, ends there: {heard:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_home_end_tells_a_worker_no_stub_before_it_hears_which_machines_the_worker_links() {
+    // Proves the stubs a worker is told wait for its machine, said a
+    // frame behind its Have: one of a machine the worker links
+    // itself is never told, so none is refused there and none is
+    // said ended, and one of a machine it doesn't link is told once
+    // the worker's machine is heard.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = home_of_workers(1);
+    let (_skiff_end, mut far_writing, mut lines) =
+        opened_by(&skiff, dir.path(), realm("kestrel").hello()).await;
+    says(&mut far_writing, &[kestrel_linking(&["wren"])]).await;
+    let heard = heard_through_gull(&skiff, &mut lines).await;
+
+    let of_wren = |frame: &&Frame| {
+        presence_of(frame, "wren000")
+            || matches!(frame, Frame::Ended { session } if session == "wren000")
+    };
+    let said: Vec<&Frame> = heard.iter().filter(of_wren).collect();
+    assert!(
+        said.is_empty(),
+        "nothing is said of a session whose machine the worker links itself: {said:?}"
+    );
+    assert!(
+        heard.iter().any(|frame| presence_of(frame, "tern01")),
+        "a session of a machine it doesn't link is told it: {heard:?}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_worker_that_never_says_its_machine_is_told_its_stubs_after_five_looks() {
+    // Proves the wait on a worker's machine is bounded: an end whose
+    // hello says it says its machine, and that says nothing at all
+    // behind its Have, is told its stubs unheard once five looks
+    // came by, and no sooner.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = home_of_workers(1);
+    let opened = tokio::time::Instant::now();
+    let (_skiff_end, _far_writing, mut lines) =
+        opened_by(&skiff, dir.path(), realm("kestrel").hello()).await;
+    heard_until(&mut lines, |frame| presence_of(frame, "wren000")).await;
+    let took = opened.elapsed();
+
+    assert!(
+        ((LOOKS - 1) * LOOK_EVERY..(LOOKS + 2) * LOOK_EVERY).contains(&took),
+        "its stubs are told at the fifth look after it opened, and were {took:?} after"
     );
 }
