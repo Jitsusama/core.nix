@@ -624,7 +624,7 @@ mod tests {
         };
         let (refused, here) = std::thread::spawn(asks).join().unwrap();
         if refused.is_empty() {
-            eprintln!("no mount of this Mac's is served from elsewhere: not run");
+            say!("no mount of this Mac's is served from elsewhere: not run");
         }
         assert_eq!(
             (refused.iter().all(|refused| *refused), here.as_path()),
