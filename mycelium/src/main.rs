@@ -10519,8 +10519,8 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
 /// and says that nothing joins it from here, since the worker socket
 /// answers no words to join one by. A folder named is made whole
 /// here, where its asker stands, but for the word that asks for no
-/// repository where nothing there is so named ([`says_none`]), which
-/// goes as said. Where a
+/// repository, or a repository's spelling, where nothing there is so
+/// named ([`says_none`]), which goes as said. Where a
 /// machine is named, one beside this one as the node judges it,
 /// `--in` names the zone that machine cuts a tree for, as `places` names
 /// one or bare, and goes as said: no folder here is one there. Such a
@@ -10567,8 +10567,8 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         };
         serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
     } else {
-        // The word for no repository goes as said, for the node to
-        // judge, where no folder here is so named.
+        // The word for no repository, or a repository's spelling,
+        // goes as said for the node, where no folder here is so named.
         let folder = match asked.folder {
             Some(word) if says_none(&word) => Some(word),
             folder => folder
@@ -10670,13 +10670,13 @@ fn before_quest(ask: &serde_json::Value, answer: &serde_json::Value) -> bool {
 }
 
 /// Whether `folder`, as `--in` names it from a worker's session, is
-/// the word that asks for no repository ([`mycelium::sprout::NONE`]),
-/// in any case and nothing more, where nothing is so named in the
-/// folder its asker stands in: a folder so named there is meant
-/// before the word, as the person's own sprout means one.
+/// a word that goes as said ([`sprouting::goes_as_said`]), the one
+/// for no repository or a repository's spelling, where nothing is so
+/// named in the folder its asker stands in: a folder so named there
+/// is meant before the word, as the person's own sprout means one.
 fn says_none(folder: &Path) -> bool {
     let word = folder.to_str();
-    word.is_some_and(|word| word.eq_ignore_ascii_case(mycelium::sprout::NONE))
+    word.is_some_and(sprouting::goes_as_said)
         && std::fs::symlink_metadata(folder)
             .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }

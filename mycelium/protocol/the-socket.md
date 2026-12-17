@@ -3390,6 +3390,24 @@ nowhere, so a tree cut for a start that began no session stands as it
 did. A `fell` that is no whole path is left out alone, and the machine
 cuts its trees and makes its sprouts' folders still; a build from
 before the word reads none.
+Beside those, `trees` may give `repository`, as `"repository":
+"/bin/repository-tree"`: a whole path to the program that cuts a tree
+of a repository this machine has a checkout of. A start whose `zone`
+is a repository as a node spells one, `<host>:<owner>/<repo>` in
+small letters and 160 bytes at most (a start's `zone`, below),
+begins behind it as a start carrying a zone
+begins behind `cut`: it is run as `REPOSITORY NAME
+<host>:<owner>/<repo>` in `cut`'s place and on `cut`'s terms
+throughout, its mark and a resume among them. It cuts a tree called
+`NAME` of the checkout this machine has of that repository, at the
+trunk its origin has, or takes up the one it cut before by that
+name, clones nothing, and prints alone the whole folder to begin in;
+it ends non-zero, saying why, where this machine has no checkout of
+that repository. A machine that gives none cuts no tree of a
+repository, and a start carrying one starts there as before. A
+`repository` that is no whole path is left out alone, and the machine
+cuts its trees still; a build from before the word reads none, and
+takes a `zone` that spells a repository as no zone a cut is given.
 Where given, `carry_takes` says what the program that lays a carried
 session's work down on this machine takes, as the one line that
 program prints of itself: a string of one line, its ends trimmed, with
@@ -6930,7 +6948,16 @@ for it, within the launcher that runs it, where the zone is a path of
 plain parts, each of ASCII letters, digits, `-`, `_` and `.` and none
 opening with `-`, spelled as its parts are: no `.` or `..` part, no
 doubled `/` and none ending it; any other, or a start no launcher runs, starts as
-before. The node placing a start carrying such a zone would rather a
+before. In `zone`'s place a start may carry a repository, as
+`example.com:owner/skiff`: a host, a colon, and an owner and a name
+of plain parts, the host whole, so `github.com` and never `github`,
+opening with a letter or a digit, and every letter small, as the
+node that asks it spells it from its asker's word (The Worker
+Socket). A machine whose `trees` give `repository` begins it in a
+tree that program cuts of its own checkout of that repository; one
+spelled any other way is no repository and no zone, and starts as
+before. It holds a colon, which no zone does, so neither is read as
+the other. The node placing a start carrying such a zone would rather a
 machine declaring `trees`, after every preference the start names and
 below its tier, so it still goes where none declares one; among offers
 to make, only at no greater price, offers costing nothing being one
@@ -8287,7 +8314,13 @@ the folder that launcher was asked to begin it in or, where `tree`
 is said, the checkout that tree is cut from, and where it began
 the node can't read. `tree`, `{"name", "zone"}`, is the tree kept
 with its hold's lines, by the name its cut is given and the zone
-checked out in it; one that couldn't be kept there is said by
+checked out in it. One cut of a repository says `repository`
+beside them, the word its cut is given, 160 bytes at most, and its
+`zone` is then the empty string: `zone` is always said, so a build
+from before `repository` reads the answer, and joins nothing onto
+a folder by it. A `repository` beside a `zone` that isn't empty is
+no tree a node here knows, and is never read as the two joined.
+One that couldn't be kept there is said by
 none, cut or not. A start is answered before its cut runs, so
 `tree` is said whether or not the cut then makes it; a `"Sprout"`,
 answered once its session is present, says none where its hold on
@@ -8295,7 +8328,9 @@ the answering machine was marked as begun with none, and of a
 start on another machine says what that machine's node answered.
 A node from before this says neither key. `mycelium sprout`
 says by them, on the line that says the machine: `started on
-MACHINE in a tree NAME cut for ZONE` where `tree` is said, else
+MACHINE in a tree NAME cut for ZONE` where `tree` is said, `the
+repository <host>:<owner>/<repo>` in `ZONE`'s place where it is cut
+of one, else
 `started on MACHINE; its launcher was asked to begin it in FOLDER`
 where `launched` is, else `started on MACHINE in FOLDER`; and
 where either is said it judges no folder as begun elsewhere than

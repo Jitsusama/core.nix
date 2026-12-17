@@ -247,6 +247,23 @@ to an area, each a module of `tests.rs` that shares its helpers:
   says a typed word or a key, and nothing is started. Sixty-one
   refused so in an hour are each answered, and the log says sixty
   lines and one that at most one a minute is said until when.
+- `repository.rs`: a lane sprouted in a tree cut of another
+  repository. One naming a repository as its zone on a machine
+  beside is asked of that machine carrying the repository as the
+  node spells it, and of none whose record declares no way to cut
+  one, refused naming the machines that do or saying none does;
+  one naming it as its folder begins on this machine behind the
+  program it declares, given a name and the node's spelling, in the
+  agent fence, a sprout of its asker's hold answered a tree that
+  says `repository` beside an empty `zone`, which a reader held to
+  `name` and `zone` reads and joins onto a folder as nothing; a
+  word past the most bytes is no repository; a machine that
+  declares none, one being emptied, and a hold or a sprout whose
+  lane would be strict, are
+  refused in a line; and a lane the node places beside, from a hold
+  whose own tree is cut of a repository, is asked carrying it. A
+  folder its asker's tree holds by a repository's very spelling is
+  meant before the word, and no tree is cut.
 - `regrows.rs`: a regrow asked through the worker socket, which is
   no sprout and is asked as one is, from a hold the node started,
   so its cases share a sprout's machine. It is heard from a hold
@@ -365,9 +382,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
 - `what_works.rs`: what a sprout refused for its asker's own fault
   ends on, held whole: words past the most a lane is told say how
   many they were, and a folder named that isn't there, isn't a folder
-  or isn't within its asker's tree says which; each ends on the
-  sprout of its words alone, after two dashes, which begins in that
-  tree. A hold whose own tree is gone is told that no call from
+  or isn't within its asker's tree says which; the first ends on
+  the sprout of its words alone, after two dashes, which begins in
+  that tree, and the second on what `--in` may name, a folder
+  within that tree or a repository, and on leaving it out. A hold
+  whose own
+  tree is gone is told that no call from
   there begins a lane, and who to tell.
 - `whose.rs`: whose the hold a sprout is asked from at the node's
   own socket is, past the cases of `typed.rs`. Nothing kept, and the

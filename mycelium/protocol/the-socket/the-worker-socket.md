@@ -2067,17 +2067,24 @@ named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
 the words, joined by spaces and at most 8 KiB, and at most a folder,
-or a worker machine beside this one with a zone, as below, and with
-either at most a name for its start, a model, what the machine it begins
+a repository, or a worker machine beside this one with a zone or a
+repository, as below, and with
+any at most a name for its start, a model, what the machine it begins
 on must be and the cell its work comes from, each as a `"Sprout"` of the
 node's own says it. Words past that are refused saying how many
-bytes they were, and a folder named that isn't there, isn't a folder
-or isn't within its asker's tree is refused saying which; each such
-line ends on the call that works from where its asker stands,
+bytes they were, ending on the call that works from where its asker
+stands,
 `mycelium --realm REALM sprout -- WORDS`, a sprout of its words alone
 after two dashes, since a lane's words may open with one, which
 begins in that tree, or where the node places it, as below, from a
-hold that stands in its sessions' home. A hold whose own tree is
+hold that stands in its sessions' home. A folder named that isn't
+there, isn't a folder or isn't within its asker's tree is refused
+saying which, ending on what works from where its asker stands:
+`name with --in a folder within its asker's tree or a repository
+as <host>:<owner>/<repo>, or leave --in out for that tree itself`.
+A repository so named begins the lane in a tree this machine cuts
+of it, as below: a checkout of another repository, outside its
+tree, is the folder a cell most often names. A hold whose own tree is
 gone is refused saying
 that no call from there begins a lane while it is, since that one
 would find it gone too, and to tell its orchestrator, as a finding.
@@ -2387,7 +2394,48 @@ on its asker's machine, as it asked, where the placing chooses that
 machine or none, where that machine costs nothing, where its hold
 may sprout nothing looser than strict, and wherever it names a
 folder, a zone or a machine, its own among them: what an asker
-names is never changed for another.
+names is never changed for another. A lane so placed from a hold
+whose tree is cut of a repository, as below, begins in a tree cut
+of that repository where the machine chosen declares a way to cut
+one, and on its asker's machine where it declares none.
+
+Where its `folder` spells a repository as a tree's record does,
+`<host>:<owner>/<repo>`, as `example.com:owner/skiff`, or
+`github:owner/skiff` for one at `github.com`, and its asker's tree
+holds nothing so named, the lane begins on this machine in a tree
+of that repository cut for it: a tree of its own of the checkout
+this machine has of that repository, at the trunk its origin has,
+cut by the program the machine declares as `trees.repository` (The
+Socket), which clones nothing. A `zone` that spells one, with no
+`on` or with `on` this machine, asks the same, and a folder so
+named within its asker's tree is meant before the word, as one
+named `none` is. The session names a repository and never a folder
+or a program: the node hands that program the word as it spells it
+itself, the host whole and every letter small, as
+`github.com:owner/skiff`, so two spellings of one repository are
+one word, and a word whose part before the colon is no host and
+not `github` is judged as the folder it then is. The lane is a
+sprout of its asker's hold as one begun in that hold's tree is,
+kept, listed and ended with it, and is answered once its session
+is present with `tree` as `{"name", "zone", "repository"}`: the
+name its cut was given, the empty string, and the word the program
+was handed. A word past 160 bytes as the node spells it is no
+repository, and is judged as the folder it then is. It begins in
+the agent fence alone, from a hold the node itself says it started
+looser than strict and by a sprout that asks for no strict fence,
+as a lane on a machine beside does, below: one whose lane would be
+strict is refused in a line, since no worker machine begins a
+strict session in a tree it cuts. A machine
+that declares no `trees.repository` begins none: `MACHINE declares
+no way to cut a tree of a repository, so HOLD sprouts nothing in
+REPOSITORY there:` and then the machines beside it that a sprout
+here may name whose records declare one, `it could be A, B, named
+with --on`, or `no machine a sprout here may name declares one`. A
+machine being emptied begins none either, and its refusal ends on
+naming a machine beside it with `--on`, or asking again once its
+session has moved. Where the machine has no checkout of the
+repository its program ends non-zero and the lane's session never
+stands, so its asker is answered a lane with no address.
 
 Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
@@ -2429,13 +2477,18 @@ machine keeping no such record, as the person's own keeps none, holds
 no machine out as that one. Such a sprout names no `folder`, since
 the asking hold's tree isn't on that machine and a folder named there
 could be another session's, and it names a `zone`, a path of plain
-parts within the checkout, as a `"Start"` carries one; a `zone` with
+parts within the checkout, as a `"Start"` carries one, or a
+repository spelled as above, which that machine cuts a tree of its
+own checkout of where its record declares `trees.repository`, and
+is refused where it declares none, in the words above. A `zone`
+that is a path with
 no `on` is refused. An `on` that names this machine itself, with no
 `zone`, is taken as one that names none: the lane begins here, below
 its asker's hold, in the `folder` it names within that hold's tree
-where it names one. With a `zone` this machine is refused as any
+where it names one. With a `zone` that is a path this machine is
+refused as any
 machine that is none beside it, since it cuts no tree for one.
-That refusal, and the one of a `zone` with no `on`, each end by
+That refusal, and the one of such a `zone` with no `on`, each end by
 saying that the zone left out begins the lane here. It may name
 `once`, its asker's own name for
 the start, as a `"Start"` carries one and for as long: asked again
@@ -2481,7 +2534,7 @@ start a machine beside it asks ([A Link](../a-link.md#a-link)): it keeps
 the agent fence only over a link its key proved, where no person works
 on it or it keeps which machine made it, and its agent fence opens no
 forge and no secret, and begins the lane there behind the cut of a
-tree of its own for the zone.
+tree of its own for the zone, or of the repository.
 A machine that misses one of these holds the start in its strict
 fence, which begins nothing at home, so the lane, naming no folder,
 is refused in a line. A machine named by its maker's word alone,
