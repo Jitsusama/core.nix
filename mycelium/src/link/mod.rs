@@ -2990,8 +2990,9 @@ struct End<S: Store> {
     /// where they cross at all.
     arrivals: Arrivals,
     /// What this end last told the machine it made, over this link,
-    /// of the carries that go to it ([`Arrivals::Tells`]): none as
-    /// the link opens, when that machine lets go of what it kept.
+    /// of the carries that go to it ([`Arrivals::Tells`]), or the one
+    /// that made it of those that left it: none as the link opens,
+    /// when the end told lets go of what it kept.
     told_there: Vec<Value>,
     /// Where either machine's handover stands.
     handover: Handover,
@@ -3691,7 +3692,7 @@ impl<S: Store> End<S> {
         // go ([`Self::put_told`]). An end the record names another
         // against tells the same way, so what it told is let go here
         // too, though what it tells is kept as a peer's.
-        if matches!(self.arrivals, Arrivals::Keeps | Arrivals::Unsaid) {
+        if self.lets_told_go_as_it_opens() {
             let record = format!("{}'s carries", self.other);
             self.kept(&record, self.put_told(&[]));
         }
@@ -4328,9 +4329,7 @@ impl<S: Store> End<S> {
                 Err(error) => Some(unread_presences(other, id, &error)),
             },
             // Quest ids and reasons aren't work.
-            Frame::Carries { .. } => Some(Refused::Dropped(format!(
-                "{other}, a worker, told of carries, which aren't work"
-            ))),
+            Frame::Carries { .. } => self.carries_refused_of_worker(),
             // A worker borrows from this machine; it lends it nothing.
             Frame::Hands(_) => Some(Refused::Dropped(format!(
                 "{other}, a worker, handed this machine a lend, which only its maker hands"
@@ -6183,8 +6182,8 @@ impl<S: Store> End<S> {
         // behind what is within it, once.
         self.read_its_own_back(writing).await?;
         // A watch may have missed this node's carries changing too.
-        if self.arrivals == Arrivals::Tells {
-            self.tell_arriving(writing).await?;
+        if matches!(self.arrivals, Arrivals::Tells | Arrivals::Keeps) {
+            self.send_carries(writing).await?;
         }
         // Every session is judged again, whatever stood: whether a
         // quest is kept home, and whether the person gave it, are

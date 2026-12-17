@@ -2844,7 +2844,8 @@ where the machine's mark says then that it writes the quest whole,
 whether this share gave it so, one before it did, a carry did, or
 another gave it again while this one waited; `seat` where the mark
 says then that it is given a seat, by this share's `--seat`, one
-before it, or a carry asked of another machine; and `taken-back`
+before it, a carry asked of another machine, or one a machine this
+node made told it of (Carrying a Quest); and `taken-back`
 where this
 share's `--read` took its writing back and the mark says no writing
 since. Both are said of a share refused or held up as of any other.
