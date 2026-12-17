@@ -90,7 +90,7 @@
 # A session is passed over, with a line saying why, and never forced:
 # one a terminal is joined to, one with a question, an approval or a
 # block standing to
-# the person (`wanting`) where the landing machine doesn't say a
+# the person (`wanting`, `wants`) where the landing machine doesn't say a
 # carry onto it lays that again (`wants`), which no word here asks
 # past, one whose presence the list doesn't hold, one with no quest,
 # one that ended and waits for no start, one whose quest has a
