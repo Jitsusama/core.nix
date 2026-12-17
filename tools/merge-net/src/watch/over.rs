@@ -18,7 +18,9 @@
 //! tell no merge of theirs for it, and the check is listed as
 //! quarantined by none of them. A merge that takes a second count
 //! over, or raises one main is over already, is searched for and told
-//! the same way, of that count alone.
+//! the same way, of that count alone. A search names one merge, so
+//! it goes on from each it tells while the head counts past that
+//! one (`over/onward.rs`).
 //!
 //! A head that passed but for such a count is the next round's base
 //! and may be said green, since nothing is held for it, but never
@@ -45,6 +47,8 @@ use serde_json::{Value, json};
 use super::{Bad, World};
 use crate::ready::merged::held::{CHECK, over_alone};
 use crate::state::{State, now, short};
+
+pub(super) mod onward;
 
 /// The kind of the finding that tells of a merge that crossed a figure.
 const KIND: &str = "held-count-over";
@@ -619,6 +623,25 @@ pub(super) fn crossed_since(
     (base, head): (&str, &str),
     test: &str,
 ) -> Option<BTreeSet<String>> {
+    let (aimed, how, did) = aims(state, (base, head), test)?;
+    state.say(&format!(
+        "{test} fails at {} {how}, which it didn't at {}, where it failed for a count over \
+         its figure alone: the merges since are searched for the one that {did}, and a \
+         merge where the check fails only as it did at {} counts as passing it",
+        short(head),
+        short(base),
+        short(base)
+    ));
+    Some(aimed)
+}
+
+/// What [`crossed_since`] aims a search at, with how the head fails
+/// past its base and what the merge searched for did, said by none.
+fn aims(
+    state: &State,
+    (base, head): (&str, &str),
+    test: &str,
+) -> Option<(BTreeSet<String>, String, &'static str)> {
     let before = counts_at(state, &kept(state), base, test)?;
     let (aimed, how, did) = match read(state, head, test) {
         Read::Over(over) => {
@@ -659,18 +682,7 @@ pub(super) fn crossed_since(
         }
         Read::Unread => return None,
     };
-    if aimed.is_empty() {
-        return None;
-    }
-    state.say(&format!(
-        "{test} fails at {} {how}, which it didn't at {}, where it failed for a count over \
-         its figure alone: the merges since are searched for the one that {did}, and a \
-         merge where the check fails only as it did at {} counts as passing it",
-        short(head),
-        short(base),
-        short(base)
-    ));
-    Some(aimed)
+    (!aimed.is_empty()).then_some((aimed, how, did))
 }
 
 /// Whether `check` fails at `commit` for none of what a search is
