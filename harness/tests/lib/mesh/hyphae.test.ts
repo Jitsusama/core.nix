@@ -217,6 +217,24 @@ describe("reading a node's answer for a quest", () => {
 		});
 	});
 
+	it("takes for a tag the record of the one quest whose id ends in it, saying that id", () => {
+		const read = hyphaFrom(answered({ record: record() }), "1OGSE7");
+
+		expect(read).toMatchObject({ record: { id: QUEST } });
+	});
+
+	it.each([
+		["a quest whose id ends in another tag", PARENT],
+		["the tag alone", "1OGSE7"],
+		["a document's id ending in the tag", "PLAN-20261204-1OGSE7"],
+	])("takes for a tag a record of %s as no answer", (_, id) => {
+		const read = hyphaFrom(answered({ record: record({ id }) }), "1OGSE7");
+
+		expect(read).toEqual({
+			unanswered: "its node's answer held no record of 1OGSE7",
+		});
+	});
+
 	it("says a refusal in the node's words, on one line and bounded", () => {
 		const why = `this node's index holds no ${QUEST}, so it asked osprey, the machine it hangs from:\n${"no ".repeat(300)}`;
 
