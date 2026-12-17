@@ -1,0 +1,7 @@
+{
+	"name": "SEED_MOST_BYTES",
+	"where": "lib/mesh/need-start.ts",
+	"number": 7600,
+	"unit": "bytes",
+	"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
+}
