@@ -1676,40 +1676,58 @@ def a_machine_come_back_into_reach_is_gathered_once_by_the_watchs_own_look(realm
     realm.machine("far-next").log(4, written=LONG_QUIET)
     # One the node lists as stopped as the watch starts, which answers the test all the same.
     realm.machine("far-down", state="stopped").log(6, written=LONG_QUIET)
+    # One a line of which is kept here, and which the node lists no more as the watch
+    # starts: a node lists no machine it finds stopped.
+    kept = realm.machine("far-kept")
+    kept.log(8, written=LONG_QUIET)
+    realm.gather("far-kept")
     ready = dict.fromkeys(("far-back", "far-blip", "far-next", "far-down"), "ready")
     returns = "a pass of {}, for 1 machines come back into reach, pass 1 of 3"
     # One out of reach at the watch's first look, which follows the pass it starts with, is
     # gathered once it takes work.
     down = ready | {"far-down": "stopped"}
     realm.lists_in_turn(down, down, ready)
-    with watched(realm, "--json", f"--looks-every={SOON}") as watching:
+    with watched(realm, "--json", f"--looks-every={SOON}", f"--settled={SETTLE}") as watching:
         assert len(watching.passed()) == len(ready), "the watch didn't start on every machine"
         assert [one["machine"] for one in watching.passed()] == ["far-down"]
         assert watching.began == returns.format("far-down"), watching.began
         # One stopped, which no pass can read, has a session's log end on it meanwhile;
         # another is out of reach for one look, as one whose link went a moment is. Started
-        # again, the first is gathered by the watch's own look, alone: so is neither the
-        # one a look found out once nor one the node lists for the first time.
+        # again, the first is gathered by the watch's own look, and never the one a look
+        # found out once. With it go the one kept here that the node lists again, as come
+        # back, and one nothing is kept of, as first met.
         back.log(2, written=LONG_QUIET)
-        realm.machine("far-new").log(5, written=LONG_QUIET)
+        kept.log(9, written=LONG_QUIET)
+        new = realm.machine("far-new")
+        for number in range(10, 22):
+            new.log(number, written=LONG_QUIET + number)
         stopped = ready | {"far-back": "stopped"}
-        again = ready | {"far-new": "ready"}
+        again = ready | {"far-kept": "ready", "far-new": "ready"}
         realm.lists_in_turn(stopped, stopped | {"far-blip": "unreachable"}, again)
         came = watching.passed()
-        assert [one["machine"] for one in came] == ["far-back"], came
+        assert [one["machine"] for one in came] == ["far-back", "far-kept", "far-new"], came
         assert fates(came[0]) == {session(1): "held", session(2): "wrote"}, came
-        assert watching.began == returns.format("far-back"), watching.began
+        found = "2 machines come back into reach, pass 1 of 3; 1 machines first met, pass 1 of 3"
+        assert watching.began == f"a pass of far-back, far-kept, far-new, for {found}"
+        # The one first met holds more logs than a pass reads, and is met the once: its
+        # next pass is of a machine a pass wasn't done with.
+        assert [one["machine"] for one in watching.passed()] == ["far-new"]
+        undone = "a pass of far-new, for 1 machines a pass wasn't done with, pass 2 of 3"
+        assert watching.began == undone, watching.began
         # One that goes and comes back again soon after is asked no oftener, and another
-        # that does for the first time is gathered in its turn.
-        gone = again | {"far-back": "stopped", "far-next": "unreachable"}
+        # the node lists no more and then again is gathered in its turn.
+        gone = {name: state for name, state in again.items() if name != "far-next"}
+        gone |= {"far-back": "stopped"}
         realm.lists_in_turn(gone, gone, again)
         assert [one["machine"] for one in watching.passed()] == ["far-next"]
         assert watching.began == returns.format("far-next"), watching.began
     asked = {machine: realm.asked_of(machine).count("lists") for machine in again}
-    asked_once = {"far-blip": 1, "far-new": 0}
-    assert asked == {"far-back": 2, "far-next": 2, "far-down": 2} | asked_once, asked
-    kept = realm.passed("far-back")
-    assert (kept["logs"], kept["became"], kept["owed"]) == (2, {"held": 1, "wrote": 1}, 0), kept
+    asked_once = {"far-blip": 1}
+    twice = dict.fromkeys(("far-back", "far-next", "far-down", "far-kept", "far-new"), 2)
+    assert asked == twice | asked_once, asked
+    came_to = realm.passed("far-back")
+    counts = (came_to["logs"], came_to["became"], came_to["owed"])
+    assert counts == (2, {"held": 1, "wrote": 1}, 0), came_to
 
 
 def a_machine_come_back_is_passed_again_while_each_pass_writes_a_line(realm: Realm) -> None:
