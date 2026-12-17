@@ -1239,8 +1239,13 @@ impl Kept {
                 record["unheard"] = json!(true);
                 // Whether its session is parked now, where a presence
                 // names it held: the record says it as it was made.
+                // Where none does no wake is coming, and what the record
+                // said of its session as it was made is said no more: the
+                // launcher reads either as a session held for its wake.
                 if let Park::Held { parked } = one.park {
                     record["parked"] = json!(parked);
+                } else if let Some(said) = record.as_object_mut() {
+                    let _ = said.remove("parked");
                 }
                 if let Some(own) = own_words(&record) {
                     record["answers"] = own;
