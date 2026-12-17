@@ -408,6 +408,9 @@ in
         # Started again whenever it stops, but not more than every 30 s.
         KeepAlive = true;
         ThrottleInterval = 30;
+        # Past launchd's soft 256 open files, as the machine's guard is:
+        # a walk holds a folder open for each level it is down.
+        SoftResourceLimits.NumberOfFiles = 8192;
         # Whatever the account runs comes first, as background.slice does
         # on Linux.
         ProcessType = "Background";

@@ -101,7 +101,7 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, one starts before its store's volume is there, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
+      "A Mac's guards don't run under launchd, one starts before its store's volume is there or under launchd's 256 open files, their config names Linux's paths or systemd-run, a Mac's guard links its store's files unasked, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, the account's guard runs a Nix the machine's doesn't, or a Mac's guard measures what holds its disk only by night or Linux's at hours the modules name."
       (
         lib.take 3 daemon.ProgramArguments == waits
         && builtins.elemAt daemon.ProgramArguments 4 == "system"
@@ -109,7 +109,9 @@
         && (installers.nix.bin or null) == "/nix/var/nix/profiles/default/bin/nix"
         && !((account workstation).jitsusama.disk-guard.settings.nix ? bin)
         && daemon.KeepAlive
+        && (daemon.SoftResourceLimits.NumberOfFiles or 0) >= 8192
         && agent.enable
+        && (agent.config.SoftResourceLimits.NumberOfFiles or 0) >= 8192
         && lib.take 3 agent.config.ProgramArguments == waits
         && builtins.elemAt agent.config.ProgramArguments 4 == "user"
         && agent.config.ProcessType == "Background"

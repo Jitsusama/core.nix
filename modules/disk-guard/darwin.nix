@@ -123,6 +123,11 @@ in
       # not more than every 30 s.
       KeepAlive = true;
       ThrottleInterval = 30;
+      # launchd's own soft limit is 256 open files, and one walk holds a
+      # folder open for each of up to 128 levels: two deep walks at once,
+      # or one beside what else the guard reads, would meet it. Only the
+      # soft limit rises, since launchd's hard one is unlimited.
+      SoftResourceLimits.NumberOfFiles = 8192;
       StandardOutPath = "/var/log/disk-guard.log";
       StandardErrorPath = "/var/log/disk-guard.log";
     };

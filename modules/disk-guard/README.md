@@ -3989,7 +3989,14 @@ name.
   store's volume (`/bin/wait4path /nix/store`) and then becomes the
   guard: launchd starts a job at boot before that volume is mounted,
   and a program it can't find it tries no more, which left a machine's
-  guard down after a restart until the next switch (2026-12-17). Nothing hears who opens a
+  guard down after a restart until the next switch (2026-12-17). Each
+  job raises launchd's soft limit of 256 open files to 8,192, since a
+  walk holds a folder open for each of up to 128 levels and two deep
+  walks at once would meet it; a command typed in a shell keeps the
+  shell's limit, which is why a walk goes no deeper. The guard's cases
+  run by plain `cargo test` in a Mac's shell want that limit raised first
+  (`ulimit -n 4096`): the test program runs them on every core at once,
+  and under 256 a case that makes a file is refused now and then. Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or
   offered; nothing freezes a writer yet; there's no scope for a linking run;
   and Time Machine's local snapshots are thinned once nearly full.
