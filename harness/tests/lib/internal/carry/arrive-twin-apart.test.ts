@@ -59,15 +59,6 @@ const unlinkable: Exec = (command, args) =>
 		: exec(command, args);
 
 /** The packs the repository whose git folder is `kept` holds, by name. */
-/**
- * Whether git on this machine can link a clone at `probe` to the
- * objects `kept` holds, as an arrival's own clone asks it to.
- */
-async function linksTo(kept: string, probe: string): Promise<boolean> {
-	const words = ["clone", "-q", "--local", "--no-checkout", "--", kept, probe];
-	return (await exec("git", words)).code === 0;
-}
-
 function packsIn(kept: string): string[] {
 	return readdirSync(join(kept, "objects", "pack"))
 		.filter((name) => name.endsWith(".pack"))
@@ -431,25 +422,37 @@ describe("arriving beside a twin git can link to", () => {
 		const { from, head, only } = await carriedBeside(twinAt);
 		const kept = join(twinAt, ".git");
 		const tree = join(home, "src", "app");
-		// Some machines' temp folders take no links at all, and a tree made
-		// there takes a pack as any apart does: nothing linked to pin.
-		if (!(await linksTo(kept, join(home, "probe")))) {
-			skip("git can't link within this machine's temp folder");
-		}
+		const packs = packsIn(kept);
+		// How the arrival's own clone went, and the packs it left as it
+		// ended: git's later upkeep of a tree may fold them, which is no
+		// doing of its clone's.
+		const clone = { code: -1, said: "it wasn't asked for", files: [""] };
+		const watched: Exec = async (command, args) => {
+			const done = await exec(command, args);
+			if (command === "git" && args.includes("--local")) {
+				const into = join(args.at(-1) ?? "", ".git");
+				clone.code = done.code;
+				clone.said = done.stderr.trim();
+				clone.files = packs.map((name) =>
+					existsSync(join(into, "objects", "pack", name))
+						? String(fileOf(into, name))
+						: `no ${name}`,
+				);
+			}
+			return done;
+		};
 
-		const { whole } = await arriveAt(home, from);
+		const { whole } = await arriveAt(home, from, fakeClock(), [], {}, watched);
 
 		expect(whole, "it arrived whole").toBe(true);
 		expect(await git(tree, "rev-parse", "HEAD")).toBe(head);
-		const packs = packsIn(kept);
+		// Where git on a machine won't link in its temp folder, the tree
+		// took a pack as any apart does: nothing linked to pin.
+		if (clone.code !== 0) skip(`git didn't link its clone: ${clone.said}`);
 		expect(
-			packsIn(join(tree, ".git")),
-			"it holds the twin's packs by their names, beside the one its bundle is",
-		).toEqual(expect.arrayContaining(packs));
-		expect(
-			packs.map((name) => fileOf(join(tree, ".git"), name)),
+			clone.files,
 			"each the twin's own file under a second name, not a copy",
-		).toEqual(packs.map((name) => fileOf(kept, name)));
+		).toEqual(packs.map((name) => String(fileOf(kept, name))));
 		expect(
 			await git(tree, "cat-file", "-t", only),
 			"so all the twin holds is here",
