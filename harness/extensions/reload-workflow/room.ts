@@ -107,6 +107,7 @@ import {
 	LAID_HARNESS,
 	laidElsewhere,
 	roomStartReads,
+	runsLaid,
 	startMisses,
 	takeBackAgain,
 } from "../../lib/internal/reload/laid.ts";
@@ -791,7 +792,7 @@ export function followLaid(
 		if (laid === undefined) {
 			if (!asked) {
 				heardAt = undefined;
-				lacked.runsLaid();
+				lacked.noneElsewhere(runsLaid(running().root, link));
 			}
 			return {};
 		}

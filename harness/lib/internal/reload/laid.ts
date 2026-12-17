@@ -142,6 +142,23 @@ export function laidElsewhere(
 		: undefined;
 }
 
+/**
+ * Whether `link` leads to the harness `running`, so the seat runs
+ * what its node laid; not so where there is no link or it leads
+ * nowhere, which lays nothing to run.
+ */
+export function runsLaid(
+	running: string,
+	link: string = LAID_HARNESS,
+): boolean {
+	try {
+		return realpathSync(link) === real(running);
+	} catch {
+		// No link, or one that leads nowhere: nothing is laid.
+		return false;
+	}
+}
+
 function real(path: string): string {
 	try {
 		return realpathSync(path);

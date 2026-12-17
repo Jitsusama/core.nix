@@ -470,7 +470,8 @@ loads the install and the install is `main`.
     own record (`lib/internal/reload/lacked.ts`): the link's time
     at the first look that found another harness laid, after a
     look that found the seat on the one laid, which a later lay
-    leaves. Inside the bar the seat stays, with nothing to say,
+    leaves, as does a look that finds no link or less than a
+    harness laid. Inside the bar the seat stays, with nothing to say,
     and the carry goes on the code it runs, naming both harnesses
     in its done file. Past it the seat starts again by the checks
     any start passes, and the start takes the order up. A follower
@@ -480,10 +481,12 @@ loads the install and the install is `main`.
     says no time, its lag is unread and it starts again as before.
     A start already on its way is waited for all the same. A seat
     at rest between the quarter hour and its hour is past the bar,
-    and starts again for its carry. Known wrong: a follower made
+    and starts again for its carry. Known wrongs: a follower made
     anew in the same pi, by a reload in place or a new
     conversation, forgets what the last one saw, so its seat
-    starts again first though inside the bar.
+    starts again first though inside the bar; and a pi stopped
+    through two lays reads the later one's time at its next look,
+    so it may go as inside the bar though past it.
   - A `reload-restarting` entry names the harness it went for. A
     seat that finds itself started for the harness still laid, and
     not running it, stays as it is rather than start again each look.

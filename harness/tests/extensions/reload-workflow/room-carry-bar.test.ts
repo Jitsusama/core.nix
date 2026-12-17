@@ -6,7 +6,9 @@
  * land, it starts again first.
  *
  * The seat here is a small one of its own, with only what these cases
- * read: room.test.ts holds the whole one, and is long as it is.
+ * read: room.test.ts holds the whole one, and is long as it is. Its
+ * follower looks only when a case has it look, so no case turns on
+ * when a timer fired.
  */
 
 import {
@@ -29,11 +31,12 @@ import { RESTARTING_ENTRY } from "../../../extensions/reload-workflow/start-over
 import { BEHIND_FOR_MS } from "../../../lib/internal/carry/current-code.ts";
 import { REST_MS } from "../../../lib/internal/reload/rest.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
-import { quietFor } from "../../support/until.ts";
 
-/** How often a seat under test reads its node's link. */
-const LOOK_MS = 20;
 const MINUTE = 60_000;
+/** Longer than any case runs, so a seat looks only when it is had to. */
+const NEVER_MS = 24 * 60 * MINUTE;
+/** How long after a lay a seat's look finds it, at the longest. */
+const LOOK_MS = 30_000;
 /** When each seat's pi began, by its own clock. */
 const BEGAN = 1_000_000;
 /** When its node laid the harness it lacks, a minute on. */
@@ -70,6 +73,8 @@ function seat(began: "on the harness laid" | "on another") {
 			writeFileSync(join(root, name, file), "");
 		}
 	}
+	// Less than a harness: none of what its launcher needs.
+	mkdirSync(join(root, "short"));
 	const link = join(root, "node-harness");
 	const clock = { at: BEGAN, laidAt: undefined as number | undefined };
 	/** Its node lays `name` at `at`, where the link's time can be read. */
@@ -122,7 +127,7 @@ function seat(began: "on the harness laid" | "on another") {
 			restMs: REST_MS,
 			loadedAt: BEGAN,
 			laidAt: () => clock.laidAt,
-			lookMs: LOOK_MS,
+			lookMs: NEVER_MS,
 			now: () => clock.at,
 			args: [],
 			arm: () => () => {},
@@ -135,22 +140,39 @@ function seat(began: "on the harness laid" | "on another") {
 				quits.push(clock.at);
 			},
 		});
-	follow();
+	const followers = [follow()];
 	stops.push(() => stopFollowingLaid(ctx as never));
-	/** A carry's ask to start again first, `before` what it leaves. */
-	const now = (before?: () => void) =>
-		startAgainOf(ctx as never)?.now(before) ??
-		Promise.resolve("nothing answers" as const);
-	/** Each start again its log says it went for. */
-	const starts = () =>
-		entries.filter((entry) => entry.type === RESTARTING_ENTRY);
-	return { clock, lay, follow, now, starts, asked, quits };
+	return {
+		clock,
+		lay,
+		/** Its node takes its link away, as between two lays. */
+		unlay: () => rmSync(link, { force: true }),
+		/** Its session's next runtime makes a follower of its own. */
+		followAnew: () => {
+			followers.push(follow());
+		},
+		/** Its follower reads its node's link, `after` since its clock's time. */
+		look: (after = 0) => {
+			clock.at += after;
+			followers.at(-1)?.consider();
+		},
+		/** A carry's ask to start again first, `before` what it leaves. */
+		now: (before?: () => void) =>
+			startAgainOf(ctx as never)?.now(before) ??
+			Promise.resolve("nothing answers" as const),
+		/** Each start again its log says it went for. */
+		starts: () => entries.filter((entry) => entry.type === RESTARTING_ENTRY),
+		asked,
+		quits,
+	};
 }
 
 describe("a room's seat asked by a carry to start again first", () => {
-	it("goes on the code it runs where its node laid another inside the bar", async () => {
+	it("goes on the code it runs where a look saw its node lay another inside the bar", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
+		room.clock.at = LAID;
+		room.look(LOOK_MS);
 		// As the move of 17 December found one: 2.6 minutes behind.
 		room.clock.at = LAID + 2.6 * MINUTE;
 		let ran = false;
@@ -168,20 +190,32 @@ describe("a room's seat asked by a carry to start again first", () => {
 		expect(room.starts(), "and its log says nothing of a start").toEqual([]);
 	});
 
+	it("goes on the code it runs where the ask is the first to see the lay", async () => {
+		const room = seat("on the harness laid");
+		room.lay("now", LAID);
+		room.clock.at = LAID + 10_000;
+
+		expect(await room.now()).toEqual({ leaving: false });
+		expect(room.quits).toEqual([]);
+	});
+
 	it("goes on the code it runs at the bar itself, as an install's session does", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
+		room.clock.at = LAID;
+		room.look(LOOK_MS);
 		room.clock.at = LAID + BEHIND_FOR_MS;
 
 		expect(await room.now()).toEqual({ leaving: false });
 		expect(room.quits).toEqual([]);
 	});
 
-	it("starts again first where its node laid another past the bar", async () => {
+	it("starts again first past the bar, counted from the link's time and not its look's", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
-		// A look sees the lay land, as a seat's does within half a minute.
-		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID;
+		room.look(LOOK_MS);
+		// Past the bar since the lay, inside it since the look.
 		room.clock.at = LAID + BEHIND_FOR_MS + 1;
 
 		const answer = await room.now();
@@ -194,11 +228,13 @@ describe("a room's seat asked by a carry to start again first", () => {
 	it("counts from the first lay it lacks, whatever was laid since", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
-		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID;
+		room.look(LOOK_MS);
 		// A second lay a minute before the ask: the link's time is its own.
 		room.clock.at = LAID + BEHIND_FOR_MS;
 		room.lay("next", room.clock.at);
-		room.clock.at += MINUTE;
+		room.look(LOOK_MS);
+		room.clock.at = LAID + BEHIND_FOR_MS + MINUTE;
 
 		const answer = await room.now();
 
@@ -207,15 +243,47 @@ describe("a room's seat asked by a carry to start again first", () => {
 		});
 	});
 
+	it.each([
+		[
+			"leads to less than a harness",
+			(room: ReturnType<typeof seat>) =>
+				room.lay("short", LAID + 2 * BEHIND_FOR_MS),
+		],
+		["is gone", (room: ReturnType<typeof seat>) => room.unlay()],
+	])(
+		"keeps the lay it lacks through a look whose link %s",
+		async (_how, breaks) => {
+			const room = seat("on the harness laid");
+			room.lay("now", LAID);
+			room.clock.at = LAID;
+			room.look(LOOK_MS);
+			room.clock.at = LAID + 2 * BEHIND_FOR_MS;
+			breaks(room);
+			room.look(LOOK_MS);
+			// And a whole one is laid a minute before the ask.
+			room.lay("next", room.clock.at);
+			room.look(LOOK_MS);
+			room.clock.at += MINUTE;
+
+			const answer = await room.now();
+
+			expect(answer, "its code was left long past the bar").toEqual({
+				leaving: true,
+			});
+		},
+	);
+
 	it("is inside the bar again once it runs what was laid and its node lays anew", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
-		await quietFor(LOOK_MS, 2);
+		room.clock.at = LAID;
+		room.look(LOOK_MS);
 		// Its node lays the one it runs again, long after, and then another.
 		room.clock.at = LAID + 2 * BEHIND_FOR_MS;
 		room.lay("was", room.clock.at);
-		await quietFor(LOOK_MS, 2);
+		room.look(LOOK_MS);
 		room.lay("next", room.clock.at);
+		room.look(LOOK_MS);
 		room.clock.at += MINUTE;
 
 		expect(await room.now()).toEqual({ leaving: false });
@@ -235,12 +303,25 @@ describe("a room's seat whose lag its follower can't read", () => {
 		expect(room.quits).toHaveLength(1);
 	});
 
+	it("starts again first though a look of that follower found its link gone, and then a new lay", async () => {
+		const room = seat("on another");
+		room.unlay();
+		room.look(LOOK_MS);
+		room.lay("next", room.clock.at);
+		room.look(LOOK_MS);
+		room.clock.at += MINUTE;
+
+		expect(await room.now(), "a link gone is no seat seen on it").toEqual({
+			leaving: true,
+		});
+	});
+
 	it("starts again first where a follower made anew forgot what the last one saw", async () => {
 		const room = seat("on the harness laid");
 		room.lay("now", LAID);
 		room.clock.at = LAID + MINUTE;
 		// As a reload in place makes one, on the code the seat ran before.
-		room.follow();
+		room.followAnew();
 
 		expect(await room.now()).toEqual({ leaving: true });
 	});

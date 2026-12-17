@@ -121,7 +121,7 @@ describe("a seat asked to start again now", () => {
 			leaving: false,
 			why: "its node is being asked already",
 		});
-		expect(judged).toBe(false);
+		expect(judged, "nothing is judged while it is busy").toBe(false);
 	});
 
 	it("on its way out already, leaves what it is given and says it is leaving, inside the bar too", async () => {

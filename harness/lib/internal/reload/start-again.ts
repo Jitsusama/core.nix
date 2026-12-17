@@ -37,7 +37,8 @@ export type StartAgainAnswer =
 	/**
 	 * It stays as it is: for `why`, a clause of its own, or, with none,
 	 * because it runs the harness laid and has nothing to start again
-	 * for. `by` says a reload was what it couldn't do.
+	 * for, or is a seat inside the bar a carry goes inside. `by` says
+	 * a reload was what it couldn't do.
 	 */
 	| {
 			readonly leaving: false;

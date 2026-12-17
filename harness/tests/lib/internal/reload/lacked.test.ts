@@ -21,7 +21,7 @@ describe("a seat whose follower saw its node lay another harness", () => {
 	/** One that ran the harness laid, and then found another laid. */
 	const seen = () => {
 		const { link, lacked } = record(LAID);
-		lacked.runsLaid();
+		lacked.noneElsewhere(true);
 		lacked.lacksLaid(LAID + 1_000);
 		return { link, lacked };
 	};
@@ -50,7 +50,7 @@ describe("a seat whose follower saw its node lay another harness", () => {
 
 	it("forgets a lay once the seat runs what is laid, and counts the next anew", () => {
 		const { link, lacked } = seen();
-		lacked.runsLaid();
+		lacked.noneElsewhere(true);
 		expect(lacked.since(), "it lacks none").toBeUndefined();
 		expect(lacked.lag(LAID + 60 * MINUTE)).toBe("inside");
 
@@ -61,9 +61,32 @@ describe("a seat whose follower saw its node lay another harness", () => {
 		expect(lacked.lag(link.at + MINUTE)).toBe("inside");
 	});
 
+	it("keeps when its code was left through a look that finds nothing whole laid", () => {
+		const { link, lacked } = seen();
+		// A link that leads nowhere, or to less than a harness.
+		lacked.noneElsewhere(false);
+		expect(lacked.since(), "its rest forgets, as it did").toBeUndefined();
+
+		link.at = LAID + 120 * MINUTE;
+		lacked.lacksLaid(link.at + 1_000);
+
+		expect(lacked.since(), "and counts from the lay after").toBe(link.at);
+		expect(lacked.lag(link.at + MINUTE), "left two hours ago").toBe("past");
+	});
+
+	it("counts from the link's time though its look comes long after", () => {
+		const { lacked } = record(LAID);
+		lacked.noneElsewhere(true);
+		// A pi stopped for an hour looks again.
+		lacked.lacksLaid(LAID + 60 * MINUTE);
+
+		expect(lacked.since()).toBe(LAID);
+		expect(lacked.lag(LAID + 60 * MINUTE)).toBe("past");
+	});
+
 	it("counts from the look where the link says a later time than that", () => {
 		const { link, lacked } = record(LAID);
-		lacked.runsLaid();
+		lacked.noneElsewhere(true);
 		// A link dated by another clock, ahead of the seat's.
 		link.at = LAID + 60 * MINUTE;
 		lacked.lacksLaid(LAID);
@@ -88,12 +111,21 @@ describe("a seat whose follower never saw it on the harness laid", () => {
 	it("is past the bar where the link's time alone is", () => {
 		expect(unseen().lag(LAID + BEHIND_FOR_MS + 1)).toBe("past");
 	});
+
+	it("isn't made seen by a look that finds nothing whole laid", () => {
+		const { link, lacked } = record(LAID);
+		lacked.noneElsewhere(false);
+		link.at = LAID + MINUTE;
+		lacked.lacksLaid(link.at);
+
+		expect(lacked.lag(link.at + MINUTE)).toBe("unread");
+	});
 });
 
 describe("a seat whose node's link says no time", () => {
 	it("isn't read, however long ago a look found another laid", () => {
 		const { lacked } = record(undefined);
-		lacked.runsLaid();
+		lacked.noneElsewhere(true);
 		lacked.lacksLaid(LAID);
 
 		expect(lacked.since(), "its rest counts from the look").toBe(LAID);

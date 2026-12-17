@@ -14,8 +14,9 @@
  * Inside the bar it stays, with nothing to say, and the carry goes on
  * the code the seat runs (lib/internal/reload/lacked.ts): a start
  * made here first would spend seconds of the move on a machine the
- * seat is leaving. A start already on its way is waited for all the
- * same, and a seat whose lag can't be read starts again, as before.
+ * seat is leaving. A seat that has quit already for a start is
+ * waited for all the same, one whose node is being asked says so,
+ * as before, and one whose lag can't be read starts again, as before.
  */
 
 import type { Lag } from "../../lib/internal/reload/lacked.ts";
