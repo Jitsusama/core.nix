@@ -156,9 +156,10 @@ mod tests {
         );
     }
 
-    /// A seen kept for reach is kept where its session is heard again
-    /// without the look, and where it asks something else, and no
-    /// line calls it a yes: each let it go as a yes never given.
+    /// A seen kept for reach isn't let go the moment its session is
+    /// heard again without the look, as a yes kept for reach is, and
+    /// no line calls it a yes: the look shown again inside the thirty
+    /// seconds a row waits to come back takes it.
     #[test]
     fn a_seen_kept_for_reach_is_kept_where_its_session_shows_its_look_no_more() {
         let mut gone = kept_for_reach(&look(1), "seen");
@@ -167,20 +168,120 @@ mod tests {
             lines.is_empty(),
             "a seen kept for reach was let go where its session shows the look no more: {lines:?}"
         );
-        let mut other = kept_for_reach(&look(1), "seen");
-        let else_now = asks("SKIFF", "2026-12-15T12:00:09.000Z", "bb");
-        let lines = other.heard(&[else_now], |_| Heard::Held, NOON + 10_000);
+        let lines = gone.heard(&[look(1)], |_| Heard::Held, NOON + 20_000);
         assert!(
-            lines.is_empty(),
-            "a seen kept for reach was let go where its session asks something else: {lines:?}"
+            lines.is_empty() && hands_seen(&gone, NOON + 20_000),
+            "a seen kept for reach didn't go to its look shown again: {lines:?}"
         );
-        for (kept, how) in [(&mut gone, "no more"), (&mut other, "something else")] {
-            // The question asked meanwhile leaves with its own line.
-            let lines = kept.heard(&[look(1)], |_| Heard::Held, NOON + 20_000);
+    }
+
+    /// The one line of a seen let go for its look being shown no more.
+    fn shown_no_more() -> Vec<String> {
+        vec![format!(
+            "agents: SKIFF's look at {AT} that the person marked seen is shown no more by its \
+             session, so the seen is let go"
+        )]
+    }
+
+    /// What `kept` holds of a seen: whether it hands one now, and
+    /// whether the look shown again says the person answered before.
+    fn holds_seen(kept: &mut Kept, now_ms: i64) -> (bool, bool) {
+        let _ = kept.heard(&[look(1)], |_| Heard::Held, now_ms);
+        let stands = kept.standing(vec![look(1)]);
+        let answered =
+            |one: &Value| one.get("answeredAt").is_some() || one.get("answerRefused").is_some();
+        (hands_seen(kept, now_ms), stands.iter().any(answered))
+    }
+
+    /// A seen doesn't sit in the keep for a look its session took
+    /// back: heard without the look for the thirty seconds a row
+    /// waits to come back, it is let go with one line that says no
+    /// yes, no answer and nothing never given, and no row or record
+    /// says the person answered. Kept on, it held one of the most
+    /// kept until its session ended, and could push out an answer
+    /// (DM2UB0, 2026-12-17).
+    #[test]
+    fn a_seen_is_let_go_quietly_once_its_session_is_heard_without_its_look() {
+        for mut kept in [
+            kept_unheard(&look(1), "seen"),
+            kept_for_reach(&look(1), "seen"),
+        ] {
+            let back = NOON + 10_000;
+            let early = [
+                kept.heard(&[], |_| Heard::Without, back),
+                kept.heard(&[], |_| Heard::Without, back + 29_999),
+            ];
             assert!(
-                !lines.iter().any(|line| line.contains("let go"))
-                    && hands_seen(kept, NOON + 20_000),
-                "a seen kept for reach ({how}) didn't go to its look shown again: {lines:?}"
+                early.iter().all(Vec::is_empty),
+                "a seen was let go, or said, inside the thirty seconds: {early:?}"
+            );
+            assert_eq!(
+                kept.heard(&[], |_| Heard::Without, back + 30_000),
+                shown_no_more(),
+                "a seen whose session shows its look no more wasn't let go with its one line"
+            );
+            assert!(
+                kept.heard(&[], |_| Heard::Without, back + 60_000)
+                    .is_empty(),
+                "a seen let go was said twice"
+            );
+            assert_eq!(
+                holds_seen(&mut kept, back + 90_000),
+                (false, false),
+                "a seen let go is handed still, or its look shown again says it was answered"
+            );
+        }
+    }
+
+    /// A seen is let go so at once where its session is heard asking
+    /// something else, which is heard by its asking.
+    #[test]
+    fn a_seen_is_let_go_quietly_where_its_session_asks_something_else() {
+        for mut kept in [
+            kept_unheard(&look(1), "seen"),
+            kept_for_reach(&look(1), "seen"),
+        ] {
+            let else_now = asks("SKIFF", "2026-12-15T12:00:09.000Z", "bb");
+            assert_eq!(
+                kept.heard(
+                    std::slice::from_ref(&else_now),
+                    |_| Heard::Held,
+                    NOON + 10_000
+                ),
+                shown_no_more(),
+                "a seen whose session asks something else wasn't let go with its one line"
+            );
+            assert_eq!(
+                kept.standing(vec![else_now.clone()]),
+                vec![else_now],
+                "what its session asks now doesn't stand as it was made"
+            );
+        }
+    }
+
+    /// Absence ends no seen: one whose session is unheard, in no
+    /// listing, or says a presence that is not to be spoken to, as
+    /// one out of reach does, is kept however long, and the thirty
+    /// seconds start anew each time its session is so again.
+    #[test]
+    fn a_seen_stays_kept_while_its_session_is_unheard_or_held() {
+        let hour = 3_600_000;
+        for away in [Heard::Unheard, Heard::Unlisted, Heard::Held] {
+            let mut kept = kept_unheard(&look(1), "seen");
+            let lines = [
+                kept.heard(&[], |_| away, NOON + hour),
+                kept.heard(&[], |_| away, NOON + 30 * hour),
+                kept.heard(&[], |_| Heard::Without, NOON + 31 * hour),
+                kept.heard(&[], |_| away, NOON + 31 * hour + 20_000),
+                kept.heard(&[], |_| Heard::Without, NOON + 31 * hour + 40_000),
+            ];
+            assert!(
+                lines.iter().all(Vec::is_empty),
+                "a seen was let go while its session was {away:?}: {lines:?}"
+            );
+            assert!(
+                holds_seen(&mut kept, NOON + 32 * hour).0,
+                "a seen kept while its session was {away:?} didn't go to its look shown again"
             );
         }
     }
