@@ -170,6 +170,8 @@ interface FilePlace {
 	configHome?: ConfigHomeReader;
 	/** What reads the places the machine hides of its own, unless `machineHidden`. */
 	hidden?: () => MachineHidden;
+	/** What tells the home folder's other names, unless the mount table. */
+	homeNames?: (home: string) => readonly string[];
 }
 
 /**

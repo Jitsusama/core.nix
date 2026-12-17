@@ -33,6 +33,17 @@ export interface Disk {
 	/** Where a path ends once its links are followed, if it ends anywhere. */
 	real?(path: string): string | undefined;
 	/**
+	 * The machine's mount table as Linux writes it, a line a mount, which
+	 * a folder's other names are read from (`fence-home-names.ts`).
+	 * Nothing on a machine that has no such table, as a Mac has none.
+	 */
+	mounts?(): string | undefined;
+	/**
+	 * Which file or folder `path` is, as one mark (its device and inode),
+	 * the same by every name the path has; nothing where it isn't there.
+	 */
+	identity?(path: string): string | undefined;
+	/**
 	 * The quest lock folder in a login's runtime folder, judged as every
 	 * writer outside judges it, and whether it may be bound: undefined
 	 * where there is none, so writers outside lock in `.writing` too.
