@@ -1,7 +1,8 @@
 //! What is said and kept of the lines of a ledger that a read passes
 //! over: the log told once a whole of those an older mycelium's whole
 //! orphaned, and the one file a quest keeps of lines passed over
-//! because one of them doesn't read.
+//! because one of them doesn't read, and what the log is told of
+//! those the node's journal keeps.
 
 use std::collections::HashMap;
 use std::fs;
@@ -71,6 +72,20 @@ pub(super) fn set_aside(path: &Path, lines: Lines) {
         "{quest}: a line kept of this ledger's changes doesn't read, so {passed}; the ledger \
          is written whole again, and the file {stood} stood in is kept as {}",
         kept.display()
+    );
+}
+
+/// Says that lines the node's journal at `journal` keeps of the
+/// ledger at `path` were passed over, as that ledger is written
+/// whole without them: they stand in the journal still, where a
+/// hand can read what they held.
+pub(super) fn in_journal(path: &Path, journal: &Path) {
+    let quest = path.file_stem().unwrap_or_default().to_string_lossy();
+    said!(
+        "{quest}: a line the node's journal keeps of this ledger's changes doesn't read, or \
+         the line before it is missing, so it and each line after it are passed over; the \
+         ledger is written whole again, and they stand in {}",
+        journal.display()
     );
 }
 

@@ -73,6 +73,35 @@ of its record or of its scratch; each map of the ledger (`files`,
 `clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
 `cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
 the last whole write left it.
+A node may keep the lines of all its ledgers in one journal,
+`ledgers.since` in the folder of its ledgers, in place of a file
+beside each. This build writes no journal and reads one, so it runs
+beside a build that writes one, and such a build may be taken back
+to it. A line of the journal stands alone, written with a newline
+before it and after, so what a machine's stop cut short joins no
+line added later:
+`{"quest":"QEST-…","follows":N,"line":K,"moved":{…}}` names its
+quest, the number of the whole it follows, its count among the
+lines that follow that whole, from 1, and what moved, as a line
+beside a ledger holds it. A read of a ledger with no file of lines
+beside it lays the journal's lines that name its quest and its
+whole's number, each one past the count laid before it; a line
+whose count was laid already is no line, and one whose count is
+further on, or whose `moved` doesn't read, is passed over with each
+after it, as each of them is where a file of lines stands beside
+the ledger, no build keeping lines of one whole in both. A
+process reads the journal once for every ledger and then only what
+was added to it, and reads a journal put in the place of the one it
+read from its start. A keep of a ledger with any line in the
+journal writes the whole, which those lines follow no longer, and
+then keeps its lines beside it; where some were passed over the log
+says so once, and they stand in the journal. A link at
+`<QUEST>.since` is no lines: the keep that would begin lines there
+writes the whole and takes it away. A journal that can't be read
+fails the read of each ledger, naming itself. A node from before
+this reads no journal: beside a build that writes one, it reads and
+keeps a ledger as its whole and the file beside it left it, without
+the journal's lines.
 Two changes are written later than they are made, which come once
 a file
 for each worker a quest is given to: which copy a worker was sent,
