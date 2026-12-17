@@ -752,7 +752,9 @@ areas sharing one would hide one from a reader:
 - `machines_read.rs`: what reading the machines costs the node. The
   cells, the networks and the `machine` kind built as of one moment,
   the one their watches waited to, share one reading of the
-  machines' records.
+  machines' records. A machine told of since is read as of that
+  moment all the same, one come untold as of the next, and an
+  asker that waited to no moment reads them anew.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from
