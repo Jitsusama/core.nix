@@ -30,7 +30,7 @@ const change = (
 ): PostingFacts => ({
 	author,
 	signedIn: "joel",
-	repo: "delta:quay/wharf",
+	repo: "delta:quay/world",
 	paths: async () => [...paths],
 	...more,
 });
@@ -68,7 +68,7 @@ describe("posting in the person's name on a change", () => {
 
 	it("may on a listed author's change only inside the paths its entry names", async () => {
 		const listed = [
-			{ author: "sasha", repos: ["quay/wharf"], paths: [`${PROJECT}/`] },
+			{ author: "sasha", repos: ["quay/world"], paths: [`${PROJECT}/`] },
 		];
 		const inside = change("sasha", [
 			`${PROJECT}/node/main.rs`,
@@ -127,7 +127,7 @@ describe("posting in the person's name on a change", () => {
 	});
 
 	it("may not on a listed author's change in a repository its entry doesn't name", async () => {
-		const listed = [{ author: "sasha", repos: ["quay/wharf"] }];
+		const listed = [{ author: "sasha", repos: ["quay/world"] }];
 		const elsewhere = change("sasha", [], { repo: "github:Harbour/else" });
 
 		expect((await postingOn(elsewhere, listed)).may, "elsewhere").toBe(false);
@@ -135,18 +135,18 @@ describe("posting in the person's name on a change", () => {
 	});
 
 	it("reads an entry's repository as the whole of one, in any case, never as part of another's name", async () => {
-		const short = [{ author: "sasha", repos: ["quay/wharf"] }];
-		const whole = [{ author: "sasha", repos: ["delta:quay/wharf"] }];
+		const short = [{ author: "sasha", repos: ["quay/world"] }];
+		const whole = [{ author: "sasha", repos: ["delta:quay/world"] }];
 		const inRepo = (repo: string, listed: typeof short) =>
 			postingOn(change("sasha", [], { repo }), listed).then(({ may }) =>
 				may ? "may" : "may not",
 			);
 
-		expect(await inRepo("DELTA:Quay/Wharf", short)).toBe("may");
-		expect(await inRepo("delta:quay/wharf-tools", short)).toBe("may not");
+		expect(await inRepo("DELTA:Quay/World", short)).toBe("may");
+		expect(await inRepo("delta:quay/world-tools", short)).toBe("may not");
 		expect(await inRepo("delta:workquay/world", short)).toBe("may not");
-		expect(await inRepo("delta:quay/wharf", whole)).toBe("may");
-		expect(await inRepo("github:quay/wharf", whole)).toBe("may not");
+		expect(await inRepo("delta:quay/world", whole)).toBe("may");
+		expect(await inRepo("github:quay/world", whole)).toBe("may not");
 	});
 
 	it("reads no paths for an entry that names none, or an author it doesn't name", async () => {
@@ -304,14 +304,14 @@ describe("whether a change may be acted on in the person's name, beyond its conv
 
 describe("saying which change a label and a page are, however spelled", () => {
 	it("is one key for a link, a label and another case of either", () => {
-		const page = "https://github.com/Harbour/wharf/pull/12";
+		const page = "https://github.com/Harbour/world/pull/12";
 		const keys = [
-			changeKey({ label: "Harbour/wharf#12", url: page }),
-			changeKey({ label: "harbour/WHARF#12" }),
+			changeKey({ label: "Harbour/world#12", url: page }),
+			changeKey({ label: "harbour/WORLD#12" }),
 			changeKey({ label: "change 12", url: page }),
 		];
 
-		expect(new Set(keys)).toEqual(new Set(["harbour/wharf#12"]));
+		expect(new Set(keys)).toEqual(new Set(["harbour/world#12"]));
 	});
 
 	it("is none where neither the label nor a page says which", () => {
@@ -320,10 +320,10 @@ describe("saying which change a label and a page are, however spelled", () => {
 });
 
 describe("telling whether a change is the one a line named", () => {
-	const named = { host: "github.com", repo: "harbour/wharf", number: "12" };
+	const named = { host: "github.com", repo: "harbour/world", number: "12" };
 	const change = {
-		label: "Harbour/wharf#12",
-		url: "https://github.com/Harbour/wharf/pull/12",
+		label: "Harbour/world#12",
+		url: "https://github.com/Harbour/world/pull/12",
 	};
 
 	it("is, by its label in any case and its host", () => {
@@ -331,11 +331,11 @@ describe("telling whether a change is the one a line named", () => {
 	});
 
 	it.each([
-		["another number", { ...change, label: "Harbour/wharf#13" }],
+		["another number", { ...change, label: "Harbour/world#13" }],
 		["another repository", { ...change, label: "Harbour/else#12" }],
 		[
 			"another host",
-			{ ...change, url: "https://example.test/Harbour/wharf/pull/12" },
+			{ ...change, url: "https://example.test/Harbour/world/pull/12" },
 		],
 	])("is not, with %s", (_what, other) => {
 		expect(isNamed(named, other), "another change").toBe(false);

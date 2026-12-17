@@ -33,12 +33,12 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const URL = "https://github.com/Harbour/wharf/pull/31";
-const OTHER = "https://github.com/Harbour/wharf/pull/32";
+const URL = "https://github.com/Harbour/world/pull/31";
+const OTHER = "https://github.com/Harbour/world/pull/32";
 
 /** Two open changes, the first by `author` and the second by `other`, read by joel. */
 const answers = (author: string, other = author): ExecAnswers => ({
-	"Harbour/wharf/pulls/32": {
+	"Harbour/world/pulls/32": {
 		stdout: JSON.stringify({
 			number: 32,
 			title: "Teach the widget to dive",
@@ -61,7 +61,7 @@ const answers = (author: string, other = author): ExecAnswers => ({
 			requested_teams: [],
 		}),
 	},
-	"Harbour/wharf/pulls/31": {
+	"Harbour/world/pulls/31": {
 		stdout: JSON.stringify({
 			number: 31,
 			title: "Teach the widget to swim",
@@ -223,13 +223,13 @@ describe("an act on another's change that the person typed for", () => {
 		await offer({ action: "close" }, WINDOW);
 
 		expect(told).toEqual([
-			'Going ahead with review_offer close on Harbour/wharf#31 because you typed: "close it, we went another way"',
+			'Going ahead with review_offer close on Harbour/world#31 because you typed: "close it, we went another way"',
 		]);
 		expect(reports).toContainEqual(
 			expect.objectContaining({
 				kind: "waved",
 				title:
-					"review_offer close on Harbour/wharf#31 on the person's typed line",
+					"review_offer close on Harbour/world#31 on the person's typed line",
 				body: "close it, we went another way",
 			}),
 		);
@@ -245,7 +245,7 @@ describe("an act on another's change that the person typed for", () => {
 			"the same change, asked again",
 		).not.toContain("wrote this change");
 		expect(await offer({ action: "close", change: OTHER })).toMatch(
-			/^⊘ morgan wrote this change, and the line the person typed \("close it, we went another way"\) spoke of one change and went on Harbour\/wharf#31/,
+			/^⊘ morgan wrote this change, and the line the person typed \("close it, we went another way"\) spoke of one change and went on Harbour\/world#31/,
 		);
 	});
 

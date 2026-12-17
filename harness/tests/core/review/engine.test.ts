@@ -30,7 +30,7 @@ const pullJson = JSON.stringify({
 
 /** What a checkout of the GitHub mirror answers. */
 const inCheckout: Reply[] = [
-	{ when: ["--show-toplevel"], stdout: "/src/wharf\n" },
+	{ when: ["--show-toplevel"], stdout: "/src/world\n" },
 	{
 		when: ["remote.origin.url"],
 		stdout: "git@github.com:Harbour/wharf.git\n",
@@ -71,7 +71,7 @@ describe("probing a checkout", () => {
 	it("reads the repo root and its remotes", async () => {
 		const { engine } = engineWith(inCheckout);
 		const probe = await engine.probe("/src/wharf/sub/dir");
-		expect(probe.repoRoot).toBe("/src/wharf");
+		expect(probe.repoRoot).toBe("/src/world");
 		expect(probe.remoteUrls).toContain("git@github.com:Harbour/wharf.git");
 		expect(probe.origin).toBe("git@github.com:Harbour/wharf.git");
 	});
@@ -155,7 +155,7 @@ describe("resolving a reference", () => {
 			...inCheckout,
 			{ when: ["pulls/123"], stdout: pullJson },
 		]);
-		const bound = await engine.resolve("123", "/src/wharf");
+		const bound = await engine.resolve("123", "/src/world");
 		expect(bound.provider.id).toBe("github");
 		expect(bound.target.kind === "change" && bound.target.change.id).toBe(
 			"123",
@@ -176,12 +176,12 @@ describe("resolving a reference", () => {
 			{
 				when: ["--show-toplevel"],
 				code: 126,
-				stderr: "/src/wharf is a repository the sandbox doesn't keep read-only",
+				stderr: "/src/world is a repository the sandbox doesn't keep read-only",
 			},
 		]);
-		const refused = engine.resolve("123", "/src/wharf");
+		const refused = engine.resolve("123", "/src/world");
 		await expect(refused).rejects.toThrow(
-			"because git wouldn't run there: /src/wharf is a repository the sandbox doesn't keep read-only",
+			"because git wouldn't run there: /src/world is a repository the sandbox doesn't keep read-only",
 		);
 		// A shape of the person's own still needs its mapping, git or no git.
 		await expect(refused).rejects.toThrow(/review\.references/);
@@ -255,9 +255,9 @@ describe("binding a change already known", () => {
 
 		const bound = await engine.bound({
 			provider: "github",
-			repo: { key: "github:Harbour/wharf" },
+			repo: { key: "github:Harbour/world" },
 			id: "123",
-			label: "Harbour/wharf#123",
+			label: "Harbour/world#123",
 		});
 
 		expect(bound.provider.id).toBe("github");
@@ -273,9 +273,9 @@ describe("binding a change already known", () => {
 				priority: 1,
 				claimReference: () => ({
 					provider: "greedy",
-					repo: { key: "greedy:Harbour/wharf" },
+					repo: { key: "greedy:Harbour/world" },
 					id: "123",
-					label: "Harbour/wharf#123",
+					label: "Harbour/world#123",
 				}),
 			}),
 		);
@@ -284,9 +284,9 @@ describe("binding a change already known", () => {
 
 		const bound = await engine.bound({
 			provider: "github",
-			repo: { key: "github:Harbour/wharf" },
+			repo: { key: "github:Harbour/world" },
 			id: "123",
-			label: "Harbour/wharf#123",
+			label: "Harbour/world#123",
 		});
 
 		expect(bound.provider.id).toBe("github");
@@ -302,9 +302,9 @@ describe("binding a change already known", () => {
 		await expect(
 			engine.bound({
 				provider: "elsewhere",
-				repo: { key: "elsewhere:quay/wharf" },
+				repo: { key: "elsewhere:quay/world" },
 				id: "7",
-				label: "quay/wharf#7",
+				label: "quay/world#7",
 			}),
 		).rejects.toThrow(/elsewhere/);
 	});
@@ -316,9 +316,9 @@ describe("binding a change already known", () => {
 
 		const bound = await engine.bound({
 			provider: "github",
-			repo: { key: "github:Harbour/wharf" },
+			repo: { key: "github:Harbour/world" },
 			id: "123",
-			label: "Harbour/wharf#123",
+			label: "Harbour/world#123",
 		});
 
 		expect((await bound.proposal())?.title).toBe("A change");

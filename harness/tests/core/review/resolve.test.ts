@@ -7,13 +7,13 @@ import {
 } from "../../../lib/core/review/index.ts";
 import { claimingProvider, stubProvider } from "../../support/stub-provider.ts";
 
-const world = { key: "longshore:quay/wharf" };
-const mirror = { key: "github:Harbour/wharf" };
+const world = { key: "longshore:quay/world" };
+const mirror = { key: "github:Harbour/world" };
 
-/** A checkout of quay/wharf, as the resolver would probe it. */
+/** A checkout of quay/world, as the resolver would probe it. */
 const inWorld = {
 	repoRoot: "/Users/j/quay/trees/root/src",
-	remoteUrls: ["https://github.com/Harbour/wharf.git"],
+	remoteUrls: ["https://github.com/Harbour/world.git"],
 };
 
 afterEach(() => clearReviewProviders());
@@ -28,19 +28,19 @@ describe("resolveReference", () => {
 
 	it("resolves through the only provider that claims", () => {
 		registerReviewProvider(claimingProvider("github", 100, mirror));
-		const result = resolveReference("Harbour/wharf#12");
+		const result = resolveReference("Harbour/world#12");
 		expect(result.resolved && result.provider.id).toBe("github");
 		expect(result.resolved && result.via).toBe("claim");
 		expect(result.resolved && result.change.repo.key).toBe(
-			"github:Harbour/wharf",
+			"github:Harbour/world",
 		);
 	});
 
 	it("prefers the lower priority when two providers claim", () => {
 		registerReviewProvider(claimingProvider("github", 100, mirror));
-		registerReviewProvider(claimingProvider("wharfside", 50, world));
+		registerReviewProvider(claimingProvider("meteorite", 50, world));
 		const result = resolveReference("2000970");
-		expect(result.resolved && result.provider.id).toBe("wharfside");
+		expect(result.resolved && result.provider.id).toBe("meteorite");
 	});
 
 	it("tells each provider what it makes of the checkout", () => {
@@ -61,9 +61,9 @@ describe("resolveReference", () => {
 			}),
 		);
 		const result = resolveReference("123", { probe: inWorld });
-		expect(seen).toEqual(["github:Harbour/wharf"]);
+		expect(seen).toEqual(["github:Harbour/world"]);
 		expect(result.resolved && result.change.repo.key).toBe(
-			"github:Harbour/wharf",
+			"github:Harbour/world",
 		);
 	});
 
@@ -87,23 +87,23 @@ describe("resolveReference", () => {
 	it("skips a provider that does not recognize the reference", () => {
 		registerReviewProvider(stubProvider({ id: "blind", priority: 10 }));
 		registerReviewProvider(claimingProvider("github", 100, mirror));
-		const result = resolveReference("Harbour/wharf#12");
+		const result = resolveReference("Harbour/world#12");
 		expect(result.resolved && result.provider.id).toBe("github");
 	});
 
 	describe("with a repo mapped in config", () => {
 		const config: ReviewConfig = {
-			repos: [{ match: "Harbour/wharf", providers: ["wharfside", "github"] }],
+			repos: [{ match: "Harbour/world", providers: ["meteorite", "github"] }],
 		};
 
 		it("hands the repo to the mapped provider over priority order", () => {
 			registerReviewProvider(claimingProvider("github", 10, mirror));
-			registerReviewProvider(claimingProvider("wharfside", 900, world));
+			registerReviewProvider(claimingProvider("meteorite", 900, world));
 			const result = resolveReference("2000970", {
 				config,
 				probe: inWorld,
 			});
-			expect(result.resolved && result.provider.id).toBe("wharfside");
+			expect(result.resolved && result.provider.id).toBe("meteorite");
 			expect(result.resolved && result.via).toBe("config-repo");
 		});
 
@@ -119,7 +119,7 @@ describe("resolveReference", () => {
 
 		it("ignores the mapping when the probe is a different repo", () => {
 			registerReviewProvider(claimingProvider("github", 100, mirror));
-			registerReviewProvider(claimingProvider("wharfside", 900, world));
+			registerReviewProvider(claimingProvider("meteorite", 900, world));
 			const result = resolveReference("12", {
 				config,
 				probe: { repoRoot: "/src/other", remoteUrls: ["git@x:me/other"] },
@@ -131,7 +131,7 @@ describe("resolveReference", () => {
 		it("tries a later mapped provider when an earlier one is blind", () => {
 			// Present but unable to read this reference: the
 			// mapping should move on rather than be consumed.
-			registerReviewProvider(stubProvider({ id: "wharfside", priority: 5 }));
+			registerReviewProvider(stubProvider({ id: "meteorite", priority: 5 }));
 			registerReviewProvider(claimingProvider("github", 900, mirror));
 			const result = resolveReference("2000970", {
 				config,
@@ -143,9 +143,9 @@ describe("resolveReference", () => {
 
 		it("falls through to claim order when no mapped provider claims", () => {
 			const onlyMeteorite: ReviewConfig = {
-				repos: [{ match: "Harbour/wharf", providers: ["wharfside"] }],
+				repos: [{ match: "Harbour/world", providers: ["meteorite"] }],
 			};
-			registerReviewProvider(stubProvider({ id: "wharfside", priority: 5 }));
+			registerReviewProvider(stubProvider({ id: "meteorite", priority: 5 }));
 			registerReviewProvider(claimingProvider("github", 900, mirror));
 			const result = resolveReference("2000970", {
 				config: onlyMeteorite,
@@ -158,45 +158,45 @@ describe("resolveReference", () => {
 
 	describe("with a reference shape mapped in config", () => {
 		it("catches a shape no provider recognizes", () => {
-			registerReviewProvider(claimingProvider("wharfside", 50, world));
-			const blind = stubProvider({ id: "wharfside", priority: 50 });
+			registerReviewProvider(claimingProvider("meteorite", 50, world));
+			const blind = stubProvider({ id: "meteorite", priority: 50 });
 			clearReviewProviders();
 			registerReviewProvider(blind);
 			const config: ReviewConfig = {
 				references: [
 					{
 						pattern: "^cr/(?<repo>[^/]+)/(?<id>\\d+)$",
-						provider: "wharfside",
+						provider: "meteorite",
 					},
 				],
 			};
-			const result = resolveReference("cr/wharf/2000970", { config });
+			const result = resolveReference("cr/world/2000970", { config });
 			expect(result.resolved && result.via).toBe("config-reference");
 			expect(result.resolved && result.change).toEqual({
-				provider: "wharfside",
-				repo: { key: "wharf" },
+				provider: "meteorite",
+				repo: { key: "world" },
 				id: "2000970",
 				// A user-supplied mapping has no provider to ask for a
 				// label, so the reference keeps what was typed.
-				label: "cr/wharf/2000970",
+				label: "cr/world/2000970",
 			});
 		});
 
 		it("uses the configured repo when the pattern names no repo", () => {
-			registerReviewProvider(stubProvider({ id: "wharfside", priority: 50 }));
+			registerReviewProvider(stubProvider({ id: "meteorite", priority: 50 }));
 			const config: ReviewConfig = {
 				references: [
 					{
 						pattern: "^pull-(?<id>\\d+)$",
-						provider: "wharfside",
-						repo: "longshore:quay/wharf",
+						provider: "meteorite",
+						repo: "longshore:quay/world",
 					},
 				],
 			};
 			const result = resolveReference("pull-42", { config });
 			expect(result.resolved && result.change).toEqual({
-				provider: "wharfside",
-				repo: { key: "longshore:quay/wharf" },
+				provider: "meteorite",
+				repo: { key: "longshore:quay/world" },
 				id: "42",
 				label: "pull-42",
 			});
@@ -215,9 +215,9 @@ describe("resolveReference", () => {
 
 		it("does not let a mapping override a provider that claims", () => {
 			registerReviewProvider(claimingProvider("github", 100, mirror));
-			registerReviewProvider(stubProvider({ id: "wharfside", priority: 5 }));
+			registerReviewProvider(stubProvider({ id: "meteorite", priority: 5 }));
 			const config: ReviewConfig = {
-				references: [{ pattern: "^\\d+$", provider: "wharfside", repo: "r" }],
+				references: [{ pattern: "^\\d+$", provider: "meteorite", repo: "r" }],
 			};
 			const result = resolveReference("12", { config });
 			expect(result.resolved && result.provider.id).toBe("github");
@@ -237,9 +237,9 @@ describe("resolveReference", () => {
 	it("names a mapped provider that never registered", () => {
 		registerReviewProvider(stubProvider({ id: "github", priority: 100 }));
 		const config: ReviewConfig = {
-			repos: [{ match: "Harbour/wharf", providers: ["wharfside"] }],
+			repos: [{ match: "Harbour/world", providers: ["meteorite"] }],
 		};
 		const result = resolveReference("2000970", { config, probe: inWorld });
-		expect(!result.resolved && result.message).toMatch(/wharfside/);
+		expect(!result.resolved && result.message).toMatch(/meteorite/);
 	});
 });

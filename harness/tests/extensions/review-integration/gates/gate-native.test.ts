@@ -33,7 +33,7 @@ const marked: BodyRenderer = (body, width) =>
 	body.split("\n").map((line) => `<md:${width}>${line}`);
 
 /** The address every panel here is pointed at. */
-const HERE = "quay/wharf#2000980 · elsewhere";
+const HERE = "quay/world#2000980 · elsewhere";
 
 /** The rendered panel as one string, which is how a person reads it. */
 function drawn(panel: GatePanel, width = WIDTH): string {

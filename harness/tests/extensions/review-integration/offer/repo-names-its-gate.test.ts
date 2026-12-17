@@ -43,7 +43,7 @@ import {
 } from "../../support/merging-backend.ts";
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
-const KEY = "delta:quay/wharf";
+const KEY = "delta:quay/world";
 
 /** Where a repository says its gate, from its checkout's top. */
 const GATE_FILE = ".pi/merge-gate.json";
@@ -81,7 +81,7 @@ let origin: string;
 beforeEach(async () => {
 	repo = await freshRepo("repo-gate");
 	scratch = mkdtempSync(join(tmpdir(), "repo-gate-"));
-	origin = join(scratch, "quay", "wharf");
+	origin = join(scratch, "quay", "world");
 	mkdirSync(origin, { recursive: true });
 	await git(origin, "init", "-q", "--bare", "-b", "main");
 	await git(repo, "remote", "add", "origin", origin);
@@ -152,7 +152,7 @@ describe("a merge where the machine's config names no gate and the repository sa
 		const text = await merged();
 
 		expect(merges, text).toEqual([{ expectedHead: AT }]);
-		expect(text).toMatch(/^✔ quay\/wharf#438 merged at deadbeefcafe\./u);
+		expect(text).toMatch(/^✔ quay\/world#438 merged at deadbeefcafe\./u);
 		expect(text).not.toContain("No merge gate");
 	});
 
@@ -437,7 +437,7 @@ describe("a merge whose checkout shows a gate file origin's own branch may not h
 		registerReviewProvider(provider);
 		await commitGate(PASSES);
 		await originHasIt();
-		const gone = join(scratch, "gone", "quay", "wharf");
+		const gone = join(scratch, "gone", "quay", "world");
 		await git(repo, "remote", "set-url", "origin", gone);
 
 		const text = await merged();
@@ -514,7 +514,7 @@ describe("a merge where neither names a gate", () => {
 		const text = await merged();
 
 		expect(text).toContain(
-			`quay/wharf#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, and no merge gate ran that might have earned it, since origin/main in ${repo}, last fetched at ${await standsAt()}, holds no ${GATE_FILE}.`,
+			`quay/world#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, and no merge gate ran that might have earned it, since origin/main in ${repo}, last fetched at ${await standsAt()}, holds no ${GATE_FILE}.`,
 		);
 		expect(text, "a check still running reads the same").toContain(
 			"Where it is a check still running, wait for it;",
@@ -578,7 +578,7 @@ describe("a merge its gate passed that the host still refuses for a status", () 
 		const text = await merged();
 
 		expect(text).toContain(
-			`quay/wharf#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, which its merge gate \`${PASSES.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${repo} shows why it wasn't written.`,
+			`quay/world#438 was not merged: its host wants the status "gate-tool/ready" on ${AT.slice(0, 12)}, which its merge gate \`${PASSES.command}\`, though it passed, did not leave there. Where it is a check still running, wait for it; where the gate is what writes it, running the gate by hand in ${repo} shows why it wasn't written.`,
 		);
 	});
 });

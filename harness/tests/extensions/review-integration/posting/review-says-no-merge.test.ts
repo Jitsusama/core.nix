@@ -177,7 +177,7 @@ describe("a review that opens with the command that queues a merge", () => {
 
 		expect(planned).toBe(0);
 		expect(counted.map((one) => [one.kind, one.title])).toEqual([
-			["refused", "Post on Harbour/wharf#783 in the person's name"],
+			["refused", "Post on Harbour/world#783 in the person's name"],
 		]);
 	});
 });

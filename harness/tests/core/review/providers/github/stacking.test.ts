@@ -5,12 +5,12 @@ import {
 } from "../../../../../lib/core/review/index.ts";
 import { fakeExec, type Reply } from "../../../../support/fake-exec.ts";
 
-const repo = { key: "github:Harbour/wharf" };
+const repo = { key: "github:Harbour/world" };
 const ref: ChangeRef = {
 	provider: "github",
 	repo,
 	id: "2",
-	label: "Harbour/wharf#2",
+	label: "Harbour/world#2",
 };
 
 /** One pull request as `gh pr list --json` spells it. */

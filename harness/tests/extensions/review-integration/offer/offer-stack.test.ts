@@ -35,7 +35,7 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const world: RepoLocator = { key: "elsewhere:quay/wharf" };
+const world: RepoLocator = { key: "elsewhere:quay/world" };
 
 const CAN_STACK: AuthoringCapabilities = {
 	propose: true,
@@ -108,7 +108,7 @@ function madeFrom(id: string, head: string): Change {
 			provider: "elsewhere",
 			repo: world,
 			id,
-			label: `quay/wharf#${id}`,
+			label: `quay/world#${id}`,
 		},
 		title: head || "something",
 		body: "",
@@ -236,9 +236,9 @@ describe("proposing a stack with bodies", () => {
 		// so each keeps only the segments that point somewhere.
 		const bottom = edits.find((one) => one.id === "1")?.body ?? "";
 		const top = edits.find((one) => one.id === "2")?.body ?? "";
-		expect(bottom).toContain("quay/wharf#2");
+		expect(bottom).toContain("quay/world#2");
 		expect(bottom).not.toContain("\ud83d\udc48");
-		expect(top).toContain("quay/wharf#1");
+		expect(top).toContain("quay/world#1");
 		expect(top).not.toContain("\ud83d\udc49");
 	});
 
@@ -314,8 +314,8 @@ describe("proposing a stack with bodies", () => {
 		});
 		const text = JSON.stringify(answer);
 
-		expect(text).toContain("quay/wharf#1");
-		expect(text).toContain("quay/wharf#2");
+		expect(text).toContain("quay/world#1");
+		expect(text).toContain("quay/world#2");
 		expect(text).toMatch(/note/i);
 	});
 
@@ -401,7 +401,7 @@ describe("proposing a stack for review that no council of ours has read", () => 
 		writeFileSync(
 			packageConfigPath(),
 			JSON.stringify({
-				sections: { review: { own: ["elsewhere:quay/wharf"] } },
+				sections: { review: { own: ["elsewhere:quay/world"] } },
 			}),
 		);
 		const { provider, asked } = recordingProvider();

@@ -19,11 +19,11 @@ import {
 	toolNamed,
 } from "../../support/review-extension.ts";
 
-const URL = "https://github.com/Harbour/wharf/pull/31";
+const URL = "https://github.com/Harbour/world/pull/31";
 
 /** One open change by `author`, read by whoever `signedIn` names. */
 const answers = (author: string, signedIn = "joel") => ({
-	"Harbour/wharf/pulls/31": {
+	"Harbour/world/pulls/31": {
 		stdout: JSON.stringify({
 			number: 31,
 			title: "Teach the widget to swim",
@@ -135,8 +135,8 @@ describe("a change the person did not write, by an author not on his list", () =
 		async ({ first, pull, ...words }) => {
 			// A change of its own, since a draft outlives the case that filled it.
 			const { call } = over("morgan", "joel", {
-				[`Harbour/wharf/pulls/${pull}`]:
-					answers("morgan")["Harbour/wharf/pulls/31"],
+				[`Harbour/world/pulls/${pull}`]:
+					answers("morgan")["Harbour/world/pulls/31"],
 			});
 			const change = URL.replace("/31", `/${pull}`);
 
@@ -200,7 +200,7 @@ describe("a change the person did not write, by an author not on his list", () =
 	);
 
 	it("says with the refusal which of the list's entries didn't read, so a dropped one is heard of", async () => {
-		listing([{ author: "morgan", repo: ["Harbour/wharf"] }]);
+		listing([{ author: "morgan", repo: ["Harbour/world"] }]);
 		const { call } = over("morgan");
 
 		const refused = await call("review_say", {
@@ -232,7 +232,7 @@ describe("a change his sessions may post on", () => {
 
 	it("is his own, its draft begun with one line and no other said after it", async () => {
 		const { call } = over("Joel", "joel", {
-			"Harbour/wharf/pulls/34": answers("Joel")["Harbour/wharf/pulls/31"],
+			"Harbour/world/pulls/34": answers("Joel")["Harbour/world/pulls/31"],
 		});
 
 		const begun = await call("review_draft", {
@@ -377,7 +377,7 @@ describe("a range nothing hosts", () => {
 describe("a change whose host won't say who is signed in", () => {
 	it("is posted on by nobody, since it can't be told from his own", async () => {
 		const stub = activate({
-			"Harbour/wharf/pulls/31": answers("joel")["Harbour/wharf/pulls/31"],
+			"Harbour/world/pulls/31": answers("joel")["Harbour/world/pulls/31"],
 		});
 
 		const call = async (tool: string, params: object) =>

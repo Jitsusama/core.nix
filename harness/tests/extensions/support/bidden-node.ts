@@ -54,7 +54,7 @@ export const arranged = (over: object = {}) => ({
 	person: "person",
 	host: "github.com",
 	author: "Morgan",
-	repository: "harbour/wharf",
+	repository: "harbour/world",
 	paths: [],
 	mode: "post",
 	state: "stands",
@@ -191,7 +191,7 @@ export const over = (
 		told: (label: string, file: string) =>
 			ctx.sessionManager.appendCustomMessageEntry(
 				"mesh-look-picked",
-				`The person picked "${label}" on the look "Review of Harbour/wharf#${pull}" (${file}).`,
+				`The person picked "${label}" on the look "Review of Harbour/world#${pull}" (${file}).`,
 				true,
 			),
 		/** Each press told to the session that their node kept none of. */

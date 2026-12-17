@@ -9,7 +9,7 @@ import {
 } from "../../../lib/core/review/index.ts";
 
 const world: RepoLocator = {
-	key: "longshore:quay/wharf",
+	key: "longshore:quay/world",
 	remoteUrl: "https://longshore.example/quay/wharf.git",
 };
 
@@ -19,13 +19,13 @@ const proposal: ReviewTarget = {
 		provider: "elsewhere",
 		repo: world,
 		id: "2000970",
-		label: "quay/wharf#2000970",
+		label: "quay/world#2000970",
 	},
 };
 
 describe("repoKey", () => {
 	it("uses the locator's own key", () => {
-		expect(repoKey(world)).toBe("longshore:quay/wharf");
+		expect(repoKey(world)).toBe("longshore:quay/world");
 	});
 });
 
@@ -35,23 +35,23 @@ describe("changeKey", () => {
 			provider: "elsewhere",
 			repo: world,
 			id: "2000970",
-			label: "quay/wharf#2000970",
+			label: "quay/world#2000970",
 		};
-		expect(changeKey(ref)).toBe("elsewhere/longshore:quay~wharf/2000970");
+		expect(changeKey(ref)).toBe("elsewhere/longshore:quay~world/2000970");
 	});
 
 	it("distinguishes the same id under different providers", () => {
 		const github: ChangeRef = {
 			provider: "github",
-			repo: { key: "github:Harbour/wharf" },
+			repo: { key: "github:Harbour/world" },
 			id: "2000970",
-			label: "Harbour/wharf#2000970",
+			label: "Harbour/world#2000970",
 		};
 		const elsewhere: ChangeRef = {
 			provider: "elsewhere",
 			repo: world,
 			id: "2000970",
-			label: "quay/wharf#2000970",
+			label: "quay/world#2000970",
 		};
 		expect(changeKey(github)).not.toBe(changeKey(elsewhere));
 	});
@@ -60,7 +60,7 @@ describe("changeKey", () => {
 describe("targetKey", () => {
 	it("keys a hosted proposal by its change", () => {
 		expect(targetKey(proposal)).toBe(
-			"proposal/elsewhere/longshore:quay~wharf/2000970",
+			"proposal/elsewhere/longshore:quay~world/2000970",
 		);
 	});
 
