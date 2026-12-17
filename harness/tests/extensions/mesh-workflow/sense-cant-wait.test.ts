@@ -128,8 +128,8 @@ describe("on a node that keeps the tray and can't wait on it", () => {
 		await on.call({ action: "wait" });
 		await until("the standing wait's word", () => on.finished.length > 0);
 
-		expect(one.paused, "an hour of quarter minutes").toHaveLength(240);
-		expect(one.finished[0]?.summary).toMatch(/^No word in 3600 seconds/);
+		expect(one.paused, "55 minutes of quarter minutes").toHaveLength(220);
+		expect(one.finished[0]?.summary).toMatch(/^No word in 3300 seconds/);
 		expect(on.finished[0]?.summary, "one of no named time reads on").toContain(
 			"checks=passing",
 		);

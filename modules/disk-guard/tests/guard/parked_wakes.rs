@@ -17,6 +17,98 @@ use disk_guard::parks::{Lingering, Parks, Token, read_each};
 use std::fs;
 use std::path::Path;
 
+// The fault of the moment that keeps a marker from being opened
+// fails the folder's listing as readily, and a listing that failed
+// read no marker at all: a daemon out of open files for a minute let
+// go every parked session five minutes on. A listing that fails
+// missed nothing, so what the readings before held stays held while
+// it does, for as long as it does, and the five minutes count from
+// the first whole reading that finds a marker gone, before the
+// listing failed or after.
+#[test]
+fn what_a_marker_held_stays_held_while_the_folders_listing_fails() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let (quests, parked) = (dir(&home.join("quests")), dir(&home.join("parked")));
+    let others = dir(&home.join("others"));
+    going(&quests, "QEST-20200101-HELDAA");
+    let config = two_sources(&home);
+    let aside = home.join("parked-aside");
+    // A file where the folder was can't be listed, and is no folder
+    // gone; nor is a link to a folder that is.
+    let unlist = || {
+        fs::rename(&parked, &aside).unwrap();
+        fs::write(&parked, "").unwrap();
+    };
+    let unlink = || {
+        fs::rename(&parked, &aside).unwrap();
+        std::os::unix::fs::symlink(home.join("gone"), &parked).unwrap();
+    };
+    let list = || {
+        fs::remove_file(&parked).unwrap();
+        fs::rename(&aside, &parked).unwrap();
+    };
+    let held = |lingering: &mut Lingering, at: f64| {
+        let mut read = read_each(&config, (0.0, now()), &Token::Unasked, &Awake::default());
+        lingering.hold(&mut read, at);
+        let parks = &read["w"];
+        let quest = parks.quests.contains("QEST-20200101-HELDAA");
+        let other = read["o"].sessions.contains("s-other");
+        (
+            parks.sessions.contains("s-woken"),
+            quest,
+            parks.short,
+            other,
+        )
+    };
+    // Gone under a listing that failed: missed by the first whole
+    // reading after it. Another source's marker, gone as that one's
+    // listing fails, is missed by its own reading, which is whole.
+    let woken = marker(&parked, "s-woken", "QEST-20200101-HELDAA");
+    let other = marker(&others, "s-other", "QEST-20200101-HELDAA");
+    let mut lingering = Lingering::default();
+    let whole = held(&mut lingering, 1000.0);
+    unlist();
+    fs::remove_file(&other).unwrap();
+    let unlisted = [1100.0, 2000.0].map(|at| held(&mut lingering, at));
+    list();
+    fs::remove_file(&woken).unwrap();
+    let after = [2100.0, 2400.0, 2401.0].map(|at| held(&mut lingering, at));
+    // Gone before the listing failed: missed by the whole reading
+    // before it.
+    marker(&parked, "s-woken", "QEST-20200101-HELDAA");
+    let mut lingering = Lingering::default();
+    held(&mut lingering, 1000.0);
+    fs::remove_file(&woken).unwrap();
+    let missed = held(&mut lingering, 1100.0);
+    unlink();
+    let failing = [1200.0, 1500.0].map(|at| held(&mut lingering, at));
+    list();
+    let listed = held(&mut lingering, 1501.0);
+    let (kept, short, gone) = (
+        (true, true, false, false),
+        (true, true, true, false),
+        (false, false, false, false),
+    );
+    let beside = |(woken, quest, cut, _)| (woken, quest, cut, true);
+    assert_eq!(
+        (whole, unlisted, after, missed, failing, listed),
+        (
+            beside(kept),
+            [beside(short), short],
+            [kept, kept, gone],
+            kept,
+            [short; 2],
+            gone
+        ),
+        "what a marker held wasn't held while its folder's listing failed, or failed \
+         as a link to a folder gone, or the reading wasn't told as short; or its five \
+         minutes didn't count from the first whole reading that found it gone, after \
+         the listing failed or before; or one source's short listing held another's \
+         session past its own five minutes"
+    );
+}
+
 /// A config whose sources `w` and `o` each read markers of their own
 /// under `home`, and whose source `bare` names none.
 fn two_sources(home: &Path) -> disk_guard::config::Config {
@@ -50,7 +142,7 @@ fn what_a_marker_held_lingers_five_minutes_past_the_reading_that_missed_it() {
     let held = Parks {
         sessions: set(&["s-woken"]),
         quests: set(&["QEST-20200101-HELDAA"]),
-        untold: Vec::new(),
+        ..Parks::default()
     };
     let minutes = [
         (1060.0, true),
@@ -139,7 +231,7 @@ fn what_a_marker_held_lingers_in_its_own_source_alone() {
     let held = |session: &str, quest: &str| Parks {
         sessions: set(&[session]),
         quests: set(&[quest]),
-        untold: Vec::new(),
+        ..Parks::default()
     };
     let (ours, theirs) = (
         held("s-woken", "QEST-20200101-HELDAA"),

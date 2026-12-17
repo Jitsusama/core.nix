@@ -1068,89 +1068,30 @@ main's own build of the check, which nix keeps or says again by building
 it once more, and where it says neither the refusal ends as it did
 (`tools/merge-net/src/ready/merged/held.rs`).
 
-Where the build at the merge fails for a held count alone, the head is
-judged by its own rise against the room at the main its gate was joined
-on, and not again for lines that landed since, as was ruled on 17
-December. On the night of 16 December main stood two to four
-repeated lines under its figure, and heads green twice, whose rise of
-eight or nine fitted the room when their gate was joined, were refused
-at the merge because other merges had taken the room meanwhile; each
-cost a fold, a new commit and a new gate. The other checks are built at
-the merge without the count's, and it alone, and the rule holds only
-where they pass and it fails as code-health ends for a count over its
-figure. The rise is the merge's count less origin's main's, and the room
-the figure less what the gate's main counted. A head whose every rise
-fits merges, with the rise, that main and its room said beside the yes
-(`tools/merge-net/src/ready/merged/held/fits.rs`).
+That room is main's as `ready` reads it while it weighs the head, the
+main its yes names, and no other.
+A head whose rise fitted the room at the main its gate ran on, which
+other merges have taken from since, is refused all the same: let in by
+that older room it lands main over the figure, and the check of held
+counts then fails for every head until a fold lands.
+The refusal says that the rise is weighed against that room alone, and
+ends on the two ways through: fold of what the head adds as many lines
+as the rise is past the room and ask again, or ask again once a fold
+on main leaves room for the rise.
+A head that adds nothing to a count main is over, or lowers it, merges
+with main's red named, as any head does that fails only what main
+fails.
 
-The main a gate was joined on is read by the kind of head. One that
-moves `harness/` names it in the folder `HARNESS_GATE_OUT` names: the
-`main` of its `join.txt`, or with none the base its log names in the
-line `head SHA base SHA tip none`. One that moves `mycelium/` names it
-in that line of its log in the folder `WRITERS_GATE_OUT` names. One that
-moves both names two, and the lesser room holds. Any other was joined
-on the newest of origin's main's first parents held by the commit its
-changed-checks pass was made at, itself or the earlier commit of the
-same change that speaks for it
-(`tools/merge-net/src/ready/merged/held/joined.rs`).
-
-A base a log names is held to git: it is the newest of origin's main's
-first parents the head holds, which is the merge base either gate
-writes. The log picks the room and nothing signs its folder, so a log
-written by a gate whose checkout held an older main, or laid by hand,
-names no roomier main than the one the head's tree stands on.
-
-That main's count is read as origin's main's is, from the log of the
-check's build there, and the check is built there for the first time
-where the machine never built it. That build runs that main's own
-code-health, built first where the store lacks it, so it is said as it
-begins and has the fifteen minutes one check has at the merge: stopped
-sooner it keeps nothing, and the next ask would stop at the same place.
-Where it fails, what it said is believed only if nix names a builder
-that ended as code-health does for a count over its figure. A log names
-no line for a count that stands at its figure, which is read as the figure where the tree there
-holds the count at one (`tests/rules/held-counts.nix`). A figure that
-differs at the merge, at origin's main or at the gate's main, a main or
-a count that can't be read, a writers' gate lent by another head, which
-leaves no log of this one, and another check failing beside the count's
-each leave the head refused as before.
-A head whose rise fits neither room is told the larger of the two and
-how many lines to fold.
-
-A head whose rise couldn't be weighed against its gate's main is told
-why, in a line before its refusal: the folder that names no main, the
-build that failed or was stopped, the main nix said nothing of. The
-refusal still ends with origin's main's room and how many lines to
-fold, and without that line it read as a rise that fitted no room, so
-a writer folded and gated again for a main nix couldn't read in time.
-Where a build of the weighing was stopped, killed or never begun, or nix
-said nothing of the gate's main, nothing was learnt of the head: its no
-is written over no yes, as any no is that learnt nothing.
-
-So main may stand over a figure by the rises of the heads in flight:
-each fitted the room at its own gate's main, and two joined on one main
-each have that main's whole room. A head joined on a main already over
-has no room, and merges only by raising nothing. Main's own check of
-held counts fails from the merge that crossed the figure, until a fold
-or the figure's keeper brings main back under.
-
-That fold is the writer's of the head that merged over the figure. The
-line beside such a yes ends by saying so: the fold of what the head
-adds is its writer's to cut, put up as a change after the merge.
-Without those words the line named a fold and not whose it was.
+Main may still come to count over a figure: by two heads weighed on
+one main whose rises each fitted its room, or by a merge `ready` never
+weighed.
+Main's own check of held counts then fails from the merge that crossed
+the figure, until a fold or the figure's keeper brings main back under.
 
 No second block stands
 over a figure: its keeper
 sets it to main's count and 100 whenever main counts more than 100 under
-it, and a head joined before such a set is judged as before, against
-the room origin's main has.
-
-Known, and left as it is: the main a gate was joined on never ages. It
-is whichever main the head's pass holds, however old, so a head cut
-from a main that had room, after main went over, merges by that room as
-a head in flight that night did. Nothing caps how far over a figure
-main may stand by such heads; the figure's keeper, told of each merge
-that lands main over, is what answers it.
+it.
 
 What other heads pay while main stands over a figure: a run of
 `changed-checks` at a tree that holds that main fails on the count's
@@ -1545,9 +1486,11 @@ forward has landed: the net asks beside the search's first step, stops the
 search if it was, and asks again before it holds, running nothing at a head
 that builds the test unchanged.
 
-A main that counts over a held figure holds nothing either. `ready`
-merges a head whose own rise fitted the room at the main its gate was
-joined on, so main may cross a figure by rises that each fitted, and a
+A main that counts over a held figure holds nothing either.
+`ready` refuses a head whose rise fits no room at the main it weighs
+the head on, and main may cross a figure all the same, by two heads
+weighed on one main whose rises each fitted its room or by a merge
+`ready` never weighed, and a
 hold on the merge that crossed would keep every machine at an older
 main for lines no one head was wrong to add. So where the check of held
 counts fails at a round's head as code-health ends for a count over its

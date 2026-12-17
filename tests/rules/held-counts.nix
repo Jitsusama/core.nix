@@ -512,9 +512,9 @@
 # it. Whenever main counts more than 100 under the figure, the figure is
 # set to the count and 100, in the change that folds or one of the
 # reviewer's, so each fold repays the loan and the room never stands
-# past 100 again. What ends the race is the merge weighing a change by
-# its own rise against the main its gate was joined on, which is the
-# merge's to hold and no figure's.
+# past 100 again. The merge refuses a head whose merge would put a
+# count over its figure, whatever main its gate was joined on, and
+# lets through a head no higher than a main already over.
 # Later that day update-to-main's cases said each setup they had copied
 # once, in helpers they call, and main's 38110 at ee44fe6b7edb fell by
 # 263, to the 37847 counted with it. By the figure's reviewer the figure

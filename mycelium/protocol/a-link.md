@@ -4569,8 +4569,12 @@ The lines are:
     of its node's booked and only to an end whose hello says
     `swears`, once as the link opens and again where the key
     changed. The key is that machine's one secret hashed with the
-    worker's name, so it keeps nothing of a worker and reads the
-    word of one long gone. The secret is the file `sworn-secret` of
+    worker's name and the way its dial reached the worker over: the
+    file name of the program that made the worker, a space and the
+    place its make said. So it keeps nothing of a worker beside its
+    book of makes and reads the word of one long gone, and a
+    machine made again under a name at another place is said
+    another key. The secret is the file `sworn-secret` of
     its node's state, its account's alone to read, made as the
     first key is asked for. A machine that lost its secret makes
     another, says each worker a new key at its next dial, and takes

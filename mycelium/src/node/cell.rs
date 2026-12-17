@@ -146,17 +146,51 @@ pub(super) fn said_again(
     let Some(made) = alone.cells.iter().find(|cell| its(cell)).map(json_of) else {
         return false;
     };
-    let Some(record) = cells.get_mut(&daemon::key(KIND, &session.address)) else {
+    says_as(cells, &session.address, Is::Session, &made, &OWN)
+}
+
+/// Sets in the record among `cells` of the machine `machine` is the
+/// cell of how busy it says it is, the one word of a machine's
+/// measure that its own cell alone reads, or takes it from it where
+/// it says nothing of it. False where none is kept by its name.
+pub(super) fn busy_said(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    machine: &networks::Cell,
+) -> bool {
+    says_as(
+        cells,
+        &machine.name,
+        Is::Machine,
+        &json_of(machine),
+        &["busy"],
+    )
+}
+
+/// Puts in the record among `cells` of the cell called `name`, one
+/// that is `is`, each of `words` as `made` says it, and takes from
+/// it each that `made` says nothing of. False where no such record
+/// is kept.
+fn says_as(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    name: &str,
+    is: Is,
+    made: &serde_json::Value,
+    words: &[&str],
+) -> bool {
+    let Some(record) = cells.get_mut(&daemon::key(KIND, name)) else {
         return false;
     };
     let mut said = record.value();
     let Some(fields) = said.as_object_mut() else {
         return false;
     };
-    for word in OWN {
+    if fields.get("type") != Some(&json_of(&is)) {
+        return false;
+    }
+    for word in words {
         match made.get(word) {
-            Some(says) => fields.insert(word.to_owned(), says.clone()),
-            None => fields.remove(word),
+            Some(says) => fields.insert((*word).to_owned(), says.clone()),
+            None => fields.remove(*word),
         };
     }
     *record = daemon::Record::from(said);
