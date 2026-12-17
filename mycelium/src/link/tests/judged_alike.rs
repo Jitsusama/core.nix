@@ -177,20 +177,7 @@ async fn a_workers_presence_that_shares_no_name_builds_the_names_of_no_session_s
     skiff
         .put_presence("ospr01", "osprey", &osprey)
         .expect("osprey's session is kept");
-    let worker = |connection: Connection| Connection {
-        worker: true,
-        ..connection
-    };
-    let (_skiff_end, _far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
-    let have = Frame::Have {
-        messages: Vec::new(),
-        living: Some(Vec::new()),
-    };
-    let hello = Frame::Hello(realm("tern").hello());
-    says(&mut far_writing, &[hello, have, planted("first", "FIRST1")]).await;
-    until(&skiff, |store| keeps(store, "first")).await;
-    // What the first word built is not the lane's.
-    built::taken("answers");
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
 
     says(&mut far_writing, &[planted("lane", "LANE01")]).await;
     until(&skiff, |store| keeps(store, "lane")).await;
@@ -200,6 +187,76 @@ async fn a_workers_presence_that_shares_no_name_builds_the_names_of_no_session_s
         built, 0,
         "the lane shares a name with neither session standing, and the names of {built} \
          were built to know it"
+    );
+}
+
+/// The addresses `store` keeps `session` listing, none where it
+/// keeps no presence of it.
+fn kept_listing(store: &Memory, session: &str) -> Option<Value> {
+    let presences = store.presences();
+    let kept = presences.iter().find(|one| one.session == session)?;
+    kept.body.get("addresses").cloned()
+}
+
+/// Skiff's end of a link, and the far end's two halves.
+type Linked = (
+    tokio::task::JoinHandle<io::Result<Ending>>,
+    ReadHalf<DuplexStream>,
+    WriteHalf<DuplexStream>,
+);
+
+/// A link skiff hears tern over as a worker, which has said hello,
+/// its Have and a first session, kept: what the first word built is
+/// counted to none.
+async fn tern_heard(skiff: &Memory) -> Linked {
+    let worker = |connection: Connection| Connection {
+        worker: true,
+        ..connection
+    };
+    let (end, far_reading, mut far_writing) = skiff_over(skiff.clone(), worker, None);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    let hello = Frame::Hello(realm("tern").hello());
+    says(&mut far_writing, &[hello, have, planted("first", "FIRST1")]).await;
+    until(skiff, |store| keeps(store, "first")).await;
+    // What the first word built is not the lane's.
+    built::taken("answers");
+    (end, far_reading, far_writing)
+}
+
+#[tokio::test]
+async fn a_workers_presence_builds_the_names_of_no_session_that_holds_none_of_its_names() {
+    // Proves a worker's presence is held only against the sessions
+    // that go by one of its names: a session elsewhere that lists
+    // the lane's address among those it is judged by no more holds
+    // it against nobody, and each presence the lane said built that
+    // session's names to find it so. The link asks who goes by each
+    // of the lane's few names of what the node's links keep of the
+    // presences, which reads no session that goes by none.
+    let skiff = Memory::default();
+    let mut lists = said();
+    lists[2] = "LANE01".to_owned();
+    let osprey = json!({"session": LANE, "addresses": lists});
+    skiff
+        .put_presence(LANE, "osprey", &osprey)
+        .expect("osprey's session is kept");
+    let (_skiff_end, _far_reading, mut far_writing) = tern_heard(&skiff).await;
+
+    says(&mut far_writing, &[planted("lane", "LANE01")]).await;
+    until(&skiff, |store| keeps(store, "lane")).await;
+
+    let built = built::taken("answers");
+    assert_eq!(
+        built, 0,
+        "osprey's session lists the lane's address and is judged by it no more, so it \
+         holds it against nobody, and the names of {built} were built to know it"
+    );
+    assert_eq!(
+        kept_listing(&skiff, "lane"),
+        Some(json!(["LANE01"])),
+        "the lane is kept with the address no session holds against it"
     );
 }
 
