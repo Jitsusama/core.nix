@@ -5,6 +5,6 @@ scenario = "status"
 # What an arm holds before the person's line, and the line itself.
 context = "context.txt"
 ask = "where are we at overall?"
-# An item is private unless it says otherwise. Nothing acts on that yet: it marks what a
-# step that copies results out must leave behind. Its context is sent to every model asked.
-private = false
+# An item is private unless it says otherwise: `trial publish` copies out this file, the
+# person's line in it, only of an item that says `private = false`, and never its context.
+# Its context is sent to every model asked.

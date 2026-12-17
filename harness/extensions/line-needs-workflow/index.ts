@@ -141,7 +141,9 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 		keepWaiting(ctx);
 		const carried = carriedIn(event.message);
 		if (carried === undefined) return;
-		if (carried.line.session === ctx.sessionManager.getSessionId()) return;
+		const { line } = carried;
+		const own = "session" in line ? line.session : undefined;
+		if (own === ctx.sessionManager.getSessionId()) return;
 		const quest = questNow(ctx);
 		if (quest !== undefined) holdCarried(quest, carried, keeps());
 		else if (waiting.length < MOST_WAITING) waiting.push(carried);

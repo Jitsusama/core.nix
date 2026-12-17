@@ -47,7 +47,7 @@ export function addressOf(
 		if (!state.questId || !state.questDir) {
 			return {
 				refusal:
-					"No quest is loaded here, so name the quest or document as `id`.",
+					"This session extends no hypha, so name the hypha or document as `id`.",
 			};
 		}
 		const focused = options.focused && !readme ? state.documentPath : undefined;
@@ -85,7 +85,7 @@ export function addressOf(
 		}
 	}
 	return {
-		refusal: `No quest or document has the id ${named}. \`quest locate\` finds one by alias or session too.`,
+		refusal: `No hypha or document has the id ${named}. \`hypha locate\` finds one by alias or session too.`,
 	};
 }
 

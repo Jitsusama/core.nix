@@ -27,6 +27,7 @@ import "TalkLine.js" as Said
 import "TalkOver.js" as Over
 import "TalkStarts.js" as Starts
 import "TalkThread.js" as Thread
+import "TalkVoid.js" as Void
 import "TalkWhere.js" as Where
 import "When.js" as When
 import "launcher/Cloud.js" as Cloud
@@ -79,10 +80,15 @@ Scope {
     // is keyed, which would give it a line's routing (TalkThread.js's threadKeyOf).
     readonly property var talks: Said.gathered(
         saidHere.filter(one => Thread.threadKeyOf(one.sent) === ""),
-        servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), listed,
+        servedLines.filter(one => Thread.threadKeyOf(one.sent) === "").concat(programLines),
+        listed,
         { seen: seen, keep: [Thread.heldOf(openedHeld), Thread.heldOf(pickedHeld)] })
     readonly property var servedLines: heard.filter(one => !Said.unanswered(one))
         .map(one => Said.fromServed(hears.to, one))
+    // The lines a program did at his Return and no session heard (askVoid), read back
+    // from the void's own record, where the program wrote each as he said it, so they
+    // outlive the shell as the void's talks do (TalkVoid.js's lines).
+    readonly property var programLines: hears === null ? [] : Void.lines(hears.to, events)
     // The replies said here and those the void keeps, which their threads show.
     readonly property var replies: saidHere.concat(servedLines)
         .filter(one => Thread.threadKeyOf(one.sent) !== "")
@@ -409,17 +415,114 @@ Scope {
             }
             return;
         }
-        launcher.drafts.handed(key, hears.to, sent);
-        // Said now: the void's run only routes his last line, so a new one goes in after its
-        // tool rather than waiting the minutes a run takes (QCXZEB, 2026-11-14 [aeab1d44]: a
-        // line waited 4 minutes). Only the void's; words to a session at work wait for its
-        // turn to end unless he says now (Joel, 2026-11-12).
-        agents()?.say(hears, sent, true);
-        saidHere = [Said.begun(hears.to, text, sent, Date.now())].concat(saidHere);
+        // Done by a program at his Return, with no session's turn before he's told which
+        // cell has it (askVoid, voidSaid): a line goes to the live cell that claims it or
+        // starts one, and a reply to whoever has its thread. His words as the line shows
+        // them, and as a cell begun for them would be seeded, are kept as he pressed.
+        const at = Date.now();
+        const kept = { to: hears, at, text, sent, reply: thread !== null,
+            seed: Said.said(text, Starts.seedRows(shownRows)), over: session,
+            worked: worksAt(session) };
+        saidHere = [Object.assign(Said.begun(hears.to, text, sent, at), { asking: true })]
+            .concat(saidHere);
+        askVoid(kept.reply ? "reply" : "say", kept.reply
+            ? { line: replyTo, text: Said.said(text, rows), at, hears: hears.to }
+            : { text: sent, at, hears: hears.to }, became => root.voidSaid(kept, became));
+        voidPatience.restart();
         registers = [];
         prompt.clear();
         if (thread !== null)
             Qt.callLater(() => threadView.scroll(Infinity));
+    }
+
+    // Asks the agents daemon's `void` what a line `does` (TalkVoid.js's asked), which runs
+    // the harness's program for it and answers in a second or so (modules/agents/src/
+    // void.rs); `then` is given what became of it (TalkVoid.js's became), with no daemon
+    // to ask too. Asked of the daemon's rows link itself: Agents has nothing to add.
+    function askVoid(does, fields, then) {
+        const daemon = agents()?.rowsKind ?? null;
+        if (daemon === null)
+            then(Void.became(null));
+        else
+            daemon.ask(Void.asked(does, fields), answer => then(Void.became(answer)));
+    }
+
+    // What became of a line said here (`kept`, as send kept it): held by the cell the
+    // program sent it to, which the line then names; claimed by none, so a cell is
+    // started for it, his words its seed (beginVoid); or, the program not there or
+    // failing before it did anything, said to the void's session as every line was,
+    // which the journal counts by the program's code and never his words. One that may
+    // have gone with nothing saying so is said to no one else, and says that. A line
+    // whose asking was given up on (voidPatience) hears nothing of a late answer.
+    function voidSaid(kept, became) {
+        const mine = one => one.since === kept.at && one.asking === true;
+        if (!saidHere.some(mine))
+            return;
+        const now = made => saidHere = saidHere.map(one => mine(one) ? made(one) : one);
+        if (became.road === "session") {
+            console.warn(`talk line: a line wasn't done by the void's program (${became.code}); `
+                + "it's said to the void's session");
+            now(Void.passed);
+            launcher.drafts.sent(kept.to.to, kept.sent);
+            agents()?.say(kept.to, kept.sent, true);
+        } else if (became.road === "none") {
+            console.warn("talk line: the void's program gave no answer of a line in time");
+            now(one => Void.failed(one, said.unsaid));
+        } else if (kept.reply) {
+            // Its thread shows it as his until the record does (TalkThread.js's pendingOf).
+            console.info("talk line: a reply went to the cell that has its thread");
+            now(Void.passed);
+        } else if (became.went.went === "unheld") {
+            console.info("talk line: no cell claims a line; one is started for it");
+            now(one => Void.unheld(one, became.went, said));
+            voidStarts = voidStarts.concat([Object.assign({ line: String(became.went.line),
+                under: String(became.went.as ?? "") }, kept)]);
+            beginVoid();
+        } else {
+            console.info(`talk line: a line is ${became.went.went}, by `
+                + `${JSON.stringify(became.went.address ?? "")}, `
+                + `${Date.now() - kept.at} ms after his Return`);
+            now(one => Void.held(one, became.went));
+        }
+    }
+    // The daemon answers within its own patience for the program, 20 s; should it go
+    // without answering, as in a switch, a line still asking then says it may not have
+    // gone rather than waiting on the void for good.
+    Timer {
+        id: voidPatience
+        interval: 30000
+        onTriggered: {
+            const late = one => one.asking === true && Date.now() - one.since >= 25000;
+            if (root.saidHere.some(late))
+                root.saidHere = root.saidHere.map(one => late(one)
+                    ? Void.failed(one, root.said.unsaid) : one);
+            if (root.saidHere.some(one => one.asking === true))
+                restart();
+        }
+    }
+
+    // The lines no cell claimed that wait their turn to start one, oldest first, each as
+    // send kept it with its key in the void's record (`line`): Agents starts one at a
+    // time, so a second said while the first starts begins once that one is told.
+    property var voidStarts: []
+    // Starts a cell for the oldest of them, where no start is under way: in the cloud,
+    // seeded with his words as the line showed them, and at no place, since he said
+    // nothing of starting and the cell clones what its work needs (mycelium's sprout,
+    // which begins one named no place in a folder of its own; Joel, 2026-12-10: "it is
+    // possible that I will something need to sprout something with no repo associated
+    // with it"). By the same guard as a start typed here: only his own Return starts
+    // anything, and this is its Return, a second on (Sprouting.js's fromJoel).
+    function beginVoid() {
+        if (start !== null || voidStarts.length === 0)
+            return;
+        const next = voidStarts[0];
+        voidStarts = voidStarts.slice(1);
+        start = { to: next.to, since: next.at, text: next.text, sent: next.sent,
+            seed: next.seed, over: next.over, worked: next.worked, ahead: null, asked: false,
+            held: "", machine: "", line: next.line, under: next.under };
+        agents()?.askOffers(true);
+        startPatience.restart();
+        askStart();
     }
 
     // Whether what's typed begins a start (TalkStarts.js), which Return starts as a cell of
@@ -731,20 +834,26 @@ Scope {
         const door = agents();
         if (start === null || start.asked || door === null)
             return;
-        const at = Starts.askedAt(start.ahead, {
-            offers: door.cloudOffersAt > 0 || door.cloudUnoffered !== "",
-            anyway: anyway === true }, aheadFor(start.over, start.worked, start.text));
+        const offers = door.cloudOffersAt > 0 || door.cloudUnoffered !== "";
+        // A cell for a line no cell claimed begins at no place (beginVoid), so it waits
+        // on what the cloud offers alone and reads no place; with nothing offered it
+        // begins here (TalkVoid.js's beginsOn).
+        const nowhere = Void.unplaced(start);
+        const at = nowhere ? (offers || anyway === true ? { place: "", by: null } : null)
+            : Starts.askedAt(start.ahead, { offers, anyway: anyway === true },
+                aheadFor(start.over, start.worked, start.text));
         if (at === null)
             return;
         startPatience.stop();
         start = Object.assign({}, start, { asked: true });
         const place = at.place;
-        if (place === "") {
+        if (place === "" && !nowhere) {
             started({ started: false, why: Starts.whyNowhere(at.by, said) });
             return;
         }
         const before = door.sprouts;
-        door.sprout(Starts.KEY, start.seed, place, "cloud");
+        door.sprout(Starts.KEY, start.seed, place, Void.beginsOn(start,
+            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)), Starts.DOOR, start.under);
         if (door.sprouts === before)
             started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
     }
@@ -796,24 +905,43 @@ Scope {
             started(stands);
     }
 
-    // Tells the void how the start went, in the form it keeps for one (TalkStarts.js's
-    // told), said now as any line of his is, and the line under the field becomes the
-    // one the void will keep, so its answer lands under it and it shows once.
+    // Has how the start went written in the void's record by its program (askVoid;
+    // TalkVoid.js's stood), under the line it was started for or, for a start typed
+    // here, as a line written now, and the line under the field then names the cell
+    // begun, or says why none was (startTold). The next line waiting to start a cell
+    // begins (beginVoid).
     function started(stands) {
         const began = start;
         if (began === null)
             return;
         start = null;
         startPatience.stop();
+        askVoid(stands.started ? "started" : "unstarted", Void.stood(stands, began),
+            became => root.startTold(began, stands, became));
+        console.info(stands.started ? "talk line: a start made here is up"
+            : "talk line: a start made here didn't start");
+        Qt.callLater(root.beginVoid);
+    }
+    // The start's line once the program has written how it went (TalkVoid.js's
+    // startedAs). Where the program isn't there, or didn't write it, the void's session
+    // is told instead, in the form it keeps for one (TalkStarts.js's told), said now as
+    // any line of his was, and the line becomes the one the void will keep, so its
+    // answer lands under it and it shows once.
+    function startTold(began, stands, became) {
+        const mine = one => one.since === began.since && one.said === Starts.STARTING;
+        if (became.road === "program") {
+            saidHere = saidHere.map(one => mine(one)
+                ? Void.startedAs(one, became.went, said) : one);
+            return;
+        }
+        console.warn("talk line: how a start went wasn't written by the void's program "
+            + `(${became.code ?? "unanswered"}); the void's session is told`);
         const told = Starts.told(stands, began.sent);
         const now = Date.now();
         launcher.drafts.sent(began.to.to, told);
         agents()?.say(began.to, told, true);
-        saidHere = saidHere.map(one => one.since === began.since
-            && one.said === Starts.STARTING
+        saidHere = saidHere.map(one => mine(one)
             ? Said.fromServed(began.to.to, { id: `talk-${now}`, words: told }) : one);
-        console.info(stands.started ? "talk line: a start typed here is up; the void is told"
-            : "talk line: a start typed here didn't start; the void is told why");
     }
 
     // Said again whenever a talk's line comes, its answer among them, up or not, so an
@@ -954,7 +1082,15 @@ Scope {
             picked = Thread.picking(picked, by, talks.length);
     }
 
-    // Where Ctrl+] goes from the open thread, `{ address, who, parked, finished }`: whichever
+    // The line Ctrl+] goes from, by its key in the void's record: the open thread's, or
+    // with none open the one picked in the list, else the newest, so the cell his last
+    // line reached or started is one press away, its thread unopened (Joel, 2026-12-05
+    // 16:11: "things that spawn from the void that i can track and then dive into");
+    // "" while the line is down or that line isn't written yet.
+    readonly property string followKey: !root.up ? ""
+        : root.thread !== null ? root.thread.key
+        : Said.keyOf(root.picked >= 0 ? root.talks[root.picked] ?? null : root.talk)
+    // Where Ctrl+] goes from that line, `{ address, who, parked, finished }`: whichever
     // came last of the cell the void began for its line and whoever has the line now, where
     // either is a session still here that isn't the void, named by its own title, as the thread's
     // pinned step says (`drawn`); else null, and the foot offers no Ctrl+]
@@ -962,19 +1098,20 @@ Scope {
     // record moving remakes neither the thread nor the foot while it names the same.
     // Joel: "things that spawn from the void that i can track and then dive into"
     // (2026-12-05 16:11). With the line down it
-    // reads nothing else, and with no thread open or the launcher up, which Go To would
-    // wait behind, nothing of the sessions, so a session starting or parking remakes
-    // nothing here (0AC8C136 [804bd9fc]).
+    // reads nothing else, and with no line to go from or the launcher up, which Go To
+    // would wait behind, nothing of the sessions, so a session starting or parking
+    // remakes nothing here (0AC8C136 [804bd9fc]).
     readonly property string followsSaid: {
-        const going = root.up && Thread.followable(root.thread, root.launcher)
-            ? Thread.followed(root.thread.key, root.events,
+        const going = Thread.followable(root.followKey === "" ? null : root.followKey,
+            root.launcher)
+            ? Thread.followed(root.followKey, root.events,
                 address => Thread.reachedBy(root.agents() ?? null, address))
             : null;
         // Parked as the session Go To would go to is, the one whose own address it is
         // before one that only goes by it (Agents' heldAt).
         const session = going === null ? null : root.agents()?.heldAt(going.address) ?? null;
         return Thread.goingSaid(going, session !== null && Sessions.parked.includes(session),
-            going !== null && Thread.finished(root.thread.key, root.listed));
+            going !== null && Thread.finished(root.followKey, root.listed));
     }
     readonly property var follows: Thread.goingOf(root.followsSaid)
     // The open thread as it's drawn, a step pinned under it naming the session Ctrl+] goes
@@ -1021,7 +1158,23 @@ Scope {
             return;
         // A line the void kept from before is said here from now, as it's taken back.
         saidHere = [asked.talk].concat(saidHere.filter(one => !Said.same(one, talk)));
+        // One the program did is taken back by the program, which tells the cell that
+        // has it; said to the void's session, that session would know nothing of it.
+        if (talk.byLine === true && hears !== null) {
+            const taking = asked.talk;
+            askVoid("take", { line: Said.keyOf(talk), at: Date.now(), hears: hears.to },
+                became => root.voidTook(taking, became));
+            return;
+        }
         agents()?.talkTo(talk.to, asked.asked);
+    }
+    // How taking a line back went: taken, as the program says; else why it wasn't, in
+    // the program's words, or that nothing came back.
+    function voidTook(taking, became) {
+        const mine = one => one.since === taking.since && one.said === "taking";
+        saidHere = saidHere.map(one => !mine(one) ? one
+            : became.road === "program" ? Void.taken(one)
+            : Void.failed(one, became.why || root.said.unsaid));
     }
 
     // What : runs: take, or q, which puts it away as the chord does; and over a line

@@ -15,6 +15,10 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `shows-a-held-review.test.ts`: a review held for want of their
   say, shown to them on a row, and let go by their press to post
   the draft they were shown.
+- `posts-only-by-a-node-apart.test.ts`: a say that lets a post go
+  is read only from a node no command of the session's account
+  could stand in for; at home what is listed may hold, never post,
+  and no row is laid.
 - `asks-its-node-once.test.ts`: one decision asks the session's
   node once, a post not let go says whether its node said nobody
   asked, was not asked or has not said, and a start still going is
@@ -29,4 +33,7 @@ of the acts `typed.ts` beside it hears a typed line for.
 - `no-shell-post.test.ts`: a `gh pr comment` or `gh pr review`
   typed as a bash command is refused before it runs on a change not
   known to be the person's own, with the review tools named as the
-  way, while one on their own change and the merge's command run.
+  way, while one on their own change and the merge's command run;
+  and so a comment said as an issue's, a close's or a reopening's
+  comment and any edit, while a comment on an issue that is no
+  pull request runs.

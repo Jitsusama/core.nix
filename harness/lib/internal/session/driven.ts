@@ -15,7 +15,6 @@ import {
 	isOthersSteerText,
 	isProgramsLineAsPerson,
 } from "../../mesh/steer-whose.ts";
-import { zonedTimeOf } from "../../mesh/zoned-time.ts";
 import { automatedReasonOf, isAutomatedText } from "../automated.ts";
 import { isRecord } from "../record.ts";
 
@@ -80,26 +79,4 @@ export function personsOwnLine(
 export function isPersonWords(entry: unknown): boolean {
 	const text = userTextOf(entry);
 	return text !== undefined && isPersonText(text);
-}
-
-/**
- * When a log last holds the person's own words, as that entry is
- * dated; nothing where it holds none or the entry's date can't be
- * read. A steer a peer agent or the machine wrote is none of theirs,
- * though an old log holds one with no header. Pi has dated entries by
- * a count of milliseconds and by an ISO time, and a time with no zone
- * is none, since two machines would read it as different instants.
- */
-export function personLastWroteAt(
-	entries: readonly unknown[],
-): number | undefined {
-	const wrote = entries.filter((entry) => {
-		const text = userTextOf(entry);
-		return text !== undefined && isPersonsOwnText(text);
-	});
-	const last = wrote[wrote.length - 1];
-	const dated = isRecord(last) ? last.timestamp : undefined;
-	const at =
-		typeof dated === "number" ? dated : Date.parse(zonedTimeOf(dated) ?? "");
-	return Number.isFinite(at) ? at : undefined;
 }

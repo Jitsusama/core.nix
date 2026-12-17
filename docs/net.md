@@ -1183,9 +1183,13 @@ next head, as a held test does, since only a test's own output earns a hold.
 
 A run that ran nothing is no failure either: one no builder took, one whose
 builder couldn't fetch the commit's own source, or one the nix store on the
-net's machine wouldn't take a connection from is tried again two minutes on,
-fifteen times a round in all, then left for the next round, and the net's
-journal says when it was the store. Only what the run itself wrote to its log
+net's machine kept from building is tried again two minutes on, fifteen times
+a round in all, then left for the next round, and the net's journal says when
+it was the store. The store keeps a run from building where it wouldn't take
+the run's connection, or where it couldn't clear a path to make it again
+because something on the machine held the file (nix's `cannot unlink` with
+`Device or resource busy`); the journal names the path, since a held path
+stays the machine's to mend. Only what the run itself wrote to its log
 is read for that, and a line saying a build failed outranks it. A quarantine
 whose own checks no builder took, or that the store shut any build of out, says
 so in its finding, and its test is listed the next time it is found flaky. A

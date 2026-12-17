@@ -19,14 +19,12 @@ use std::time::SystemTime;
 use sha2::Digest as _;
 use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, BufReader};
 
+use super::done::parts_said;
 use super::ground::{Folder, Ground, Lock, Unopened, locked};
 use super::lines::{self, Answered, Chunk, Landed, Part, Sent, hex, is_name, names_a_part, sum_of};
 use super::refusals::{self, hundredths};
 use super::{CHUNK, LEFT_FOR, PART_PAST, SERVED_MOST, WHOLE_PAST};
-use crate::carry::through::{DONE, short_host};
-
-/// The folder of a quest's scratch its handovers lie in.
-const HANDOVER: &str = "handover";
+use crate::carry::through::short_host;
 
 /// The folder of a quest's scratch its parts lie in, outside the
 /// handover, so the share never weighs them.
@@ -35,9 +33,6 @@ pub const BULK: &str = "bulk";
 /// What a part's file is named while it is staged, after its own
 /// name.
 pub const PARTIAL: &str = ".partial";
-
-/// The most bytes of a done file the landing end reads.
-const DONE_MOST: u64 = 4 * 1024 * 1024;
 
 /// How many bytes are staged between two syncs of the staged file to
 /// its disk, so a machine that loses power keeps all but this much
@@ -362,26 +357,11 @@ impl Laying {
 /// `part`'s file with its bytes and its sum among parts whose bytes
 /// add to the sum `part` says; none where any of that fails.
 fn named_by_a_done_file(quest: &Folder, from: &str, part: &Part) -> Option<u64> {
-    let handover = quest.within(HANDOVER).ok()?.within(from).ok()?;
-    let file = handover.file(&format!("{}{DONE}", part.session)).ok()?;
-    let mut said = Vec::new();
-    file.take(DONE_MOST + 1).read_to_end(&mut said).ok()?;
-    if u64::try_from(said.len()).ok()? > DONE_MOST {
-        return None;
-    }
-    let done: serde_json::Value = serde_json::from_slice(&said).ok()?;
-    if done.get("session")?.as_str()? != part.session {
-        return None;
-    }
-    let parts = done.get("scratch")?.get("parts")?.as_array()?;
     let (mut sum, mut largest, mut named) = (0u64, 0u64, false);
-    for one in parts {
-        let bytes = one.get("bytes")?.as_u64()?;
-        sum = sum.checked_add(bytes)?;
-        largest = largest.max(bytes);
-        named |= one.get("file")?.as_str()? == part.file
-            && bytes == part.bytes
-            && one.get("sha256")?.as_str()? == part.sha256;
+    for one in parts_said(quest, from, &part.session)? {
+        sum = sum.checked_add(one.bytes)?;
+        largest = largest.max(one.bytes);
+        named |= one.file == part.file && one.bytes == part.bytes && one.sha256 == part.sha256;
     }
     (named && sum == part.sum).then_some(largest)
 }

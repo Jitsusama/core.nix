@@ -96,7 +96,9 @@ async function spokePast(
  * node lists their biddings, since an arrangement might then let a
  * post go over a decline that was not heard, and no press could come
  * back; nor in the strict sandbox, whose sessions a node refuses to
- * list either to.
+ * list either to. `unpressable` says the node listens where a
+ * command of the session's own account could in its place: a press
+ * to post is not read there, so no row asks for one.
  */
 export async function biddenFor(
 	bound: BoundTarget,
@@ -104,7 +106,9 @@ export async function biddenFor(
 	proposal: Change,
 	reads: BehindReads,
 	draft: Marked | undefined,
-): Promise<{ bidden?: Bidden; pressed?: number } | undefined> {
+): Promise<
+	{ bidden?: Bidden; pressed?: number; unpressable?: true } | undefined
+> {
 	if (bound.target.kind !== "change" || sandboxName() === STRICT) {
 		return undefined;
 	}
@@ -121,6 +125,7 @@ export async function biddenFor(
 	const heard = await biddingAt(sockets, change);
 	if (!heard.heard) return undefined;
 	const { bidding } = heard;
+	const unpressable = heard.replaceable ? { unpressable: true as const } : {};
 	const bid =
 		bidding === undefined
 			? undefined
@@ -131,20 +136,21 @@ export async function biddenFor(
 							pressLetsGo(reads.branch, change, bidding.at, draft, writtenAt),
 					),
 				);
-	if (bid !== undefined) return { bidden: bid };
+	if (bid !== undefined) return { bidden: bid, ...unpressable };
 	// A post bid of a draft they were not shown lets nothing go, and a
 	// hold they spoke past holds no more: what they arranged is read.
 	const pressed = bidding?.mode === "post" ? { pressed: bidding.at } : {};
 	const whose = arrangedOf(bound, proposal);
 	const arrangement =
 		whose === undefined ? undefined : await arrangementAt(sockets, whose);
-	if (arrangement === undefined) return pressed;
+	if (arrangement === undefined) return { ...pressed, ...unpressable };
 	const arranged = await standing(
 		await arrangedBy(arrangement, () => everyTouchedPath(bound)),
 	);
 	return {
 		...(arranged === undefined ? {} : { bidden: arranged }),
 		...pressed,
+		...unpressable,
 	};
 }
 

@@ -8,6 +8,8 @@
 //! (its words, mark, folding and acts) is built by the same helpers from
 //! a session's record, so the cases stay beside what they check.
 
+use std::collections::HashSet;
+
 use serde::Serialize;
 use serde_json::{Value, json};
 
@@ -658,7 +660,7 @@ fn on_map(map: Option<&str>, address: &str) -> Option<String> {
 /// nothing above it until the hour is up.
 fn worn(session: Session, known: &Known, warns: bool) -> (Stands, Option<Stands>, &'static str) {
     let wears = session.stands_to_joel(known.joel_can, known.jobs);
-    let unwanted = unwanted(session, known, wears);
+    let unwanted = unwanted(session, known.put_off, known.jobs, wears);
     (
         wears,
         unwanted,
@@ -667,10 +669,83 @@ fn worn(session: Session, known: &Known, warns: bool) -> (Stands, Option<Stands>
 }
 
 /// How a session wearing `wears` would stand wanting nothing, when it
-/// wants Joel and he put that off; else nothing.
-fn unwanted(session: Session, known: &Known, wears: Stands) -> Option<Stands> {
-    (wears == Stands::Needs && (known.put_off)(session))
-        .then(|| session.stands_wanting_nothing(known.jobs))
+/// wants Joel and he put that off, as `put_off` says, the machine's
+/// queue holding `jobs`; else nothing.
+fn unwanted(
+    session: Session,
+    put_off: &dyn Fn(Session) -> bool,
+    jobs: &[Value],
+    wears: Stands,
+) -> Option<Stands> {
+    (wears == Stands::Needs && put_off(session)).then(|| session.stands_wanting_nothing(jobs))
+}
+
+/// What the rows are laid by, the part of [`Known`] that says how each
+/// session stands and which the harness lists as an orchestrator.
+pub struct Laying<'a> {
+    pub joel_can: &'a JoelCan,
+    pub jobs: &'a [Value],
+    pub put_off: &'a dyn Fn(Session) -> bool,
+    pub listed: &'a dyn Fn(&str) -> bool,
+}
+
+/// Each session as the tree reads it, standing as its row would.
+fn members<'a>(sessions: &[Session<'a>], by: &Laying) -> Vec<Member<'a>> {
+    let stands = |session: Session| {
+        let wears = session.stands_to_joel(by.joel_can, by.jobs);
+        unwanted(session, by.put_off, by.jobs, wears).unwrap_or(wears)
+    };
+    sessions
+        .iter()
+        .map(|session| Member {
+            address: session.address(),
+            under: session.under(),
+            stands: stands(*session),
+            at_top: session.at_top().is_some(),
+        })
+        .collect()
+}
+
+/// The key of each row [`rows`] lays for `sessions`, a fold's too, and
+/// the addresses of those it lays as orchestrating others, with no row
+/// made. A making that makes none of the rows (inputs.rs's light one)
+/// finds by the keys a row that is to come, a fold as its first
+/// member begins to wait, which a watch is told of at once; and makes
+/// each session's window knowing who orchestrates.
+pub fn laid<'a>(sessions: &[Session<'a>], by: &Laying) -> (Vec<String>, HashSet<&'a str>) {
+    let mut found = (Vec::new(), HashSet::new());
+    keyed(
+        &tree::tree(&members(sessions, by), true),
+        sessions,
+        by,
+        &mut found,
+    );
+    found
+}
+
+fn keyed<'a>(
+    laid: &[Laid],
+    sessions: &[Session<'a>],
+    by: &Laying,
+    found: &mut (Vec<String>, HashSet<&'a str>),
+) {
+    for one in laid {
+        match one {
+            Laid::Row {
+                at, orchestrates, ..
+            } => {
+                let address = sessions[*at].address();
+                found.0.push(format!("agent:{address}"));
+                if *orchestrates || (by.listed)(address) {
+                    found.1.insert(address);
+                }
+            }
+            Laid::Fold { under, members, .. } => {
+                found.0.push(format!("agents:fold:{under}"));
+                keyed(members, sessions, by, found);
+            }
+        }
+    }
 }
 
 /// What Close leaves of a session here: its worktree, where it works in a
@@ -715,19 +790,19 @@ pub fn fold_name(counts: &[(Stands, usize)], words: &Words) -> String {
 /// whose want Joel put off sorts and folds as it would wanting nothing,
 /// as it counts, lifting nothing above it for its hour.
 pub fn rows(sessions: &[Session], known: &Known, words: &Words) -> Vec<Shown> {
-    let members: Vec<Member> = sessions
-        .iter()
-        .map(|session| {
-            let wears = session.stands_to_joel(known.joel_can, known.jobs);
-            Member {
-                address: session.address(),
-                under: session.under(),
-                stands: unwanted(*session, known, wears).unwrap_or(wears),
-                at_top: session.at_top().is_some(),
-            }
-        })
-        .collect();
-    shown(&tree::tree(&members, true), sessions, known, words)
+    let listed = |address: &str| (known.listed)(address).is_some();
+    let by = Laying {
+        joel_can: known.joel_can,
+        jobs: known.jobs,
+        put_off: known.put_off,
+        listed: &listed,
+    };
+    shown(
+        &tree::tree(&members(sessions, &by), true),
+        sessions,
+        known,
+        words,
+    )
 }
 
 fn shown(laid: &[Laid], sessions: &[Session], known: &Known, words: &Words) -> Vec<Shown> {
@@ -1728,6 +1803,25 @@ mod tests {
         );
         let held: Vec<_> = fold.held.iter().map(Shown::key).collect();
         assert_eq!(held, ["agent:A", "agent:B"]);
+        // Laid with no row made, as a light making lays them (inputs.rs).
+        let by = Laying {
+            joel_can: &given.joel_can,
+            jobs: &given.jobs,
+            put_off: &|_| false,
+            listed: &|address| address == "X",
+        };
+        let (keys, orchestrating) = laid(&sessions, &by);
+        let mut orchestrating: Vec<_> = orchestrating.into_iter().collect();
+        orchestrating.sort_unstable();
+        assert_eq!(
+            (keys.join(" ").as_str(), orchestrating),
+            (
+                "agent:O agent:X agents:fold:O agent:A agent:B",
+                vec!["O", "X"]
+            ),
+            "the same rows and fold, its members after it; and orchestrating, the one \
+             with rows under it and one the harness lists though none is"
+        );
     }
 
     #[test]

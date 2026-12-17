@@ -67,9 +67,23 @@ src/main.rs, its src/bin or a [[bin]] it declares. It agrees when:
 
 A script is a command too: a program a Nix file outside the tests builds
 with writeShellApplication or writeShellScriptBin, named by the wrapper, or
-by the file it reads when its name is worked out. Its text is the files its
-wrapper's text reads and the strings it spells. It keeps the convention by
-hand, since the kit is Rust, and agrees when:
+by the file it reads when it spells none of its name. Its text is the files
+its wrapper's text reads and the strings it spells, or, where the check can
+follow none of it, the program it's given to run, as built. Where only
+part of the name is worked out, as `name = "act-${name}"` over a list of
+them, whatever file it reads first, the wrapper builds a family: each
+program the check is given to run, or that waits, whose name fits and no
+wrapper spells, is a command of it, its text the program's as built too,
+since what each reads is worked out as its name is; told of none, the
+family is one command, by its name with NAME where it's worked out, as
+act-NAME, which nothing can run, so it breaks helps until its programs are
+given or it waits. One of a family the check isn't told of is held by
+nothing, so a family is given whole, from the list that builds it. A
+wrapper that spells no part of its name and reads no file by its path, as
+`inherit name` or one called with a name passed to it, can be told of
+nothing it builds: all such in a file are one command, by the file's path,
+which breaks helps until a name is spelled or it waits. A script keeps the
+convention by hand, since the kit is Rust, and agrees when:
 
 - exits: every exit it spells with a number is one of the table's;
 - inks: it spells no escape sequence and sets no colour with tput;
@@ -275,10 +289,21 @@ COLOUR_CRATES = ("anstyle", "ansi_term", "colored", "console", "owo-colors", "te
 # Where a Rust file's unit tests start: a test module with a body, never `mod tests;`.
 TESTS = re.compile(r"(?m)^#\[cfg\(test\)\]\n(?:(?:#\[.*\]|///.*)\n)*(?:pub\S* )?mod \w+ \{")
 
-# The two wrappers that make a script a command, and what they're told.
+# The two wrappers that make a script a command, and what they're told. A
+# name may hold what Nix works out, as "act-${name}" does.
 APPLICATION = re.compile(r"\bwriteShellApplication\s*\{")
-SCRIPT_BIN = re.compile(r'\bwriteShellScriptBin\s+"([^"$]+)"\s*')
+SCRIPT_BIN = re.compile(r'\bwriteShellScriptBin\s+"((?:[^"$]|\$\{[^{}"]*\})+)"\s*')
 NAME = re.compile(r'\bname\s*=\s*"([^"$]+)"\s*;')
+WORKED_NAME = re.compile(r'\bname\s*=\s*"((?:[^"$]|\$\{[^{}"]*\})+)"\s*;')
+# What Nix works out inside a name, and what stands for it when the name is said.
+HOLE = re.compile(r"\$\{[^{}\"]*\}")
+EACH = "NAME"
+# A wrapper called with something other than what the two above read: a
+# name or a set of arguments passed to it, or a name whose worked-out part
+# is more than a word, none of which the check can follow.
+CALLED = re.compile(r"\b(?:writeShellApplication|writeShellScriptBin)\s+(?=[\w(\"])")
+# Where the statement a word stands in opens.
+STATEMENT = re.compile(r"[;{}]")
 TEXT = re.compile(r"\btext\s*=\s*")
 READS = re.compile(r"\breadFile\s+(\.{1,2}/[\w./-]+)")
 # A script a wrapper runs by its path rather than reading it in.
@@ -299,6 +324,14 @@ class Command:
     # A script by a crate program's own name, which tells it its settings,
     # is that program as it's typed, so its points are the program's too.
     wrapper: str | None = None
+    # For the programs one wrapper builds under names worked out in part,
+    # told of none of them: the pattern each one's name fits.
+    family: str | None = None
+    # For the wrappers of one Nix file that spell no name, which stand as
+    # one command by the file's path: the lines they're written at.
+    unnamed: tuple[int, ...] = ()
+    # Whether it's one program of a family, which reads what Nix works out.
+    member: bool = False
 
     @property
     def is_script(self) -> bool:
@@ -372,30 +405,116 @@ def closing(text: str, start: int) -> int:
     return at
 
 
+def named(nix: Path, written: str, body: str) -> Command | None:
+    """Give the command a wrapper's name makes, or None where no part of the name is spelled.
+
+    A name worked out in part makes a family, said with NAME where it's
+    worked out, whose pattern is what's spelled around it.
+    """
+    if not HOLE.search(written):
+        return Command(written, nix, body)
+    parts = HOLE.split(written)
+    if not any(letter.isalnum() for letter in "".join(parts)):
+        return None
+    fits = ".+".join(re.escape(part) for part in parts)
+    return Command(HOLE.sub(EACH, written), nix, body, family=fits)
+
+
+def called(text: str, at: int) -> bool:
+    """Say whether the wrapper's name at `at` is a call, not a comment's word or one inherited."""
+    line = text[text.rfind("\n", 0, at) + 1 : at]
+    return "#" not in line and "inherit" not in STATEMENT.split(text[:at])[-1]
+
+
+def wrappers(nix: Path, text: str) -> list[tuple[int, str | None, str]]:
+    """Give each wrapper a Nix file calls: where, its name as written if any, and its text."""
+    out: list[tuple[int, str | None, str]] = []
+    for match in SCRIPT_BIN.finditer(text):
+        # The text is the one argument after the name: a string or a read file.
+        rest = text[match.end() :]
+        string = indented(rest, 0)
+        argument = rest[: len(string) + 4] if string is not None else rest.split("\n", 1)[0]
+        body, _ = spelled(nix, argument)
+        out.append((match.start(), match.group(1), body))
+    for match in APPLICATION.finditer(text):
+        block = text[match.end() : closing(text, match.end())]
+        said = TEXT.search(block)
+        body, read = spelled(nix, block[said.end() :] if said else "")
+        plain, worked = NAME.search(block), WORKED_NAME.search(block)
+        # The part of a name that's spelled says more of what's built than
+        # the file read first, which names only a wrapper that spells none.
+        written = (
+            plain.group(1)
+            if plain
+            else worked.group(1)
+            if worked
+            else read[0].stem
+            if read
+            else None
+        )
+        out.append((match.start(), written, body))
+    read_at = {at for at, _, _ in out}
+    out.extend(
+        (match.start(), None, "") for match in CALLED.finditer(text) if match.start() not in read_at
+    )
+    return [wrapper for wrapper in out if wrapper[1] is not None or called(text, wrapper[0])]
+
+
 def scripts(tree: Path) -> list[Command]:
-    """Give each script a Nix file outside the tests wraps as a program, with its text."""
+    """Give each script a Nix file outside the tests wraps as a program, with its text.
+
+    The wrappers of a file that spell no name are one command, by the
+    file's path, since nothing they build can be told to the check.
+    """
     found: dict[str, Command] = {}
     for nix in sorted(tree.rglob("*.nix")):
         relative = nix.relative_to(tree)
         if {".git", "tests", "checks"} & set(relative.parts) or nix.name.startswith("checks"):
             continue
         text = nix.read_text()
-        for match in SCRIPT_BIN.finditer(text):
-            # The text is the one argument after the name: a string or a read file.
-            rest = text[match.end() :]
-            string = indented(rest, 0)
-            argument = rest[: len(string) + 4] if string is not None else rest.split("\n", 1)[0]
-            body, _ = spelled(nix, argument)
-            found.setdefault(match.group(1), Command(match.group(1), nix, body))
-        for match in APPLICATION.finditer(text):
-            block = text[match.end() : closing(text, match.end())]
-            said = TEXT.search(block)
-            body, read = spelled(nix, block[said.end() :] if said else "")
-            named = NAME.search(block)
-            name = named.group(1) if named else read[0].stem if read else None
-            if name:
-                found.setdefault(name, Command(name, nix, body))
+        lines: list[int] = []
+        bodies: list[str] = []
+        for at, written, body in wrappers(nix, text):
+            command = named(nix, written, body) if written else None
+            if command is None:
+                lines.append(text.count("\n", 0, at) + 1)
+                bodies.append(body)
+            else:
+                found.setdefault(command.name, command)
+        if lines:
+            where = relative.as_posix()
+            found[where] = Command(where, nix, "\n".join(bodies), unnamed=tuple(sorted(lines)))
     return sorted(found.values(), key=lambda command: command.name)
+
+
+def members(found: list[Command], told: set[str]) -> list[Command]:
+    """Give each script by the names it's built under, a family's those the check is told of.
+
+    A family's programs are named as Nix evaluates, which the check never
+    does, so each is a name it's told, given to run or waiting, that fits
+    the family and no wrapper spells. Told of none, the family stands as
+    it's said, one command nothing can run.
+    """
+    plain = {command.name for command in found if command.family is None}
+    out: list[Command] = []
+    for command in found:
+        names = sorted(
+            name
+            for name in told - plain - {command.name}
+            if command.family is not None and re.fullmatch(command.family, name)
+        )
+        out.extend(replace(command, name=name, family=None, member=True) for name in names)
+        if not names:
+            out.append(command)
+    return out
+
+
+def built(program: str) -> str:
+    """Give a program's own text where it's a script, as its wrapper built it."""
+    try:
+        return Path(program).read_text()
+    except OSError, UnicodeDecodeError:
+        return ""
 
 
 def dependencies(manifest: Path) -> set[str]:
@@ -689,9 +808,13 @@ def quick(program: str) -> list[str]:
 
 def script_broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]]:
     """Give the points a script breaks, each with what was seen."""
-    out = spelled_breaks(command.text or "", "it")
-    if command.name in runs:
-        run = runs[command.name]
+    run = runs.get(command.name)
+    # A text the wrapper reads by a path Nix works out is read as built.
+    text = command.text or ""
+    if run is not None and (command.member or not text):
+        text = f"{text}\n{built(run.program)}"
+    out = spelled_breaks(text, "it")
+    if run is not None:
         wrong = script_helps(command.name, run.program)
         if wrong:
             out["helps"] = wrong
@@ -701,6 +824,17 @@ def script_broken(command: Command, runs: dict[str, Run]) -> dict[str, list[str]
         slow = quick(run.program)
         if slow:
             out["quick"] = slow
+    elif command.family is not None:
+        out["helps"] = [
+            "it's each program its wrapper builds, and the check is given none of them to run"
+        ]
+    elif command.unnamed:
+        lines = "line" if len(command.unnamed) == 1 else "lines"
+        at = ", ".join(map(str, command.unnamed))
+        said = f"it's what a wrapper builds at {lines} {at}, which spells no name the check"
+        out["helps"] = [
+            f"{said} could be given it by; spell one there, at least the part each shares"
+        ]
     else:
         out["helps"] = ["the check isn't given it to run"]
     return out
@@ -1199,7 +1333,9 @@ def judged(
                 words.startswith("its wrapper") for words in breaks[point]
             )
             fix = (SCRIPT_FIXES if command.is_script or wrapper else FIXES)[point]
-            out.append(f"{command.name} ({where}) breaks {point}{seen}: {fix}.")
+            # Wrappers that spell no name are said by their file alone.
+            whose = command.name if command.unnamed else f"{command.name} ({where})"
+            out.append(f"{whose} breaks {point}{seen}: {fix}.")
         if command.is_script and "kit" in waits:
             out.append(f"{command.name} is a script, which waits on no kit: take it off.")
         out.extend(
@@ -1247,7 +1383,7 @@ def main() -> int:
         name: Run(program, views.get(name, ()), tuple(starts.get(name, ())))
         for name, program in programs.items()
     }
-    wrapped = {script.name: script for script in scripts(tree)}
+    wrapped = {script.name: script for script in members(scripts(tree), {*programs, *waiting})}
     crates = [
         replace(crate, wrapper=wrapped.pop(crate.name).text) if crate.name in wrapped else crate
         for crate in commands(tree)

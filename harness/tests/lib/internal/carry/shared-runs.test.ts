@@ -52,7 +52,7 @@ beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "shared-runs-"));
 	questDir = join(root, QUEST);
 	mkdirSync(questDir);
-	writeFileSync(join(questDir, "README.md"), "# A Quest\n");
+	writeFileSync(join(questDir, "README.md"), "# A Hypha\n");
 });
 afterEach(() => {
 	chmodSync(questDir, 0o755);
@@ -155,8 +155,8 @@ function table(
 	};
 }
 
-describe("a machine's runs, kept beside a quest's record", () => {
-	it("are read by the quest's other machines as that machine's, and never by itself", async () => {
+describe("a machine's runs, kept beside a hypha's record", () => {
+	it("are read by the hypha's other machines as that machine's, and never by itself", async () => {
 		const first = run("council-1", "correctness");
 		const second = run("council-1", "security", { startedAt: 1500 });
 
@@ -336,7 +336,7 @@ describe("a machine's runs, kept beside a quest's record", () => {
 		expect(fileText()).toBeUndefined();
 	});
 
-	it("say a quest with no record here has nowhere to write", async () => {
+	it("say a hypha with no record here has nowhere to write", async () => {
 		const kept = await keepRuns({
 			quest: OTHER,
 			questDir: join(root, OTHER),
@@ -347,7 +347,7 @@ describe("a machine's runs, kept beside a quest's record", () => {
 
 		expect(kept).toEqual({
 			kind: "unwritable",
-			why: "the quest has no record on this machine",
+			why: "the hypha has no record on this machine",
 			readOnly: false,
 		});
 	});
@@ -395,7 +395,7 @@ describe("a machine's runs, kept beside a quest's record", () => {
 		expect(
 			readFileSync(join(questDir, "README.md"), "utf8"),
 			"the record is as it was",
-		).toBe("# A Quest\n");
+		).toBe("# A Hypha\n");
 		expect(() => readFileSync(join(outside, "runs-from-room-4.json"))).toThrow(
 			/ENOENT/,
 		);
@@ -456,7 +456,7 @@ describe("a machine's runs, kept beside a quest's record", () => {
 	});
 
 	it.each([
-		["another quest's", { quest: OTHER }],
+		["another hypha's", { quest: OTHER }],
 		["another machine's", { machine: "osprey" }],
 	])(
 		"keep nothing of a file in this machine's place that says it is %s",
@@ -696,7 +696,7 @@ describe("a machine's runs, kept beside a quest's record", () => {
 	});
 });
 
-describe("what a quest's other machines keep of their runs", () => {
+describe("what a hypha's other machines keep of their runs", () => {
 	it("is nothing where the record keeps no attachments", async () => {
 		expect(await elsewhere()).toEqual({
 			from: [],
@@ -720,9 +720,9 @@ describe("what a quest's other machines keep of their runs", () => {
 	it.each<[string, unknown, string]>([
 		["that is no JSON", "{ half", "it isn't JSON"],
 		[
-			"of another quest",
+			"of another hypha",
 			{ ...table("room-4", []), quest: OTHER },
-			"it names another quest, or none",
+			"it names another hypha, or none",
 		],
 		[
 			"that names another machine than its name does",
@@ -828,7 +828,7 @@ describe("what a quest's other machines keep of their runs", () => {
 		expect(view.unread).toEqual([]);
 	});
 
-	it("reads no more machines' tables than a quest may have", async () => {
+	it("reads no more machines' tables than a hypha may have", async () => {
 		for (let at = 0; at < SHARED_RUN_FILES_MOST + 3; at += 1) {
 			plant(`room-${at}`, table(`room-${at}`, []));
 		}

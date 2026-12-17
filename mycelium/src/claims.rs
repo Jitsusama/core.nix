@@ -358,7 +358,7 @@ fn why(stands: &Stands, now: jiff::Timestamp, grace: jiff::SignedDuration) -> Wh
         Stands::Parked => return Why::Parked,
         Stands::Carried { .. } => return Why::Carried,
         Stands::Unknown => return Why::Unknown,
-        Stands::Ended { since, by } => (since, by),
+        Stands::Ended { since, by, .. } => (since, by),
     };
     if by.is_empty() {
         return Why::Unjudged;

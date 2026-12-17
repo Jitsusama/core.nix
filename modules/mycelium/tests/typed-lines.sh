@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Holds readers/typed-lines.sh to what the typed reader needs of it: a
 # line the person typed to a wanted session said once, by its unit, with
-# when, how many characters, the sum of its words, how it came and its
-# quest, and never a word of it, to its output or its journal; a line
-# that came any other way, one carried back, one typed too long ago and
+# when, how many characters, a sum naming that one line, keyed by a
+# secret it makes and keeps, how it came and its quest, and never a
+# word of it, its plain sha256 or the secret, to its output or its
+# journal; a line that came any other way, one carried back, one typed too long ago and
 # one of a session nobody wanted passed by; one line a session a round,
 # the next and all after it kept for the round after; and a line still
 # being written left until it ends. The marks it knows a carried line by
@@ -14,6 +15,8 @@
 # LINE-NEED is the harness's file that frames a carried line
 # (harness/lib/mesh/line-need.ts). The record is made here, each line
 # with the time it is written at, so the script's own clock judges it.
+# The sum a line should say is made here by openssl's HMAC, so the
+# script's own making of one is held to another program's.
 set -euo pipefail
 
 typed=$1
@@ -25,7 +28,14 @@ folder=$work/own-lines
 mkdir -p "$STATE_DIRECTORY" "$folder"
 record=$folder/2026-12-16-from-kestrel.jsonl
 # Words no output may hold a part of, whatever is said of their line.
-secret="planted-words of-his"
+words="planted-words of-his"
+# Where the script keeps the secret its sums are keyed by, and one
+# planted there, so the first rounds are keyed by a secret known here.
+secret=$STATE_DIRECTORY/sum-secret
+planted=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f
+printf '%s' "$planted" >"$secret"
+# The plain sha256 of those words, which no output may hold either.
+bare=$(printf '%s' "$words" | sha256sum | cut -c1-64)
 
 fail() {
 	echo "typed-lines: $*" >&2
@@ -63,6 +73,18 @@ asked() {
 	saidLines=$(wc -l <"$work/said")
 	[[ $said != *planted* && $why != *planted* ]] ||
 		fail "a word of a line was said: $said $why"
+	[[ $said != *"$bare"* && $why != *"$bare"* ]] ||
+		fail "the plain sha256 of a line's words was said: $said $why"
+	# The secret as it is kept, or as the escapes the script holds it
+	# and its pads in.
+	[[ $said != *'\x'* && $why != *'\x'* ]] ||
+		fail "bytes the script holds as escapes were said"
+	if [[ -f $secret && -s $secret ]]; then
+		local key
+		key=$(<"$secret")
+		[[ $said != *"$key"* && $why != *"$key"* ]] ||
+			fail "the secret a sum is keyed by was said"
+	fi
 }
 
 # The field `field` of the one line said of the session `address`.
@@ -79,9 +101,18 @@ is() {
 	[[ $got == "$3" ]] || fail "$4: $said $why"
 }
 
-# The sum of `words` as the script should say it.
-sum() {
-	printf '%s' "$1" | sha256sum | cut -c1-64
+# Fails, saying `wrong`, unless the sum said of the session `address`
+# is the HMAC-SHA-256, under the secret kept, of that address, the
+# second its line says it was typed in and `typed`, a byte of nothing
+# between each, as openssl makes it.
+summed() {
+	local key when want
+	key=$(<"$secret")
+	when=$(field "$1" at)
+	want=$(printf '%s\0%s\0%s' "$1" "$when" "$2" |
+		openssl dgst -sha256 -mac HMAC -macopt "hexkey:$key" -r | cut -c1-64)
+	[[ $want =~ ^[0-9a-f]{64}$ ]] || fail "openssl made no sum to hold the script's to"
+	is "$1" sha "$want" "$3"
 }
 
 # The marks a carried line is framed with are the harness's own.
@@ -97,7 +128,7 @@ asked typed/kestrel
 
 # A line typed to a session is said by its unit with when, how long,
 # its sum, how it came and its quest's last part, and no more.
-line typed 3022594A QEST-20261216-GVLPL9 "$secret"
+line typed 3022594A QEST-20261216-GVLPL9 "$words"
 asked typed/kestrel
 [ "$ended" -eq 0 ] || fail "a read of one line ended $ended: $why"
 [ "$saidLines" -eq 1 ] || fail "one line typed wasn't said once: $said"
@@ -106,9 +137,8 @@ keys=$(jq -c 'keys' "$work/said")
 keys=$(jq -c '.fields | keys' "$work/said")
 [ "$keys" = '["at","chars","how","quest","sha"]' ] ||
 	fail "a line's fields aren't the five: $said"
-is 3022594A chars "${#secret}" "its length wasn't said"
-want=$(sum "$secret")
-is 3022594A sha "$want" "its sum wasn't said"
+is 3022594A chars "${#words}" "its length wasn't said"
+summed 3022594A "$words" "its sum wasn't the one its secret keys"
 is 3022594A how typed "how it came wasn't said"
 is 3022594A quest GVLPL9 "its quest wasn't said"
 when=$(field 3022594A at)
@@ -121,19 +151,19 @@ asked typed/kestrel
 [ -z "$said" ] || fail "a line was said twice: $said"
 
 # A line from outside is said so, and a session on no quest says NONE.
-line outside ZJW0VK null "$secret"
+line outside ZJW0VK null "$words"
 asked typed/kestrel
 is ZJW0VK how outside "a line from outside wasn't said"
 is ZJW0VK quest NONE "no quest wasn't said as NONE"
 
 # A look's answer, a skill, a session's start, a line carried back and
 # one typed over five minutes ago are passed by, and counted.
-line look 3022594A null "$secret"
-line skill 3022594A null "$secret"
-line start 3022594A null "$secret"
-line typed 3022594A null "$secret [A line the person typed, carried whole by the harness: x"
-line typed 3022594A null "$secret [The line ends.]"
-line typed 3022594A null "$secret" 400
+line look 3022594A null "$words"
+line skill 3022594A null "$words"
+line start 3022594A null "$words"
+line typed 3022594A null "$words [A line the person typed, carried whole by the harness: x"
+line typed 3022594A null "$words [The line ends.]"
+line typed 3022594A null "$words" 400
 asked typed/kestrel
 [ -z "$said" ] || fail "a line nobody typed now was said: $said"
 [[ $why == *"3 no typed line, 2 carried back, 1 typed over 300 s ago"* ]] ||
@@ -191,9 +221,14 @@ line typed 3022594A null "né 字 🙂"
 line typed ZJW0VK null "next"
 asked typed/kestrel
 is 3022594A chars 6 "characters weren't counted"
-want=$(sum "né 字 🙂")
-is 3022594A sha "$want" "letters past ASCII weren't summed as written"
+summed 3022594A "né 字 🙂" "letters past ASCII weren't summed as written"
 is ZJW0VK chars 4 "the line after them wasn't read"
+
+# A line's last newline is summed with it.
+line typed ZJW0VK null $'yes\n'
+asked typed/kestrel
+is ZJW0VK chars 4 "a line's last newline wasn't counted"
+summed ZJW0VK $'yes\n' "a line's last newline wasn't summed"
 
 # A line still being written is left, and said once it ends.
 when=$(at 0)
@@ -234,17 +269,108 @@ asked
 asked typed/kestrel
 [ "$saidLines" -eq 1 ] || fail "a line typed while nothing was wanted was lost: $said"
 
+# A secret whose bytes meet HMAC's pads, and one of nothing, keys as
+# any other.
+printf '%s' 365c00ff365c00ff365c00ff365c00ff365c00ff365c00ff365c00ff365c00ff >"$secret"
+line typed ZJW0VK null "yes"
+asked typed/kestrel
+summed ZJW0VK yes "a secret whose bytes meet the pads keyed wrongly"
+[[ $why != *"was made"* ]] || fail "a secret kept was said to be made: $why"
+
+# With no secret kept one is made, for the account alone, and said to
+# be in the journal; the sum of a short line is keyed by it, and is
+# never the line's plain sha256.
+rm -f -- "$secret"
+line typed ZJW0VK null "yes"
+asked typed/kestrel
+[ "$ended" -eq 0 ] || fail "with no secret kept it ended $ended: $why"
+made=$(<"$secret")
+[[ $made =~ ^[0-9a-f]{64}$ && $made != "$planted" ]] ||
+	fail "no secret was made where none was kept"
+mode=$(stat -c %a -- "$secret")
+[ "$mode" = 600 ] || fail "the secret made is open to more than its account"
+[[ $why == *"was made, since none was kept"* ]] || fail "a secret's making wasn't said: $why"
+summed ZJW0VK yes "a line's sum wasn't keyed by the secret made"
+first=$(field ZJW0VK sha)
+short=$(printf yes | sha256sum | cut -c1-64)
+[[ $first != "$short" ]] || fail "a short line's sum is its plain sha256: $said"
+
+# The secret made is kept, and the same words typed to another session
+# say another sum: a sum names one line, and tells nothing of another.
+line typed ZJW0VK null "yes"
+line typed 3022594A null "yes"
+asked typed/kestrel
+[ "$saidLines" -eq 2 ] || fail "a line to each of two sessions wasn't said: $said $why"
+keptNow=$(<"$secret")
+[ "$keptNow" = "$made" ] || fail "a secret kept was made again"
+[[ $why != *"was made"* ]] || fail "a secret kept was said to be made: $why"
+summed ZJW0VK yes "a line's sum wasn't keyed by the secret kept"
+summed 3022594A yes "another session's line wasn't keyed by the secret kept"
+one=$(field ZJW0VK sha)
+other=$(field 3022594A sha)
+[[ $one != "$other" ]] || fail "the same words to two sessions said one sum: $said"
+
+# What is kept there and is no secret is made again, and said to be,
+# never keyed by: too few digits, one too many, and capitals.
+for none in short "${planted}0" "${planted^^}"; do
+	printf '%s' "$none" >"$secret"
+	line typed ZJW0VK null "yes"
+	asked typed/kestrel
+	[ "$saidLines" -eq 1 ] || fail "a line wasn't said once its secret was made again: $said $why"
+	keptNow=$(<"$secret")
+	[[ $keptNow =~ ^[0-9a-f]{64}$ && ${keptNow^^} != "${none^^}" ]] ||
+		fail "what was no secret was kept"
+	[[ $why == *"was made, since what was kept there is none"* ]] ||
+		fail "a secret made again wasn't said: $why"
+	summed ZJW0VK yes "a line's sum wasn't keyed by the secret made again"
+done
+
+# A link there is never read through or written through: a secret is
+# made in its place, and what it led to is left as it was.
+printf '%s' "$planted" >"$work/elsewhere"
+rm -f -- "$secret"
+ln -s "$work/elsewhere" "$secret"
+line typed ZJW0VK null "yes"
+asked typed/kestrel
+[ "$saidLines" -eq 1 ] || fail "a line wasn't said once a link gave way to a secret: $said $why"
+[[ ! -L $secret && -f $secret ]] || fail "a link was left where the secret is kept"
+keptNow=$(<"$secret")
+led=$(<"$work/elsewhere")
+[[ $keptNow != "$planted" && $led == "$planted" ]] ||
+	fail "a link where the secret is kept was read or written through"
+summed ZJW0VK yes "a line's sum wasn't keyed by the secret made over a link"
+
+# Where no secret can be kept no line is said, it ends 75 saying why,
+# nothing is left behind, and the line is said once one can.
+rm -f -- "$secret"
+mkdir -- "$secret"
+line typed ZJW0VK null "yes"
+asked typed/kestrel
+[ "$ended" -eq 75 ] || fail "with no secret to keep it ended $ended, not 75"
+[ -z "$said" ] || fail "a line was said with no secret to key its sum: $said"
+[[ $why == *"no secret to key a line's sum by could be kept"* ]] ||
+	fail "why no line was said wasn't: $why"
+left=$(find "$STATE_DIRECTORY" -name 'sum-secret*' ! -path "$secret" | wc -l)
+[ "$left" -eq 0 ] || fail "a secret that couldn't be kept was left behind"
+rmdir -- "$secret"
+asked typed/kestrel
+[ "$saidLines" -eq 1 ] || fail "a line wasn't said once a secret could be kept: $said $why"
+
 # Asked wrongly it ends 64, and its help ends 0.
-for words in "" "read" "read kestrel" "read Kestrel $folder" "write kestrel $folder"; do
+for asking in "" "read" "read kestrel" "read Kestrel $folder" "write kestrel $folder"; do
 	ended=0
-	read -ra each <<<"$words"
+	read -ra each <<<"$asking"
 	bash "$typed" "${each[@]}" </dev/null >/dev/null 2>&1 || ended=$?
-	[ "$ended" -eq 64 ] || fail "asked as '$words' it ended $ended, not 64"
+	[ "$ended" -eq 64 ] || fail "asked as '$asking' it ended $ended, not 64"
 done
 bash "$typed" --help | grep -q '^USAGE$' || fail "its help has no usage"
 
-# With nowhere to keep its place it reads none, and says 75.
+# With nowhere to keep its secret or its place it reads none, says so
+# and ends 75.
 ended=0
 echo '{"unit":"typed/kestrel","fields":{}}' |
-	STATE_DIRECTORY=$work/nowhere bash "$typed" read kestrel "$folder" >/dev/null 2>&1 || ended=$?
+	STATE_DIRECTORY=$work/nowhere bash "$typed" read kestrel "$folder" \
+		>/dev/null 2>"$work/why" || ended=$?
 [ "$ended" -eq 75 ] || fail "with no state folder it ended $ended, not 75"
+grep -qF "no secret to key a line's sum by could be kept" "$work/why" ||
+	fail "with no state folder it didn't say why it read none"

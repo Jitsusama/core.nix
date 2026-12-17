@@ -88,6 +88,14 @@ by, every commit the base lacks is replayed, and the answer says
 so. `restack` still replays each branch as git does; it isn't
 judged by trunk.
 
+A replay that halts counts the commits still to replay that
+change a file now in conflict, and names them, since git replays
+a commit at a time and each may halt there again. On 16 December
+a branch of several commits, replayed onto a main that had gained
+about 250, halted five times over a list both had added to, and
+no halt said that more were to come. A resumed halt says the
+same of what is left, and so does a `restack`'s.
+
 The tool is marked sequential, so pi runs any batch holding a
 `work` call one call at a time, in the order written. Side by side,
 a resume once read the tree before the `git add` written ahead of
