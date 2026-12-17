@@ -35,6 +35,8 @@ import {
 	ownInRoom,
 	secondsLeft,
 	type TreeLine,
+	type TreesArriving,
+	treesHere,
 } from "./arrive-tree.ts";
 import { comesWithout, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
@@ -54,7 +56,6 @@ import {
 	putBackBefore,
 } from "./older-logs.ts";
 import { isReadForm, type Placing, placeSession } from "./place-session.ts";
-import type { Room } from "./room-tree.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import {
 	inTurnByName,
@@ -143,7 +144,7 @@ export type ArrivalLine =
 	  };
 
 /** What arriving needs; its scratch, sessions and unzip bound place the session. */
-export interface Arriving extends Placing {
+export interface Arriving extends Placing, TreesArriving {
 	readonly exec: Exec;
 	/** The handover folder the carrying machine wrote: `handover/<machine>/`. */
 	readonly from: string;
@@ -211,12 +212,6 @@ export interface Arriving extends Placing {
 	readonly turns?: TreeTurn;
 	/** The work broker's records; its own folder unless a test names one. */
 	readonly records?: string;
-	/**
-	 * On a room, the trees folder its sessions share and the store they
-	 * borrow, where a tree placed in that folder is made; left out on any
-	 * other machine, which takes no tree there.
-	 */
-	readonly room?: Room;
 	/**
 	 * What works in a folder, asked before a returning session's earlier
 	 * tree on a room is put aside; what the machine says unless a test
@@ -321,12 +316,13 @@ async function arriveTimed(
 					// only the records that changed since the last.
 					memory: arrivalMemory(records, handover.session),
 				};
-	// Trees made together ask the machine's store for a branch of
-	// origin in turn: two fetches of one name into it refuse.
-	const here = { home, trees, room: arriving.room, inTurn: inTurnByName() };
 	// One record is written at a time, however many trees are made
 	// together: each writing opens the records the one before it wrote.
 	const written = oneAfterAnother();
+	// Trees made together ask the machine's store for a branch of
+	// origin in turn: two fetches of one name into it refuse.
+	const made = treesHere(arriving, handover.fence, holding, written);
+	const here = { home, trees, inTurn: inTurnByName(), ...made };
 	// Every arrival on the machine makes its trees among the same few.
 	const turn = arriving.turns ?? machinesTurns(arriving.clock, arriving.signal);
 	const bring = (tree: HandedTree) => async (): Promise<Brought> => {

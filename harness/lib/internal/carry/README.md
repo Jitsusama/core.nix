@@ -91,7 +91,8 @@ command the carry runs inside its session's fence, taking what it
 wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`, `arrive-branches.ts` for those other
-branches made where none of their name stands,
+branches made where none of their name stands, `fenced-git.ts` for a
+tree's git run inside the arriving session's fence,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`,
 `earlier-kept.ts` for the trees put aside listed as kept work, which
