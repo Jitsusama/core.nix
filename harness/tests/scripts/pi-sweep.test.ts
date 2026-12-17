@@ -244,17 +244,20 @@ it(
 	CASE_MS,
 );
 
-// Run everywhere, since it won't sweep wherever it runs: where it can't
-// see every process, for that, and elsewhere for the quests, which
-// aren't where a fresh home keeps them.
-everywhere(
-	"says its own pain when it won't sweep, given only a PATH and a home",
+// Run wherever the processes can be seen or not, since it won't sweep
+// anywhere: its git won't run. Not as root, which says no pain, since
+// root's files in the count are ones the sessions couldn't use.
+everywhere.skipIf(process.getuid?.() === 0)(
+	"says its own pain when it won't sweep, with no program on its PATH",
 	async () => {
-		// As a system unit starts it: no XDG folder named, no realm, and
-		// nothing of a session's.
+		// Thinner than a system unit starts it: no XDG folder named, no
+		// realm, nothing of a session's, and a PATH that holds nothing, so
+		// a mark that came to need node, a script or a shell found by PATH
+		// would say none.
 		const home = mkdtempSync(join(tmpdir(), "pi-sweep-"));
 		made.push(home);
-		const thin = { PATH: process.env.PATH, HOME: home };
+		mkdirSync(join(home, "bin"));
+		const thin = { PATH: join(home, "bin"), HOME: home };
 		const pi = join(home, ".local", "state", "pi", "agentic-harness.pi");
 
 		const ran = await run(
@@ -265,9 +268,9 @@ everywhere(
 
 		expect(ran, "how the run ended").toMatchObject({ code: 1 });
 		expect(
-			logLines(join(pi, "work")).map((line) => typeof line.failed),
+			logLines(join(pi, "work")).map((line) => String(line.failed)),
 			"its log, one line saying why it didn't sweep",
-		).toEqual(["string"]);
+		).toEqual([expect.stringContaining("git won't run")]);
 		const pains = join(pi, "own-pain", "pains.jsonl");
 		expect(
 			(existsSync(pains) ? readFileSync(pains, "utf8") : "")

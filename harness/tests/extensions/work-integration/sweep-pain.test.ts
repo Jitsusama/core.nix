@@ -27,8 +27,8 @@ const run = {
 	throws: undefined as string | undefined,
 };
 
-/** The door a program's pain is said through, which a case can shut. */
-const door = { hangs: false };
+/** The door a program's pain is said through, which a case can shut or break. */
+const door = { hangs: false, throws: false };
 
 vi.mock("../../../lib/core/work/sweep.ts", () => ({
 	sweepEndedTrees: async (): Promise<SweepOutcome> => {
@@ -49,8 +49,10 @@ vi.mock("../../../lib/internal/pain/said.ts", async (original) => {
 		await original<typeof import("../../../lib/internal/pain/said.ts")>();
 	return {
 		...real,
-		sayProgramPain: (...asked: Parameters<typeof real.sayProgramPain>) =>
-			door.hangs ? new Promise(() => {}) : real.sayProgramPain(...asked),
+		sayProgramPain: (...asked: Parameters<typeof real.sayProgramPain>) => {
+			if (door.throws) return Promise.reject(new Error("the door broke"));
+			return door.hangs ? new Promise(() => {}) : real.sayProgramPain(...asked);
+		},
 	};
 });
 
@@ -66,9 +68,12 @@ beforeEach(() => {
 	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
 	vi.stubEnv("XDG_DATA_HOME", join(root, "data"));
 	vi.stubEnv("PI_SWEEP_ARMED", join(root, "armed"));
+	// Whatever account runs the suite: as root the sweep says nothing.
+	vi.spyOn(process, "getuid").mockReturnValue(1000);
 	run.outcome = undefined;
 	run.throws = undefined;
 	door.hangs = false;
+	door.throws = false;
 });
 afterEach(() => {
 	vi.useRealTimers();
@@ -148,10 +153,20 @@ it("says a sweep that stopped judging with ended trees left", async () => {
 	expect(painsSaid()).toEqual([UNJUDGED]);
 });
 
-it("says it once of a run that left trees unjudged two ways", async () => {
+it("says a sweep that stopped judging with another provider's trees left", async () => {
+	expect(
+		await sweeps({ kept: [KEPT], othersLeft: 232 }),
+		"how the sweep ended",
+	).toBe("ran");
+
+	expect(painsSaid()).toEqual([UNJUDGED]);
+});
+
+it("says it once of a run that left trees unjudged every way", async () => {
 	await sweeps({
 		kept: [KEPT],
 		endedLeft: 52,
+		othersLeft: 232,
 		idleUnjudged: "a take failed",
 		othersUnjudged: "a judgement threw",
 	});
@@ -159,9 +174,17 @@ it("says it once of a run that left trees unjudged two ways", async () => {
 	expect(painsSaid()).toEqual([UNJUDGED]);
 });
 
-it("says nothing of a sweep that judged every tree, whatever it kept", async () => {
-	// Kept by rule and left by a host's pace: a run that took none.
-	await sweeps({ kept: [KEPT, KEPT], pacedLeft: 2, idleLeft: 7 });
+it("says nothing of a sweep that kept trees by rule or left idle ones", async () => {
+	// Kept by rule, left by a host's pace, and the idle share, which is
+	// bounded by count on purpose: a run that took none.
+	await sweeps({
+		kept: [KEPT, KEPT],
+		pacedLeft: 2,
+		idleLeft: 7,
+		idleWorktreesLeft: 3,
+		idleProvidedLeft: 4,
+		idlePast: true,
+	});
 
 	expect(painsSaid()).toEqual([]);
 });
@@ -186,6 +209,7 @@ it("says nothing of a sweep that stood down, before it began or part way", async
 		endedLeft: 52,
 		stoodDownFor: "a call the person is on",
 	});
+	await sweeps({ othersLeft: 232, stoodDownFor: "an armed switch" });
 
 	expect(painsSaid()).toEqual([]);
 });
@@ -230,6 +254,25 @@ it("ends as it did where the count can keep no line", async () => {
 	).toBe("partly");
 });
 
+it("ends as it did where the count's door throws", async () => {
+	door.throws = true;
+
+	expect(await sweepFails(), "how the sweep ended").toBe("failed");
+	expect(
+		await sweeps({ kept: [KEPT], endedLeft: 52 }),
+		"how the next ended",
+	).toBe("ran");
+});
+
+it("leaves no wait behind it once the count has answered", async () => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+	await sweepFails();
+
+	expect(painsSaid()).toEqual([FAILED]);
+	expect(vi.getTimerCount(), "the waits still set").toBe(0);
+});
+
 it("says nothing as root, whose files the sessions couldn't use", async () => {
 	vi.spyOn(process, "getuid").mockReturnValue(0);
 
@@ -247,15 +290,14 @@ it("waits two seconds and no longer on a count that never answers", async () => 
 		end = how;
 		return how;
 	});
-	// Until the run has come to its wait, or ended with none; a run that
-	// does neither fails the case at its turns' end.
-	for (
-		let turns = 0;
-		turns < 10_000 && vi.getTimerCount() === 0 && end === undefined;
-		turns++
-	) {
+	// Until the run has come to its wait, or ended with none, by the real
+	// clock, which a loaded disk's reads go by; a run that does neither
+	// in five seconds fails the case below.
+	const until = Date.now() + 5000;
+	while (vi.getTimerCount() === 0 && end === undefined && Date.now() < until) {
 		await new Promise((turn) => setImmediate(turn));
 	}
+	expect(vi.getTimerCount(), "the waits the run has set").toBe(1);
 
 	await vi.advanceTimersByTimeAsync(1999);
 	expect(end, "how it ended, a millisecond short of two seconds").toBe(
