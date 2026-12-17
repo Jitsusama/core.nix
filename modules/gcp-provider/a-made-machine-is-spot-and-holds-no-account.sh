@@ -10,8 +10,8 @@
 # - It offers its four shapes, each a line of JSON with the facts a node
 #   reads, in bytes, and what its build declares, its strict fence's
 #   `runs` the store's strict launcher as worker, then `--`, letting
-#   in no builder, forge or secret and saying it holds no agent's
-#   session, its fenced agents' fence the same but for that word, and
+#   in no builder, forge or secret, its fenced agents' fence the
+#   same, no level saying it holds no agent's session, and
 #   the person's `none` letting in nothing either, run by the store's
 #   unfenced launcher as worker, so a fenced agent's start may land
 #   on what it makes, and that each holds as many sessions at most as
@@ -206,8 +206,8 @@ jq -se --argjson sessions "${sessions}" 'all(.[]; .facts.system == "linux" and .
   and (.facts.declared.fence.strict.runs_beside as $b | .facts.declared.fence | all(.[]; .runs_beside == $b))
   and (.facts.declared.fence.none.runs[0] | test("^/nix/store/[a-z0-9]{32}-run-as-worker-none$"))
   and .facts.declared.fence.none.runs[1:] == ["--"]
-  and (.facts.declared.fence.fence | del(.runs, .runs_beside)) == (.facts.declared.fence.strict | del(.runs, .runs_beside, .holds_no_agent))
-  and .facts.declared.fence.strict.holds_no_agent == true
+  and (.facts.declared.fence.fence | del(.runs, .runs_beside)) == (.facts.declared.fence.strict | del(.runs, .runs_beside))
+  and (.facts.declared.fence | all(.[]; has("holds_no_agent") | not))
   and (.facts.declared.fence.fence.runs[0] | test("^/nix/store/[a-z0-9]{32}-run-as-worker-fence$"))
   and .facts.declared.fence.fence.runs[1:] == ["--"]
   and .facts.declared.fence.strict.builders == [] and .facts.declared.fence.strict.forges == []
@@ -387,6 +387,22 @@ HOST_KEY=AAAAC3NzaC1lZDI1NTE5AAAAIACellsOwnHostKeyACellsOwnHostKeyACellsOwn \
   "${provider}" link --realm work "${place}" </dev/null || fail "its second link failed"
 [[ "$(cat "${places}/${place}/known_hosts")" = "${kept}" ]] ||
   fail "it took a host key the VM published after its first link"
+
+# A bulk stream goes as the link does, by the link's key to the mycelium
+# account, compressed and with no terminal, and asks the far end of the
+# stream there, so the bytes cross raw both ways.
+: >"${ASKED}"
+"${provider}" bulk --realm work "${place}" </dev/null || fail "its bulk stream failed"
+bulk_call=$(grep "^ssh	" "${ASKED}" || true)
+[[ "$(grep -c . <<<"${bulk_call}")" = 1 ]] || fail "its bulk stream sshed other than once: ${bulk_call}"
+grep -q "^ssh	-F	/dev/null	-T	" <<<"${bulk_call}" ||
+  fail "its bulk stream sshed with a terminal or an ssh config"
+for option in "-i	${places}/${place}/key" "-o	Compression=yes" "-o	ClearAllForwardings=yes" \
+  "-o	HostKeyAlias=${place}"; do
+  grep -qF "	${option}	" <<<"${bulk_call}" || fail "its bulk stream sshed without ${option}"
+done
+grep -q "	mycelium@${place}	mycelium	bulk	--realm	work$" <<<"${bulk_call}" ||
+  fail "its bulk stream didn't ask the mycelium account for its end of the stream"
 
 # A call that finds a master answering starts none.
 : >"${ASKED}"
@@ -1672,6 +1688,9 @@ said=$(MYCELIUM_ASKER=SOME.agent-7 "${provider}" make c3-standard-4-spot --lasti
 : >"${ASKED}"
 if "${provider}" link --realm personal "${place}" 2>/dev/null; then
   fail "it linked a machine of the realm personal"
+fi
+if "${provider}" bulk --realm personal "${place}" 2>/dev/null; then
+  fail "it carried a bulk stream to a machine of the realm personal"
 fi
 [[ ! -s "${ASKED}" ]] || fail "it reached for a machine of the realm personal"
 

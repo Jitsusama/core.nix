@@ -89,7 +89,8 @@ keyed, and costs its ask that word alone.
 | `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
-| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)) |
+| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)); where `arrangement` holds the one key `bearing` it is the realm's bearing, answered `{"Bearing": {"text", "sha256", "at", "from"}}`, the bearing the node then holds ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
+| `{"LayBearing": {"text"}}` | `{"Bearing": {"text", "sha256", "at"}}`, the realm's bearing as the node keeps it, the person's standing words to every session of the realm, laid whole at a node no machine made by the person's own login or an agent shown unfenced ([A Realm's Bearing](the-socket/a-realms-bearing.md#a-realms-bearing)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -2119,7 +2120,14 @@ as the judging node saw it, and of those it heard change, the first
 by name acts, names held byte against byte, itself among them; while
 it has met one it has not yet seen change, it acts on nothing, as
 it does for 180 s from its own first look, when a link may not yet
-have spoken of a machine that looks. A
+have spoken of a machine that looks. It says `armed` beside it, a
+yes from the look at which it acts by root's file and a no while it
+only looks, and a node of an older build says none and may be armed:
+a node that says it is armed stands down to none that says it only
+looks and waits on none of them, and one that says it only looks
+stands down to any it hears that doesn't say so, whatever their
+names. An `armed` that is no yes or no is read as none said, and the
+reader's log is told. A
 machine that says it no more is judged no longer and stays met while
 its record is held: said again as it was, it is one whose word has
 stood since it was first met, and said again changed it is heard.
@@ -2400,7 +2408,11 @@ that hears a worker add to the file as they refuse, so no clock keeps
 it. A machine that counts and refused nothing says `day` and `bar`
 alone. A refusal whose count can't be written within 20 tries of the
 file's lock, a millisecond apart, is refused all the same and left
-out, so the count is a floor. `unlike` is absent
+out, so the count is a floor. The refusal that makes a kind's count of
+the day 3 is said in the log, once that day: `mycelium: NAME was
+refused 3 times this UTC day on this machine, the bar at which a
+refusal counts as a pain of the machine`, with the kind's name, in
+words that stay as they are for whatever follows the log. `unlike` is absent
 from a node built before the word, from a measure that stands in for
 another machine, where mycelium's folder doesn't stand, and where a
 node hears a count in a shape it doesn't know, under a name no kind
@@ -4721,8 +4733,11 @@ machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /var/empty names one ``.
 A run a worker machine beside asked, which may name no folder, is told
-neither: it begins in the scratch of its quest or is refused as
-beginning nowhere. Where the account its launcher runs it as can't enter
+neither: it begins in the scratch of its quest, or at a commit in
+the folder this machine laid for it, read again as it is entered,
+or is refused as beginning nowhere, `the folder it would enter
+isn't the one its commit was laid in` where what was laid there
+leads elsewhere. Where the account its launcher runs it as can't enter
 that scratch, a run a machine beside hands on is refused before anything
 runs, in words that name no folder to ask with: `` tern can't begin
 this in /srv/scratch/QEST-20261206-TIDING/tmp, since its launcher
@@ -6440,13 +6455,15 @@ or stands, no session is told who is behind its asker, and nothing
 tells the asker so.
 
 A sprout a session asks through its node's worker socket (The Worker
-Socket) is said apart. Its command hands its lane no seed, and its
+Socket) is said apart. Its command hands its lane no seed, but
+where it names `quest_as`, and its
 node says an `asked` of it all the same: `by` the cell
 whose session asked, `at` when it counted the start, `words` the hash
 a seed of what the lane is told first and no link would have (the
 SHA-256 of those first words, byte for byte as the lane's command
 hands them to its session, then one line feed, so a session hashes what
-it was handed and parses nothing), `asker` the session that asked,
+it was handed and parses nothing), or the hash of its seed where it
+was handed one, `asker` the session that asked,
 above, and, where it could read how the asking hold stood, among
 those up to three keys more. A node from before this says one only
 where it could read how that hold stood. `"joined":
@@ -7695,9 +7712,8 @@ log says so by the sprout's id. A node from before `quest_as`
 refuses a sprout that says it, as any field it doesn't know, naming
 the field, and begins nothing: its asker asks once more without the
 key and learns the id once the session is up. A worker's session's
-sprout takes no `quest_as` in this build: the worker socket (The
-Worker Socket) refuses the key as one it doesn't know, so a cell on
-a worker machine asks without it.
+sprout names the id on these terms too (The Worker Socket), its
+lane handed a seed as a sprout naming its `asker` is.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
@@ -8692,11 +8708,22 @@ The log says one line of each steer that says a surface, before
 anything else of the steer is judged, so whether it is then told or
 refused: the sprout's three lines, opening `a steer` where those
 open `a sprout`, each WHY the sprout's own. A wake leaves no line,
-so it bears none; an ordered carry and a session's own carry, which
-the node writes itself, bear none; and a steer that goes through a
-link to a session on another machine bears none, since no link
-carries the word. Each of those is answered no `surface`, though
-the log says its line. A node from before `surface` passes it over
+so it bears none; and an ordered carry and a session's own carry,
+which the node writes itself, bear none. Each of those is answered
+no `surface`, though the log says its line. A steer that goes
+through a link to a session on another machine bears no `asked` on
+its line either, which the far end writes: where the node checked
+who asked and proved the surface, its link says the word to that
+end (A Link, `Steer`), and where this machine made that one its
+node's mark of the steer bears it (The Person's Marks). The answer
+says `"surface": WORD` once that mark is laid, and no `surface`
+where none was: from a machine this one didn't make, of a steer
+that names another writer, where that node laid no mark in time,
+and from an end built before the word, which drops it unread. A
+steer a page asked crosses only so marked: the link sends it to no
+end built before the word, and the far end refuses it where no
+mark of it was laid, each saying the way (A Link, `Steer`). A
+node from before `surface` passes it over
 as any field it doesn't know, tells the steer and answers no
 `surface`: an asker reads from the answer whether its surface was
 laid, and asks nothing again.
@@ -11597,9 +11624,11 @@ leaves one (above, the road `run`) is asked of a session's run at
 a commit and never of the person's own, which it would be were
 the person's read as the agent's it is fenced as. `mycelium run`
 refuses `--folder` and `--input`
-beside `--commit` as they are typed. A worker machine's session can't
-ask one yet: its worker socket takes no `"commit"`, and `mycelium
-run` says so with nothing asked. A node that places it on another
+beside `--commit` as they are typed. A worker machine's session asks
+one of its worker socket, as it asks any run of a machine it names:
+the machine, the commit and the command beside it ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), which its node asks
+itself as the run above. A node that places it on another
 machine asks it of the link that reaches it with the `"command"`
 empty again beside `"commit"` as it came.
 
@@ -11713,8 +11742,9 @@ there for whoever asks the name: what a cell on one machine needs
 done on another that no account's run may do, as what only root may.
 A machine declares its acts in `acts` of `declared.json`,
 `{"<name>": {"runs": [words], "does": "a line", "apart_s":
-seconds}}`, a name being one to 64 small letters, digits and dashes,
-`does` and `apart_s` each left out where the machine names none. The
+seconds, "hyphae": [ids]}}`, a name being one to 64 small letters,
+digits and dashes, `does`, `apart_s` and `hyphae` each left out
+where the machine names none. The
 node takes them only
 from a declaration sealed as for `runs`, read again at every ask,
 and only where the first of an act's words is a whole path. It
@@ -11730,8 +11760,8 @@ row whose name is none, that isn't in that shape or that runs no
 words is left out, and the others stand; so is one whose `apart_s`
 is anything but a whole number from 1 to 4294967295, which is never
 read as an act held apart by nothing, and so is one that holds any
-key but `runs`, `does` and `apart_s`: a key read past is `apart_s`
-misspelt as soon as it is anything, and an act run unheld is worse
+key but `runs`, `does`, `apart_s` and `hyphae`: a key read past is
+one of them misspelt as soon as it is anything, and an act run unheld is worse
 than an act not run. The node's log says each of those two, once for
 what the row holds, again when that changes and again where the row
 was read in between, and not at each read: as `the act <name> isn't
@@ -11739,7 +11769,8 @@ read, so it's left out: its "apart_s" holds <what it held>, and the
 seconds its runs are held apart are a whole number from 1 to
 4294967295, or the key is left out`, and as `the act <name> isn't
 read, so it's left out: its row holds the key <key>, and a row holds
-"runs", "does" and "apart_s" and no other`, the first such key as
+"runs", "does", "apart_s" and "hyphae" and no other`, the first such
+key as
 they sort, said before its `apart_s` where both are so, what it held
 and the key each as JSON says it, cut at 64 letters. What was said
 is kept in the node's memory alone, so a node started again says
@@ -11761,8 +11792,8 @@ run. What a node sends on is made of the name, the machine and who
 it judged asks, and of nothing else a run said beside its act. The
 declaration is the grant: whoever a run is taken from may ask any
 act a machine declares, in any fence, as often as it likes but for
-the seconds a machine holds an act's runs apart (below), and
-reads all the act writes. `asker` is the address of the cell
+the seconds a machine holds an act's runs apart and the hyphae it
+declares an act for (each below), and reads all the act writes. `asker` is the address of the cell
 asking, as the node asked proved its session by the kernel and pi's
 records, never by what the asking command names; where it proves
 none it says none. One asking at a socket has it cleared, unless
@@ -11860,6 +11891,38 @@ node's to keep: a node from before `apart_s` reads past the word and
 holds nothing apart, as every node did of any key it didn't know
 until a row was held to its three keys; a node since leaves such a
 row out, above.
+
+An act whose row says `hyphae` runs only for sessions of the hyphae
+it names, each by its id, `HYPH-` or `QEST-`, a date and six letters
+or digits, the same hypha under either word. It is judged on the
+machine that declares the act, as the act is about to run, and by
+no word of the ask: the node reads the hypha of the asking session
+from the presence it holds of it, found by the asker's address and,
+together, the machine the ask came from or the worker it says it
+was asked on, so a session of the same address on another machine
+lets nothing. The person is no session and is held to no hypha: an
+act they ask runs. A session of another hypha is refused, with
+nothing run, as `<machine> runs <name> only for sessions of <hypha>,
+and yours is of <hypha>. Ask it from a session of one of those, or
+have its declaration there name yours`, the hyphae named said as the
+first and, where there are more, `and <n> more`; and a session the
+node holds no presence of, one whose presence names no hypha or
+what is no id, and an agent no session was proved for, as
+`<machine> runs <name> only for sessions of <hypha>, and its node
+holds no hypha of yours. Ask it from a session of one of those`. A
+row whose `hyphae` names none, or holds what is no hypha's id, runs
+for no one, the person among them, and is refused as `<machine>'s
+act <name> names the hyphae it runs for, and what it names is none
+or no hypha's id, so it is run for no one`, then what mends it,
+whose that is and the telling; one whose `hyphae` is no list of
+words is no act, as any row out of shape. This is a filter and no
+proof: the hypha a node holds of a session is what that session's
+own node said of it, and a session writes its own presence. It keeps
+an act from the sessions it wasn't declared for; it holds nothing
+against a node that says otherwise of its session, so no act is
+declared whose harm depends on who asked. A node from before the
+key leaves a row that says it out, above, so a row says it only
+once every node that reads it runs such a build.
 
 It is refused, with nothing run, and each refusal ends with the ask
 that works from where its asker stands or, where no ask does, says

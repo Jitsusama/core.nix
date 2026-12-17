@@ -91,8 +91,12 @@
 //! file, for itself and all it starts: each of those runs git in the
 //! clone or in none, the keep sent from it and the Mac's beside it
 //! among them, and nix fetches each input of core's as an archive, with
-//! no git. Only the git that makes the clone isn't told it, since told
-//! of a folder not yet there it makes none ([`asking`]).
+//! no git. Of the keep it sends, nix-offload heeds the name in the gits
+//! that find the base and main's quarantine list, and takes it off those
+//! that read the clone to send it. Only the git that makes the clone
+//! isn't told it, since told of a folder not yet there it makes none
+//! ([`asking`]). A clone whose git folder can't be named from the root
+//! is kept from nothing: the keeper says so and ends ([`own`]).
 
 use std::env;
 use std::io;
@@ -226,10 +230,17 @@ pub fn main(follow: Option<&Path>, here: bool) {
     let url =
         env::var("CHANGED_CHECKS_REPOSITORY").unwrap_or_else(|_| crate::REPOSITORY.to_owned());
     let clone = crate::state().join("changed-checks/main");
+    let own = match own(&clone) {
+        Ok(own) => own,
+        Err(why) => {
+            eprintln!("changed-checks: {why}");
+            return;
+        }
+    };
     // SAFETY: the keeper is this program's whole run and this is its
     // first act, before it starts a thread or a program, so nothing
     // reads the environment while it changes.
-    unsafe { env::set_var(COMMON, own(&clone)) };
+    unsafe { env::set_var(COMMON, own) };
     let mut keeper = Keeper::default();
     let mut aside = None;
     eprintln!(
@@ -453,12 +464,26 @@ pub fn check_out(url: &str, clone: &Path, head: &str) -> Result<(), String> {
 /// are in, over a `commondir` file in its git folder.
 pub const COMMON: &str = "GIT_COMMON_DIR";
 
-/// The git folder of the keeper's `clone`, named from the root: git reads
-/// a name that isn't as one from the folder it runs in, which the keeper
-/// changes.
-pub fn own(clone: &Path) -> PathBuf {
+/// The git folder of the keeper's `clone`, named from the root, or why it
+/// can't be: git reads a name that isn't as one from the folder it runs
+/// in, which the keeper changes to the clone, where it would name a
+/// folder inside the tree, which a commit can make.
+pub fn own(clone: &Path) -> Result<PathBuf, String> {
+    named(clone, |own| std::path::absolute(own))
+}
+
+/// [`own`], its name made whole by `absolute`.
+fn named(
+    clone: &Path,
+    absolute: impl FnOnce(&Path) -> io::Result<PathBuf>,
+) -> Result<PathBuf, String> {
     let own = clone.join(".git");
-    std::path::absolute(&own).unwrap_or(own)
+    absolute(&own).map_err(|error| {
+        format!(
+            "{} can't be named from the root, so no head is kept from it: {error}",
+            own.display()
+        )
+    })
 }
 
 /// Git asked `arguments`, in `folder` when one is named. Asked to make

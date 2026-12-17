@@ -111,6 +111,7 @@ pub(super) fn sent_on<S: Store>(
         ));
     }
     asked.looser(shared, hold).map_err(|why| {
+        super::super::unlike::counted(shared, crate::unlike::Kind::SproutFence, None);
         format!(
             "{why}, so its lane would be strict, which no machine beside {this} begins, \
              and that one is being emptied: ask again once {hold}'s session has moved"

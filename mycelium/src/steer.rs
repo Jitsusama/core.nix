@@ -33,7 +33,7 @@ use crate::record::{Session, State};
 pub use acts::acts;
 use acts::{ACTS, AGAIN, ANSWERING, MACHINE, MOVES, PARK, WAKE};
 pub use asked::{Crossed, claims_the_person};
-pub use marked::{Written, sum};
+pub use marked::{Named, Written, sum};
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:

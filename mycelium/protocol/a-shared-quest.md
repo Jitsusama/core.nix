@@ -1590,8 +1590,8 @@ heard by one watch of the folders that hold them. Where that
 watch can't hear them all, no look rests and the log says so
 once. A look rests where its link's last whole
 look said nothing, nothing was heard on the link since, nothing it
-asked, owes or put off is left, no ledger is held back unwritten,
-both that watch and the watch of the quests' files hear, the
+asked, owes or put off is left, no ledger it minds is held back
+unwritten, both that watch and the watch of the quests' files hear, the
 machines the node's links reach are the same, and nothing moved
 since that the link minds: a link with a worker minds any mark
 and the ledgers of the quests it said to that worker or passed
