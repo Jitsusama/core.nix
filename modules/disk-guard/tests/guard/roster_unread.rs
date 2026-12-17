@@ -1,6 +1,6 @@
-//! What the hosts' rosters say of the sessions and hyphae they hold
-//! where they don't read whole: nothing, so what did read rules
-//! nothing out.
+//! What the hosts' rosters and the brokers' records say of the
+//! sessions, hyphae and trees they hold where they don't read
+//! whole: nothing, so what did read rules nothing out.
 
 use disk_guard::parks::Parks;
 use disk_guard::snapshots::Boot;
@@ -23,8 +23,10 @@ const STARVED: &str = "DISK_GUARD_TEST_ROSTERS_OUT_OF_OPEN_FILES";
 // for the session was nobody's. A roster unread so says nothing, as
 // does a folder of them that is there and won't list: no tree is
 // idle or nobody's, any hypha may be worked on, every hypha going is
-// lived on, and a tree a record names is held. The case runs again
-// in a process left one open file, which the folder's listing takes.
+// lived on, and a tree a record names is held. A broker's record
+// unread so may name any tree, so which are held is answered by why
+// they aren't read. The case runs again in a process left one open
+// file, which a folder's listing takes.
 #[test]
 fn a_roster_no_file_could_be_opened_for_rules_nothing_out() {
     if std::env::var_os(STARVED).is_none() {
@@ -71,8 +73,10 @@ fn a_roster_no_file_could_be_opened_for_rules_nothing_out() {
         let lived = session_trees(&read, Some(&sessions), rests, "boot", |_, _| false);
         let made = names_a_quest(None, Some(unnamed));
         let unheld = unheld_trees(&records, &read, rests, |_, _| false);
-        let mut held = held_trees(&records, rests, |_, _| false);
-        held.sort();
+        let held = held_trees(&records, rests, |_, _| false).map(|mut held| {
+            held.sort();
+            held
+        });
         let lived = (lived.trees, lived.unlisted);
         (idle, worked, made, lived, (unheld, held))
     };
@@ -81,7 +85,7 @@ fn a_roster_no_file_could_be_opened_for_rules_nothing_out() {
     let starved = crate::left_one_descriptor(|| found(&rosters, &unnamed));
     let tree = |tree: &str| PathBuf::from(tree);
     let going = || vec![tree("/t/idle"), tree("/t/lived")];
-    let why = |folder: &Path, fault: &str| Some(format!("{}: {fault}", disk_guard::quoted(folder)));
+    let why = |folder: &Path, fault: &str| format!("{}: {fault}", disk_guard::quoted(folder));
     assert_eq!(
         whole,
         (
@@ -89,7 +93,7 @@ fn a_roster_no_file_could_be_opened_for_rules_nothing_out() {
             Some(HashSet::from(["ABC123".to_owned()])),
             false,
             (vec![tree("/t/lived")], None),
-            (vec![tree("/r/ended")], vec![tree("/r/hosted")]),
+            (vec![tree("/r/ended")], Ok(vec![tree("/r/hosted")])),
         ),
         "read whole, a host's roster didn't keep its hypha's tree from the idle, name \
          the hypha as worked on and lived on, and hold the tree cut for its session; \
@@ -101,26 +105,29 @@ fn a_roster_no_file_could_be_opened_for_rules_nothing_out() {
             vec![],
             None,
             true,
-            (going(), why(&unlisted, "Not a directory (os error 20)")),
-            (vec![], vec![tree("/r/ended"), tree("/r/hosted")]),
+            (
+                going(),
+                Some(why(&unlisted, "Not a directory (os error 20)"))
+            ),
+            (vec![], Ok(vec![tree("/r/ended"), tree("/r/hosted")])),
         ),
         "with rosters that are there and won't list, a tree was idle or nobody's, or \
          the hyphae worked on or lived on were told from the rest, or no hypha was \
          taken as made, or a tree a record names wasn't held"
     );
-    // A broker's record the same fault keeps from being read names no
-    // tree still, so none is held by it.
+    let open_files = "Too many open files (os error 24)";
     assert_eq!(
         starved,
         (
             vec![],
             None,
             true,
-            (going(), why(&rosters, "Too many open files (os error 24)")),
-            (vec![], vec![]),
+            (going(), Some(why(&rosters, open_files))),
+            (vec![], Err(why(&records, open_files))),
         ),
         "with a roster no file could be opened for, a tree was idle or nobody's, or \
          the hyphae worked on or lived on were told from the rest, or no hypha was \
-         taken as made, or why wasn't told by the folder alone"
+         taken as made, or why wasn't told by the folder alone, or the trees held \
+         were told with a broker's record unread"
     );
 }

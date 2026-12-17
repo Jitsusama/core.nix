@@ -529,9 +529,14 @@ name.
   alone, so no tree is idle or nobody's, any hypha may be worked
   on, every hypha going is lived on, and each tree a broker's
   record names is held, until the rosters read
-  (`workspaces::hosted_in`). Known and left: a broker's record the
-  same fault keeps from being read still names no tree, so none is
-  held by it. Known and left: the
+  (`workspaces::hosted_in`). A broker's record unread so, or a
+  folder of them that is there and won't list, may name any tree
+  and a holder that runs: until they read no tree is nobody's, no
+  tree's build is finished whatever its hypha or its branch says,
+  and every build and store root keeps as one a live session works
+  beside (`workspaces::held_trees`), which the same line of the log
+  says by the records' folder. A snapshot such a record names is
+  kept as any tree is. Known and left: the
   same fault at the folder's listing reads no marker at all, so the
   guard keeps what one that read none kept. What
   a marker holds

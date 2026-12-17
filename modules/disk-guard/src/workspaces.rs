@@ -17,6 +17,7 @@ use std::time::UNIX_EPOCH;
 mod holds;
 mod quests;
 mod started;
+mod whole;
 
 pub use holds::{Holds, holds};
 pub use quests::{Quest, Quests, Standing, Stood, Unread, cut_under, kept_under, standing};
@@ -269,7 +270,8 @@ struct Record {
 /// holds nothing. A record that can't be read names no tree, so keeps its
 /// own. While a quest's README won't read, no tree is nobody's: that quest
 /// may be at work and list any of them. Nor is one while the rosters
-/// don't read whole (`hosted_in`): they may hold any session.
+/// or the records don't read whole (`hosted_in`, `read_records`): they
+/// may hold any session, or name any holder.
 pub fn unheld_trees(
     records: &Path,
     quests: &Quests,
@@ -288,9 +290,8 @@ pub fn unheld_trees(
         .iter()
         .filter(|(_, quest)| !quest.over && !quest.parked);
     let going: Vec<&PathBuf> = at_work.flat_map(|(_, quest)| &quest.trees).collect();
-    read_records(records)
-        .into_iter()
-        .filter(|record| !record.held(&running, &hosted) && !going.contains(&&record.path))
+    let read = read_records(records).unwrap_or_default().into_iter();
+    read.filter(|record| !record.held(&running, &hosted) && !going.contains(&&record.path))
         .map(|record| record.path)
         .collect()
 }
@@ -302,12 +303,18 @@ pub fn unheld_trees(
 /// branch says: a session goes on in the tree whose branch it has just
 /// merged, to cut its next branch there. While the rosters don't read
 /// whole (`hosted_in`) they may hold any session, so each tree a
-/// record names is held.
+/// record names is held. While the records don't (`read_records`),
+/// one unread may name any tree and a holder that runs: which are
+/// held nobody can say, and why is answered in their place.
+///
+/// # Errors
+///
+/// Why the records don't read whole, by their folder.
 pub fn held_trees(
     records: &Path,
     (rosters, parks): (Option<&Path>, &Parks),
     running: impl Fn(u32, f64) -> bool,
-) -> Vec<PathBuf> {
+) -> Result<Vec<PathBuf>, String> {
     // A roster unread may hold any session, so each tree is held.
     let hosted = resting(rosters, parks).ok();
     let held = |record: &Record| {
@@ -315,33 +322,27 @@ pub fn held_trees(
             .as_ref()
             .is_none_or(|hosted| record.held(&running, hosted))
     };
-    read_records(records)
-        .into_iter()
-        .filter(held)
-        .map(|record| record.path)
-        .collect()
+    let read = read_records(records)?.into_iter();
+    Ok(read.filter(held).map(|record| record.path).collect())
 }
 
 /// The trees a tree broker's records in `records` name as snapshots,
 /// pinned at a commit and shareable between readers, held or not.
+/// Records that don't read whole (`read_records`) name none: a
+/// snapshot's build is then kept as any tree's is.
 pub fn pinned_trees(records: &Path) -> Vec<PathBuf> {
-    read_records(records)
-        .into_iter()
-        .filter(|record| record.identity["shareable"] == serde_json::Value::Bool(true))
+    let read = read_records(records).unwrap_or_default().into_iter();
+    read.filter(|record| record.identity["shareable"] == serde_json::Value::Bool(true))
         .map(|record| record.path)
         .collect()
 }
 
-/// Every record in `records` that reads, leaving out a torn one.
-fn read_records(records: &Path) -> Vec<Record> {
-    let Ok(entries) = fs::read_dir(records) else {
-        return Vec::new();
-    };
-    entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| fs::read(entry.path()).ok())
-        .filter_map(|text| serde_json::from_slice::<Record>(&text).ok())
-        .collect()
+/// Every record in `records` that reads, leaving out a torn one, or
+/// why they don't read whole (`whole::each_in`): a guard out of open
+/// files read a record it couldn't open as naming no tree, and the
+/// tree its holder still ran in as held by nobody.
+fn read_records(records: &Path) -> Result<Vec<Record>, String> {
+    whole::each_in(records, |entry| whole::told_at(&entry?.path()))
 }
 
 impl Record {
@@ -448,18 +449,14 @@ struct Hosted {
 
 /// The roster the host's file at `entry` holds: none where it is the
 /// host's lock, or torn, or can't be read; and the fault of the
-/// moment that kept it from being read, as `parks::passing` tells
-/// one, where it says nothing.
+/// moment that kept it from being read, where it says nothing
+/// (`whole::told_at`).
 fn roster_at(entry: std::io::Result<fs::DirEntry>) -> std::io::Result<Option<Roster>> {
     let path = entry?.path();
     if path.extension().is_none_or(|extension| extension != "json") {
         return Ok(None);
     }
-    match fs::read(path) {
-        Ok(read) => Ok(serde_json::from_slice(&read).ok()),
-        Err(error) if crate::parks::passing(&error) => Err(error),
-        Err(_) => Ok(None),
-    }
+    whole::told_at(&path)
 }
 
 /// Each conversation the rosters in `rosters` hold, from each host's
@@ -472,20 +469,8 @@ fn roster_at(entry: std::io::Result<fs::DirEntry>) -> std::io::Result<Option<Ros
 /// the rest. Why names the folder, as `Session::all` names its own.
 /// No folder holds no roster, as where no host runs.
 fn hosted_in(rosters: &Path) -> Result<Vec<Hosted>, String> {
-    let why = |error: std::io::Error| format!("{}: {error}", crate::quoted(rosters));
-    let entries = match fs::read_dir(rosters) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(why(error)),
-    };
-    let read: std::io::Result<Vec<Roster>> = entries
-        .filter_map(|entry| roster_at(entry).transpose())
-        .collect();
-    let rosters = read.map_err(why)?;
-    Ok(rosters
-        .into_iter()
-        .flat_map(|roster| roster.sessions)
-        .collect())
+    let rosters = whole::each_in(rosters, roster_at)?.into_iter();
+    Ok(rosters.flat_map(|roster| roster.sessions).collect())
 }
 
 /// The sessions the rosters in `rosters` hold a conversation of, or

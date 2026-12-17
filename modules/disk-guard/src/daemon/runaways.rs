@@ -615,7 +615,7 @@ impl Guard {
         // What a record's holder keeps now, read by the same processes
         // where a quest says nothing, for what is carried below.
         let held = match unread.as_slice() {
-            [] => Vec::new(),
+            [] => Ok(Vec::new()),
             _ => held_trees(&self.config, running, &parks),
         };
         // The look is where a quest that says nothing first stops a
@@ -637,8 +637,10 @@ impl Guard {
             && !unread.is_empty()
             && before.boot == tick.boot
         {
+            // A record unread may name any tree as taken up.
             let taken_up = |tree: &PathBuf| {
-                held.contains(tree) || lived.iter().any(|(lived, _)| lived == tree)
+                let held = held.as_ref().map_or(true, |held| held.contains(tree));
+                held || lived.iter().any(|(lived, _)| lived == tree)
             };
             let still = |tree: &&PathBuf| tree.exists() && !taken_up(tree);
             spent.extend(before.spent.iter().filter(still).cloned());

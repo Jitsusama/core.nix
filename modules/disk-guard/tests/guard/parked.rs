@@ -463,7 +463,7 @@ fn a_parked_sessions_trees_and_its_quests_are_held() {
     );
     assert_eq!(
         held_trees(&records, (None, &resting), ended),
-        [PathBuf::from("/t/resting")],
+        Ok(vec![PathBuf::from("/t/resting")]),
         "a parked session's tree wasn't held"
     );
     assert_eq!(

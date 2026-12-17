@@ -19,6 +19,8 @@ mod band;
 mod battery;
 #[cfg(target_os = "linux")]
 mod beats_told;
+#[cfg(target_os = "linux")]
+mod broker_unread;
 mod budgets;
 mod caches;
 mod carried;
