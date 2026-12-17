@@ -316,6 +316,22 @@ fn a_failed_check_says_cargos_last_error_lines_bounded_in_count_and_bytes() {
 }
 
 #[test]
+fn a_shell_with_no_lint_of_the_checks_is_told_as_one_and_is_no_failure() {
+    let said = "sh: line 1: lints-as-mycelium-passes-clippy: command not found\n";
+    assert_eq!(
+        read(Some(127), 4, said),
+        Checked::Unrun(
+            "what ran it ended 127 in 4 s, as a shell ends it that has no \
+             `lints-as-mycelium-passes-clippy` on its path, which the crate's shell has \
+             from the commit main's check first carried that program: sh: line 1: \
+             lints-as-mycelium-passes-clippy: command not found"
+                .to_owned()
+        ),
+        "a shell that holds no lint of the check's wasn't told as one, with what it said"
+    );
+}
+
+#[test]
 fn a_line_clippy_refuses_is_a_failure_said_in_the_lints_own_lines() {
     // As clippy said it of main on 17 December 2026, where two heads
     // each passed it alone.
