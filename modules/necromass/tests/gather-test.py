@@ -1548,6 +1548,27 @@ def the_watch_says_each_machine_as_it_is_done(realm: Realm) -> None:
     assert second.startswith("far-two  0 logs, 0 lines"), second
 
 
+def the_watch_says_a_log_left_alone_again_only_once_its_fate_changes(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(2, written=LONG_QUIET)
+    far.keep("park-workflow/parked", 2)
+    parked = f"dormant  {session(2)}  far-one  it is parked, which is no end"
+    with watched(realm, f"--daily-after={SOON}") as watching:
+        # The first pass says the parked log and the machine; the next two the machine alone.
+        said = [watching.answered.line_with("far-one") for _ in range(4)]
+        assert said[0] == parked, said
+        assert all(line.startswith("far-one  1 logs, 0 lines") for line in said[1:]), said
+        # Its park gone and its log long quiet, it has ended, which is said.
+        state = far.home / ".local/state/pi/agentic-harness.pi"
+        (state / "park-workflow/parked" / f"{session(2)}.json").unlink()
+        wrote = watching.answered.line_with(session(2))
+        assert wrote.startswith(f"wrote  {session(2)}  far-one  "), wrote
+        # A line written again, of a log grown since, is said again though it reads the same.
+        far.log(2, written=LONG_QUIET, turns=2)
+        again = watching.answered.line_with(session(2))
+        assert again == wrote, again
+
+
 def it_gathers_when_the_node_says_a_session_elsewhere_ended(realm: Realm) -> None:
     far = realm.machine("far-one")
     far.log(1)
@@ -2033,6 +2054,7 @@ def main() -> None:
         a_gatherer_asked_to_stop_ends_as_its_unit_expects,
         machines_are_asked_one_at_a_time_a_pause_apart,
         the_watch_says_each_machine_as_it_is_done,
+        the_watch_says_a_log_left_alone_again_only_once_its_fate_changes,
         it_gathers_when_the_node_says_a_session_elsewhere_ended,
         a_line_is_written_where_its_cell_ended_by_that_machines_own_necromass,
         an_end_its_node_says_was_asked_names_who_asked_it,
