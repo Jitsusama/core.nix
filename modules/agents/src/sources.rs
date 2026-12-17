@@ -540,7 +540,10 @@ impl Inputs {
     /// only seconds on. That is said of the address once (`Heard::Anew`),
     /// so its ask stands on his list, said unheard, for as long as one
     /// whose session came back without it, and an answer the node took
-    /// for the session that ended is owed again.
+    /// for the session that ended is owed again. The keep is told who
+    /// says a presence under each address too (`begun`), since a yes
+    /// kept for reach waits on such a session whenever it begins, the
+    /// address having asked at the making before or not.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let (live, beyond) = self.asking_in_reach(ms);
         let now = u128::try_from(ms).unwrap_or(0);
@@ -636,6 +639,7 @@ impl Inputs {
             })
         };
         self.kept_wants.near(&near_listed(&self.sessions));
+        self.kept_wants.begun(&saying, ms);
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }

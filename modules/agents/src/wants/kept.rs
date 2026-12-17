@@ -710,7 +710,8 @@ impl Stood {
     /// marked beside (`set_beside`), for when its session says the
     /// thing again or stands quiet without it (`Kept::heard`). A
     /// yes to a gate kept for reach is let go there, with its line:
-    /// its session is heard and raises that gate no more.
+    /// its session, or another begun under its address, is heard and
+    /// raises that gate no more (`yes_asked_else`).
     fn said_beside(
         &mut self,
         record: &Value,
@@ -726,8 +727,7 @@ impl Stood {
             .or(named);
         let Some(thing) = found else {
             if self.yes_for_reach() {
-                let line = self.yes_let_go(unreached::ELSE, now_ms) + &self.unborne();
-                return (false, Some(line));
+                return (false, Some(self.yes_asked_else(now_ms)));
             }
             set_beside(&mut self.record);
             return (self.owed(), None);
@@ -944,6 +944,8 @@ impl Kept {
     /// to a gate kept for reach (kept/unreached.rs) is let go the
     /// moment its session is heard without the gate, and said: it
     /// settled that gate another way, and his yes meets no later one.
+    /// Where another session began under its address it stands
+    /// `BACK_FOR_MS` first, as an ask does (`Stood::yes_unasked`).
     #[must_use = "its lines are the journal's"]
     pub fn heard(
         &mut self,
@@ -1021,8 +1023,10 @@ impl Kept {
                     false
                 }
                 (_, true) if one.yes_for_reach() => {
-                    lines.push(one.yes_let_go(unreached::NO_MORE, now_ms) + &one.unborne());
-                    false
+                    let gone = one.yes_unasked(stands == Heard::Anew, now_ms);
+                    let kept = gone.is_none();
+                    lines.extend(gone);
+                    kept
                 }
                 (_, true) => {
                     if stands == Heard::Without && one.wordable() {
@@ -1729,7 +1733,11 @@ impl Stood {
             return woke.or(again).or_else(|| self.owed().then_some(now_ms));
         }
         let back = self.back_at? + BACK_FOR_MS;
-        let again = self.tried_at.filter(|_| self.owed());
+        // A yes kept for reach waits there only to be let go, which
+        // no handing made before puts off.
+        let again = self
+            .tried_at
+            .filter(|_| self.owed() && !self.yes_for_reach());
         Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }

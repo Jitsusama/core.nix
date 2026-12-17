@@ -11,12 +11,24 @@
 //! ask it says no more it settled another way. His yes to its gate
 //! is then let go, and meets no later raising of that gate, and his
 //! answer to its question goes as words that say how it was kept.
+//!
+//! Not so where the session that asked ended and another began
+//! under its address (`Kept::begun`): that one says its presence
+//! before it raises again what it was asking, and settled nothing
+//! by being heard without the gate. His yes then stands for the
+//! time a session back without its ask is given, and goes only to
+//! the gate raised under the id and the raising his row showed, as
+//! a guard's held row raised again at a start is, its answers
+//! marked by the act it holds (the harness's lib/guardian/wanted.ts).
+//! No yes is taken on like words: a gate's sum is of what it shows
+//! and offers, never of the act it gates, so a gate in the same
+//! words raised afresh is asked of him again (VV0WMB, 2026-12-17).
 
 use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::{Kept, Reach, Stood, capitals, let_go, quoted, raised};
+use super::{BACK_FOR_MS, Kept, Reach, Stood, capitals, let_go, quoted, raised};
 
 /// How a yes kept for reach ended: its session heard, raising no
 /// gate of that kind and asking him nothing.
@@ -24,6 +36,16 @@ pub(super) const NO_MORE: &str = "its session is heard again and raises that gat
 
 /// As `NO_MORE`, its session asking him something else.
 pub(super) const ELSE: &str = "its session asks something else now and raises that gate no more";
+
+/// How a yes kept for reach ended where another session began under
+/// its address than the one that asked, and raised no gate of that
+/// kind in the time it was given to.
+pub(super) const BEGUN: &str =
+    "another session began under its address and raises that gate no more";
+
+/// As `BEGUN`, that session asking him something else.
+pub(super) const BEGUN_ELSE: &str =
+    "another session began under its address and asks something else";
 
 /// How a yes kept for reach ended: its session raises the gate under
 /// another id, or another raising, than the one his row showed him.
@@ -74,6 +96,41 @@ impl Stood {
             quoted(self.record["since"].as_str().unwrap_or(""))
         )
     }
+
+    /// How that yes stands at `now_ms`, its address heard and asking
+    /// him nothing: the journal's line where it is let go, none
+    /// where it stands on. Its session heard again without the gate
+    /// settled it another way, and the yes goes at once. Where
+    /// another session began under its address, which the loop says
+    /// of the address (`anew`) or the keep found (`Kept::begun`), it
+    /// stands `BACK_FOR_MS` from then, kept as an unheard session's
+    /// is, and goes saying so.
+    pub(super) fn yes_unasked(&mut self, anew: bool, now_ms: i64) -> Option<String> {
+        if anew {
+            self.back_at.get_or_insert(now_ms);
+        }
+        let how = match self.back_at {
+            Some(began) if now_ms - began < BACK_FOR_MS => {
+                self.unheard = true;
+                return None;
+            }
+            Some(_) => BEGUN,
+            None => NO_MORE,
+        };
+        Some(self.yes_let_go(how, now_ms) + &self.unborne())
+    }
+
+    /// The journal's line as that yes is let go at `now_ms`, its
+    /// address asking him something else: by its session, or by
+    /// another that began under its address.
+    pub(super) fn yes_asked_else(&self, now_ms: i64) -> String {
+        let how = if self.back_at.is_some() {
+            BEGUN_ELSE
+        } else {
+            ELSE
+        };
+        self.yes_let_go(how, now_ms) + &self.unborne()
+    }
 }
 
 impl Stood {
@@ -99,9 +156,27 @@ impl Stood {
 
 impl Kept {
     /// Takes the sessions that say a presence under each address at
-    /// `now_ms` (`saying`), each by its key in the node's listing.
+    /// `now_ms` (`saying`), each by its key in the node's listing,
+    /// before what they ask is heard, and starts the wait of each
+    /// yes kept for reach under an address where some do and none is
+    /// a session that asked its gate (`said_by`): that session ended
+    /// and another began there (`Stood::yes_unasked`). The loop says
+    /// as much only of an address that asked at the making before,
+    /// which one out of reach past a redial did not. A daemon
+    /// started since holds nobody as having asked, so it starts no
+    /// wait, and a session that asked, still listed, is still there.
     pub fn begun(&mut self, saying: &HashMap<String, Vec<String>>, now_ms: i64) {
-        let _ = (&self.asks, saying, now_ms);
+        for one in &mut self.asks {
+            let askers = &one.askers.0;
+            let other = saying.get(&one.address).is_some_and(|now| {
+                let asked = askers.iter().any(|asker| now.contains(asker));
+                !now.is_empty() && !askers.is_empty() && !asked
+            });
+            if other && one.back_at.is_none() && one.yes_for_reach() {
+                one.back_at = Some(now_ms);
+                self.unwritten = true;
+            }
+        }
     }
 
     /// Marks as kept for reach each ask kept under one of
