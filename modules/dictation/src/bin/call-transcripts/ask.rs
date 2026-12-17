@@ -43,7 +43,8 @@
 //! summary may wait that the asks might have made room for, which is
 //! the cost of a wait that takes nothing. The load itself runs under
 //! the bar its group is held to, which is lifted if the load outlasts
-//! what the bar was measured over (bar.rs).
+//! what the bar was measured over (bar.rs), and the cache its reads
+//! leave of the model's own files is let go as it reads (cached.rs).
 //!
 //! And no room is begun while the memory free is under the least the
 //! machine names (`SUMMARIZER_LEAST_FREE`, in MiB, which
@@ -124,7 +125,7 @@ use terminal_kit::{Exit, Failure};
 
 use crate::freed::{self, Made, Memory, Reclaimed};
 use crate::room::{self, Rooted};
-use crate::{bar, dumps};
+use crate::{bar, cached, dumps};
 
 /// What this ends with when there's too little memory to load the model,
 /// sysexits' temporary failure, so the daemon knows to wait and ask again.
@@ -222,8 +223,9 @@ pub enum Unloaded {
 /// The model in `dir`, on `SUMMARIZER_DEVICE` (the GPU unless it's set),
 /// its compiled model kept in `SUMMARIZER_CACHE`, once the model's size
 /// and a margin are available and the model's size is free, its room
-/// asked for first, and under its group's bar only as long as bar.rs
-/// holds a load to one.
+/// asked for first, under its group's bar only as long as bar.rs
+/// holds a load to one, and the cache of its own files let go as it
+/// reads them (cached.rs).
 ///
 /// # Errors
 ///
@@ -243,8 +245,11 @@ pub fn load(dir: &Path) -> Result<LanguageModel, Unloaded> {
         .as_ref()
         .map(|socket| || room::asked_at(Path::new(socket)));
     load_after(size, &mut kernel, machine, |_| {
+        let read: Vec<&Path> = std::iter::once(dir).chain(cache.as_deref()).collect();
         bar::within(bar::HELD_FOR, bar::lift_here, || {
-            LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
+            cached::beside(&read, || {
+                LanguageModel::load(dir, &device, cache.as_deref(), Priority::Background)
+            })
         })
     })
 }

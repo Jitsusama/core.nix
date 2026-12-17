@@ -109,8 +109,17 @@ impl Told {
     /// One round: each file under `folders` opened and handed to
     /// `advise`, a failure kept and the rest gone on with.
     fn round(&self, folders: &[&Path], advise: &impl Fn(&File) -> io::Result<()>) {
-        // Not written yet: the cases come first.
-        let _ = (folders, advise, files_under(Path::new(""), &|why| self.fails(why)));
+        let mut files = 0;
+        for folder in folders {
+            for path in files_under(folder, &|why| self.fails(why)) {
+                match File::open(&path).and_then(|file| advise(&file)) {
+                    Ok(()) => files += 1,
+                    Err(why) => self.fails(format!("{}: {why}", path.display())),
+                }
+            }
+        }
+        self.rounds.fetch_add(1, Ordering::SeqCst);
+        self.files.fetch_max(files, Ordering::SeqCst);
     }
 
     /// Keeps `why` where it's the first failure of the load's rounds.
@@ -175,7 +184,7 @@ fn unneeded(file: &File) -> io::Result<()> {
     // SAFETY: posix_fadvise reads the one descriptor it's given, which
     // `file` keeps open through the call, and touches none of this
     // process's memory.
-    let refused = file.as_raw_fd().min(0) - 1;
+    let refused = unsafe { libc::posix_fadvise(file.as_raw_fd(), 0, 0, libc::POSIX_FADV_DONTNEED) };
     if refused == 0 {
         Ok(())
     } else {
@@ -218,7 +227,7 @@ mod tests {
         let gone = tempfile::tempdir().unwrap().path().join("gone");
         let read = Mutex::new(Vec::new());
         let told = Told::default();
-        told.round(&[&gone, dir.path()], &read_into(&read));
+        told.round(&[gone.as_path(), dir.path()], &read_into(&read));
         let mut read = read.into_inner().unwrap();
         read.sort();
         assert_eq!(
@@ -245,7 +254,7 @@ mod tests {
         let dir = model();
         let asked = AtomicU32::new(0);
         let told = Told::default();
-        let advise = |file: &File| {
+        let advise = |file: &File| -> io::Result<()> {
             asked.fetch_add(1, Ordering::SeqCst);
             match io::read_to_string(file)?.as_str() {
                 "weights" => Err(io::Error::other("no advice is taken here")),
@@ -275,7 +284,7 @@ mod tests {
     fn a_loads_files_are_let_go_while_it_runs_and_once_more_as_it_ends() {
         let dir = model();
         let (asked, ended, after) = (AtomicU32::new(0), AtomicBool::new(false), AtomicU32::new(0));
-        let advise = |_: &File| {
+        let advise = |_: &File| -> io::Result<()> {
             asked.fetch_add(1, Ordering::SeqCst);
             if ended.load(Ordering::SeqCst) {
                 after.fetch_add(1, Ordering::SeqCst);
