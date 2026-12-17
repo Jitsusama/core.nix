@@ -36,7 +36,7 @@ use crate::presence::{self, Present, Spoke, Who};
 use crate::score::{self, meetings, percent};
 
 /// A meeting's names, or a set's, held to its reference, in samples of
-/// speech. keeping.rs counts the names kept.rs gives in it too.
+/// speech. kept/measured.rs counts the names kept/mod.rs gives in it too.
 #[derive(Default, Clone, Copy)]
 pub struct Names {
     /// In a take given a name, and that person's.

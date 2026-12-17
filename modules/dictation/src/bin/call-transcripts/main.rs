@@ -68,8 +68,8 @@
 //!     name the voices of each later meeting of each series in SET from
 //!     the voices kept of its people alone, and print how much of what
 //!     was named was named right, and how much of the speech was given a
-//!     name (keeping.rs); fail when the set's are below RIGHT and NAMED,
-//!     percentages, or a voice is given a name not its own
+//!     name (kept/measured.rs); fail when the set's are below RIGHT and
+//!     NAMED, percentages, or a voice is given a name not its own
 //! call-transcripts summarize SUMMARIZER_DIR TITLE TRANSCRIPT.md [NAME]
 //!     print the summary of the call titled TITLE that a transcript
 //!     writes down (summary.rs), the others on it called NAME if given,
@@ -95,6 +95,11 @@
 //! found by `OPENVINO_TOKENIZERS_PATH_GENAI`, as the service sets it.
 //! Their side's voices are told apart with the speaker model at
 //! `CALL_TRANSCRIPTS_VOICES` (voices.rs), and aren't when it's unset.
+//! A voice is kept from a call with one other person, and a later call's
+//! voices named from those kept, only when `CALL_TRANSCRIPTS_KEEPS_VOICES`
+//! is 1, in the file `CALL_TRANSCRIPTS_KEPT_VOICES` names; with that file
+//! named and voices not kept, it's removed as the service starts
+//! (kept/store.rs).
 
 mod apart;
 mod ask;
@@ -105,7 +110,6 @@ mod filed;
 mod follow;
 mod freed;
 mod hear;
-mod keeping;
 mod kept;
 mod left;
 mod mark;
@@ -365,11 +369,11 @@ fn act(args: &[String]) -> Result<(), Failure> {
             let floors = floors(right, handled, example)?;
             apart::apart(Path::new(model), Path::new(set), Some(floors))
         }
-        ["kept", model, set] => keeping::measure(Path::new(model), Path::new(set), None),
+        ["kept", model, set] => kept::measured::measure(Path::new(model), Path::new(set), None),
         ["kept", model, set, right, named] => {
             let example = format!("call-transcripts kept {model} {set} 99 40");
             let floors = floors(right, named, example)?;
-            keeping::measure(Path::new(model), Path::new(set), Some(floors))
+            kept::measured::measure(Path::new(model), Path::new(set), Some(floors))
         }
         ["names", model, set] => naming::names(Path::new(model), Path::new(set), None),
         ["names", model, set, right, named] => {

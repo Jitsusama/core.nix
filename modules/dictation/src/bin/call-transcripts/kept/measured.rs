@@ -1,13 +1,13 @@
 //! How well call-transcripts names the far end's voices from voices kept
-//! on earlier calls (kept.rs), measured on the series series.nix lays
+//! on earlier calls (mod.rs), measured on the series series.nix lays
 //! out: each a run of meetings of the same people. A series' first
 //! meeting gives each of its people alone, as a call with only them on it
-//! would, and what kept.rs would keep of that far end is kept under
+//! would, and what mod.rs would keep of that far end is kept under
 //! their name. Each later meeting is then heard as a call with everyone
 //! there from its start, so who was in the Meet says nothing of who spoke
 //! (presence.rs), its far end's voices are told apart as hear.rs tells a
 //! call's whose Meet says how many were on it, and each voice is named as
-//! kept.rs names it, held against every voice kept, of every series.
+//! mod.rs names it, held against every voice kept, of every series.
 //!
 //! Two numbers are kept, as naming.rs keeps them: of the far end's speech
 //! in voices given a name, how much is that person's, and of the far
@@ -18,13 +18,13 @@
 //! far end, from their kept voice alone, as a call where everyone else
 //! is on one for the first time, whose voices have no name to take, so
 //! that any name they are given is another's. Every other person kept
-//! can only stand between a voice and a name (kept.rs): a voice given a
+//! can only stand between a voice and a name (mod.rs): a voice given a
 //! name under any voices kept is given it under that person's alone. So
 //! these are the runs a wrong name is likeliest in, and one voice wrongly
 //! named in any of them fails the check too.
 //!
 //! Each later meeting's far end is three people's, and it says of each
-//! whether kept.rs would keep it as one person's all the same, as it
+//! whether mod.rs would keep it as one person's all the same, as it
 //! would for a call that held it to be: where one of them says nearly all
 //! of it, nothing heard tells them from someone alone. That fails
 //! nothing; it counts how often the rule would be wrong were it trusted
@@ -65,7 +65,7 @@ struct Call {
     held: Vec<HashMap<String, usize>>,
     /// The far end's speech, in samples, in a voice or in none.
     speech: usize,
-    /// Whether kept.rs would keep its far end as one person's.
+    /// Whether mod.rs would keep its far end as one person's.
     as_one: bool,
 }
 
@@ -204,7 +204,7 @@ fn folders(set: &Path) -> Result<Vec<std::path::PathBuf>, String> {
 }
 
 /// The largest voice of `person` of the series in `folder`, heard alone
-/// as a call's far end, which kept.rs keeps where it is the one voice
+/// as a call's far end, which mod.rs keeps where it is the one voice
 /// there; none where no words were heard.
 fn alone(folder: &Path, person: &str, speaker: &mut Voices) -> Result<Option<Largest>, String> {
     let voices = folder.join("voices");
@@ -243,7 +243,7 @@ fn call(series: &Series, meeting: &Meeting, speaker: &mut Voices) -> Result<Call
 /// worded pieces, and whose speech it holds, a piece grouped into no
 /// voice taking the nearest voice of its take's as a call's lines do, and
 /// the speech of one that takes none counted as the far end's all the
-/// same; and whether kept.rs would keep the far end as one person's.
+/// same; and whether mod.rs would keep the far end as one person's.
 fn told_apart(name: &str, series: &str, far: Vec<String>, heard: &[Heard], cuts: &[Cut]) -> Call {
     let grouped = voices::group(heard, Some(far.len()));
     let sounds = kept::of_voices(heard, &grouped);

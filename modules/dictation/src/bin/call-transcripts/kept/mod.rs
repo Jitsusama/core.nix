@@ -35,15 +35,22 @@
 //! tenths of a far end named for another is kept as them all the same,
 //! which nothing heard can tell.
 //!
-//! On three AMI series (keeping.rs) a voice was 0.04 to 0.26 from its own
+//! On three AMI series (kept/measured.rs) a voice was 0.04 to 0.26 from its own
 //! person's kept voice and 0.50 or more from anyone else's, and two
 //! people's kept voices 0.53 or more apart. Ten pieces drawn from a voice
 //! or from a kept one were never more than 0.36 from their own and never
 //! less than 0.45 from another's; three were up to 0.45 from their own
 //! and as little as 0.44 from another's, which is why fewer than
 //! `LEAST_PIECES` name nobody and keep nobody.
+//!
+//! This is the rule alone. Where the voices are kept on a machine is
+//! kept/store.rs, what a call does with them kept/call.rs, and how well
+//! the rule names kept/measured.rs.
 
 use dictation::voices::{self, Heard, LEAST_SHARE};
+use serde::{Deserialize, Serialize};
+
+pub mod measured;
 
 /// How far apart, in cosine distance, a voice and a person's kept voice
 /// may be and still be one person's.
@@ -56,10 +63,18 @@ pub const CLEAR: f32 = 0.2;
 pub const LEAST_PIECES: usize = 10;
 
 /// How a voice sounds over the pieces heard of it.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sound {
     sum: Vec<f32>,
     pieces: usize,
+}
+
+/// Says how many pieces it holds and never its sum, so no journal line
+/// or failed case's message holds what a voice is told by.
+impl std::fmt::Debug for Sound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "a sound of {} pieces", self.pieces)
+    }
 }
 
 impl Sound {
@@ -89,8 +104,12 @@ impl Sound {
     }
 
     /// Takes in `other`'s pieces, as though heard with its own; one not
-    /// of as many numbers, as another model's is, is left out.
-    fn join(&mut self, other: &Self) {
+    /// of as many numbers, as another model's is, is left out, unless
+    /// this holds nothing yet.
+    pub fn join(&mut self, other: &Self) {
+        if self.sum.is_empty() {
+            self.sum.resize(other.sum.len(), 0.0);
+        }
         if self.sum.len() != other.sum.len() {
             return;
         }
@@ -179,6 +198,17 @@ fn people(kept: &[Kept]) -> Vec<(&str, Sound)> {
         }
     }
     people
+}
+
+/// How far `voice` is from each person `kept`, nearest first: what `who`
+/// weighs, for saying why a voice took a name or kept its number.
+pub fn nearest(voice: &Sound, kept: &[Kept]) -> Vec<f32> {
+    let mut near: Vec<f32> = people(kept)
+        .iter()
+        .filter_map(|(_, sound)| voice.apart(sound))
+        .collect();
+    near.sort_by(f32::total_cmp);
+    near
 }
 
 /// How each voice of a call sounds, by its number: the sound of the
@@ -270,7 +300,7 @@ fn as_f64(n: usize) -> f64 {
     f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
-/// The rule's cases, whose `sound` and `kept` keeping.rs's cases share.
+/// The rule's cases, whose `sound` and `kept` the cases under kept/ share.
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -291,7 +321,7 @@ pub(crate) mod tests {
     }
 
     /// A voice heard in `pieces` that each sound as `embedding` does, for
-    /// the cases here and keeping.rs's.
+    /// the cases here and under kept/.
     pub(crate) fn sound(embedding: &[f32], pieces: usize) -> Sound {
         Sound::of(std::iter::repeat_n(embedding, pieces))
     }
@@ -331,6 +361,19 @@ pub(crate) mod tests {
             sound(&[1.0, 0.0], 3).apart(&sound(&A, 3)),
             None,
             "sounds of two and of three numbers were some distance apart"
+        );
+    }
+
+    #[test]
+    fn a_sound_holding_nothing_takes_in_another_whole_and_then_only_its_like() {
+        let mut joined = Sound::default();
+        joined.join(&sound(&A, 3));
+        joined.join(&sound(&A, 4));
+        joined.join(&sound(&[1.0, 0.0], 5));
+        assert_eq!(
+            joined,
+            sound(&A, 7),
+            "two sounds joined into none weren't both taken in, or one of other numbers was"
         );
     }
 

@@ -366,7 +366,7 @@
   # voice is kept from them alone through their series' first meeting, as
   # a call with only them on it gives it, and each later meeting's first
   # ten minutes are a call with everyone there from its start, so who was
-  # in the Meet names nobody and only kept.rs can. Of the speech given a
+  # in the Meet names nobody and only kept/mod.rs can. Of the speech given a
   # name at least `right` is that person's, at least `named` of the
   # speech is given one, and no voice is given a name not its own: with
   # every kept voice to choose from, and with each kept voice of the
