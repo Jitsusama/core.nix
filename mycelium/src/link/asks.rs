@@ -24,6 +24,7 @@ pub(super) mod senses;
 mod sprouts;
 pub(super) mod starting;
 pub(in crate::link) mod steered;
+pub(super) mod sworn;
 pub(super) mod talks;
 mod told_home;
 mod unlike;

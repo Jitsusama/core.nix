@@ -384,10 +384,10 @@ ShellRoot {
         // current.
         expect("its figures as current", today.note === "Return copies the summary",
             today.note);
-        const week = spend.answer("spend last week by quest");
+        const week = spend.answer("spend last week by hypha");
         expect("a report by its words", week !== null
-            && week.headline.startsWith("Spend last week by quest: ")
-            && week.copy.startsWith("## Spend last week by quest"), JSON.stringify(week));
+            && week.headline.startsWith("Spend last week by hypha: ")
+            && week.copy.startsWith("## Spend last week by hypha"), JSON.stringify(week));
         const model = spend.answer("ai today by model");
         expect("another report", model !== null
             && model.headline.startsWith("Spend today by model"), JSON.stringify(model));
