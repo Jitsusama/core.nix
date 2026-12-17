@@ -835,6 +835,64 @@ mod tests {
         }
     }
 
+    /// His yes handed the node two seconds past noon, as the session
+    /// that asked said its gate again, and what that session is heard
+    /// to ask a second on, the gate no more: `now` where anything.
+    fn heard_as_handed(now: &[Value]) -> (Kept, Vec<String>) {
+        let (mut kept, gate) = yes_kept_for_reach();
+        let _ = served(
+            &mut kept,
+            std::slice::from_ref(&gate),
+            Heard::Held,
+            NOON + 2_000,
+        );
+        kept.begun(&under_skiff(&["session:a"]), NOON + 3_000);
+        let lines = kept.heard(now, |_| Heard::Without, NOON + 3_000);
+        (kept, lines)
+    }
+
+    /// A session that reads his yes raises its gate no more, and
+    /// what it says next can be heard before the node says it took
+    /// the handing. So a yes with the node is let go by neither its
+    /// session heard without the gate nor that session asking
+    /// something else: the node's word settles it. Taken, the keep
+    /// ends with no line, the yes having gone; missed, it is let go
+    /// at the next making, never given, which is then true. Let go
+    /// at once, a yes its session had read was said never given.
+    #[test]
+    fn a_yes_with_the_node_is_let_go_by_nothing_but_the_nodes_word() {
+        let other = asks("SKIFF", "2026-12-15T12:30:00.000Z", "bb");
+        let asking = std::slice::from_ref(&other);
+        for (now, how) in [
+            (&[][..], "is heard again and raises that gate no more"),
+            (asking, "asks something else now"),
+        ] {
+            let (mut took, held) = heard_as_handed(now);
+            assert_eq!(
+                held,
+                Vec::<String>::new(),
+                "his yes with the node was let go before the node said how it went"
+            );
+            let _ = took.given("SKIFF", &Gave::Took);
+            let lines = took.heard(now, |_| Heard::Without, NOON + 3_500);
+            assert_eq!(
+                (lines, took.to_give(NOON + 3_500).len(), took.asks.len()),
+                (Vec::new(), 0, now.len()),
+                "his yes the node took for its session didn't end the keep with no line"
+            );
+            let (mut missed, _) = heard_as_handed(now);
+            let _ = missed.given("SKIFF", &Gave::Missed(OUT.to_owned()));
+            let lines = missed.heard(now, |_| Heard::Without, NOON + 3_500);
+            assert!(
+                lines.len() == 1
+                    && lines[0].contains("is let go, never given: its session")
+                    && lines[0].contains(how),
+                "his yes the node missed wasn't let go, never given, at the next making: \
+                 {lines:?}"
+            );
+        }
+    }
+
     /// The wait for another session is its own. A yes pressed on a
     /// row still shown while its session, back in reach, stood heard
     /// without the gate is to a gate that session raises no more,
