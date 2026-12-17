@@ -1551,8 +1551,11 @@ The lines are:
    `stuck` is what the sending end's node says the session is stuck
    on, whole as that node says it in the session's record (`why`,
    `since`, `by`, `of`; The Daemon Interface), and left out where
-   it says none. It is the node's word and never the session's, so
-   it goes beside the body and is no field of it. An end says it
+   it says none. It is a node's word, what that node found or what
+   it read its session saying of itself, with `by` saying which, so
+   it goes beside the body and is no field of it: a body's own
+   `stuck` is the session's key, carried as any field of the body
+   and read by no end. An end says it
    beside each presence of a session of its own machine, and beside
    the stub it tells of a session it relays, as the machine that
    runs that session said it. A word that comes, moves or is taken

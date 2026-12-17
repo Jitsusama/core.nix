@@ -61,10 +61,12 @@ nothing since, so a link that stands tells such a park as `parked`
 to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
 A session's record says `stuck` where the node's look each minute
-found it so, and no such key where it didn't: `why`, a word a reader
-draws by name; `since`, in milliseconds since the epoch; `by`, whose
-word it is, `node` here; and `of`, what it is stuck on, in one line
-of 120 characters at most, where the node knows more than the word.
+found it so, or where the session says so of itself, and no such
+key where neither does: `why`, a word a reader draws by name;
+`since`, in milliseconds since the epoch; `by`, whose word it is,
+`node` or `session`; and `of`, what it is stuck on, in one line of
+120 characters at most, where whoever says it knows more than the
+word.
 A node says three words. `gone` is a session of its own machine whose
 process went while its presence said neither that it ended nor that
 it parked, once the record of every end tells it as ended
@@ -127,7 +129,35 @@ hold it judged, so one that holds the session no longer is ended
 for nothing, and it is refused as any asker is: a session that
 ended itself is begun again by no node. One refused is said in the
 node's log and asked no more. What a look finds of the session
-stands over it. The key is in `told`, and `hello` names it among a
+stands over it.
+A session says six words of itself, in the `stuck` of its own
+presence, in the same four keys with `by` as `session`:
+`turn-failed`, a run of its ended on a model call that failed;
+`calls-refused`, a guard refused its calls in a row; `call-held`, a
+call of its is held for its person while they are away, and it
+rests; `peer-silent`, a question it put to peers by name went
+unanswered, and it rests; `job-late`, a job of its own is past the
+limit it was given; and `step-silent`, a run of its is under way
+with no sign of it. Its own machine's node reads that key at each
+judgement of the sessions, on no minute's look, of a session of its
+machine that lives, and says the word in the session's record, with
+`by` as `session`, where it finds nothing of the session itself:
+any of the node's three stands over it. The key is read in that
+shape alone: `by` is `session`, `why` is one of the six, and
+`since` is a whole number of milliseconds from the epoch to the
+last instant a date holds. Of its `of`, where that is a string, the
+first line that says anything is said, cut to 120 characters, and
+no other key of it is said, `weight` among them. A presence that
+says no such key, or one in any other shape, says nothing, as does
+the last presence of a session that lives no more. A word said
+again for the same `why` on the same `of` stands as the node held
+it, `since` and all, until either moves or a presence the node
+judges says none: a session at rest says its word again after each
+run with a later `since`, and a record that moved for that alone
+would be read again by every watcher for nothing. A node reads the
+key of no session another machine runs: that machine's node does,
+and its word is said here as any of its words is.
+The key is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
