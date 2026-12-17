@@ -1291,13 +1291,20 @@ Provider {
     // a presence still saying it so is left out by. In memory alone, so a shell started
     // again lists such a one until its session lets it go; and by the node's word, so
     // one whose session never acted on his answer is off his list until its session
-    // says it anew.
+    // says it anew, or turns that answer back (lookTurnedBack).
     property var looksAnsweredAs: ({})
+    // The want's look each of those was answered as, by the kept look's id: what a
+    // session turning that answer back lets go of, and nothing answered as another.
+    property var looksAnsweredFor: ({})
     // Lays the looks a presence says that are want's look `one`, just answered, among
     // those kept off his list, and tells the journal each newly kept.
     function twinsAnswered(one) {
         const kept = LookStands.answeredAs(looksAnsweredAs, looksSplit, one);
         const fresh = Object.keys(kept).filter(id => looksAnsweredAs[id] !== kept[id]);
+        const answeredFor = {};
+        for (const id of Object.keys(kept))
+            answeredFor[id] = fresh.includes(id) ? one.id : looksAnsweredFor[id] ?? one.id;
+        looksAnsweredFor = answeredFor;
         looksAnsweredAs = kept;
         if (fresh.length > 0)
             console.info(`Now: answered as look ${Presented.quoted(one.id)}, `
@@ -1310,14 +1317,28 @@ Provider {
     // its choices, as one its session refused before the node spoke does (lookAnswered's
     // heard). Before, it stayed held as taken until its session lowered the want or raised
     // another under its id, so a press its session turned back read as taken (VV0WMB's
-    // ruling of 2026-12-17: nothing stays held as taken that was not).
+    // ruling of 2026-12-17: nothing stays held as taken that was not). With it go the
+    // looks its presence says that were kept off his list as answered by that answer
+    // (twinsAnswered): its session lowers the want as it reads his answer, so where it
+    // then took nothing of it and went on saying the look, nothing of the ask stood on
+    // his list at all.
     function lookTurnedBack(address, want) {
         const id = LookWants.idOf(address, want);
+        const twins = Object.keys(looksAnsweredAs).filter(twin => looksAnsweredFor[twin] === id);
+        if (twins.length > 0) {
+            const left = Object.assign({}, looksAnsweredAs);
+            for (const twin of twins)
+                delete left[twin];
+            looksAnsweredAs = left;
+            console.info(`Now: ${twins.map(twin => Presented.quoted(twin)).join(", ")}, kept `
+                + `off his list as answered as look ${Presented.quoted(id)}, is on his list `
+                + "again: its session turned that answer back");
+        }
         if (lookAnswers[id]?.taken !== true)
             return;
-        const left = Object.assign({}, lookAnswers);
-        delete left[id];
-        lookAnswers = left;
+        const unheld = Object.assign({}, lookAnswers);
+        delete unheld[id];
+        lookAnswers = unheld;
         console.info(`Now: look ${Presented.quoted(id)}, answered and put, was turned back by`
             + " its session since: it's on his list again");
     }

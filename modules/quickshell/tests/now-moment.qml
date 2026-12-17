@@ -5262,6 +5262,23 @@ ShellRoot {
             [twinTaken, twinAnew, twinRefused.slice(1), twinUntaken.slice(2)],
             [[["want"], 1, [], ["stood:ROOMC1:r4"]], ["stood"], [0, ["stood"], []],
                 [["stood"], []]]);
+        // One the node took that its session turned back after, having lowered the want
+        // as it read it: what was kept off his list as answered by that answer stands
+        // again, his to answer, where nothing of the ask stood at all. Another session's
+        // turning back, or one of another want, lets nothing go.
+        Sessions.running = twinned(true, twinRaised);
+        Sessions.wanting = Sessions.running;
+        const twinWant = now.looks.waiting.find(one => one.title === "Read R4")?.want;
+        const twinLate = twinAnsweredAs();
+        agents.answerTurnedBack("ROOMD1", twinWant?.asks ?? "");
+        agents.answerTurnedBack("ROOMC1", "approval@another");
+        const twinHeld = [twinsListed(), Object.keys(now.looksAnsweredAs)];
+        agents.answerTurnedBack("ROOMC1", twinWant?.asks ?? "");
+        root.same("a look kept off his list as answered by an answer the node took stands "
+            + "again once its session turns that answer back, and stays off through another "
+            + "session's and another want's being turned back",
+            [twinLate.slice(2), twinHeld, twinsListed(), Object.keys(now.looksAnsweredAs)],
+            [[[], ["stood:ROOMC1:r4"]], [[], ["stood:ROOMC1:r4"]], ["stood"], []]);
         Sessions.running = ranBefore;
         now.lookAnswers = {};
         now.looksAnsweredAs = {};
