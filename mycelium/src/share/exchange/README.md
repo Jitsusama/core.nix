@@ -21,6 +21,8 @@ in its own `tests`, under `tests/`, and:
   quest alone, and every worker's marks listed once, for a reader
   that asks of many quests and answers each by the one listing, one
   worker's listed again where that reader read its gifts since.
+  And the hyphae those marks say were taken up whole, each with the
+  worker that began it, when, and when its ledger here last moved.
 - `beside_marks.rs`: what a worker keeps of the word of the machine
   that made it, of the other machines that one made: which were
   given each quest, which reach one without being given it and

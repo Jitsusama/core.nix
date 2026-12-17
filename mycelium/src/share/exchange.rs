@@ -76,7 +76,7 @@ mod took_said;
 
 use above_kept::ABOVE;
 pub use asked_given::AskedGiven;
-pub use begun_listed::BegunListed;
+pub use begun_listed::{BegunListed, TookUp};
 use carry_named::names_read;
 pub use marking::Marking;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
