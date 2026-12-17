@@ -2636,9 +2636,21 @@ session's address its starter and names that hold the one it was
 sprouted from, as it books a sprout: not the asker's own hold,
 none the person started, none another cell did and none
 sprouted from another hold, since an address is what a session
-says of itself and the hold is the kernel's word. A cell reopened
-in a new hold ends its earlier lanes by its orchestrator's route
-or the person. A lane the book says landed on this machine the
+says of itself and the hold is the kernel's word. A hold lasts no
+longer than its program, though, and a cell's work may: the node
+begins a cell's session again in another hold where a regrow asks
+it or after a boot, and the book still names the first. So a lane
+sprouted from another hold is the asker's as well where the node
+itself says the session it began again in the asking hold stood
+in that one before, by three things it alone keeps: nothing lies
+here as that hold; what the node wrote of it, before it took its
+line away, names the session it held last; and the book of starts
+keeps the asking hold as this node's own return of that very
+session, which no asker's words make of a start. A hold that a
+hand, a carry's arrival or a cell's start began on that session is
+no such return and is refused as any other hold is, and only the
+node's log says which of the three it lacked. A lane the book says
+landed on this machine the
 node ends itself, as its own socket ends a hold for its starter:
 that lane alone, and what it sprouted lives (below). For a lane that
 landed on another machine it asks
@@ -2714,9 +2726,11 @@ a sprout's is. The node answers
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
 one it was sprouted from, with the machine the book says it landed
-on, this one or a machine beside it. Those are the lanes an
-`EndStarted` of that asker would end or ask ended, and no other, in
-the order of their machines and then of their holds. `address` is
+on, this one or a machine beside it. Those are lanes an
+`EndStarted` of that asker would end or ask ended, in the order of
+their machines and then of their holds, and not every one: a lane
+the cell sprouted from a hold its session stood in before, which
+`EndStarted` ends for it too, is not told here. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than

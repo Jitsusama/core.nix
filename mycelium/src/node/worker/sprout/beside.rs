@@ -5,8 +5,7 @@
 //! than strict ([`said_looser`]) are judged from what this node holds
 //! itself, never from what the ask says. A lane begun beside is
 //! answered once a session of it is present there ([`present`]), and
-//! ended there for the cell that sprouted it, from the hold it
-//! sprouted it from ([`ended`]). The wait ends nothing.
+//! ended there for its cell ([`ended`]). The wait ends nothing.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -603,17 +602,18 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// is still the one that connected ([`own::asker_hold`]): only where
 /// this node's own book names that cell the start's starter and that
 /// hold the one it was sprouted from, as it does a sprout
-/// ([`super::sprout`]), so a session ends no hold but a lane it
-/// sprouted from the hold it runs in, none the person started and
-/// none another cell did, whatever it names, and no lane that more
-/// than one session on its room claims, which is refused in words
-/// that say so and name the person, who alone ends it then, and said
-/// in the log with the sessions that claim it. A cell's address is
-/// what the one session in a
-/// hold says of itself, and the hold is the kernel's word, so the
-/// address alone, said from another hold once its cell ended, ends
-/// nothing; a cell reopened in a new hold ends its earlier lanes by
-/// its orchestrator's route or the person. A lane held here ends as
+/// ([`super::sprout`]), or one the session this node itself began
+/// again in that hold stood in before ([`Shared::came_back_from`]),
+/// so a session ends no hold but a lane its cell sprouted, none the
+/// person started and none another cell did, whatever it names, and
+/// no lane that more than one session on its machine claims, which is
+/// refused in words that say so and name the person, who alone ends
+/// it then, and said in the log with the sessions that claim it. A
+/// cell's address is what the one session in a hold says of itself,
+/// and the hold is the kernel's word, so the address alone, said
+/// from another hold, ends nothing: a cell in a new hold ends its
+/// earlier lanes only where the node's own book and what it kept of
+/// the old hold say its session came back. A lane held here ends as
 /// the node's own socket ends one for its starter, that lane and none
 /// with it ([`super::ends_with::for_its_starter`]): until 11 December
 /// 2026 it was refused, and ended only once its asker's hold had
@@ -655,9 +655,9 @@ async fn end_started<S: Store>(
     // below, are of one reading of the book.
     let booked = shared.starts.starters();
     let its = |on: &String| {
-        let starter = booked.of(on, held);
-        starter.is_some_and(|one| one.eq_ignore_ascii_case(&address))
-            && shared.starts.sprouted(on).get(held) == Some(&below)
+        let whence = || shared.starts.sprouted(on).remove(held);
+        (booked.of(on, held)).is_some_and(|one| one.eq_ignore_ascii_case(&address))
+            && whence().is_some_and(|from| from == below || shared.came_back_from(&from, &below))
     };
     let landed = Some(held).filter(|id| super::is_an_id(id));
     let Some(on) = landed

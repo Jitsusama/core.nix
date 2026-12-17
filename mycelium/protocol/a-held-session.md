@@ -674,9 +674,9 @@ dialled; but between two worker machines it goes over the link either
 dialled, where something proved the sibling (see what a worker is asked,
 above). A worker machine's session reaches no node's own socket, so
 there `mycelium holds <id> end` asks the worker socket
-`{"EndStarted": {"held"}}` (The Worker Socket), which ends only the
-lane that session's cell sprouted on a worker machine beside its own,
-from the hold it sprouted it from.
+`{"EndStarted": {"held"}}` (The Worker Socket), which ends only a
+lane that session's cell sprouted, asked from the hold it sprouted
+it from or from the one its node began its session again in since.
 
 A hold lasts no longer than its program, and a lane may: the node
 that holds it begins its session again in another hold where a
