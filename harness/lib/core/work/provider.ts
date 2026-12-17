@@ -13,7 +13,7 @@
  * Unifying them on either direction would silently invert one, and
  * silently is the operative word: losing does not raise anything,
  * because the general provider still produces a tree. It would
- * just be a plain git worktree where a `dev tree` was wanted,
+ * just be a plain git worktree where a place's own tree was wanted,
  * which works well enough to go unnoticed.
  *
  * So the number is not a priority. A provider says how *specific*

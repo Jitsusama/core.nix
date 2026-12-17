@@ -66,6 +66,10 @@ import { scrubbedFiles } from "../internal/secrets/scrubbed-reread.ts";
 import { withSecretsListedOnce } from "../internal/secrets/secrets.ts";
 import { eventsFrom, type SessionEvent } from "../internal/session/events.ts";
 import { type HeldAsk, heldAsksFrom } from "../internal/session/held-asks.ts";
+import {
+	isLandingWithdrawn,
+	type LandingWithdrawn,
+} from "../internal/session/landing-withdrawn.ts";
 import { isLanding, type Landing } from "../internal/session/landings.ts";
 import type { PersonWord } from "../internal/session/person-word.ts";
 import {
@@ -117,7 +121,7 @@ import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
 import { type SaysStuck, stuckSaid } from "./presence-stuck.ts";
 import { terminalSaid } from "./presence-terminal.ts";
-import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
+import { type SaidToDo, toDosHeldSaid, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
@@ -154,6 +158,14 @@ function isPeerState(value: unknown): value is PeerState {
 /** The well-formed landings in a presence's field, or none. */
 function landingsFrom(value: unknown): Landing[] {
 	return Array.isArray(value) ? value.filter(isLanding) : [];
+}
+
+/** A presence's field of the landings it took back: those well formed, or none. */
+function withdrawnFrom(value: unknown): {
+	landingsWithdrawn?: LandingWithdrawn[];
+} {
+	const marks = Array.isArray(value) ? value.filter(isLandingWithdrawn) : [];
+	return marks.length > 0 ? { landingsWithdrawn: marks } : {};
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
@@ -270,6 +282,14 @@ export interface Presence
 	 * reads it rather than sent. Missing while it has none.
 	 */
 	readonly landings?: readonly Landing[];
+	/**
+	 * Which of those its session took back from its person's list, each
+	 * by the landing's `ref` and `at` letter for letter, with when (see
+	 * internal/session/landing-withdrawn.ts): whatever lists landings
+	 * for the person leaves such a row out, and marks nothing read.
+	 * Said for as long as its landing is. Missing while it has none.
+	 */
+	readonly landingsWithdrawn?: readonly LandingWithdrawn[];
 	/**
 	 * What it did in its repositories and quests within the hour, newest
 	 * first, at most twenty (see internal/session/events.ts).
@@ -404,6 +424,16 @@ export interface Presence
 	 * it ended or of a quest kept home. Missing while none waits.
 	 */
 	readonly toDos?: readonly SaidToDo[];
+	/**
+	 * The to-dos its session still holds, each by its key,
+	 * `<quest>:<id>`: its own, of any quest but one kept home, that
+	 * its waiting folder keeps unsettled, read as its peer is made, as
+	 * it says its to-dos, as it parks and afresh as it ends, so a key
+	 * the list lacks is settled (presence-to-dos.ts). Empty where it
+	 * holds none. Missing where it can't say: the folder unread, or
+	 * more held than it lists.
+	 */
+	readonly toDosHeld?: readonly string[];
 	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so
@@ -1325,6 +1355,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),
+		...withdrawnFrom(one.landingsWithdrawn),
 		...(isOwner(one.owner) && !hostUnread
 			? { owner: keepTicks(one.owner) }
 			: {}),
@@ -1371,6 +1402,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),
+		...toDosHeldSaid(one.toDosHeld),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),

@@ -42,14 +42,20 @@ machine's name and `lays no bearing`, and ends on a way that works:
   machine, and a realm's bearing is laid where no machine made the
   node; lay it at the person's own machine, whose link brings it
   here`;
-- of a fenced asker: `skiff lays no bearing: a fenced agent asks it,
-  and only the person's own login or an unfenced agent lays one; lay
-  it from a session begun outside every fence, or at the person's
-  own login`, and so of `a strictly fenced agent`;
-- of an asker that says it runs unfenced where the kernel doesn't
-  show it: `skiff lays no bearing: its asker says it runs unfenced,
-  which the kernel doesn't show; lay it from a session begun outside
-  every fence, or at the person's own login`;
+- of a strictly fenced asker: `skiff lays no bearing: a strictly
+  fenced agent asks it, and only the person's own login or an
+  unfenced agent lays one; lay it from a session begun outside every
+  fence, or at the person's own login`;
+- of any other agent that isn't shown unfenced: `skiff lays no
+  bearing: an agent asks it that isn't shown unfenced, by each
+  session claiming it and by the kernel; lay it from a session begun
+  outside every fence, or at the person's own login`. The node's
+  judge names every agent as in the agent's fence at the least, one
+  begun outside every fence too, so the fence it names decides
+  nothing here short of the strict one: an agent is shown unfenced
+  where every session claiming it says it runs unfenced and was
+  never seen stricter, and the kernel shows the asker's process and
+  each of those sessions' so;
 - `skiff lays no bearing: who asks it can't be told (WHY); lay it
   from a session begun outside every fence, or at the person's own
   login`;

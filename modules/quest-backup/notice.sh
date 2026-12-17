@@ -83,7 +83,7 @@ set -euo pipefail
 case "${1:-}" in
   -h | --help)
     cat << 'EOF'
-quest-backup-notice  say how the quest backup stands
+quest-backup-notice  say how the hypha backup stands
 
   The backup's units run it after every run, with how
   the run ended, the folder it keeps the notice's id
@@ -280,18 +280,18 @@ case ${mode} in
       landed_since=$(landed_since_the_notice "${landed_last}")
       if [[ ${landed_since} == yes ]]; then
         at=$(date --date="@${landed_last}" +%H:%M)
-        passes "The quest backup landed bundles" \
+        passes "The hypha backup landed bundles" \
           "Last backed up at ${at}; this hour's run failed, and journalctl --user -u quest-backup says why."
       elif [[ ${front} == left ]]; then
         since=$(date --date="@${landed_last}" '+%a %H:%M')
         stays mixed "${landed_last}" normal \
-          "The quest backup waited, then failed" \
+          "The hypha backup waited, then failed" \
           "Nothing has backed up since ${since}: another quest-backup held the hour at times, and a run since failed; journalctl --user -u quest-backup says why."
       fi
       exit 0
     fi
     stays failed "${landed_last}" critical \
-      "The quest backup failed" \
+      "The hypha backup failed" \
       "Nothing has backed up for 2 hours; journalctl --user -u quest-backup says why."
     ;;
   waited)
@@ -304,9 +304,9 @@ case ${mode} in
       landed_since=$(landed_since_the_notice "${last}")
       if [[ ${landed_since} == yes ]]; then
         at=$(date --date="@${last}" +%H:%M)
-        title="The quest backup landed bundles"
+        title="The hypha backup landed bundles"
         if [[ ${front} == failed ]]; then
-          title="The quest backup reaches its remote again"
+          title="The hypha backup reaches its remote again"
         fi
         passes "${title}" \
           "Last backed up at ${at}; a bundle too heavy for your day waits until you are away."
@@ -322,12 +322,12 @@ case ${mode} in
       waited | either) ;;
       left)
         stays either "${last}" normal \
-          "The quest backup still waits" \
+          "The hypha backup still waits" \
           "Nothing has backed up since ${since}: a bundle too heavy for your day waits, and at times another quest-backup has held the hour. quest-backup back-up --now sends it."
         ;;
       *)
         stays waited "${last}" normal \
-          "The quest backup waits for you to be away" \
+          "The hypha backup waits for you to be away" \
           "Nothing has backed up since ${since}: a bundle too heavy for your day waits. quest-backup back-up --now sends it."
         ;;
     esac
@@ -340,7 +340,7 @@ case ${mode} in
       landed_since=$(landed_since_the_notice "${last}")
       if [[ ${landed_since} == yes ]]; then
         at=$(date --date="@${last}" +%H:%M)
-        passes "The quest backup landed bundles" \
+        passes "The hypha backup landed bundles" \
           "Last backed up at ${at}; this hour's run left the hour to another quest-backup."
       fi
       exit 0
@@ -354,12 +354,12 @@ case ${mode} in
       failed | left | either | mixed) ;;
       waited)
         stays either "${last}" normal \
-          "The quest backup still waits" \
+          "The hypha backup still waits" \
           "Nothing has backed up since ${since}: a bundle too heavy for your day waits, and at times another quest-backup has held the hour. quest-backup back-up --now sends it."
         ;;
       *)
         stays left "${last}" normal \
-          "The quest backup waits for another backup" \
+          "The hypha backup waits for another backup" \
           "Nothing has backed up since ${since}: another quest-backup is running, sending by hand or left at a prompt."
         ;;
     esac
@@ -369,7 +369,7 @@ case ${mode} in
     rm -f "${reached}" "${started}"
     if [[ -n ${front} ]]; then
       at=$(date +%H:%M)
-      passes "The quest backup works again" "Backed up again at ${at}."
+      passes "The hypha backup works again" "Backed up again at ${at}."
     fi
     ;;
   *) ;;

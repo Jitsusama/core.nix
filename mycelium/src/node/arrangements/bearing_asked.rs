@@ -3,12 +3,16 @@
 //!
 //! A bearing is what every session of the realm holds in its prompt,
 //! so who may lay one is held to who may say the person's standing
-//! words: the person's own login, or an agent the node judges
-//! unfenced and the kernel shows so ([`Shared::unfenced_asking`]), and
-//! only at a node no machine made. A fenced agent is refused, and so
-//! is every asker at a machine another made, which takes its bearing
-//! from that machine alone, so a realm has one place its bearing is
-//! laid and no two machines of it read different words.
+//! words: the person's own login, or an agent shown unfenced, and
+//! only at a node no machine made. The node's judge names every
+//! agent as in the agent's fence at the least, so an agent it names
+//! short of strictly fenced is put to the second reading, of what
+//! each session claiming it says and what the kernel shows
+//! ([`Shared::unfenced_asking`]). One that reading doesn't show
+//! unfenced is refused, and so is every asker at a machine another
+//! made, which takes its bearing from that machine alone, so a realm
+//! has one place its bearing is laid and no two machines of it read
+//! different words.
 //!
 //! Known wrong: at the person's own machine the node and each unfenced
 //! session run as one account, so any unfenced session there lays one,
@@ -162,8 +166,10 @@ impl<S: Store> Shared<S> {
     }
 
     /// Who lays a bearing here, as the log names them, where the asker
-    /// may: the person's own login, or an agent judged unfenced that
-    /// the kernel shows so. Else why not, ending on the way that works.
+    /// may: the person's own login, or an agent the judge names short
+    /// of strictly fenced that the second reading shows unfenced
+    /// ([`Shared::unfenced_asking`]). Else why not, ending on the way
+    /// that works.
     async fn lays_bearing(&self) -> Result<String, String> {
         let (by, _) = self.judged().await.map_err(|why| {
             let why = shown(&why, WHY_SHOWN);
@@ -171,7 +177,11 @@ impl<S: Store> Shared<S> {
         })?;
         match by {
             By::Person => Ok("the person's own login".to_owned()),
-            By::Agent(Kind::None) => match self.unfenced_asking(by, None).await {
+            By::Agent(Kind::Strict) => Err(format!(
+                "{by} asks it, and only the person's own login or an unfenced agent lays \
+                 one; {WAY}"
+            )),
+            By::Agent(_) => match self.unfenced_asking(by, None).await {
                 Some(sessions) => {
                     let named: Vec<&str> = (sessions.iter().take(NAMED_MOST))
                         .map(|(session, _)| session.as_str())
@@ -179,13 +189,10 @@ impl<S: Store> Shared<S> {
                     Ok(format!("an unfenced agent ({})", named.join(", ")))
                 }
                 None => Err(format!(
-                    "its asker says it runs unfenced, which the kernel doesn't show; {WAY}"
+                    "an agent asks it that isn't shown unfenced, by each session claiming \
+                     it and by the kernel; {WAY}"
                 )),
             },
-            By::Agent(_) => Err(format!(
-                "{by} asks it, and only the person's own login or an unfenced agent lays \
-                 one; {WAY}"
-            )),
         }
     }
 }

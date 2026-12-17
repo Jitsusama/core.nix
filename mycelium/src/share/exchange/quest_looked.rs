@@ -101,7 +101,7 @@ impl Exchange {
         // is read here, the ledger unheld ([`scans_for`]).
         let found = quest.clones()?;
         let scans = record || walk.iter().any(|folder| scans_for(&looked, &found, folder));
-        let writes = scans || clones_from(&looked, &walk, &found) != *looked.clones;
+        let writes = scans || *looked.clones != clones_from(&looked, &walk, &found);
         let held = if writes {
             let shape = |ledger: &Ledger| {
                 let quest = self.quest(&id, ledger).walking(&walk);

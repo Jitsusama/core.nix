@@ -75,6 +75,13 @@
 # machines go as it hears that word. A refusal stops no run at any
 # count, and the end says how many were asked, how many of them
 # refused and how many were not asked.
+# Each carry is asked with how long its order stands (`--stands`,
+# twenty minutes). Where the node's answer says until when it does,
+# a session that refuses keeps the order and goes once nothing holds
+# it: it is asked no other meanwhile, another is asked in its place,
+# and it is looked at until it went, the time passed or the run ends,
+# which takes the order back (carries.sh). A node that says no time
+# is asked each time round.
 #
 # The run goes round its sessions again, a minute after it last began
 # to, while one is left that a minute may free: one that refused its
@@ -108,9 +115,10 @@
 # that says no time, since that may be inside the day.
 # Each is judged so three times: from the list the run first reads,
 # from a list read just before its own asking, since a carry takes
-# minutes and the person may sit down at a session
-# while the ones before it move, and from a list read once its
-# quest was given, which may take two minutes. Sessions the person
+# minutes and the person may sit down at a session while the ones
+# before it move, and from a list read once its quest was given,
+# which may take two minutes; and one whose order stands is judged
+# again at each look (carries.sh). Sessions the person
 # doesn't drive are asked first. A later run asks a session passed
 # over. The sessions of one quest on the machine go in one carry, as
 # the node carries them, so they are judged as one (a-quest.sh): all
@@ -211,8 +219,9 @@ OPTIONS
   --cordons FILE     the placing node's file of taints; the
                      machine left is cordoned first, by its
                      own act and a line here
-  --calls-off        lift that cordon and ask nothing; with
-                     --from and --cordons alone
+  --calls-off        lift that cordon and take back each
+                     order that stands, asking no carry;
+                     with --from and --cordons alone
 
 EXAMPLES
   mycelium-empties-a-machine --dry --from kestrel \
@@ -765,7 +774,7 @@ while :; do
 	fi
 	say "goes round again a minute after it last began to: $one may yet move"
 	for ((waited = 0; waited < 60 && now - began_round < 60; waited += 5)); do
-		sleep 5
+		rests
 		now=$(date -u +%s)
 	done
 	list=$(listed sessions)

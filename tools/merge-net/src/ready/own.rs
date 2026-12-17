@@ -2,7 +2,7 @@
 //! of changed-checks ends: its pull request no draft that says it
 //! isn't to merge (any other the ask marks ready as it says its yes,
 //! `draft.rs`), `needs` asked of the change, each VM test it named
-//! passed at the head, and, of a head that moves a folder with a gate
+//! passed as the head builds it, and, of a head that moves a folder with a gate
 //! of its writers' own, that gate passed at it (`writers.rs`,
 //! `harness.rs`), and each of its commits under the address main's own
 //! bear (`address.rs`). `ready` asks them before it says a head may
@@ -199,7 +199,7 @@ impl Own for At<'_> {
     }
 
     fn each_passed(&self, heard: &Heard) -> Tests {
-        super::passes::each_passed(self.commit, self.main, heard)
+        super::passes::each_passed(self.commit, self.main, self.files, heard)
     }
 
     /// What the head's runs left to the net is told (`own/left.rs`), then a pass

@@ -616,8 +616,9 @@ impl<S: Store> Shared<S> {
     /// Asks a start of `machine` and keeps how it ended: its end
     /// told the node's log as `said` words it and kept as a line of
     /// the day's file in `folder`, and, where it ended well, the
-    /// machine kept as stopped no longer and its filling begun
-    /// ([`Self::fills_started`]). How long it took is a line of the
+    /// machine kept as stopped no longer and the wait for its link
+    /// begun, which its filling follows ([`Self::fills_started`]).
+    /// How long it took is a line of the
     /// node's timings: kept here where its provider refused, and by
     /// a watch of the machine begun here where its provider started
     /// it ([`Self::times_start`]). Answers whether it ended well,

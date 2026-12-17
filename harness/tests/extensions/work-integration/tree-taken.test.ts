@@ -428,6 +428,32 @@ it("keeps every folder made again where the machine can't say who stands in one"
 	expect(readdirSync(tree), "the folder as it was left").toEqual([TREE_TAKEN]);
 });
 
+// A run out of file handles read a park's marker as none, and took away
+// the folder its session's next wake starts in. Here the marker is gone,
+// which a run that reads it takes the folder for: one that can't read
+// it has nothing saying so.
+it("keeps every folder made again while a fault of the moment keeps a park's marker unread", async () => {
+	const live = await takenFromUnderAPark();
+	const { tree } = live;
+	clearParked(PARKED);
+	const unread = () => {
+		throw Object.assign(new Error("EMFILE"), { code: "EMFILE" });
+	};
+
+	const kept = await tendLeftFolders([], [], nobodyStands, {
+		...among(live),
+		park: unread,
+	});
+
+	expect(kept, "with its park unread and nobody standing there").toEqual({
+		treeTaken: { made: 0, stand: 1, went: [] },
+	});
+	expect(readdirSync(tree), "the folder as it was left").toEqual([TREE_TAKEN]);
+	expect(await tended(live), "once its marker reads as gone").toEqual({
+		treeTaken: { made: 0, stand: 0, went: [tree] },
+	});
+});
+
 it("names in a run's line the parks the mesh still showed, beside those their records left out", () => {
 	const passed: ParkedPassed = new Map([
 		["by-its-record", { why: "aged" }],

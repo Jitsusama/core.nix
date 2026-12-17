@@ -11,7 +11,7 @@
 //! and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
-//! passed at the head (`passes.rs`), the gate of its writers' own
+//! passed as the head builds it (`passes.rs`), the gate of its writers' own
 //! passed there where it moves mycelium's folder (`writers.rs`), or
 //! at an earlier head it differs from in pages alone
 //! (`writers/lent.rs`), or

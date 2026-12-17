@@ -111,6 +111,7 @@ import {
 	repositoryHomes,
 } from "./fence-home.ts";
 import { CLONE_PLACES, homeClones } from "./fence-home-clones.ts";
+import { heldByEachName, spellings } from "./fence-home-names.ts";
 import { COVERED_AFTER_GRANTS, LET_THROUGH } from "./fence-let-through.ts";
 import { NPMRC } from "./fence-npmrc.ts";
 import { inOthersFolder, type OwnFolders, ownArgs } from "./fence-own.ts";
@@ -230,7 +231,7 @@ const FENCE_DISPLAY = "pi-fence-display/wayland";
  * The shell then covers it with the command's own cgroup alone, once it
  * knows which that is (`fence-cgroup.ts`); this bind holds wherever it
  * can't. Every move pi makes (its children's work slice, a queue's turn,
- * a World walk's shared slice) happens outside the fence, before the
+ * a heavy walk's shared slice) happens outside the fence, before the
  * command starts, and a command's own scope goes through the broker.
  */
 const CGROUPS = "/sys/fs/cgroup";
@@ -700,9 +701,12 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...named,
 		...configKept.filter((kept) => !within(kept, homeLed)),
 	]);
+	// The home's mounts again by each other name the mount table gives
+	// it, after all of them, so the whole disk's bind opens none by it.
+	const held = heldByEachName(pinned, place.home, disk);
 	// Last, so a folder the fence makes there for a mount of its own is
 	// made first; what is mounted inside stays as it was laid.
-	return [...pinned, ...loginRemountArgs(logins, pinned)];
+	return [...held, ...loginRemountArgs(logins, held)];
 }
 
 /**
@@ -1005,12 +1009,6 @@ function laidPlaces(args: readonly string[], disk: Disk): Laid[] {
 	});
 }
 
-/** `path` as spelt and, where the disk resolves it otherwise, as resolved. */
-function spellings(path: string, disk: Disk): string[] {
-	const real = disk.real?.(path);
-	return real === undefined || real === path ? [path] : [path, real];
-}
-
 /**
  * Whether a link at a hidden path may lead the fence to empty `target`:
  * only where the rest of the fence, `laid`, mounts nothing on it or in
@@ -1212,7 +1210,7 @@ export function guardsGitFolder(
  * The bare repositories the fence keeps as a repository home's: those
  * below the working folder (`keptUnder`), and every one the machine's
  * grants name wherever it lies, since a lane working in its own tree
- * sits beside `world.git`, not above it, and a hook it planted there
+ * sits beside that repository, not above it, and a hook it planted there
  * would run at every other lane's next commit. Not those a repository
  * home or another quest's folder already keeps, so `gitArgs` and
  * `fenceRefusesWrite` judge the same ones.
@@ -1325,9 +1323,9 @@ function inHomeGitCode(path: string, place: FencePlace, disk: Disk): boolean {
  * tree's `.git` file; so is each other worktree it holds.
  *
  * A bare repository a level or two below the working folder is kept as
- * a repository home's is, wherever it lies: a World node starts its lanes
- * in `/world`, beside `world.git` (ISXEG8's
- * R-strict-cwd-above-world-git), and a fence that writes everything
+ * a repository home's is, wherever it lies: a cloud machine starts its
+ * lanes in its root, beside its bare repository (ISXEG8's rule on a
+ * strict folder above a bare one), and a fence that writes everything
  * would otherwise let a command write that repository's settings and
  * hooks, which git runs at the next commit outside the fence. A working
  * clone there, and a bare repository in the session's own quest
@@ -1391,8 +1389,8 @@ function gitArgs(place: FencePlace, disk: Disk): string[] {
 
 /**
  * What the machine grants a command write to inside `git`, a repository
- * the fence keeps, but for what runs code (`GIT_CODE`): a World node
- * grants its lanes `world.git`'s `worktrees`, which they cut trees in,
+ * the fence keeps, but for what runs code (`GIT_CODE`): a cloud machine
+ * grants its lanes its bare repository's `worktrees`, to cut trees in,
  * and keeping the repository must not take back what the machine gave.
  * A language server runs no one's ask, so takes none. On a room, whose
  * lanes share one `worktrees`, none of it is granted whole: each git

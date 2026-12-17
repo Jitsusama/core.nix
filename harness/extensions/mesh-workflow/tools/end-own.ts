@@ -5,6 +5,7 @@
  */
 
 import { dirname } from "node:path";
+import { hosted } from "../../../lib/core/session/host.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
@@ -25,7 +26,9 @@ import {
 } from "../../../lib/mesh/own-record.ts";
 import { rowName, saidAt } from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
+import { personMayHaveAskedStart } from "../../../lib/mesh/started-own.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
+import { isLaid, unlaidAsked } from "../../../lib/mesh/waiting-laid.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { sayToDos, waitOnPerson } from "../wait.ts";
 import { waitTold } from "./ask.ts";
@@ -33,6 +36,21 @@ import { type OwnEnding, type Put, theirsBy } from "./end-self.ts";
 import { type Local, peers } from "./local.ts";
 import type { NeedDetails } from "./need.ts";
 import { send } from "./send.ts";
+
+/**
+ * Whether this pi's node may say the person asked its start or stood
+ * behind it, asked as a hypha whose record names nobody would have a
+ * row written, by what the seal of such a hypha asks
+ * (`personMayHaveAskedStart`). False in a conversation a host runs,
+ * where no node speaks of this session's start, on a machine that
+ * names no worker socket, and where the node gives no answer: nothing
+ * there shows they asked.
+ */
+async function personAskedStartHere(): Promise<boolean> {
+	const socket = workerSocket();
+	if (hosted() || socket === undefined) return false;
+	return personMayHaveAskedStart(socket);
+}
 
 /** What sending `text` from this session came to. */
 async function putFrom(
@@ -71,8 +89,15 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 	const row = rowName(at.peer.signature);
 	// At home the launcher reads the folder the row is written in. On a
 	// worker machine the session's presence carries it and the person's
-	// steward is told, and neither says the person's side holds it.
-	const confirmed = at.onARoom !== true;
+	// steward is told, and neither says the person's side holds it: only
+	// their machine's to-do daemon does, by the mark its word leaves.
+	const far = at.onARoom === true;
+	const written = () =>
+		waiting === undefined || quest === undefined
+			? undefined
+			: waitingKnown(waiting.folder, quest)?.find(
+					(item) => item.id === row && item.owner?.session === at.peer.session,
+				);
 	// Said in its presence, and the steward told as a courtesy: whether
 	// that line went is said, and decides nothing.
 	const told = (outcome: ReturnType<typeof waitOnPerson>) => {
@@ -80,7 +105,14 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 		return waitTold(at, outcome);
 	};
 	return {
-		confirmed,
+		get side() {
+			if (!far) return "laid" as const;
+			const item = written();
+			if (item !== undefined && isLaid(item)) return "laid" as const;
+			return item !== undefined && unlaidAsked(item)
+				? ("asked" as const)
+				: ("awaited" as const);
+		},
 		state: (since, now) => {
 			if (waiting === undefined || quest === undefined) return "gone";
 			// Rows that can't be read may hold it: it waits.
@@ -113,10 +145,10 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 						"Or tell the session to carry on",
 					],
 				},
-				!confirmed,
+				far,
 			);
 			const steward = await told(outcome);
-			if (confirmed || !outcome.written) {
+			if (!far || !outcome.written) {
 				return {
 					written: outcome.written,
 					said: outcome.text + steward.note,
@@ -162,18 +194,23 @@ export async function reachKept(
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `own` for what only
  * its pi holds: what its log says of the person having written in it
- * (`wrote`, as {@link theirsBy} takes it), and its close once its
- * turn is over or that taken back. `starter` names the cell its
+ * (`wrote`, as {@link theirsBy} takes it), what their typed word on
+ * its hold awaits (`typed`, where a window of theirs stands), and its
+ * close once its turn is over or that taken back. `starter` names the cell its
  * node says started it, which a quest another cell started keeps no
  * word of. What it leaves is counted against `reach`; its reading is
  * not, so the person's say goes on being asked as where no landing is
- * known to have reached them.
+ * known to have reached them. `personAsked` says whether anything
+ * shows the person asked for this session's start.
  */
 export async function endingOf(
 	at: Local,
-	own: Pick<OwnEnding, "close" | "stay"> & { readonly wrote?: string },
+	own: Pick<OwnEnding, "close" | "stay" | "typed"> & {
+		readonly wrote?: string;
+	},
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 	reach: () => Promise<ReachKept | undefined> = () => reachKept(),
+	personAsked: () => Promise<boolean> = personAskedStartHere,
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
 	const places = {
@@ -210,6 +247,8 @@ export async function endingOf(
 		open: left?.open,
 		web,
 		mayBeTheirs: () => theirsBy(own.wrote),
+		showsNoAsk: async () =>
+			at.onARoom === true && own.wrote === undefined && !(await personAsked()),
 		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),
@@ -220,6 +259,7 @@ export async function endingOf(
 				.flatMap((id) => at.transport.read(id) ?? []),
 		put: (to, text) => putFrom(at, to, text, left?.title),
 		row: rowOf(at, quest),
+		...(own.typed === undefined ? {} : { typed: own.typed }),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
 		close: own.close,

@@ -12,13 +12,28 @@
  * a held call, and a call of its own can't do the act, where a flag on
  * the refused call would do it whenever the flag was lost. A name is
  * never read as a goal, so it starts no absence.
+ *
+ * The same door takes back a landing the session said, by
+ * {@link LANDING_NAME} and its ref: until 17 December 2026 a landing
+ * left the person's list only by the "read" their launcher sends,
+ * which a shell had sent for three they never opened. The session's
+ * peer keeps its landings, in another extension, so it is asked on
+ * pi's bus (lib/internal/session/landing-withdrawn.ts): the landing is
+ * said withdrawn, nothing is marked read and nothing else is done.
  */
 
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	EventBus,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { sessionKeyOf } from "../../lib/core/session/index.ts";
 import { heldActs, takeBackWanted } from "../../lib/guardian/wanted.ts";
 import { heldCalls, takeBackHeld } from "../../lib/internal/away/state.ts";
+import { askLandingWithdrawn } from "../../lib/internal/session/landing-withdrawn.ts";
 import {
 	actTakenBackSaid,
+	LANDING_NAME,
+	landingTakenBackSaid,
 	TAKE_BACK_ALONE,
 	takenBackSaid,
 } from "./messages.ts";
@@ -47,7 +62,8 @@ function named(withdraw: unknown): number | string | undefined {
  * What the model is told when its call takes back something held, in
  * `session`, or nothing when it asks no take-back. One asked beside a
  * goal or a return does neither and says so, since which was meant
- * can't be told.
+ * can't be told. A landing is asked back of the session's own peer
+ * over `bus`, and only that session's are in its reach.
  */
 export function takeBackAsked(
 	params: {
@@ -56,12 +72,20 @@ export function takeBackAsked(
 		readonly back?: unknown;
 	},
 	session: ExtensionContext,
+	bus?: Pick<EventBus, "emit">,
 ): string | undefined {
 	const what = named(params.withdraw);
 	if (what === undefined) return undefined;
 	if (params.goal !== undefined || params.back === true) return TAKE_BACK_ALONE;
 	if (typeof what === "number") {
 		return takenBackSaid(what, takeBackHeld(what), heldCalls());
+	}
+	if (what.toLowerCase().startsWith(LANDING_NAME)) {
+		const ref = what.slice(LANDING_NAME.length).trim();
+		return landingTakenBackSaid(
+			ref,
+			askLandingWithdrawn(bus, sessionKeyOf(session), ref),
+		);
 	}
 	const taken = takeBackWanted(session, what);
 	return actTakenBackSaid(what, taken, heldActs(session), heldCalls());

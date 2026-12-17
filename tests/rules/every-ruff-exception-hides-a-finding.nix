@@ -44,6 +44,6 @@ in
 runCommandLocal "every-ruff-exception-hides-a-finding" { nativeBuildInputs = [ ruff ]; } ''
   ${lib.getExe bash} ${./every-ruff-exception-hides-a-finding.sh} \
     ${lib.getExe python3} ${./every-ruff-exception-hides-a-finding.py} ${configs} \
-    ${said} ${refusals} ${src}
+    ${said} ${refusals} ${import ./as-stored.nix src}
   touch $out
 ''

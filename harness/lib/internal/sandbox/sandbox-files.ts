@@ -28,12 +28,14 @@ import {
 	type ConfigHomeReader,
 	judgedConfigHome,
 } from "../fence/fence-config-home.ts";
+import { DISK } from "../fence/fence-disk.ts";
 import {
 	hiddenHome,
 	type MachineHidden,
 	machineHidden,
 } from "../fence/fence-hidden.ts";
 import { keptHomesSaid } from "../fence/fence-home.ts";
+import { byHomeName, otherHomeNames } from "../fence/fence-home-names.ts";
 import { fenceRuntimeDir } from "../fence/fence-runtime-dir.ts";
 import {
 	MAC_PROGRAMS,
@@ -119,6 +121,9 @@ export function toolPaths(path: string, cwd: string, home: string): string[] {
 const CANT_FOLLOW =
 	"a loop of links, more links than the system follows, a link it couldn't read or whose target isn't UTF-8, or a name it couldn't look at";
 
+/** The other names this machine's mount table gives the home folder `home`. */
+const homeNamesHere = (home: string) => otherHomeNames(home, DISK);
+
 /** Whether `path` is `folder` or lies inside it, both already resolved. */
 function inside(path: string, folder: string): boolean {
 	const between = relative(folder, path);
@@ -171,6 +176,8 @@ interface FilePlace {
 	configHome?: ConfigHomeReader;
 	/** What reads the places the machine hides of its own, unless `machineHidden`. */
 	hidden?: () => MachineHidden;
+	/** What tells the home folder's other names, unless the mount table. */
+	homeNames?: (home: string) => readonly string[];
 }
 
 /**
@@ -326,11 +333,22 @@ function fenceRefusal(
 			: [fence, { ...fence, home: led, cwd: pastLinks(place.cwd) }];
 	const spelling = mac ? listSpelling(place.home, machine.hides) : undefined;
 	const lists = mac ? macLists(place) : undefined;
-	for (const candidate of candidates) {
-		const reached = leadsTo(candidate);
-		if (reached === undefined) {
+	// A path by another name the mount table gives the home is judged as
+	// the home's own, named and where it leads: a command meets the same
+	// holds and hides by it (`fence-home-names.ts`).
+	const others = (place.homeNames ?? homeNamesHere)(place.home);
+	const homed = (at: string) => byHomeName(at, place.home, others);
+	// A walk from above such a name reaches what the fence hides by it.
+	const walked = [...fences, ...others.map((home) => ({ ...fence, home }))];
+	for (const given of candidates) {
+		const candidate = homed(given);
+		// Followed from the name it is opened by: a link that climbs leads
+		// elsewhere from the home's.
+		const ends = leadsTo(given);
+		if (ends === undefined) {
 			return `${SANDBOX_VARIABLE}=${FENCE} couldn't say where ${path} leads (${CANT_FOLLOW}), so ${toolName} didn't run.`;
 		}
+		const reached = homed(ends);
 		// On a Mac each is judged as the lists spell it too, since its
 		// volumes open ~/.NPMRC as ~/.npmrc.
 		// The path as named keeps its own links, so only its case is the
@@ -356,12 +374,18 @@ function fenceRefusal(
 		if (
 			use === "write" &&
 			fences.some((each) =>
-				[named, sits, real].some((path) => fenceRefusesWrite(path, each)),
+				[named, sits, real, ends].some((path) => fenceRefusesWrite(path, each)),
 			)
 		) {
 			return `${SANDBOX_VARIABLE}=${FENCE} keeps the settings and startup files that run as the person, the checkouts under ${keptHomesSaid(place.home)}, the work tool's trees but the session's own, the folders the person browses in the home folder but the one the session works in, and other hyphae's scratch and shared folders read-only, and the runtime folder out of reach: ${path} leads to ${real}, so ${toolName} didn't run. That keeps text a stranger wrote, which the session may have read, from changing the person's own files or another session's work, or writing code where the person's shell runs it later. Work in a tree the work tool cuts (\`work tree\`), change settings through core and a switch, and another hypha's files through its sessions.`;
 		}
-		if (fences.some((each) => fenceRefusesRead(real, each))) {
+		// Where it leads counts by the name it leads to as well: the fence
+		// lists a hidden file's own place as its link spells it.
+		if (
+			fences.some((each) =>
+				[real, ends].some((path) => fenceRefusesRead(path, each)),
+			)
+		) {
 			return `${SANDBOX_VARIABLE}=${FENCE} keeps other processes, the runtime folder and the files holding keys or registry tokens out of reach: ${path} leads to ${real}, so ${toolName} didn't run. ${readRoute(real, place, machine.places)}`;
 		}
 		// pi's grep and find run rg and fd in pi's own process, outside the
@@ -371,7 +395,7 @@ function fenceRefusal(
 		const walks = FILE_TOOLS.get(toolName)?.walks;
 		const hidden =
 			(walks === "contents"
-				? fences
+				? walked
 						.map((each) => fenceHidesBeneath(real, each))
 						.find((found) => found !== undefined)
 				: undefined) ??

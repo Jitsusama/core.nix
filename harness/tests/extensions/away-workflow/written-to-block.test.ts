@@ -250,6 +250,26 @@ describe("the reply to a line written to a block", () => {
 		}
 	});
 
+	it("stands, the mark off, where their absence judges a run stopped after an earlier reply", () => {
+		const { block, question, ended, here, later, ends, writes } = blocked();
+		ends(ASK);
+		ends(WHOLE);
+		const before = block();
+		const asked = question();
+		later(3);
+		writes();
+		later(1);
+
+		// The run ended on a reply, went on, and was stopped before it
+		// wrote another: its last words are that earlier reply's.
+		here.passed(undefined, { aborted: false, lastText: "Looking." }, true);
+
+		expect(ended("blocked"), "a stopped run ends no block").toBe(false);
+		expect(ended("question"), "nor a question").toBe(false);
+		expect(block()).toEqual(before);
+		expect(question()).toEqual(asked);
+	});
+
 	it("ends it where the reply ends unmarked, on an ask or on nothing left", () => {
 		for (const reply of ["The key worked.", ASK, "Done: deployed."]) {
 			forgetWants();
