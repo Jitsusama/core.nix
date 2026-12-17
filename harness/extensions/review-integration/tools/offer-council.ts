@@ -18,6 +18,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { sessionCell } from "../../../lib/core/session/index.ts";
 import { refusalOf } from "./ask-place.ts";
 import { askModule } from "./ask-tool.ts";
 import type { Answer } from "./shared.ts";
@@ -39,11 +40,14 @@ export type StartsCouncil = (range: CouncilRange) => Promise<Answer>;
  */
 const INSIDE_PROPOSE = "review_offer/council";
 
-let standIn: StartsCouncil | undefined;
+/** Where a test's stand-in for the start is kept, a session's own. */
+const STAND_IN = "agentic-harness.pi/review-council-start-stand-in";
 
 /** Start councils by `start` instead of `review_ask`, for a test. */
 export function startCouncilsWith(start: StartsCouncil | undefined): void {
-	standIn = start;
+	const cell = sessionCell<StartsCouncil>(STAND_IN);
+	if (start === undefined) cell.clear();
+	else cell.set(start);
 }
 
 /**
@@ -55,6 +59,7 @@ export async function startOwnCouncil(
 	ctx: ExtensionContext,
 	range: CouncilRange,
 ): Promise<{ said: string } | { refused: string }> {
+	const standIn = sessionCell<StartsCouncil>(STAND_IN, ctx).get();
 	const answer = await (standIn ?? startedByAsk(pi, ctx))(range);
 	const refused = refusalOf(answer);
 	if (refused !== undefined) return { refused };
