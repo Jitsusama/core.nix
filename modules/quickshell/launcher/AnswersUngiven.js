@@ -149,6 +149,25 @@ function footOf(result, said) {
     return String((result.how === "unasked" ? said.unasked : said.notCleared) ?? "");
 }
 
+// What a telling of the record's own watch means for the one journal line of
+// that watch refused, as a daemon from before the record refuses it: the watch
+// is sent again at each opening and shutting of the launcher, so its refusal
+// is said at the first after a hello and not again until the next hello, a
+// daemon's start or the shell's own joining it anew. Gives whether it has been
+// `said` since the last hello, given whether it had (`before`), and `why` to
+// say now: the daemon's message whole, its code where it gives none, or null
+// where nothing is to be said.
+function refusedOnce(answer, before) {
+    if (answer?.id === "hello") {
+        return { said: false, why: null };
+    }
+    const error = answer?.id === "all" ? answer.error : undefined;
+    if (before || error === undefined || error === null) {
+        return { said: before, why: null };
+    }
+    return { said: true, why: String(error.message || error.code || "") };
+}
+
 // The shell's own count since it began: how many it has `shown` as a row,
 // each key once however often its row is made, and how many he `cleared`,
 // as the daemon counted them read.

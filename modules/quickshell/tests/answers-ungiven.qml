@@ -173,8 +173,34 @@ QtObject {
         rows();
         clearing();
         counts();
+        refusals();
         watched();
     })
+
+    // A daemon from before the record refuses the watch of its kind, each time it is
+    // sent: said once a hello, with the daemon's own why.
+    function refusals() {
+        const refused = { id: "all", error: { code: "unknown-kind",
+            message: "no kind answer-ungiven here" } };
+        const first = Ungiven.refusedOnce(refused, false);
+        Expect.same("the watch refused is said with the daemon's message, whole",
+            first, { said: true, why: "no kind answer-ungiven here" });
+        Expect.same("refused again on the same connection, it is said no more",
+            Ungiven.refusedOnce(refused, first.said), { said: true, why: null });
+        const greeted = Ungiven.refusedOnce({ id: "hello", state: "answering" }, true);
+        Expect.same("a hello, as a daemon starting says, has the next refusal said again",
+            [greeted, Ungiven.refusedOnce(refused, greeted.said).why],
+            [{ said: false, why: null }, "no kind answer-ungiven here"]);
+        Expect.same("a refusal with no message is said by its code",
+            Ungiven.refusedOnce({ id: "all", error: { code: "unknown-kind" } }, false).why,
+            "unknown-kind");
+        Expect.same("a watch answered, a change told and a clear refused say nothing of it",
+            [{ id: "all", records: [] }, { id: "all", changed: [] },
+                { id: 7, error: { code: "refused", message: "what asked isn't the launcher" } }]
+                .map(answer => Ungiven.refusedOnce(answer, false)),
+            [{ said: false, why: null }, { said: false, why: null },
+                { said: false, why: null }]);
+    }
 
     // Agents' view as the check copies it beside this file: no check makes it with
     // the agents daemon behind it short of the desktop's, which waits on the daemon
@@ -191,15 +217,20 @@ QtObject {
             "Daemon { socket: `${Quickshell.env(\"XDG_RUNTIME_DIR\")}/daemons/agents.sock` "
                 + 'kind: [AnswersUngiven.KIND] watching: provider.opened() ? ({ place: "agents" }) '
                 + ': ({ place: "agents", every: provider.shutPace }) paced: provider.launcher '
-                + "answersWhole: true onHeard: () => provider.ungivenMoves += 1 }",
+                + "answersWhole: true onHeard: () => provider.ungivenMoves += 1 "
+                + "onTold: answer => provider.ungivenTold(answer) }",
+            "function ungivenTold(answer) { const refused = AnswersUngiven.refusedOnce(answer, "
+                + "ungivenRefusalSaid); ungivenRefusalSaid = refused.said; "
+                + "if (refused.why !== null) console.info(",
             "readonly property var answersUngiven: { void ungivenMoves; return "
                 + "AnswersUngiven.listed(ungivenKind?.held ?? {}); }",
             "function clearUngiven(keys, then) { if (!ungivenKind) { then(null); return; } "
                 + 'ungivenKind.ask({ ask: "answer-ungiven-read", keys: keys }, then); }'
         ];
-        Expect.same("Agents watches the kind in a paced watch of its own, lists what it holds "
-            + "anew as one moves, and clears by the ruled ask with the keys as given",
-            wired.map(line => view.split(line).length - 1), [1, 1, 1, 1]);
+        Expect.same("Agents watches the kind in a paced watch of its own, says that watch "
+            + "refused once a hello, lists what it holds anew as one moves, and clears by the "
+            + "ruled ask with the keys as given",
+            wired.map(line => view.split(line).length - 1), [1, 1, 1, 1, 1]);
         Expect.same("and names the kind in that watch alone, never among the rows' kinds",
             view.split("AnswersUngiven.KIND").length - 1, 1);
     }

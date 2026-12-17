@@ -833,7 +833,20 @@ Provider {
             paced: provider.launcher
             answersWhole: true
             onHeard: () => provider.ungivenMoves += 1
+            onTold: answer => provider.ungivenTold(answer)
         }
+    }
+    // That watch refused is said once a hello of its connection, never at each
+    // opening that sends it again (AnswersUngiven.js's refusedOnce): until this a
+    // refused watch said no line at all.
+    property bool ungivenRefusalSaid: false
+    function ungivenTold(answer) {
+        const refused = AnswersUngiven.refusedOnce(answer, ungivenRefusalSaid);
+        ungivenRefusalSaid = refused.said;
+        if (refused.why !== null)
+            console.info("launcher: the agents daemon refused the watch of answers that reached"
+                + " nobody, so none is shown until a daemon that serves them starts: "
+                + Presented.quoted(refused.why));
     }
 
     function tellSharing() {
