@@ -42,8 +42,7 @@ pub(super) struct Moment {
 /// The power the night's reads have: the count's, which the three
 /// days' bound can give on a battery, and that of the store's read a
 /// count owes as it ends, which waits for the charger whatever let
-/// the count run. Anywhere but Linux no disk keeps trees a count
-/// could read.
+/// the count run. Only a Linux machine's guard counts by night.
 #[cfg(target_os = "linux")]
 #[derive(Clone, Copy)]
 pub(super) struct Powered {

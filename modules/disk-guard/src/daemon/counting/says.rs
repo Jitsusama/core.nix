@@ -35,7 +35,8 @@ pub(super) fn begins(at: f64, begun: f64, under: Option<(&Path, &Under)>) -> Str
     };
     format!(
         "disk-guard: the count of the disks for their account {begins}: it reads the tree \
-         of each subvolume changed since its last, and takes nothing{under}"
+         of each Btrfs subvolume changed since its last, walks each class's roots on a disk \
+         that keeps no trees, and takes nothing{under}"
     )
 }
 
@@ -124,7 +125,8 @@ mod tests {
     #[test]
     fn a_pass_says_when_it_begins_or_goes_on_and_what_it_reads_under() {
         let at = crate::clock::stamp(AT);
-        let reads = "it reads the tree of each subvolume changed since its last, and takes nothing";
+        let reads = "it reads the tree of each Btrfs subvolume changed since its last, walks each \
+                     class's roots on a disk that keeps no trees, and takes nothing";
         let count = "disk-guard: the count of the disks for their account";
         assert_eq!(
             begins(AT, AT, None),
