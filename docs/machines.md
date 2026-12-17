@@ -137,11 +137,8 @@ Five things such lines have read are outputs already:
 aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
 # git's own clean-up for the repositories under the roots it is given, for
 # a unit of the machine's own where the night's job (homeModules.git-upkeep)
-# doesn't fit. Only the command comes with it: the unit bounds its time and
-# memory itself, and gives --keep only a root where no fenced command can
-# write a clone's config, which git reads, with no --name root inside one;
-# core's modules/git-upkeep/README.md says which roots those are, and the
-# command's --help its words and its ends.
+# doesn't fit. Only the command comes with it, and what follows this list
+# says what its unit must then give it.
 gitUpkeep = lib.getExe (core.lib.gitUpkeep pkgs);
 # The terminal kit's crate alone, which a Rust package lays beside its own
 # crate (commands.md says how its Cargo.toml names it).
@@ -163,6 +160,25 @@ boots = core.lib.pytestVmTest pkgs {
 # build the unit to believe nothing then, never as if every word held.
 brings = core.lib.carryBrings;
 ```
+
+A unit that runs `gitUpkeep` gives it what `homeModules.git-upkeep` gave its
+own, since the command holds none of it:
+
+- The account that owns the repositories, never root: git runs as the unit does.
+- `--keep` only for a root where no fenced command can write a clone's config,
+  which git reads and may be told to run a program by; every other root goes to
+  `--name`, which counts and names and runs git nowhere. Core's
+  `modules/git-upkeep/README.md` says which roots those are on a machine core fences.
+- Every `--keep` root before any `--name` root, and no `--name` root inside a kept
+  one: a repository belongs to the first root whose listing reaches it.
+- Its ends read as the module's unit reads them: 75 is a rest or a bar and no
+  failure, and a run stopped at its time ends by the signal that stopped it,
+  having said so in its line.
+- A bound on its time, and a limit on its memory: the command stops git by its own
+  cgroup's memory pressure, which shows only where the unit is held to a limit, as
+  the module's is to 2 GiB.
+- What it must not run beside, as a call: the module asks before it starts the
+  command.
 
 Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it
