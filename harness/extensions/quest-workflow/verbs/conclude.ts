@@ -121,8 +121,8 @@ function concludeElsewhere(
 	}
 	const said =
 		action === "conclude"
-			? `Concluded ${kind} ${id}.`
-			: `Retired ${kind} ${id}: ${params.reason ?? "no reason given"}.`;
+			? `Sporulated ${kind} ${id}.`
+			: `Aborted ${kind} ${id}: ${params.reason ?? "no reason given"}.`;
 	appendJourneyByPath(target.questDir, said);
 	// An identity transform: the write stamps `updated` and nothing else.
 	mutateQuestFrontMatter(target.questDir, (fm) => fm);

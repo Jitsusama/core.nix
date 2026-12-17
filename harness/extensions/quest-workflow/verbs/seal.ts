@@ -542,7 +542,7 @@ export async function sealLoadedQuest(
 			workspaceDirOf(defaultWorkspaceRoot(), state.questId) ?? "";
 		const lines = recordBreakage(audit, workspace).map((b) => `- ${b.line}`);
 		return refuse(
-			`${state.questId}'s record is not whole yet, so it cannot conclude. Put these right first:\n${lines.join("\n")}`,
+			`${state.questId}'s record is not whole yet, so it cannot autolyse. Put these right first:\n${lines.join("\n")}`,
 		);
 	}
 	// Prune before flipping status so a prune that cannot complete
@@ -567,7 +567,7 @@ export async function sealLoadedQuest(
 		// work a provider moved is where it says, though the quest
 		// stays as it was.
 		return refuse(
-			`Stopped while pruning trees, so ${state.questId} was not ${action === "conclude" ? "concluded" : "retired"}.${gone}${told ? ` ${told}` : ""}`,
+			`Stopped while pruning trees, so ${state.questId} was not ${action === "conclude" ? "autolysed" : "regressed"}.${gone}${told ? ` ${told}` : ""}`,
 		);
 	}
 	// Capture the pre-seal status and priority so the seal can be
@@ -656,7 +656,7 @@ export async function sealLoadedQuest(
 		message += ` Sealed ${count(sealedDocs, "document")}.`;
 	}
 	if (reworded > 0) {
-		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its conclude was refused.`;
+		message += ` ${count(reworded, "item")} of its plan ${verb(reworded, "was", "were")} reworded, not ticked, since its autolyse was refused.`;
 	}
 	if (pruned.length > 0) message += ` Pruned ${count(pruned.length, "tree")}.`;
 	if (carried.back.length > 0) {
@@ -688,7 +688,7 @@ export async function sealLoadedQuest(
 	const drift = action === "conclude" ? primaryPlanDrift(state) : undefined;
 	if (drift) {
 		const open = drift.total - drift.done;
-		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); concluded anyway.`;
+		message += ` Warning: primary plan ${drift.planId} still has ${count(open, "unchecked item")} (${drift.done}/${drift.total} done); autolysed anyway.`;
 	}
 	if (blocked.length > 0) {
 		const detectedAt = new Date().toISOString();
