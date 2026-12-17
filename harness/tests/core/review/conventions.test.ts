@@ -216,6 +216,62 @@ describe("holding a proposal to the conventions", () => {
 		);
 	});
 
+	describe("a count let through beside a refusal", () => {
+		const words = (n: number) =>
+			Array.from({ length: n }, () => "word").join(" ");
+		/** A body whose Solution holds a 50-word sentence, which goes through. */
+		const nearly = (problem: string) =>
+			composePrBody({
+				tldr: "A leaked file handle is now closed when the parser finishes.",
+				problem,
+				solution: `Close it. ${words(50)}.`,
+				validation: "A test that fails without the change.",
+			});
+		const SPANS = "`a`, `b`, `c`, `d`, `e` and `f` never close the handle.";
+
+		it("is said after what the body must fix, with where it is refused", () => {
+			const complaint = complaintAbout(
+				"Close the Leaked Handle",
+				nearly(SPANS),
+			);
+
+			expect(complaint?.broke).toEqual(["sections"]);
+			expect(complaint?.text).toMatch(
+				/Problem has 6 code spans[\s\S]*not why this was refused[\s\S]*Solution has a 50-word sentence/,
+			);
+			expect(complaint?.text).toContain("at 51 words it is refused");
+		});
+
+		it("is said beside a prose refusal, which breaks no section", () => {
+			const complaint = complaintAbout(
+				"Close the Leaked Handle",
+				nearly(`The handle ${EMDASH} never closed ${EMDASH} leaks.`),
+			);
+
+			expect(complaint?.broke).toEqual(["prose"]);
+			expect(complaint?.text).toContain("Solution has a 50-word sentence");
+		});
+
+		it("is left unsaid when only the title is refused", () => {
+			const complaint = complaintAbout(
+				"fix(parser): close the handle",
+				nearly("The handle is never closed."),
+			);
+
+			expect(complaint?.broke).toEqual(["titles"]);
+			expect(complaint?.text).not.toContain("50-word sentence");
+		});
+
+		it("refuses nothing on its own", () => {
+			expect(
+				complaintAbout(
+					"Close the Leaked Handle",
+					nearly("The handle is never closed."),
+				),
+			).toBeUndefined();
+		});
+	});
+
 	it("ignores an empty body rather than calling it malformed", () => {
 		// Absent and empty mean the same thing here: nothing to judge.
 		expect(proposalComplaint(undefined, "   ")).toBeUndefined();
