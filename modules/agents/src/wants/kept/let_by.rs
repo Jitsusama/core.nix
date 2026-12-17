@@ -15,6 +15,9 @@
 //! - `ended`: its session ended.
 //! - `node`: the node refused it, in the node's own sentence or with
 //!   none.
+//! - `turned`: his answer reached its session and the session took
+//!   nothing of it (`turned.rs`). The ask is as he answered it, so
+//!   this is no `reworded` and takes the key.
 //!
 //! A kind is said only where it is known. His row gives every kind
 //! but `reworded` the one key that sends his words again, so a
@@ -50,6 +53,7 @@ pub(super) fn by(why: &str) -> Option<&'static str> {
         let_go::RAISED_ANEW => Some("raised"),
         ended::ENDED => Some("ended"),
         let_go::NO_REASON => Some(NODE),
+        let_go::TURNED => Some("turned"),
         _ => None,
     }
 }

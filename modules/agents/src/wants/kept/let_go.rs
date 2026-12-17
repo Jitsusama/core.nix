@@ -15,6 +15,11 @@
 //! hour one was let go. Both stay on the ask until he answers it
 //! again or it ends.
 //!
+//! A fifth thing ends a keep the same way and is no «never given»:
+//! the node took his answer and its session then turned it back
+//! (`turned.rs`). Its ask stands again as these do, saying `TURNED`;
+//! its line says it was given, and it is not among those counted.
+//!
 //! What the node says of a machine out of reach never ends a keep
 //! (the crate's `unreached.rs`): such an answer is missed, and is
 //! handed again `MISSED_AGAIN_MS` on, or as soon as the listing reads
@@ -36,6 +41,12 @@ pub(super) const OLD_YES: &str = "your yes was more than twelve hours old, so it
 /// Why a yes kept for reach is let go where its session raises that
 /// gate anew: his yes was to the raising his row showed him.
 pub(super) const RAISED_ANEW: &str = "it was raised again after your yes, so it is asked again";
+
+/// Why an answer is let go where the node took it and its session
+/// then turned it back, as its row says it to him: the daemon's own
+/// sentence, never the session's why, which is that session's text
+/// and is served apart (`turnedBack`, `turned.rs`).
+pub(super) const TURNED: &str = "its session turned the answer back";
 
 /// What stands for a why the node left empty, so his row is never
 /// blank where it says why (VV0WMB, 2026-12-17).
@@ -237,6 +248,21 @@ impl Stood {
         );
         self.lost_why = Some(why);
         line
+    }
+
+    /// Lets go his answer that the node took and its session then
+    /// turned back (`turned.rs`), and gives the journal's line of it.
+    /// The ask stands again as `let_go` leaves it, saying `TURNED`.
+    /// The line says it was given, which `let_go`'s does not, and
+    /// quotes no why: the session's is its own, counted in the line
+    /// before this one.
+    pub(super) fn let_go_turned(&mut self, now_ms: i64) -> String {
+        let _ = self.let_go(TURNED, now_ms);
+        format!(
+            "agents: the person's answer kept for {} is let go, turned back by its session, \
+             and what it asks stands again saying so",
+            self.address
+        )
     }
 
     /// Says on `record`, the one served of this ask, when he gave an

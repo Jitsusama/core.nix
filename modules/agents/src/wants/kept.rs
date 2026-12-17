@@ -1037,7 +1037,7 @@ impl Kept {
                 one.taken = false;
             }
             match (one.unheard, one.answer.is_some()) {
-                (_, true) if one.taken => one.leaves(one.turned.left_as(left::TAKEN), &mut lines),
+                (_, true) if one.taken => one.leaves(left::TAKEN, &mut lines),
                 (_, true) if one.yes_is_old(now_ms) => {
                     lines.push(format!(
                         "agents: his answer kept for {} is let go, never given: his yes to \

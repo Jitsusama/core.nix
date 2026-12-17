@@ -26,7 +26,18 @@
 //! is the very reason an answer is turned back. It goes with the
 //! ask, where the ask says otherwise or goes by another id
 //! (`Stood::said_again`), and once a later answer to it is taken.
-//! It rings nothing and lets nothing go. What a session gives as
+//! It rings nothing.
+//!
+//! An answer steered at once is kept by nobody, so its ask is
+//! served all the while and the mark is all there is to say. One
+//! kept, which the node took, hides its ask while its session says
+//! that raising: turned back, it reached nobody, and hidden the ask
+//! would be a request of his standing unanswered that he cannot
+//! know of. Its keep ends there as a let-go's does
+//! (`Stood::let_go_turned`): the ask is served at that making
+//! saying when he answered, why and with his words put back, and
+//! the answer is not handed again, since its session would turn it
+//! back again. What a session gives as
 //! its why is that session's own text, so the journal says how many
 //! letters it was, as the to-do daemon does of a far session's, and
 //! never the letters.
@@ -101,19 +112,6 @@ impl Tie {
         self.handed.push(talk);
         let over = self.handed.len().saturating_sub(HANDED_AT_MOST);
         drop(self.handed.drain(..over));
-    }
-
-    /// How an ask whose answer the node took leaves: as `taken`
-    /// says, unless its session turned that very answer back, which
-    /// then asks it no more and took nothing.
-    pub(super) fn left_as(&self, taken: &'static str) -> &'static str {
-        let last = self.handed.last();
-        let back = |mark: &Mark| last == Some(&mark.last);
-        if self.mark.as_ref().is_some_and(back) {
-            left::NO_MORE
-        } else {
-            taken
-        }
     }
 
     /// Writes itself into an ask's `entry` of the file: the talk
@@ -262,6 +260,9 @@ struct Turn {
     /// The line where it stands no more, which names its session
     /// alone.
     lowered: String,
+    /// The line of its keep's end, said after `stands`, where the
+    /// answer was kept.
+    let_go: Option<String>,
 }
 
 /// The answers read as turned back at this making and not said yet.
@@ -281,7 +282,10 @@ impl Kept {
     /// turned back marks its ask, or counts once more on its mark,
     /// and is held to be said (`turned_said`); the ask is no longer
     /// one he answered and the node took (`Steered`), so it leaves
-    /// as one its session asks no more. One taken ends the mark.
+    /// as one its session asks no more. Where the answer was kept
+    /// and the node took it, the keep ends and the ask stands again
+    /// (`Stood::let_go_turned`); one whose next handing is with the
+    /// node is left to how that goes. One taken ends the mark.
     ///
     /// Read before the asks are heard at a making (`heard`), so a
     /// leaving said there is said knowing it. A receipt that comes
@@ -314,6 +318,8 @@ impl Kept {
                 String::new()
             };
             let said = letters(&why);
+            let kept = one.answer.is_some() && one.taken;
+            let let_go = kept.then(|| one.let_go_turned(now_ms));
             self.unsaid.0.push(Turn {
                 address: one.address.clone(),
                 want: id(&one.record),
@@ -323,6 +329,7 @@ impl Kept {
                      more: {said}",
                     one.address
                 ),
+                let_go,
             });
             self.steered.forget(&self.asks[at]);
             self.unwritten = true;
@@ -331,8 +338,9 @@ impl Kept {
 
     /// The journal's line of each answer `turned_back` read as
     /// turned back, once the asks were heard: by its ask where that
-    /// stands marked still, and else by its session alone, the ask
-    /// being one it asks no more, which has no row to bear a mark.
+    /// stands marked still, the end of its keep after it, and else
+    /// by its session alone, the ask being one it asks no more,
+    /// which has no row to bear a mark or to stand again.
     #[must_use = "its lines are the journal's"]
     pub fn turned_said(&mut self) -> Vec<String> {
         let unsaid = std::mem::take(&mut self.unsaid.0);
@@ -344,14 +352,14 @@ impl Kept {
             };
             self.asks.iter().any(marked)
         };
-        let line = |turn: Turn| {
+        let lines = |turn: Turn| {
             if stands(&turn) {
-                turn.stands
+                std::iter::once(turn.stands).chain(turn.let_go)
             } else {
-                turn.lowered
+                std::iter::once(turn.lowered).chain(None)
             }
         };
-        unsaid.into_iter().map(line).collect()
+        unsaid.into_iter().flat_map(lines).collect()
     }
 
     /// Says on a `record` served that an answer to the ask it is of
@@ -629,13 +637,17 @@ mod tests {
         assert_eq!(
             read(&[refused]),
             (
-                vec![format!(
-                    "agents: SKIFF's question at {AT} had the person's answer turned back: \
-                     16 letters of why"
-                )],
+                vec![
+                    format!(
+                        "agents: SKIFF's question at {AT} had the person's answer turned \
+                         back: 16 letters of why"
+                    ),
+                    LET_GO.to_owned()
+                ],
                 json!(1)
             ),
-            "a kept answer its session turned back, no earlier handing taken, wasn't marked"
+            "a kept answer its session turned back, no earlier handing taken, wasn't \
+             marked, or its keep didn't end"
         );
     }
 
