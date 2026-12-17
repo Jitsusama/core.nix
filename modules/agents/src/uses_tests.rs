@@ -252,7 +252,11 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         "presence": {"session": "s-6", "hosted": {"host": "7f"}}});
     let unasked = Told::default();
     assert_eq!(of(&unasked, &far, false), Uses::Unread(Unread::Far));
-    assert_eq!(of(&unasked, &here, false), Uses::Unread(Unread::Unanswered));
+    assert_eq!(
+        of(&unasked, &here, false),
+        Uses::Unread(Unread::Asked),
+        "a node that has said nothing is asked, and its answer follows"
+    );
     assert_eq!(of(&unasked, &unheld, false), Uses::Absent(Absent::Unheld));
     for record in [&hosted, &by_presence] {
         assert_eq!(
@@ -269,11 +273,19 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
         Uses::Unread(Unread::Unanswered),
         "a node that didn't answer has said nothing yet"
     );
+    let mut failed = Answer::of(None, now);
+    failed.refused = Some("the node didn't answer in time".to_owned());
+    silent.hear(failed);
+    assert_eq!(
+        of(&silent, &here, false),
+        Uses::Unlisted("the node didn't answer in time".to_owned()),
+        "and one the reader says why of says that why"
+    );
     silent.hear(listing(&[]));
     assert_eq!(
         of(&silent, &here, false),
-        Uses::Unread(Unread::Unanswered),
-        "nor has one that hasn't listed it, as a session begun since"
+        Uses::Unread(Unread::Unnamed),
+        "one that answers and hasn't listed it names no such session, as one begun since"
     );
     silent.hear(listing(&[&here]));
     assert_eq!(
@@ -294,8 +306,8 @@ fn a_cell_with_no_reading_says_why_it_has_none() {
     let lapsed = now + WANTED_FOR + PACE + Duration::from_secs(1);
     assert_eq!(
         silent.of(Session(&here), || 3, || false, lapsed),
-        Uses::Unread(Unread::Unanswered),
-        "an answer from before the reader rested says nothing of now"
+        Uses::Unread(Unread::Asked),
+        "an answer from before the reader rested says nothing of now, and it is asked anew"
     );
 }
 
@@ -310,7 +322,7 @@ fn a_cell_its_node_lists_with_no_reading_says_what_the_node_said_of_it() {
     says.hear(listing(&[&counted]));
     assert_eq!(
         of(&says, &here, false),
-        Uses::Unread(Unread::Unanswered),
+        Uses::Unread(Unread::Unnamed),
         "a node that counts others hasn't said this one has none until it lists it"
     );
     says.hear(listing(&[&counted, &here, &far]));
@@ -362,7 +374,7 @@ fn a_cell_elsewhere_says_what_its_own_machines_node_answered_of_it() {
     let mut told = asked_of(&["s-3"], now);
     assert_eq!(
         of(&told),
-        Uses::Unread(Unread::Unanswered),
+        Uses::Unread(Unread::Asked),
         "asked of, its node has still to say, which is not that nothing asks it"
     );
     told.hear(brought(&counted));

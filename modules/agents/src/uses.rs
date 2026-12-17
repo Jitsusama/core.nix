@@ -132,8 +132,8 @@ pub struct Answer {
     pub heard: Instant,
     /// Each session it listed; none where it didn't answer.
     pub said: Option<HashMap<String, Listed>>,
-    /// The words it refused the ask in, where it did: only an ask of
-    /// another machine is refused (`uses_far.rs`).
+    /// The words another machine's node refused the ask in, where it
+    /// did (`uses_far.rs`), or why this machine's gave no list.
     pub refused: Option<String>,
 }
 
@@ -278,7 +278,15 @@ pub enum Unread {
     /// It runs on another machine, whose node is asked of it only
     /// while the launcher shows the cell, and isn't now.
     Far,
-    /// Its machine's node hasn't answered, or not lately.
+    /// Its machine's node is asked and nothing of its answer is in
+    /// hand yet: the reader rests while no place shows a hold, so the
+    /// first making of one is ahead of its first reading.
+    Asked,
+    /// Its machine's node answered lately and lists no such session,
+    /// as of one begun since.
+    Unnamed,
+    /// Its machine's node gave no answer to the last ask, and said no
+    /// why.
     Unanswered,
     /// Its machine's node answers and says no session's, as one from
     /// before it counted them does.
@@ -532,10 +540,13 @@ impl Told {
             // and one from before it counted them refuses the ask.
             (Some(false), Some(Stood::Silent)) if !here || mac() => Uses::Absent(Absent::Unscoped),
             (Some(false), Some(Stood::Silent)) => Uses::Unread(Unread::Older),
-            // Its node hasn't answered, or not since it last listed the
-            // session, or hasn't listed it yet, as one begun since; or
-            // it is another machine's, asked and still to answer.
-            (_, None | Some(Stood::Unanswered)) | (None, _) => Uses::Unread(Unread::Unanswered),
+            // Nothing its node said lately is in hand: it is asked,
+            // and its answer is still to come.
+            (_, None) => Uses::Unread(Unread::Asked),
+            (_, Some(Stood::Unanswered)) => Uses::Unread(Unread::Unanswered),
+            // Its node answered, and hasn't listed it, as one begun
+            // since.
+            (None, _) => Uses::Unread(Unread::Unnamed),
         }
     }
 }
@@ -584,7 +595,10 @@ pub fn read_while_wanted(node: &Path, wanted: &Arc<Wanted>, tell: impl Fn(Answer
             }
             failed = why;
         }
-        if !tell(Answer::of(reply.as_ref().ok(), Instant::now())) {
+        // Why no list was read is said beside the mark, in a drawer.
+        let mut answer = Answer::of(reply.as_ref().ok(), Instant::now());
+        answer.refused.clone_from(&failed);
+        if !tell(answer) {
             return;
         }
         std::thread::sleep(PACE);

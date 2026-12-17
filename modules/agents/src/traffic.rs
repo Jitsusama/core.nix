@@ -46,6 +46,27 @@ pub fn a_day(machine: &Value) -> Option<u64> {
     u64::try_from(u128::from(carried) * DAY_MS / span).ok()
 }
 
+/// Why Traffic says no figure of `machine` (`a_day` is none), as the
+/// word of `agents:footprint` that says it: its node doesn't reach it,
+/// says no count of what it carried, says it up under the day a rate
+/// is said by, or says no boot that can be read.
+#[must_use]
+pub fn why(machine: &Value) -> &'static str {
+    let booted = &machine["booted"];
+    let counted = ["received", "sent"].iter().all(|of| booted[*of].is_u64());
+    let at = booted["at"].as_str().map(Value::from);
+    let at = at.and_then(|at| clock::ms_of(&at));
+    let up = at.and_then(|at| survey::measured(machine)?.checked_sub(at));
+    match up {
+        _ if !survey::reached(machine) => "unreached",
+        _ if !counted => "trafficUncounted",
+        Some(up) if (0..UP_LEAST_MS).contains(&up) => "trafficYoung",
+        // Counts past what a sum holds are no count to say.
+        Some(up) if up >= UP_LEAST_MS => "trafficUncounted",
+        _ => "bootUnread",
+    }
+}
+
 /// When `machine` booted, in milliseconds since 1970, as its node
 /// says it; none of one the node no longer reaches, which may have
 /// booted since, of one whose node says no boot, and of a boot after
@@ -81,7 +102,7 @@ pub fn said(spoken: &Spoken, a_day: Option<u64>) -> String {
 mod tests {
     use serde_json::{Value, json};
 
-    use super::{a_day, among, booted, said};
+    use super::{a_day, among, booted, said, why};
     use crate::spoken::spoken;
 
     /// What a case changes of a machine that says all of it.
@@ -200,6 +221,36 @@ mod tests {
         );
         let most = up(24, u64::MAX, 1);
         assert_eq!(a_day(&most), None, "counts past what a sum holds say none");
+    }
+
+    #[test]
+    fn a_machine_with_no_days_traffic_says_which_word_it_waits_on() {
+        let cases: [(&str, Change); 6] = [
+            ("unreached", |machine| {
+                machine["state"] = json!("unreachable");
+            }),
+            ("trafficUncounted", |machine| {
+                machine["booted"]["sent"] = Value::Null;
+            }),
+            ("trafficUncounted", |machine| {
+                machine["booted"]["received"] = json!(u64::MAX);
+            }),
+            ("trafficYoung", |machine| {
+                machine["booted"]["at"] = json!("2026-12-13T13:00:00Z");
+            }),
+            ("bootUnread", |machine| {
+                machine["booted"]["at"] = json!("lately");
+            }),
+            ("bootUnread", |machine| {
+                machine["booted"]["at"] = json!("2026-12-15T12:00:00Z");
+            }),
+        ];
+        for (word, change) in cases {
+            let mut machine = up(48, 1_000, 1_000);
+            change(&mut machine);
+            assert_eq!(a_day(&machine), None, "{word}: no day's traffic is said");
+            assert_eq!(why(&machine), word, "and its cause is that word");
+        }
     }
 
     #[test]

@@ -781,6 +781,9 @@
         "stuckTurnFailed": "its turn ended on a failed call",
         "stuckUnread": "why is said in a word that isn't read here",
         "stuckUnsaid": "it says it is stuck, and not why",
+        "sinceUnread": "its record writes when in a form that isn't read here",
+        "starterUnsaid": "its node's record doesn't say who started it",
+        "starterUnread": "its node names who started it in a word that isn't read here",
         "writtenTo": "written to {time} \u00b7 waiting for its reply"
       }
     },
@@ -806,6 +809,13 @@
         "unnamed": "its book doesn't say it names the month's spenders",
         "unstamped": "it says no read of every log yet",
         "stale": "its last read of every log isn't of the last 15 minutes",
+        "cellUnnamed": "the spend watch's reading doesn't name this cell, as of one that spent nothing or whose logs it wasn't brought",
+        "ownUnsaid": "the spend watch says its runs in words alone, so what is left as its own is no figure it gives yet",
+        "turnUnsaid": "the spend watch says what a turn costs of no single cell yet",
+        "runsUnkept": "the spend watch keeps no book of runs",
+        "budgetsUnread": "the budgets aren't read here now",
+        "budgetUnnamed": "the budgets name none for this cell",
+        "rentUnsaid": "the spend watch says no rent of it now, and a lent machine costs something",
         "asUsual": "as usual",
         "overUsual": "{share}% over the usual",
         "underUsual": "{share}% under the usual",
@@ -876,12 +886,24 @@
         "usesAnew": "a count of it began again, and its rate takes a reading more",
         "usesMisread": "its machine's node says it in a shape that isn't read here",
         "usesFar": "its machine's node is asked only while its page is open",
-        "usesUnanswered": "its machine's node hasn't said what it uses yet",
+        "usesAsked": "its machine's node was asked a moment ago, and its answer follows",
+        "usesUnnamed": "its machine's node lists no such session yet, as of one begun since",
+        "usesUnanswered": "its machine's node gave no answer when last asked",
         "usesOlder": "its machine's node says no cell's, as one from before it counted them does",
         "usesHosted": "it runs in one process with others, which is counted as one",
         "usesHostedWith": "it runs in one process with {count} more, which is counted as one",
         "usesUnheld": "it runs under nothing that counts it",
-        "usesUnscoped": "what holds it runs in no group of its own to count"
+        "usesUnscoped": "what holds it runs in no group of its own to count",
+        "unreadYet": "nothing reads it yet",
+        "cellsSay": "{read} of {all} of its cells say what they use, and each of the rest says why on its own page",
+        "sliceHere": "it is read while a place shows it, and a rate takes two readings",
+        "sliceElsewhere": "no node says what the agents' slice takes of another machine yet",
+        "unreached": "its node doesn't reach it now, and what it last said isn't of now",
+        "trafficUncounted": "its node says no count of what its network carried",
+        "trafficYoung": "it has been up under a day, and traffic is said as a day's",
+        "bootUnread": "its node says no time it booted that is read here",
+        "queueUnsaid": "its node says nothing of heavy work in hand on it",
+        "nodeUnsaid": "its record says nothing of what its node takes"
       }
     },
     { "id": "agents:footprint:processors", "in": "agents:footprint", "name": "Processors", "term": "Machine/processor", "glyph": "processor" },
@@ -918,6 +940,10 @@
       "glyph": "fine",
       "said": {
         "allWell": "all well",
+        "machinesUnsaid": "the node has said no machine yet",
+        "cellsUnlisted": "the watch of its cells hasn't answered yet",
+        "dropsUnsaid": "the node says no count of its link's drops, as one from before it counted them does",
+        "refusalUntimed": "the node keeps no moment of the refusal",
         "worst": "{check} {said}"
       }
     },

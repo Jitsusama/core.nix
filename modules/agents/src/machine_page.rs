@@ -134,6 +134,18 @@ impl<'s, 'a> Page<'s, 'a> {
         figure(&self.place, &format!("{parent}:{id}"), name, value).under(&key)
     }
 
+    /// The same of a figure that may wait: what it says, or the unread
+    /// mark with the word that says why, by its key, in its drawer.
+    fn read_or(&self, parent: &str, id: &str, name: &str, value: Result<String, String>) -> Row {
+        let why = match value {
+            Ok(value) => return self.under(parent, id, name, &value),
+            Err(why) => self.spoken.word(&why),
+        };
+        let key = ready::key(&self.place, parent);
+        let id = format!("{parent}:{id}");
+        page::waiting(self.spoken, &self.place, &id, name, &why).under(&key)
+    }
+
     fn cells(&self) -> Row {
         let spoken = self.spoken;
         let tally = survey::tally(&self.cells);
@@ -357,6 +369,18 @@ impl<'s, 'a> Page<'s, 'a> {
         };
         let unread = spoken.unread();
         let marks = |side: &[Value]| side.iter().all(|item| item["said"] == unread.as_str());
+        // Why each mark waits, for the part's drawer: rent unread of a
+        // lent machine, then what stands between its cells and a sum.
+        let no_reading = || spoken.word("agents:spend/noReading");
+        let rent =
+            (!side.is_empty() && marks(&side)).then(|| spoken.word("agents:spend/rentUnsaid"));
+        let short = || match seen {
+            SpendSeen::Read => spend_spans::summed(&self.survey.spans, &self.cells, "today")
+                .and_then(|sum| sum.why(spoken))
+                .unwrap_or_else(no_reading),
+            _ => no_reading(),
+        };
+        let mut causes: Vec<String> = rent.into_iter().collect();
         // A shared screen is told no amount, nor a mark in one's place;
         // and a collection that read no day says its cells unread,
         // whatever figures it holds, as the spans under it.
@@ -369,20 +393,35 @@ impl<'s, 'a> Page<'s, 'a> {
             // Unread beside nothing, or beside rent unread, is the one
             // mark that says the part unread.
             Some(spent) if spent == unread && marks(&side) => {
+                causes.push(short());
                 if side.is_empty() {
                     side = page::unspent(spoken, SpendSeen::Unread);
                 }
             }
-            Some(spent) => side.push(kept(
-                spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
-                1,
-            )),
+            Some(spent) => {
+                if spent == unread {
+                    causes.push(short());
+                }
+                side.push(kept(
+                    spoken.say("agents:spend/itsCells", &[("spent", &spent)]),
+                    1,
+                ));
+            }
             None => {}
         }
         if side.is_empty() {
             side = page::unspent(spoken, seen);
+            // A page of no cells whose watch read no day says the mark.
+            if seen == SpendSeen::Unread {
+                causes.push(no_reading());
+            }
         }
-        self.part("spend").side(side)
+        let part = self.part("spend").side(side);
+        if causes.is_empty() {
+            part
+        } else {
+            part.caused(&Spoken::dotted(&causes))
+        }
     }
 
     /// AI Spend's figures: the costliest of its cells, each by what it
@@ -430,7 +469,6 @@ impl<'s, 'a> Page<'s, 'a> {
             .side(side)
             .with_some("graph", busy.map(page::bar));
         let name = |id: &str| spoken.name(&format!("agents:footprint:{id}"));
-        let unread = || spoken.unread();
         let mut rows = vec![whole];
         if let Some(busy_said) = busy_said(spoken, machine, None) {
             let value = busy_said["said"].as_str().unwrap_or_default();
@@ -453,19 +491,6 @@ impl<'s, 'a> Page<'s, 'a> {
             let row = self.under("footprint", "disk", &name("disk"), &of);
             rows.push(row.with("graph", page::bar(held)));
         }
-        let slice = self
-            .survey
-            .slices
-            .get(self.name)
-            .map_or_else(unread, |hold| {
-                let (cores, memory) = (spoken.figure(hold.cores), spoken.bytes(hold.memory));
-                spoken.say(
-                    "agents:footprint/slice",
-                    &[("cores", &cores), ("memory", &memory)],
-                )
-            });
-        let heavy = survey::in_hand(machine).map_or_else(unread, |hand| heavy(spoken, hand));
-        let traffic = traffic::said(spoken, traffic::a_day(machine));
         for (limit, value) in pressures(spoken, machine) {
             let (id, fact) = (
                 format!("pressure:{limit}"),
@@ -473,28 +498,68 @@ impl<'s, 'a> Page<'s, 'a> {
             );
             rows.push(self.under("footprint", &id, &spoken.name(&fact), &value));
         }
+        rows.extend(self.measured());
+        rows
+    }
+
+    /// Footprint's figures that a node or this machine's own reader
+    /// says: the agents' slice, its traffic, its queue, what holds its
+    /// disk, its node and when it booted. One that isn't read says the
+    /// unread mark, and in its drawer what it waits on.
+    fn measured(&self) -> Vec<Row> {
+        const PART: &str = "footprint";
+        let (spoken, machine) = (self.spoken, self.machine);
+        let name = |id: &str| spoken.name(&format!("agents:footprint:{id}"));
+        // This machine's slice is read while a place shows it, and no
+        // node carries another machine's yet.
+        let here = machine["here"] == true;
+        let unsliced = if here { "sliceHere" } else { "sliceElsewhere" };
+        let slice = self.survey.slices.get(self.name).map(|hold| {
+            let (cores, memory) = (spoken.figure(hold.cores), spoken.bytes(hold.memory));
+            spoken.say(
+                "agents:footprint/slice",
+                &[("cores", &cores), ("memory", &memory)],
+            )
+        });
+        let heavy = survey::in_hand(machine).map(|hand| heavy(spoken, hand));
+        let traffic = traffic::a_day(machine).map(|a_day| traffic::said(spoken, Some(a_day)));
+        // What a machine out of reach last said isn't of now.
+        let unreached = |why: &'static str| {
+            if survey::reached(machine) {
+                why
+            } else {
+                "unreached"
+            }
+        };
         let rest = [
-            ("slice", "slice", slice),
-            ("traffic", "traffic", traffic),
-            ("queue", "queue", heavy),
-            ("holds", "holds-disk", unread()),
+            ("slice", "slice", slice.ok_or(unsliced)),
+            (
+                "traffic",
+                "traffic",
+                traffic.ok_or_else(|| traffic::why(machine)),
+            ),
+            ("queue", "queue", heavy.ok_or(unreached("queueUnsaid"))),
+            ("holds", "holds-disk", Err("unreadYet")),
         ];
-        let rest = rest.iter();
-        rows.extend(
-            rest.map(|(id, thing, value)| self.under("footprint", id, &name(thing), value)),
-        );
-        let node = self.under("footprint", "node", &name("node"), &unread());
+        let figure = |id: &str, thing: &str, value: Result<String, &str>| {
+            let value = value.map_err(|why| format!("agents:footprint/{why}"));
+            self.read_or(PART, id, &name(thing), value)
+        };
+        let mut rows: Vec<Row> = rest
+            .into_iter()
+            .map(|(id, thing, value)| figure(id, thing, value))
+            .collect();
+        let node = figure("node", "node", Err(unreached("nodeUnsaid")));
         rows.push(node_cost::on_page(self.survey, machine, node));
         // When it booted, as a time the shell words: what Traffic's day
         // is a mean since.
-        let up = name("up-since");
         rows.push(match traffic::booted(machine) {
             Some(at) => {
                 let time = json!({"as": "moment", "at": at});
-                page::moment(&self.place, "footprint:up-since", &up, &time)
-                    .under(&ready::key(&self.place, "footprint"))
+                page::moment(&self.place, "footprint:up-since", &name("up-since"), &time)
+                    .under(&ready::key(&self.place, PART))
             }
-            None => self.under("footprint", "up-since", &up, &unread()),
+            None => figure("up-since", "up-since", Err(unreached("bootUnread"))),
         });
         rows
     }
@@ -558,22 +623,23 @@ impl<'s, 'a> Page<'s, 'a> {
             let drops = link["dropped_last_day"].as_u64();
             let drops = drops.map(|drops| usize::try_from(drops).unwrap_or(usize::MAX));
             let drops = match drops {
-                None => spoken.unread(),
-                Some(0) => spoken.word("agents/none"),
+                None => Err("agents:health/dropsUnsaid".to_owned()),
+                Some(0) => Ok(spoken.word("agents/none")),
                 Some(drops) => {
                     let count = spoken.whole(drops);
-                    spoken.say("agents/todayCount", &[("count", &count)])
+                    Ok(spoken.say("agents/todayCount", &[("count", &count)]))
                 }
             };
             let name = spoken.name("machines:link-drops");
-            rows.push(self.under("health", "link-drops", &name, &drops));
+            rows.push(self.read_or("health", "link-drops", &name, drops));
             let refused = &link["refused"];
             match crate::clock::ms_of(&refused["at"]) {
                 Some(when) => rows.push(timed("link-refused", None, at(when, Form::Moment))),
                 // A refusal that stands with no moment kept of it.
                 None if refused.is_object() => {
                     let name = spoken.name("machines:link-refused");
-                    rows.push(self.under("health", "link-refused", &name, &spoken.unread()));
+                    let untimed = Err("agents:health/refusalUntimed".to_owned());
+                    rows.push(self.read_or("health", "link-refused", &name, untimed));
                 }
                 None => {}
             }

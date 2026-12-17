@@ -258,24 +258,35 @@ impl<'s, 'a> Page<'s, 'a> {
         if self.cells.is_empty() {
             return vec![self.part("footprint").side(self.none())];
         }
-        let (cores, memory) = match self.held() {
-            Some((cores, memory)) => {
-                let cores = spoken.figure(cores);
-                (
-                    spoken.say("agents:footprint/cores", &[("count", &cores)]),
-                    spoken.bytes(memory),
-                )
-            }
-            None => (spoken.unread(), spoken.unread()),
-        };
-        let side = if cores == spoken.unread() {
-            vec![said(spoken.unread())]
-        } else {
-            vec![kept(cores.clone(), 2), kept(memory.clone(), 1)]
-        };
         let name = |id: &str| spoken.name(&format!("agents:footprint:{id}"));
+        let Some((cores, memory)) = self.held() else {
+            // A sum is of every cell: short of one it waits, and says
+            // how many it has, each of the rest saying why on its own
+            // page.
+            let holds = &self.survey.holds;
+            let read = self
+                .cells
+                .iter()
+                .filter(|cell| holds.contains_key(cell.session));
+            let (read, all) = (spoken.whole(read.count()), spoken.whole(self.cells.len()));
+            let why = spoken.say(
+                "agents:footprint/cellsSay",
+                &[("read", &read), ("all", &all)],
+            );
+            let key = ready::key(&self.place, "footprint");
+            let waits = |id: &str| {
+                let (id, name) = (format!("footprint:{id}"), name(id));
+                page::waiting(spoken, &self.place, &id, &name, &why).under(&key)
+            };
+            let part = self.part("footprint").side(vec![said(spoken.unread())]);
+            return vec![part.caused(&why), waits("processor"), waits("memory")];
+        };
+        let cores = spoken.figure(cores);
+        let cores = spoken.say("agents:footprint/cores", &[("count", &cores)]);
+        let memory = spoken.bytes(memory);
         vec![
-            self.part("footprint").side(side),
+            self.part("footprint")
+                .side(vec![kept(cores.clone(), 2), kept(memory.clone(), 1)]),
             self.under("footprint", "processor", &name("processor"), &cores),
             self.under("footprint", "memory", &name("memory"), &memory),
         ]
@@ -303,6 +314,7 @@ impl<'s, 'a> Page<'s, 'a> {
             (0, _) => (Some(page::CAUTION), "warning"),
             _ => (Some(page::CAUTION), "alert"),
         };
+        let mut waits = None;
         if side.is_empty() {
             // A node yet to say a machine has ruled none of these out of
             // reach. While it is away the rows keep what it last said and
@@ -321,8 +333,14 @@ impl<'s, 'a> Page<'s, 'a> {
                 .is_some_and(|cells| !cells.is_empty());
             let unlisted = named && !self.survey.signs.cells_read;
             let unsaid = !runs_on.is_empty() && self.survey.machines.is_empty();
-            let unread = unsaid || unlisted;
-            side.push(said(if unread {
+            // The node's silence of its machines is said ahead of its
+            // cells' watch's: the first leaves more unruled.
+            waits = match (unsaid, unlisted) {
+                (true, _) => Some("agents:health/machinesUnsaid"),
+                (false, true) => Some("agents:health/cellsUnlisted"),
+                (false, false) => None,
+            };
+            side.push(said(if waits.is_some() {
                 spoken.unread()
             } else {
                 spoken.word("agents:health/allWell")
@@ -331,7 +349,11 @@ impl<'s, 'a> Page<'s, 'a> {
         // What it says is the whole of it: nothing stands under this row.
         let health = self.part("health").side(side);
         let health = health.with("hue", hue).acts(Vec::new());
-        health.with_some("glyph", mark.map(Value::from))
+        let health = health.with_some("glyph", mark.map(Value::from));
+        match waits {
+            Some(why) => health.caused(&spoken.word(why)),
+            None => health,
+        }
     }
 
     fn landed(&self) -> Row {

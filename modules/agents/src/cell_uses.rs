@@ -65,13 +65,16 @@ pub fn worded(realm: &Realm, cell: &Cell) -> Worded {
             side: vec![words.places.unread()],
             cause: Some(said(match why {
                 Unread::Far => "usesFar",
+                Unread::Asked => "usesAsked",
+                Unread::Unnamed => "usesUnnamed",
                 Unread::Unanswered => "usesUnanswered",
                 Unread::Older => "usesOlder",
                 Unread::Misread => "usesMisread",
             })),
             ..Worded::default()
         },
-        // The node's own words, which open with the machine's name.
+        // The node's own words, which open with the machine's name,
+        // or the reader's of why this machine's node gave no list.
         Uses::Refused(why) => Worded {
             side: vec![words.places.unread()],
             cause: Some(why),
@@ -396,7 +399,10 @@ mod tests {
     fn a_figure_that_cant_be_read_yet_is_unread_and_its_drawer_says_why() {
         let unread = vec![json!("\u{2026}")];
         let far = "its machine's node is asked only while its page is open";
-        let unanswered = "its machine's node hasn't said what it uses yet";
+        let asked = "its machine's node was asked a moment ago, and its answer follows";
+        let unnamed = "its machine's node lists no such session yet, as of one begun since";
+        let unanswered = "its machine's node gave no answer when last asked";
+        let unreached = "the node didn't answer in time";
         let older = "its machine's node says no cell's, as one from before it counted them does";
         let misread = "its machine's node says it in a shape that isn't read here";
         // Held here, with a node that has said nothing at all yet.
@@ -423,14 +429,23 @@ mod tests {
         refused.measured.uses.asked(&shown, Instant::now(), pace);
         let answer = crate::uses_far::answer(&machine, &asked, Some(&reply), Instant::now());
         refused.measured.uses.hear(answer);
+        // Held here, by a node that gave no answer, with and without
+        // the reader's why.
+        let held_here = || but(&json!({"held": "h-tide01", "here": true}), 0);
+        let unheard = |why: Option<&str>| {
+            let mut inputs = held_here();
+            let mut answer = crate::uses::Answer::of(None, Instant::now());
+            answer.refused = why.map(str::to_owned);
+            inputs.measured.uses.hear(answer);
+            inputs
+        };
         let cases = vec![
             (but(&json!({"held": "h-tide01"}), 0), far),
             (refused, refusal.as_str()),
-            (silent, unanswered),
-            (
-                but(&json!({"held": "h-tide01", "here": true}), 0),
-                unanswered,
-            ),
+            (silent, asked),
+            (held_here(), unnamed),
+            (unheard(None), unanswered),
+            (unheard(Some(unreached)), unreached),
             (here_but(bare), older),
             (
                 here_but(|answer| answer["s-tide01"] = json!({"at": 5})),
