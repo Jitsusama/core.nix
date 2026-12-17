@@ -1116,6 +1116,46 @@ once never interleave.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
   work and lays it down again, in the same form.
 
+A carry its node carries on says more in its line. `by` is the
+address that ordered it: a session's, or the node's own name,
+`node@<machine>`, where a program asked the carry of it or it eased
+its machine, so a carry software began is told from one a cell
+asked. `sessions` says each session it carried: `{"session", "asked",
+"told", "handover", "arrive"}`. `asked` is when the carry was asked, before the session
+was told, as an RFC 3339 time to the millisecond. `handover` is what
+the session's done file says its handover took, under `timed`, as
+`pi-carry` writes it: `{"ms", "steps", "failed"}`, the steps and
+`failed` as a line's own. `told` is how many milliseconds after
+`asked` that handover's packing began: the done file's `at` less the
+handover's `ms`, less `asked`, all one machine's clock. `arrive` is
+what the file the arrival sent home says it took, in the same form,
+which only the machine that takes the landing machine's outbox holds:
+the line of a machine another made never says it. Each is left out
+where no file of this carry says it, and never said as zero: a done
+file dated before `asked` is an earlier carry's, and so is an
+arrival's file stamped more than a minute before it, the minute being
+for two clocks. A session writes those files, so a step is kept only
+by a name of at most 24 lowercase letters, digits and dashes, a
+letter first, with whole milliseconds, and an act's first 101 steps
+and no more. The carry's own `ms` runs from `asked` until each
+session it started is seen running where it went, which is that
+session's pi saying so to its node there. A reader that knows
+neither key reads the line as before, and the command's own carry
+says neither.
+
+A machine another made also lays that line in the quest's outbox, as
+`handover/outbox/carried.jsonl`: the quest's last 8 carries from that
+machine, a line each, the newest last, written whole over itself. It
+is laid as the answer step begins, with the steps done by then, since
+the sessions there have ended and the machine may be stopped, and
+again as the carry ends, over that. Its maker takes it home as it
+takes any outbox file, to `outbox.from-<machine>/` of the quest's
+scratch, and reads it as that machine's claim. It is laid through no
+link: where a folder from the quest's scratch down to the outbox is
+one, nothing is laid and the node's log says so. Nothing waits for it
+to be home, so a machine stopped in the second or two it takes to
+cross keeps the line to itself.
+
 When a day's file is first written by mycelium, the files of days more
 than 14 before it are let go. `mycelium timings`
 says, over the last day (`--hours` for more), how many of each act there
