@@ -11,147 +11,41 @@ Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
 most, Status, A measure sizes only what changed, A place costly to walk
 rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices,
 Pains and A Mac. The sections after it each explain one thing the guard does.
-«Where Things Live», ahead of it, is a table of where the guard's larger
-parts live; it does not name every file.
+«Where Things Live», ahead of it, says where a guard's own files lie on a
+machine; what each source file holds is said by its opening comment.
 
 ## Where Things Live
 
-| Path                      | Holds                                                    |
-| ------------------------- | -------------------------------------------------------- |
-| `src/config.rs`           | the config each daemon reads, and what it refuses        |
-| `src/band.rs`, `decide.rs` | bands, the forecast and the moment                      |
-| `src/plan.rs`, `pass.rs`  | the order, the windows, and a pass that measures as it goes |
-| `src/pace.rs`             | resting between batches, by the disk's own feel          |
-| `src/giving_way.rs`       | what a pass ends its rests and itself for                |
-| `src/survey.rs`           | each source's candidates                                 |
-| `src/survey/`             | what builds and every other kind of source offer, what a workspaces source reads of its sessions and its machine's names, what a survey read, and one narrowed to some folders |
-| `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
-| `src/store_holders.rs`    | what keeps the Nix store, its roots sorted into declared kinds |
-| `src/store_holders/owners.rs` | who owns each root no kind names, by its link's shape |
-| `src/store_kept.rs`       | the store's holders as read of Nix, kept for every account |
-| `src/surveyed.rs`         | the last pass's survey, kept a boot long for `disk-guard plan` |
-| `src/surveyed/tests.rs`   | its cases of a folder short of room and a plan's reads   |
-| `src/state.rs`            | what the guard keeps between runs, each file written whole |
-| `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
-| `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
-| `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
-| `src/walked.rs`, `walked/opened.rs`, `walked/bulk.rs`, `walked/records.rs`, `walked/roots.rs`, `walked/stat.rs` | a disk with no trees, counted by walking its classes' roots |
-| `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
-| `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
-| `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
-| `src/holders.rs`          | what holds each disk, and whose it is                    |
-| `src/holders/walks.rs`    | what each place's last walk cost, and whether it rests   |
-| `src/holders/owed.rs`     | what a guard owes of a measure, as its memory keeps it   |
-| `src/holders/owed/tests.rs` | the cases of what a guard owes                         |
-| `src/holders/spaced.rs`   | how far apart measures are where they keep to no hours   |
-| `src/subvolume.rs`        | when anything in a Btrfs subvolume last changed, as it says |
-| `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
-| `src/carried.rs`          | the quests a carry took a session of, by the marks it left |
-| `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
-| `src/disks.rs`            | how hard each disk is written, and how worn              |
-| `src/keeps.rs`            | the folders Joel keeps, and why                          |
-| `src/parks.rs`            | the sessions the harness parked, and what each still holds |
-| `src/pass/lines.rs`       | the lines a pass leaves in the log, and how its seconds were spent  |
-| `src/pass/measuring.rs`   | when a pass settles to measure, what that teaches and what stalls   |
-| `src/pass/sessions.rs`    | what a pass left only for a live session, and the lines that say so |
-| `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
-| `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
-| `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
-| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list, and of a frontmatter's fields |
-| `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |
-| `src/ledger.rs`           | what held each disk over two days, and what grew         |
-| `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
-| `src/least.rs`            | each day's least use of each disk, kept 30 days          |
-| `src/least/keeper.rs`     | keeps those days at each heartbeat, and says when they are written |
-| `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
-| `src/clears.rs`           | the folders Joel asked cleared now                       |
-| `src/anchor.rs`           | removal that never leaves its root                       |
-| `src/anchor/counted.rs`   | what a size walk counts once, and how it ends            |
-| `src/footprint.rs`        | what files take on a compressed disk, read as root       |
-| `src/accounting.rs`       | a disk's own lines and what holds its data, by class      |
-| `src/budgets.rs`          | what the account is held to, and how far past each it is  |
-| `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
-| `src/counting/said.rs`    | a count's notes, why one stands down, a night with none  |
-| `src/counting/either.rs`  | the one count by hand and by night: trees, or a walk     |
-| `src/counting/reading.rs` | one subvolume's read: its runs, its parts, when it's full |
-| `src/places.rs`           | the class and item a file's runs are counted in          |
-| `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
-| `src/runs.rs`             | files of runs, and the tally that counts each run once   |
-| `src/runs/tests.rs`       | its cases of how many stretches a tally holds at once    |
-| `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
-| `src/activity.rs`, `locks.rs` | whether something is in use                          |
-| `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |
-| `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
-| `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
-| `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
-| `src/proc_files.rs`       | one file of a process read as bytes, gone told from unread |
-| `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
-| `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
-| `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
-| `src/daemon/beside.rs` | the disks beside a pass: what it gives way to, and what is held of one a pass gave way to |
-| `src/daemon/counting.rs`  | the thread that counts the disks by night, and its standing down |
-| `src/daemon/counting/lock.rs` | the lock a count reads under, where its machine names one |
-| `src/daemon/counting/night.rs` | a night's count as far as it got, which a pass that didn't end it hands on |
-| `src/daemon/counting/one.rs` | one disk's count within a pass: kept, or said as it failed |
-| `src/daemon/counting/roots.rs` | where a count finds each root a machine declares |
-| `src/daemon/counting/says.rs` | what the log says as a pass of the count begins and ends |
-| `src/daemon/counting/store.rs` | the store's holders read where a night's count is over |
-| `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
-| `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
-| `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
-| `src/daemon/holds/tests.rs` | its cases of a mark's age and of what a pass finds     |
-| `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
-| `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
-| `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
-| `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
-| `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
-| `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
-| `src/daemon/left_behind.rs` | the look for the writers a freeze left behind in their scopes |
-| `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
-| `src/daemon/outage.rs`    | what won't read, said as it begins, a day on and as it ends |
-| `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
-| `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
-| `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
-| `src/daemon/routine.rs`   | what routine work waits for, and the three days bounding it |
-| `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
-| `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
-| `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
-| `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
-| `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
-| `src/daemon/status/beaten.rs` | the status the beats keep between a step's writes, and what is told to it |
-| `src/daemon/status/beaten/kept.rs` | what the heartbeat's thread keeps beside the status, held as out on the guard's state |
-| `src/daemon/status/beaten/seen.rs` | what a case reads of who is out, compiled for tests alone |
-| `src/daemon/status/out.rs` | a disk a measure is out on, and what is said of it as it is found so, followed out and answered |
-| `src/daemon/status/run.rs` | the heartbeat's beats that find the step out with no status reached between them, counted as a run |
-| `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
-| `src/daemon/status/weighed.rs` | its cases of a step's word of a disk weighed with the beats' |
-| `src/daemon/status/stepped.rs` | its cases of a step out on its own measure, and the status of two disks its cases share |
-| `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
-| `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
-| `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
-| `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
-| `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
-| `src/daemon/unmeasured.rs` | a disk a step or a beat can't measure: what is kept of it, and what is said |
-| `src/daemon/unrecorded.rs` | a writer found frozen with no record: its disk, and when it thaws |
-| `src/daemon/watching.rs`   | which disks are watched: each a source's folder or the store lies on |
-| `src/daemon/watching/first.rs` | what a disk first watched is named by, what backs it, and what is said of either |
-| `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
-| `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
-| `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
-| `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |
-| `src/garbage/`            | running Nix's commands, its refused nix.conf lines left out |
-| `src/replaced.rs`, `opens.rs`, `unwatched.rs` | older builds, and the watch that dates them, or a Mac's lack of one |
-| `src/opens/folders.rs`    | which folder a mark is on: its handle, and the mount it's reached through |
-| `src/writers.rs`, `freeze.rs`, `freezer.rs` | who writes most, and freezing them through systemd |
-| `src/desktop.rs`, `notifier.rs` | notices and power saving over D-Bus, or on a Mac |
-| `src/dial.rs`             | dialling a bus no longer than a call waits               |
-| `src/pain.rs`             | the pain the account's guard says of a disk past its bound, and the disks it has said |
-| `src/daemon/pained.rs`    | the step's part of it: which disks left healthy, and the journal's line |
-| `src/words.rs`            | the sentences the status file carries for the desktop     |
-| `src/cli.rs`, `cli/`      | the command line: reads, acts and the two daemons        |
-| `site/`                   | the disk's live page: the account as one outline         |
-| `tests/guard/`            | the scenarios, one file per module                       |
-| `tests/*.sh`              | the check of `merged-on-github.sh`, over a stand-in gh   |
+Each source file opens with a comment that says what it holds, and a
+folder's files say it between them: `src/lib.rs` lists the modules, and
+the cases lie in `tests/guard/`, a file for each module. No table here
+says it a second time: one did, came to lack 35 files, and nothing held
+it to the source.
+
+What no one file says is where a guard's own files lie on a machine. The
+machine's guard is `disk-guard system`, and each account's is
+`disk-guard user`.
+
+| What                 | The machine's guard               | An account's guard                   |
+| -------------------- | --------------------------------- | ------------------------------------ |
+| Its config           | `/etc/disk-guard/config.json`     | `~/.config/disk-guard/config.json`   |
+| What it keeps        | `/var/lib/disk-guard`             | `~/.local/state/disk-guard`          |
+| What it keeps, a Mac | `/var/db/disk-guard`              | `~/.local/state/disk-guard`          |
+| Its status           | `/run/disk-guard/status.json`     | `disk-guard/status.json`, see below  |
+| Its status, a Mac    | `/var/run/disk-guard/status.json` | `disk-guard/status.json`, see below  |
+| Its socket           | `socket`, beside its status       | none                                 |
+| Its log              | the journal, `disk-guard.service` | the journal, the account's unit      |
+| Its log, a Mac       | `/var/log/disk-guard.log`         | `~/Library/Logs/disk-guard.log`      |
+
+The folder a guard keeps things in holds its journal, `journal.jsonl`,
+and every file it keeps between runs, each named by the module that
+writes it. An account's status is in its runtime directory,
+`/run/user/` and the account's number, and on a Mac in the folder macOS
+keeps for the account's temporary files («Status», below). An account
+that sets `XDG_CONFIG_HOME` or `XDG_STATE_HOME` has its config and what
+it keeps there. `src/cli.rs` holds all of these but the logs, which
+[`nixos.nix`][nixos], [`darwin.nix`][darwin] and [`home.nix`][home]
+name.
 
 ## How It Decides
 
@@ -2278,8 +2172,14 @@ parts live; it does not name every file.
   Counted by Walking»), through the root the night comes to, so its
   count is renewed each night and not let go for its age beside a
   Btrfs disk's. It is off unless asked: a walk lists every folder
-  beneath the roots, a root disk's store among them, and no night
-  has been measured at that. Two things of such a night are known and
+  beneath the roots, a root disk's store among them. One walk of a
+  whole ext4 root disk has been measured, by hand at idle priority
+  on a machine busy with other work, as an account that is not root:
+  13.46 million files holding 311 GB took 335 s, read 3.3 GB from
+  the disk and held 139 MiB at its most. That is past the five
+  minutes set before the run for a walk every machine would get, so
+  a machine still asks, and no night has been run with it. Two
+  things of such a night are known and
   unmended. A walk told to stand down keeps nothing and starts again,
   and the guard's line says so: one that takes longer than the night
   leaves it between stand-downs never ends. And its memory is held in
@@ -3006,9 +2906,27 @@ parts live; it does not name every file.
   plainly, with no answer after. Either is said of the first
   folder the step looks up and of the first disk it measures,
   and once more of each as it comes to the silent disk: its
-  measure, and the first folder the step looks up at or under
-  that disk's path, which is as likely on it and so the one the
-  step is held at. After either, none beside it is named of
+  measure, and the first folder the step looks up that it
+  last found on that disk, the one the step is held at. The
+  step notes at each watch which watched disk each folder lay
+  on, and a pass's probe which one the guard's state does, so
+  a folder is on the silent disk by where it was found and not
+  by its path: by the two paths, every folder was said on a
+  silent disk mounted at the root, and none that a link led
+  onto one was. Each watch notes its folders anew, so one it
+  found gone, or on another disk, is said on its old disk no
+  longer, and a probe that finds the state on a disk watched
+  nowhere notes it on none. A measure behind the heartbeat's
+  write into a state so found is said of the disk the state
+  lies on, and a folder looked up behind it as on the same
+  disk. What was found on no disk is said as beside the
+  silent disk, which holds whichever disk it lies on: every
+  folder at a guard's first watch, the state until a pass
+  first rests after the guard starts, the state on a Mac,
+  where no probe is made, and any path another program hands
+  the guard, which is noted nowhere so the notes stay as few
+  as the config's folders. After either, none beside it is
+  named of
   that kind: four lines at the most of each kind of asking
   behind one measure of the heartbeat's, and no plain line once
   any was a warning, since said of each thing asked a disk slow at
@@ -3041,8 +2959,8 @@ parts live; it does not name every file.
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
-  measures are, and said as under the silent disk where the
-  state lies under its path: the heartbeat's thread names a
+  measures are, and said as on the silent disk where a probe
+  found the state there: the heartbeat's thread names a
   state that takes no write at its second beat, and keeps
   nothing meanwhile, so on a disk whose syncs take seconds a
   pass at rest leaves most of that thread's beats keeping
@@ -4294,3 +4212,6 @@ For such a count the account's `runs`, `subvolumes` and `read` say the files cou
 given and the roots read.
 
 [1]: ../disk-account/AGENTS.md
+[darwin]: darwin.nix
+[home]: home.nix
+[nixos]: nixos.nix

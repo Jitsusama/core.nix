@@ -63,7 +63,7 @@ fn on_tern(words: &[&str], more: &Value) -> Value {
 /// What the node's log says of a lane the cell 4UHC5Q sprouts from
 /// its hold naming an id, of what its seed left out for `why`.
 fn left_out(why: &str) -> String {
-    format!("4UHC5Q in 5e551011 sprouts a lane naming an id for its quest: {why}")
+    format!("4UHC5Q in 5e551011 sprouts a lane naming an id for its hypha: {why}")
 }
 
 // The harness takes the id from a seed alone, and a worker's lane
@@ -161,7 +161,7 @@ async fn a_lane_beside_that_names_the_id_for_its_quest_is_handed_it_in_a_seed_an
         "a quest's id named so is no address, so its seed names no cell and the id still: {seed}"
     );
     let its_own: Vec<&String> = (logged.iter())
-        .filter(|line| line.contains("naming an id for its quest"))
+        .filter(|line| line.contains("naming an id for its hypha"))
         .collect();
     assert_eq!(
         its_own,
@@ -254,12 +254,12 @@ async fn an_id_that_may_not_be_named_is_refused_at_a_worker_socket_as_at_the_nod
     let (skiff, given, _book) = skiff_beside_machines(dir.path());
     let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
     let typed = "Typed;By its asker";
-    let line = "a sprout is refused at a worker socket: the id it names for its quest to be made \
+    let line = "a sprout is refused at a worker socket: the id it names for its hypha to be made \
                 under isn't one it may name";
     for (more, wanted) in [
         (
             json!({"quest_as": typed}),
-            "skiff makes no quest under \"Typed;By its asker\", so nothing was started: \
+            "skiff makes no hypha under \"Typed;By its asker\", so nothing was started: \
              `quest_as` is one to 40 letters, digits and dashes, no dash first. Name one so \
              written, or leave it out and the session mints its own",
         ),
@@ -286,7 +286,7 @@ async fn an_id_that_may_not_be_named_is_refused_at_a_worker_socket_as_at_the_nod
         .await
         .expect_err("a quest that is no id");
     assert!(
-        refused.starts_with("\"no id\" isn't a quest's id"),
+        refused.starts_with("\"no id\" isn't a hypha's id"),
         "the quest it names is held before the id it is made under: {refused}"
     );
     assert!(
@@ -346,7 +346,7 @@ async fn a_lane_of_the_most_words_a_worker_socket_takes_is_handed_the_id_in_its_
         "that says its words whole and the id named"
     );
     let its_own: Vec<&String> = (logged.iter())
-        .filter(|line| line.contains("naming an id for its quest"))
+        .filter(|line| line.contains("naming an id for its hypha"))
         .collect();
     assert!(
         its_own.is_empty(),

@@ -182,10 +182,13 @@ reading the same prompts would have.
 
 So once a run settles, `warm.ts` sends the session's last request again
 with `max_tokens: 1`, 54 minutes after it went out (nine tenths of the
-hour) and every 54 minutes after a warm, at most four times. A warm
+hour) and every 54 minutes after a warm, at most twelve times. A warm
 reads the prompt from cache, which refreshes the entry for another hour
-at the read price, a twentieth of a write: about $0.04 for 188k tokens
-of Opus 5.5.
+at the read price, a fortieth of an hour's write: about $0.04 for 188k
+tokens of Opus 5.5. It was four warms until 17 December: on one worker
+machine's rests of 16 and 17 December, warming twelve times in place
+of four cost $12 more in warms and spared 20 wakes that wrote $61 of
+whole prompts, at list prices.
 
 - **What is sent:** the request as `before_provider_request` saw it for
   the session's own last turn (pi's `context` event marks those), and
@@ -202,7 +205,7 @@ of Opus 5.5.
   gives up rather than pay for a full write.
 - **Across a reload:** an install move reloads every idle session,
   which is not work, so warming carries on in the reloaded extension,
-  on its old timing and with its warms so far counted toward the four;
+  on its old timing and with its warms so far counted toward the twelve;
   one that had already ended hands idle compaction its remaining time.
   What is carried stays in memory. Should the reload change what the
   next request sends, a carried warm only reads the old entry.

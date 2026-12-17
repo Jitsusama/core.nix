@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, vi } from "vitest";
 import type { Held } from "../../../lib/internal/firings/kept.ts";
+import type { Message } from "../../../lib/mesh/message.ts";
 import type { TypedSaid } from "../../../lib/mesh/typed-mark.ts";
 import type { MarkAnswer } from "../../lib/mesh/support/marking-node.ts";
 import { fakePi } from "../../support/fake-pi.ts";
@@ -57,6 +58,7 @@ const { onLineCounted } = await import(
 const { lineRef, lineRefKey } = await import(
 	"../../../lib/internal/firings/line-ref.ts"
 );
+const { sayHanded } = await import("../../../lib/mesh/handed.ts");
 const { announceNeedRoad } = await import("../../../lib/mesh/need-road.ts");
 const { announceTypedSayer, typedAnswered } = await import(
 	"../../../lib/mesh/typed-mark.ts"
@@ -195,6 +197,9 @@ export function session(
 		await fire("input", { text, source });
 		await reads(text);
 	};
+	/** The mesh hands the session `messages`, telling pi's extensions nothing. */
+	const hands = (messages: readonly Message[]) =>
+		sayHanded(pi.events, messages);
 	return {
 		pi,
 		counted,
@@ -202,7 +207,9 @@ export function session(
 		typed,
 		put,
 		reads,
+		hands,
 		given,
+		starts: () => fire("session_start", { reason: "startup" }),
 		ends,
 		rests: () => {
 			idle = true;

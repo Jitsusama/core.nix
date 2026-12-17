@@ -19,6 +19,10 @@ without being led out of it.
   of its conversations; fed instead by what already follows the folder
   once for every process, where its kind names one, as presence names
   the mycelium node.
+- **`mirrored-files.ts`**: a kind of file a folder's mirror keeps:
+  its ending, how one is parsed, what feeds it, whether its writers
+  only ever lay one whole, so a reader answers a touched one unread,
+  and what its parse goes by besides its text.
 - **`mirrors-running.ts`**: the folder mirrors running in the process,
   whichever copy of the mirror's module made each, put down together
   at a session's end.
@@ -60,7 +64,8 @@ without being led out of it.
   and size say it is the same file, read on the thread or off it, for
   the mesh's presence listings, and the stamp that says so, which the
   unread-write guard keeps too; a read is handed what the file read
-  as before its stamp moved.
+  as before its stamp moved, and a file only ever laid whole that is
+  the one it was, by its inode, birth and size, is not read at all.
 - **`swept-daily.ts`**: a folder of one file a session swept of the
   files nothing wrote to for a stretch, once in a while for the
   machine by a stamp in it, for a session's kept wants and the rows

@@ -10,5 +10,6 @@
   may be, by which a machine's sum is found and kept; and the words the harness's count of a
   machine's own pains takes one by, in which the watch says its own; and the words core's
   locked mycelium takes an ask of how sessions stand on another machine by and says an end,
-  how it came and who asked it in, by which a line names who asked its end
+  how it came and who asked it in, by which a line names who asked its end; and the word it
+  says a machine takes work in, by which the watch gathers one come back into reach
 ''

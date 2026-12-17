@@ -164,6 +164,10 @@ describe("a measure beside a pass holding the ledger", () => {
 			expect(report).toContain("\n## Pains This Machine Read on Itself\n");
 			expect(report).toContain("\n## Waits on One Named Cell or Machine\n");
 			expect(report).not.toContain("Not counted this time");
+			// No node here says the work realm is this machine's first.
+			expect(report).toContain(
+				"- waits-on-one: left out: this machine's mesh is not the work realm's",
+			);
 			expect(readStamp(stateDir("observability"))).toMatchObject({
 				ok: true,
 				by: "measure",
@@ -260,6 +264,39 @@ describe("a measure beside a pass holding the ledger", () => {
 				day,
 				rows: [{ kind: "pair", began: 1, "no-end": 1 }],
 			});
+			expect(report).toContain("- waits-on-one: written, ");
+			const waits: unknown = JSON.parse(
+				readFileSync(
+					join(stateDir("counts"), day, "waits-on-one.json"),
+					"utf8",
+				),
+			);
+			expect(waits).toMatchObject({
+				section: "waits-on-one",
+				day,
+				rows: expect.arrayContaining([
+					expect.objectContaining({ kind: "day", day, needless: 0 }),
+					expect.objectContaining({ kind: "act", act: "merge", waits: 0 }),
+				]),
+			});
+
+			// A second realm's sessions log beside the first's, and no log
+			// says its realm: the count then stays on this machine.
+			mkdirSync(join(stateDir("measure"), "..", "realms", "home"), {
+				recursive: true,
+			});
+			const both = await measure({
+				now,
+				span: "day",
+				out: join(home, "both.md"),
+			});
+			expect(readFileSync(both, "utf8")).toContain(
+				"- waits-on-one: left out: this machine's sessions are of more than one realm",
+			);
+			expect(
+				existsSync(join(stateDir("counts"), day, "waits-on-one.json")),
+				"the count written before the second realm came is taken away",
+			).toBe(false);
 		},
 		PAST_EVERY_RETRY_MS,
 	);

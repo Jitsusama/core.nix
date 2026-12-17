@@ -85,6 +85,14 @@ onLinux {
   # with tmpfiles, the node's account's manager at boot, this core's
   # mycelium given the start's own words and a metadata server to ask.
   vm-a-made-machine-starts-its-node = import ./made-node.nix { inherit self pkgs; };
+  # Whether a made machine's session carries itself to the made machine
+  # beside it, into that one's agent fence, with their maker stopped
+  # shows only with machines of two accounts, where a session asks at
+  # the worker socket and runs through a launcher, and with three nodes
+  # linked over sshd, one of them shut down.
+  vm-a-made-machines-session-carries-itself-beside-while-its-maker-is-stopped =
+    import ./carries-beside
+      { inherit self pkgs; };
   # Whether a machine updates itself to signed main, and goes back when it
   # isn't whole, shows only with systemd, a real switch and Nix building.
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {

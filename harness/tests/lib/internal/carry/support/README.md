@@ -8,6 +8,9 @@ committed and files never added, all through real git.
 - `branches.ts`: a checkout of its own with other local branches,
   pushed and not, and the handover folder its carry writes into, for
   the tests of what a carry takes of them.
+- `bundled.ts`: a checkout with commits past origin's main, the tree
+  they arrive in, the bundle a carry writes of them and one whose pack
+  leaves something out, for the tests of taking a tree's bundle.
 - `parked-here.ts`: a session's park on this machine, for the tests
   of what is read of one where a log's use is asked.
 - `arriving.ts`: a session carried into a handover and arrived on the
@@ -16,6 +19,9 @@ committed and files never added, all through real git.
 - `came-without.ts`: a session recorded as come on without its
   scratch's archive, the archive packed and held back until a test
   lands it, for the tests of what lays one late.
+- `laid-from.ts`: such a session with its scratch laid from the
+  archive, which stands beside its done file, for the tests of what
+  takes that archive away.
 - `resting.ts`: a hypha resting on a machine and its carry, for the
   tests of what `pi-carry` carries once its sessions have carried
   their own.

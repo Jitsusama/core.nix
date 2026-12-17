@@ -132,7 +132,11 @@ from real data rather than by re-parsing CLI args.
   writes the day as a few sums to `idle-day/<day>.json` in
   this package's state: numbers, a date, a time and the
   machine's name, under 2 KB, from where a machine's day is
-  taken home and summed by home's count. A marker beside the
+  taken home and summed by home's count. The same run then
+  writes the machine's waits on one named cell or machine,
+  over the seven days ending with that day, to
+  `counts/<day>/waits-on-one.json`, where a run asked from
+  another machine reads them. A marker beside the
   file claims a count under way, so sessions ending together
   start one; one half an hour old was left by a count that
   died and is taken over by one session alone, and after

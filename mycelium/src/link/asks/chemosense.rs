@@ -48,11 +48,13 @@ impl<S: Store> End<S> {
     /// machine's node judges by its own book of starts, no fence
     /// the other said being weighed. Workers of one maker are of
     /// one realm, and one asks the others only while that maker
-    /// says nothing. The machine that made this one is answered
-    /// none, nor is any other end a link proves alone
-    /// ([`Beside::Proved`]): such an end is read a hypha whose README
-    /// names this machine's realm, and what a chemosense matches is
-    /// bounded by no README.
+    /// says nothing. Any other end a link proves
+    /// ([`Beside::Proved`]), the machine that made this one among
+    /// them, is answered for a hold its ask names too, by the same
+    /// book: this machine gave it nothing, so its node is asked of
+    /// the hyphae whose README names this machine's realm alone
+    /// ([`Stands::of_realm`]), as such an end is read a hypha by its
+    /// id. An end nothing proves is answered none.
     ///
     /// [`Answering::chemosense`]: crate::link::hyphae::Answering::chemosense
     /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
@@ -64,15 +66,16 @@ impl<S: Store> End<S> {
         } else {
             Beside::Given
         };
-        let unanswered = if matches!(beside, Beside::Neither | Beside::Proved) {
+        let unanswered = if matches!(beside, Beside::Neither) {
             Some(format!(
-                "{here} answers a chemosense only for its workers, the machines it made and \
-                 the workers beside it, and {other} is none of them"
+                "{here} answers {other} a chemosense only over a link it proves, for a hold \
+                 the ask names: ask from a session its node holds"
             ))
         } else {
             no_quest_beside(beside, matches!(self.homed.here, Here::Held), here, other)
         };
-        let untaken = if matches!(beside, Beside::Is) {
+        // A proved name is the stronger proof, as for a hypha asked.
+        let untaken = if matches!(beside, Beside::Is | Beside::Proved) {
             None
         } else {
             self.sensing.untaken().map(str::to_owned)
@@ -80,6 +83,7 @@ impl<S: Store> End<S> {
         let stands = Stands {
             unanswered,
             untaken,
+            of_realm: matches!(beside, Beside::Proved),
             node: self.node.clone(),
         };
         let between = Between {

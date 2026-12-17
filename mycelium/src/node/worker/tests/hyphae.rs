@@ -21,6 +21,7 @@ mod cell_view;
 mod chemosense;
 mod held_none;
 pub(super) mod older;
+mod own_socket;
 mod viewed;
 
 const KESTRL: &str = "QEST-20261116-KESTRL";

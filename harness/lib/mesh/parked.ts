@@ -258,6 +258,9 @@ export function steerWakes(steer: Steer, held = false): boolean {
 	// timed out turns this machine's own node's live carry down here, and
 	// the take reads the record again; mycelium's holder, judging the raw
 	// file, can't tell the two apart either.
+	// One that takes an order back wakes nothing: a parked session
+	// keeps no order to let go.
+	if (steer.ordered?.withdrawn) return false;
 	if (steer.ordered) return WAKING_STEERS.acts.includes(ORDERED_CARRY);
 	const lifts = steer.act === undefined || steer.act === "resume";
 	if (held && lifts && !isFromPerson(steer.from)) return false;

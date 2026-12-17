@@ -44,6 +44,12 @@ export interface EarlierAsked extends EarlierAsk {
 	readonly asked: string;
 	/** Whether that line stood already before it was judged. */
 	readonly stood: boolean;
+	/**
+	 * What the settling it is judged in may have changed, as its run
+	 * counts it (keep-going.ts): the replies after it among them,
+	 * which errs toward a new ask.
+	 */
+	readonly changes?: number;
 }
 
 /** What judging an earlier reply takes of the session it is judged in. */
@@ -204,7 +210,7 @@ export function judgeEarlier(
 	const ask = here.earlier(ran);
 	const says = (one: EarlierAsked) => {
 		by.log(carriedAsk(one, "judged"));
-		here.settled(ctx, one.lastText, one.endedAt);
+		here.settled(ctx, one, one.endedAt);
 	};
 	const first = ask === undefined || (block?.endedAt ?? 0) <= ask.endedAt;
 	if (block !== undefined && first) says(block);

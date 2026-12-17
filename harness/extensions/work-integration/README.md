@@ -83,10 +83,21 @@ files. A base
 the branch already holds answers that there is nothing to replay.
 A base git doesn't know is named before anything else is asked.
 When git can't say which commits are trunk's, the rebase is
-refused and nothing is replayed. With no remote trunk to judge
-by, every commit the base lacks is replayed, and the answer says
-so. `restack` still replays each branch as git does; it isn't
-judged by trunk.
+refused and nothing is replayed.
+
+Trunk is origin's, or else the trunk of the one other remote the
+tree has one of, where the branch shares its history, and `trunk`
+names it in their place, judged by as it stands in the tree. A tree cut
+with two remotes and only the other one's trunk had none of
+origin's to judge by: a branch there with one commit of its own,
+asked onto a sibling cut from an older trunk, was replayed with
+all 1,610 commits the sibling lacked, and halted on files it
+never touched. With no remote trunk to judge by, or more than
+one, and none named, the commits the base lacks are counted
+before any moves: up to 50 are replayed, and the answer says so,
+and past 50 the rebase is refused, saying to name trunk.
+`restack` still replays each branch as git does; it isn't judged
+by trunk.
 
 A replay that halts counts the commits still to replay that
 change a file now in conflict, and names them, since git replays
