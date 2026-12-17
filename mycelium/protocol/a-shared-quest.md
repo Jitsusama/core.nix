@@ -362,8 +362,9 @@ machine given that quest or reaching it. What it says it changed of
 that quest, a journal of its own among it, is said once a link to the
 log and told to that quest's sessions as a reader's change is, in
 words of its own that name no gift. One given to the worker itself is
-served as that gift says. A wait counts those of them this machine
-shares still, where its node holds the worker as one by its way in.
+served as that gift says. A wait counts those of them served now
+that this machine shares still, where its node holds the worker as
+one by its way in.
 They are found again at each look, so a gift is served them within a
 look of being made, and one taken back, by `--read` or by `unshare`
 with `--from`, is served them no longer, nor is one of a quest this
@@ -2546,7 +2547,8 @@ all it needs. It counts every file of the record and of the named
 scratch this end holds, but those a wait for a worker leaves out as
 said below, and the README of each quest above it that the machine
 is served, which for a worker are those last kept for its gift of
-the quest to write or as a seat and no other, named by
+the quest to write or as a seat, as far as the first that says now
+that it is none of this machine's realm, and no other, named by
 its quest as `QEST-.../record/README.md`, at the version its link's next
 look will say, from a copy of the ledger it never keeps, and holds once
 the machine holds each at that version or newer. A git clone and a deletion aren't
