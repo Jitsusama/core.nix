@@ -177,6 +177,12 @@ impl Book {
         sooner
     }
 
+    /// Each done owed, the longest owed first, and whether it rests.
+    pub fn owed(&self) -> Vec<(Done, bool)> {
+        let owed = self.owed.iter();
+        owed.map(|one| (one.done.clone(), one.rests)).collect()
+    }
+
     /// Lays `done` to rest, as one given for a session that has ended:
     /// it is sent nowhere until [`Book::rest`] is told that session
     /// runs.

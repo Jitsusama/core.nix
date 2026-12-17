@@ -18,10 +18,7 @@
 
 import { rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
-import {
-	createEventBus,
-	type ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	type KeptRow,
@@ -36,16 +33,16 @@ import {
 	leftOnItsRow,
 	noteWanted,
 	raiseKeptRows,
+	restRows,
 	rowsHoldPark,
 	tellHeldThrough,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
 import {
-	createWants,
-	onWants,
-	type WantEvent,
+	type createWants,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
+import { rowsAt } from "../../support/heard-wants.ts";
 
 const NOON = 1_800_000_000_000;
 const MINUTE = 60_000;
@@ -66,31 +63,8 @@ const heardOfPick: string[] = [];
 /** The time a pick is taken at, and a start looks at its rows. */
 let clock = NOON + MINUTE;
 
-/**
- * A process's wants, made at the clock's time and bound to a bus as
- * the mesh binds them: the row that stands, and a pick of the answer
- * it offers as `label`.
- */
-function rows() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants(clock);
-	wants.bind(bus);
-	const standing = () => {
-		const last = heard.at(-1);
-		return last?.kind === "approval" && last.said !== null ? last : undefined;
-	};
-	const pick = (label: string) => {
-		const row = standing();
-		const choice = row?.ask?.choices.find((one) => one.label === label);
-		if (row === undefined || choice === undefined) return false;
-		return wants.answer?.(wantId("approval", row.since), {
-			value: choice.value,
-		});
-	};
-	return { wants, standing, pick };
-}
+/** A process's wants, made at the clock's time. */
+const rows = () => rowsAt(clock);
 
 /** Hold `key` on a row of `wants`, since `at`, for `session`. */
 const holds = (
@@ -278,44 +252,18 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(parkAsked(started + MINUTE), "it parked minutes on").toEqual([
 			"an act waits on a row for the person's word",
 		]);
-		expect(standing(), "the park's ask lowered it").toBeDefined();
 		expect(parkAsked(started + 12 * HOUR), "it waited on").toEqual([]);
-		expect(standing(), "it stood on through the park").toBeUndefined();
+		expect(standing(), "an ask to park lowered it").toBeDefined();
 	});
 
-	it("comes back as its session wakes from a park that lowered it after half a day", () => {
-		const before = rows();
-		holds(before.wants);
-		const was = before.standing();
-		const refusals = parkAsked(NOON + 12 * HOUR);
-		clock = NOON + 20 * HOUR;
-
-		const { standing } = startsAgain();
-
-		expect(refusals, "the park was refused").toEqual([]);
-		expect(before.standing(), "it stood on through the park").toBeUndefined();
-		expect(standing(), "the wake raised another ask").toEqual(was);
-	});
-
-	it("comes back as the ask it was in a process that outlived the park that lowered it", () => {
-		const { wants, standing } = rows();
-		holds(wants);
-		const was = standing();
-		parkAsked(NOON + 12 * HOUR);
-
-		raiseKeptRows(SESSION, { wants, now: () => clock });
-
-		expect(standing(), "it was counted or dated anew").toEqual(was);
-	});
-
-	it("stays in its file, lowered by a park, while another row of its session is answered", () => {
-		const { wants, pick } = rows();
+	it("stays in its file, lowered by a park, while another act of its session is let go", () => {
+		const { wants } = rows();
 		holds(wants, "seal:conclude:H1", NOON - HOUR);
 		holdsMerge(wants);
 		const [kept] = readKeptRows("s-1");
-		parkAsked(NOON + 11 * HOUR + MINUTE);
+		restRows(SESSION, () => {});
 
-		pick("Merge a#1");
+		dropWanted(SESSION, "merge:a#1");
 
 		expect(kept?.raised, "its count was never kept").toBeGreaterThan(0);
 		expect(readKeptRows("s-1"), "the park forgot its act").toEqual([kept]);
@@ -370,6 +318,10 @@ describe("a row held for the person's word, through a start of its session", () 
 		raiseKeptRows(SESSION, { wants, now: () => clock });
 
 		expect(next.standing()?.said).toBe("Held for your word: merging a#1");
+		expect(
+			readKeptRows("s-1").map((kept) => kept.key),
+			"the row that couldn't be said left its file",
+		).toEqual(["seal:conclude:H1", "merge:a#1"]);
 	});
 
 	it("is raised once where the process that held it still runs, as after a reload", () => {

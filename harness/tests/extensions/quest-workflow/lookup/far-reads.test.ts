@@ -5,17 +5,16 @@
  * asks a node at all.
  */
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
-import { createEnvGuard, refused, succeeded } from "../_helpers.ts";
+import { caseFolder, refused, succeeded } from "../_helpers.ts";
 
 const QUEST = "QEST-20261122-1OGSE7";
 const ABOVE = "QEST-20261007-WCJQSG";
@@ -74,34 +73,7 @@ const record = (over: Record<string, unknown> = {}) => ({
 });
 
 describe("the hypha tool on a machine whose node serves no worker socket", () => {
-	let root: string;
-	const servers: Server[] = [];
-	const envGuard = createEnvGuard();
-
-	function fakeCtx() {
-		return {
-			cwd: root,
-			sessionManager: {
-				getSessionId: () => undefined,
-				isPersisted: () => false,
-				getEntries: () => [],
-			},
-		} as unknown as Parameters<typeof handle>[2];
-	}
-
-	beforeEach(() => {
-		envGuard.enter();
-		root = mkdtempSync(join(tmpdir(), "far-reads-"));
-	});
-
-	afterEach(async () => {
-		vi.unstubAllEnvs();
-		for (const server of servers.splice(0)) {
-			await new Promise((closed) => server.close(closed));
-		}
-		rmSync(root, { recursive: true, force: true });
-		envGuard.leave();
-	});
+	const folder = caseFolder("far-reads-");
 
 	/** A node at `socket`, asked under `word`, and each ask it took. */
 	async function serving(
@@ -123,7 +95,7 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 				client.write(`${JSON.stringify(answer(of))}\n`);
 			});
 		});
-		servers.push(server);
+		folder.servers.push(server);
 		await new Promise<void>((listening) =>
 			server.listen(socketName(socket), listening),
 		);
@@ -150,9 +122,11 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 
 	/** One session's calls on a machine whose files are under the root. */
 	function session() {
-		const state = createQuestState({ questsRoot: join(root, "quests") });
+		const state = createQuestState({
+			questsRoot: join(folder.root, "quests"),
+		});
 		const run = (params: Parameters<typeof handle>[3]) =>
-			handle(state, fakePi(), fakeCtx(), params);
+			handle(state, fakePi(), folder.ctx(), params);
 		return { run, state };
 	}
 
@@ -161,7 +135,7 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 	 * at its own socket answering as `answer` says.
 	 */
 	async function machine(answer: (ask: Asked) => unknown = answers()) {
-		const runtime = join(root, "runtime");
+		const runtime = join(folder.root, "runtime");
 		mkdirSync(join(runtime, "mycelium"), { recursive: true });
 		vi.stubEnv("XDG_RUNTIME_DIR", runtime);
 		vi.stubEnv("MYCELIUM_REALM", "reef");
@@ -218,7 +192,7 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 	});
 
 	it("says no node answers where the realm's node serves no socket", async () => {
-		vi.stubEnv("XDG_RUNTIME_DIR", join(root, "runtime"));
+		vi.stubEnv("XDG_RUNTIME_DIR", join(folder.root, "runtime"));
 		vi.stubEnv("MYCELIUM_REALM", "reef");
 		const { run } = session();
 
@@ -453,7 +427,7 @@ describe("the hypha tool on a machine whose node serves no worker socket", () =>
 
 	it("asks the worker socket, and not its own node's, where the machine names one", async () => {
 		const { asked: own } = await machine();
-		const socket = join(root, "worker.sock");
+		const socket = join(folder.root, "worker.sock");
 		const asked = await serving(socket, "Hyphae", answers("osprey"));
 		vi.stubEnv(WORKER_SOCKET_VARIABLE, socket);
 		const { run } = session();

@@ -14,9 +14,8 @@ import { inboxOf, takeSteers } from "../../lib/mesh/steer.ts";
 import { STEER_INBOXES_VARIABLE } from "../../lib/mesh/worker-socket.ts";
 import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
 import {
-	leavingWith,
+	leavingAndArriving,
 	linesOf,
-	machineIn,
 	piCarry,
 	piCarrySaid,
 } from "./support/carry-machines.ts";
@@ -31,9 +30,7 @@ describe("pi-carry, arriving where the work tool's records can't be written", ()
 	it("tells the session which tree a carry onward leaves behind, and still arrives whole", {
 		timeout: 60_000,
 	}, async () => {
-		const cache = folder(made, "cache");
-		const from = await leavingWith(made, cache, QUEST, SESSION);
-		const to = machineIn(made, "arriving", cache);
+		const { from, to } = await leavingAndArriving(made, QUEST, SESSION);
 		const inboxes = folder(made, "inboxes");
 		// A file where the records' folder goes: none can be written in it.
 		const work = join(

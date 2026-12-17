@@ -24,6 +24,7 @@ import {
 import { partsArrived } from "./scratch-late-parts.ts";
 import { partsNamedIn } from "./scratch-parts.ts";
 import { partsBeside } from "./scratch-parts-laid.ts";
+import { takenBefore } from "./scratch-taken.ts";
 import { treesLeftIn } from "./trees-left.ts";
 
 /**
@@ -65,7 +66,10 @@ export function layBeside(
  * without it (crossing.ts), so one that isn't beside it by now is
  * told as not laid, with the size its done file gives it. It waits
  * for no part: the node of the machine it left sends them once the
- * session has started here.
+ * session has started here. One an earlier arrival of the same
+ * carry laid whole, taken away since (scratch-taken.ts), is told as
+ * that arrival's record says it was laid, and what the record says
+ * of the taking is carried on to the one written now.
  */
 function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const name = archiveNamedIn(handover);
@@ -75,6 +79,12 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const machine = basename(arriving.from);
 	const { session } = handover;
 	const carry = carryOf(handover.at);
+	const before = takenBefore(handover, arriving.from);
+	if (before !== undefined) {
+		arriving.archiveTaken?.(before.taken);
+		arriving.scratchLaid?.(withPacked(before.laid, handover), machine);
+		return;
+	}
 	const laid =
 		name === undefined
 			? (partsArrived(parts, { machine, scratch, now, session, carry }) ??

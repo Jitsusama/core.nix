@@ -294,6 +294,7 @@ export async function startSession(
 		restart,
 		reload,
 		emit: pi.events.emit,
+		on: pi.events.on,
 		emitted,
 		/** Say from now on what a change's host answers of who wrote it. */
 		whoWrote: (judge: (url: string) => Authored) => {

@@ -185,6 +185,14 @@ function clears(edge, way, her) {
     return Math.min(her.most, Math.max(0, Math.ceil((off + Letters.SQUARE) / her.pace)));
 }
 
+// Whether her square at `place`, `wide`, is whole on the top of her seat
+// to be, `one`: at its height and within its tile.
+function landed(place, one, wide) {
+    return Boolean(place) && Math.abs(place.y - one.y) < 0.5
+        && place.x >= one.column.left - 0.5
+        && place.x + wide <= one.column.left + one.column.width + 0.5;
+}
+
 // Packed, it goes at once to the end of its own top its way leaves by
 // (ended()) and waits there for her to be whole on hers, as its `chase`
 // says her and its `legs`. To the other end than hers it goes at its

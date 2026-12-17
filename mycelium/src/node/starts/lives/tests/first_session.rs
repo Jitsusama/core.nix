@@ -134,6 +134,7 @@ fn a_start_relayed_here_keeps_its_first_session_and_names_no_cell_to_tell() {
         words: None,
         surface: None,
         asking_session: None,
+        gives: None,
         asker: None,
     };
     let relayed = Kept {

@@ -110,6 +110,50 @@ const SHARED: Readonly<Record<string, readonly string[]>> = {
 		"asker-strict",
 		"worker-not-given-it",
 	],
+	"waits-on-one": [
+		// Its columns.
+		"kind",
+		"day",
+		"sessions",
+		"needless",
+		"needless-hours",
+		"one-place",
+		"one-place-hours",
+		"questions",
+		"asks",
+		"unanswered",
+		"share-to-most-asked",
+		"median-minutes",
+		"slow-minutes",
+		"cell",
+		"count",
+		"act",
+		"safely",
+		"waits",
+		"hours",
+		"longest-hours",
+		// What a row is.
+		"asked",
+		// A cell asked under an address of other than six characters.
+		"another cell",
+		// The acts a cell or machine is waited on for.
+		"key",
+		"lay",
+		"merge",
+		"restart",
+		"end",
+		"home",
+		"say",
+		"review",
+		"owner",
+		"work",
+		"other",
+		// Whether the waiting cell could safely have done the act itself.
+		"itself",
+		"program",
+		"theirs",
+		"unjudged",
+	],
 };
 
 /** The words the section `name` may say, or undefined where it is none listed. */
