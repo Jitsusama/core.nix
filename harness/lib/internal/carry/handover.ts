@@ -157,13 +157,15 @@ export interface Handover {
 	 */
 	readonly treesLeft?: unknown;
 	/**
-	 * The files never added that went in the patch of the checkout
-	 * its session was started in: how many, their bytes in all, and
-	 * each of the first five hundred by its name with its bytes
-	 * (credential-files.ts); absent from older harnesses, where none
-	 * went and where that checkout was read inside its session's
-	 * fence. Nothing here reads it: it is for whoever reads what a
-	 * carry took, and is not judged with the rest.
+	 * The files never added in the checkout its session was started
+	 * in (never-added.ts): how many went in its patch, their bytes in
+	 * all and each of the first five hundred by its name with its
+	 * bytes; how many stayed as read for a credential or unread, and
+	 * why; and how many were made after that read and stayed. Counts
+	 * alone where that checkout was read inside its session's fence;
+	 * absent from older harnesses, and where there is none of any.
+	 * Nothing here reads it: it is for whoever reads what a carry
+	 * took and left, and is not judged with the rest.
 	 */
 	readonly neverAdded?: unknown;
 	/**

@@ -37,10 +37,11 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import type { Went } from "./credential-files.ts";
+import type { Kept } from "./credential-files.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { type HandedTree, underHome, withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
+import type { Went } from "./never-added.ts";
 import type { Began } from "./older-files.ts";
 
 /** The runs inside a session's fence, when that session began where its carry weighs a file never added by it (older-files.ts), and whether its carry reads one that would go for a credential (credential-files.ts). */
@@ -71,11 +72,19 @@ export interface StartPlaced {
 	 */
 	readonly fenced?: FencedFor;
 	/**
-	 * Each file never added that goes with it, with its bytes, for
-	 * its done file to name (credential-files.ts); absent where it
-	 * was read inside a fence, which names none.
+	 * Each file never added that goes with it, as it lay when the
+	 * checkout was read, for its done file to name (never-added.ts);
+	 * absent where it was read inside a fence, which names none.
 	 */
 	readonly went?: readonly Went[];
+	/**
+	 * That those files were read for a credential: its patch then
+	 * takes, of the files never added that lie there when it is made,
+	 * only those among `went` that lie as they did.
+	 */
+	readonly read?: true;
+	/** Those that would have gone and stay as read for a credential, or unread, for its done file to count; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /**
@@ -89,6 +98,8 @@ export interface StartStays {
 	readonly folder: string;
 	/** Why it stays, as the session is told. */
 	readonly stays: string;
+	/** Its files never added that would have gone and stay as read for a credential, or unread, for the done file to count; absent where none does. */
+	readonly kept?: Kept;
 }
 
 /** `start` where a carry takes it; nothing where it takes none or the checkout stays. */

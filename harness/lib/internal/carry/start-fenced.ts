@@ -70,7 +70,11 @@ import {
 import { isRecord } from "../record.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import { WRITING } from "../write-whole.ts";
-import type { Kept } from "./credential-files.ts";
+import {
+	CREDENTIALS_READ_MS,
+	type Kept,
+	unreadBecause,
+} from "./credential-files.ts";
 import { EXIT_UNKEPT } from "./fenced-ran.ts";
 import {
 	flagIn,
@@ -81,6 +85,7 @@ import {
 } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import type { NeverAdded } from "./never-added.ts";
 import type { Older } from "./older-files.ts";
 import { linkedTo, type StartFolder } from "./start-folder.ts";
 import { leftClean } from "./start-left.ts";
@@ -89,7 +94,8 @@ import type { FencedFor } from "./start-placed.ts";
 /**
  * How long a read made inside a fence may take: the minute the read
  * allows itself in all (start-folder.ts), and the time a node takes
- * to start inside a fence on a busy machine.
+ * to start inside a fence on a busy machine. A read for a credential
+ * is given its own clock beside it (credential-files.ts).
  */
 const FENCED_READ_MS = 90_000;
 
@@ -144,17 +150,44 @@ function stayed(runs: FencedFor, count: unknown): Older | undefined {
 /**
  * The files never added that a read made by `runs` said would go and
  * stay, by the counts in `said`: read as holding a credential, or
- * read by nothing. It names none, and why none was read is said in
- * this package's words; nothing where it said none or its carry
- * reads none.
+ * read by nothing. It names none, and why some went unread is said
+ * in this package's words for each word it gave that a read knows;
+ * nothing where it said none or its carry reads none.
  */
 function keptBack(runs: FencedFor, said: unknown): Kept | undefined {
 	if (runs.reads !== true || !isRecord(said)) return undefined;
 	const matched = countIn(said.matched) ?? 0;
 	const unread = countIn(said.unread) ?? 0;
 	if (matched + unread === 0) return undefined;
-	const why = "its read, run inside this session's fence, read none of them";
+	const why = unreadBecause(said.codes);
 	return { matched, unread, ...(unread === 0 ? {} : { why }), names: [] };
+}
+
+/**
+ * What a pack made by `runs` said of the checkout's files never
+ * added, for its done file: how many went, how many its own read
+ * kept back, and how many were made after that read and stayed;
+ * each a count and no name. Nothing where it said none.
+ */
+function neverIn(runs: FencedFor, said: unknown): NeverAdded | undefined {
+	const went = isRecord(said) ? countIn(said.count) : undefined;
+	if (!isRecord(said) || went === undefined) return undefined;
+	const kept = keptBack(runs, said.kept);
+	const since = countIn(said.since) ?? 0;
+	if (went === 0 && kept === undefined && since === 0) return undefined;
+	return {
+		count: went,
+		...(kept === undefined
+			? {}
+			: {
+					kept: {
+						matched: kept.matched,
+						unread: kept.unread,
+						...(kept.why === undefined ? {} : { why: kept.why }),
+					},
+				}),
+		...(since === 0 ? {} : { since }),
+	};
 }
 
 /** How a run that didn't end 0 ended, in this package's words and none of its own. */
@@ -216,7 +249,8 @@ export async function fencedRead(
 	top: string,
 ): Promise<StartFolder> {
 	const unread = (why: string): StartFolder => ({ kind: "unread", why });
-	const limits = { size: SAID_MOST, clockMs: FENCED_READ_MS };
+	const clockMs = FENCED_READ_MS + (runs.reads ? CREDENTIALS_READ_MS : 0);
+	const limits = { size: SAID_MOST, clockMs };
 	const ran = await runs.said(asked("reads", top, runs), limits);
 	if (ran.code !== 0) {
 		return unread(
@@ -258,8 +292,13 @@ export type Packed =
 			readonly kind: "carried";
 			readonly path: string;
 			readonly tree: HandedTree;
+			readonly never?: NeverAdded;
 	  }
-	| { readonly kind: "refused"; readonly path: string; readonly why: string };
+	| {
+			readonly kind: "skipped" | "refused";
+			readonly path: string;
+			readonly why: string;
+	  };
 
 /**
  * Copies `length` bytes of `from`, starting at `start`, to a file made
@@ -302,7 +341,11 @@ function firstLine(
  * them, and its tree as a done file names one, lying where `top` does
  * within `home`. Refused, saying why, where the run didn't end well,
  * what it wrote doesn't hold up as the note above says, or it
- * couldn't be kept here. It never throws.
+ * couldn't be kept here. Where the pack found nothing in it for a
+ * carry to take, it goes as no tree: the pack reads the checkout
+ * again, files never added for a credential among it, and a read
+ * that keeps back what an earlier one let go refuses no carry. It
+ * never throws.
  */
 export async function packedAway(
 	runs: FencedFor,
@@ -333,6 +376,13 @@ export async function packedAway(
 		const said = first === undefined ? undefined : objectIn(first.line);
 		if (first === undefined || said === undefined) {
 			return no(`${made} weren't taken: the run said nothing a pack says.`);
+		}
+		if (said.kind === "clean") {
+			return {
+				kind: "skipped",
+				path: top,
+				why: `It held nothing for a carry to take when its bundle and its patch were made inside this session's fence, so it isn't carried and stays as it is. ${whySaid(said.why)}`,
+			};
 		}
 		if (said.kind !== "packed") {
 			return no(
@@ -391,7 +441,13 @@ export async function packedAway(
 		if (tree.patch !== undefined) {
 			await cut(whole, first.after + bundle, patch, join(into, tree.patch));
 		}
-		return { kind: "carried", path: top, tree };
+		const never = neverIn(runs, said.never);
+		return {
+			kind: "carried",
+			path: top,
+			tree,
+			...(never === undefined ? {} : { never }),
+		};
 	} catch (error) {
 		// The carry's own disk: its staging couldn't be written or read.
 		return no(`${made} couldn't be kept here: ${messageOf(error)}`);

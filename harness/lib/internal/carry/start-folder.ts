@@ -107,10 +107,11 @@ import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
 import { ROOM_TREES_LINK } from "./arrival-place.ts";
-import type { Kept, ReadsCredentials, Went } from "./credential-files.ts";
+import type { Kept, ReadsCredentials } from "./credential-files.ts";
 import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
+import { lying, type Went } from "./never-added.ts";
 import {
 	type Began,
 	byAge,
@@ -574,17 +575,17 @@ async function heldWithin(
 		);
 	}
 	const back = await lostAgain(asks, real, weighed.older, largest);
+	// As each lies before it is read, which its patch holds it to.
+	const lay = lying(real, [...weighed.going, ...back]);
 	const kept = await places.reads?.(real, weighed.going);
 	const stays = new Set(kept?.names);
-	const files = [...weighed.going.filter((name) => !stays.has(name)), ...back];
+	const went = lay.filter((one) => !stays.has(one.name));
+	const files = went.map((one) => one.name);
 	const older = weighed.older.filter((name) => !back.has(name));
-	const went: Went[] = [];
-	for (const name of files) {
-		try {
-			went.push({ name, bytes: lstatSync(join(real, name)).size });
-		} catch {
-			// Gone since it was listed: it adds nothing.
-		}
+	if (older.length + stays.size > OLDER_MOST) {
+		throw new Refused(
+			`It holds ${count(older.length + stays.size, "file")} never added that stay, for their age, as read for a credential or as unread for one${kept?.why === undefined ? "" : ` (${kept.why})`}, more than the ${OLDER_MOST} a carry leaves out by name: have git ignore them, or move them out, first.`,
+		);
 	}
 	const added = went.reduce((sum, one) => sum + one.bytes, 0);
 	if (added > largest) {
@@ -658,11 +659,25 @@ async function gitRead(
 	);
 	if (sparse !== undefined && "why" in sparse) throw new Refused(sparse.why);
 	await submodulesWhole(exec, asks, real, dotGit, until);
-	const held = await heldWithin(asks, real, dotGit, largest, places);
+	// The read for a credential has a clock of its own, and spends
+	// none of git's: what it took is given back to what follows it.
+	let took = 0;
+	const reads: ReadsCredentials | undefined =
+		places.reads &&
+		(async (top, names) => {
+			const from = Date.now();
+			const kept = await places.reads?.(top, names);
+			took = Date.now() - from;
+			return kept;
+		});
+	const held = await heldWithin(asks, real, dotGit, largest, {
+		...places,
+		...(reads === undefined ? {} : { reads }),
+	});
 	// Staged or not; a repository inside is asked only where it stands,
 	// so no git is started in one.
 	const changed =
-		(await asks(
+		(await asking(exec, dotGit, real, until + took)(
 			"diff-index",
 			"--quiet",
 			"--ignore-submodules=dirty",

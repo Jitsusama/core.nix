@@ -54,12 +54,13 @@ import { automatedText } from "../automated.ts";
 import { sandboxFor } from "../sandbox/sandbox.ts";
 import { shellHere } from "../shell/shell-here.ts";
 import { nameFor } from "./carry-away.ts";
-import { type Kept, keptSaid, type Went } from "./credential-files.ts";
+import { type Kept, keptSaid } from "./credential-files.ts";
 import type { Fenced } from "./fenced-ran.ts";
 import { fencedFor } from "./fenced-run.ts";
 import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 import { messageOf } from "./message.ts";
+import type { Went } from "./never-added.ts";
 import { type Older, olderSaid } from "./older-files.ts";
 import { fencedRead } from "./start-fenced.ts";
 import type { StartFolder, StartPlaces } from "./start-folder.ts";
@@ -120,10 +121,17 @@ async function readFenced(
 	let fenced: FencedFor | undefined;
 	try {
 		const runs = await fence(place);
+		// A read for a credential is asked after a start: where none is
+		// said it is asked as unknown, and every file never added stays.
+		const since = began ?? (reads ? "unknown" : undefined);
 		fenced =
-			runs === undefined || began === undefined
+			runs === undefined || since === undefined
 				? runs
-				: { ...runs, began, ...(reads ? { reads: true as const } : {}) };
+				: {
+						...runs,
+						began: since,
+						...(reads ? { reads: true as const } : {}),
+					};
 	} catch (error) {
 		return {
 			read: {
@@ -195,6 +203,7 @@ export async function startTakenBy(
 		return {
 			folder: read.left.folder,
 			stays: `It holds no commit of its own and no change to a file git tracks for a carry to take.${olderSaid(read.left)}${keptSaid(read.left.kept)}`,
+			...(read.left.kept === undefined ? {} : { kept: read.left.kept }),
 		};
 	}
 	if (read.kind !== "brought") return undefined;
@@ -210,6 +219,9 @@ export async function startTakenBy(
 		...(kept === undefined ? {} : { kept }),
 		...(fenced === undefined ? {} : { fenced }),
 		...(fenced !== undefined || went === undefined ? {} : { went }),
+		...(fenced !== undefined || places.reads === undefined
+			? {}
+			: { read: true as const }),
 	};
 }
 

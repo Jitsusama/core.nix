@@ -48,7 +48,6 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import type { CarriedAbove } from "./above.ts";
 import { BRANCHES_BUNDLE, branchesAlong } from "./branches-along.ts";
 import { patchChanges } from "./changes.ts";
-import { neverAddedSaid } from "./credential-files.ts";
 import type { RanBehind } from "./current-code.ts";
 import {
 	doneFileOf,
@@ -75,6 +74,12 @@ import {
 	refusedAsUnread,
 } from "./last-copy.ts";
 import { copyBeside, SHARE_TAKES, ZIPPED } from "./log-copy.ts";
+import {
+	madeSince,
+	type NeverAdded,
+	neverAddedIn,
+	neverAddedSaid,
+} from "./never-added.ts";
 import type { CarriedNote } from "./notes.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import {
@@ -221,6 +226,8 @@ export type TreeCarried =
 			readonly kind: "carried";
 			readonly path: string;
 			readonly tree: HandedTree;
+			/** Of the checkout its session was started in: what its done file says of its files never added (never-added.ts). */
+			readonly never?: NeverAdded;
 	  }
 	| { readonly kind: "skipped"; readonly path: string; readonly why: string }
 	| { readonly kind: "refused"; readonly path: string; readonly why: string };
@@ -326,7 +333,7 @@ async function carryAll(
 		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
 		...(await treesLeftBy(exec, trees, home)),
-		...neverAddedSaid(start?.went),
+		...neverAddedIn(trees, carrying.start?.kept),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),
@@ -729,8 +736,18 @@ export async function carryTreeAway(
 	const bundled = await bundleTree(exec, path, into, name, holding);
 	if (bundled.kind === "refused") return no(bundled.reason);
 	const head = bundled.kind === "bundled" ? bundled.carried.head : bundled.head;
-	const patched = await patchChanges(exec, path, into, name, own?.inside);
+	// Read for a credential as it lay: what was made or written again
+	// since stays, read by nothing.
+	const left = own?.inside ?? [];
+	const since =
+		own?.read === true ? await madeSince(exec, path, own.went ?? [], left) : [];
+	if ("why" in since) return no(since.why);
+	const patched = await patchChanges(exec, path, into, name, [
+		...left,
+		...since,
+	]);
 	if (patched.kind === "refused") return no(patched.reason);
+	const never = own && neverAddedSaid(own.went, own.kept, since);
 	const branch =
 		bundled.kind === "bundled" ? bundled.carried.branch : bundled.branch;
 	// Last, once nothing can refuse the tree, so none is written for one.
@@ -746,7 +763,7 @@ export async function carryTreeAway(
 		...(sparse === undefined ? {} : { sparse }),
 		...(others === undefined ? {} : { others }),
 	};
-	return { kind: "carried", path, tree };
+	return { kind: "carried", path, tree, ...(never ? { never } : {}) };
 }
 
 /**

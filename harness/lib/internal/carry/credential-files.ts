@@ -18,23 +18,40 @@
  * folder of packages, a picture. Each of those is the checkout's to
  * write, so none is read. A file is copied under a number into a
  * folder of the carry's own, and gitleaks is asked of that folder
- * with a rules file the carry writes, which only takes gitleaks'
- * own, with a folder that holds no list, and told to pass over no
- * line. That folder is made in the login's runtime folder, which no
- * disk keeps and no carry takes, so a read that is ended midway
- * leaves no copy where a later carry would take it; where none is
- * known or it can't be written, as inside a fence, in the temporary
- * folder. It is taken away when the read ends.
+ * with a rules file the carry writes, with a folder that holds no
+ * list, and told to pass over no line. Some of its rules name a
+ * file by what it is called and nothing in it, as a key store is,
+ * so each copy also lies there under the last part of its own name,
+ * in a folder of its number, and a finding on either keeps it.
  *
- * gitleaks says of a folder it couldn't read what it says of one
- * that holds no credential. So the carry lays one file more among
- * the copies, holding what gitleaks' rules name a private key, and
- * believes a report only where it names that file. A gitleaks that
- * isn't on the path, ended badly or took too long, or whose report
- * is no list of findings or names a file it wasn't given, is
- * believed of no file: every file it was to read stays, said with
- * why. So does a file larger than a carry reads, which nothing
- * reads. A carry is never refused for a read: what isn't read stays.
+ * gitleaks says nothing of a file it passes over: an archive, a
+ * database, whatever it takes for no text. And it says of a folder
+ * it couldn't read what it says of one that holds no credential. So
+ * the carry ends each numbered copy with a line of its own, made by
+ * chance for this read, and gives gitleaks a rule that finds that
+ * line: a copy the rule doesn't name was read by nothing, and stays.
+ * And it lays one file more among the copies, holding what
+ * gitleaks' own rules name a private key, and believes a report
+ * only where both name that file. The line follows blank lines
+ * enough that no rule reads it as one with what stands before it.
+ *
+ * Whatever isn't read stays, said with why: every file, where
+ * gitleaks isn't in the system's own profile (system-program.ts;
+ * the one a folder on the path names may be a checkout's), ended
+ * badly or took too long, where its report is no list of findings
+ * or names a file it wasn't given, and where the copies couldn't be
+ * laid; a file larger than a carry reads, or past what it reads in
+ * all, the smallest read first; and one that can't be opened as a
+ * plain file, by a way that holds no link. A carry is refused for a
+ * read only where more files stay than a patch leaves out by name
+ * (start-folder.ts).
+ *
+ * The copies lie in a folder of pi's state, which no carry takes,
+ * on the disk that already holds the files they were copied from,
+ * each for its owner alone; inside a fence, which may write none of
+ * pi's state, in the temporary folder. The folder is taken away when
+ * the read ends, and one a killed read left is taken away by the
+ * next read made there.
  *
  * A machine no person sits at, a room, is emptied and taken away
  * once its sessions have left, so a file kept back there is lost,
@@ -44,40 +61,45 @@
  * say `credential-files` among what its carry leaves
  * ({@link leavesHere}).
  *
- * Each file never added that does go is named with its bytes in the
- * done file (`neverAdded`), for whoever reads what a carry took.
- *
  * Not held: a link among them goes unread, since a patch carries
  * where it leads and nothing of what lies there. An older file that
  * goes after all (older-files.ts) goes unread: the commit checked
- * out holds what it holds, and goes too. A credential in a
- * file git tracks goes with the tree's changes, as any change does.
- * A credential gitleaks' rules don't know goes. A file changed
- * between this read and the making of the patch goes as it then is.
- * And a tree the session or its hypha holds by a record goes whole,
- * every file never added with it, read by nothing.
+ * out holds what it holds, and goes too. A credential in a file git
+ * tracks goes with the tree's changes, as any change does. A
+ * credential gitleaks' rules don't know goes. And a tree the session
+ * or its hypha holds by a record goes whole, every file never added
+ * with it, read by nothing. A file made or written again after this
+ * read stays by another hand (never-added.ts).
  */
 
+import { randomBytes } from "node:crypto";
 import {
-	constants,
-	copyFileSync,
 	lstatSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	writeFileSync,
 } from "node:fs";
+import { link, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { EXIT_TIMED_OUT, spawnExec } from "../../core/exec/index.ts";
-import { plainQuotes } from "../../mesh/one-line.ts";
+import { pathInTree, readPlainAll } from "../../core/work/plain-file.ts";
+import {
+	codesShown,
+	cutWhole,
+	oneLine,
+	plainQuotes,
+} from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import { onRoom } from "../away/room.ts";
 import { tidyTree } from "../files/remove-tree.ts";
-import { runtimeDir } from "../paths.ts";
+import { stateDir } from "../paths.ts";
+import { systemProgram } from "../sandbox/system-program.ts";
 import { sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
 import { CARRY_LEAVES, named } from "./older-files.ts";
+import { staleFoldersGone } from "./stale-folders.ts";
 
 /**
  * What a session's presence says among what its carry leaves where
@@ -88,7 +110,7 @@ import { CARRY_LEAVES, named } from "./older-files.ts";
 const CREDENTIAL_FILES = "credential-files";
 
 /** How long gitleaks may take over one checkout's files. */
-const CREDENTIALS_READ_MS = 30_000;
+export const CREDENTIALS_READ_MS = 30_000;
 
 /** The largest file a carry reads for a credential; a larger one stays unread. */
 const READ_OF_ONE = 8 * 1024 * 1024;
@@ -99,14 +121,20 @@ const READ_IN_ALL = 64 * 1024 * 1024;
 /** How many of the files that stayed are named to the session. */
 const NAMES_SAID = 10;
 
-/** How many of the files that went a done file names; every one is counted. */
-const NAMED_MOST = 500;
+/** The most characters of what gitleaks wrote as it ended badly that are said on. */
+const ENDED_SAID = 200;
 
 /** What the folder a read copies into is named by, where it is made. */
 const READS = "pi-carry-reads-";
 
-/** The rules gitleaks reads by: its own, and nothing of a checkout's. */
-const RULES = "[extend]\nuseDefault = true\n";
+/** How many of its clocks old a folder of copies is before the next read takes it away: no read still going is as old. */
+const STALE_AFTER = 20;
+
+/** The rule that finds the line a carry ends each copy with. */
+const LAID_RULE = "carry-laid";
+
+/** How many blank lines stand before that line: more than any of gitleaks' rules reads across. */
+const BLANK_BEFORE = 8;
 
 /**
  * What the carry lays among the copies for gitleaks to find: no key,
@@ -120,6 +148,52 @@ const LAID = [
 	"",
 ].join("\n");
 
+/** Each word for why a file went unread, which a read made inside a fence may pass out of it. */
+const UNREAD = [
+	"size",
+	"unopened",
+	"kind",
+	"program",
+	"clock",
+	"ended",
+	"report",
+	"laying",
+] as const;
+
+/** Why a file went unread. */
+type Unread = (typeof UNREAD)[number];
+
+/** What is said for each word of why a file went unread, by what `read` is made with. */
+function because(code: Unread, read: ReadWith = {}): string {
+	const said: Readonly<Record<Unread, string>> = {
+		size: `a carry reads no file larger than ${sized(read.largest ?? READ_OF_ONE)} for a credential, and no more than ${sized(read.inAll ?? READ_IN_ALL)} of them in all`,
+		unopened:
+			"a carry reads only a plain file it can open, by a way from the checkout's top that holds no link",
+		kind: "gitleaks passes over a file it takes for an archive, a database or another that is no text",
+		program:
+			"gitleaks isn't in the system's own profile on this machine, where only root puts programs, or couldn't be started",
+		clock: `gitleaks took longer than ${(read.clockMs ?? CREDENTIALS_READ_MS) / 1000} seconds`,
+		ended: "gitleaks ended badly",
+		report:
+			"gitleaks' report doesn't hold up, so a carry believes it of no file",
+		laying: "a carry couldn't lay the copies gitleaks reads",
+	};
+	return said[code];
+}
+
+/**
+ * What is said for `codes`, the words a read made inside a fence
+ * gave for why files went unread: this package's sentence for each
+ * it knows, and nothing of what else was written there.
+ */
+export function unreadBecause(codes: unknown): string {
+	const said: readonly unknown[] = Array.isArray(codes) ? codes : [];
+	const known = UNREAD.filter((code) => said.includes(code));
+	return known.length === 0
+		? "its read, run inside this session's fence, gave no why a carry knows"
+		: known.map((code) => because(code)).join("; ");
+}
+
 /** The files never added that stay in a checkout, read as holding a credential or not read for one. */
 export interface Kept {
 	/** How many gitleaks named as holding one. */
@@ -128,6 +202,8 @@ export interface Kept {
 	readonly unread: number;
 	/** Why those went unread; absent where none did. */
 	readonly why?: string;
+	/** That why as words a read made inside a fence passes out of it; absent where none did. */
+	readonly codes?: readonly string[];
 	/**
 	 * Their names as git gives each from the checkout's top, those
 	 * read as holding one first; none where they were read inside a
@@ -148,9 +224,9 @@ export type ReadsCredentials = (
 
 /** What a read is made with, each left out but by a case. */
 export interface ReadWith {
-	/** The gitleaks that is run; the one on the path where left out. */
+	/** The gitleaks that is run; the one in the system's own profile where left out. */
 	readonly program?: string;
-	/** Where the folder it copies into is made; the login's runtime folder, else the temporary folder, where left out. */
+	/** Where the folder it copies into is made; a folder of pi's state, else the temporary folder, where left out. */
 	readonly temporary?: string;
 	/** The largest file read. */
 	readonly largest?: number;
@@ -160,19 +236,26 @@ export interface ReadWith {
 	readonly clockMs?: number;
 }
 
-/** A file never added that went with a carry. */
-export interface Went {
-	/** Its name as git gives it from the checkout's top. */
-	readonly name: string;
-	/** Its size as it lay when the checkout was read. */
-	readonly bytes: number;
+/** Thrown where gitleaks' answer is believed of no file, with the word for why and what more is said of it. */
+class Unbelieved extends Error {
+	readonly code: Unread;
+	readonly detail: string | undefined;
+
+	constructor(code: Unread, detail?: string) {
+		super(code);
+		this.code = code;
+		this.detail = detail;
+	}
 }
 
-/** Thrown where gitleaks' answer is believed of no file, with why. */
-class Unbelieved extends Error {}
+/** What gitleaks' report says of the copies: the numbers of those a rule of its own names, and of those the carry's rule does. */
+interface Found {
+	readonly matched: ReadonlySet<number>;
+	readonly read: ReadonlySet<number>;
+}
 
-/** The numbers of the copies gitleaks' report at `file` names, the file laid among them being `laid`; throws `Unbelieved` where it holds up as no report of them. */
-function namedIn(file: string, laid: number): ReadonlySet<number> {
+/** What the report at `file` says of the copies, the file laid among them being `laid`; throws `Unbelieved` where it holds up as no report of them. */
+function foundIn(file: string, laid: number): Found {
 	let said: unknown;
 	try {
 		said = JSON.parse(readFileSync(file, "utf8"));
@@ -181,76 +264,91 @@ function namedIn(file: string, laid: number): ReadonlySet<number> {
 		said = undefined;
 	}
 	if (!Array.isArray(said)) {
-		throw new Unbelieved("gitleaks wrote no report a carry can read");
+		throw new Unbelieved("report", "it is no list of findings");
 	}
-	const numbers = new Set<number>();
+	const matched = new Set<number>();
+	const read = new Set<number>();
 	for (const finding of said) {
-		const of: unknown = (finding as { File?: unknown } | null)?.File;
-		const held = typeof of === "string" ? /^staged\/(\d{1,9})$/.exec(of) : null;
-		const number = held === null ? Number.NaN : Number(held[1]);
+		const { File: of, RuleID: rule } = (finding ?? {}) as {
+			File?: unknown;
+			RuleID?: unknown;
+		};
+		const held =
+			typeof of === "string"
+				? /^read\/(staged)\/(\d{1,9})$|^read\/named\/(\d{1,9})\/[^/]+$/.exec(of)
+				: null;
+		const number = held === null ? Number.NaN : Number(held[2] ?? held[3]);
 		if (!(number <= laid)) {
-			throw new Unbelieved("gitleaks named a file it wasn't given");
+			throw new Unbelieved("report", "it names a file gitleaks wasn't given");
 		}
-		numbers.add(number);
+		if (rule !== LAID_RULE) matched.add(number);
+		else if (held?.[1] !== undefined) read.add(number);
 	}
-	if (!numbers.has(laid)) {
+	if (!matched.has(laid) || !read.has(laid)) {
 		throw new Unbelieved(
-			"gitleaks didn't name the file a carry lays for it to find, so its report is believed of no file",
+			"report",
+			"it doesn't name the file a carry lays for gitleaks to find",
 		);
 	}
-	return numbers;
+	return { matched, read };
 }
 
-/** gitleaks, run by `read` in `folder` over the `copies` copies it holds and the file laid after them: the numbers of those it names. Throws `Unbelieved`. */
+/** gitleaks at `program`, run by `read` in `folder` over the copies it holds, the file laid among them being `laid`: what it found. Throws `Unbelieved`. */
 async function asked(
 	read: ReadWith,
+	program: string,
 	folder: string,
-	copies: number,
-): Promise<ReadonlySet<number>> {
+	laid: number,
+): Promise<Found> {
 	const clockMs = read.clockMs ?? CREDENTIALS_READ_MS;
-	const ran = await spawnExec({ timeoutMs: clockMs, cwd: folder })(
-		read.program ?? "gitleaks",
-		[
-			"dir",
-			"staged",
-			"--config",
-			"rules.toml",
-			"--gitleaks-ignore-path",
-			"none",
-			"--ignore-gitleaks-allow",
-			"--no-banner",
-			"--redact",
-			"--log-level",
-			"error",
-			"--report-format",
-			"json",
-			"--report-path",
-			"report.json",
-			"--exit-code",
-			"0",
-		],
-	);
-	if (ran.code === EXIT_TIMED_OUT) {
-		throw new Unbelieved(`gitleaks took longer than ${clockMs / 1000} seconds`);
-	}
+	const ran = await spawnExec({ timeoutMs: clockMs, cwd: folder })(program, [
+		"dir",
+		"read",
+		"--config",
+		"rules.toml",
+		"--gitleaks-ignore-path",
+		"none",
+		"--ignore-gitleaks-allow",
+		"--no-banner",
+		"--redact",
+		"--log-level",
+		"error",
+		"--report-format",
+		"json",
+		"--report-path",
+		"report.json",
+		"--exit-code",
+		"0",
+	]);
+	if (ran.code === EXIT_TIMED_OUT) throw new Unbelieved("clock");
 	if (ran.code !== 0) {
+		if (/\bENOENT\b/.test(ran.stderr)) throw new Unbelieved("program");
+		// gitleaks' own words, of copies under numbers: said on one
+		// line, cut, and inside nothing they can close.
+		const wrote = cutWhole(
+			plainQuotes(codesShown(oneLine(ran.stderr))),
+			ENDED_SAID,
+		);
 		throw new Unbelieved(
-			/\bENOENT\b/.test(ran.stderr)
-				? "gitleaks isn't on this machine's path, or couldn't be started"
-				: `gitleaks ended ${ran.code}`,
+			"ended",
+			`it ended ${ran.code}${wrote === "" ? "" : `, saying '${wrote}'`}`,
 		);
 	}
-	return namedIn(join(folder, "report.json"), copies);
+	return foundIn(join(folder, "report.json"), laid);
 }
 
-/** The folder `read` copies into, made in the first place that takes one; throws as the last did where none does. */
+/** The folder `read` copies into, made in the first place that takes one, each folder a killed read left there taken away first; throws as the last did where none does. */
 function copiesFolder(read: ReadWith): string {
 	const places =
-		read.temporary === undefined ? [runtimeDir(), tmpdir()] : [read.temporary];
+		read.temporary === undefined
+			? [stateDir("carry-reads"), tmpdir()]
+			: [read.temporary];
+	const stale = STALE_AFTER * (read.clockMs ?? CREDENTIALS_READ_MS);
 	let refused: unknown;
 	for (const place of places) {
-		if (place === undefined) continue;
 		try {
+			if (read.temporary === undefined) mkdirSync(place, { recursive: true });
+			staleFoldersGone(place, READS, stale);
 			return mkdtempSync(join(place, READS));
 		} catch (error) {
 			refused = error;
@@ -259,19 +357,116 @@ function copiesFolder(read: ReadWith): string {
 	throw refused;
 }
 
-/** `kept` as what a read answers: nothing where none stays. */
+/** `matched` and `unread` as what a read made with `read` answers, each word of `whys` said with what more is known of it: nothing where none stays. */
 function keptAs(
+	read: ReadWith,
 	matched: readonly string[],
 	unread: readonly string[],
-	whys: readonly string[],
+	whys: ReadonlyMap<Unread, string | undefined>,
 ): Kept | undefined {
 	if (matched.length + unread.length === 0) return undefined;
+	const why = [...whys]
+		.map(([code, detail]) =>
+			detail === undefined
+				? because(code, read)
+				: `${because(code, read)}: ${detail}`,
+		)
+		.join("; ");
 	return {
 		matched: matched.length,
 		unread: unread.length,
-		...(unread.length === 0 ? {} : { why: [...new Set(whys)].join("; ") }),
+		...(unread.length === 0 ? {} : { why, codes: [...whys.keys()] }),
 		names: [...matched, ...unread],
 	};
+}
+
+/**
+ * The read of `names`, files never added in the checkout at `top`,
+ * made with `read` by the gitleaks at `program` over copies laid in
+ * `folder`, which is the carry's own and empty. Throws where no
+ * file is believed read: `Unbelieved`, or whatever kept the copies
+ * from being laid.
+ */
+async function readIn(
+	read: ReadWith,
+	program: string,
+	folder: string,
+	top: string,
+	names: readonly string[],
+): Promise<Kept | undefined> {
+	const largest = read.largest ?? READ_OF_ONE;
+	const inAll = read.inAll ?? READ_IN_ALL;
+	const line = `${LAID_RULE}-${randomBytes(16).toString("hex")}`;
+	const ends = Buffer.from(`${"\n".repeat(BLANK_BEFORE)}${line}\n`);
+	const staged = join(folder, "read", "staged");
+	mkdirSync(staged, { recursive: true });
+	mkdirSync(join(folder, "read", "named"));
+	mkdirSync(join(folder, "none"));
+	writeFileSync(
+		join(folder, "rules.toml"),
+		`[extend]\nuseDefault = true\n\n[[rules]]\nid = "${LAID_RULE}"\nregex = '''${line}'''\n`,
+		{ mode: 0o600 },
+	);
+	const unread = new Map<string, Unread>();
+	const sizes = new Map<string, number>();
+	for (const name of names) {
+		try {
+			const held = lstatSync(join(top, name));
+			// A link goes as where it leads, which holds no credential.
+			if (held.isFile()) sizes.set(name, held.size);
+			else if (!held.isSymbolicLink()) unread.set(name, "unopened");
+		} catch {
+			// Gone since it was listed: nothing of it goes.
+		}
+	}
+	// The smallest first, so the most files go under what is read in all.
+	const bySize = [...sizes].sort(([, one], [, other]) => one - other);
+	const copied: string[] = [];
+	let taken = 0;
+	for (const [name, size] of bySize) {
+		if (size > largest || taken + size > inAll) {
+			unread.set(name, "size");
+			continue;
+		}
+		// Opened once and read from that opening, so what gitleaks
+		// reads is one plain file's bytes and never where a link leads.
+		const path = pathInTree(top, name);
+		const bytes = path === undefined ? undefined : readPlainAll(path, largest);
+		if (bytes === undefined) {
+			unread.set(name, "unopened");
+			continue;
+		}
+		const nth = String(copied.length);
+		await writeFile(join(staged, nth), Buffer.concat([bytes, ends]), {
+			mode: 0o600,
+			flag: "wx",
+		});
+		mkdirSync(join(folder, "read", "named", nth));
+		await link(
+			join(staged, nth),
+			join(folder, "read", "named", nth, basename(name)),
+		);
+		taken += bytes.length;
+		copied.push(name);
+	}
+	const matched = new Set<string>();
+	if (copied.length > 0) {
+		const laid = copied.length;
+		writeFileSync(join(staged, String(laid)), `${LAID}${ends}`, {
+			mode: 0o600,
+		});
+		const found = await asked(read, program, folder, laid);
+		copied.forEach((name, nth) => {
+			if (found.matched.has(nth)) matched.add(name);
+			else if (!found.read.has(nth)) unread.set(name, "kind");
+		});
+	}
+	return keptAs(
+		read,
+		names.filter((name) => matched.has(name)),
+		names.filter((name) => unread.has(name)),
+		new Map([...new Set(unread.values())].map((code) => [code, undefined])),
+	);
 }
 
 /**
@@ -279,75 +474,23 @@ function keptAs(
  * the note above tells, made with `read`.
  */
 export function credentialsRead(read: ReadWith = {}): ReadsCredentials {
-	const largest = read.largest ?? READ_OF_ONE;
-	const inAll = read.inAll ?? READ_IN_ALL;
-	const over = `each is larger than the ${sized(largest)} a carry reads of one file, or would take what it reads past ${sized(inAll)} in all`;
 	return async (top, names) => {
 		if (names.length === 0) return undefined;
-		let folder: string;
+		// Believed of no file: every one stays.
+		const none = (code: Unread, detail?: string) =>
+			keptAs(read, [], names, new Map([[code, detail]]));
+		let folder: string | undefined;
 		try {
+			const program = read.program ?? systemProgram("gitleaks");
+			if (program === undefined) return none("program");
 			folder = copiesFolder(read);
+			return await readIn(read, program, folder, top, names);
 		} catch (error) {
-			return keptAs([], names, [
-				`a carry couldn't make the folder it copies them to: ${messageOf(error)}`,
-			]);
-		}
-		const unread: string[] = [];
-		const whys: string[] = [];
-		const copied: string[] = [];
-		try {
-			mkdirSync(join(folder, "staged"));
-			mkdirSync(join(folder, "none"));
-			writeFileSync(join(folder, "rules.toml"), RULES);
-			let taken = 0;
-			for (const name of names) {
-				let held: ReturnType<typeof lstatSync>;
-				try {
-					held = lstatSync(join(top, name));
-				} catch {
-					// Gone since it was listed: nothing of it goes.
-					continue;
-				}
-				// A link goes as where it leads, which holds no credential.
-				if (!held.isFile()) continue;
-				if (held.size > largest || taken + held.size > inAll) {
-					unread.push(name);
-					whys.push(over);
-					continue;
-				}
-				try {
-					copyFileSync(
-						join(top, name),
-						join(folder, "staged", String(copied.length)),
-						constants.COPYFILE_FICLONE,
-					);
-				} catch {
-					unread.push(name);
-					whys.push(
-						`${unread.length === 1 ? "it" : "each"} couldn't be copied to be read`,
-					);
-					continue;
-				}
-				taken += held.size;
-				copied.push(name);
-			}
-			if (copied.length === 0) return keptAs([], unread, whys);
-			writeFileSync(join(folder, "staged", String(copied.length)), LAID);
-			const numbers = await asked(read, folder, copied.length);
-			return keptAs(
-				copied.filter((_, nth) => numbers.has(nth)),
-				unread,
-				whys,
-			);
-		} catch (error) {
-			// Believed of no file: each it was to read stays with the rest.
-			const why =
-				error instanceof Unbelieved
-					? error.message
-					: `a carry couldn't lay them to be read: ${messageOf(error)}`;
-			return keptAs([], [...copied, ...unread], [why]);
+			return error instanceof Unbelieved
+				? none(error.code, error.detail)
+				: none("laying", messageOf(error));
 		} finally {
-			tidyTree(folder);
+			if (folder !== undefined) tidyTree(folder);
 		}
 	};
 }
@@ -359,11 +502,18 @@ export function readsHere(
 	return onRoom(env) ? undefined : credentialsRead();
 }
 
-/** What a session on this machine says its carry leaves where it lies, by `env`: every word of `CARRY_LEAVES` but, on a room, the one for the read a carry from there doesn't make. */
+/**
+ * What a session whose environment is `env` says its carry leaves
+ * where it lies: every word of `CARRY_LEAVES` but, on a room, the
+ * one for the read a carry from there doesn't make. The carry is
+ * made by this process, which reads by its own environment
+ * ({@link readsHere}), so the word is said only where neither names
+ * a room.
+ */
 export function leavesHere(
 	env: NodeJS.ProcessEnv = process.env,
 ): readonly string[] {
-	return onRoom(env)
+	return onRoom(env) || onRoom()
 		? CARRY_LEAVES.filter((word) => word !== CREDENTIAL_FILES)
 		: CARRY_LEAVES;
 }
@@ -389,33 +539,9 @@ export function keptSaid(kept: Kept | undefined): string {
 		.slice(0, NAMES_SAID)
 		.map((name) => `"${plainQuotes(named(name))}"`);
 	if (said.length === 0) {
-		return `${stayed} No name of ${one ? "it" : "them"} is said from inside this session's fence; a listing of that checkout names ${one ? "it" : "them"}.`;
+		return `${stayed} The read was made inside this session's fence, which passes out no name of ${one ? "it" : "them"}. Ask for ${one ? "it" : "one"} where it is needed.`;
 	}
 	const more = all - said.length;
 	const rest = more > 0 ? `, and ${count(more, "more", "more")}` : "";
 	return `${stayed} ${one ? "Its name" : "Their names"}, as the checkout gives ${one ? "it" : "them"} and nothing checked: ${said.join(", ")}${rest}. Ask for ${one ? "it" : "one"} where it is needed.`;
-}
-
-/**
- * The files never added that `went` with a carry of the checkout its
- * session was started in, as its done file names them: how many, how
- * many bytes in all, and each of the first `NAMED_MOST` by its name
- * with its bytes. Nothing where none went, or where they were read
- * inside a fence, which names none.
- */
-export function neverAddedSaid(went: readonly Went[] | undefined): {
-	readonly neverAdded?: {
-		readonly count: number;
-		readonly bytes: number;
-		readonly files: readonly Went[];
-	};
-} {
-	if (went === undefined || went.length === 0) return {};
-	return {
-		neverAdded: {
-			count: went.length,
-			bytes: went.reduce((sum, one) => sum + one.bytes, 0),
-			files: went.slice(0, NAMED_MOST),
-		},
-	};
 }
