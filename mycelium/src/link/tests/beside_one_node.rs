@@ -1,7 +1,11 @@
-//! A kind of line the links of one node say together: what each of
-//! them tells the log of what it holds for its machine is said by
-//! one of them in a minute, and the next line said counts those
-//! kept from the log since and names the first.
+//! What the links of one node do together. A kind of line: what
+//! each of them tells the log of what it holds for its machine is
+//! said by one of them in a minute, and the next line said counts
+//! those kept from the log since and names the first. And the
+//! measure of their machine: the links a node keeps in its own
+//! process say one measure where their keeps come close together,
+//! and each measures anew as it opens, as the node says a move and
+//! once the last measure is no longer new.
 
 use super::*;
 
@@ -279,6 +283,32 @@ async fn said_next(
     heard.last().and_then(said).unwrap_or_default()
 }
 
+// A node that keeps thirty-five links has each measure the whole
+// machine at its own keep, a sysctl and a fold of every tie
+// thirty-five times a minute, where each link measures for itself:
+// 221 of 5,338 samples of one laptop's node. The links a node
+// keeps say one measure where their keeps come close together.
+#[tokio::test(start_paused = true)]
+async fn two_links_a_node_keeps_whose_keeps_come_close_say_one_measure() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = Node::measuring();
+    let ((mut gull, _gulls), _) = node.links(dir.path(), "gull").await;
+    passes(Duration::from_secs(10)).await;
+    let ((mut wren, _wrens), _) = node.links(dir.path(), "wren").await;
+    let before = node.measures();
+    a_keep_runs().await;
+    let said = (
+        said_next(&mut gull, |_| true).await.0,
+        said_next(&mut wren, |_| true).await.0,
+    );
+    assert_eq!(
+        node.measures() - before,
+        1,
+        "the two keeps, ten seconds apart, cost the machine one measure: each said {said:?}"
+    );
+    assert_eq!(said.0, said.1, "and each link said that measure");
+}
+
 // A machine said is a minute old at the most where it is heard,
 // and one measure standing for every keep after it would have it
 // older: a keep that comes once the last measure is no longer new
@@ -326,5 +356,38 @@ async fn a_link_that_opens_measures_its_machine_anew() {
         (first, next),
         each,
         "a link opened a second after another said a measure of its own, its person away"
+    );
+}
+
+// A move the node wakes its links for is what the machine says
+// now, so no measure from before it stands, however new: the
+// first link woken measures anew, once for them all.
+#[tokio::test(start_paused = true)]
+async fn a_move_the_node_says_is_measured_anew_and_once_for_its_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let node = Node::measuring();
+    let ((mut gull, _gulls), _) = node.links(dir.path(), "gull").await;
+    passes(Duration::from_secs(10)).await;
+    let ((mut wren, _wrens), _) = node.links(dir.path(), "wren").await;
+    // Each link has kept once, wren two seconds ago, by the measure
+    // gull took twelve seconds ago: one that stands.
+    tokio::time::sleep(KEEP_EVERY + Duration::from_secs(2)).await;
+    let before = node.measures();
+    node.away.store(true, Ordering::SeqCst);
+    node.asks.machine_moved(Some(facts::Here::Away));
+    let away = |said: &Said| said.1;
+    let said = (
+        said_next(&mut gull, away).await.0,
+        said_next(&mut wren, away).await.0,
+    );
+    let each = ("measure 4".to_owned(), "measure 4".to_owned());
+    assert_eq!(
+        said, each,
+        "each link said its person away by the one measure since the move"
+    );
+    assert_eq!(
+        node.measures() - before,
+        1,
+        "the move cost the machine one measure for its two links"
     );
 }
