@@ -34,6 +34,7 @@ import {
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { type Forage, foragesOf } from "./forage.ts";
+import { budsFallOf } from "./buds.ts";
 import { dayEndOf, type Landing, landingsOf } from "./landed.ts";
 import { type Made, madeOf } from "./lineage.ts";
 import { type Look, looksOf } from "./looks.ts";
@@ -325,10 +326,12 @@ function fedOf(held: Held | undefined, at: number): Fed[] | null {
  * with nothing else moving.
  */
 function expiryOf(now: Now): number | undefined {
+  const bud = budsFallOf(now.cells, now.at);
   const dues = [
     ...(now.balance === null ? [] : [Date.parse(now.balance.at) + BALANCE_FRESH_MS]),
     ...(now.fed ?? []).map((each) => Date.parse(each.at) + FED_SHOWN_MS),
     ...((now.landed ?? []).length > 0 ? [dayEndOf(now.at)] : []),
+    ...(bud === undefined ? [] : [bud]),
   ];
   return dues.length > 0 ? Math.min(...dues) : undefined;
 }

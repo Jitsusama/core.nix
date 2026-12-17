@@ -12,6 +12,7 @@
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import { type Act, actsOf } from "./acts.ts";
+import { budFact } from "./buds.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import { landedFact } from "./landed.ts";
@@ -467,8 +468,9 @@ function standsOf(cell: Cell, at: string): string {
 }
 
 /** The one line of facts a session ends on: what it landed today, its context and its turns. */
-function factsOf(cell: Cell, mark: Mark, at: string): string[] {
-  return [...landedFact(mark.landed, at), contextWords(cell), turnedWords(cell.usage)].filter(
+function factsOf(cell: Cell, mark: Mark, web: Web): string[] {
+  const landed = landedFact(mark.landed, web.at);
+  return [...budFact(web, mark), ...landed, contextWords(cell), turnedWords(cell.usage)].filter(
     Boolean,
   );
 }
@@ -547,7 +549,10 @@ function openedOf(web: Web, id: string): Opened | undefined {
       stands: says,
       rows: cellRows(web, fed),
       asides: heardAside(web, id),
-      facts: [`${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`],
+      facts: [
+        ...budFact(web, mark),
+        `${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`,
+      ],
     };
   }
   const forage = web.forages.get(id);
@@ -571,7 +576,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
       ...waitAsides(web.waits, id, { at: web.at, named: (other) => namedOf(web, other) }),
       ...placeAside(cell),
     ],
-    facts: factsOf(cell, mark, web.at),
+    facts: factsOf(cell, mark, web),
     ways: waysOf(cell),
     acts: actsOf(cell),
   };

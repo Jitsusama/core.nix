@@ -204,6 +204,7 @@ export const described = (mark: {
   readonly audience?: Audience;
   readonly owing?: Owing;
   readonly landed?: Landed;
+  readonly budded?: true;
 }): string => {
   const { cell } = mark;
   if (cell === null) {
@@ -212,7 +213,8 @@ export const described = (mark: {
   const alone = mark.degree === 0 && mark.audience === undefined;
   const talks = alone ? ["talks with no one"] : tiesOf(mark);
   const stands = cell.receptor ? "a receptor" : STANDING_WORD[cell.standing];
-  const said = [...owingWords(mark.owing), ...landedWords(mark.landed)];
+  const made = mark.budded === true ? ["just made"] : [];
+  const said = [...made, ...owingWords(mark.owing), ...landedWords(mark.landed)];
   return [cell.short, stands, ...talks, ...said].join(", ");
 };
 
