@@ -108,11 +108,11 @@
  * hold past (as the Mac grant's above). It rests on what that module
  * does, which nothing here checks: it makes the folder at each
  * login, before any call, names it from the state folder, and never
- * removes or renames it. Not closed by the row: the folder lies where
- * a command may write and isn't made before a fence, so on a machine
- * whose module hasn't made it a command may make it, or a link in
- * its place; a command that renames the folder above it leaves the
- * next write's folder shown to commands already running; and where
+ * removes or renames it. The folder above it is pinned as any above
+ * a closed path is (`fence-pins.ts`), so no command moves it aside.
+ * Not closed by the row: the folder lies where a command may write
+ * and isn't made before a fence, so on a machine whose module hasn't
+ * made it a command may make it, or a link in its place; and where
  * `XDG_STATE_HOME` names another folder the voices lie there,
  * unhidden.
  *
