@@ -31,7 +31,10 @@ let
   # the source opens as the row says, fills in one word and then says
   # the words it keeps under the name the row gives, and nothing more;
   # the line that keeps them opens them as the row's one `holds` says;
-  # and a line closes them as its `ends` says.
+  # and a line closes them as its `ends` says. A line that names nothing
+  # and whose source keeps its fixed parts apart is held to them as they
+  # are kept: an array under the name the row gives, of the row's
+  # opening and then each of its words, a line each and nothing more.
   sound =
     row:
     let
@@ -52,6 +55,14 @@ let
         && says "\"${row.opens}{} {${under}}\""
         && says "${under}: &str = \"${lib.head row.holds}"
         && says "${ends}\";";
+      parts = [ row.opens ] ++ row.holds;
+      kept =
+        builtins.match "[A-Z][A-Z_]*" under != null
+        && lib.hasInfix (lib.concatStringsSep "\n" (
+          [ "const ${under}: [&str; ${toString (lib.length parts)}] = [" ]
+          ++ map (part: "    \"${part}\",") parts
+          ++ [ "];" ]
+        )) (builtins.readFile row.said);
     in
     builtins.match "[A-Za-z0-9_.][A-Za-z0-9_.-]{0,59}" row.program != null
     && builtins.match "[A-Za-z0-9_.-]{1,15}" row.comm != null
@@ -59,7 +70,7 @@ let
     && builtins.match "[a-z0-9-]+" row.slice != null
     && builtins.isBool counted
     && builtins.isBool named
-    && (!(counted || named) || (row.opens or "") != "")
+    && (!(counted || named || under != "") || (row.opens or "") != "")
     && lib.all printed ([ (row.opens or "") ] ++ row.holds)
     && lib.elem row.kind [
       "failed"
@@ -68,7 +79,14 @@ let
     && builtins.match "[^0-9\n]{1,160}" row.words != null
     && row.holds != [ ]
     && lib.all (held: held != "") row.holds
-    && (if named then whole else lib.any written source);
+    && (
+      if named then
+        whole
+      else if under != "" then
+        kept
+      else
+        lib.any written source
+    );
   # The words of each row whose program counted its line, said here a
   # second time: `counted` makes one line sore, so a row that gains or
   # loses the word fails until this says so too.
@@ -119,6 +137,24 @@ onLinux {
           && !sound (row // { named = "yes"; })
           && !sound (removeAttrs row [ "opens" ] // { counted = true; })
           && !sound (removeAttrs row [ "opens" ] // { named = true; })
+          && !sound (removeAttrs row [ "opens" ] // { under = "WORDS"; })
+          && !sound (
+            row
+            // {
+              opens = row.opens or "so ";
+              named = false;
+              under = "NO_SUCH_WORDS";
+            }
+          )
+          && !sound (
+            row
+            // {
+              opens = row.opens or "so ";
+              named = false;
+              under = row.under or "WORDS";
+              holds = lib.reverseList row.holds ++ [ "out of its order" ];
+            }
+          )
           && !sound (
             row
             // {
