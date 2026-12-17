@@ -28,7 +28,8 @@ What `../asker.rs` keeps apart from itself:
   program its machine declares as proving its surfaces, in the unit
   declared for it, and dropped of any other, its log saying why;
   and the one word `command` of a sprout, kept of any asker that
-  is the person's own and still the process that connected.
+  is the person's own and still the process that connected, but
+  one in a service a command started.
 - `unit.rs`: the unit of the person's service manager a process
   runs in, as the kernel's control group of that process names it,
   and whether a command had that manager start it.

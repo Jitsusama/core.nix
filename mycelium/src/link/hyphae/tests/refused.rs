@@ -12,7 +12,7 @@ use super::*;
 async fn a_quest_its_node_refuses_is_logged_with_why_on_one_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (places, socket) = (kept(dir.path()), dir.path().join("node.sock"));
-    let why = "this node holds no such quest\nmycelium: a line of its own";
+    let why = "this node holds no such hypha\nmycelium: a line of its own";
     let (_opened, open) = watch::channel(true);
     let _asks = node(&socket, open, move |_| Err(why.to_owned()));
     let answering = Answering::new();
@@ -28,7 +28,7 @@ async fn a_quest_its_node_refuses_is_logged_with_why_on_one_line() {
         told(),
         [format!(
             "mycelium: tern asked skiff for {GIVEN}'s record, for \"5e551011\", which its \
-             node refused: this node holds no such quest mycelium: a line of its own"
+             node refused: this node holds no such hypha mycelium: a line of its own"
         )],
         "the log says why, and on one line"
     );

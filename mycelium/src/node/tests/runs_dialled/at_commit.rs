@@ -318,7 +318,7 @@ async fn an_agents_run_at_a_commit_leaves_its_machine_only_as_a_run_of_its_sessi
     };
     assert_eq!(
         refused(&link, at_commit(&agents, "nest", ID)).await,
-        "skiff sends wren no run of this session: its node finds it on no quest its realm \
+        "skiff sends wren no run of this session: its node finds it on no hypha its realm \
          shares, so its words stay: run it on skiff instead",
         "an agent's is put to the judge as any run it asks is"
     );

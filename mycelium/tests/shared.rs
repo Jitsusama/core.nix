@@ -432,8 +432,8 @@ fn a_share_gives_a_machine_a_session_and_says_the_gift_as_it_stands() {
     let (_, said) = ran(&["--seat"]);
     assert_eq!(mark(), b"seat\n", "then --seat gives a seat");
     assert!(
-        said.contains("attachments are given to skiff whole no longer"),
-        "saying the attachments it was given whole stay home again: {said}"
+        !said.contains("whole no longer"),
+        "saying nothing of its attachments, which a seat is sent whole too: {said}"
     );
     let (line, said) = ran(&["--read"]);
     assert_eq!(mark(), b"", "and --read takes a seat's writing back");

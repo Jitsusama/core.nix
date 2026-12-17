@@ -48,6 +48,7 @@ import "SessionWindows.js" as SessionWindows
 import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
 import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
@@ -69,11 +70,15 @@ Singleton {
     // machine can be reached, and when it last changed. In inUse's order
     // as it stood when they were last made, which the focus moving doesn't
     // make again (SessionWindows.js), so what shows them in that order, or
-    // picks one by it, asks inUse itself.
-    readonly property var running: {
+    // picks one by it, asks inUse itself. Made in the node's telling of a
+    // session's line, it says what it took by name as an opening listens
+    // (Hearing.reader), as `wanting` does: "sessions' telling" said every
+    // reader of the lists together, 45 ms of one turn in his opening of
+    // 18:13:12, 16 Dec 2026, and named none of them.
+    readonly property var running: Hearing.reader("sessions' rows after", () => {
         const windows = niriWindows;
         return inUse(live.map(record => shown(record, windows.pids, windows.opened)));
-    }
+    })
     // Sessions in the order they're shown and picked in: this machine's
     // first, the one whose window was used last first, then those with
     // none; then those elsewhere, the one that changed last first, which
@@ -158,10 +163,11 @@ Singleton {
     // tray and the margin's pi read this list, and the bell (`stopped`)
     // asks the same. One whose machine's link is being made again keeps
     // its place here for a minute (notReached), though it rings nothing.
-    readonly property var wanting: running.concat(parked)
-        .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
-            && !putOff[String(session.address).toUpperCase()])
-        .sort(Waiting.askedBefore)
+    readonly property var wanting: Hearing.reader("sessions' wanting after",
+        () => running.concat(parked)
+            .filter(session => asks(session) && (reachable(session) || notReached(session) > 0)
+                && !putOff[String(session.address).toUpperCase()])
+            .sort(Waiting.askedBefore))
     // For how many seconds, in tens, the want of a session that asks him has kept its place
     // with its machine out of reach (Rides.js's ridesOut says from when), or 0: a redial marks
     // every session on its machine out of reach for some seconds, in which TCX6YP's row left
@@ -8247,11 +8253,17 @@ Singleton {
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
                 // Or as an ask its session's harness, started again, says
                 // under a new count (WantRaisings.js's wantAgain), which
-                // the one it last rang for is then kept by.
+                // the one it last rang for is then kept by: by its want
+                // and that count, so a bell held for his absence, the
+                // lock, held notices or a call is spent as one rung is,
+                // and sounds at no later start.
                 const again = WantRaisings.wantAgain(raisings, session.address, thing);
                 rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
                 // Gone by the bell, whatever comes of it below: what
-                // comes up from beneath this one is asked of that.
+                // comes up from beneath this one is asked of that. What
+                // the journal is told of this one is asked of what was
+                // kept before it went by.
+                const before = raisings;
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
                 const was = told[known] || (raising !== "" && told[raising]) || went;
                 told[known] = true;
@@ -8259,6 +8271,14 @@ Singleton {
                     told[raising] = true;
                 if (was)
                     continue;
+                // Its want never went by the bell and its sum did, under
+                // another want of its session and kind: said with both
+                // wants, whatever comes of its bell, since a start that
+                // says an ask again under another start comes so, and is
+                // judged as a new ask is (WantMoves.js's wantElsewhere).
+                const under = WantMoves.wantElsewhere(before, session.address, thing);
+                if (under !== "")
+                    console.info(WantMoves.wantMoved(session.address, thing, wordsShown, under));
                 // One that stood before the shell began rings for nothing,
                 // but not one raised over a want that did: it bears that
                 // want's stamp and came since (WantRaisings.js's wantOver).
@@ -8267,6 +8287,14 @@ Singleton {
                 if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
                         wordsShown, again ? "again" : "beneath"));
+                    // One a start said again under another sum than the
+                    // one that went by says both, so how often a start
+                    // moves a sum is counted (WantMoves.js's sumWent).
+                    const summed = again
+                        ? WantMoves.sumWent(before, session.address, thing) : "";
+                    if (summed !== "")
+                        console.info(WantMoves.sumMoved(session.address, thing, wordsShown,
+                            summed));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that

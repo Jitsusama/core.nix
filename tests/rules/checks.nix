@@ -435,6 +435,8 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           words = "/usr/bin/find ${../../modules/ripgrep/ignore} /System/Volumes/Data";
         };
         firmware-errors-keep = script "firmware-errors-keep" ../../modules/firmware-errors/keep.sh { };
+        git-upkeep = script "git-upkeep" ../../modules/git-upkeep/upkeep.sh { };
+        git-upkeep-may-start = script "git-upkeep-may-start" ../../modules/git-upkeep/may-start.sh { };
         gnome-keyring-unlock = script "gnome-keyring-unlock" ../../modules/gnome-keyring/unlock.sh { };
         google-opens = script "google-opens" ../../modules/google/opens.sh {
           words = "a-window an-opener";
@@ -481,6 +483,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "mycelium-lays-a-commit" ../../modules/mycelium-repositories/lays-a-commit.sh
             { };
         mycelium-says-needed = script "mycelium-says-needed" ../../modules/mycelium/tells/needed.sh { };
+        mycelium-tells-moved = script "mycelium-tells-moved" ../../modules/mycelium/tells/moved.sh { };
         mycelium-tells-paid = script "mycelium-tells-paid" ../../modules/mycelium/tells/paid.sh { };
         mycelium-tells-unlisted =
           script "mycelium-tells-unlisted" ../../modules/mycelium/tells/unlisted.sh
@@ -511,6 +514,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-claude = script "pi-claude" ../../modules/pi/claude/claude.sh { };
         pi-compress-logs = script "pi-compress-logs" ../../modules/pi/timers/compress-logs.sh { };
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
+        pi-journal-pain = script "pi-journal-pain" ../../modules/pi/journal-pain/heard.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
         pi-unit-pain = script "pi-unit-pain" ../../modules/pi/unit-pain/said.sh { };

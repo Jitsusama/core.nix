@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 
 use super::source::{shown, told_of};
+use super::whole::Beneath;
 use super::{Kept, MOST_TOLD};
 use crate::node::asker::Proof;
 use crate::sense::changes::Fields;
@@ -53,6 +54,12 @@ pub(super) struct Record {
     /// ([`Self::take`]), nought where none has since it was taken.
     roused: u64,
     told: BTreeMap<Unit, Told>,
+    /// Each unit beneath its sense it was told nothing of as it was
+    /// taken, since the unit lay unsensed then: of each it is told
+    /// how it stands as a receptor next says it ([`Self::stood`]),
+    /// and of no other, so a record that stands again is told
+    /// nothing it wasn't told before.
+    awaits: BTreeSet<Unit>,
     /// How far its cell's own session has read it since it last
     /// moved.
     read: Read,
@@ -118,9 +125,10 @@ impl Record {
     /// A sense newly taken at `seq`, told how each of `units` beneath
     /// it stands `at` that time; but nothing of one that lay unsensed
     /// ([`super::unsensed`]), whose source may have moved since it
-    /// was read: of that it is told once a receptor says it again
-    /// ([`Self::stood`]). Of one that holds a name, as `named` says,
-    /// it is told only where it is the sense's very unit.
+    /// was read: that one it awaits, and is told of once a receptor
+    /// says it again ([`Self::stood`]). Of one that holds a name, as
+    /// `named` says, it is told only where it is the sense's very
+    /// unit.
     pub(super) fn taken(
         cell: &str,
         sense: &Sense,
@@ -137,14 +145,18 @@ impl Record {
             seq,
             roused: 0,
             told: BTreeMap::new(),
+            awaits: BTreeSet::new(),
             read: Read::No,
         };
         for (unit, kept) in units {
-            let held = !kept.unsensed && sense.unit().holds(unit);
-            if !held || record.told.len() >= MOST_TOLD {
+            if !sense.unit().holds(unit) || (unit != sense.unit() && named(unit)) {
                 continue;
             }
-            if unit != sense.unit() && named(unit) {
+            if kept.unsensed {
+                record.awaits.insert(unit.clone());
+                continue;
+            }
+            if record.told.len() >= MOST_TOLD {
                 continue;
             }
             if let Some(fields) = standing(sense, unit, &kept.fields) {
@@ -163,8 +175,8 @@ impl Record {
 
     /// Tells this record how `unit` stands `at` that time, holding
     /// `fields` and ended or not as `ends` says, as a sense newly
-    /// taken is told ([`Self::taken`]): where its sense is of the
-    /// unit, it was told nothing of it, and its terms take what the
+    /// taken is told ([`Self::taken`]): where it awaits the unit,
+    /// which it then does no longer, and its terms take what the
     /// unit holds. A receptor has then said again a unit that lay
     /// unsensed as the sense was taken ([`super::unsensed`]). Whether
     /// the record moved, which it then did at `seq`, and by a saying
@@ -180,7 +192,7 @@ impl Record {
         let Stands::Taken(sense) = &self.stands else {
             return false;
         };
-        if !sense.unit().holds(unit) || self.told.contains_key(unit) {
+        if !self.awaits.remove(unit) {
             return false;
         }
         let (stands, own) = (standing(sense, unit, fields), sense.unit() == unit);
@@ -215,8 +227,9 @@ impl Record {
 
     /// Holds `told` as what its cell was last told of `unit`, the
     /// unit told longest ago going where that is more than a record
-    /// tells of.
+    /// tells of. Told of it, the record awaits it no longer.
     fn tell(&mut self, unit: &Unit, told: Told) {
+        self.awaits.remove(unit);
         self.told.insert(unit.clone(), told);
         if self.told.len() > MOST_TOLD {
             let oldest = self.told.iter().min_by_key(|(_, told)| told.seq);
@@ -246,6 +259,7 @@ impl Record {
             seq,
             roused: 0,
             told: BTreeMap::new(),
+            awaits: BTreeSet::new(),
             read: Read::No,
         }
     }
@@ -279,15 +293,19 @@ impl Record {
         }
     }
 
-    /// This record, newly taken, told against `before`, the record
-    /// its sense held as a look set it aside: each unit `before` was
-    /// told of is marked with the fields it is shown that differ from
-    /// what it was told then, so a move made while the sense waited
-    /// is told as one ([`super::aside`]). Where its cell hadn't read
-    /// `before`, the fields `before` marked are marked too, so a move
-    /// it was told and never read isn't lost. A unit it wasn't told of
-    /// is told as it stands, as to any sense newly taken.
-    pub(super) fn marked_since(mut self, before: &Self) -> Self {
+    /// This record, newly taken, told against `before`, if any, the
+    /// record its sense held as a look set it aside: each unit
+    /// `before` was told of is marked with the fields it is shown
+    /// that differ from what it was told then, so a move made while
+    /// the sense waited is told as one ([`super::aside`]). Where its
+    /// cell hadn't read `before`, the fields `before` marked are
+    /// marked too, so a move it was told and never read isn't lost.
+    /// A unit it wasn't told of is told as it stands, as to any sense
+    /// newly taken.
+    pub(super) fn marked_since(mut self, before: Option<&Self>) -> Self {
+        let Some(before) = before else {
+            return self;
+        };
         let unread = !before.was_read();
         for (unit, told) in &mut self.told {
             let Some(was) = before.told.get(unit) else {
@@ -298,6 +316,41 @@ impl Record {
                     || (unread && was.changed.contains(*name))
             };
             told.changed = told.fields.keys().filter(differs).cloned().collect();
+        }
+        self
+    }
+
+    /// The count the node had reached as `rested`, a record of the
+    /// cell at `cell` and its `sense`, rested, where it counts as a
+    /// node up to `count` would; none where it is another's.
+    pub(super) fn reached_as_rested(
+        cell: &str,
+        sense: &Sense,
+        rested: &Value,
+        count: u64,
+    ) -> Option<u64> {
+        counted(rested, cell, &[sense.said()], count).map(|(_, reached)| reached)
+    }
+
+    /// This record, newly taken where one rested to the count
+    /// `reached`, if any, and was believed in nothing: each unit it
+    /// tells of that moved past that count is marked with every field
+    /// it is shown, since what rested names the fields it was told and not
+    /// what they held. A cell that waits for a word is so told a
+    /// move made while its record waited its turn as one, which errs
+    /// toward telling a field that never moved.
+    pub(super) fn marked_past(
+        mut self,
+        units: &BTreeMap<Unit, Kept>,
+        reached: Option<u64>,
+    ) -> Self {
+        let Some(reached) = reached else {
+            return self;
+        };
+        for (unit, told) in &mut self.told {
+            if units.get(unit).is_some_and(|kept| kept.moved > reached) {
+                told.changed = told.fields.keys().cloned().collect();
+            }
         }
         self
     }
@@ -352,6 +405,11 @@ impl Record {
     /// Whether this is a sense taken of `unit`, or of one above it.
     pub(super) fn senses(&self, unit: &Unit) -> bool {
         matches!(&self.stands, Stands::Taken(sense) if sense.unit().holds(unit))
+    }
+
+    /// Whether this is a sense taken of a unit `within` takes.
+    pub(super) fn senses_by(&self, within: &dyn Fn(&Unit) -> bool) -> bool {
+        matches!(&self.stands, Stands::Taken(sense) if within(sense.unit()))
     }
 
     /// Whether this is a sense taken of `unit` itself, which alone is
@@ -443,7 +501,8 @@ impl Record {
     /// the count the record moved at, and of each unit it told the
     /// unit, the count, when and the names of the fields that moved,
     /// and whether its cell read it since it last moved (`read`),
-    /// all in plain beside the session and the want. Its cell's
+    /// all in plain beside the session and the want, with each unit
+    /// it awaits where it awaits any (`awaits`). Its cell's
     /// address and its sense's words rest only within a digest of
     /// whose it is ([`ours`]), which hides neither from one who can
     /// guess them; what a unit holds rests once, with the unit.
@@ -464,7 +523,7 @@ impl Record {
                 })
             })
             .collect();
-        json!({
+        let mut resting = json!({
             "session": session,
             "want": want,
             "ours": ours,
@@ -472,20 +531,26 @@ impl Record {
             "as": reached,
             "told": told,
             "read": self.read == Read::Had,
-        })
+        });
+        if !self.awaits.is_empty() {
+            resting["awaits"] = self.awaits.iter().map(Unit::to_string).collect();
+        }
+        resting
     }
 
     /// The record of `sense`, a sense of the cell at `cell`, taken up
     /// again as `rested` says it stood before this node started,
     /// where the node has counted to `count`: at the count it moved
-    /// at, told of each unit it was told of that `units` still holds,
+    /// at, told of each unit it was told of that `held` still holds,
     /// at the count and time it was, with what the unit holds now,
     /// which is what it was told but for a field that moved since
     /// that the sense takes no word of. It is told of no unit it
-    /// wasn't told of before. None where `rested` is of another cell
+    /// wasn't told of before, and awaits each it awaited that
+    /// `units` still holds. None where `rested` is of another cell
     /// or sense, counts past the node, or says of a unit what no
-    /// record is told; and none where a unit of `units` beneath the
-    /// sense moved after the count the record last rested live at,
+    /// record is told, as of one that holds a name and isn't the
+    /// sense's own; and none where a unit `held` that the sense
+    /// takes moved after the count the record last rested live at,
     /// as one does that another sense or a room held while this one
     /// waited its turn: the record was told nothing of that move, so
     /// taking it up would keep the move from its cell for good. The
@@ -493,15 +558,15 @@ impl Record {
     pub(super) fn taken_again(
         cell: &str,
         sense: &Sense,
-        units: &BTreeMap<Unit, Kept>,
+        held: Beneath<'_>,
         rested: &Value,
         count: u64,
     ) -> Option<Self> {
         let (seq, reached) = counted(rested, cell, &[sense.said()], count)?;
-        let since = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > reached;
-        if units.iter().any(since) {
+        if held.moved(sense, reached) {
             return None;
         }
+        let units = held.units;
         let mut told = BTreeMap::new();
         for said in rested.get("told")?.as_array()?.iter().take(MOST_TOLD + 1) {
             let unit = Unit::parse(said.get("unit")?.as_str()?).ok()?;
@@ -521,7 +586,7 @@ impl Record {
                 changed: changed?,
                 fields: Fields::new(),
             };
-            if !whole || !sense.unit().holds(&unit) || told.len() >= MOST_TOLD {
+            if !whole || !held.tells(sense, &unit) || told.len() >= MOST_TOLD {
                 return None;
             }
             // One let go since is told no longer, as nothing says it.
@@ -542,6 +607,7 @@ impl Record {
             seq,
             roused: 0,
             told,
+            awaits: awaited(rested, sense, units),
             read: read_as(rested),
         })
     }
@@ -564,6 +630,17 @@ impl Record {
             ..Self::refused(cell, refused, seq)
         })
     }
+}
+
+/// Each unit `rested` says its record awaited that `sense` is of or
+/// above and `units` still holds; none where it says none, as a
+/// record a node built before these rested does.
+fn awaited(rested: &Value, sense: &Sense, units: &BTreeMap<Unit, Kept>) -> BTreeSet<Unit> {
+    let said = rested.get("awaits").and_then(Value::as_array);
+    let said = said.into_iter().flatten().filter_map(Value::as_str);
+    said.filter_map(|unit| Unit::parse(unit).ok())
+        .filter(|unit| sense.unit().holds(unit) && units.contains_key(unit))
+        .collect()
 }
 
 /// What a sense newly told of `unit`, which holds `fields`, is told

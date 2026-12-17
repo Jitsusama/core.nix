@@ -174,23 +174,85 @@ pub(super) fn judged_alike(repo: &Path, base: &str, main: &str) -> Result<(), St
     judged.map_err(|why| why.unwrap_or_else(unlisted))
 }
 
+/// Why main's list can't say whether main moved what its gate
+/// judges by.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unlisted {
+    /// Main keeps no list.
+    Unkept,
+    /// Its list names no path.
+    Pathless,
+    /// This line of its list names no file main holds.
+    Stale(String),
+}
+
+impl Unlisted {
+    /// The word a line of `through.jsonl` keeps for it: each is
+    /// another mend of main's list, so each is counted apart.
+    pub(super) fn word(&self) -> &'static str {
+        match self {
+            Self::Unkept => "met-unkept",
+            Self::Pathless => "met-pathless",
+            Self::Stale(_) => "met-stale",
+        }
+    }
+
+    /// Whether it may hide a judge among `moved`, the files main
+    /// moved: one of them lies under the harness's folder, as each
+    /// line of the list does, or its stale line lies outside it and
+    /// so may mean any file. A main that moved a page alone moved
+    /// no judge such a list could name, and one stale line had every
+    /// head of the harness's weighed again at every move of main,
+    /// the head that mends the list among them.
+    pub(super) fn may_hide(&self, moved: &[String]) -> bool {
+        let within = |files: &[String]| super::asked_of(files).is_some();
+        let astray = matches!(self, Self::Stale(line) if !within(std::slice::from_ref(line)));
+        astray || within(moved)
+    }
+
+    /// How a head is told of it.
+    pub(super) fn said(&self) -> String {
+        let untold = "so what its gate judges by, and whether main moved it, can't be told";
+        match self {
+            Self::Unkept => format!("main keeps no {LIST}, {untold}"),
+            Self::Pathless => format!("main's {LIST} names no path, {untold}"),
+            Self::Stale(line) => format!(
+                "main's {LIST} holds the line {}, which names no file main holds, so a \
+                 file its gate judges by may have moved unread",
+                super::super::plainly(line)
+            ),
+        }
+    }
+}
+
 /// The first path origin's main moved, from `at` to `is` in the
-/// repository at `repo`, that the list `is` keeps names: none where
-/// it keeps no list or its list names no path, since the list's own
-/// move is one of the harness's folder, asked beside this (`met.rs`).
-pub(super) fn moved_a_judge(repo: &Path, at: &str, is: &str) -> Result<Option<String>, String> {
+/// repository at `repo`, that the list `is` keeps names, or why that
+/// list can't say: main keeps none, it names no path, or a line of
+/// it names no file main holds. A stacked pass is refused for each
+/// ([`judges_moved`]), and a head that stands by its paths is met
+/// by each, since a list that reads nothing would else pass every
+/// judge by unread. The list's own move is asked beside this by
+/// its name (`met.rs`).
+pub(super) fn moved_a_judge(
+    repo: &Path,
+    at: &str,
+    is: &str,
+) -> Result<Result<Option<String>, Unlisted>, String> {
     let Some(list) = merged::kept_at(repo, is, LIST)? else {
-        return Ok(None);
+        return Ok(Err(Unlisted::Unkept));
     };
     let text = crate::said_at(repo, &["cat-file", "blob", &list])?;
-    let globs: Vec<String> = listed(&text).into_iter().map(as_glob).collect();
+    let paths = listed(&text);
     // Asked of no path, git would name every file main moved.
-    if globs.is_empty() {
-        return Ok(None);
+    if paths.is_empty() {
+        return Ok(Err(Unlisted::Pathless));
     }
-    Ok(differing(repo, (at, is), globs.into_iter())?
-        .into_iter()
-        .next())
+    let globs = paths.iter().map(|path| as_glob(path));
+    if let Some(file) = differing(repo, (at, is), globs)?.into_iter().next() {
+        return Ok(Ok(Some(file)));
+    }
+    let stale = unnamed(repo, is, &paths)?;
+    Ok(stale.map_or(Ok(None), |line| Err(Unlisted::Stale(line.to_owned()))))
 }
 
 /// How a pass over `based`, a base whose `harness` main no longer has,

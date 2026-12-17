@@ -50,6 +50,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	renameSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -57,6 +58,8 @@ import type { Exec } from "../../core/exec/index.ts";
 import { count } from "../../ui/count.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
+import { ROOM_TREE } from "./arrival-place.ts";
+import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
 import {
 	andLeft,
 	claimedFor,
@@ -82,6 +85,8 @@ import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { openWhereStood, standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
+import { leftUnmarked, markedFor, markFolder } from "./tree-mark.ts";
+import { topLaid } from "./tree-top.ts";
 import { cloneMadeAt } from "./twin.ts";
 
 /** A room's own folders, as an arrival on it reads them. */
@@ -104,7 +109,7 @@ export interface Room {
 
 /** How making a tree went, as arriving says it of the tree. */
 type Made =
-	| {
+	| (BranchesCame & {
 			readonly did: "cloned";
 			readonly unsure?: string;
 			/** What its store fetched from origin for it, and how long each took. */
@@ -117,7 +122,11 @@ type Made =
 			 * place: what stands at its place a moment later may be another.
 			 */
 			readonly stood?: string;
-	  }
+			/** Why the folder its `src` lies in bears no mark of its hypha. */
+			readonly unmarked?: string;
+			/** Why its top couldn't be laid for another account to enter. */
+			readonly topShut?: string;
+	  })
 	| {
 			readonly did: "fetched";
 			/**
@@ -246,6 +255,8 @@ export async function roomTree(
 			? await openWhereStood(git.run, git.said, making)
 			: undefined;
 	if (shut !== undefined) return no(shut);
+	// Where it is made, before it is put in place: nothing there is written after.
+	const along = await branchesArrive(git, tree, from);
 	// The folder judged the session's own to put aside, by the disk's
 	// number for it, looked at before it is read: only that one is moved.
 	let judged: string | undefined;
@@ -280,6 +291,8 @@ export async function roomTree(
 	// empty in the shared trees for no longer than the rename takes.
 	const folder = dirname(path);
 	const madeFolder = makes(folder);
+	// Which folder it made, so only that one is later laid whole.
+	const madeAs = madeFolder ? standsAs(folder) : undefined;
 	// What still stands there is the session's earlier tree, judged its
 	// own just now: it makes way whole, and nothing in it is touched.
 	let kept: string | undefined;
@@ -347,8 +360,36 @@ export async function roomTree(
 				...(kept === undefined ? {} : { earlier: kept }),
 			};
 		}
+		// Marked last, once the tree lies there for good, as a cut on the
+		// room marks one: only a folder's src, since a tree lying right in
+		// the shared trees, whatever its name, has no folder of its own.
+		// Where the folder held can't be told from the shared trees, nothing
+		// is written on a guess, and the line says so.
+		const hypha = markedFor(from);
+		const trees = sameFolder(into.at, room.trees);
+		const untold = typeof trees === "string" ? trees : undefined;
+		const own = basename(path) === ROOM_TREE && trees === false;
+		const unmarked =
+			untold !== undefined
+				? leftUnmarked(
+						` or its top laid, since whether it is the room's trees themselves couldn't be told: ${untold}.`,
+					)
+				: hypha === undefined || !own
+					? undefined
+					: markFolder(into, hypha, folder);
+		// Its top, that folder or the tree itself, is laid for the node's
+		// account to stand in (tree-top.ts).
+		const topShut =
+			untold !== undefined
+				? undefined
+				: own
+					? topLaid(into, folder, undefined, madeAs)
+					: topLaid(into, folder, basename(path), stood);
 		return {
 			did: "cloned",
+			...along,
+			...(unmarked === undefined ? {} : { unmarked }),
+			...(topShut === undefined ? {} : { topShut }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
 			...(settling?.asked === undefined ? {} : { asked: settling.asked }),
 			...(kept === undefined ? {} : { earlier: kept }),
@@ -391,6 +432,19 @@ function unmade(making: string): string | undefined {
 		return `The room's folder for arriving trees at ${making} couldn't be read: ${messageOf(error)}`;
 	}
 	return undefined;
+}
+
+/**
+ * Whether `one` and `other` lead to the same folder, however each is
+ * reached, or why that can't be told where either can't be looked at.
+ */
+function sameFolder(one: string, other: string): boolean | string {
+	try {
+		const [a, b] = [statSync(one), statSync(other)];
+		return a.dev === b.dev && a.ino === b.ino;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code ?? "it couldn't be looked at";
+	}
 }
 
 /** Makes `folder` where nothing stands; whether this made it. */

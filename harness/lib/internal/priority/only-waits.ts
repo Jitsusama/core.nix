@@ -7,9 +7,20 @@
  * A wait claims none, so a carry stops it and says so; anything this
  * can't read as a wait still claims, as a build, a push or a script
  * nothing here can see into does.
+ *
+ * One script can be seen into: a program the machine's own setting
+ * names as only waiting, by its path and the sum of its text
+ * (wait-programs.ts). On 17 December a machine was emptied of 27
+ * sessions, and one refused its carry fifteen times for commands that
+ * ran such a program, a wait on a run another machine made, then read
+ * what the run left and asked a forge how a change stood. A step that
+ * runs a named program so waits here, and so does a look at a change
+ * (`gh pr view`, `gh pr checks`). Where the machine names none, every
+ * script claims as before.
  */
 
-import { runsInBackground, shellSteps } from "./steps.ts";
+import { pipedSteps, runsInBackground } from "./steps.ts";
+import type { ProgramText } from "./timed-wait.ts";
 
 /** The words a step that only waits or reads may start with. */
 const WAITS = new Set([
@@ -194,6 +205,54 @@ const EVALUATES: Readonly<
  */
 const UNREADABLE = /[$*?[\]{\\"']/;
 
+/**
+ * What `gh` may be asked and still only read: how a change stands and
+ * how its checks do. Neither takes an option that writes; the words
+ * come first, since an option before them could hide what is asked.
+ */
+const GH_READS = new Set(["pr view", "pr checks"]);
+
+/** The one option of those reads that runs a program: a browser. */
+const OPENS_BROWSER = /^(?:--web(?:=.*)?|-[A-Za-z]*w[A-Za-z]*)$/;
+
+/**
+ * A word quoted whole that expands nothing, as {@link blanked} leaves
+ * it, what it holds in its group: it can make no option but the one
+ * it reads as.
+ */
+const QUOTED_WHOLE = /^'@([^']*)'$/;
+
+/**
+ * A step that runs a program by its whole path, the work it waits on
+ * as one word and at most a limit in whole seconds, as a timed wait's
+ * is (timed-wait.ts): the word plain, or holding names read bare, each
+ * marked as {@link onlyWaits} marks a variable.
+ */
+const PROGRAM =
+	/^bash[ \t]+(\/[\w./-]+)[ \t]+(?!-)((?:[a-z0-9-]|\$~[A-Za-z_]\w*)+)(?:[ \t]+\d{1,9})?$/;
+
+/** A name read bare in a word {@link PROGRAM} took, the name in its group. */
+const READ_BARE = /\$~([A-Za-z_]\w*)/g;
+
+/**
+ * A step at a command's start that gives a name one plain word, of
+ * the letters a program's work is named in, and ends at a `;` or its
+ * line's end, so it runs whatever the steps after it do: the name in
+ * its group. No name opens with `_`, where bash keeps the last word
+ * of the command before.
+ */
+const GIVEN_FIRST =
+	/[ \t\n]*([A-Za-z]\w*)=(?:[a-z0-9][a-z0-9-]*|'@[a-z0-9][a-z0-9-]*')[ \t]*[;\n]/y;
+
+/**
+ * What a program a command runs is handed besides its words: a name a
+ * step exports, or a proxy's, which a machine may export already.
+ */
+const HANDED = /(?:^|[^\w-])export(?![\w-])|_proxy/i;
+
+/** A forge asked or a program run by bash, which {@link HANDED} reaches. */
+const RUNS_OTHER = /(?:^|[^\w-])(?:gh|bash)(?![\w-])/;
+
 /** What systemctl may be asked and still only read. */
 const SYSTEMCTL_READS = new Set(["status", "is-active", "is-failed", "show"]);
 
@@ -212,9 +271,17 @@ const KEYWORD =
 /** A variable set before a step's command, as `n=0` or `export a=b`. */
 const ASSIGNMENT = /^(?:export\s+)?[A-Za-z_]\w*=\S*(?:\s+|$)/;
 
+/** A time limit a step's command runs under, as `timeout -k 5 60`. */
+const TIME_LIMIT = /timeout(?:\s+-[sk]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+\S+/
+	.source;
+
 /** A time limit or a changed environment a step's command runs under. */
-const UNDER =
-	/^(?:timeout(?:\s+-[sk]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+\S+|env(?:\s+-u\s+\S+|\s+[A-Za-z_]\w*=\S*)*)(?:\s+|$)/;
+const UNDER = new RegExp(
+	`^(?:${TIME_LIMIT}|${/env(?:\s+-u\s+\S+|\s+[A-Za-z_]\w*=\S*)*/.source})(?:\\s+|$)`,
+);
+
+/** A time limit alone, at a step's start. */
+const LIMITED = new RegExp(`^${TIME_LIMIT}(?:\\s+|$)`);
 
 /** A loop over words, which runs nothing but its substitutions. */
 const FOR = /^for\s+[A-Za-z_]\w*(?:\s+in\b.*)?$/;
@@ -276,10 +343,12 @@ const SPECIAL_TARGET = new RegExp(
 /**
  * An assignment, prefix or export included, to a name not all
  * lowercase, since bash reads a value given to `RANDOM`, `OPTIND`,
- * `HISTCMD` or `SRANDOM` as arithmetic (8855BD77 [0505f128]).
+ * `HISTCMD` or `SRANDOM` as arithmetic (8855BD77 [0505f128]). A name
+ * of one capital letter is let by: bash keeps no such name special,
+ * and sessions name a run so (`T=c199; ... $T`).
  */
 const SPECIAL_ASSIGNMENT = new RegExp(
-	STARTS + /(?![a-z_][a-z0-9_]*\+?=)[A-Za-z_]\w*\+?=/.source,
+	STARTS + /(?![a-z_][a-z0-9_]*\+?=|[A-Z]\+?=)[A-Za-z_]\w*\+?=/.source,
 );
 
 /** A function's keyword, as a word of its own. */
@@ -299,7 +368,7 @@ const OPERANDS = new RegExp(
  * `[ ... ]` test; no single-quoted `$(` another command may evaluate;
  * no function, nor `(` outside a `$(`; a loop's, a read's or an
  * assignment's target a lowercase name, so none is `RANDOM` or
- * `SECONDS`; and no `-o` or
+ * `SECONDS`, or for an assignment one capital letter; and no `-o` or
  * `-a` in a test, nor any option to printf, either of which may turn
  * an operand into a name to evaluate. No `#` either, `$#` included, so
  * no comment's apostrophe pairs with a later one to hide the lines
@@ -332,10 +401,18 @@ function inAlphabet(command: string): boolean {
  * /dev/null or another stream; nothing runs behind `&`; no backquote,
  * heredoc, process substitution or quoted option hides what runs; no
  * function or changed `PATH` makes a waiting word run another program.
+ * A step may run a program `program` says this machine names as only
+ * waiting, outside any `$(...)`, with the work it waits on one plain
+ * word: a name read in that word counts only where the command's
+ * first steps gave it a plain one and nothing after names it but to
+ * read it. Neither that program nor a forge is handed anything of the
+ * command's: no name set before it on its step, none exported and no
+ * proxy named anywhere, and the program nothing through a pipe.
  * An empty command waits on nothing, so it is not a wait.
  */
-export function onlyWaits(command: string): boolean {
+export function onlyWaits(command: string, program?: ProgramText): boolean {
 	if (!inAlphabet(command)) return false;
+	if (HANDED.test(command) && RUNS_OTHER.test(command)) return false;
 	// A process substitution runs its own command. A quoted option is
 	// blanked below, so what it asks can't be read; nor can ANSI-C
 	// quoting, whose escapes may hide a word.
@@ -383,15 +460,18 @@ export function onlyWaits(command: string): boolean {
 		rest.replace(/"(?:[^"\\]|\\[\s\S])*"|([${])/g, (match, bare) =>
 			bare ? `${bare}~` : match,
 		),
+		program,
 	);
 }
 
 /**
  * Whether `label`, a background job's, reads whole as a wait: one cut
  * short, ending `...`, could hide anything past where it was cut.
+ * `program` says the programs this machine names, as for
+ * {@link onlyWaits}.
  */
-export function wholeWait(label: string): boolean {
-	return !label.endsWith("...") && onlyWaits(label);
+export function wholeWait(label: string, program?: ProgramText): boolean {
+	return !label.endsWith("...") && onlyWaits(label, program);
 }
 
 /**
@@ -514,24 +594,87 @@ function blanked(command: string): string | undefined {
 	return unpaired ? undefined : plain;
 }
 
-/** Whether every step of `command` waits or reads, and one runs. */
-function stepsWait(command: string): boolean {
+/**
+ * Whether every step of `command` waits or reads, and one runs. A
+ * step that is no waiting word may run a program `program` names.
+ */
+function stepsWait(command: string, program?: ProgramText): boolean {
 	let runs = false;
-	for (const step of shellSteps(command)) {
+	for (const { step, piped } of pipedSteps(command)) {
 		const bare = bareOf(step);
 		if (bare === undefined) return false;
 		if (bare === "") continue;
-		if (!startsWithWait(bare)) return false;
+		if (!startsWithWait(bare)) {
+			// Under a time limit at most: a name set before it on its step,
+			// or through `env`, would be handed to what it runs.
+			const alone = bareOf(step, [LIMITED]) ?? "";
+			const waits =
+				looksAtChange(alone) ||
+				(!piped && waitsOnProgram(alone, command, program));
+			if (!waits) return false;
+		}
 		runs = true;
 	}
 	return runs;
 }
 
 /**
- * A step's command, past what runs nothing around it; undefined where
- * the step writes somewhere or runs something behind `&`.
+ * Whether `alone`, a step of `command` past its keywords and its time
+ * limit, runs a program `program` says this machine names as only
+ * waiting, on one plain word of work. The machine is asked only of
+ * the program such a step runs.
  */
-function bareOf(step: string): string | undefined {
+function waitsOnProgram(
+	alone: string,
+	command: string,
+	program: ProgramText | undefined,
+): boolean {
+	const [, path, work] = PROGRAM.exec(alone) ?? [];
+	if (path === undefined || work === undefined) return false;
+	const read = [...work.matchAll(READ_BARE)].map((name) => name[1] ?? "");
+	if (read.length > 0) {
+		const plain = givenFirst(command);
+		if (!read.every((name) => plain.has(name))) return false;
+	}
+	return program?.(path) !== undefined;
+}
+
+/**
+ * The names `command`'s first steps give one plain word
+ * ({@link GIVEN_FIRST}) and nothing after them names but to read it:
+ * a later step that gives one another value, loops over it, reads
+ * into it or unsets it names it, so its value is then anyone's.
+ */
+function givenFirst(command: string): ReadonlySet<string> {
+	const names = new Set<string>();
+	let end = 0;
+	GIVEN_FIRST.lastIndex = 0;
+	for (
+		let given = GIVEN_FIRST.exec(command);
+		given;
+		given = GIVEN_FIRST.exec(command)
+	) {
+		names.add(given[1] ?? "");
+		end = GIVEN_FIRST.lastIndex;
+	}
+	const rest = command.slice(end);
+	return new Set(
+		[...names].filter((name) => {
+			const unread = rest.replace(new RegExp(`\\$~?${name}(?!\\w)`, "g"), "");
+			return !new RegExp(`(?<![\\w-])${name}(?!\\w)`).test(unread);
+		}),
+	);
+}
+
+/**
+ * A step's command, past what runs nothing around it and what
+ * `under` takes off its start; undefined where the step writes
+ * somewhere or runs something behind `&`.
+ */
+function bareOf(
+	step: string,
+	under: readonly RegExp[] = [ASSIGNMENT, UNDER],
+): string | undefined {
 	let bare = step.trim();
 	for (const target of bare.matchAll(REDIRECT)) {
 		if (!HARMLESS.test(target[1] ?? "")) return undefined;
@@ -540,14 +683,28 @@ function bareOf(step: string): string | undefined {
 	bare = bare.replace(REDIRECT, "").trim();
 	for (let before = ""; before !== bare; ) {
 		before = bare;
-		bare = bare
-			.replace(KEYWORD, "")
-			.replace(ASSIGNMENT, "")
-			.replace(UNDER, "")
+		bare = [KEYWORD, ...under]
+			.reduce((left, taken) => left.replace(taken, ""), bare)
 			.replace(/\s*[)}]+$/, "")
 			.trim();
 	}
 	return FOR.test(bare) ? "" : bare;
+}
+
+/**
+ * Whether `alone`, a step past its keywords and its time limit, asks
+ * a forge only how a change stands ({@link GH_READS}): no word of it
+ * read from a name, a brace or a glob, which could make the option
+ * that opens a browser.
+ */
+function looksAtChange(alone: string): boolean {
+	const [first, ...rest] = alone.split(/\s+/);
+	if (first !== "gh" || !GH_READS.has(`${rest[0]} ${rest[1]}`)) return false;
+	return rest.every((word) => {
+		const held = QUOTED_WHOLE.exec(word)?.[1];
+		if (held === undefined && UNREADABLE.test(word)) return false;
+		return !OPENS_BROWSER.test(held ?? word);
+	});
 }
 
 /** Whether a command starts with a word that only waits or reads. */

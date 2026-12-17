@@ -1,0 +1,45 @@
+# Have Her Turn About on Her Feet and Fall On Where She Was Shoved: pull request 12009 of this repository, as a session is asked for it.
+from = "Pull request 12009 of Jitsusama/core.nix, merged as cb7faaab51; a session starts at its parent."
+scenario = "change"
+private = false
+ask = '''
+You are working in a checkout of the core.nix repository at {{TREE}}, on the branch `task`. The change is in `modules/margin-cat/` (the cat that lives in the desktop's margin: JavaScript read by QML, her drawings in `modules/theme/`). Her cases run as one flake check: from the checkout, `ROOM_PLACE=here nix build --no-link -L "path:$PWD#checks.x86_64-linux.<check>"` builds it in about two minutes and sees uncommitted files. The check that runs this change's cases is: `the-margin-cat-sits-above-its-column`.
+
+Make the change described below. It is described as its pull request describes it: the problem, then the behaviour wanted.
+
+# Have Her Turn About on Her Feet and Fall On Where She Was Shoved
+
+## Problem
+
+Joel, 15 December: "her hop across window boundaries looks choppy and weird", and he wants "consistent animation speeds" over distances. A sweep of random walks on a laptop-sized screen found four places where she still jumped. Turned back on her feet she was mirrored head for tail in one frame. Up off a floating window near the screen's top she walked straight up the air. Sat on a floating window, her walk along it began on her feet with no getting up. Set off again mid-fall in front of a tiled window, she was shoved up its face, as far as five of her heights in 140 ms; the sweep counted about 100 such shoves in 240 walks.
+
+## Solution
+
+On her feet and level, a hold that faces the other way from the beat before it opens turned about and then half round, as a hold from her sit does. So does a route's first hold that faces the other way from how she was drawn. It reuses those two drawings rather than a new one, because they already read as that turn. It doesn't hold on a window's side, where she is still mirrored in one frame.
+
+- A leap with every end on the screen has room to rise, so only a leap with an end over the screen's top is still walked; up off a floating window near the top she crouches and leaps.
+- Sat on a floating window, or hopped down onto one facing away from her seat, she turns before she walks along it; down off it the way she goes on, she no longer stands a turn's time.
+- Set off again in the air in front of the tiled windows, she falls on onto the floating window under her or what any fall lands on, and lands; `Paths.setOffFrom` now carries `drawnAboard`.
+
+`modules/margin-cat/AGENTS.md` holds each with its case.
+
+## Rules for This Task
+
+- Work only in this checkout. Do not fetch, pull or clone, do not read any other copy of this repository, and do not look the change up on GitHub.
+- The change's tests are already written and lie in this checkout, uncommitted: `modules/margin-cat/tests/margin-cat-chases.qml`, `modules/margin-cat/tests/margin-cat-floats.qml`. They fail or do not build now. Make them pass without changing them, and keep every test that passes now passing.
+- When the change is done, commit it on the current branch. Do not push.
+- No one is there to answer a question: decide what you must, and finish.
+'''
+
+# The change as it was merged, read beside the sessions' own; sessions of Anthropic's models wrote it.
+[real]
+piece = "merged.diff"
+maker = "anthropic"
+
+[tree]
+prepare = "../../scripts/prepare_change.py"
+
+[tests]
+score = "../../scripts/score_change.py"
+expect = "expect.json"
+minutes = 90.0

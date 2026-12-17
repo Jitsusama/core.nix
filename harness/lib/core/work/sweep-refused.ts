@@ -19,6 +19,9 @@
 import { realpathSync } from "node:fs";
 import { refusalKind } from "../../internal/sandbox/refusal-kind.ts";
 
+/** Why a tree pi's git was refused in is kept where it stands. */
+export const GIT_WONT_RUN = "pi won't run git there, so it can't be judged";
+
 /** A tree pi's git was refused in, with the refusal's words. */
 export interface GitRefusal {
 	readonly path: string;

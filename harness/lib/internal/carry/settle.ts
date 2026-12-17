@@ -12,12 +12,17 @@
  * with why, since its work went nowhere. So does one holding a file
  * git is told to pass over, as a sparse checkout's settings or a mark
  * laid by hand can have it, since no patch says what was written
- * there. Only a worktree is let go, and
- * by git, which leaves its branch naming its commits; a checkout of its
- * own stays, being the person's. Files git ignores go with the worktree,
+ * there. A worktree is let go by git, which leaves its branch naming
+ * its commits; a checkout of its own stays, being the person's, but
+ * one a hypha cut for itself on a cloud room, which goes as a worktree
+ * does (settle-room-tree.ts). Files git ignores go with the worktree,
  * as the carry left them out: build output, never work. A tree another
  * live session or process here stands in stays too, though it changed
  * nothing, since a quest's sessions share its trees (KP0L6A, 16 Nov).
+ *
+ * Where the machine gives a way to, its hypha's temporary folder is
+ * shed once the trees are settled, or said to stay with a tree that
+ * was kept (settle-temp.ts).
  */
 
 import {
@@ -42,6 +47,22 @@ import {
 } from "./handover.ts";
 import { whyTopElsewhere } from "./own-top.ts";
 import { ownSettingsAsideOnRoom, type RoomTrees } from "./room-git.ts";
+import {
+	heldUnderOtherNames,
+	hyphaOf,
+	leftOf,
+	letRoomTreeGo,
+	ownCheckout,
+	repositoryIn,
+	takeLeft,
+	worktreesBeside,
+} from "./settle-room-tree.ts";
+import {
+	recorded,
+	shedTemp,
+	type TempLine,
+	type TempShed,
+} from "./settle-temp.ts";
 
 /** One line settling says, as `pi-carry settle` prints it. */
 export type SettleLine =
@@ -52,6 +73,7 @@ export type SettleLine =
 			readonly did: "let go" | "gone" | "stays" | "kept";
 			readonly why?: string;
 	  }
+	| TempLine
 	| { readonly kind: "settled"; readonly session: string; readonly let: number }
 	| { readonly kind: "failed"; readonly why: string };
 
@@ -68,6 +90,13 @@ export interface Settling {
 	readonly holderOf: (folder: string) => Promise<string | undefined>;
 	/** Drops the work broker's record of a tree let go. */
 	readonly forget: (folder: string) => void;
+	/**
+	 * Why a session of `hypha` may run on this machine still, or
+	 * nothing: any but `but`, the session carried. A hypha's sessions
+	 * share the tree it cut on a room and its temporary folder, and no
+	 * record of the work broker's says which of them holds either.
+	 */
+	readonly seated: (hypha: string, but: string) => string | undefined;
 	readonly say: (line: SettleLine) => void;
 	/**
 	 * The cloud room this machine is, if one: a tree is then judged
@@ -76,6 +105,13 @@ export interface Settling {
 	 * have written them since the session left.
 	 */
 	readonly room?: RoomTrees | undefined;
+	/**
+	 * How this machine sheds a carried hypha's temporary folder, and
+	 * where it writes down what goes (settle-temp.ts); left out, none
+	 * is looked at, and a room's tree, which goes only once written
+	 * down, stays.
+	 */
+	readonly temp?: TempShed | undefined;
 }
 
 /** What may stand in a tree on this machine, for {@link holderIn}. */
@@ -96,8 +132,17 @@ export interface ProcessCwd {
 
 /** What one tree's judgement found. */
 type Judged =
-	| { readonly kind: "gone" | "stays" }
-	| { readonly kind: "whole"; readonly folder: string; readonly gitDir: string }
+	| { readonly kind: "gone" }
+	| { readonly kind: "stays"; readonly why?: string }
+	| {
+			readonly kind: "whole";
+			readonly folder: string;
+			readonly gitDir: string;
+			/** The folder of a room's tree, which goes by no git (settle-room-tree.ts). */
+			readonly top?: string;
+	  }
+	/** A room's tree gone from `folder` but for what a removal cut short left in `top`. */
+	| { readonly kind: "left"; readonly folder: string; readonly top: string }
 	| { readonly kind: "kept"; readonly why: string };
 
 /**
@@ -121,10 +166,18 @@ export async function settle(settling: Settling): Promise<boolean> {
 		});
 		return false;
 	}
+	const carried: Carried = { hypha: hyphaOf(from), named: done.quest };
 	const judged: [HandedTree, Judged][] = [];
 	for (const tree of done.trees) {
-		judged.push([tree, await judge(settling, tree)]);
+		judged.push([tree, await judge(settling, tree, carried)]);
 	}
+	const shed = async (kept?: string): Promise<void> => {
+		if (settling.temp === undefined) return;
+		const { home, holderOf, seated } = settling;
+		const at = { ...settling.temp, from, session, home, holderOf, seated };
+		await shedTemp({ ...at, say }, kept);
+	};
+	const keeps = judged.find(([, one]) => one.kind === "kept")?.[0].path;
 	const held = judged.filter(([, one]) => one.kind === "kept").length;
 	if (held > 0) {
 		for (const [tree, one] of judged) {
@@ -136,9 +189,10 @@ export async function settle(settling: Settling): Promise<boolean> {
 							did: "kept",
 							why: "Another of its trees holds work the carry lacks, so none is let go.",
 						}
-					: treeLine(tree, one),
+					: treeLine(tree, one.kind === "left" ? { kind: "gone" } : one),
 			);
 		}
+		await shed(keeps);
 		say({
 			kind: "failed",
 			why: `${held} of session ${session}'s trees hold work the carry lacks; carry it again or record it, then settle.`,
@@ -146,37 +200,40 @@ export async function settle(settling: Settling): Promise<boolean> {
 		return false;
 	}
 	let let_ = 0;
-	let whole = true;
+	let stuck: string | undefined;
+	let byGit = true;
 	for (const [tree, one] of judged) {
-		if (one.kind !== "whole") {
+		if (one.kind !== "whole" && one.kind !== "left") {
 			say(treeLine(tree, one));
 			continue;
 		}
-		const removed = await exec("git", [
-			`--git-dir=${one.gitDir}`,
-			"worktree",
-			"remove",
-			"--force",
-			one.folder,
-		]);
-		if (removed.code === 0) {
+		const kept =
+			one.kind === "left" || one.top !== undefined
+				? await letRoomGo(settling, tree, one, carried)
+				: await letGo(exec, one);
+		if (kept === undefined) {
+			// One whose removal an earlier settle began is let go by this one.
 			settling.forget(one.folder);
 			let_++;
 			say({ kind: "tree", path: tree.path, did: "let go" });
 		} else {
-			whole = false;
+			stuck ??= tree.path;
+			byGit &&= one.kind === "whole" && one.top === undefined;
 			say({
 				kind: "tree",
 				path: tree.path,
 				did: "kept",
-				why: `git wouldn't let it go: ${removed.stderr.trim()}`,
+				why: kept,
 			});
 		}
 	}
-	if (!whole) {
+	await shed(stuck);
+	if (stuck !== undefined) {
 		say({
 			kind: "failed",
-			why: `git kept some of session ${session}'s trees; settle again once it says why no longer holds.`,
+			why: byGit
+				? `git kept some of session ${session}'s trees; settle again once it says why no longer holds.`
+				: `Some of session ${session}'s trees wouldn't go whole; run \`pi-carry settle\` again once what their lines say no longer holds.`,
 		});
 		return false;
 	}
@@ -184,21 +241,96 @@ export async function settle(settling: Settling): Promise<boolean> {
 	return true;
 }
 
+/**
+ * Lets a room's tree go, or what a removal cut short left of one;
+ * answers why it stayed, or nothing once it is gone. A whole tree is
+ * judged once more first, since the trees before it may have taken
+ * minutes to go and its repository goes with it. Its going is written
+ * in the machine's record before it begins, and what came of it
+ * after: no line a settle says of a tree is kept anywhere else on
+ * the machine it ran on.
+ */
+async function letRoomGo(
+	settling: Settling,
+	tree: HandedTree,
+	one: Extract<Judged, { kind: "whole" | "left" }>,
+	carried: Carried,
+): Promise<string | undefined> {
+	const top = one.top ?? "";
+	const now = settling.temp?.now ?? Date.now;
+	const wrote = (did: string, why?: string): boolean => {
+		const { temp, session } = settling;
+		const entry = { hypha: carried.hypha, session, path: one.folder, did };
+		return (
+			temp !== undefined &&
+			recorded(temp.state, now(), why === undefined ? entry : { ...entry, why })
+		);
+	};
+	if (one.kind === "whole") {
+		const again = await judge(settling, tree, carried);
+		if (again.kind !== "whole" || again.top !== top) {
+			return "why" in again && again.why !== undefined
+				? again.why
+				: "It is no longer as it was when this settle judged it, so a settle after this one judges it anew.";
+		}
+	}
+	if (!wrote("going")) {
+		return "It couldn't be written down in this machine's record before it goes, so it stays.";
+	}
+	const kept = one.kind === "whole" ? letRoomTreeGo(top) : takeLeft(top);
+	wrote(kept === undefined ? "let go" : "kept", kept);
+	return kept;
+}
+
+/** Lets one whole worktree go; answers why it stayed, or nothing once it is gone. */
+async function letGo(
+	exec: Exec,
+	one: Extract<Judged, { kind: "whole" }>,
+): Promise<string | undefined> {
+	const removed = await exec("git", [
+		`--git-dir=${one.gitDir}`,
+		"worktree",
+		"remove",
+		"--force",
+		one.folder,
+	]);
+	return removed.code === 0
+		? undefined
+		: `git wouldn't let it go: ${removed.stderr.trim()}`;
+}
+
 function treeLine(
 	tree: HandedTree,
-	one: Exclude<Judged, { kind: "whole" }>,
+	one: Exclude<Judged, { kind: "whole" | "left" }>,
 ): SettleLine {
-	return one.kind === "kept"
-		? { kind: "tree", path: tree.path, did: "kept", why: one.why }
-		: { kind: "tree", path: tree.path, did: one.kind };
+	if (one.kind === "gone")
+		return { kind: "tree", path: tree.path, did: "gone" };
+	return one.why === undefined
+		? { kind: "tree", path: tree.path, did: "stays" }
+		: { kind: "tree", path: tree.path, did: one.kind, why: one.why };
+}
+
+/** What a settle's carry was of, for judging a checkout of its own. */
+interface Carried {
+	/** The hypha its handover folder lies in the scratch of. */
+	readonly hypha: string;
+	/** The hypha its done file names, which a fenced command may have written. */
+	readonly named: string;
 }
 
 /** Whether a carried tree holds only what went, and so may go. */
-async function judge(settling: Settling, tree: HandedTree): Promise<Judged> {
+async function judge(
+	settling: Settling,
+	tree: HandedTree,
+	carried: Carried,
+): Promise<Judged> {
 	const { from, home } = settling;
 	const exec = ownSettingsAsideOnRoom(settling.exec, settling.room);
 	const folder = underHome(tree.path, home);
-	if (!existsSync(folder)) return { kind: "gone" };
+	if (!existsSync(folder)) {
+		const top = leftOf(folder, carried.hypha, settling.room);
+		return top === undefined ? { kind: "gone" } : { kind: "left", folder, top };
+	}
 	const ask = async (...args: string[]) => {
 		const said = await exec("git", ["-C", folder, ...args]);
 		return said.code === 0 ? said.stdout.trim() : undefined;
@@ -212,7 +344,17 @@ async function judge(settling: Settling, tree: HandedTree): Promise<Judged> {
 	if (gitDir === undefined || common === undefined) {
 		return { kind: "kept", why: "git couldn't say what it is." };
 	}
-	if (gitDir === common) return { kind: "stays" };
+	const own =
+		gitDir === common ? ownCheckout(folder, carried, settling.room) : undefined;
+	if (own !== undefined) {
+		if (!("top" in own)) return { kind: "stays", ...own };
+		// As before this let one go, a tree that stays for these holds
+		// no other tree back.
+		const why =
+			settling.seated(carried.hypha, settling.session) ??
+			(await worktreesBeside(ask));
+		if (why !== undefined) return { kind: "stays", why };
+	}
 	// Before any git reads its files: its changes are taken anew below,
 	// by an add that reads whichever folder its settings name.
 	const top = await ask("rev-parse", "--show-toplevel");
@@ -239,9 +381,15 @@ async function judge(settling: Settling, tree: HandedTree): Promise<Judged> {
 	const unseen = await passedOver(exec, folder);
 	if (unseen !== undefined) return { kind: "kept", why: unseen };
 	const changes = await sameChanges(exec, folder, tree, from);
-	return changes === true
-		? { kind: "whole", folder, gitDir: common }
-		: { kind: "kept", why: changes };
+	if (changes !== true) return { kind: "kept", why: changes };
+	if (own === undefined) return { kind: "whole", folder, gitDir: common };
+	// As the checks before the worktree's: one that holds more stays, as
+	// it did before this let one go, and holds no other tree back.
+	const more =
+		(await heldUnderOtherNames(ask, tree.head)) ?? repositoryIn(folder);
+	return more === undefined
+		? { kind: "whole", folder, gitDir: common, top: own.top }
+		: { kind: "stays", why: more };
 }
 
 /**

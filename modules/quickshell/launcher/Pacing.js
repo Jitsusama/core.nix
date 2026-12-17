@@ -114,11 +114,11 @@ function sinceKey(now, taken, done) {
 function actSaid(one, drawn, keyDone, collected) {
     const ms = (from, to) => Math.round(to - from);
     const all = ms(one.heard, drawn);
-    return `launcher: what ${one.key || "a key"} changed in ${one.name} took ${all} ms `
-        + `to its frame: its work took ${ms(one.heard, keyDone)} ms; ${one.by} told it `
-        + `${ms(one.heard, one.at)} ms after the key, its turn came ${ms(one.at, one.done)} ms `
-        + `later, its refresh began ${ms(one.done, one.begun)} ms after that and was drawn `
-        + `${ms(one.begun, drawn)} ms after it; the collector ran `
+    return `launcher: what ${one.key ? JSON.stringify(one.key) : "a key"} changed in ${one.name} `
+        + `took ${all} ms to its frame: its work took ${ms(one.heard, keyDone)} ms; ${one.by} `
+        + `told it ${ms(one.heard, one.at)} ms after the key, its turn came `
+        + `${ms(one.at, one.done)} ms later, its refresh began ${ms(one.done, one.begun)} ms after `
+        + `that and was drawn ${ms(one.begun, drawn)} ms after it; the collector ran `
         + `${ms(one.collected, collected)} ms of the ${all}`
         + (one.why ? `; what moved: ${one.why}` : "");
 }

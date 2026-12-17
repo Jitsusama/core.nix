@@ -51,7 +51,6 @@ import {
 import {
 	type Orchestration,
 	orchestrationOf,
-	windowWorkspaceOf,
 } from "../internal/quest/fields/orchestration.ts";
 import { type Served, servedFrom } from "../internal/quest/fields/serves.ts";
 import {
@@ -101,19 +100,20 @@ import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
 import { type CarrySaid, carrySaid, stepsSaid } from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
-import { type Footer, footerSaid } from "./presence-footer.ts";
+import { footerSaid, type SaysFooter } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
-import { type Outgrown, outgrownSaid } from "./presence-outgrown.ts";
+import { outgrownSaid, type SaysOutgrown } from "./presence-outgrown.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type RealmChoice, realmChosenSaid } from "./presence-realm.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
-import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
+import { type QuestRead, refusesReadIn } from "./presence-rooms.ts";
 import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { type SaysStuck, stuckSaid } from "./presence-stuck.ts";
 import { terminalSaid } from "./presence-terminal.ts";
 import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
@@ -155,7 +155,15 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
+export interface Presence
+	extends Roles,
+		Spoke,
+		CarriesOn,
+		Run,
+		RealmChoice,
+		SaysFooter,
+		SaysOutgrown,
+		SaysStuck {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -240,8 +248,8 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	readonly wants?: Want;
 	/**
 	 * What it landed within the day, newest first, at most five (see
-	 * internal/session/landings.ts): its status, kept where an
-	 * orchestrator reads it rather than sent. Missing while it has none.
+	 * internal/session/landings.ts): its status, kept where a peer
+	 * reads it rather than sent. Missing while it has none.
 	 */
 	readonly landings?: readonly Landing[];
 	/**
@@ -255,11 +263,9 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	 * Missing while it holds none.
 	 */
 	readonly trees?: readonly HeldTree[];
-	/**
-	 * Why a carry to any room would be refused for a tree among those,
-	 * on one line (presence-rooms.ts); missing while none would, while
-	 * its trees can't be read, and from a peer whose harness doesn't say.
-	 */
+	/** Why a carry would be refused for a tree among those (presence-rooms.ts). */
+	readonly refusesCarry?: string;
+	/** The same line under its older key, for a node that reads only that. */
 	readonly refusesRooms?: string;
 	/** The process holding it, when the machine would say. */
 	readonly owner?: TickedOwner;
@@ -296,7 +302,7 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/** Its window's niri workspace, by name (windowWorkspaceOf). */
+	/** Its window's niri workspace, by name: its own hypha's address. */
 	readonly workspace?: string;
 	/**
 	 * The machine it runs on, when that is another one: a mycelium node
@@ -387,24 +393,6 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run, RealmChoice {
 	 * (presence-strip.ts). Missing while it says no line.
 	 */
 	readonly strip?: Strip;
-	/**
-	 * Its footer: the parts of its one line along the bottom, each
-	 * with the rank it gives way by, and whether its pi draws the line
-	 * itself, for a window that frames the session to draw the one
-	 * line (presence-footer.ts). Missing from a session whose pi says
-	 * none, one from before this among them, and from one that ended.
-	 */
-	readonly footer?: Footer;
-	/**
-	 * Its last telling that its work has outgrown one cell: when, and
-	 * by which signs (presence-outgrown.ts), for the harness of a cell
-	 * it starts to read as that cell makes its hypha. Its harness's
-	 * word about itself, which grants nothing. Kept through a start
-	 * and once it ends, since a cell it started may make its hypha
-	 * after; missing from a session never told, and from an older
-	 * presence.
-	 */
-	readonly outgrown?: Outgrown;
 	/**
 	 * What the person said in it of themselves: that they left, or are
 	 * back, and since when (presence-person.ts). A dated state, kept
@@ -639,7 +627,7 @@ export interface PeerWork {
 	readonly repo?: string;
 	/** The groups the work puts it in (see scope.ts). */
 	readonly scopes: readonly string[];
-	/** Where its quest sits among orchestrations, by quest id. */
+	/** Where its quest sits under the person's steward, by quest id. */
 	readonly orchestration: Orchestration;
 	/** The workspace its window belongs on, by name (see Presence). */
 	readonly workspace?: string;
@@ -747,7 +735,8 @@ export function workOf(
 			repositories,
 		}),
 		orchestration,
-		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
+		// Its own hypha's, whatever mark a hypha above still carries.
+		workspace: questAddress(quest),
 		// A quest sealed is done with, its folder left or not, so shares none.
 		...(isSealedStatus(parsed.frontMatter.status)
 			? {}
@@ -1272,8 +1261,8 @@ function presenceRead(value: unknown): Presence | undefined {
 	}
 	// The one boundary every reader of a peer comes through: each prints
 	// what a presence says as it stands, so what would start a line of its
-	// own goes here. Every address (its own, and the orchestration it is
-	// in or heads) is held to an address's shape, and none is the
+	// own goes here. Every address (its own, and its steward's) is held
+	// to an address's shape, and none is the
 	// person's or the machine's name, which no session is minted with and
 	// which every reader would otherwise turn away on its own; one that
 	// named addresses and kept none is no peer, and one that named none,
@@ -1330,7 +1319,7 @@ function presenceRead(value: unknown): Presence | undefined {
 			? { events: eventsFrom(one.events) }
 			: {}),
 		...(treesFrom(one.trees).length > 0 ? { trees: treesFrom(one.trees) } : {}),
-		...refusesRoomsSaid(one.refusesRooms),
+		...refusesReadIn(one),
 		...(landingsFrom(one.landings).length > 0
 			? { landings: landingsFrom(one.landings) }
 			: {}),
@@ -1376,6 +1365,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...footerSaid(one.footer),
 		...outgrownSaid(one.outgrown),
 		...saidOfPerson(one),
+		...stuckSaid(one.stuck),
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),

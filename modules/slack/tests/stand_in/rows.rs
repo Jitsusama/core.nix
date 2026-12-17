@@ -5,11 +5,10 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::Command;
-use std::time::Duration;
 
 use super::{
-    StandIn, WORDS, asked, credentials, forget, listed, socket, unreads, unreads_from, until,
-    wants_joel,
+    StandIn, WORDS, asked, credentials, forget, listed, reached, socket, unreads, unreads_from,
+    until, wants_joel,
 };
 
 /// Whether Joel has read Ada's direct message, for `reading`.
@@ -43,10 +42,7 @@ struct Connection {
 
 impl Connection {
     fn to(run: &std::path::Path) -> Connection {
-        let stream = std::os::unix::net::UnixStream::connect(socket(run)).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
+        let stream = reached(run);
         Connection {
             writing: stream.try_clone().unwrap(),
             reading: BufReader::new(stream),

@@ -450,19 +450,20 @@ def test_the_launcher_finds_pis_quests_going_to_the_session_on_one_and_opening_p
     desktop.type_in("quests")
     desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Hyphae")
     machine.send_key("ret")
-    # The one driving first, naming the session that has it loaded.
+    # The apical one first, in the tool's word for a record's driving, naming the session
+    # that has it loaded.
     desktop.launcher_until(
         lambda shown: (
             shown["held"] == ["hyphae"]
             and (shown["selected"] or {}).get("name") == "A quest of its own & whole"
-            and shown["selected"]["side"] == "driving \u00b7 TESTQA"
+            and shown["selected"]["side"] == "apical \u00b7 TESTQA"
         )
     )
     desktop.next_row()
     desktop.launcher_until(
         lambda shown: (
             (shown["selected"] or {}).get("name") == "Paint the hallway"
-            and shown["selected"]["side"] == "queued"
+            and shown["selected"]["side"] == "primordial"
         )
     )
     desktop.shoot("launcher-quests")

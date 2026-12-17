@@ -195,7 +195,11 @@ async fn a_session_gone_is_regrown_by_its_line_and_answered_once_present_and_tol
         panic!("it is told once that it was regrown: {told:?}");
     };
     let text = told["text"].as_str().unwrap_or_default();
-    assert_eq!(told["from"], json!("machine"), "by the machine: {told}");
+    assert_eq!(
+        (&told["from"], &told["act"]),
+        (&json!("machine"), &json!("regrown")),
+        "by the machine, saying what it tells of: {told}"
+    );
     assert!(
         text.contains("regrew you")
             && text.contains("asked by the person")
@@ -245,7 +249,8 @@ async fn a_session_regrown_names_the_maker_its_line_keeps() {
 
 // A regrow begins a session by what a line says of it and nothing
 // else, so it says why where no one line does: none names it here,
-// its node is another machine's, or two holds each keep it.
+// its node is another machine's that no link reaches, or two holds
+// each keep it.
 #[tokio::test]
 async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -270,8 +275,11 @@ async fn a_regrow_names_one_line_kept_here_or_says_why_none_is() {
     let elsewhere = refused(&skiff, dir.path(), "FAR001").await;
     assert_eq!(
         elsewhere.as_deref(),
-        Ok("FAR001 is a session of tern, whose own node regrows it: ask it there"),
-        "a session of another machine"
+        Ok(
+            "FAR001 is a session of tern, whose node wasn't asked: no link reaches tern \
+             now. Ask it there"
+        ),
+        "a session of another machine that no link reaches"
     );
 
     let ran = json!({"ran": "none"});
@@ -453,6 +461,74 @@ async fn a_session_is_regrown_three_times_an_hour_and_the_fourth_ask_says_so() {
         ),
         "the fourth within the hour: {fourth:?}"
     );
+}
+
+// A cell may ask a regrow each four seconds of a session whose
+// folder its node can't begin in. The first ends its hold; those
+// after end none and begin none, and until this spent the hour's
+// three all the same, so the ask made once the folder is mended
+// was refused for an hour. A regrow that ends no hold and begins
+// none thrashes nothing: it is none of the three.
+#[tokio::test]
+async fn a_regrow_that_ends_no_hold_and_begins_none_is_none_of_the_hours_three() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let gone = dir.path().join("gone");
+    let sunk = json!({"ran": "none", "folder": gone, "cwd": gone});
+    left_by_a_boot(&skiff, dir.path(), "g1", ("s-sunk", "SUNK01"), &sunk);
+
+    let lacking = format!("s-sunk isn't regrown: {}", start::no_folder("skiff", &gone));
+    for nth in ["first", "second", "third", "fourth"] {
+        let refused = refused(&skiff, dir.path(), "SUNK01").await;
+        assert_eq!(
+            refused,
+            Ok(lacking.clone()),
+            "the {nth} is refused for its folder, and counted as no regrow"
+        );
+    }
+}
+
+// The same day's refusal said the machine had no such folder. It
+// had: the folder lay in a tree only its sessions' account could
+// enter, so the node's own account, which the holder of a start
+// runs as, couldn't look at it. A session the node begins again in
+// a folder closed to it is refused as closed, naming the folder
+// that stops the node and whose it is to open.
+#[tokio::test]
+async fn a_regrow_in_a_folder_closed_to_the_node_names_what_stops_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = asked_by(dir.path(), By::Person);
+    let top = dir.path().join("shut");
+    let within = top.join("in");
+    fs::create_dir_all(&within).expect("its folder");
+    let shut = json!({"ran": "none", "folder": dir.path(), "cwd": within});
+    left_by_a_boot(&skiff, dir.path(), "c1", ("s-shut", "SHUT01"), &shut);
+    let opens = format!(
+        "s-shut isn't regrown: skiff can't begin this in {}, since its node holds it as \
+         account ",
+        within.display()
+    );
+    // A regrow names no folder, so its refusal ends on no asking
+    // again that names one: on what mends it and whose that is.
+    let ends = format!(
+        ", which can't enter {top}; it is begun once {top} is opened to that account on \
+         skiff, which is for whoever keeps skiff to bring about: {}",
+        crate::acts::TELLS,
+        top = top.display()
+    );
+
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o000)).expect("it is closed");
+    let refused = refused(&skiff, dir.path(), "SHUT01").await;
+    fs::set_permissions(&top, fs::Permissions::from_mode(0o700)).expect("it is opened");
+    // The system's account enters every folder, so nothing is closed
+    // to a node that runs as it.
+    if !rustix::process::geteuid().is_root() {
+        let said = refused.unwrap_or_else(|regrew| format!("it was regrown: {regrew}"));
+        assert!(
+            said.starts_with(&opens) && said.ends_with(&ends),
+            "as closed to the node, never as a folder the machine hasn't: {said}"
+        );
+    }
 }
 
 // VTE40Q's bound, the same day: a session that runs strictly fenced
@@ -708,3 +784,6 @@ async fn a_line_laid_aside_is_believed_as_the_nodes_own_alone_and_goes_within_a_
         "of 258 the two that ended first go"
     );
 }
+
+mod carried;
+mod under_way;

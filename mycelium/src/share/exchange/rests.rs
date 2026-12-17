@@ -211,6 +211,7 @@ impl Exchange {
             || self.untaken.above.contains(id)
             || self.places.given(&self.other, id)
             || self.places.began(&self.other, id)
+            || self.says_record_beside(id)
     }
 
     /// Whether anything this link asked, owes or put off waits on a

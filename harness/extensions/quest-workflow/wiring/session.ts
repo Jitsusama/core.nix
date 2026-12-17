@@ -248,7 +248,7 @@ export function followSessionLife(
 			if (state.questId) settleOnLoadedQuest(state, pi, ctx);
 			// Record every tab a person could want back, quest or not, so a
 			// later restart can reconstruct what was open together, and say
-			// its quest: the first turn's note then says who orchestrates it.
+			// its quest: the first turn's note then says who stewards it.
 			const sid = recordHere(state, pi, ctx);
 			if (sid) {
 				settleMoveNote(sid, {
@@ -283,11 +283,8 @@ export function followSessionLife(
 		const sprouting = withDiscoveryHeld(() => {
 			const source = begin();
 			if (source !== "sprout") {
-				hushReplayedSprout(
-					state,
-					ctx,
-					(type, data) => pi.appendEntry(type, data),
-					event.reason,
+				hushReplayedSprout(state, ctx, (type, data) =>
+					pi.appendEntry(type, data),
 				);
 				finish();
 				// A quest made on a room before a create asked for it is

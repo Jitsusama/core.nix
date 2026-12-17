@@ -51,6 +51,11 @@
 //! night. A run that waited as long as it was let ends 75, as `turn`
 //! does, so its unit can say a later try goes on.
 //!
+//! A job that ends 75 itself asks the same, as the commands' table has
+//! it: it couldn't go on now, for a reason it said, and a later try may.
+//! That is said as a wait and ends the run 75 with no failure's line, so
+//! the journal holds no error against a night that only waited.
+//!
 //! A night job that has the turn pauses while a job Joel waits on, one
 //! started `turn --ahead`, takes it, and goes on once it's done
 //! (src/pause.rs says how). `--runs-at-most SECONDS` stops a job that has
@@ -592,7 +597,9 @@ fn first_past(
 }
 
 /// How a job that ended ends the run: marked done, or failed with its own
-/// code, or 1 where a signal ended it.
+/// code, or 1 where a signal ended it. One that ended 75 asked for a later
+/// try and said why itself, so the run ends 75 too and says a wait, where
+/// a failure's line would read in the journal as an error.
 fn finish(job: &Job, status: ExitStatus, done: &Path) -> Result<(), Failure> {
     if status.success() {
         File::create(done).map_err(|error| {
@@ -605,6 +612,14 @@ fn finish(job: &Job, status: ExitStatus, done: &Path) -> Result<(), Failure> {
         .code()
         .and_then(|code| u8::try_from(code).ok())
         .unwrap_or(1);
+    if code == Exit::TryAgain.code() {
+        say(job, "the job asked for a later try, which goes on");
+        return Err(Failure::new(
+            Exit::TryAgain,
+            format!("night-shift {}: the job asked for a later try", job.name),
+        )
+        .said_already());
+    }
     Err(Failure::passed(
         code,
         format!("night-shift {}: the job failed: {status}", job.name),

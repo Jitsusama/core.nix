@@ -36,7 +36,7 @@ import {
 	secondsLeft,
 	type TreeLine,
 } from "./arrive-tree.ts";
-import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
+import { comesWithout, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
 	doneFileOf,
@@ -371,7 +371,7 @@ async function arriveTimed(
 	};
 	await severalAtOnce(
 		handover.trees.map((tree) => ({
-			together: ownInRoom(tree, here),
+			together: ownInRoom(tree, here, from),
 			work: () => turn(bring(tree)),
 		})),
 		TREES_AT_ONCE,
@@ -729,7 +729,7 @@ async function waitForHandover(
 			...(names ?? []).map((name) => join(from, name)),
 		];
 		most = Math.max(most, owed ?? 0);
-		const alone = read !== undefined && lacksScratchAlone(read, names ?? []);
+		const alone = read !== undefined && comesWithout(read, names ?? []);
 		const waited = { start, known, came, least: ARRIVAL_WAIT_MS, most, alone };
 		const wait =
 			names === undefined

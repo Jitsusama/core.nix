@@ -284,61 +284,61 @@ held="$held isn't asked over a mark that may have been said again: Say You're Ba
 # made bare, the door taking no mark's time.
 barely="(the door takes no mark's time, so it was asked as a press asks)"
 if ! diff said - > differs << LINES; then
-$end 20: nothing was marked: nobody is there
-launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
-launcher: said back at the desk: marked here at 2026-12-12T22:00:00.000Z
-$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
-$end -1 by a fault: couldn't be started
-$end 20: the mark was made again
-$end 1: nothing was marked: an older door
-$end 1 by a fault: file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22; \
-stdout: pi-here: on the other stream
-$end 69: this machine's pi has no door for a press yet: tell a session
-$end 69: this machine's pi has no door for a press yet: tell a session
-$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z$told
-$keys 20: nothing was marked: nobody is there$told
-$keys 20: nothing was marked: nobody is there$told
-$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
+$end 20: "nothing was marked: nobody is there"
+launcher: said back at the desk: "marked here at 2026-12-12T21:00:00.000Z"
+launcher: said back at the desk: "marked here at 2026-12-12T22:00:00.000Z"
+$end 2 by a fault: "pi-here: back takes nothing after it; stdout: on the other stream"
+$end -1 by a fault: "couldn't be started"
+$end 20: "the mark was made again"
+$end 1: "nothing was marked: an older door"
+$end 1 by a fault: "file:///stood/pi-here.ts:3 | SyntaxError: stood in | Node.js v22; \
+stdout: pi-here: on the other stream"
+$end 69: "this machine's pi has no door for a press yet: tell a session"
+$end 69: "this machine's pi has no door for a press yet: tell a session"
+$end -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+launcher: said back by keys in use ten minutes: "marked here at 2026-12-13T19:29:00.000Z$told"
+$keys 20: "nothing was marked: nobody is there$told"
+$keys 20: "nothing was marked: nobody is there$told"
+$end -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+launcher: said back by keys in use ten minutes: "marked here at 2026-12-13T22:59:00.000Z$told"
 $held
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys 20: nothing was marked: nobody is there$told
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys 20: nothing was marked: nobody is there$told
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
-$end 69: this machine's pi has no door for a press yet: tell a session
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$end 20: nothing was marked: asked between
-$end 20: nothing was marked: asked before his keys
-$keys 20: nothing was marked: asked before his keys$told
-$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$end 2 by a fault: pi-here: back takes nothing after it; stdout: on the other stream
-$end 69: this machine's pi has no door for a press yet: tell a session
-$keys 20: nothing was marked: asked after presses that were no answer$told
-$end 20: nothing was marked: asked across two
-$keys 20: nothing was marked: asked across two$told
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys 20: nothing was marked: asked after a set back$told
-$keys 20: nothing was marked: said before a step, asked --marked 1797231540000
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
-$keys 20: nothing was marked: nobody is there$told
-$keys 23: nothing was marked: nobody is at the keys$told
-$keys 22: nothing was marked: a mark said since stands$told
-$keys 2 by a fault: pi-here: that time is none this door knows$told; stdout: on the other stream
-launcher: said back by keys in use ten minutes $barely: marked here at 2026-12-14T04:29:00.000Z
-$keys 69: this machine's pi has no door for a press yet: tell a session
-launcher: said back by keys in use ten minutes: marked here at 2026-12-14T03:50:00.000Z$told
-$end 20: nothing was marked: asked by a press
-$end 21: this is a cloud machine: press it there
-$keys 21: this is a cloud machine: press it there$told
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys 20: "nothing was marked: nobody is there$told"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys 20: "nothing was marked: nobody is there$told"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$end -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$end 2 by a fault: "pi-here: back takes nothing after it; stdout: on the other stream"
+$end 69: "this machine's pi has no door for a press yet: tell a session"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$end 20: "nothing was marked: asked between"
+$end 20: "nothing was marked: asked before his keys"
+$keys 20: "nothing was marked: asked before his keys$told"
+$end -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$end 2 by a fault: "pi-here: back takes nothing after it; stdout: on the other stream"
+$end 69: "this machine's pi has no door for a press yet: tell a session"
+$keys 20: "nothing was marked: asked after presses that were no answer$told"
+$end 20: "nothing was marked: asked across two"
+$keys 20: "nothing was marked: asked across two$told"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys 20: "nothing was marked: asked after a set back$told"
+$keys 20: "nothing was marked: said before a step, asked --marked 1797231540000"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys -1 by a fault: "a signal ended it; it left nothing on stderr or stdout"
+$keys 20: "nothing was marked: nobody is there$told"
+$keys 23: "nothing was marked: nobody is at the keys$told"
+$keys 22: "nothing was marked: a mark said since stands$told"
+$keys 2 by a fault: "pi-here: that time is none this door knows$told; stdout: on the other stream"
+launcher: said back by keys in use ten minutes $barely: "marked here at 2026-12-14T04:29:00.000Z"
+$keys 69: "this machine's pi has no door for a press yet: tell a session"
+launcher: said back by keys in use ten minutes: "marked here at 2026-12-14T03:50:00.000Z$told"
+$end 20: "nothing was marked: asked by a press"
+$end 21: "this is a cloud machine: press it there"
+$keys 21: "this is a cloud machine: press it there$told"
 LINES
   differed "said the press's and his keys' lines above marked <, meant those marked >," \
     "in that order"

@@ -21,7 +21,12 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { within } from "../sandbox/tree-git.ts";
-import { placeJudged, placeRefused } from "./arrival-place.ts";
+import { placedFor, placeRefused } from "./arrival-place.ts";
+import {
+	type BranchesCame,
+	branchesArrive,
+	branchesStayed,
+} from "./arrive-branches.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
@@ -52,8 +57,8 @@ import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
  */
 export const CATCHING_UP = 3600;
 
-/** What arriving says of one tree, as `pi-carry arrive` prints it. */
-export interface TreeLine {
+/** What arriving says of one tree, as `pi-carry arrive` prints it; of its other branches, as arrive-branches.ts does. */
+export interface TreeLine extends BranchesCame {
 	readonly kind: "tree";
 	readonly path: string;
 	readonly branch: string;
@@ -86,6 +91,16 @@ export interface TreeLine {
 	 * to be put aside, and not moved back.
 	 */
 	readonly stranded?: string;
+	/**
+	 * For a tree made as a folder's `src` on a room, why that folder
+	 * bears no mark of its hypha (tree-mark.ts).
+	 */
+	readonly unmarked?: string;
+	/**
+	 * For a tree made on a room, why its top couldn't be laid for
+	 * another account to enter (tree-top.ts).
+	 */
+	readonly topShut?: string;
 }
 
 /**
@@ -150,16 +165,12 @@ const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all
 export function ownInRoom(
 	tree: Pick<HandedTree, "path">,
 	here: Pick<Here, "home" | "trees" | "room">,
+	from?: string,
 ): boolean {
 	if (here.room === undefined) return false;
 	const path = underHome(tree.path, here.home);
-	const placed = placeJudged(
-		path,
-		here.home,
-		here.trees,
-		undefined,
-		here.room.trees,
-	);
+	const { home, trees, room } = here;
+	const placed = placedFor(path, home, trees, room.trees, from);
 	return !("refused" in placed) && placed.lies === "room";
 }
 
@@ -190,7 +201,7 @@ export async function arriveTree(
 		};
 	}
 	const judge = () =>
-		placeJudged(path, here.home, here.trees, undefined, here.room?.trees);
+		placedFor(path, here.home, here.trees, here.room?.trees, from);
 	const placed = judge();
 	if ("refused" in placed) {
 		return { ...line, did: "refused", why: placed.refused };
@@ -219,13 +230,19 @@ export async function arriveTree(
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
 			here.inTurn,
 		);
-		return { ...line, ...made };
+		// One found standing there is only read, so all it says of the tree's
+		// other branches is what its done file says stayed.
+		const stayed = made.did === "fetched" ? branchesStayed(tree) : {};
+		return { ...line, ...stayed, ...made };
 	}
 	const readied = await readyTree(exec, git, tree, from, path, here);
 	if (readied.kind === "refused") {
 		return { ...line, did: "refused", why: readied.why };
 	}
-	if (readied.kind === "already") return { ...line, did: "fetched" };
+	const along = () => branchesArrive(git, tree, from);
+	if (readied.kind === "already") {
+		return { ...line, ...(await along()), did: "fetched" };
+	}
 	const made = readied.kind === "cloned" || readied.kind === "cut";
 	// Only a tree made here takes the sparse checkout it left in; one
 	// already here keeps its own.
@@ -240,10 +257,11 @@ export async function arriveTree(
 			? await openWhereStood(git.run, git.said, path)
 			: undefined);
 	if (why === undefined) {
-		if (readied.kind === "cut") return { ...line, did: "cloned" };
+		const came = { ...line, ...(await along()) };
+		if (readied.kind === "cut") return { ...came, did: "cloned" };
 		return readied.kind === "cloned" && readied.unsure !== undefined
-			? { ...line, did: readied.kind, unsure: readied.unsure }
-			: { ...line, did: readied.kind };
+			? { ...came, did: readied.kind, unsure: readied.unsure }
+			: { ...came, did: readied.kind };
 	}
 	// A tree made here holds nothing of anyone's, so arriving again starts
 	// afresh; one cut leaves the checkout's branch where it stood.

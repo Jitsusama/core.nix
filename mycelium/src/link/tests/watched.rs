@@ -16,8 +16,9 @@
 //! of its own, as a worker does.
 //!
 //! `watched/` holds the other side of it: a held session no terminal
-//! is joined to, which nobody shows.
+//! is joined to, which nobody shows but an end that names it.
 
+mod in_view;
 mod unjoined;
 
 use super::*;

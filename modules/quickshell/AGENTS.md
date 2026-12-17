@@ -193,6 +193,20 @@ rather than the shell; its comment in [`checks/shell.nix`][checks] says which. A
 line qmllint still can't read because of them says so with a `qmllint
 disable` comment and the reason above it.
 
+A journal line that opens with `launcher:` is copied off the machine each hour
+for the cells that read how the launcher fared, through a filter that keeps
+a line's bare words as the launcher's own. So a text the shell was handed (a
+session's title, a daemon's why, a machine's, a program's or a window's
+name, a key Joel pressed) stands in such a line only quoted whole, by
+`Presented.quoted`, never sliced after and never between quotes written by
+hand. `every-launcher-sentence-quotes-what-it-was-given` fails a sentence
+that works out anything else, unless `launcher-sentences-said-bare.txt`
+lists it with why it may stand bare (a number, a clock's time, a session's
+address, a word of the launcher's own) and how many times its file says
+it, so a new sentence fails until its part is quoted or counted. The six
+that escape a text and then cut its quotes off are listed there as owed,
+and none is added.
+
 ## Checking
 
 A case goes in the first of these that can show it, cheapest first:

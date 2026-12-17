@@ -2,9 +2,9 @@
  * A seam belongs to a domain, never to an extension.
  *
  * The whole point of registering providers over the bus is that a
- * consumer needs the library and never another extension. A Meteorite
+ * consumer needs the library and never another extension. A Elsewhere
  * provider lives in a different package from the review tools and must
- * still be able to join; a World tree provider must join the working
+ * still be able to join; a Wharf tree provider must join the working
  * layer without importing the extension that hosts it. Both of those
  * hold only while two things stay true: the bus names are declared by
  * the library, and no extension reaches into a sibling.
@@ -99,6 +99,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"jobs:carried:v1",
 			"jobs:finished:v1",
 			"jobs:leave:v1",
+			"jobs:move-above:v1",
 			"jobs:steer-waiting:v1",
 			"jobs:steered:v1",
 			"jobs:take-up:v1",
@@ -126,6 +127,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:fault-road-taken:v1",
 			"session:footer-laid:v1",
 			"session:footer:v1",
+			"session:guard-report:v1",
 			"session:landed:v1",
 			"session:merge-faulted:v1",
 			"session:naming-taken-back:v1",

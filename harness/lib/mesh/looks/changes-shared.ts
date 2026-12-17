@@ -15,7 +15,11 @@
  * last read it to stand, in a record beside this machine's own
  * (`saidElsewhereBeside`), which every reader of a quest's changes
  * reads after its own (`ownChanges`): a change this machine keeps
- * itself stands as this machine read it, whatever a file says of it.
+ * itself stands as this machine read it, whatever a file says of it,
+ * but one a carry brought that no ask here has read (as-left.ts).
+ * An arrival makes the second half alone, as it keeps what its carry
+ * named ({@link takeQuestsSaid}), so the first count after it reads
+ * what the machine left said and waits on no pass.
  *
  * What another machine said is kept as this machine keeps its own, a
  * file a change and its standing beside it, so a change another
@@ -108,6 +112,12 @@ export interface SharePass {
 	readonly unkept?: boolean;
 }
 
+/** A take of what a quest's other machines said, this machine's own left unwritten. */
+export type SaidTake = Pick<
+	SharePass,
+	"ownChanges" | "questDir" | "quest" | "machine" | "now"
+>;
+
 /** What one pass read of a quest's other machines. */
 export interface ShareRead {
 	/**
@@ -194,7 +204,7 @@ function takeStanding(
  * machine's own, answering the machines whose every row is kept there
  * now.
  */
-function takeSaid(pass: SharePass, view: SharedChangesView): Set<string> {
+function takeSaid(pass: SaidTake, view: SharedChangesView): Set<string> {
 	const taken = new Set<string>();
 	if (view.from.length === 0) return taken;
 	const dir = saidElsewhereBeside(pass.ownChanges);
@@ -247,17 +257,37 @@ export function shareQuestChanges(pass: SharePass): ShareRead {
 	} catch {
 		// Unwritable or unreadable now: written at the next pass.
 	}
+	return saidTaken(pass);
+}
+
+/** The other machines' files of `take`'s quest taken in, and what was read of them. */
+function saidTaken(take: SaidTake): ShareRead {
 	const view = sharedChangesFrom(
-		pass.questDir,
-		pass.quest,
-		pass.machine,
-		pass.now,
+		take.questDir,
+		take.quest,
+		take.machine,
+		take.now,
 	);
-	const taken = takeSaid(pass, view);
+	const taken = takeSaid(take, view);
 	const whole = view.from
 		.filter((one) => saysWhole(one) && taken.has(one.machine))
 		.map((one) => one.machine);
 	return { whole: new Set(whole), unread: view.unread };
+}
+
+/**
+ * The second half of a pass alone: what the other machines of
+ * `take`'s quest wrote beside its record taken in beside this
+ * machine's own record, by the reading and the bounds a pass has, and
+ * nothing of this machine's own written there. Answers as a pass
+ * does, nothing where this machine doesn't hold the quest or `quest`
+ * is no quest's id.
+ */
+export function takeQuestsSaid(take: SaidTake): ShareRead {
+	if (!QUEST_FOLDER.test(take.quest) || !isFolder(take.questDir)) {
+		return NOTHING_READ;
+	}
+	return saidTaken(take);
 }
 
 /** The file that says which UTC day a machine's record was last swept. */

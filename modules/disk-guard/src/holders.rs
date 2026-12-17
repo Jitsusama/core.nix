@@ -669,7 +669,7 @@ fn says(holder: &Holder, home: Option<&Path>) -> String {
     let said = held(holder, home);
     let said = match holder.over {
         Some(budget) => format!(
-            "{said} That's past the {} a quest's scratch is meant to stay under.",
+            "{said} That's past the {} a hypha's scratch is meant to stay under.",
             shown(budget)
         ),
         None => said,
@@ -741,7 +741,7 @@ fn why(place: &Place, kept: &[(PathBuf, Use)]) -> String {
         (Some(Use::Unknown(pid)), _) => {
             format!("process {pid} may be using it, and the guard can't read what it does")
         }
-        (_, Kind::Quest) => "its quest is still open, or only just finished".to_owned(),
+        (_, Kind::Quest) => "its hypha is still open, or only just finished".to_owned(),
         (_, Kind::Containers) => "podman prunes only images no container uses".to_owned(),
         (_, Kind::Cache) => "it's empty, or being refilled".to_owned(),
         _ => "nothing in it is a build or cache the guard clears".to_owned(),

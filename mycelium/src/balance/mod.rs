@@ -53,12 +53,12 @@ mod part;
 mod shown;
 mod would;
 
-pub use hours::{Busiest, Mean, Needed, Stretch, over, stretch_said, within};
+pub use hours::{Busiest, Mean, Needed, Stretch, Waited, Weighed, over, stretch_said, within};
 pub use moves::WouldMove;
 pub use pack::{Emptiest, Lacks, Overhead, Pack, Unsaid, Verdict, VerdictHeld};
 pub use paid::Paid;
 pub use shown::said;
-pub use would::{Act, Would};
+pub use would::{Act, Would, at_work};
 
 /// The name of these measures' definitions, said in every reading.
 pub const MEASURES: &str = "balance/2";

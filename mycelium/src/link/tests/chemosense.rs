@@ -2,8 +2,11 @@
 //! say a need's words, asked for a session of a worker's that this
 //! machine's own book of starts started. Home judges who asks before
 //! its node hears of it, asks its node whether the hold reads as here
-//! and only then the ask its own socket takes, answers one at a time
-//! and leaves a quest its turn, and says no word asked in its log.
+//! and only then the ask its own socket takes, answers one at a time,
+//! one asked meanwhile waiting its turn, and leaves a quest its turn,
+//! and says no word asked in its log, and why it refused one. A
+//! worker beside this one whose link proved its name is answered as
+//! a worker of its own is, since their maker may be asleep.
 
 // The session that asks, its hold, and what skiff's node says of that
 // hold are those a quest is asked for, since one judge reads both.
@@ -216,37 +219,42 @@ fn said_since(before: usize) -> Vec<String> {
 // A cell on a worker machine lacks context its maker's records
 // hold, and with no ask to cross a link finds the quest that holds it
 // only by a file's copy. The words cross, the maker's node reads its
-// own records, and rows come back.
+// own records, and rows come back. A worker whose maker sleeps asks
+// the workers beside it, each of the one realm and proved to the
+// other by its key: a session on one is answered by the other what
+// its maker would answer it.
 #[tokio::test]
 async fn a_session_this_machines_book_started_is_answered_which_of_its_quests_say_the_words() {
-    let mut home = Home::linked().await;
-    let before = crate::lines::said().len();
+    for mut home in [Home::linked().await, beside(YES).await] {
+        let before = crate::lines::said().len();
 
-    let asked = sought(1, &["night", "repack"], 5, &runs());
-    let (answer, heard) = home.answers(1, asked).await;
+        let asked = sought(1, &["night", "repack"], 5, &runs());
+        let (answer, heard) = home.answers(1, asked).await;
 
-    assert_eq!(
-        answer,
-        skiff_said(&of_its_records()),
-        "the node's own answer, under the name the link knows skiff by"
-    );
-    assert_eq!(
-        heard,
-        [
-            json!({"ReadsAsHere": {"machine": "tern", "held": HELD, "session": SESSION}}),
-            json!({"Chemosense": {"words": ["night", "repack"], "most": 5}}),
-        ],
-        "the node is asked of the hold once, and then the ask its own socket takes"
-    );
-    let line = format!(
-        "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, which its node \
-         answered, naming {OURS}"
-    );
-    assert_eq!(
-        said_since(before),
-        [line],
-        "the log says who asked, how many words and which quests were named, and never a word"
-    );
+        assert_eq!(
+            answer,
+            skiff_said(&of_its_records()),
+            "the node's own answer, under the name the link knows skiff by"
+        );
+        assert_eq!(
+            heard,
+            [
+                json!({"ReadsAsHere": {"machine": "tern", "held": HELD, "session": SESSION}}),
+                json!({"Chemosense": {"words": ["night", "repack"], "most": 5}}),
+            ],
+            "the node is asked of the hold once, and then the ask its own socket takes"
+        );
+        let line = format!(
+            "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, which its node \
+             answered, naming {OURS}"
+        );
+        assert_eq!(
+            said_since(before),
+            [line],
+            "the log says who asked, how many words and which quests were named, and never a \
+             word"
+        );
+    }
 }
 
 // Who asks is judged by what the link knows and what the ask says,
@@ -263,8 +271,13 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
                   ask names no hold";
     let untaken = "skiff takes no word of tern's of the hold a session runs in over this link, \
                    so it answers it no chemosense";
-    let not_made = "skiff answers a chemosense only for its workers and the machines it made, \
-                    and tern is neither";
+    let not_made = "skiff answers a chemosense only for its workers, the machines it made and \
+                    the workers beside it, and tern is none of them";
+    let longest = not_made.len() + 2 * 63 - "skiff".len() - "tern".len();
+    assert!(
+        longest < 240,
+        "a refusal under 240 whatever the names: {longest}"
+    );
     let many = "a chemosense asks 1 to 5 rows as `most`, and this one asks 6: ask again with \
                 `most` from 1 to 5";
     for (tern, asked, refusal) in [
@@ -274,11 +287,39 @@ async fn who_asks_a_chemosense_is_judged_before_this_machines_node_hears_of_it()
         (Tern::Booked, sought(1, &words, 6, &runs()), many),
     ] {
         let mut home = Home::over(tern, node(), true).await;
+        let before = crate::lines::said().len();
 
         let answered = home.answers(1, asked).await;
 
         assert_eq!(answered, (Err(refusal.to_owned()), Vec::new()));
+        // A refusal logged with no why can't be told from a fault
+        // by whoever reads the log of the machine that refused.
+        let logged = said_since(before).join("\n");
+        assert!(
+            logged.ends_with(&format!(", and was refused: {refusal}"))
+                || logged.contains("whose session doesn't read as here ("),
+            "the log says why it was refused: {logged}"
+        );
     }
+    let mut skiff = beside(YES).await;
+    assert_eq!(
+        skiff.answers(1, sought(1, &words, 5, &json!({}))).await,
+        (Err(unheld.to_owned()), Vec::new()),
+        "a worker beside it whose ask names no hold proves no session either"
+    );
+    // A machine a link proves that is no worker beside is read a
+    // hypha whose README names the realm. What a chemosense matches
+    // is bounded by no README, so it is answered none.
+    let lasting = Stood {
+        declares: Some(false),
+        ..A_MADE
+    };
+    let mut skiff = keyed(lasting, YES).await;
+    assert_eq!(
+        skiff.answers(1, sought(1, &words, 5, &runs())).await,
+        (Err(not_made.to_owned()), Vec::new()),
+        "a lasting machine answers none to a machine its link proved alone"
+    );
 }
 
 #[tokio::test]
@@ -288,26 +329,62 @@ async fn a_hold_this_machines_book_doesnt_read_as_here_is_answered_no_chemosense
         chemosense: nodes_answer(&of_its_records()),
         waits: None,
     };
-    let mut home = Home::over(Tern::Booked, node, true).await;
-    let before = crate::lines::said().len();
+    let booked = Home::over(Tern::Booked, node, true).await;
+    for mut home in [booked, beside(STRICT).await] {
+        let before = crate::lines::said().len();
 
-    let asked = sought(1, &["night", "repack"], 5, &runs());
-    let (answer, heard) = home.answers(1, asked).await;
+        let asked = sought(1, &["night", "repack"], 5, &runs());
+        let (answer, heard) = home.answers(1, asked).await;
 
-    let refusal = "skiff answers a chemosense for a session of tern's as it would for the same \
-                   session here, by the fence skiff's own book of starts wrote for its hold, \
-                   and no hold of tern's in that book reads so: that hold was started strict";
-    assert_eq!(answer, Err(refusal.to_owned()));
-    assert_eq!(
-        heard,
-        [json!({"ReadsAsHere": {"machine": "tern", "held": HELD, "session": SESSION}})],
-        "the node is asked of the hold, and no chemosense"
-    );
-    let line = format!(
-        "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, whose session doesn't \
-         read as here (that hold was started strict), and was refused"
-    );
-    assert_eq!(said_since(before), [line]);
+        let refusal = "skiff answers a chemosense for a session of tern's as it would for the \
+                       same session here, by the fence skiff's own book of starts wrote for \
+                       its hold, and no hold of tern's in that book reads so: that hold was \
+                       started strict";
+        assert_eq!(answer, Err(refusal.to_owned()));
+        assert_eq!(
+            heard,
+            [json!({"ReadsAsHere": {"machine": "tern", "held": HELD, "session": SESSION}})],
+            "the node is asked of the hold, and no chemosense"
+        );
+        let line = format!(
+            "mycelium: tern asked skiff a chemosense of 2 words, for {BY:?}, whose session \
+             doesn't read as here (that hold was started strict), and was refused"
+        );
+        assert_eq!(said_since(before), [line]);
+    }
+}
+
+/// Skiff's link with tern, a worker beside it that linked by a key
+/// of its own and reads a chemosense's answer: skiff's node says
+/// `reads` of any hold and [`of_its_records`] to a chemosense.
+async fn beside(reads: &'static str) -> Home {
+    keyed(A_MADE, reads).await
+}
+
+/// Skiff as `stood`, linked by tern as [`beside`] says.
+async fn keyed(stood: Stood, reads: &'static str) -> Home {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("skiff");
+    let here = quests_given_to_tern(&kept, &[OURS]);
+    let mut opening = tern_opening(Some(declares(true)));
+    let mut hello = serde_json::to_value(&opening[0]).expect("tern's hello");
+    hello["Hello"]["chemosense"] = json!(true);
+    opening[0] = serde_json::from_value(hello).expect("a hello");
+    let (_, lines, writing, _) = skiff_linked_by_tern(&kept, here, stood, &opening).await;
+    // Skiff's node answers as it is told to here, and tells of each
+    // ask: it listens where the node that link was made with did.
+    std::fs::remove_file(kept.join("node.sock")).expect("the first node's socket gone");
+    let says = Says {
+        reads,
+        chemosense: nodes_answer(&of_its_records()),
+        waits: None,
+    };
+    Home {
+        asks: node_at(&kept.join("node.sock"), says),
+        lines,
+        writing,
+        _kept: dir,
+    }
 }
 
 // A chemosense reads none of this machine's marks, ledgers or
@@ -329,7 +406,9 @@ async fn a_link_that_holds_no_places_of_its_quests_answers_a_chemosense_through_
 
 // One session asking in a loop would otherwise hold both of the turns
 // quests are answered in, and every quest tern asked meanwhile would
-// be told to ask again.
+// be told to ask again. A second chemosense asked meanwhile, as two
+// recalls a session makes at once are, waits for its turn: refused
+// at once, its session would read this machine as silent.
 #[tokio::test]
 async fn one_chemosense_is_answered_at_a_time_and_a_quest_asked_meanwhile_has_its_turn() {
     let waits = Arc::new(tokio::sync::Semaphore::new(0));
@@ -348,29 +427,31 @@ async fn one_chemosense_is_answered_at_a_time_and_a_quest_asked_meanwhile_has_it
         "the first is with the node"
     );
 
-    let (second, heard) = home.answers(2, sought(2, &words, 5, &runs())).await;
-    let (quest, _) = home.answers(3, quest_asked(3)).await;
+    says_to(&mut home, sought(2, &words, 5, &runs())).await;
+    says_to(&mut home, quest_asked(3)).await;
+    let meanwhile = started_for(&mut home.lines, &[3]).await;
 
-    assert_eq!(
-        (second, heard),
-        (
-            Err("skiff answers tern one chemosense at a time; ask again".to_owned()),
-            Vec::new()
-        ),
-        "a second is refused while the first is with the node, which hears nothing of it"
-    );
     assert!(
-        matches!(quest, Ok(Response::Hypha(_))),
-        "a quest asked meanwhile is answered: {quest:?}"
+        matches!(meanwhile.get(&3), Some(Ok(Response::Hypha(_)))),
+        "a quest asked meanwhile is answered: {meanwhile:?}"
+    );
+    assert_eq!(
+        meanwhile.get(&2),
+        None,
+        "a second is answered nothing while the first is with the node: it waits"
+    );
+    let heard: Vec<Value> = std::iter::from_fn(|| home.asks.try_recv().ok()).collect();
+    assert!(
+        heard.iter().all(|asked| asked.get("Chemosense").is_none()),
+        "and the node hears nothing of it yet: {heard:?}"
     );
     waits.add_permits(2);
-    let first = started_for(&mut home.lines, &[1]).await.remove(&1);
-    assert_eq!(first, Some(skiff_said(&of_its_records())));
-    let (after, _) = home.answers(4, sought(4, &words, 5, &runs())).await;
+    let both = started_for(&mut home.lines, &[1, 2]).await;
+    assert_eq!(both.get(&1), Some(&skiff_said(&of_its_records())));
     assert_eq!(
-        after,
-        skiff_said(&of_its_records()),
-        "the turn is let go once the first's line is written"
+        both.get(&2),
+        Some(&skiff_said(&of_its_records())),
+        "the second has its turn once the first's line is written"
     );
 }
 

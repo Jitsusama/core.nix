@@ -53,13 +53,14 @@ for a field that doesn't hold: an id nobody has, another
 peer's message to replace, or what cannot be a group is left
 out and said. Four sends are refused for what they say: one to the home of a
 peer that stopped this one (see [Stop](stop.md)), and a question to the
-orchestrator that asks for the person's hands (a touch, a
+person's steward, by `person` or by its address, that asks
+for the person's hands (a touch, a
 paste, a sign-in, a sitting) without a line "his acts: N;
 the fewest: M", with a reason when N is more
 ([`joels-hands.ts`](../joels-hands.ts)). One sitting on 14
 November spread a paste over four approvals, uncounted.
 And a question to the
-orchestrator asking for an act of his (a post, a review, an
+steward asking for an act of his (a post, a review, an
 approval, a merge) that its record already says is done:
 the pull request or Slack place it names is read, each
 probe within five seconds, and anything unread lets the
@@ -79,23 +80,19 @@ by a replacement where it went, and the machine's group says
 its own refusal
 ([`askedWhole`](../../../lib/mesh/thread.ts)).
 
-One send goes and is said to its sender: an orchestrator's
-question that limits a verdict in the person's
-name (approve, block, request changes, comment-only)
-without its source: his words quoted just after his name, a
-message id, a standing rule on something, a document or a
-skill by its name, or an owner's ruling by address. The
-answer names the sentence, for a second message to mend. A
-question, a draft review and an outright ban on posting are
-left alone
+Until 16 December an orchestrator's question that limited
+a verdict in the person's name (approve, block, request
+changes, comment-only) without its source was said to its
+sender, since its question was an order to the sessions it
+led; on 16 November one told a review cell to post no
+approval or block, which he had never asked. No session
+orders another, so a question goes as any peer's ask and
+is weighed as one. A start's note is still read for such
+a limit
 ([`unasked-limits.ts`](../../../lib/orchestration/unasked-limits.ts)).
-On 16 November one told a review cell to post no approval
-or block, which he had never asked. Until 8 December such a
-send was refused whole; on 7 December that held back an
-order carrying a rule of the person's own, a turn lost
-while he watched.
 
-So does a send that puts work off to a day or an hour
+One send goes and is said to its sender: one that puts
+work off to a day or an hour
 still to come, the sender's or a peer's ("mine by 18:00Z
 Mon 21 Dec", "Friday's head", "due Tue", "tomorrow"): the
 answer names the words and says what an open row is

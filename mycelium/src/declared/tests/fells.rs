@@ -1,5 +1,6 @@
 //! A machine declares the program that takes down a tree its `cut`
-//! made, beside the cut and the maker of a sprout's own folder.
+//! made, beside the cut and the maker of a sprout's own folder; and
+//! the program that cuts a tree of a repository it has a checkout of.
 
 use std::fs;
 
@@ -44,6 +45,38 @@ fn a_machine_declares_what_takes_a_tree_down_beside_its_cut() {
         said["trees"]["own"], "/nix/store/own/bin/own",
         "and the maker of a sprout's own folder"
     );
+}
+
+// A cell whose work is in another repository names it, and the
+// machine it begins on cuts a tree of its own checkout of that one:
+// by a program of its own, since the one that cuts a zone's tree is
+// given a path within one checkout. The machine declares it beside
+// the others, and its node says it again to its realm, so a machine
+// beside knows which machines cut one before it asks.
+#[test]
+fn a_machine_declares_what_cuts_a_tree_of_a_repository_beside_its_cut() {
+    let said =
+        said_with(r#"{"cut": "/nix/store/cut/bin/cut", "repository": "/nix/store/of/bin/cut-of"}"#);
+    assert_eq!(
+        said["trees"]["repository"], "/nix/store/of/bin/cut-of",
+        "the program reads as declared, and is said again when written out"
+    );
+    assert_eq!(
+        said["trees"]["cut"], "/nix/store/cut/bin/cut",
+        "beside the way to cut a zone's tree"
+    );
+    for unsaid in [
+        "",
+        r#", "repository": 7"#,
+        r#", "repository": "bin/cut-of""#,
+    ] {
+        let said = said_with(&format!(r#"{{"cut": "/nix/store/cut/bin/cut"{unsaid}}}"#));
+        assert_eq!(
+            (&said["trees"]["cut"], said["trees"].get("repository")),
+            (&serde_json::json!("/nix/store/cut/bin/cut"), None),
+            "one unsaid or no whole path is left out, and the cut stands beside{unsaid}"
+        );
+    }
 }
 
 // A build from before the word reads none, and a later one may be

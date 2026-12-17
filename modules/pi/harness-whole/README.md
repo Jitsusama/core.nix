@@ -4,7 +4,9 @@ The harness as one folder of the store, for a machine that takes it as a
 built path rather than from a checkout. `package.nix` builds it from this
 repository's `harness/` folder, less its tests and what a machine with no
 person's sign-ins leaves out, with its production dependencies; says inside
-it the commit and the time it is given; and runs `made-ahead.mjs` to keep
+it the commit and the time it is given; lays `bin/own-pain`, the one
+command a program with no session says its own pain by, on the node the
+harness was built with; and runs `made-ahead.mjs` to keep
 what pi's loader would otherwise turn at every start. The flake offers it as
 `packages.x86_64-linux.harness`, of the flake's own commit, and as
 `lib.harnessAt`, of a commit and a time given. `checks.nix` builds it for no

@@ -23,6 +23,7 @@ use crate::ready;
 use crate::realm::{Cell, Realm};
 use crate::row::{self, Place, Row};
 use crate::session::{self, Session};
+use crate::spoken::Spoken;
 use crate::standing::{self, Standing, Stands, Stuck};
 
 /// Every act a cell's row may offer, in the order every kind keeps: its
@@ -141,24 +142,56 @@ fn carried(realm: &Realm, carry: &Value) -> String {
     crate::carries::noted(carry, carrier(realm, carry), &realm.inputs.words)
 }
 
+/// The reasons a cell is said stuck for, each with the key of the words
+/// Cells says it in: the three a node says of a session (mycelium's
+/// `record/stuck.rs`), then the six a session says of itself (the
+/// harness's `presence-stuck.ts`).
+const WHYS: [(&str, &str); 9] = [
+    ("gone", "stuckGone"),
+    ("carry-stuck", "stuckCarry"),
+    ("not-presenting", "stuckNotPresenting"),
+    ("turn-failed", "stuckTurnFailed"),
+    ("calls-refused", "stuckCallsRefused"),
+    ("call-held", "stuckCallHeld"),
+    ("peer-silent", "stuckPeerSilent"),
+    ("job-late", "stuckJobLate"),
+    ("step-silent", "stuckStepSilent"),
+];
+
+/// Why `stuck`, a node's or a session's word that a cell is, holds it:
+/// its `why` in the place's words, then the one line it says of what it
+/// is stuck on (`of`) where it says one. A reason not read here is said
+/// so in plain words and its key never drawn, since the set grows with
+/// the nodes and harnesses that say it. None where it says no reason.
+fn why_said(spoken: &Spoken, stuck: &Value) -> Option<String> {
+    let why = stuck.get("why")?.as_str().filter(|why| !why.is_empty())?;
+    let key = WHYS.iter().find(|(said, _)| *said == why);
+    let key = key.map_or("stuckUnread", |(_, key)| key);
+    let words = spoken.word(&format!("agents:cells/{key}"));
+    let of = stuck.get("of").and_then(Value::as_str);
+    let of = of.map(drawer::one_line).unwrap_or_default();
+    Some(Spoken::dotted(&[words, of]))
+}
+
 /// What holds a stuck cell, in words alone, as its page and its drawer
-/// say what it waits on: the node's reason, the job that is past its
-/// time by the label its session gave it, or what its carry's own row
-/// notes. None where `cell` isn't stuck or what holds it says nothing.
+/// say what it waits on: the node's or its session's reason in the
+/// place's words (`why_said`), the job that is past its time by the
+/// label its session gave it, or what its carry's own row notes. None
+/// where `cell` isn't stuck or what holds it says nothing.
 pub fn held_on(realm: &Realm, cell: &Cell) -> Option<String> {
     let said = match realm
         .stuck(cell)
         .filter(|_| cell.stands == Standing::Stuck)?
     {
-        Stuck::Said(stuck) => drawer::one_line(stuck.get("why")?.as_str()?),
+        Stuck::Said(stuck) => why_said(&realm.inputs.words.places, stuck)?,
         Stuck::Late(wait, _) => drawer::one_line(wait.get("label")?.as_str()?),
         Stuck::Carry(carry) => carried(realm, carry),
     };
     (!said.is_empty()).then_some(said)
 }
 
-/// What a stuck cell's row notes: why it's stuck. The node's reason as
-/// it words it; for a job past its time that it is, in Asked For's own
+/// What a stuck cell's row notes: why it's stuck. The node's reason, or
+/// its session's, in the place's words; for a job past its time that it is, in Asked For's own
 /// words for it, and since when, an instant the shell words (its
 /// label is the drawer's); for a carry what Carried's own row notes,
 /// so the fact reads the same in both places. None where `cell` isn't

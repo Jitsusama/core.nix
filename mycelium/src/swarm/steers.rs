@@ -782,7 +782,7 @@ mod tests {
         assert_eq!(
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),
             Err(
-                "nothing in the swarm is named reef-pause: Harbour's quest gives it that name, \
+                "nothing in the swarm is named reef-pause: Harbour's hypha gives it that name, \
                  held back as it's drawn as one of swarm's acts; ask for it by its address, \
                  HARBOR"
                     .to_owned()
@@ -803,7 +803,7 @@ mod tests {
         assert_eq!(
             aim(&swarm, Act::Pause, "tide;plan").map(|aimed| addresses(&aimed).len()),
             Err(format!(
-                "nothing in the swarm is named tide;plan: Tide;plan's quest gives it that name, \
+                "nothing in the swarm is named tide;plan: Tide;plan's hypha gives it that name, \
                  {why}; ask for it by its address, HARBOR"
             )),
             "a held-back name named no way to reach its team"
@@ -823,7 +823,7 @@ mod tests {
         assert_eq!(
             aim(&swarm, Act::Pause, "tide;plan").map(|aimed| addresses(&aimed).len()),
             Err(format!(
-                "nothing in the swarm is named tide;plan: Tide;plan's quest gives it that name, \
+                "nothing in the swarm is named tide;plan: Tide;plan's hypha gives it that name, \
                  {why}; ask for it by its title"
             )),
             "an address a session takes was offered for its team"
@@ -841,7 +841,7 @@ mod tests {
         assert_eq!(
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),
             Err(format!(
-                "nothing in the swarm is named reef-pause: Harbour's quest gives it that name, \
+                "nothing in the swarm is named reef-pause: Harbour's hypha gives it that name, \
                  {why}; ask for it by its address, HARBOR"
             )),
             "a held-back name steered a team found by its title"
@@ -852,7 +852,7 @@ mod tests {
         assert_eq!(
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),
             Err(format!(
-                "nothing in the swarm is named reef-pause: the quests of Reef and Harbour each \
+                "nothing in the swarm is named reef-pause: the hyphae of Reef and Harbour each \
                  give their team that name, {why}; ask for one by its address, REEF01 or \
                  HARBOR"
             )),

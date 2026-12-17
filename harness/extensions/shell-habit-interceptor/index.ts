@@ -15,9 +15,13 @@
  * 6 December it refused such a call, and of 546 refusals in the week
  * before, 436 came back with the sleep dropped and 71 sent to the
  * background, each a turn spent on what the guard could do itself.
- * Where a call can't be handed off (under a script's call, in a print
- * or JSON run, or with no job host) it is refused as before, since
- * background there would run it in place and say nothing true. It is
+ * A call under a script's can't be handed off, since it must answer
+ * the script, so the script is sent to the background in its place
+ * and the call runs as written: until 17 December it was refused, in
+ * words that named a background a script's call hasn't got. Where
+ * nothing can be handed off (in a print or JSON run, or with no job
+ * host) it is refused as before, since background there would run it
+ * in place and say nothing true, and the refusal says so. It is
  * mended only once every other check here has let the call through. A
  * pause that spins a core is still refused wherever it runs.
  *
@@ -68,11 +72,22 @@ import {
 	withoutOutputCut,
 } from "../../lib/internal/shell/shell-habits.ts";
 import { couldHandOff } from "../../lib/jobs/hand-off.ts";
+import { askMoveAbove } from "../../lib/jobs/move-above.ts";
 import { stripHeredocBodies, stripShellData } from "../../lib/shell/index.ts";
 
 /** What a call sent to the background for its sleep says in its result. */
 const SENT_BACK =
 	"It sleeps ten seconds or more, so it was sent to the background rather than hold the session; its result arrives as a message of its own.";
+
+/** How a script sent to the background for a call's sleep opens its answer. */
+const SLEEPS_UNDER = "A call it made sleeps ten seconds or more";
+
+/**
+ * What the guard reports of such a call. Its own result says nothing
+ * of it, since the script reads that, and the script's answer does.
+ */
+const ABOVE_SENT_BACK =
+	"It sleeps ten seconds or more under a script's call, so the script was sent to the background rather than hold the session.";
 
 export default function shellHabitInterceptor(pi: ExtensionAPI) {
 	declareGuards(
@@ -151,34 +166,30 @@ export default function shellHabitInterceptor(pi: ExtensionAPI) {
 						)
 					: {};
 			if (rewrite.refusal) return rewrite.refusal;
+			const handsOff = couldHandOff(event.toolCallId, ctx.mode, pi.events);
 			const sleep = inBackground(event.input)
 				? undefined
-				: sleepRefusal(stripped);
+				: sleepRefusal(stripped, handsOff);
 			if (sleep) {
-				const verdict = { block: true as const, reason: sleep };
-				if (!couldHandOff(event.toolCallId, ctx.mode, pi.events)) {
-					const refused = refusalUnder(
-						GUARDS.sleep.name,
-						verdict,
-						"A long sleep",
-						command,
-					);
-					if (refused) return refused;
-				} else {
-					const input = event.input;
-					const mended = mendUnder(
-						GUARDS.sleep.name,
-						verdict,
-						"A long sleep",
-						() => {
+				const input = event.input;
+				const mended = mendUnder(
+					GUARDS.sleep.name,
+					{ block: true as const, reason: sleep },
+					"A long sleep",
+					() => {
+						if (handsOff) {
 							Object.assign(input, { background: true });
 							return SENT_BACK;
-						},
-						command,
-					);
-					if (mended.refusal) return mended.refusal;
-					if (mended.mended) sentBack.add(event.toolCallId);
-				}
+						}
+						// It answers the call it runs under, which may move instead.
+						return askMoveAbove(pi.events, event.toolCallId, SLEEPS_UNDER)
+							? ABOVE_SENT_BACK
+							: undefined;
+					},
+					command,
+				);
+				if (mended.refusal) return mended.refusal;
+				if (mended.mended === SENT_BACK) sentBack.add(event.toolCallId);
 			}
 			// Said last: a call a check above refused ran nothing.
 			const lines = [stashed.say?.(), rewrite.say?.()].filter(

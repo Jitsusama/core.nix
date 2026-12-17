@@ -4,9 +4,11 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
+use serde_json::Value;
+
 use super::{
-    Arrived, BACK_HERE, Crossed, Hands, Watched, named, of_sessions, owed_said, parked, runs,
-    session_id,
+    Arrived, BACK_HERE, Crossed, Failed, Hands, Saying, Step, Stood, Watched, named, of_sessions,
+    owed_said, parked, parts, plural, runs, session_id,
 };
 use crate::link::dial::quoted;
 use crate::record::{Session, State};
@@ -29,6 +31,55 @@ pub struct Arriving {
     pub said: Said,
     /// That it be ended there ([`Hands::end_arrival`]).
     pub end: Ends,
+}
+
+/// The answer step of a carry: waits until each of `arrived` runs on
+/// `to` ([`answered`]), with a wait of its own, and says how many do,
+/// or that none was started there. Ahead of that wait it asks the
+/// node of `here` to send the scratch parts of each whose done file
+/// names any ([`parts::asked`]), and it says how those fare beside
+/// how many run, waiting for none: a session is started ahead of its
+/// parts, so they fail no carry.
+pub(super) fn step<F: FnMut(&Value)>(
+    hands: &mut impl Hands,
+    (quest, here, to): (&str, &str, &str),
+    (arrived, watched): (&[Arrived], Option<Watched<'_>>),
+    said: &mut Saying<'_, F>,
+) -> Result<(), Failed> {
+    said.line(
+        Step::Answer,
+        Stood::Doing,
+        format!("waiting for each session started on {to} to run there"),
+    );
+    // A close that waited out a long turn leaves the starts there no
+    // less to do, so they get a wait of their own.
+    hands.wait_afresh();
+    let sends = parts::asked(hands, (quest, here, to), arrived);
+    let seen = (arrived, watched);
+    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
+        said.line(Step::Answer, Stood::Doing, waiting);
+    });
+    let parks = said.or_failed(Step::Answer, answering)?;
+    if arrived.is_empty() {
+        said.line(
+            Step::Answer,
+            Stood::Skipped,
+            format!("no session started on {to}"),
+        );
+    } else {
+        let running = plural(arrived.len() - parks, "session");
+        let sent = sends.said(hands, (quest, here, to));
+        said.line(
+            Step::Answer,
+            Stood::Done,
+            if parks == 0 {
+                format!("{running} running on {to}{sent}")
+            } else {
+                format!("{running} running on {to}, {parks} parked there{sent}")
+            },
+        );
+    }
+    Ok(())
 }
 
 /// Waits until each of `arrived` runs on `to`, as the node there says
@@ -178,7 +229,7 @@ pub(super) fn answered(
             let owed = crossed.ended_said(quest, to);
             let unheld = unheld(hands, (quest, here, to), watched, &rest);
             return Err(format!(
-                "{}{unread}{owed}{unheld}; a carry asked again carries only the quest's \
+                "{}{unread}{owed}{unheld}; a carry asked again carries only the hypha's \
                  trees and won't say whether they run, so look with `mycelium sessions`",
                 each.join("; ")
             ));

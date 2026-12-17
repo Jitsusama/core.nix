@@ -170,21 +170,21 @@ fn window_on(opens: Opens, size: (u16, u16)) -> Opened {
     window.reopening = reopening;
     let (sprouting, sprouted) = mpsc::channel();
     window.sprouting = sprouting;
-    // No test opens a page: what a window would is read here,
-    // and it has no opener until a test says it runs on a desk.
+    // No test opens a page: what a window would is read here, no opener until a test says a desk.
     let (hands, browsed) = mpsc::channel();
     window.browses = hands;
     window.opener = None;
-    // Nor does one read a clipboard: what a window would ask of
-    // it is read here, once a test says it runs on a desk.
+    // Nor does one read a clipboard: what it would ask one is read here, once a test says a desk.
     let (reads, copied) = mpsc::channel();
     window.clipboard.asks = reads;
     window.clipboard.with = Err(clipboard::Unread::Desk);
     let (sends, sent) = mpsc::channel();
     window.clipboard.sends = sends;
-    // Nor has its node said which machine it runs on, until a
-    // test says which.
+    // Nor has its node said which machine it runs on, until a test says which.
     window.clipboard.here = crossing::here::Here::default();
+    // Nor has its join run any while, however long a test takes, until one says it has.
+    let far = Instant::now() + Duration::from_hours(24);
+    window.rejoins.made(far);
     let (lowers, lowered) = mpsc::channel();
     window.lowers = lowers;
     window.clock = || NOW;
@@ -228,7 +228,7 @@ fn opens_on(script: &str, came: Came) -> Opens {
         shut: Vec::new(),
         tells: true,
         // The mirror, which needs him from the start, says no time.
-        waits: Some(Waits::new()),
+        waits: Some((Waits::new(), Vec::new())),
         last: Last::default(),
         shows: Shows::default(),
         seen: Seen::default(),
