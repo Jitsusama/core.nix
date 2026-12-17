@@ -209,27 +209,39 @@ fn judged_too(mut shared: Vec<String>, change: &[String], since: &[String]) -> V
     shared
 }
 
+/// Said once: that no plain merge is made here ([`merged_tree`]).
+static UNMADE: std::sync::Once = std::sync::Once::new();
+
 /// The tree merging `commit` into `main` in the repository at `folder`
 /// makes, which a head behind main lands as; none where they conflict.
 /// The merge is the plain one the host makes (`gits.rs`): a page
 /// marked to merge by union would else read as merged here where
 /// the host's merge clashes, and a yes stands past a page both
 /// moved on this answer alone. None too where no plain merge is made
-/// here (`unpinned.rs`), which is said as a merge that failed is.
+/// here (`unpinned.rs`): that is the same for every commit asked of
+/// until what it names is out, so it is said once, as what it is,
+/// where a merge that failed is said each time.
 pub(crate) fn merged_tree(folder: &Path, main: &str, commit: &str) -> Option<String> {
     let unmade = |why: &str| {
         eprintln!("merge-net: merging {commit} into {main} to judge it apart failed: {why}");
     };
-    let merged = crate::gits::plain(folder).and_then(|mut git| {
-        let asked = git.args(["merge-tree", "--write-tree", main, commit]);
-        asked
-            .output()
-            .map_err(|error| format!("running git: {error}"))
-    });
-    let merged = match merged {
-        Ok(merged) => merged,
+    let mut git = match crate::gits::plain(folder) {
+        Ok(git) => git,
         Err(why) => {
-            unmade(&why);
+            UNMADE.call_once(|| {
+                eprintln!(
+                    "merge-net: no plain merge is made here, so each merge that judges a \
+                     head apart reads as one that clashes: {why}"
+                );
+            });
+            return None;
+        }
+    };
+    let asked = git.args(["merge-tree", "--write-tree", main, commit]);
+    let merged = match asked.output() {
+        Ok(merged) => merged,
+        Err(error) => {
+            unmade(&format!("running git: {error}"));
             return None;
         }
     };

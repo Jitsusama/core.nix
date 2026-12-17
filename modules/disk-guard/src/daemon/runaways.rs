@@ -6,7 +6,7 @@ use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::running::Running;
 use super::steps::save_memory;
-use super::unrecorded::{has_room, holds_on, taken_as_frozen};
+use super::unrecorded::{has_room, holds_on, taken_as_frozen, unread_since};
 use super::{Guard, WRITING_WINDOW, Watched};
 use crate::WARNING_LEVEL;
 use crate::band::Band;
@@ -74,12 +74,15 @@ pub(super) fn thaw(
         // thaw refused again of a writer still frozen is tried a minute on
         // too, as each try costs three calls and a journal line; the first
         // is tried a step on, as a scope still freezing refuses briefly.
-        // One put off is owed its ask half a minute on.
+        // One put off is owed its ask half a minute on. One held with
+        // its open files unread is asked of them a minute on too.
         let asked = memory.unanswered.get(&frozen.unit).map(|(at, _)| *at);
         let put = owed_since(memory, &frozen.unit);
         let refusal = memory.thaws_refused.get(&frozen.unit);
         let again = refusal.filter(|(_, count)| *count > 1);
-        let refused = again.map(|(at, _)| *at);
+        let refused = again
+            .map(|(at, _)| *at)
+            .or_else(|| unread_since(memory, &frozen.unit));
         if paced(asked) || paced(put) || (roomy && paced(refused)) {
             silences.passed(&frozen.unit);
             still.push(frozen);
@@ -93,7 +96,7 @@ pub(super) fn thaw(
         // Read only for a thaw about to be made, and not at every
         // step one is put off: each look opens every file its
         // writer has open.
-        let roomy = roomy && !holds_on(&mut frozen, running, watched);
+        let roomy = roomy && !holds_on(&mut frozen, (running, watched), memory, tick);
         let (kept, outcome) = if roomy {
             match freeze.thaw(&frozen.unit) {
                 Ok(()) => {

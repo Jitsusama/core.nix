@@ -15,7 +15,11 @@
 //! on main has its run started, after each step of its own that still
 //! stands before the merge is said, so needs, a VM test it names or a
 //! draft are its writer's to settle beside the run's 13 minutes, not
-//! found out after them. Those steps say to run things at the head, and
+//! found out after them. Saying them asks nix how a VM test is built
+//! where a pass of it is kept only at an earlier commit of the change,
+//! once for a head (`carried/before/kept.rs`): seconds on a quiet
+//! machine and up to nix's limit under load, and the run starts after
+//! that. Those steps say to run things at the head, and
 //! the run's line to start nothing in its tree, so where one was said
 //! the writer is told where each is done, between the two: the run's
 //! line stays the last, which lock-follows keeps as why its pull

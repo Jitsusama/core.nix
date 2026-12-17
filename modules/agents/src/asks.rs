@@ -33,9 +33,11 @@ use serde_json::{Value, json};
 use crate::address;
 use crate::desk::{self, Desk};
 use crate::in_view::{self, InView};
+use crate::measured::Told;
 use crate::named;
 use crate::peered::Answers;
 use crate::sources::Heard;
+use crate::uses_far::Said;
 
 /// What answers a search or a name from the realm: the ask, the desk as
 /// it stands and the realm's name; none where what a realm is made from
@@ -370,7 +372,19 @@ pub fn shared(
         .and_then(Path::file_stem)
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let in_view = node.map_or_else(InView::untold, |node| InView::told(node.to_owned()));
+    // What another machine's node says its sessions use is heard as
+    // this machine's is, by the loop.
+    let hears = to.clone();
+    let tell = move |said| {
+        let told = match said {
+            Said::Asked(shown, at, pace) => Told::UsesAsked(shown, at, pace),
+            Said::Answered(answer) => Told::Uses(answer),
+        };
+        hears.send(Heard::Measured(told)).is_ok()
+    };
+    let in_view = node.map_or_else(InView::untold, |node| {
+        InView::told(node.to_owned()).asking(node.to_owned(), tell)
+    });
     let wake = move || {
         let _ = to.send(Heard::Asked);
     };

@@ -353,6 +353,29 @@ async fn a_key_is_said_to_no_end_but_a_worker_a_make_booked_that_says_the_word()
     heard_until(&mut lines, |frame| of_kind(frame, "SwearBy").is_some()).await;
 }
 
+// A key is of the way a make booked its worker over, and a line
+// sworn under it is judged by the makes this node's book holds: a
+// worker dialled at a place that is its name, which no make booked,
+// is said none, and the log says of no key withheld.
+#[tokio::test(start_paused = true)]
+async fn a_worker_at_a_place_of_its_name_that_no_make_booked_is_said_no_key() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let placed = (placed_by_its_name as Shaped, true);
+    let (_end, mut lines, _writing) =
+        skiff_linking_as(&skiff, (dir.path(), false), MADE, placed).await;
+    let heard = through_keeps(&mut lines, 2).await;
+    assert!(
+        !said_of_sworn(&heard),
+        "a worker no make booked is said a key, or something of sworn carries: {heard:?}"
+    );
+    let withheld = crate::lines::said_holding("is said no key to swear its carries by");
+    assert!(
+        withheld.is_empty(),
+        "the log says a key was withheld of a dial no make booked: {withheld:?}"
+    );
+}
+
 // A worker swears by the key the machine that made it says, over a
 // link a key a hand pinned proved: a key any other end says would
 // have it swear lines that end could forge.

@@ -70,6 +70,7 @@ mod frames;
 pub mod hands;
 pub mod here_watch;
 pub(crate) mod hyphae;
+pub mod lacks_watch;
 mod last_words;
 mod late;
 mod leaving;
@@ -113,11 +114,7 @@ pub mod ways;
 mod ways_passed;
 mod weigh;
 
-use std::collections::BTreeMap;
-use std::collections::BTreeSet;
-use std::collections::HashMap;
-use std::collections::HashSet;
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
@@ -224,16 +221,6 @@ pub enum Ending {
     /// The other end's machine handed over, and this end holds all it
     /// said, so the machine may be released.
     HandedOver,
-}
-
-/// What an end last said, with its machine, of whether the person
-/// is at it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum HereSaid {
-    /// Nothing yet: it has said no machine its node answered.
-    Unsaid,
-    /// This word, or that there is none.
-    Said(Option<facts::Here>),
 }
 
 /// What the way this end reached the other by makes of that end.
@@ -1417,8 +1404,8 @@ async fn run_paced<S: Store>(
         unended: BTreeSet::new(),
         told_first: HashSet::new(),
         health: health_of(starting.as_ref()),
-        moved: asks::biddings::wakes_of(starting.as_ref()),
-        here_said: HereSaid::Unsaid,
+        moved: asks::biddings::wakes_of(starting.as_ref(), &handed_on),
+        said_last: asks::biddings::SaidLast::default(),
         declared: declared_of(starting.as_ref()),
         guarded: node_away::guards_of(starting.as_ref()),
         heard_declared: declared_heard::DeclaredHeard::default(),
@@ -1511,6 +1498,7 @@ async fn run_paced<S: Store>(
         refused_once: 0,
         weigh_refused: 0,
         stands_refused: 0,
+        sessions_asked: stands::sessions_here::Asked::default(),
         secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
@@ -1628,6 +1616,7 @@ async fn run_paced<S: Store>(
                     Ok(())
                 }
                 () = looking.tick() => end.look(&mut writing).await,
+                () = Exchange::woken(&mut end.exchange) => end.look_at_share(&mut writing).await,
                 () = paced::until(end.pacing.due()) => end.send_presence(&mut writing).await,
                 () = own_health::moved(&mut end.health.told) => {
                     end.send_machine(&mut writing).await
@@ -1759,18 +1748,16 @@ fn paces() -> (tokio::time::Interval, Looking) {
 }
 
 /// When a link next looks at what it carries: at once as it opens, and
-/// then [`LOOK_EVERY`] after each look ended.
+/// then [`LOOK_EVERY`] after each look ended; its share alone looks
+/// sooner, as that wakes the link ([`Exchange::woken`]).
 ///
-/// Until 7 December 2026 this was an interval that delayed a missed
-/// look, and such a one counts from when a look began: a look that ran
-/// past [`LOOK_EVERY`] had the next due as it ended. The link's loop
-/// takes one of what is ready, by chance, so with a look always ready
-/// it heard about one frame a look and sent about one, however many
-/// waited. Counted from a look's end, every look leaves the rest of
-/// the loop a whole [`LOOK_EVERY`] to itself, whatever the look cost.
-/// That is time and no measure of work: one frame whose hearing takes
-/// as long, as a share's act on a slow disk may, spends it, and the
-/// look is ready beside whatever waits next.
+/// The link's loop takes one of what is ready, by chance. Counted from
+/// a look's start, the look after one that ran past [`LOOK_EVERY`] is
+/// ready as that one ends, and the loop hears about one frame a look
+/// and sends about one, however many wait. Counted from its end, every
+/// look leaves the rest of the loop a whole [`LOOK_EVERY`] to itself,
+/// whatever it cost: time and no measure of work, which one frame as
+/// slow to hear, as a share's act on a slow disk may be, spends whole.
 struct Looking {
     /// When the next look is due: none from the moment one is due
     /// until the loop first comes back for the next, which is when the
@@ -3235,6 +3222,8 @@ struct End<S: Store> {
     /// ask how sessions stand or what they use, each a bit, so each
     /// is said once while its link stands ([`Self::stands`]).
     stands_refused: u8,
+    /// What it keeps of the other end's asks of this machine's own sessions.
+    sessions_asked: stands::sessions_here::Asked,
     /// The reasons this end has said in its log that it refused a
     /// secret's value, each a bit, as those above
     /// ([`Self::secret`]).
@@ -3464,15 +3453,14 @@ struct End<S: Store> {
     health: OwnHealth,
     /// What tells this end that something else its machine says of
     /// itself moved, where its node keeps it in its own process
-    /// ([`Asks::machine_moved`]): it says its machine again at once,
-    /// as for its health. None for an end that runs apart from the
-    /// node, which says it at its next keep.
+    /// ([`Asks::machine_moved`]) or writes it so over the connection
+    /// that carries its asks: it says its machine again at once, as
+    /// for its health. None for an end with no node.
     moved: Option<watch::Receiver<starts::Moved>>,
-    /// Whether the person is at this machine, as this end last said
-    /// it with its machine. An end woken ([`Self::moved`]) that
-    /// reads the word it said last says nothing
-    /// ([`Self::say_moved`]).
-    here_said: HereSaid,
+    /// What this end last said with its machine of what its node
+    /// wakes it for. An end woken ([`Self::moved`]) that reads what
+    /// it said last says nothing ([`Self::say_moved`]).
+    said_last: asks::biddings::SaidLast,
     /// Where this machine, and what its configuration declares, are
     /// measured from.
     declared: Declaring,
@@ -4127,6 +4115,7 @@ impl<S: Store> End<S> {
             asked @ Frame::Regrow { .. } => self.regrow(asked),
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
+            Frame::Sessions { ask } => self.sessions_here(ask),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4351,10 +4340,10 @@ impl<S: Store> End<S> {
             // And an arrival to weigh is judged as it's answered
             // ([`Self::weigh`]), as the arrival itself would be.
             | Frame::Unbegun { .. } | Frame::Weigh { .. }
-            // Judged as they're answered ([`Self::stands`], [`Self::uses`]),
-            // by what proved the link: how a session stands here, and
-            // what it uses, is said to a machine that is the one it says.
-            | Frame::Stands { .. } | Frame::Uses { .. }
+            // Judged as they're answered ([`Self::stands`], [`Self::uses`],
+            // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
+            // uses and which sessions run here are said to a machine that is the one it says.
+            | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -5693,34 +5682,6 @@ impl<S: Store> End<S> {
         self.say_machine(machine, writing).await
     }
 
-    /// Says this end's machine anew, as its node woke it to
-    /// ([`Asks::machine_moved`]), where the node answered and the
-    /// word of whether the person is here is another than this end
-    /// said last. A file written again with the word it held says
-    /// nothing, so nothing of the machine is rewritten where it is
-    /// heard; nor does a node too slow to answer, whose end reads
-    /// no mark: the next keep says it. `here` is the word the node
-    /// read as it woke its links, once for them all: an end that
-    /// said that word last measures nothing, since a measure reads
-    /// the whole machine and a file written again each second with
-    /// the word it held would cost one a link a second for nothing.
-    async fn say_moved(
-        &mut self,
-        here: Option<facts::Here>,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        if self.here_said == HereSaid::Said(here) {
-            return Ok(());
-        }
-        let machine = self.measured().await?;
-        let answered = machine.declares_nothing || machine.declared.is_some();
-        let here = machine.here_mark.as_ref().map(|mark| mark.mark);
-        if !answered || self.here_said == HereSaid::Said(here) {
-            return Ok(());
-        }
-        self.say_machine(machine, writing).await
-    }
-
     /// This end's machine, measured now, or as its node's links last
     /// measured it ([`Self::measures_once`]). Measuring reads a few
     /// files, or runs `sysctl` on a Mac, so it runs away from this.
@@ -5786,13 +5747,10 @@ impl<S: Store> End<S> {
         self.keep_few()?;
         self.rehome();
         self.retell(few, waited, writing).await?;
-        // What a later wake is held against: a frame the node did
-        // not answer says nothing of the person, so it moves nothing.
-        // Kept of an end that takes no facts too, which is said none:
-        // a wake with the word it would have said costs it no measure.
-        if machine.declares_nothing || machine.declared.is_some() {
-            self.here_said = HereSaid::Said(machine.here_mark.as_ref().map(|mark| mark.mark));
-        }
+        // What a later wake is held against. Kept of an end that
+        // takes no facts too, which is said none: a wake with what
+        // it would have said costs it no measure.
+        self.said_last.says(&machine);
         if !self.said.facts {
             return Ok(());
         }
@@ -7855,6 +7813,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     mod keeps_copies;
+    mod lacks_moved;
     mod leaves;
     mod left_behind;
     mod lent_machine_starter;
@@ -7891,6 +7850,7 @@ mod tests {
     mod ways_counted;
     mod weighed;
     mod what_moved;
+    mod woken_share;
     mod worker_runs;
     mod worker_sprouts;
 
@@ -32218,7 +32178,11 @@ mod tests {
         let (_asked, _carrying, _taken) = carried::from_node(
             node,
             ("tern", false),
-            (handed, watch::channel(Vec::new()).1),
+            (
+                handed,
+                watch::channel(Vec::new()).1,
+                watch::Sender::default(),
+            ),
         );
         let hands = |which: &str| Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "agents"}], "budgets": {}}),

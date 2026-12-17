@@ -24,6 +24,7 @@ mod returns;
 mod runs;
 mod secret;
 mod senses;
+mod sessions_on;
 mod spawned;
 mod sprout_says;
 mod sprouts;

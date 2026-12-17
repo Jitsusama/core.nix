@@ -8,6 +8,7 @@ use std::io;
 use std::ops::ControlFlow;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use super::{Ledger, Stamp, apart, numbered, read_as, read_before, since};
 
@@ -105,5 +106,20 @@ impl super::Ledgers {
             quests.extend(named.filter(|_| here).map(str::to_owned));
         }
         quests
+    }
+
+    /// When the first of the ledgers kept here that this process
+    /// first held back unwritten no sooner than `began` is due to be
+    /// written ([`Self::write_due`]): none where none was held back
+    /// since. One held back before then is another act's to wait
+    /// for.
+    pub(in crate::share) fn due_since(&self, began: Instant) -> Option<Instant> {
+        let wait = super::unwritten_for();
+        let unwritten = super::unwritten();
+        let here = unwritten.iter();
+        let here = here.filter(|(path, _)| path.starts_with(&self.folder));
+        let since = here.map(|(_, (since, _, _))| *since);
+        let first = since.filter(|since| *since >= began).min();
+        first.map(|since| since + wait)
     }
 }

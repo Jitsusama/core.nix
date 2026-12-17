@@ -83,6 +83,30 @@ pub(in crate::link) fn dialled_starting(dir: &std::path::Path, node: PathBuf) ->
     }
 }
 
+/// The end of a link `machine` runs apart from any home, started
+/// as `starting` says, once the other end has greeted it with
+/// `hello`: what that end reads of it, and where it writes to it.
+pub(in crate::link) async fn greeted(
+    machine: &str,
+    starting: Starting,
+    hello: Hello,
+) -> (FarLines, WriteHalf<DuplexStream>) {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(near);
+    let own = realm(machine);
+    tokio::spawn(async move {
+        let end = connection(reading, writing);
+        run(Memory::default(), &own, end, None, Some(starting)).await
+    });
+    let (far_reading, mut far) = tokio::io::split(far);
+    let have = Frame::Have {
+        messages: Vec::new(),
+        living: Some(Vec::new()),
+    };
+    says(&mut far, &[Frame::Hello(hello), have]).await;
+    (BufReader::new(far_reading).lines(), far)
+}
+
 /// Lays the record that tern made the machine kept in `kept`, as
 /// a machine's making does.
 pub(in crate::link) fn made_by_tern(kept: &std::path::Path) {
