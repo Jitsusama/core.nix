@@ -175,6 +175,8 @@ mod serve;
 mod session_keeps;
 #[cfg(target_os = "linux")]
 mod session_keeps_beside;
+#[cfg(target_os = "linux")]
+mod session_unread;
 mod shared_scratch;
 mod sizes;
 mod snapshots;
@@ -274,6 +276,38 @@ fn said_in(case: &str, saying: &str, far: &str) -> String {
     assert!(ran.status.success(), "{told}\n{said}");
     assert!(told.contains("1 passed"), "the case didn't run: {told}");
     said.into_owned()
+}
+
+/// What `read` answers in a process that may open one file more and
+/// no other, as a guard all but out of them: its limit is lowered to
+/// the lowest descriptor free and put back after. A case that asks
+/// runs again as a process of its own (`said_in`), so it starves no
+/// other case's thread.
+#[cfg(target_os = "linux")]
+fn left_one_descriptor<T>(read: impl FnOnce() -> T) -> T {
+    use std::os::fd::AsRawFd;
+    let lowest = std::fs::File::open("/dev/null").unwrap().as_raw_fd();
+    let mut kept = libc::rlimit {
+        rlim_cur: 0,
+        rlim_max: 0,
+    };
+    // SAFETY: the call reads this process's own limit into a struct
+    // that lives across it.
+    let asked = unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &raw mut kept) };
+    assert_eq!(asked, 0, "the limit");
+    let limited = |limit: libc::rlimit| {
+        // SAFETY: the call sets this process's own limit from a struct
+        // that lives across it.
+        unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &raw const limit) }
+    };
+    let short = libc::rlimit {
+        rlim_cur: libc::rlim_t::try_from(lowest).unwrap() + 1,
+        ..kept
+    };
+    assert_eq!(limited(short), 0, "lowered");
+    let read = read();
+    assert_eq!(limited(kept), 0, "raised");
+    read
 }
 
 /// Asserts a float is exactly the one expected, as `assert_eq!` would, for

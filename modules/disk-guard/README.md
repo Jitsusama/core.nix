@@ -282,7 +282,8 @@ name.
   searched for links, as one a README spends must, whether a quest
   lists it or a broker's record names it. A quest whose README won't
   read lists what nobody can say, so its trees keep the shorter
-  clocks; sessions' records that won't list rule no quest out, so
+  clocks; sessions' records that won't list, or hold one a fault of
+  the moment keeps from being read, rule no quest out, so
   every quest going keeps its trees so, and the log says why they
   won't, asking for a hand, until they list (`survey_says::Unlisted`).
   A pass over a whole survey that ran out short of its room says in
@@ -511,9 +512,14 @@ name.
   whatever its time, until its week, and is counted with those that
   told less, as the harness's reading of a marker's boot leaves one
   untold. It holds the trees cut for its session; its quest is held
-  only where the session's own record reads. Known and left: the same
-  fault at the folder's listing reads no marker at all, so the guard
-  keeps what one that read none kept. What
+  only where the session's own record reads. That record, kept from
+  being read by the same fault, says nothing either: no hypha is
+  ruled out by the records that did read, so every scratch folder
+  keeps what a worked-on one keeps and no tree is idle, for that
+  survey, and the log says which record and why with the records
+  that won't list (`workspaces::Session::all`). Known and left: the
+  same fault at the folder's listing reads no marker at all, so the
+  guard keeps what one that read none kept. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five
