@@ -405,7 +405,20 @@ pub(super) fn fenced_as<S: Store>(
             )
         });
     }
-    let strict = match looser {
+    Ok(strict_here(shared, looser).map_or(FenceKind::Fence, |why| {
+        said!("a lane sprouted below {hold} is declared strict: {why}");
+        FenceKind::Strict
+    }))
+}
+
+/// Why a lane begun here below a hold, which may be `looser` than
+/// strict or not, is strict, as [`fenced_as`] judges it; none where
+/// it declares the agent fence.
+pub(super) fn strict_here<S: Store>(
+    shared: &Shared<S>,
+    looser: Result<(), String>,
+) -> Option<String> {
+    match looser {
         Err(why) => Some(why),
         Ok(()) if !shared.opens_nothing() => Some(format!(
             "the agent fence {} declares opens something of the person's, or no \
@@ -417,11 +430,7 @@ pub(super) fn fenced_as<S: Store>(
             shared.machine
         )),
         Ok(()) => None,
-    };
-    Ok(strict.map_or(FenceKind::Fence, |why| {
-        said!("a lane sprouted below {hold} is declared strict: {why}");
-        FenceKind::Strict
-    }))
+    }
 }
 
 /// Whether this machine is a room, for the fence a lane sprouted
