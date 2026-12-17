@@ -18,6 +18,7 @@ use crate::store::memory::Memory;
 
 mod cell_view;
 mod chemosense;
+mod held_none;
 pub(super) mod older;
 mod viewed;
 

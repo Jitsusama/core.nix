@@ -768,7 +768,7 @@ type PlayedWorker = super::super::super::Shared<crate::store::memory::Memory>;
 
 /// Skiff as [`hanging`] has it, declaring itself a worker as a room
 /// does, with osprey kept as the machine that made it.
-fn a_machine(dir: &std::path::Path) -> PlayedWorker {
+pub(super) fn a_machine(dir: &std::path::Path) -> PlayedWorker {
     a_machine_to_wait(dir, None)
 }
 
@@ -794,7 +794,7 @@ fn lasting() -> Vec<u8> {
 
 /// Waits until `worker`'s node reaches `machine` through a link, or no
 /// longer does.
-async fn until_reached(worker: &PlayedWorker, machine: &str, reached: bool) {
+pub(super) async fn until_reached(worker: &PlayedWorker, machine: &str, reached: bool) {
     tokio::time::timeout(Duration::from_secs(30), async {
         while worker.asks.reached().iter().any(|name| name == machine) != reached {
             tokio::task::yield_now().await;
