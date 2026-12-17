@@ -46,6 +46,9 @@
 //! machine's record beside when it looked, for every node that
 //! hears it to turn new work from them too. How long a start or a
 //! stop it asked took is a line of the node's timings ([`timed`]).
+//! Each look's line of such a node says, for every machine the
+//! file names, the one thing that kept the look from stopping it
+//! ([`whys`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -74,6 +77,7 @@ mod fills;
 mod needs;
 mod starts;
 mod timed;
+mod whys;
 
 /// How often a node that looks does: as often as a follower reads
 /// the realm, so the verdict it holds counts the minutes a
@@ -643,12 +647,15 @@ impl<S: Store> Shared<S> {
             let sessions = self.lock().state.sessions();
             let reading = balance::read(&machines, &sessions, now);
             let lands = empties::landings(&reading);
+            let weighing = whys::Weighing::of(&reading);
             let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             if let Some(stood) = stood {
                 said!("{stood}");
             }
+            let mut machines = Vec::new();
             if let Some(may) = may {
                 line.word = armed::ARMED;
+                machines = looking.whys(&line, &may, &weighing);
                 self.acts_by(&line, &may, &lands, &mut hands, &folder).await;
                 let held = (&hands.stopping, &mut hands.starting);
                 self.starts_by(&line, &may, held, &folder).await;
@@ -657,8 +664,8 @@ impl<S: Store> Shared<S> {
                 acting = None;
                 self.acts_no_more(&hands);
             }
-            let into = folder.clone();
-            let kept = tokio::task::spawn_blocking(move || keep(&into, &line))
+            let (into, line) = (folder.clone(), whys::Said::of(line, machines));
+            let kept = tokio::task::spawn_blocking(move || line.keep(&into))
                 .await
                 .map_err(|error| error.to_string())
                 .and_then(|kept| kept.map_err(|error| error.to_string()));

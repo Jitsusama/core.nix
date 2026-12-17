@@ -45,7 +45,12 @@ What `../stops_starts.rs` keeps in files of their own:
   machines at once, how long a start it asked counts against
   the next reading, and that only a stop still under way holds
   a start of its machine back.
-- `tests/`: the cases of those eight.
+- `whys.rs`: why an armed node stops no machine at a look: for
+  each machine root's file names, the one thing that keeps the
+  node from stopping it then, read from the look's own line, its
+  reading and the count its watch holds, and how the look's line
+  is kept with that beside it.
+- `tests/`: the cases of those nine.
 - `tests.rs`: the cases of a node's dry look at the machines that
   cost money: when it is the one to act and how long it listens
   first, what its line says, how its log is told that it stood back
