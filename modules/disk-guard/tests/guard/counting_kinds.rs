@@ -4,7 +4,8 @@
 //! cases beside these are.
 
 use crate::counting_by_night::{
-    ELSEWHERE, NIGHT, also, begins, declaring, found, heard_only, hearing, still, until,
+    ELSEWHERE, NIGHT, also, begins, declaring, found, heard_only, hearing, hearing_all, still,
+    until,
 };
 use crate::daemon::{Home, walks};
 use disk_guard::accounting::{Counted, kept};
@@ -558,4 +559,44 @@ fn a_real_count_of_a_disk_of_another_kind_says_so_by_its_own_word() {
     let leased = std::io::Error::from(std::io::ErrorKind::WouldBlock);
     assert_eq!(held.kind(), leased.kind(), "one kind of error");
     assert_eq!(uncounted(&leased, proc).exit, Exit::Failed, "{leased}");
+}
+
+// /proc is no Btrfs disk on any machine, and its folders are any
+// account's to list: so the guard's own count, handed no other, shows
+// what a night makes of a disk that keeps no trees.
+#[test]
+fn a_disk_of_another_kind_is_walked_by_night_and_its_count_kept() {
+    let home = Home::new();
+    let mut config = declaring(&home);
+    let root = std::path::Path::new("/proc/sys/vm");
+    let class = Class {
+        roots: vec![root.to_owned()],
+        ..Class::default()
+    };
+    config.account.classes = [("the kernel's".to_owned(), class)].into();
+    let mut guard = home.guard(config);
+    still(&mut guard);
+    let heard = hearing_all(&mut guard);
+    until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
+    taken_up(&mut guard);
+    let kept = kept(&home.root.join("state"));
+    let of: Vec<_> = kept.iter().map(|count| count.walked_of.clone()).collect();
+    assert_eq!(
+        of,
+        [Some(root.to_owned())],
+        "the walk's count isn't kept: {:?}",
+        heard.lock().unwrap()
+    );
+    let walks = walks(&home, "account");
+    let line = (
+        walks.len(),
+        walks[0].get("cut_short"),
+        walks[0]["spared"].as_u64(),
+    );
+    assert_eq!(
+        line,
+        (1, None, Some(0)),
+        "one line, of a count that ran through and spared no read: {walks:?}"
+    );
+    heard_only(&heard, &[" begins at ", "every disk was tried"]);
 }

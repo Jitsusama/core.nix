@@ -30,21 +30,28 @@ fn a_walked_count_is_said_only_while_the_path_it_was_asked_of_is_found_on_its_di
     };
     let whole = (Some(1_796_850_000.0), 1, Vec::new());
     let gone = dir.join("gone");
+    // A link in the path's place, aimed back at this very disk: whoever
+    // owns a folder on the way to a root can lay one, and a count
+    // vouched for through it is vouched for by them.
+    let link = dir.join("link");
+    std::os::unix::fs::symlink(&dir, &link).unwrap();
     assert_eq!(
         [
             said_of(Some(&dir)),
             said_of(None),
             said_of(Some(elsewhere)),
-            said_of(Some(&gone))
+            said_of(Some(&gone)),
+            said_of(Some(&link))
         ],
         [
             whole.clone(),
             whole,
             (None, 0, vec![set_aside(elsewhere)]),
-            (None, 0, vec![set_aside(&gone)])
+            (None, 0, vec![set_aside(&gone)]),
+            (None, 0, vec![set_aside(&link)])
         ],
         "a count walked of a path found here, one of a disk's trees, one walked of a path \
-         on another disk, and one of a path gone"
+         on another disk, one of a path gone, and one of a path that is a link since"
     );
 }
 
