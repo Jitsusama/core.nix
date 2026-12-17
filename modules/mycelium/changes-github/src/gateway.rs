@@ -135,13 +135,12 @@ pub fn said(body: &str) -> Result<Value, Refused> {
             "the tool gateway answered an error of its own".to_owned(),
         ));
     }
-    let text: String = answer
-        .pointer("/result/content")
-        .and_then(Value::as_array)
+    let parts = answer.pointer("/result/content").and_then(Value::as_array);
+    let text: String = parts
         .into_iter()
         .flatten()
-        .filter(|part| part.get("type").and_then(Value::as_str) == Some("text"))
-        .filter_map(|part| part.get("text").and_then(Value::as_str))
+        .filter(|part| part["type"] == "text")
+        .filter_map(|part| part["text"].as_str())
         .collect();
     if answer.pointer("/result/isError") == Some(&Value::Bool(true)) {
         return Err(match status(&text) {

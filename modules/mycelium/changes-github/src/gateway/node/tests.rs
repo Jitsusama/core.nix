@@ -162,15 +162,8 @@ fn each_check_is_counted_as_it_stands_and_the_failed_ones_named() {
         ..untouched()
     };
     let said = fields(&pull(), &beside);
-    assert_eq!(
-        (
-            &said["checks"],
-            &said["passing"],
-            &said["failing"],
-            &said["pending"]
-        ),
-        (&json!("failing"), &json!(3), &json!(3), &json!(2))
-    );
+    let counted = ["checks", "passing", "failing", "pending"].map(|field| said[field].clone());
+    assert_eq!(json!(counted), json!(["failing", 3, 3, 2]));
     assert_eq!(said["failed"], json!(["lint", "build (linux)", "ci/old"]));
 }
 
