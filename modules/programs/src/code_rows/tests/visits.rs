@@ -27,7 +27,7 @@ fn visited_rows(record: &Record, visited: &[(String, u64)]) -> Vec<Value> {
 #[test]
 fn joels_own_last_visit_orders_them_and_the_rest_go_a_to_z_whatever_git_wrote() {
     let record = record(vec![
-        named("Delta", "/s/delta", "/t/delta", 900),
+        named("Echo", "/s/echo", "/t/echo", 900),
         named("charlie", "/s/charlie", "/t/charlie", 800),
         named("beta", "/s/beta", "/t/beta", 100),
         named("gamma", "/s/gamma", "/t/gamma", 200),
@@ -42,14 +42,14 @@ fn joels_own_last_visit_orders_them_and_the_rest_go_a_to_z_whatever_git_wrote() 
         ("/t/gamma".to_owned(), 300_000),
         ("/s/beta/src".to_owned(), 200_000),
         ("/t/alpha".to_owned(), 250_000),
-        ("/s/delta-two".to_owned(), 950_000),
+        ("/s/echo-two".to_owned(), 950_000),
         ("/s/gamma".to_owned(), 100_000),
     ];
     let rows = visited_rows(&record, &visited);
     let names: Vec<&str> = rows.iter().filter_map(|row| row["name"].as_str()).collect();
     assert_eq!(
         names,
-        ["gamma", "alpha", "beta", "charlie", "Delta"],
+        ["gamma", "alpha", "beta", "charlie", "Echo"],
         "a visit in a tree or below a checkout is his act on it, his newest counts, a \
          folder merely named alike is not, the rest go A to Z with case alike, and git's \
          writes order nothing"
