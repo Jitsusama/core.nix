@@ -465,6 +465,7 @@ async function putNeed(
 			text,
 			intent: "finding",
 			at: now,
+			...(read.atRest === undefined ? {} : { atRest: read.atRest }),
 		});
 		if (came?.went === "started") {
 			await line("needed", { need, started: `${came.held}@${came.machine}` });

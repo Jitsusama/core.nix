@@ -7743,18 +7743,6 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl MadeOf {
-    /// Whether all `other` is made of but its sessions and teams is
-    /// what this is: the weaving, the networks formed and the
-    /// machines', the receptors' and the builders' records.
-    fn but_from(&self, other: &Self) -> bool {
-        // The very weaving is the same networks, with none of them read.
-        let woven =
-            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        woven && self.formed == other.formed && self.records == other.records
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(

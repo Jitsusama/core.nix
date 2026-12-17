@@ -19,6 +19,9 @@
   /* Talk is leaf green, away from the page's own teal; a making is gold. */
   --talk: color-mix(in oklab, var(--success) 72%, var(--strong));
   --gold: var(--action);
+  /* A question waiting is ember, between the alert's red and a making's gold:
+     held up, never stuck, and never mistaken for a making. */
+  --wait: color-mix(in oklab, var(--alert) 60%, var(--action));
   /* Text clears 7:1 where it is drawn small, so a hue set as words is
      deepened toward the strong ink, as the other sites' tints are. */
   --tint-words: color-mix(in oklab, var(--tint) 80%, var(--strong));
@@ -204,6 +207,10 @@ kbd {
 
 .ink-gold {
   color: var(--gold);
+}
+
+.ink-wait {
+  color: var(--wait);
 }
 
 /* A name and the hair to one take no press: what lies under them does. */

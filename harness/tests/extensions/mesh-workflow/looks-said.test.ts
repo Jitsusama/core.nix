@@ -515,11 +515,13 @@ describe("the clock a start sets, over a look that also stands as a want", () =>
 		// A look that asks nothing waits beneath those that ask, unsaid.
 		const pick = () => {
 			const top = heard.at(-1);
-			const since = top && "since" in top ? top.since : "";
+			const shown = top && "since" in top ? top : undefined;
 			withSession("S1", () =>
-				sessionWants().answer?.(wantId("approval", since), {
-					value: "Keep It",
-				}),
+				sessionWants().answer?.(
+					wantId("approval", shown?.since ?? ""),
+					{ value: "Keep It" },
+					shown?.ask?.raised,
+				),
 			);
 		};
 		pick();

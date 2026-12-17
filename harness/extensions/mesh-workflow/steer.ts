@@ -18,9 +18,14 @@ import { withSession } from "../../lib/core/session/index.ts";
 import { approvalUnvouched } from "../../lib/guardian/approval-vouch.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
-import type { Earlier } from "../../lib/internal/session/askings.ts";
+import { type Earlier, unshown } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
-import { GONE, UNREAD, UNTOLD } from "../../lib/internal/session/took.ts";
+import {
+	GONE,
+	UNNAMED,
+	UNREAD,
+	UNTOLD,
+} from "../../lib/internal/session/took.ts";
 import {
 	answerWant,
 	HOME_ASK_WANT,
@@ -53,6 +58,7 @@ import {
 	isFromPerson,
 } from "../../lib/mesh/steer-who.ts";
 import { ownWordsIn } from "../../lib/mesh/words-want.ts";
+import { earlierFrame, unshownFrame } from "./peer/steer-unshown.ts";
 
 /** What steering needs from the session it delivers to. */
 export interface SteeringHost {
@@ -261,46 +267,8 @@ export interface WroteEarlier {
 	readonly to: Earlier | typeof OVER;
 	/** The line of what the session asks now in its place, where it offers an answer. */
 	readonly asks?: string;
-}
-
-/** A session's own line as the frame quotes it: with no bracket to close the frame early. */
-const quoted = (line: string): string => `"${line.replaceAll("]", ")")}"`;
-
-/**
- * How the frame goes on over words written to an asking that gave way
- * to another ask, or to none. They are said under the frame itself,
- * in the one message the words come in, so no road hands a session a
- * yes to one question with nothing saying it was written to another.
- * The words are KP0L6A's ruling of 16 December 2026: where the
- * session still holds the earlier ask's line, their line is their
- * answer to that ask alone, and only where nothing the session has
- * learned since they were shown it changes what the ask rested on
- * (VV0WMB, the same day); where it holds none, it has no ask to take
- * them as answering, and they are leave for nothing.
- */
-function earlierFrame({ to, asks }: WroteEarlier): string {
-	const none = to.asking === "none";
-	const now = asks === undefined ? "" : `: ${quoted(asks)}`;
-	const tell =
-		"Tell them first, in one sentence, that their line came for an earlier ask and what you did with it.";
-	if (to.asking === "over") {
-		return `, in a line written to an ask of yours that was over by the time it came: answered already, or what it asked done, ended or asked anew. Take their line as their word to you and not as the answer to anything you ask now: it is leave for nothing. ${tell}`;
-	}
-	if (to.was === undefined) {
-		const stands = none
-			? "You ask them nothing in its place now"
-			: `What you ask them now may not be that ask${now}`;
-		const kept = none ? "" : ": that ask stands as it is";
-		return `, in a line written to an earlier ask of yours, whose words this session no longer holds. ${stands}. Their line settles nothing you ask now and is leave for nothing${kept}. ${tell}`;
-	}
-	// They said yes to what they were shown, not to what it became: the
-	// session acts only where nothing learned since changes that.
-	const bound =
-		"only where nothing you have learned since they were shown it changes what it rested on; where something has, act on nothing, say so and ask them anew.";
-	const take = none
-		? `You ask them nothing now. Take their line as their answer to that earlier ask ${bound} It is leave for nothing else.`
-		: `What you ask them now is another ask${now}. Take their line as their answer to the earlier ask ${bound} It settles nothing you ask now and is leave for nothing you ask now: that ask stands as it is.`;
-	return `, in a line written to an earlier ask of yours: ${quoted(to.was)}. ${take} ${tell}`;
+	/** The line it asked before that, where what it asks now was said within the minute before words that named no asking. */
+	readonly before?: string;
 }
 
 /**
@@ -331,7 +299,8 @@ const fromPage = (page: true | undefined): string =>
  * Their words written to an asking that gave way (`wrote`) say so
  * under the same frame: to the same ask said again, as one more
  * sentence; to another ask or to none, in place of what the frame
- * asks of a line written to the session as it stands.
+ * asks of a line written to the session as it stands. Words that
+ * named no asking of a want that has said several say that instead.
  *
  * Words a page said are the person's too, and their frame says a
  * page said them and what that is worth.
@@ -365,7 +334,11 @@ export function steerText(
 		: `${answer}.`;
 	const who = `${asker(steer.from)}${ASKING_FROM_OUTSIDE}${fromPage(steer.page)}${into.busy ? " while this session works" : ""}`;
 	if (wrote !== undefined && wrote.to.asking !== "again") {
-		return `[${who}${earlierFrame(wrote)}]\n\n${steer.text}`;
+		const frame =
+			wrote.to.asking === "unshown"
+				? unshownFrame(wrote.asks, wrote.before)
+				: earlierFrame(wrote);
+		return `[${who}${frame}]\n\n${steer.text}`;
 	}
 	const again =
 		wrote === undefined
@@ -378,8 +351,22 @@ export function steerText(
 export const ANSWER_GONE =
 	"An answer from outside this window came for a question it no longer asks, so nothing was answered.";
 
+/**
+ * What the window says of an answer that named no asking, where the
+ * want it came for has said more than one ask: none of them took it.
+ */
+export const ANSWER_UNNAMED =
+	"An answer from outside this window named none of the asks this session has made under one question, so nothing took it and the question still waits.";
+
+/** Why such an answer's talk says it failed, in words its giver can show. */
+export const ANSWER_UNNAMED_WHY =
+	"it named none of the asks its session has made under that question, so nothing took the answer: it still waits, as it now reads";
+
 /** The log entry that says words of the person's came for an asking that gave way. */
 export const EARLIER_ENTRY = "mesh-words-to-earlier-asking";
+
+/** The log entry that says an answer naming no asking was taken by no ask. */
+export const UNNAMED_ENTRY = "mesh-answer-named-no-asking";
 
 /** How the id of a want that is a secret ask sent home opens. */
 const HOME_ASK = wantId(HOME_ASK_WANT, "");
@@ -427,6 +414,13 @@ function mayAnswerWant(steer: Pick<Steer, "want" | "from">): boolean {
  * Their own words to an ask that was over go to `line` all the same,
  * said written to it ({@link OVER}): a pick means nothing apart from
  * the asking it chose among, but their words are never dropped.
+ *
+ * An answer that names no asking, for a want that has said more than
+ * one ask, is taken by none of them (wants.ts): their own words are
+ * handed to `line` as naming none, and a pick, or words under their
+ * name that are blank or not their own, are told as taken by nothing,
+ * with why for their giver. One a peer signed never reaches the want,
+ * and one for a want that says no ask now came for an ask now gone.
  */
 export function answerSteered(
 	steer: Steer,
@@ -450,12 +444,14 @@ export function answerSteered(
 	const own = line ? ownWordsIn(steer) : undefined;
 	const gaveWay = took === false && own !== undefined && want !== undefined;
 	const over = took === GONE && own !== undefined ? OVER : undefined;
-	const to = gaveWay ? earlier?.(want, raised) : over;
+	const named = gaveWay ? earlier?.(want, raised) : over;
+	const to = took === UNNAMED && want !== undefined ? unshown(want) : named;
 	const words = took === LINE || to !== undefined ? own : undefined;
 	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	const said = typeof took === "string" && !taken ? UNTAKEN[took] : undefined;
 	if (said) tell(...said);
+	else if (took === UNNAMED && !taken) tell(ANSWER_UNNAMED, ANSWER_UNNAMED_WHY);
 	else if (!taken) tell(ANSWER_GONE);
 	return taken;
 }

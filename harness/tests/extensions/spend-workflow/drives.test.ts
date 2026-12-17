@@ -7,7 +7,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { drivesWrote } from "../../../extensions/spend-workflow/drives.ts";
+import {
+	drivesNamed,
+	drivesWrote,
+} from "../../../extensions/spend-workflow/drives.ts";
 import { scratchFolder } from "../../support/firings-scratch.ts";
 
 const scratch = scratchFolder("drives-wrote-");
@@ -48,6 +51,15 @@ describe("what the machine's drives have written", () => {
 		mkdirSync(join(root, "sdb", "device"), { recursive: true });
 
 		expect(drivesWrote(root)).toBe(4000 * 512);
+	});
+
+	it("names the drives it counts, in order, and no loop or mapping", () => {
+		drive("sda", 1000);
+		drive("nvme0n1", 4000);
+		drive("dm-0", 3900, false);
+
+		expect(drivesNamed(root)).toEqual(["nvme0n1", "sda"]);
+		expect(drivesNamed(join(root, "none-such"))).toEqual([]);
 	});
 
 	it("is nothing where the machine lists no drive of its own", () => {
