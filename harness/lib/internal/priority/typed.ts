@@ -25,7 +25,10 @@ import { followPidMark } from "./pid-mark.ts";
  * extension's message, not typed input, yet the person waits on the turn
  * they start as on one typed. `intoRun` says they went into a run under
  * way rather than starting one, and `at`, an ISO time, when they were
- * written, which away mode reads as when they were typed.
+ * written, which away mode reads as when they were typed. `earlier`,
+ * there only for words written to an asking of the session's that
+ * gave way before they arrived, says what became of that asking
+ * (lib/internal/session/askings.ts).
  */
 export const PERSON_TALKED = "priority:person-talked:v1";
 

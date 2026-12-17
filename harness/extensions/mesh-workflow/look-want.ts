@@ -36,7 +36,10 @@ import {
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
 import { isSaidNoticeKind } from "../../lib/internal/session/notice-kind.ts";
-import type { WantChoice } from "../../lib/internal/session/want-choice.ts";
+import {
+	choiceOfLook,
+	type WantChoice,
+} from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
 	isLay,
@@ -217,12 +220,7 @@ function lowerWhere(
 /** The choices a look offers as a want's, or the one saying it was seen. */
 function choicesOf(look: Look): WantChoice[] {
 	if (look.choices && look.choices.length > 0) {
-		return look.choices.map((one) => ({
-			value: one.label,
-			label: one.label,
-			...(one.follows ? { description: one.follows } : {}),
-			...(one.bid ? { bid: one.bid } : {}),
-		}));
+		return look.choices.map((one) => choiceOfLook(one));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
 }
@@ -564,10 +562,21 @@ function saidInPlace(
 }
 
 /**
+ * When `look` was laid, which dates its want at the run that raises it
+ * as at every start that raises it again, so both say one since to the
+ * millisecond and what is kept by it meets the same ask; the clock
+ * only where the record's time does not read.
+ */
+function laidAt(look: Look): Date {
+	const laid = new Date(look.at);
+	return Number.isNaN(laid.getTime()) ? new Date() : laid;
+}
+
+/**
  * Raise `look` with what it carries of its file, answering whether it
  * is said now and which looks raised before it wait beneath it. Its
- * want dates from `since`: now, where a run raises it; a start that
- * raises it again for a look laid earlier gives when that was. A look
+ * want dates from when the look was laid ({@link laidAt}), which a
+ * start that raises it again gives as `since`. A look
  * laid again over the one raising it replaces, offering the same, is
  * said there in place ({@link saidInPlace}).
  */
@@ -590,7 +599,7 @@ function raised(
 		saidInPlace(look, wants, was, carried);
 	const lower = again
 		? was.lower
-		: raisedAnew(look, tell, wants, carried, since ?? new Date());
+		: raisedAnew(look, tell, wants, carried, since ?? laidAt(look));
 	if (!again) {
 		// Kept before the old is lowered, so what hears that one leave
 		// finds this one asking; and raised anew before it, so the want
@@ -710,11 +719,9 @@ export function raiseStanding(
 		)
 		.sort((one, other) => one.at.localeCompare(other.at));
 	for (const look of lost) {
-		const laid = new Date(look.at);
-		const since = Number.isNaN(laid.getTime()) ? new Date() : laid;
 		const kept = look.copy === undefined ? undefined : { copy: look.copy };
 		try {
-			raised(look, tell, wants, kept && { kept }, since);
+			raised(look, tell, wants, kept && { kept }, laidAt(look));
 		} catch {
 			// A record no pi can raise: the rest are raised all the same.
 		}

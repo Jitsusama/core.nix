@@ -753,7 +753,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), longest waiting first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
+			"Read what waits on the person across the machine: every cell that needs them (asked, held at an approval or blocked), oldest session first, with what it asks; their look list, newest first; what they said to sessions from outside their windows in the last day, with whether each was taken up, is being worked on or was answered; and what the hyphae have waiting on them in Needs You, ready first. It only reads: the person acts on these with /needs or in the launcher, and no tool answers, opens or clears anything in their name. Use it when asked what needs them, what is waiting or what is on their list.",
 		parameters: Type.Object({}),
 		execute: async (_id, _params, signal, _onUpdate, ctx) => {
 			const now = Date.now();
