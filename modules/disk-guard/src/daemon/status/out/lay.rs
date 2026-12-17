@@ -65,14 +65,14 @@ impl Lay {
     /// disk's. A room is asked of a disk by the path it is
     /// watched at, which is its own whatever is noted of that
     /// path: a disk may be named by a folder since found on
-    /// another. The room of a path noted nowhere is its own too.
+    /// another.
     fn disk<'a>(&'a self, (path, asking): (&'a Path, Asking)) -> Option<&'a Path> {
         let watched = self.disks.contains(path).then_some(path);
         let state = (self.state.as_ref()).filter(|(state, _)| state == path);
         let noted = (self.folders.get(path)).or(state.map(|(_, disk)| disk));
         let noted = noted.map(PathBuf::as_path);
         if asking == Asking::Room {
-            watched.or(noted).or(Some(path))
+            watched.or(noted)
         } else {
             noted.or(watched)
         }
@@ -110,9 +110,8 @@ mod tests {
     // Two askings are of one disk by where the step last found
     // each, not by their paths: with the root disk silent a
     // folder on a disk of its own is beside it, and a folder a
-    // link leads onto a disk is on it. The room of a path noted
-    // nowhere is that path's own, a folder noted nowhere is on
-    // no disk that is known, and a watched disk's own path,
+    // link leads onto a disk is on it. A folder noted nowhere
+    // is on no disk that is known, and a watched disk's own path,
     // looked up, is that disk's. A disk named by a folder since
     // found on another disk is measured as itself: read by the
     // folder's note, its measure was of the other disk.

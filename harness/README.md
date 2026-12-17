@@ -50,8 +50,8 @@ A quick tour of the surface. Each extension and skill has its
 own README with the details.
 
 **Plan the work.** The `quest-workflow` extension gives the
-agent a hierarchical workspace of quests, subquests and
-sidequests, each with living plan, research and report
+agent a hierarchical workspace of hyphae, rami and
+anastomoses, each with living plan, research and report
 documents that survive across sessions. The `planning-guide`
 skill teaches the collaborative think-draft-build method behind
 it, and `ask-workflow` lets the agent ask you a structured
@@ -132,7 +132,7 @@ driving a real browser.
 `status-line-widget`, `terminal-modes-widget`
 says pi's terminal modes again to a terminal that joins a held
 session, `link-click-widget` opens the URL, path, pull request or
-quest a click lands on, `done-chime-widget` rings with a low
+hypha a click lands on, `done-chime-widget` rings with a low
 ding and a local voice when a run you typed is done,
 `standing-widget` pins what a session landed, does now and
 waits on above its input, while
@@ -156,7 +156,7 @@ Every piece works independently. Mix and match:
   seamlessly.
 
 Use [package filtering][filtering] to load only what you want. For
-example, to take just the quest workflow:
+example, to take just the hypha workflow:
 
 ```json
 {
@@ -207,7 +207,7 @@ The most-used public modules:
 
 More is exported for building your own workflows: `guardian`
 (the detect-parse-review contract for command gates), `shell`
-(shell command parsing), `quest` and `tree` (the quest and
+(shell command parsing), `quest` and `tree` (the hypha and
 working-tree models), `subagent` (fan out pi subagents), `mcp`
 (an MCP client), and `people`, `refs` and `terminal`. See the
 `exports` map in [`package.json`](package.json) for the full

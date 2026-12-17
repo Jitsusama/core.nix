@@ -1,19 +1,19 @@
-# Quest Workflow Test Helpers
+# Hypha Workflow Test Helpers
 
-What the tests of the quest verbs share: the fresh quests root each test
+What the tests of the hypha verbs share: the fresh hyphae root each test
 runs in, with the built-in reference types and no URL fetcher or terminal
-driver, and a quest created through the verbs.
+driver, and a hypha created through the verbs.
 
-`sealed-trees.ts` is what the tests of a quest's trees at its sealing
+`sealed-trees.ts` is what the tests of a hypha's trees at its sealing
 share: the same fresh root with no tree provider but a case's own, and a
-quest that cut a tree by a provider that notes what it is asked.
+hypha that cut a tree by a provider that notes what it is asked.
 
-`their-session.ts` is what the tests of a quest that closes on the
+`their-session.ts` is what the tests of a hypha that closes on the
 person's word share: a session whose log holds lines of their own, the
 rows it raises heard as their launcher hears them.
 
 `kestrel-node.ts` is what the tests of a conclude that asks where a
-merged change has reached share: a fresh quests root and a folder of
+merged change has reached share: a fresh hyphae root and a folder of
 sockets around each test, and a node a case starts that says what the
 machine kestrel is built from.
 

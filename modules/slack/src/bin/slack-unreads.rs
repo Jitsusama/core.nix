@@ -168,7 +168,8 @@ fn serve(
     let slack = Slack::new(origin);
     let credentials = PathBuf::from(credentials);
     let mut names = HashMap::new();
-    // Those Slack named nothing, so each is asked once a run.
+    // Those Slack named nothing, or won't name however often it's
+    // asked, so each is asked once a run.
     let mut nameless = HashSet::new();
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
@@ -448,8 +449,12 @@ fn named(
 /// Names a few more of the conversations he's read each round, the last
 /// read first (lib's `unreads::unnamed`), so each one's read mark can be
 /// said by the name Slack's own notices give it. One Slack names nothing
-/// isn't asked again this run; Slack too busy ends this round's naming,
-/// said once, and it carries on next round.
+/// isn't asked again this run, nor is one it refuses to name in a way
+/// asking again won't change, as one since deleted, which would
+/// otherwise be asked first at every round with none behind it ever
+/// named; Slack too busy or out of reach ends this round's naming, said
+/// once, and it carries on next round. Once none is left the
+/// workspace's bots are said settled (lib's `bots`).
 fn name_more(
     slack: &Slack,
     account: &Account,
@@ -466,6 +471,11 @@ fn name_more(
     .into_iter()
     .map(str::to_owned)
     .collect();
+    // With none left to name, every bot among them is learned, which
+    // the notices daemon waits on before it lets one it knew go.
+    if next.is_empty() {
+        bots.settle(&account.team);
+    }
     for id in next {
         match slack.called(account, &id) {
             Ok(called) if !called.name.is_empty() => {
@@ -474,8 +484,16 @@ fn name_more(
             Ok(_) => {
                 nameless.insert(id);
             }
-            Err(Refused::SignedOut) => return Err(Refused::SignedOut),
-            Err(Refused::Unreachable(why)) => {
+            Err(refused) => {
+                if let Some(word) = unreads::lasting(&refused) {
+                    let unasked = "so it isn't asked again until this starts again";
+                    eprintln!("<4>Slack won't name the conversation {id} ({word}), {unasked}");
+                    nameless.insert(id);
+                    continue;
+                }
+                let Refused::Unreachable(why) = refused else {
+                    return Err(refused);
+                };
                 eprintln!("<4>{why}");
                 break;
             }

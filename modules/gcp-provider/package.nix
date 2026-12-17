@@ -8,6 +8,7 @@
   writeShellApplication,
   writeText,
   coreutils,
+  curl,
   findutils,
   gawk,
   gnugrep,
@@ -23,6 +24,12 @@
   # The light tunnel, which holds it in a place whose `tunnel` file
   # names it (provider.sh's `iap_tunnel`).
   iapTunnel ? null,
+  # The program that says the token of `actsAs` for Compute Engine's
+  # API, asked in gcloud's own words (`auth print-access-token
+  # --impersonate-service-account=NAME`), which a start and a stop then
+  # ask the cloud by over HTTPS, in about a second where gcloud's calls
+  # took sixteen (api.sh); or none, which leaves every call to gcloud.
+  apiToken ? null,
   # Put first on the path, for the gcloud that makes, finds and deletes
   # machines; none leaves the path as it's found.
   gcloudPath ? null,
@@ -132,6 +139,8 @@
   keepScript ? ./keep.sh,
   # Its list, read in before its dispatch as its keep is.
   listScript ? ./list.sh,
+  # Its road to Compute Engine's API, read in the same way.
+  apiScript ? ./api.sh,
 }:
 let
   # The kinds of disk a c3 machine, the series of provider.sh's shapes
@@ -219,7 +228,13 @@ let
   withKeep =
     lib.replaceStrings
       [ dispatch ]
-      [ "\n${builtins.readFile keepScript}\n${builtins.readFile listScript}${dispatch}" ]
+      [
+        (lib.concatStrings [
+          "\n${builtins.readFile keepScript}"
+          "\n${builtins.readFile listScript}"
+          "\n${builtins.readFile apiScript}${dispatch}"
+        ])
+      ]
       provider;
   # What the script is told, each a variable it reads (provider.sh's
   # opening lines).
@@ -262,6 +277,7 @@ let
     GCP_PROVIDER_GATHER = if gather == null then "" else gather;
     GCP_PROVIDER_TUNNEL_GCLOUD = if tunnelGcloud == null then "" else "${tunnelGcloud}/bin/gcloud";
     GCP_PROVIDER_IAP_TUNNEL = if iapTunnel == null then "" else lib.getExe iapTunnel;
+    GCP_PROVIDER_API_TOKEN = if apiToken == null then "" else lib.getExe apiToken;
   };
   # The longest name a disk of a machine's may take: its opening, an
   # asker's sixteen letters, a hyphen and the ten digits of its time,
@@ -432,13 +448,14 @@ assert lib.assertMsg
   "gcp-provider's stateFolder is ${builtins.toJSON stateFolder}, not a folder's path from the top of the account's state";
 assert lib.assertMsg (
   withKeep != provider
-) "provider.sh has no dispatch to read keep.sh and list.sh in before";
+) "provider.sh has no dispatch to read keep.sh, list.sh and api.sh in before";
 writeShellApplication {
   name = "gcp-provider";
   # systemd-run gives each ssh master a scope of its own (provider.sh's
   # own_scope); a Mac has none, and dials its masters bare.
   runtimeInputs = [
     coreutils
+    curl
     findutils
     gawk
     gnugrep

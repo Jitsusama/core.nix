@@ -643,6 +643,22 @@ gone before the one that made it hears it tells nothing, and one
 tells of a carry for a day: where the machine that made it hears
 nothing of it for longer, the carry gives nothing.
 
+A made machine tells so too of a quest a sprout of its gave a made
+machine beside it on its own word, for a lane begun there (A Shared
+Quest). Once the lane's start is answered in any words but that
+nothing started, and that machine is given the quest to write, its
+node keeps a line in `carries-given.jsonl` beside `carries.jsonl`,
+as `carries-asked.jsonl` is kept and let go: `at` when it was kept,
+`sprout` the name the gift was noted under, where a carry's line
+names its `session`, the `quest`, `from` this machine, `to` the
+machine given, and `left` true. It tells the line among its carries
+for a day, the newest alone of each machine and quest. The machine
+that made both gives by it as by a carry that left its teller, under
+the same marks, and its log says a sprout of it and the sprout's
+name. Nothing that reads a carry by its session reads such a line,
+and a node from before this gives by it as by a carry or drops it as
+it drops a carry told.
+
 A step that fails says why, the
 command exits non-zero, and nothing after it runs; what was done stays
 done, since each step before `answer` can be taken again. Where

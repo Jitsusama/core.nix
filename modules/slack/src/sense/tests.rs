@@ -6,6 +6,7 @@
 //! held to the machine's table is in grammar.rs.
 
 mod direct;
+mod lent;
 mod rests;
 
 use super::*;

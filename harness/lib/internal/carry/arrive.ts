@@ -29,6 +29,7 @@ import type { FenceKind } from "../../mesh/presence.ts";
 import { cutTreeDir, treeRecordDir } from "../work-records.ts";
 import { arrivalMemory, carryOf, holdArrived } from "./arrival-holds.ts";
 import { layBeside } from "./arrival-lays.ts";
+import { looksAgainIn } from "./arrival-looks.ts";
 import {
 	arriveTree,
 	CATCHING_UP,
@@ -76,9 +77,6 @@ export const ARRIVAL_WAIT_MS = 10 * 60_000;
 
 /** How often waiting says it still waits. */
 export const WAITING_SAID_MS = 30_000;
-
-/** How often the handover folder is looked at while waiting. */
-const LOOK_MS = 1000;
 
 /** A tree the done file names, and the line arriving says of it. */
 interface Brought {
@@ -758,7 +756,7 @@ async function waitForHandover(
 				...(owed === undefined ? {} : { owed }),
 			});
 		}
-		await clock.sleep(LOOK_MS);
+		await clock.sleep(looksAgainIn(now - start));
 	}
 }
 

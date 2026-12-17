@@ -20,7 +20,7 @@ mission.
   say a line asks beyond, and that a model that fails or answers in
   another's place leaves the line unjudged.
 - **`mission.test.ts`**: what a line is judged against, read from a
-  quest's README on disk and from a session's log.
+  hypha's README on disk and from a session's log.
 - **`settings.test.ts`**: which sessions' lines may be carried, by
   realm and by room, and the section of the config that says so.
 - **`marks.test.ts`**: what a session says to its machine's node and
@@ -32,9 +32,9 @@ mission.
   model call stood in for, on a machine laid in a folder of its own
   before each case; the two files below drive it.
 - **`index.test.ts`**: the wiring, driven through pi's events: the
-  session's own quest, address and model reach the road, pi is
+  session's own hypha, address and model reach the road, pi is
   answered before any model is, a session's end waits on a road under
-  way, and a quest's record holds the lines that are its own.
+  way, and a hypha's record holds the lines that are its own.
 - **`index-marks.test.ts`**: the wiring and the machine's node. A
   stand-in node hears what is said and asked: the terminal's line
   alone is said typed, before the judge is asked, a carried line is
