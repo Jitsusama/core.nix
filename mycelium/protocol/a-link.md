@@ -47,7 +47,7 @@ The lines are:
    "weighs", "stands", "uses", "sessions", "starts_of", "entries",
    "unattended",
    "watched", "watched_most", "entries_as", "away", "chemosense",
-   "steers_surface", "ended_here", "got", "swears"}}`,
+   "steers_surface", "ended_here", "got", "swears", "settles"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -255,6 +255,11 @@ The lines are:
    an end older than it skips both frames, as ones it can't read,
    so neither is sent to an end that doesn't say it. Each end says
    `"swears": true`.
+   `settles` says it hands its node an ask to let go the trees a
+   carry left on its machine (`Settle`, frame 47), or refuses it
+   saying why; an end from before it would skip the frame, and its
+   asker would wait on an answer that never comes, so it is asked
+   none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -4507,7 +4512,6 @@ The lines are:
     here, refused: WHY` once a reason while the link stands, and
     says so. The node judges for itself who hands it the ask, and
     weighs it as a cell's whatever `by` says (The Socket).
-
 41. `{"EndedHere": {"ended": [{"held", "after_ms", "exit",
     "signal"}]}}`: how holds ended on the sending end's machine,
     those the other end's machine's relayed starts began there, told
@@ -4733,6 +4737,45 @@ The lines are:
     on as a steer's is, thirty seconds, and an ask whose link
     dropped before it answered is not asked again: its asker reads
     a silence as sessions unread, which stay where they are.
+47. `{"Settle": {"ask", "session", "tree"}}`: let go now the trees
+    a carry of the other end's machine left there of `session`,
+    which runs on the sending end's machine, or the one `tree`
+    alone, as its whole path there and left out for every tree. It
+    is answered by `Started` with `{"Settled": {"trees", "scratch",
+    "let"}}`, what that machine's node says became of each
+    (`SettleAsked`, The Socket), or an error saying why none was
+    let go. A session asks it through its own machine's node ([A
+    Session Asks the Machine It Left to
+    Settle](carrying-a-quest.md#a-session-asks-the-machine-it-left-to-settle)).
+    An end hands the ask to its node, naming as `from` the machine
+    its link proved and never a word of the frame, only where
+    something proved which machine the other end is, the key its
+    link came in by or its own dial of a line of its SSH file:
+    `HERE lets a carry's trees go as asked only over a link
+    something proved the other end of, which this one isn't`. Nor
+    does it hand on one that names no session, a session past 128
+    bytes, or a tree by no whole path or past 4096: `HERE takes no
+    ask to settle that names no session or one past 128 bytes, or a
+    tree by no whole path or one past 4096`. An end with no node
+    beside it answers `HERE runs beside no node to let a carry's
+    trees go as asked`; one whose node couldn't be asked, or went
+    before it answered, says that some trees may be gone and others
+    kept, and to ask again. Its log says `OTHER asked that a carry's
+    trees be let go here, refused: WHY; said once a reason while
+    this link stands`, each of the three reasons once a link, and
+    says nothing of an ask it handed on. An end sends it only to
+    one saying `settles`; where the other end didn't say it, the
+    ask is answered at the asking end, `OTHER runs a node from
+    before this ask, so it was asked nothing and let no tree go; ask
+    again once its node starts on a build that holds the ask`, and
+    nothing crosses. A link the other machine dialled carries one
+    where it said `settles` as it connected. The answer is waited
+    on two minutes, since the node asked runs a program that takes
+    each tree's lock and removes the tree. The ask is made once: it
+    is put to no second link where the first dropped it, and
+    nothing asks it again, since a settling begun runs to its end
+    there whether or not its answer comes, so its asker is told
+    that it may run there yet.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so

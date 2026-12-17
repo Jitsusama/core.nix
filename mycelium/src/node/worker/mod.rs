@@ -280,13 +280,12 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::ShareOwn(asked)) => share::answer(&shared, client, asked, writing).await,
+        Ok(Asked::Settle(asked)) => holdings.settle_there(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
-        Ok(Asked::Chemosense(asking)) => {
-            hyphae::chemosense::answer(&shared, client, asking, writing).await;
-        }
+        Ok(Asked::Chemosense(asking)) => chemosense::answer(&shared, client, asking, writing).await,
         Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
@@ -433,6 +432,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::CarryOwn(_) | Asked::ShareOwn(_)) => {
                         Err("a seat's carry of itself or its share opens a connection".to_owned())
                     }
+                    Ok(Asked::Settle(_)) => Err(own::settle::OPENS.to_owned()),
                     Ok(
                         Asked::Sprout(_)
                         | Asked::Regrow(_)
@@ -677,6 +677,7 @@ mod unsaid;
 mod wanted;
 mod went;
 
+use hyphae::chemosense;
 pub(super) use hyphae::chemosense::{beside_own, own_asker};
 pub(super) use hyphae::own_socket::asked_beside;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};

@@ -87,10 +87,12 @@ mod reached;
 pub mod refused;
 mod runs;
 mod said_again;
+mod said_refused;
 mod said_together;
 pub(crate) mod secret;
 mod sending;
 mod set_aside;
+mod settle;
 pub mod share_pace;
 pub mod shown;
 #[cfg(test)]
@@ -1495,11 +1497,8 @@ async fn run_paced<S: Store>(
         waiting: taken_up,
         last_words: last_words::LastWords::default(),
         its_node: ItsNode::Unheard,
-        refused_once: 0,
-        weigh_refused: 0,
-        stands_refused: 0,
+        said_refused: said_refused::SaidRefused::default(),
         sessions_asked: stands::sessions_here::Asked::default(),
-        secret_refused: 0,
         ending: BTreeMap::new(),
         lived: HashSet::new(),
         keeps: Keeps::of(lent || releases),
@@ -3210,24 +3209,11 @@ struct End<S: Store> {
     /// worker's own node says under its name
     /// ([`Self::said_by_its_node`]): said once a link.
     its_node: ItsNode,
-    /// The reasons this end has said in its log that it refused an
-    /// ask after an arrival or a regrow, each a bit, so each is said
-    /// once while its link stands ([`Self::unbegun`], [`Self::regrow`]).
-    refused_once: u8,
-    /// How many arrivals weighed before their carries this end has
-    /// said in its log that it refused, so no more than a few are
-    /// said while its link stands ([`Self::weigh`]).
-    weigh_refused: u8,
-    /// The reasons this end has said in its log that it refused an
-    /// ask how sessions stand or what they use, each a bit, so each
-    /// is said once while its link stands ([`Self::stands`]).
-    stands_refused: u8,
+    /// What this end has said in its log of the asks it refused, so
+    /// each reason is said once while its link stands.
+    said_refused: said_refused::SaidRefused,
     /// What it keeps of the other end's asks of this machine's own sessions.
     sessions_asked: stands::sessions_here::Asked,
-    /// The reasons this end has said in its log that it refused a
-    /// secret's value, each a bit, as those above
-    /// ([`Self::secret`]).
-    secret_refused: u8,
     /// The sessions a worker said ended, or had and left out of a Have,
     /// that this end, a home node's, hasn't yet let go, and at any end
     /// those a node that answers again has yet to say ([`HeldEnd`]). A
@@ -4116,6 +4102,7 @@ impl<S: Store> End<S> {
             ask @ (Frame::Unbegun { .. } | Frame::Weigh { .. }) => self.answered_as_judged(ask),
             of @ (Frame::Stands { .. } | Frame::Uses { .. }) => self.of_its_sessions(of),
             Frame::Sessions { ask } => self.sessions_here(ask),
+            Frame::Settle { ask, session, tree } => self.settle(ask, session, tree),
             Frame::Secret { ask, secret } => self.secret(ask, *secret),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
@@ -4343,7 +4330,9 @@ impl<S: Store> End<S> {
             // Judged as they're answered ([`Self::stands`], [`Self::uses`],
             // [`Self::sessions_here`]), by what proved the link: how a session stands here, what it
             // uses and which sessions run here are said to a machine that is the one it says.
+            // As is an ask to settle a carry ([`Self::settle`]), and by the node.
             | Frame::Stands { .. } | Frame::Uses { .. } | Frame::Sessions { .. }
+            | Frame::Settle { .. }
             // Refused as it's answered ([`Self::secret`]): a worker
             // hands this machine no value, whatever proved its link.
             | Frame::Secret { .. }
@@ -7833,6 +7822,7 @@ mod tests {
     mod refused_roads;
     mod regrows;
     mod said_stuck;
+    mod settle;
     mod stands;
     mod started_keys;
     mod starts_of;

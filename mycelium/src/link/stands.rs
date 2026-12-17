@@ -68,7 +68,7 @@ async fn said_here(node: PathBuf, sessions: Vec<String>) -> Reply {
 
 /// Why an end refuses the other end's ask how sessions stand, each a
 /// bit of those it has said in its log while its link stands
-/// (`End::stands_refused`): nothing proved the other end.
+/// (`End::said_refused`): nothing proved the other end.
 const UNPROVED: u8 = 1;
 
 /// This end runs beside no node to hand the ask to.
@@ -173,8 +173,8 @@ impl<S: Store> End<S> {
         let node = match node {
             Ok(node) => node,
             Err((reason, why)) => {
-                if self.stands_refused & reason == 0 {
-                    self.stands_refused |= reason;
+                if self.said_refused.stands & reason == 0 {
+                    self.said_refused.stands |= reason;
                     said!(
                         "{} asked how sessions stand here, refused: {why}; said once a reason \
                          while this link stands",
