@@ -37,7 +37,9 @@
 # store of their closures: no gate waits on it and none fails
 # by it. A path PUSH carried is kept in a file under the state folder
 # and never handed on twice; one it didn't carry goes again at a later
-# run.
+# run. Every run keeps there as well, with the time, all that lies
+# beneath its main and every output of that, which is what its main
+# names: a run that bounds reads it.
 #
 #   bash tools/share-built/share-built.sh --bound FOLDER
 #   bash tools/share-built/share-built.sh --bound FOLDER -- TAKE [WORD...]
@@ -47,9 +49,12 @@
 # begun, and no run of this or of PUSH ever removed a file of it. With
 # --bound it bounds a folder PUSH filled, packed as nix packs a file
 # cache, a narinfo for each path and its nar under nar/. What a main
-# names is every path its record's derivations build on and every output
-# of those, which holds all an output handed on for it can refer to. A
-# narinfo goes once no main kept here within twelve hours names its path,
+# names is what the run that handed on for it kept, which holds all an
+# output handed on for it can refer to; the store isn't asked, since it
+# collects a check's derivation within minutes of the main that names
+# it: on 17 December a listing that asked it of each main's record would
+# have taken 653 narinfos handed on within the two hours before. A
+# narinfo goes once no main handed on for within twelve hours names it,
 # and its path is struck from what was handed on, so a later main that
 # builds it hands it on again; one whose nar the folder lacks goes
 # whoever names it, since nothing can fetch through it. A nar goes only
@@ -65,8 +70,8 @@
 # runs TAKE with the files that go as its last words, many at once, and
 # holds as gone those of a run that ended 0: rm -f -- where the folder
 # is its own, or a command that asks whoever may remove them. It takes
-# nothing where no main was kept within the hours, or where none kept
-# names anything in the folder, which reads as a keeper stopped or
+# nothing where no main was handed on for within the hours, or where
+# none names anything in the folder, which reads as a keeper stopped or
 # another store's folder rather than a store to empty.
 #
 # Its help and failures take the shape every command of ours does
@@ -195,87 +200,29 @@ system=${SHARE_BUILT_SYSTEM:-x86_64-linux}
 records=${XDG_CACHE_HOME:-$home/.cache}/changed-checks
 state=${XDG_STATE_HOME:-$home/.local/state}/share-built
 handed=$state/handed-on
+# What the runs that hand on keep for one that bounds: the last time a
+# main named each path, as that time and what the path's name opens
+# with, and the last time each main was handed on for, a line each.
+names=$state/named
+named_for=$state/named-for
 
 if [ -n "$bounds" ]; then
-  [ -d "$records" ] || said "took nothing: no main's checks are kept here ($records)"
-  # What the bound keeps of its own, beside what was handed on: the last
-  # time a main named each path, as its time and what a store path's name
-  # opens with, a line each; the records whose names are in it; and each
-  # nar no narinfo names, with when that was first seen. The store is
-  # asked of a record once, soon after it is kept, since the store
-  # collects: of the 1,703 derivations a record three minutes old named
-  # on 17 December it held 1,353, and of one nine days old 915 of 1,598.
-  names=$state/named
-  folded=$state/folded
+  # What the bound keeps of its own, beside those: each nar no narinfo
+  # names, with when that was first seen.
   going=$state/going
   mkdir -p "$state"
-  touch "$handed" "$names" "$folded" "$going"
-  # One run at a time bounds, whichever folder: each writes those three.
-  exec 8> "$state/bounding"
-  flock --timeout "$within" 8 ||
-    said "took nothing: another share-built bounds a folder, and didn't end within $within s"
+  touch "$handed" "$names" "$named_for" "$going"
+  # It holds the lock a run that hands on holds, so no main is named and
+  # nothing is packed into the folder between what is read and what is
+  # taken, and no two runs bound at once.
+  exec 9> "$state/lock"
+  flock --timeout "$within" 9 ||
+    said "took nothing: another share-built hands this store's outputs on, and didn't" \
+      "end within $within s"
   now=$(date +%s)
   since=$((now - hours * 3600))
-  day=$((now - 86400))
-
-  # Each record kept within the hours and not yet asked of is asked of
-  # the store, those kept in one hour together and timed as the newest
-  # of them, so a first run's day of records is a few asks and not one a
-  # record: all their derivations the store still holds build on, and
-  # those outputs. It is done twice: before the lock a run that hands on
-  # holds, since a first run's asks take minutes that run shouldn't wait
-  # out, and again under it, for a record kept meanwhile, whose main may
-  # have handed on already. No run hands on from then until this ends,
-  # so nothing is packed into the folder between what is read of it and
-  # what is taken.
-  mains=0
-  for turn in ahead locked; do
-    if [ "$turn" = locked ]; then
-      exec 9> "$state/lock"
-      flock --timeout "$within" 9 ||
-        said "took nothing: another share-built hands this store's outputs on, and didn't" \
-          "end within $within s"
-    fi
-    found=$(find "$records" -maxdepth 1 -type f -name "*-$system.json" -newermt "@$day" \
-      -printf '%Ts %f\n')
-    kept=$(grep -E "^[0-9]+ [0-9a-f]{40}-$system\.json$" <<< "$found" | sort -n || true)
-    mains=$(awk -v since="$since" '$1 >= since' <<< "$kept" | grep -c . || true)
-    [ "$mains" -gt 0 ] || said "took nothing: no main's checks were kept here in the last $hours h"
-    fresh=$({
-      sed 's/^/asked /' "$folded"
-      awk '{ print "kept", $0 }' <<< "$kept"
-    } | awk -v since="$since" '
-      $1 == "asked" { done[$2] = 1 }
-      $1 == "kept" && NF == 3 && $2 >= since && !($3 in done) { print $2, $3 }')
-    if [ -z "$fresh" ]; then continue; fi
-    kept_in=$(awk '{ print int($1 / 3600) }' <<< "$fresh" | sort -u)
-    while IFS= read -r hour; do
-      together=$(awk -v hour="$hour" 'int($1 / 3600) == hour' <<< "$fresh")
-      newest=$(tail -n 1 <<< "$together" | cut -d ' ' -f 1)
-      together=$(cut -d ' ' -f 2 <<< "$together")
-      mapfile -t files <<< "$together"
-      recorded=$(cd "$records" &&
-        grep -ohE '"/[A-Za-z0-9+._?=/-]+\.drv"' -- "${files[@]}" | tr -d '"' | sort -u || true)
-      stands=$(
-        while IFS= read -r derivation; do
-          if [ -f "$derivation" ]; then printf '%s\n' "$derivation"; fi
-        done <<< "$recorded"
-      )
-      if [ -n "$stands" ]; then
-        rested_on=$(asked nix-store --query --requisites <<< "$stands")
-        made=$(grep '\.drv$' <<< "$rested_on" | asked nix-store --query --outputs)
-        printf '%s\n' "$rested_on" "$made" |
-          sed -n "s|.*/\([^/-]\{1,\}\)-.*|$newest \1|p" >> "$names"
-      fi
-      printf '%s\n' "${files[@]}" >> "$folded"
-    done <<< "$kept_in"
-    # Each path once, at the last time a main named it, and nothing of
-    # more than a day ago, which no run's hours reach.
-    sort -k 2,2 -k 1,1nr "$names" | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$names.next"
-    mv "$names.next" "$names"
-    grep -xFf <(cut -d ' ' -f 2 <<< "$kept") "$folded" > "$folded.next" || true
-    mv "$folded.next" "$folded"
-  done
+  mains=$(awk -v since="$since" '$1 >= since' "$named_for" | grep -c . || true)
+  [ "$mains" -gt 0 ] || said "took nothing: this handed on for no main in the last $hours h"
 
   # The folder's narinfos are listed before its nars, so one put there
   # between the two, its nar first as nix and PUSH put them, is seen
@@ -346,9 +293,9 @@ if [ -n "$bounds" ]; then
   stands=$(grep '^T ' <<< "$decided")
   read -r _ all total known <<< "$stands"
   [ "$known" -gt 0 ] ||
-    said "took nothing: no main kept in the last $hours h names anything of $folder, which" \
-      "reads as another store's folder"
-  by="named within $hours h by a main of the $mains kept"
+    said "took nothing: no main handed on for in the last $hours h names anything of" \
+      "$folder, which reads as another store's folder"
+  by="named within $hours h by a main of the $mains this handed on for"
 
   if [ "${#take[@]}" = 0 ]; then
     goes=$(awk '
@@ -464,7 +411,7 @@ mkdir -p "$state"
 touch "$handed"
 exec 9> "$state/lock"
 flock --nonblock 9 ||
-  said "handed on nothing: another share-built hands this store's outputs on now"
+  said "handed on nothing: another share-built hands on or bounds this store's outputs now"
 
 # The record is one JSON object of check names to derivations. Only what
 # a store path is spelt with is read as one, and each is held to a file
@@ -488,6 +435,28 @@ rested_on=$(asked nix-store --query --requisites <<< "$inputs")
 beneath=$(grep '\.drv$' <<< "$rested_on" | sort -u || true)
 [ -n "$beneath" ] ||
   said "handed on nothing: none of the derivations $short's record names builds on another"
+
+# What this main names is kept now, whatever is handed on: all of that
+# and every output of it, a download's too, since PUSH packs whatever an
+# output refers to. A run that bounds can't ask the store later, which
+# collects a check's derivation once nothing holds it: of the 1,703 one
+# record named on 17 December, 230 were gone a minute after it was kept.
+# Each is kept once, at the last time named, and none of over a day ago,
+# which no bound's hours reach.
+now=$(date +%s)
+day=$((now - 86400))
+touch "$names" "$named_for"
+makes=$(asked nix-store --query --outputs <<< "$beneath")
+{
+  cat "$names"
+  printf '%s\n' "$rested_on" "$makes" | sed -n "s|.*/\([^/-]\{1,\}\)-.*|$now \1|p"
+} | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$names.next"
+mv "$names.next" "$names"
+{
+  cat "$named_for"
+  printf '%s\n' "$now $main"
+} | sort -k 2,2 -k 1,1nr | awk -v day="$day" '$1 >= day && !seen[$2]++' > "$named_for.next"
+mv "$named_for.next" "$named_for"
 
 # A keeper builds those of them the record names, as it did before
 # this took what lies beneath: their builds make what they rest on.
