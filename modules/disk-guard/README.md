@@ -535,8 +535,9 @@ name.
   tree's build is finished whatever its hypha or its branch says,
   and every build and store root keeps as one a live session works
   beside (`workspaces::held_trees`), which the same line of the log
-  says by the records' folder, in words that speak of the hyphae
-  still going alone. A folder of either that is a link to one that
+  says by the records' folder: it names each folder unread, with
+  why, and says of all alike that builds are kept as a live
+  session's until it reads. A folder of either that is a link to one that
   is gone is there and won't list, and a file of either refused by
   a fault that stays is left out, as a torn one is. A snapshot such
   a record names is kept as any tree is. Known and left: a finished
@@ -550,16 +551,21 @@ name.
   The same fault at the
   folder's listing reads no marker at all, as does any that fails
   it, at its start or part way, a link to a folder that is gone
-  among them: a daemon then holds what its readings before held
-  for as long as the listing fails, and the five minutes a woken
+  among them. A listing so short reached no marker and says
+  nothing of who is parked, and a parked session lives by its
+  marker alone: a guard started while the folder wouldn't list,
+  with no reading before it, read each as ended. So until the
+  folder lists no tree is idle or nobody's, any hypha may be
+  worked on, every hypha going is lived on and each tree a
+  broker's record names is held (`workspaces::resting`), as with
+  rosters that don't read, and the log's line of what won't read
+  names the markers' folder and why, once, and once more as it
+  lists. A daemon keeps besides what its readings before held
+  for as long as the listing fails, so the five minutes a woken
   session's hold lingers count from the first whole reading that
   finds its marker gone (`parks::Lingering`). Known and left: no
-  week ends what is held so, and no line says it is, beyond the
-  survey's count of markers that told less; and a reading with
-  none before it holds nothing, so a session parked while the
-  listing fails, any session of a guard started under the fault,
-  and every session at an account's command keep what a guard
-  that read no marker kept. What
+  week ends what is held so, and a fault that stays, a file where
+  the folder goes say, holds until a hand mends it. What
   a marker holds
   is its quest's scratch, the trees its quest
   lists and the trees cut for its session, and it stays held five

@@ -236,22 +236,11 @@ impl Ends {
         let token = crate::parks::Token::of(&env.processes);
         let parks = crate::parks::read_each(config, (boot.wall, super::wall()), &token, &awake);
         let none = crate::parks::Parks::default();
-        // A link to a folder that is gone is there and won't list.
-        let gone = |folder: &PathBuf| {
-            std::fs::symlink_metadata(folder).is_ok() && std::fs::metadata(folder).is_err()
-        };
-        for (name, records, rosters, parked) in sources {
+        for (name, records, rosters, _) in sources {
             let parks = parks.get(&name).unwrap_or(&none);
             // A folder of markers that wouldn't list told of no
             // session parked, and a parked session runs no process.
-            let untold = |parked: &PathBuf| parks.untold.contains(parked) || gone(parked);
-            if let Some(parked) = parked.filter(untold) {
-                let why = std::fs::read_dir(&parked).err().map_or_else(
-                    || "its listing ended part way".to_owned(),
-                    |error| error.to_string(),
-                );
-                self.holders_unread.push(failed(&parked, &why));
-            }
+            self.holders_unread.extend(parks.short.clone());
             let resting = (rosters.as_deref(), parks);
             let holds = crate::workspaces::holds(&records, resting, running);
             self.held.extend(holds.held);

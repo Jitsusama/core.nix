@@ -520,8 +520,15 @@ pub fn names_a_quest(sessions: Option<&Path>, rosters: Option<&Path>) -> bool {
 
 /// The sessions that run no process of their own yet go on: those a
 /// host's roster in `rosters` holds, and those `parks` says are parked;
-/// or why the rosters don't read whole (`hosted_in`).
+/// or why the rosters don't read whole (`hosted_in`), or the markers'
+/// folder's listing was short (`Parks::short`). A parked session
+/// lives by its marker alone, and a listing that reached none read
+/// each as ended: a guard started while the folder wouldn't list
+/// held none of them, with no reading before it to hold by.
 fn resting(rosters: Option<&Path>, parks: &Parks) -> Result<HashSet<String>, String> {
+    if let Some(why) = &parks.short {
+        return Err(why.clone());
+    }
     let mut resting = rosters
         .map(hosted_sessions)
         .transpose()?
@@ -536,7 +543,8 @@ fn resting(rosters: Option<&Path>, parks: &Parks) -> Result<HashSet<String>, Str
 /// of a session parked names, or
 /// none when the records are there but can't be read, or a fault of the
 /// moment keeps one of them from being, or the rosters don't read
-/// whole (`hosted_in`), since then any quest
+/// whole (`hosted_in`), or the markers' listing was short
+/// (`Parks::short`), since then any quest
 /// may be. On 16 November a laptop's guard took 188 entries of a quest's
 /// tmp/ while its session worked in it, a script written that evening among
 /// them, so a quest one works on keeps what it wrote lately and what holds
@@ -547,6 +555,9 @@ pub fn worked_on(
     processes: &[Process],
     boot: &Boot,
 ) -> Option<HashSet<String>> {
+    if parks.short.is_some() {
+        return None;
+    }
     let mut live = rosters.map(hosted).transpose().ok()?.unwrap_or_default();
     live.extend(parks.quests.iter().cloned());
     let entries = match fs::read_dir(sessions) {
@@ -636,13 +647,16 @@ pub fn idle_trees(
 /// The quests a session lives on, by the session records `recorded`,
 /// the hosts' rosters and the markers of the parked, as `idle_trees`
 /// says a session lives, or why the rosters don't read whole
-/// (`hosted_in`).
+/// (`hosted_in`) or the markers' listing was short (`Parks::short`).
 fn lived_on(
     recorded: Vec<Session>,
     (rosters, parks): (Option<&Path>, &Parks),
     boot: &str,
     alive: impl Fn(u32, Began) -> bool,
 ) -> Result<HashSet<String>, String> {
+    if let Some(why) = &parks.short {
+        return Err(why.clone());
+    }
     let hosted = rosters.map(hosted).transpose()?.unwrap_or_default();
     let mut live: HashSet<String> = recorded
         .into_iter()
