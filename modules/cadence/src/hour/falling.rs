@@ -9,7 +9,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use super::measures::{
-    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, rounds, to_see, uncarried, wear,
+    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, idle_asked, rounds, to_see, uncarried, wear,
 };
 use crate::DAY;
 
@@ -59,8 +59,9 @@ const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 /// so from the start were in every kept hour's count and stay in it. The
 /// page's test holds each line it lists as never judged to this list or
 /// to those; one made by a reader of its own it doesn't see.
-pub(super) const SHOWN_ONLY: [&str; 5] = [
+pub(super) const SHOWN_ONLY: [&str; 6] = [
     BY_CLASS,
+    idle_asked::KEY,
     uncarried::OPEN_WORK,
     uncarried::ASKS,
     to_see::UNSAID,
