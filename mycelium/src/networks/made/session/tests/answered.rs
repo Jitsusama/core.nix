@@ -1,6 +1,7 @@
 //! What a cell says its session is answered by: the want's id, its
 //! raising, its choices and whether words are taken, said only of a
-//! want a person answers from away.
+//! want a person answers from away, and when what it asks began, said
+//! of every want.
 
 use serde_json::{Value, json};
 
@@ -115,6 +116,88 @@ fn a_cell_says_what_its_session_is_answered_by_as_the_launcher_offers_it() {
             "{why}: {cell}"
         );
     }
+}
+
+// A cell's `since` is its session's start, so a reader that says how
+// long a person has been asked would say the session's age of an ask
+// raised an hour ago. A cell says when what it asks began in a key of
+// its own, whatever kind of want asks and wherever its session is.
+#[test]
+fn a_cell_says_when_what_it_asks_began_apart_from_its_sessions_start() {
+    const FIRST: &str = "2026-12-13T19:30:00.000Z";
+    let quiet = said(&on_tern("ASKS01", 1, "idle", &json!({})));
+    assert_eq!(
+        quiet.get("asks_since"),
+        None,
+        "a cell that asks nothing says no ask began: {quiet}"
+    );
+    let question = json!({"kind": "question", "since": BEGAN, "said": "Which tide?"});
+    let cell = said(&wanting(&question));
+    assert_eq!(
+        (&cell["asks_since"], &cell["since"]),
+        (&json!(BEGAN), &quiet["since"]),
+        "its ask began when its want did, and its `since` is its session's start still: {cell}"
+    );
+    let mut asked_again = question.clone();
+    asked_again["firstSince"] = json!(FIRST);
+    let mut written_east = question.clone();
+    written_east["since"] = json!("2026-12-14T09:00:00+02:00");
+    let mut first_unread = question.clone();
+    first_unread["firstSince"] = json!("the day before");
+    let mut first_after = question.clone();
+    first_after["firstSince"] = json!("2026-12-14T07:00:00.001Z");
+    let mut blocked = question.clone();
+    blocked["kind"] = json!("blocked");
+    for (wants, began, why) in [
+        (
+            asked_again,
+            FIRST,
+            "a want asked again says when its ask first stood",
+        ),
+        (
+            written_east,
+            "2026-12-14T09:00:00+02:00",
+            "the instant is said as its record says it",
+        ),
+        (
+            first_unread,
+            BEGAN,
+            "a first start that is no instant leaves the want's own",
+        ),
+        (
+            first_after,
+            BEGAN,
+            "no ask first stood after the asking it is known by began",
+        ),
+        (blocked, BEGAN, "a run that ended blocked asks since it did"),
+    ] {
+        let cell = said(&wanting(&wants));
+        assert_eq!(cell["asks_since"], json!(began), "{why}: {cell}");
+    }
+    let mark = json!({"unreachableSince": MARKED});
+    let mut far = on_tern("FAR001", 1, "unreachable", &mark);
+    far["wants"] = question.clone();
+    let cell = said(&far);
+    assert_eq!(
+        (&cell["asks_since"], &cell["standing"]),
+        (&json!(BEGAN), &json!("unreachable")),
+        "a session out of reach asks since it did: {cell}"
+    );
+    let mut undated = question.clone();
+    undated["since"] = json!("yesterday");
+    let cell = said(&wanting(&undated));
+    assert_eq!(
+        (cell.get("asks_since"), &cell["asks"]),
+        (None, &json!("Which tide?")),
+        "a want that says no instant says none, and its cell asks as it did: {cell}"
+    );
+    undated["firstSince"] = json!(FIRST);
+    let cell = said(&wanting(&undated));
+    assert_eq!(
+        cell["asks_since"],
+        json!(FIRST),
+        "a first start that is an instant is said where the want's own is none: {cell}"
+    );
 }
 
 #[test]

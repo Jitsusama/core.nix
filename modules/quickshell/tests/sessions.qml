@@ -560,6 +560,7 @@ ShellRoot {
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
+        noticeLeavesWhatHeAnswered(live, bells);
         bellLeavesWhatAParkHeld(live, bells);
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
@@ -1481,6 +1482,67 @@ ShellRoot {
             JSON.stringify(noticed[3]) === rangAt(started)
                 && JSON.stringify(noticed[5]) === rangAt(restarted),
             JSON.stringify([noticed[3], noticed[5]]));
+    }
+
+    // An ask he answered from the launcher, or in a window that shows
+    // its session, and that its session then says again, under the
+    // count it had or a later start's, makes no sound and puts no
+    // notice up: he has been brought to it, so what the bell last rang
+    // for is let go (Sessions.qml's visit and onStoppedChanged). Kept
+    // on, it named the raising he answered, and the notice came back
+    // with the ask (read from the source for CIF389, 2026-12-17; no
+    // desktop had shown it). One he never answered keeps its notice,
+    // through a start (above) and as its record leaves and is back
+    // with him elsewhere. sessions-heard.sh counts each line.
+    function noticeLeavesWhatHeAnswered(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const keysWere = Niri.current;
+        const now = new Date().toISOString();
+        const started = 1797417048910;
+        const restarted = 1797425627088;
+        const ask = (pile, raised) => ({
+            known: `LIVE01 approval@${pile} raised:${raised}`, wants: "approval", since: now,
+            rings: true, putOff: false, said: `Keep ${pile}?`,
+            sum: pile === "answered" ? "ccccccccccccccc1" : "ccccccccccccccc2",
+            answers: { want: `approval@${pile}`, own: false, raised: raised, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        const told = also => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [also === null ? first : Object.assign({}, first, { also: also })] }));
+        const again = also => {
+            told(null);
+            told(also);
+        };
+        const before = bells();
+        // Each step: an ask rings and its notice is up; he answers it
+        // from the launcher; its session says it again under the count
+        // it had, and then at a later start; another rings; its record
+        // leaves and is back with his keys elsewhere; and it leaves and
+        // is back while its own window has his keys.
+        const stood = [() => told([ask("answered", started)]),
+            () => Sessions.visit("live01"),
+            () => again([ask("answered", started)]),
+            () => again([ask("answered", restarted)]),
+            () => again([ask("watched", started)]),
+            () => again([ask("watched", started)]),
+            () => {
+                told(null);
+                Niri.current = live.window.id;
+                told([ask("watched", started)]);
+            }].map(step => {
+            step();
+            return [bells() - before, Sessions.ringing === live];
+        });
+        Niri.current = keysWere;
+        told(null);
+        Sessions.rung = rungWas;
+        expect("an ask he answered from the launcher puts no notice up and rings for nothing "
+            + "as its session says it again, under the count it had or a later start's; "
+            + "one he never answered keeps its notice as its record leaves and is back, "
+            + "but for one that is back while its own window has his keys",
+            JSON.stringify(stood)
+                === "[[1,true],[1,false],[1,false],[1,false],[2,true],[2,true],[2,false]]",
+            JSON.stringify(stood));
     }
 
     // An ask the daemon keeps through its session's park is served

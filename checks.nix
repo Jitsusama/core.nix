@@ -682,6 +682,7 @@ gather {
     ./modules/gtk/checks.nix
     ./modules/guide/checks.nix
     ./modules/hang-panic/checks.nix
+    ./modules/hardware-report/checks.nix
     ./modules/health/checks.nix
     ./modules/hibernate/checks.nix
     ./modules/home-manager/checks.nix

@@ -261,6 +261,35 @@ function wantCarried(heard, address, thing, rung) {
         ? wantKeptBy(address, thing) : rung;
 }
 
+// What the ask the bell last rang for is kept by (`rung`) once he has
+// been at the session `address` from the launcher, gone to it or said
+// or answered something to it: nothing where it is that session's,
+// and as it was otherwise. He has been brought to it, as he has once
+// its window has his keys. Kept on, it named the raising he had just
+// answered, so the ask its session then said again, under the count
+// it had or a later start's, put its notice up a second time (read
+// from the source for CIF389, 2026-12-17; no desktop had shown it).
+// A name opens with its session's address, the daemon's as a
+// raising's does.
+function wantVisited(rung, address) {
+    const kept = String(rung ?? "");
+    const whose = addressed(address);
+    return whose !== "" && addressed(kept.slice(0, kept.indexOf(" "))) === whose ? "" : kept;
+}
+
+// Whether the notice of the ask the bell last rang for comes up again
+// with a thing kept by `kept`: that ask is the one `rung` names, and
+// it either stood no longer as the shell last weighed what rings
+// (`stood` false: its record left and is back) or is named so only
+// now, a later start having said it under a new count (`was`, what
+// the bell last rang for before that start was weighed). A notice
+// that stands on is none coming up, so what asks this reads the
+// window with his keys only then (Sessions.qml's onStoppedChanged).
+function wantBack(was, rung, stood, kept) {
+    const named = String(rung ?? "");
+    return named !== "" && String(kept ?? "") === named && (!stood || String(was ?? "") !== named);
+}
+
 // Every name a thing a session asks is kept under here: the daemon's
 // name for it, its raising and its want, counted or not.
 function wantNames(address, thing) {

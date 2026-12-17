@@ -88,7 +88,7 @@ fn what_cells_sense_of_slack_is_read_through_a_gateway_as_with_a_sign_in_of_its_
     assert_eq!(
         sensing.found(),
         handed,
-        "and nothing more was ever handed on, of a direct message least of all"
+        "and nothing more was ever handed on, of a direct message only that it is one"
     );
     for (path, held) in files(&sensing.folder) {
         for word in PLANTED {
