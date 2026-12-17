@@ -310,6 +310,7 @@ impl<S: Store> Shared<S> {
         let says = asking_hold::Words {
             typed: asked.typed.take(),
             behind: std::mem::take(&mut asked.behind),
+            models: std::mem::take(&mut asked.persons_model),
             ask: asking_hold::Ask::Sprout,
         };
         let surface = asked.surface.take();
