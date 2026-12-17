@@ -50,6 +50,9 @@ pub struct Counts {
     /// Huge pages given at a fault, what a task compacts for:
     /// `thp_fault_alloc`.
     pub huge_pages: u64,
+    /// Faults that wanted a huge page and went without one, whether or
+    /// not the task compacted for it first: `thp_fault_fallback`.
+    pub huge_page_fallbacks: u64,
     /// Pages the slice read back that reclaim had taken from it: its
     /// memory.stat's `workingset_refault_anon` and `_file`.
     pub refaults: u64,
@@ -82,6 +85,7 @@ impl Counts {
                 .sum(),
             compactions: count(&machine, "compact_stall"),
             huge_pages: count(&machine, "thp_fault_alloc"),
+            huge_page_fallbacks: count(&machine, "thp_fault_fallback"),
             refaults: count(&own, "workingset_refault_anon")
                 + count(&own, "workingset_refault_file"),
             major_faults: count(&own, "pgmajfault"),
@@ -106,6 +110,7 @@ impl Counts {
             direct_reclaims: of(self.direct_reclaims, other.direct_reclaims),
             compactions: of(self.compactions, other.compactions),
             huge_pages: of(self.huge_pages, other.huge_pages),
+            huge_page_fallbacks: of(self.huge_page_fallbacks, other.huge_page_fallbacks),
             refaults: of(self.refaults, other.refaults),
             major_faults: of(self.major_faults, other.major_faults),
             ceiling_hits: of(self.ceiling_hits, other.ceiling_hits),
@@ -336,7 +341,7 @@ mod tests {
                 "proc/vmstat",
                 "nr_free_pages 153702\nallocstall_dma32 1\nallocstall_normal 59235\n\
                  allocstall_movable 343450\ncompact_stall 812\nthp_fault_alloc 4410\n\
-                 thp_fault_alloc_fallback 9\n",
+                 thp_fault_fallback 9\nthp_fault_fallback_charge 2\n",
             )
             .says(
                 &format!("{app}/memory.stat"),
@@ -356,6 +361,7 @@ mod tests {
                 direct_reclaims: 402_686,
                 compactions: 812,
                 huge_pages: 4410,
+                huge_page_fallbacks: 9,
                 refaults: 42,
                 major_faults: 4,
                 ceiling_hits: 7,
@@ -369,6 +375,7 @@ mod tests {
             direct_reclaims: from,
             compactions: from + 1,
             huge_pages: from + 2,
+            huge_page_fallbacks: from + 7,
             refaults: from + 3,
             major_faults: from + 4,
             ceiling_hits: from + 5,
@@ -384,6 +391,7 @@ mod tests {
             direct_reclaims: 1,
             compactions: 2,
             huge_pages: 3,
+            huge_page_fallbacks: 8,
             refaults: 4,
             major_faults: 5,
             ceiling_hits: 6,
@@ -604,6 +612,7 @@ mod tests {
             direct_reclaims: 1,
             compactions: 1,
             huge_pages: 1,
+            huge_page_fallbacks: 0,
             refaults: 1,
             major_faults: 0,
             ceiling_hits: 1,
@@ -620,13 +629,15 @@ mod tests {
         assert_eq!(named(faulted, &[]), "pages read back");
     }
 
-    // A huge page given says what a compaction was for, and a wait for
-    // the disk what reading pages back cost: neither is a kind of memory
-    // wait itself, nor is a cgroup that grew while no count rose.
+    // A huge page given or gone without says what a compaction was for,
+    // and a wait for the disk what reading pages back cost: none is a
+    // kind of memory wait itself, nor is a cgroup that grew while no
+    // count rose.
     #[test]
     fn a_stall_beside_which_no_kinds_count_rose_is_unnamed() {
         let given = Counts {
             huge_pages: 9,
+            huge_page_fallbacks: 2,
             disk_wait_us: 6012,
             ..Counts::default()
         };
