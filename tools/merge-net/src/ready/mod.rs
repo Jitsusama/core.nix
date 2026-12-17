@@ -6,7 +6,9 @@
 //! files since its base, as a rebased head's earlier run is judged
 //! ([`speakers`]). Before any of it, the run `ready` started at the head
 //! is waited for while it goes (`turn.rs`), a head main already holds is told
-//! so, and then the merge-net asked is the one
+//! so, one that meets main at more than one commit is refused (`pull/crosses.rs`),
+//! as is one whose pull request someone holds (`pull/held.rs`),
+//! and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
 //! passed at the head (`passes.rs`), the gate of its writers' own
@@ -41,6 +43,7 @@ pub mod overlap;
 pub mod own;
 pub mod partial;
 pub mod passes;
+pub mod pull;
 pub mod rewired;
 pub mod stale;
 pub mod stamped;

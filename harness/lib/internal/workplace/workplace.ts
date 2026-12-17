@@ -9,6 +9,8 @@
  *     "sections": { "workplace": {
  *       "ownMachine": "SHORT-NAME",
  *       "timedProjects": ["WORD"],
+ *       "heavyBuilders": [{ "program": "NAME", "builds": ["VERB"] }],
+ *       "heavyCheckouts": [{ "home": "PATH/FROM/HOME", "roots": ["PATH"] }],
  *       "hidden": [{ "home": "PATH/FROM/HOME/", "route": "ONE LINE" }],
  *       "changeHost": "HOST",
  *       "tokenCommand": ["PROGRAM", "WORD"],
@@ -16,7 +18,9 @@
  *     } }
  *
  * and handed to whatever reads it as an argument, never read as a
- * module loads. The first two keys are settled here; the places a
+ * module loads. The first two keys are settled here; the build
+ * tools and the large repositories whose work the queue orders by
+ * `heavy.ts`, by this file's rule for a key; the places a
  * machine hides from fenced commands are settled by `hidden.ts`, at
  * once, since the fence is laid in one step, by this file's rule for a
  * key; the host its changes live on by `change-host.ts` and its

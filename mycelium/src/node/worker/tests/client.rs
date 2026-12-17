@@ -14,7 +14,7 @@ pub(in crate::node) struct Client {
 }
 
 impl Client {
-    pub(in crate::node::worker) fn connect(socket: &Path) -> Self {
+    pub(in crate::node) fn connect(socket: &Path) -> Self {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
             match UnixStream::connect(socket) {
@@ -40,7 +40,7 @@ impl Client {
 
     /// This client, failing a read that waits past `patience` rather
     /// than waiting for good, for a line that may never come.
-    pub(in crate::node::worker) fn patient(self, patience: Duration) -> Self {
+    pub(in crate::node) fn patient(self, patience: Duration) -> Self {
         self.writing
             .set_read_timeout(Some(patience))
             .expect("the stream takes a timeout");

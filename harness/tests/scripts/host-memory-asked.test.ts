@@ -10,6 +10,7 @@ import {
 	writeSumFailure,
 	writeSummary,
 } from "../../host/service/heap-summary.ts";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import {
 	describeSummary,
 	SNAPSHOT_ASKER,
@@ -78,7 +79,9 @@ describe("a heap snapshot, asked", () => {
 			});
 		});
 		const listening = server;
-		await new Promise<void>((resolve) => listening.listen(socket, resolve));
+		await new Promise<void>((resolve) =>
+			listening.listen(socketName(socket), resolve),
+		);
 		return { socket, asked };
 	}
 
@@ -163,7 +166,9 @@ describe("a heap snapshot, asked", () => {
 			});
 		});
 		const listening = server;
-		await new Promise<void>((resolve) => listening.listen(socket, resolve));
+		await new Promise<void>((resolve) =>
+			listening.listen(socketName(socket), resolve),
+		);
 		return socket;
 	}
 

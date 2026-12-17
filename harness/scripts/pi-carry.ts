@@ -117,6 +117,7 @@ import {
 	readFromCopies,
 	tellOfAbove,
 } from "../lib/internal/carry/above-copied.ts";
+import { aboveStaysHere } from "../lib/internal/carry/above-realm.ts";
 import {
 	sayArrivalHome,
 	sayArriving,
@@ -134,6 +135,7 @@ import {
 import { takesSaid } from "../lib/internal/carry/arrival-takes.ts";
 import { arrive, arrivedIn, lackingOf } from "../lib/internal/carry/arrive.ts";
 import { arrivingHere } from "../lib/internal/carry/arriving-here.ts";
+import { askedToRead } from "../lib/internal/carry/asked-to-read.ts";
 import { beginsOf } from "../lib/internal/carry/begins.ts";
 import { sandboxAsking } from "../lib/internal/carry/fence.ts";
 import { gitInEnglish } from "../lib/internal/carry/git-english.ts";
@@ -148,7 +150,6 @@ import {
 	CARRY_HELP,
 	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
-import { leftAsked } from "../lib/internal/carry/left.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -251,7 +252,7 @@ if (positionals[0] === "takes") {
 	process.stdout.write(`${takesSaid()}\n`);
 	process.exit(0);
 }
-if (positionals[0] === "left") await leftAsked(positionals, values);
+await askedToRead(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -762,6 +763,7 @@ const here = questHere(
 		treeRecords: treeRecordDir(),
 		sessionStore: sessionsDir(home),
 		workspaces,
+		aboveStays: aboveStaysHere(),
 	},
 	{
 		runs: runsHere,

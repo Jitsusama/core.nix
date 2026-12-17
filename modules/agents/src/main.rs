@@ -62,7 +62,6 @@ use agents::floor::Floor;
 use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
-use agents::makings::Makings;
 use agents::peered::{Answers, Presses, sprouts_for_the_shell};
 use agents::reopen::Kept;
 use agents::row::Words;
@@ -73,6 +72,7 @@ use agents::sources::{self, Heard, Paths};
 use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
+use agents::turns::{Part, Turns};
 use agents::wants::kept::Gave;
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
 use agents::watching;
@@ -412,7 +412,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
                 Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, None);
+                    let answer = acts::done_by(Ok(steer), &node, give.surface);
                     let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
                     if node_took(&answer) {
                         Gave::Took
@@ -557,6 +557,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
             .map(|id| id.trim().to_owned())
             .unwrap_or_default(),
         kept: Kept::read(&paths.kept),
+        missions: agents::delivered::Kept::beside(&paths.orchestrators),
         home: std::env::var("HOME").unwrap_or_default(),
         read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
         arrangement: Arrangement::read(&paths.arrangement)
@@ -724,7 +725,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Arc::clone(served.landed());
     let mut still = Still::default();
-    let mut makings = Makings::from(Instant::now());
+    let mut turns = Turns::from(Instant::now());
     let mut floor = Floor::default();
     while let Ok(said) = hear(&heard, (&still, &floor, &mycelium), &inputs) {
         // The rows are made again only once something they read may have
@@ -733,7 +734,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         // written, and making them at each kept the daemon at 57 to 85%
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
-        let began = Instant::now();
+        let began = turns.turned(Instant::now());
         // What the fleet says of itself is made at most once a second;
         // what Joel asks, and all that's heard just after, at once.
         let heard = (&mut still, &mut floor);
@@ -742,13 +743,14 @@ fn serve(args: Args) -> Result<(), Failure> {
         // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
         give_kept(&inputs, args.node.as_deref(), &to, ms);
+        turns.weighed(&inputs.weighing, Instant::now());
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
-            mycelium.serve_moved(&shared, &inputs);
+            turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());
             continue;
         };
-        let moved = served.take(inputs.made());
-        let any_moved = !moved.is_empty();
+        let moved = served.take(turns.timed(Part::Making, || inputs.made()));
+        turns.made(&moved, ahead, Instant::now());
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made
@@ -769,6 +771,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             }
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
+        turns.lap(Part::Telling, Instant::now());
         // A quest can change whom a line reaches with no row moving. No
         // window's record is among Landed's, so those aren't read.
         routes.hold(
@@ -776,11 +779,8 @@ fn serve(args: Args) -> Result<(), Failure> {
             inputs.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
-        mycelium.serve(&shared, &inputs);
-        makings.made(began.elapsed(), any_moved, ahead);
-        if let Some(line) = makings.said(Instant::now()) {
-            eprintln!("{line}");
-        }
+        turns.lap(Part::Routes, Instant::now());
+        turns.places(mycelium.serve(&shared, &inputs), Instant::now());
     }
     Ok(())
 }

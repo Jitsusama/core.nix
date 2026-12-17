@@ -8,6 +8,7 @@ import { chmodSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { saidElsewhereBeside } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	ownChanges,
 	type Stands,
@@ -91,6 +92,21 @@ describe("what of a quest's landings is undelivered", () => {
 			undeliveredOf(kept(), [holding("kestrel", NOON - 5 * MINUTE)]),
 		).toEqual({
 			notOn: [{ url: pull(2), machines: ["kestrel"] }],
+			unread: 0,
+		});
+	});
+
+	// A quest's sessions run on more than one machine, and its landings are its own.
+	it("names a change only another machine said the quest merged, as one of this machine's own", () => {
+		keepStanding(saidElsewhereBeside(join(dir, "looks")), QUEST, pull(4), {
+			...merged(NOON - MINUTE),
+			readAt: NOON,
+		});
+
+		expect(
+			undeliveredOf(kept(), [holding("kestrel", NOON - 5 * MINUTE)]),
+		).toEqual({
+			notOn: [{ url: pull(4), machines: ["kestrel"] }],
 			unread: 0,
 		});
 	});
@@ -220,6 +236,17 @@ describe("how the undelivered are said", () => {
 
 		expect(notOnSaid(many)[0]).toMatch(
 			/^10 changes merged and not yet on kestrel \(.*widgets#8 and 2 more\)$/u,
+		);
+	});
+
+	it("names every one where its reader is told to name more than eight", () => {
+		const many = Array.from({ length: 10 }, (_, index) => ({
+			url: pull(index + 1),
+			machines: ["kestrel"],
+		}));
+
+		expect(notOnSaid(many, many.length)[0]).toMatch(
+			/^10 changes merged and not yet on kestrel \(.*widgets#9, widgets#10\)$/u,
 		);
 	});
 

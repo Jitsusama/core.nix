@@ -13,8 +13,8 @@ use crate::hold::outcome::Outcome;
 use crate::node::starts::Ended;
 
 /// The hold these tests end, and one beside it on its machine.
-const LEFT: (&str, &str) = ("tern", "h-left");
-const BESIDE: (&str, &str) = ("tern", "h-beside");
+pub(super) const LEFT: (&str, &str) = ("tern", "h-left");
+pub(super) const BESIDE: (&str, &str) = ("tern", "h-beside");
 
 /// Tells `starts` that `hold` ended `after_ms` after its holder held
 /// it, its program leaving with the code `exit`, as the node tells
@@ -38,7 +38,7 @@ fn read(kept: Option<&Outcome>, status: Option<ExitStatus>, after: Duration) -> 
 
 /// What each start of `hold` that `starts` holds says of how its
 /// hold ended, as its line says it, oldest first.
-fn ended(starts: &Starts, hold: (&str, &str)) -> Vec<Value> {
+pub(super) fn ended(starts: &Starts, hold: (&str, &str)) -> Vec<Value> {
     let book = starts.lock();
     let of =
         |one: &&Kept| (one.machine.as_deref(), one.held.as_deref()) == (Some(hold.0), Some(hold.1));
@@ -73,10 +73,23 @@ fn outcome(how: &Value) -> Outcome {
 /// Has `starts` look at the holds on `machine` that ended untold, as
 /// a node does at its first judgement, reading of each hold the end
 /// `kept` holds for it, and answers the holds it asked that of, in
-/// the order it asked. The one place these tests ask it.
+/// the order it asked, no holder of any of them running.
 fn looks(starts: &Starts, machine: &str, kept: &[(&str, Ended)]) -> Vec<String> {
+    looks_while(starts, machine, &[], kept)
+}
+
+/// Has `starts` look as [`looks`] says while the holders of the
+/// holds `run` still run, as a node does each time it judges its
+/// sessions. The one place these tests ask it.
+pub(super) fn looks_while(
+    starts: &Starts,
+    machine: &str,
+    run: &[&str],
+    kept: &[(&str, Ended)],
+) -> Vec<String> {
     let asked = std::cell::RefCell::new(Vec::new());
-    starts.looks_once(machine, |held| {
+    let runs = |held: &str| run.contains(&held);
+    starts.looks(machine, runs, |held| {
         asked.borrow_mut().push(held.to_owned());
         let of_it = |(of, _): &&(&str, Ended)| *of == held;
         kept.iter().find(of_it).map(|(_, ended)| *ended)
@@ -92,7 +105,7 @@ fn kept_alone(kept: &Outcome) -> Value {
 
 /// An end four seconds after a hold began, its program leaving
 /// with the code 78.
-const LEFT_EARLY: Ended = Ended {
+pub(super) const LEFT_EARLY: Ended = Ended {
     after_ms: 4_000,
     exit: Some(78),
     signal: None,
@@ -136,10 +149,8 @@ fn a_hold_a_session_named_says_no_end_on_its_start() {
         "the start keeps the session that named its hold, so it says no end"
     );
     let said = lines(&dir);
-    assert!(
-        said.iter().all(|line| line.get("ended").is_none()),
-        "and the file is told of none: {said:?}"
-    );
+    let told = said.iter().filter(|line| line.get("ended").is_some());
+    assert_eq!(told.count(), 0, "and the file is told of no end: {said:?}");
 }
 
 // A holder ends once; whatever tells the book again changes nothing.
@@ -235,9 +246,9 @@ fn the_file_says_an_end_on_a_line_of_its_own_and_reads_it_back() {
 }
 
 // A line of the file is read by the rule the book keeps an end by:
-// the newest start of its hold above it says it, a signal as a code,
-// the first read of it standing, and one with no such start above it
-// is passed over.
+// the newest start of its hold above it says it, an end by a signal
+// as one by a code, the first read of it standing, and one with no
+// such start above it is passed over.
 #[test]
 fn an_end_read_back_is_said_by_the_newest_start_of_its_hold_above_it() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -420,7 +431,7 @@ fn the_ends_held_for_landing_starts_are_the_newest_sixty_four() {
     assert_eq!(
         ended(&starts, ("tern", &hold(0))),
         [Value::Null],
-        "the end told first of sixty-five went for room"
+        "the end told first of sixty-five is held no more, so its start says none"
     );
     assert_eq!(
         ended(&starts, ("tern", &hold(1))),
@@ -474,7 +485,8 @@ fn an_end_the_file_cant_be_told_is_said_once_and_the_rest_counted() {
     }
 
     std::fs::remove_dir(&file).expect("the folder goes");
-    ends(&starts, ("tern", holds[3]), 4_000, 78);
+    let [.., fourth] = holds;
+    ends(&starts, ("tern", fourth), 4_000, 78);
 
     assert_eq!(
         unkept(),

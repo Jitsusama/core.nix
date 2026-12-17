@@ -31,6 +31,16 @@ module:
   hour, as any line is.
   It goes to no worker whose lane only shares that address with the
   session that gave it, which lives here.
+- `chemosense.rs`: a chemosense asked over a link. An end says in
+  its hello that it answers one; a worker's ask that names a hold
+  its node's book reads as here is handed to the node and answered
+  its node's own letters under this machine's name; one from a
+  machine that is no worker of this one, one naming no hold, one
+  whose word of a hold is taken for nothing and one past a bound are
+  refused before the node hears of them; a link that holds no places
+  of its quests answers one through its node; a link hands its node
+  thirty a minute; and an end that never said the word is answered
+  nothing.
 - `entries.rs`: a session's entries asked over a link. An end says in
   its hello that it answers them, hands an ask its link proved to its
   own node for the machine at the other end, and says back what that
@@ -175,6 +185,12 @@ module:
   `name_told.rs`, the name a node is told that machine says, held by
   the store: a link by any way but that machine's own dial whose far
   end says the name is refused, with nothing kept or moved under it.
+- `leaves.rs`: a line that waits on the judge of what leaves a
+  machine, at each place an end sends a line of its own machine
+  from. It crosses only once its node marked it to leave, at a
+  catch-up and as its change is told; one owed again behind its
+  sayer's presence is judged as it is said again; and a machine
+  reads back none that waits.
 - `left_behind.rs`: a session a worker machine holds as the word of
   a machine it has left. The stub the machine that made this one
   tells of it, naming the machine it lives on now, takes that word's
@@ -271,6 +287,12 @@ module:
   socket, only for an end something proved and only where it names no
   more than a node answers of, and says each refusal once a link in
   its log.
+- `stood_dialled.rs`: how this machine's take went, asked by the
+  machine at the far end of a link this machine's own node dialled.
+  One a provider's program reached is answered, at the place it
+  names itself as or at another, though that dial proves no name;
+  one this node's own `--ssh` reached, which pins no name, is
+  refused.
 - `started_keys.rs`: a start's answer that says keys this end doesn't
   know, an address among them, read off the link whole.
 - `starts_of.rs`: a room's starts asked stopped, resumed or listed
@@ -338,7 +360,9 @@ module:
   before that name peers alone, by address or by a peer's own
   group, each going once a session there says the name, and
   nothing that names another group, nobody or what can't be
-  judged.
+  judged. And that a worker's first link that ends before a
+  catch-up of its own leaves those lines to the link after, which
+  sends them once a session there says the name.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
@@ -354,12 +378,12 @@ module:
   this machine's own book of starts started. It is read to that
   session as it would be here, whatever its machine was given, where
   the worker's node names the hold and this machine's node says its
-  book reads it so; a hold the book never started, one started
-  strict and a node that gives no yes are each refused, a node that
-  gives no answer is one to ask again, a quest that keeps its
-  documents home stays kept, and a machine beside this one, or a
-  worker whose name was only said, is never read to so. The words
-  of where the session runs cross from the asking end's node to the
+  book reads it so; a hold the book started strict and a node that
+  gives no yes are each refused, a node that gives no answer is one
+  to ask again, a quest that keeps its documents home stays kept,
+  and a machine beside this one, or a worker whose name was only
+  said, is never read to so. The words of where the session runs
+  cross from the asking end's node to the
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it

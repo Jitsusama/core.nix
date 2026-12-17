@@ -539,13 +539,13 @@ async fn a_sprout_at_the_nodes_own_socket_keeps_nothing_of_a_hold_its_cell_is_ow
     node.await.expect("the node's task").expect("the node ends");
 }
 
-// An agent's sprout is judged on the disk as its asker sees it, so
-// where the node can't read the asker's folders it is refused and
-// no start is kept, whatever it said was typed. Off Linux a node
-// reads no asker's folders at all, so every agent's sprout at its
-// own socket ends so, in the words held whole here: a Mac's run of
-// the two cases above, 11 December 2026, met them. On Linux the
-// asker here is left with no folder it stands in to be read.
+// An agent's sprout into a folder is judged on the disk as its
+// asker sees it, so where the node can't read the asker's folders it
+// is refused and no start is kept, whatever it said was typed. Off
+// Linux a node reads no asker's folders at all, so every such sprout
+// at its own socket ends so, in the words held whole here: a Mac's
+// run of the two cases above, 11 December 2026, met them. On Linux
+// the asker here is left with no folder it stands in to be read.
 #[tokio::test]
 async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -562,16 +562,18 @@ async fn an_agents_sprout_at_the_nodes_own_socket_is_refused_where_its_folders_c
 
     let why = refused["Err"].as_str().unwrap_or_default();
     assert!(
-        why.starts_with("an agent's sprout is judged on the disk as it sees it, and ")
-            && why.ends_with("; the person can start it"),
+        why.contains(" judges an agent's sprout into a folder as its asker sees the disk, and ")
+            && why.ends_with("; nothing was started: `--in none` begins it with no repository"),
         "not refused as a sprout whose asker's folders can't be read: {refused}"
     );
     if cfg!(not(target_os = "linux")) {
-        assert_eq!(
-            why,
-            "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
-             can't be read here; the person can start it",
-            "off Linux, in these words whole"
+        assert!(
+            why.ends_with(
+                " judges an agent's sprout into a folder as its asker sees the disk, and the \
+                 asker's folders can't be read here; nothing was started: `--in none` begins \
+                 it with no repository"
+            ),
+            "off Linux, in these words whole after its machine: {why}"
         );
     }
     let book = socket.with_file_name("starts.jsonl");

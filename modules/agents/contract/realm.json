@@ -260,6 +260,38 @@
       ]
     }
   },
+  "missions": {
+    "v": 2,
+    "at": 1797249600000,
+    "machine": "harbour",
+    "rows": [
+      {
+        "quest": "QEST-20261203-TIDE01",
+        "title": "Chart the Tide Tables",
+        "live": [
+          {
+            "url": "https://example.test/reef/pull/41",
+            "at": 1797240000000,
+            "ref": "reef#41",
+            "title": "Chart the North Channel"
+          },
+          { "url": "https://example.test/reef/pull/38", "at": 1797150000000, "ref": "reef#38" }
+        ],
+        "merged": [
+          {
+            "url": "https://example.test/reef/pull/44",
+            "at": 1797246000000,
+            "ref": "reef#44",
+            "title": "Mark the Shoals at Low Water"
+          }
+        ],
+        "unknown": [],
+        "open": 1,
+        "unread": 0,
+        "whole": true
+      }
+    ]
+  },
   "budgets": {
     "v": 1,
     "at": "2026-12-14T11:58:00Z",
@@ -524,6 +556,7 @@
         "busy": true,
         "state": "busy",
         "since": "2026-12-14T11:54:00.000Z",
+        "spoken_at": "2026-12-14T11:40:00Z",
         "changed": "2026-12-14T11:54:00.000Z",
         "step": "thinking",
         "stepDetail": {
@@ -605,9 +638,9 @@
           "status": "active"
         },
         "worksOn": "Reef Survey: surveys the reef for the chart",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-lamp02": {
       "standing": "running",
@@ -664,9 +697,9 @@
           "status": "active"
         },
         "worksOn": "Mend the Nets: mends the nets before the run",
-        "orchestratedBy": "TIDE01",
         "groups": ["#repo/kelp"]
-      }
+      },
+      "asked_by": { "cell": "TIDE01" }
     },
     "s-chan01": {
       "standing": "running",
@@ -1189,9 +1222,9 @@
         "disk": 15000000,
         "busy_sessions": 2,
         "bar": {
-          "processor": 0.05,
+          "processor": 0.07,
           "read": 10000000,
-          "written": 1000000
+          "written": 1500000
         }
       },
       "measured_at": "2026-12-14T11:59:57Z",

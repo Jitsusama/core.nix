@@ -75,6 +75,7 @@ import { ARGS_FD } from "./fence-command.ts";
 import { keptConfigHome } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
 import { dockerHoldsCredentials } from "./fence-docker.ts";
+import { gatewayKeyVariables } from "./fence-gateway-key.ts";
 import { offloadHidden } from "./fence-grant-folder.ts";
 import {
 	hiddenHome,
@@ -433,6 +434,7 @@ export function fenceRunText(
 			treesRoot,
 			tree: away.tree,
 			hides,
+			keys: machine.keyVariables,
 		});
 	}
 	// fence-child.ts hands the text to bash in a variable, never as its
@@ -456,8 +458,6 @@ export function fenceRunText(
 	const unmade = makeSandboxFolders(home, env);
 	if (unmade) return { refused: unmade };
 	const runtimeDir = fenceRuntimeDir(env);
-	const workerSocket = fencedWorkerSocket(env, sandbox.workerSockets);
-	const worker = workerSocket ? { workerSocket } : {};
 	const inboxes = steerInboxes(env);
 	const steer = inboxes ? { steerInboxes: inboxes } : {};
 	// Kept in a strict run's root too, whose folder may hold it; a
@@ -475,6 +475,13 @@ export function fenceRunText(
 	const grants = (sandbox.grants ?? machineGrants)(
 		grantPlace(home, runtimeDir),
 	);
+	// Where the grants close the network the node's socket is closed
+	// too, since it leads to the mesh and every machine on it.
+	const workerSocket =
+		grants.network === false
+			? undefined
+			: fencedWorkerSocket(env, sandbox.workerSockets);
+	const worker = workerSocket ? { workerSocket } : {};
 	// A run that took a door to Nix shows its nested programs that door.
 	const nest = layNest(grants, runtimeDir, {
 		...place.nest,
@@ -498,6 +505,8 @@ export function fenceRunText(
 		],
 		sandbox.landrun,
 		{ ...workerSocketPassed(workerSocket), ...nest?.passed },
+		// The root laid below is given a network of its own.
+		grants.network === false ? { by: "root" } : undefined,
 	);
 	const inner = nest ? nest.served(landlocked) : landlocked;
 	const offload = offloadHidden(home);
@@ -524,6 +533,9 @@ export function fenceRunText(
 			place.disk,
 		),
 		...(nest?.hidden ?? []),
+		// Where the machine's grants close the network, a namespace with
+		// nothing in it, since Landlock refuses TCP alone.
+		...(grants.network === false ? ["--unshare-net"] : []),
 	];
 	const made = strictText(sandbox.bwrap, root, inner, command, {
 		home,
@@ -701,6 +713,8 @@ function macFenceText(
 		readonly tree: string | undefined;
 		/** What the fence hides in the home, the machine's own rows with it. */
 		readonly hides: readonly string[];
+		/** The key variables the same reading of the machine's config told. */
+		readonly keys: readonly string[] | undefined;
 	},
 ): FenceRunMade {
 	const { treesRoot, tree, hides } = laid;
@@ -870,6 +884,8 @@ function macFenceText(
 			].join("; "),
 			profile,
 			sandboxExec,
+			// The agent fence alone: strict here hands on what it did.
+			ask.kind === STRICT ? undefined : gatewayKeyVariables(home, laid.keys),
 		),
 	};
 }

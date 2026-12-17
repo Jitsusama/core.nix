@@ -5,9 +5,10 @@
  *
  * Away mode reads the line to decide whether a run rests or is sent back
  * (extensions/away-workflow). `Blocked:` needs the person; `Waiting:`
- * rests on a peer, a job or a time and asks nothing of them, since on 30
- * November cells waiting on a peer wrote "Blocked: nothing needs Joel"
- * and showed as asks for him. The mesh reads either line for the peers
+ * rests on a peer, a job, a merge or a machine (on a time only as such
+ * a wait's bound, or one they passed in) and asks nothing of them,
+ * since on 30 November cells waiting on a peer wrote "Blocked: nothing
+ * needs Joel" and showed as asks for him. The mesh reads either line for the peers
  * it names, since a run resting on a peer waits for that peer's next
  * word however it is sent (extensions/mesh-workflow).
  */
