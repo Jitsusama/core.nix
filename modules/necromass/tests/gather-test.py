@@ -740,6 +740,24 @@ def a_machine_that_minds_work_is_asked_again_as_tolerating_it(realm: Realm) -> N
     told = (out.reached, str(out.why).startswith(begins), str(out.why).endswith(cause))
     assert told == (False, True, True), out
     assert realm.asked_of("far-one") == ["lists", "lists"], realm.asked_of("far-one")
+    # One kept for trials of a node's build is refused by its own node, in the words of a
+    # run refused and of what it minds at once: the watch asks it again as tolerating
+    # that, and where it minds more than it names a flag for says it out of reach. It ends
+    # itself for neither, as it does for a run refused that names nothing to tolerate.
+    (far.home / "minds.there").touch()
+    far.log(2, written=LONG_QUIET)
+    there = "mycelium: far-one refused the run: nowhere: far-one takes only work"
+    with watched(realm, "--json") as watching:
+        [unlifted] = watching.passed()
+        why = str(unlifted["why"])
+        assert (unlifted["reached"], why.startswith(there)) == (False, True), unlifted
+        assert why.endswith("ask again with --tolerate NEVER LIFTED"), unlifted
+        assert watching.process.poll() is None, "the watch ended on a machine that minds work"
+    (far.home / "minds").write_text("stepping\n")
+    with watched(realm, "--json") as watching:
+        [read] = watching.passed()
+        assert fates(read) == {session(1): "held", session(2): "wrote"}, read
+        assert watching.process.poll() is None, "the watch ended on a machine that minds work"
 
 
 def a_machine_being_emptied_is_read_though_its_refusal_names_no_flag(realm: Realm) -> None:

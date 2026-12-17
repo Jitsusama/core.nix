@@ -207,6 +207,8 @@ fn the_acts_a_pinned_key_reaches_are_these_alone() {
         "Started",
         "HandedOver",
         "Carries",
+        "SwearBy",
+        "Sworn",
     ];
     let says = ["Shares", "Holds", "Want", "Name", "Piece", "File"];
     // What a key says on the stream its `bulk` ask opened.

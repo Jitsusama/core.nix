@@ -73,7 +73,8 @@ onLinux {
   # than is left of what the watch gives a machine, so one slow to read a
   # log leaves it for a later pass, uncounted, and the watch goes on,
   # asks a machine that takes only work tolerating what it minds again as
-  # tolerating it, and says the end of what a run complained of last,
+  # tolerating it, the watch too where that machine's own node refuses
+  # the run for it, and says the end of what a run complained of last,
   # and has every log's line for a machine being let go, naming who let
   # it go on what still ran there, and ending as one owed a line wherever
   # it can't tell that none is, whoever reads its answer

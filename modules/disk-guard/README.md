@@ -2988,7 +2988,11 @@ name.
   write from then: the step holds the status through its own
   write of it and may take it again first, and found the
   thread listed still, it warned of a write that had
-  returned. The step is looked for once, as the keepers
+  returned. Its measure of a disk says itself answered the
+  same way, before the thread waits for the status to take
+  the answer in: found out until then, a disk that had
+  answered was warned of as silent and left unmeasured by a
+  pacer's beat. The step is looked for once, as the keepers
   begin: one that goes out as they keep finds them writing
   still. What a pass at rest syncs there, and the opening of
   that probe, is the step's own asking, held as out as its
@@ -3197,7 +3201,18 @@ name.
   while a folder that lay on it can't be looked up, since a device
   that fails says so of its folders as of its room; a folder that
   is gone lies on no disk, and a disk is held no longer once another
-  answers where it was mounted (`src/daemon/watching.rs`). The guard
+  answers where it was mounted (`src/daemon/watching.rs`). A
+  folder whose lookup fails with no disk to hold, as at a guard
+  started while it fails or once its hold has ended, is said
+  itself by a step, as a warning that the guard knows no disk it
+  lies on and watches none for it, as that begins and a day on, and
+  plainly once it has been looked up for a minute; one a disk comes
+  to be held for is said by that disk from then, after one plain
+  line that it is. Its disk may be watched all the same, for
+  another folder on it, which the guard can't tell. The journal
+  alone says it: the status has no row to say it in. A `plan` or an
+  `explain` looks once with no folder found before, so says none of
+  it. The guard
   says the failing lookup as a warning as it begins and a day on,
   and plainly once no lookup has failed for a minute, whether the
   folder was found or went. A disk
