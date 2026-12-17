@@ -67,17 +67,19 @@ function roomOn(cache: string) {
 	return { ...room.env, ...ROOM, PI_QUESTS_ROOT: join(room.home, "quests") };
 }
 
+/** What pi-carry is asked, to arrive with the session from this machine. */
+const asked = () => [
+	"arrive",
+	QUEST,
+	"--from",
+	thisMachine(),
+	"--session",
+	SESSION,
+];
+
 /** pi-carry arriving with the session on the room that runs it with `env`. */
 const arrivingOn = (env: ReturnType<typeof roomOn>) =>
-	piCarrySaid(
-		env,
-		"arrive",
-		QUEST,
-		"--from",
-		thisMachine(),
-		"--session",
-		SESSION,
-	);
+	piCarrySaid(env, ...asked());
 
 /** pi-carry arriving with the session on a room sharing `cache`. */
 const arriving = (cache: string) => arrivingOn(roomOn(cache));

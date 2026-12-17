@@ -468,7 +468,10 @@ describe("an archive reached through a link", () => {
 			taken: false,
 			why: expect.stringMatching(/^it couldn't be taken away \(.* is a link/),
 		});
-		expect(elsewhere !== undefined && existsSync(elsewhere)).toBe(true);
+		expect(
+			elsewhere !== undefined && existsSync(elsewhere),
+			"the file the link led to stands",
+		).toBe(true);
 		expect(recorded(one.scratch).scratchTaken).toBeUndefined();
 	});
 });

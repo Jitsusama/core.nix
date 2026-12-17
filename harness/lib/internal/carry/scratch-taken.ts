@@ -101,13 +101,8 @@ import {
 	recordRead,
 	scratchSaid,
 } from "./arrival-record.ts";
-import {
-	doneFileOf,
-	type Handover,
-	handoverOf,
-	readHandover,
-	sizeIn,
-} from "./handover.ts";
+import type { Handover } from "./handover.ts";
+import { doneFileOf, handoverOf, readHandover, sizeIn } from "./handover.ts";
 import { messageOf } from "./message.ts";
 import { BOUNDS, type Bounds, WHY } from "./scratch-goes.ts";
 import {
