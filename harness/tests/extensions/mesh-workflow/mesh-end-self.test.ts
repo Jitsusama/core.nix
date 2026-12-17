@@ -106,6 +106,29 @@ async function answered() {
 	return started;
 }
 
+/** The rows that wait on the person from the session's hypha, by name. */
+const rows = () =>
+	waitingOf(fixture.paths.waiting ?? "", QUEST).map((one) => one.id);
+
+/**
+ * The session with its row laid while its record named no asker, and
+ * the record then saying the cell that sprouted it.
+ */
+async function heldThenSplit() {
+	onQuest();
+	const started = await ending(await node([asker], []));
+	await started.end({ undelivered: "The ferry timetable page is not live." });
+	const readme = join(fixture.paths.quests, QUEST, "README.md");
+	writeFileSync(
+		readme,
+		readFileSync(readme, "utf8").replace(
+			"\n---\n#",
+			"\nsplit-from: HARBR1\n---\n#",
+		),
+	);
+	return started;
+}
+
 /** Every line the machine's fallow record holds of today. */
 function fallow(): Record<string, unknown>[] {
 	return readFileSync(flowFile(flowFolder(), new Date().toISOString()), "utf8")
@@ -273,25 +296,13 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("takes back the row it laid once its hypha's record says the cell its work split from", async () => {
-		onQuest();
-		const { end, fire, quits } = await ending(await node([asker], []));
-		const folder = fixture.paths.waiting ?? "";
-		const rows = () => waitingOf(folder, QUEST).map((one) => one.id);
-		await end({ undelivered: "The ferry timetable page is not live." });
+		const { end, fire, quits } = await heldThenSplit();
 		// Another cell ending on the same hypha laid a row of its own.
+		const folder = fixture.paths.waiting ?? "";
 		const [own] = waitingOf(folder, QUEST);
 		if (own) addWaiting(folder, { ...own, id: "ends-unfinished-other1" });
 		expect(rows()).toEqual([ROW, "ends-unfinished-other1"]);
 
-		// Its record names no asker, and now says the cell that sprouted it.
-		const readme = join(fixture.paths.quests, QUEST, "README.md");
-		writeFileSync(
-			readme,
-			readFileSync(readme, "utf8").replace(
-				"\n---\n#",
-				"\nsplit-from: HARBR1\n---\n#",
-			),
-		);
 		const said = await end({ undone: ["The east route is unchecked."] });
 
 		expect(said).toMatch(
@@ -312,19 +323,7 @@ describe("a session ending itself over the mesh", () => {
 	});
 
 	it("holds on its row where the person wrote in it, or its log can't be read, whatever its record has come to say", async () => {
-		onQuest();
-		const { end, quits, log, words } = await ending(await node([asker], []));
-		const folder = fixture.paths.waiting ?? "";
-		const rows = () => waitingOf(folder, QUEST).map((one) => one.id);
-		await end({ undelivered: "The ferry timetable page is not live." });
-		const readme = join(fixture.paths.quests, QUEST, "README.md");
-		writeFileSync(
-			readme,
-			readFileSync(readme, "utf8").replace(
-				"\n---\n#",
-				"\nsplit-from: HARBR1\n---\n#",
-			),
-		);
+		const { end, quits, log, words } = await heldThenSplit();
 
 		// A log that can't be read may hold their words: the row holds it.
 		words.unread = true;

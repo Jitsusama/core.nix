@@ -67,19 +67,25 @@ export async function end(
 	return endSelf(at, address, params, afterTurn, ctx);
 }
 
+/** What is said of a session's log that can't be read. */
+const LOG_UNREAD =
+	"this session's log could not be read, which may hold words of theirs";
+
 /**
- * Whether the person wrote a line of their own in the session `ctx`
- * runs, read from its log as the seal of a hypha reads it
- * (quest-workflow's verbs/seal-asked.ts). A log that can't be read
- * may hold their words, so it counts as holding them: the doubt falls
+ * What the log of the session `ctx` runs says of the person having
+ * written in it, as a clause, read as the seal of a hypha reads it
+ * (quest-workflow's verbs/seal-asked.ts): that they wrote a line of
+ * their own there, or nothing where they wrote none. A log that can't
+ * be read may hold their words and is said as that: the doubt falls
  * to the row laid for their say, never to an end without it.
  */
-function personWroteIn(ctx: OwnContext | undefined): boolean {
+function wroteIn(ctx: OwnContext | undefined): string | undefined {
 	try {
 		const log = ctx?.sessionManager.getEntries?.();
-		return log === undefined || personSpokeIn(log);
+		if (log === undefined) return LOG_UNREAD;
+		return personSpokeIn(log) ? "the person wrote in this session" : undefined;
 	} catch {
-		return true;
+		return LOG_UNREAD;
 	}
 }
 
@@ -149,7 +155,7 @@ async function endSelf(
 			}
 		});
 	ending.own = await endingOf(at, {
-		personWrote: personWroteIn(ctx),
+		wrote: wroteIn(ctx),
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),

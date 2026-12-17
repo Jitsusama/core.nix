@@ -10,9 +10,10 @@
  * - the person has their say first, once, from one row, where the
  *   quest's record says the work was theirs and nothing it holds is
  *   known to have reached them. The session waits on the row, and
- *   takes it back itself only once that record names a cell as who
- *   asked for the work and the person wrote nothing in the session:
- *   the work was then never theirs;
+ *   takes it back itself only where the row was laid for a record
+ *   that named nobody, that record now names a cell as who asked
+ *   for the work, and neither its log nor its node says the work may
+ *   be theirs: it was then never theirs;
  * - its remains go as one question to the cells live on its mission,
  *   three at most, and it waits on one answer: a cell takes them up,
  *   or says it should carry on, which the session then says here;
@@ -34,6 +35,7 @@
  */
 
 import { dirname } from "node:path";
+import { hosted } from "../../../lib/core/session/host.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
@@ -67,12 +69,14 @@ import {
 	remainsSaid,
 	remainsStand,
 	rowLaid,
+	rowLaidOn,
 	rowName,
 	saidAt,
 	takenBy,
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
 import { starterOf } from "../../../lib/mesh/started-by.ts";
+import { cellAskedStart } from "../../../lib/mesh/started-own.ts";
 import { waitingFolder, waitingKnown } from "../../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { sayToDos, waitOnPerson } from "../wait.ts";
@@ -119,11 +123,10 @@ export interface OwnEnding {
 	/** The cells live on its mission, nearest first, by address. */
 	readonly web: readonly string[];
 	/**
-	 * Whether its log holds a line of the person's own, or rolled from
-	 * one that did, read as the seal reads it; so too where the log
-	 * can't be read, since their words may be in it.
+	 * What says its work may be the person's whatever cell its record
+	 * names, as a clause ({@link theirsBy}); nothing where nothing does.
 	 */
-	readonly personWrote: boolean;
+	mayBeTheirs(): Promise<string | undefined>;
 	/** What it asks the person now, which leaves their list as it ends. */
 	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
@@ -205,34 +208,102 @@ type Said =
 	| { readonly had: boolean; readonly row?: string };
 
 /**
+ * What says the work of a session may be the person's whatever cell
+ * its record names, as a clause, read as the seal of a hypha reads it
+ * (quest-workflow's verbs/seal-asked.ts); nothing where nothing does.
+ * First what its log says, as `wrote` gives it: a line of their own
+ * in it, or a log that can't be read and may hold one. Then, on a
+ * machine whose node is at `socket`, the node's word on who `asked`
+ * the session's start: a start leaves no line of theirs in the log,
+ * so where the node names no cell as its asker they may have asked
+ * it, as they may where a host runs the conversation and the node
+ * speaks of the host's start alone. A machine that names no node has
+ * none to ask, and its record and log stand.
+ */
+export async function theirsBy(
+	wrote: string | undefined,
+	socket: string | undefined = workerSocket(),
+	asked: (socket: string) => Promise<string | undefined> = cellAskedStart,
+): Promise<string | undefined> {
+	if (wrote !== undefined || socket === undefined) return wrote;
+	const cell = hosted() ? undefined : await asked(socket);
+	return cell === undefined
+		? "its node names no cell as who asked this session's start, which they may then have asked"
+		: undefined;
+}
+
+/**
+ * Why the row `own` laid stays the person's to settle though its
+ * record now names a cell, as a clause; nothing where it is the
+ * session's own to take back. A row laid while the record named the
+ * person was laid for work the record said was theirs, and a line
+ * rewritten since does not unsay that; a mark that keeps no word of
+ * who was named is not known to be otherwise.
+ */
+async function heldAsTheirs(own: OwnEnding): Promise<string | undefined> {
+	const named = rowLaidOn(own.dir, own.session);
+	if (named === "nobody") return own.mayBeTheirs();
+	return named === undefined
+		? "who its record named when the row was laid is not kept"
+		: `its record named ${named === "person" ? "the person" : "a cell whose work may be theirs"} when the row was laid`;
+}
+
+/**
+ * Take back the row `own` laid at `at`, and say where it stands once
+ * that is tried: a row that could not be written is read where it
+ * is, as one that could.
+ */
+function takenBack(own: OwnEnding, at: number): "waits" | "settled" | "gone" {
+	try {
+		own.row.settle();
+	} catch {
+		// Read below where it stands, which is what the call answers by.
+	}
+	return own.row.state(at, own.now());
+}
+
+/**
  * What becomes of the row laid at `laid`, which the person did not
  * settle, now that the record names a cell as who asked for the
  * session's work, by an `asker` line written since or by the cell
- * its work split from, and the person wrote nothing in the session.
- * The work was never theirs, so the session
- * takes its own row back where it still `stands`, forgets that it laid
- * one and goes on by the cell's road, saying so. No other row is in
- * its reach, and a row that stands after that still holds it: it does
- * not go while a row of its own waits on them.
+ * its work split from, and nothing says it may be theirs
+ * ({@link heldAsTheirs}).
+ * The work was never theirs, so the session takes its own row back
+ * where it still `stands`, forgets that it laid one and goes on by
+ * the cell's road, saying so, with a line of it in its Journey. No
+ * other row is in its reach, and a row that stands after that still
+ * holds it: it does not go while a row of its own waits on them. One
+ * their own answer is found kept for, once it is read again, is their
+ * say after all.
+ *
+ * The cell its work split from is taken here as it is before any row
+ * is laid ({@link hisSayFirst}): a row goes only where none would
+ * have been laid had the record said so from the first.
  */
 function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
 	const at = Date.parse(laid);
 	const row = `row laid for the person's say at ${clock(at)}`;
 	const why =
-		"this hypha's record names a cell as who asked for its work and the person wrote nothing in this session, so the work was a cell's ask and nothing of the person's was closed";
-	if (stands) {
-		own.row.settle();
-		if (own.row.state(at, own.now()) === "waits") {
-			return {
-				waits: `Nothing ended: the ${row} could not be taken back, and this session does not go while a row of its own stands for them. It is this session's to take back, since ${why}: call mesh_end again.`,
-			};
-		}
-		own.journal(`Its cell ${own.cell} took back the ${row}: ${why}.`);
+		"this hypha's record names a cell as who asked for its work, and neither its log nor its node says the work may be the person's, so the work was a cell's ask and nothing of the person's was closed";
+	const now = stands ? takenBack(own, at) : "gone";
+	if (now === "waits") {
+		return {
+			waits: `Nothing ended: the ${row} could not be taken back, since what waits on the person could not be read or written, and this session does not go while a row of its own stands for them. It is this session's to take back, since ${why}. End the turn, and call mesh_end again in a later one.`,
+		};
 	}
+	if (now === "settled") return { had: true };
+	const kept = own.journal(
+		stands
+			? `Its cell ${own.cell} took back the ${row}: ${why}.`
+			: `Its cell ${own.cell} laid no row anew for the ${row}, which went by another hand: ${why}.`,
+	);
 	dropRowLaid(own.dir, own.session);
+	const unkept = kept
+		? ""
+		: " Its hypha's Journey could not be written, so no line there says so.";
 	return {
 		had: false,
-		row: `The ${row} is ${stands ? "taken back" : "gone and is not laid anew"}: ${why}. Its end goes by the cell's road.`,
+		row: `The ${row} is ${stands ? "taken back" : "gone and is not laid anew"}: ${why}.${unkept} Its end goes by the cell's road.`,
 	};
 }
 
@@ -241,12 +312,13 @@ function rowNotTheirs(own: OwnEnding, laid: string, stands: boolean): Said {
  * is still to come. A row once laid is theirs to settle whatever the
  * web has become since, and one that is gone with no word that they
  * settled it is laid anew: a row gone by another hand is no say. Only
- * a record that has come to name a cell as who asked for the work
- * frees a row they did not settle ({@link rowNotTheirs}), and only
- * where the person wrote nothing in the session. An `asker` line is
- * the session's own to write, and a cell's work splits off also for
- * a start the person asked through it, so neither shows alone that
- * the work was not theirs where their own words are in its log.
+ * a record that has come to name a cell by its address as who asked
+ * for the work frees a row they did not settle ({@link rowNotTheirs}),
+ * and only where nothing else says the work may be theirs
+ * ({@link heldAsTheirs}). A line that names no address may name them
+ * in other letters. An `asker` line is the session's own to write,
+ * and a cell's work splits off also for a start the person asked
+ * through it, so neither shows alone that the work was not theirs.
  */
 async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	const laid = rowLaid(own.dir, own.session);
@@ -256,18 +328,23 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 	let why =
 		"this hypha's record says the person asked for its work, and nothing it holds is known to have reached them, so they have their say first, once, from one row.";
 	if (laid !== undefined) {
+		const { asker } = own.reading;
+		const aCells = asker.by === "cell" && asker.address !== undefined;
+		// Asked before the row is read, so that nothing comes between
+		// reading where it stands and taking it back.
+		const theirs = aCells ? await heldAsTheirs(own) : undefined;
 		const state = own.row.state(Date.parse(laid), own.now());
 		if (state === "settled") return { had: true };
-		const aCells = own.reading.asker.by === "cell";
-		if (aCells && !own.personWrote) {
+		if (aCells && theirs === undefined) {
 			return rowNotTheirs(own, laid, state === "waits");
 		}
 		if (state === "waits") {
-			const theirs = aCells
-				? " Its record names a cell as who asked for its work, but the person wrote in this session, or its log could not be read to say they did not, so the work may be theirs and the row stays theirs to settle."
-				: "";
+			const held =
+				theirs === undefined
+					? ""
+					: ` Its record names a cell as who asked for its work, but ${theirs}, so the work may be theirs and the row stays theirs to settle.`;
 			return {
-				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${theirs} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
+				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session.${held} Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
 			};
 		}
 		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and no answer of their own to it is kept: a row that went by another hand is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
@@ -282,7 +359,8 @@ async function hisSay(own: OwnEnding, params: OwnEndParams): Promise<Said> {
 			waits: `Nothing ended: the row for the person's say is not where they can read it (${row.said}), and nothing of theirs is closed without it.`,
 		};
 	}
-	if (!keepRowLaid(own.dir, own.session, new Date(own.now()).toISOString())) {
+	const at = new Date(own.now()).toISOString();
+	if (!keepRowLaid(own.dir, own.session, at, own.reading.asker.by)) {
 		return {
 			waits: `Nothing ended: the row for the person's say is laid, but that it is could not be kept on this machine, so a later call could not tell it from one never laid. ${row.said}`,
 		};
@@ -636,14 +714,15 @@ function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 /**
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `own` for what only
- * its pi holds: whether the person wrote in it, and its close once
- * its turn is over or that taken back. `starter` names the cell its
+ * its pi holds: what its log says of the person having written in it
+ * (`wrote`, as {@link theirsBy} takes it), and its close once its
+ * turn is over or that taken back. `starter` names the cell its
  * node says started it, which a quest another cell started keeps no
  * word of.
  */
 export async function endingOf(
 	at: Local,
-	own: Pick<OwnEnding, "close" | "stay" | "personWrote">,
+	own: Pick<OwnEnding, "close" | "stay"> & { readonly wrote?: string },
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
@@ -679,7 +758,7 @@ export async function endingOf(
 		reading,
 		open: left?.open,
 		web,
-		personWrote: own.personWrote,
+		mayBeTheirs: () => theirsBy(own.wrote),
 		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),

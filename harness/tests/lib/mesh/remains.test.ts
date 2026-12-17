@@ -5,7 +5,7 @@
  * its end is kept as.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -31,6 +31,7 @@ import {
 	remainsSaid,
 	remainsStand,
 	rowLaid,
+	rowLaidOn,
 	saidAt,
 	takenBy,
 	unansweredSaid,
@@ -199,7 +200,7 @@ describe("what a cell keeps of having put its remains", () => {
 
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
 		expect(
-			keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z"),
+			keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z", "nobody"),
 			"the row's laying is kept",
 		).toBe(true);
 		expect(rowLaid(dir, "the-session")).toBe("2026-12-16T05:00:00.000Z");
@@ -207,12 +208,33 @@ describe("what a cell keeps of having put its remains", () => {
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
 	});
 
+	it("keeps who the record named as the row was laid, and names nobody for a mark that says none", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+		const at = "2026-12-16T05:00:00.000Z";
+
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+		keepRowLaid(dir, "the-session", at, "nobody");
+		expect(rowLaidOn(dir, "the-session")).toBe("nobody");
+		keepRowLaid(dir, "the-session", at, "person");
+		expect(rowLaidOn(dir, "the-session")).toBe("person");
+		expect(rowLaid(dir, "the-session")).toBe(at);
+
+		// A mark from before this was kept holds a time alone.
+		const mark = join(dir, "remains", "the-session.json.row");
+		writeFileSync(mark, `${at}\n`);
+		expect(rowLaid(dir, "the-session")).toBe(at);
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+		writeFileSync(mark, `${at}\nJoel\n`);
+		expect(rowLaidOn(dir, "the-session")).toBeUndefined();
+	});
+
 	it("forgets a row it took back, and nothing else it keeps", () => {
 		const dir = mkdtempSync(join(tmpdir(), "remains-"));
 		made.push(dir);
 		keepRemains(dir, "the-session", KEPT_AT_FIVE);
-		keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z");
-		keepRowLaid(dir, "another-session", "2026-12-16T05:00:00.000Z");
+		keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z", "nobody");
+		keepRowLaid(dir, "another-session", "2026-12-16T05:00:00.000Z", "nobody");
 
 		dropRowLaid(dir, "the-session");
 
