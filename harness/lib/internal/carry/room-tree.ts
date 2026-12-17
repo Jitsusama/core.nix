@@ -50,6 +50,7 @@ import {
 	mkdirSync,
 	readdirSync,
 	renameSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -57,6 +58,7 @@ import type { Exec } from "../../core/exec/index.ts";
 import { count } from "../../ui/count.ts";
 import { ownSettingsAside } from "../sandbox/own-settings.ts";
 import { within } from "../sandbox/tree-git.ts";
+import { ROOM_TREE } from "./arrival-place.ts";
 import {
 	andLeft,
 	claimedFor,
@@ -82,6 +84,7 @@ import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
 import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { standsAs } from "./stands-as.ts";
+import { markedFor, markFolder } from "./tree-mark.ts";
 import { cloneMadeAt } from "./twin.ts";
 
 /** A room's own folders, as an arrival on it reads them. */
@@ -117,6 +120,8 @@ type Made =
 			 * place: what stands at its place a moment later may be another.
 			 */
 			readonly stood?: string;
+			/** Why the folder its `src` lies in bears no mark of its hypha. */
+			readonly unmarked?: string;
 	  }
 	| {
 			readonly did: "fetched";
@@ -342,8 +347,19 @@ export async function roomTree(
 				...(kept === undefined ? {} : { earlier: kept }),
 			};
 		}
+		// Marked last, once the tree lies there for good, as a cut on the
+		// room marks one: only a folder's src, since a tree lying right in
+		// the shared trees, whatever its name, has no folder of its own.
+		const hypha = markedFor(from);
+		const unmarked =
+			hypha === undefined ||
+			basename(path) !== ROOM_TREE ||
+			sameFolder(folder, room.trees)
+				? undefined
+				: markFolder(into, hypha);
 		return {
 			did: "cloned",
+			...(unmarked === undefined ? {} : { unmarked }),
 			...(settling?.unsure === undefined ? {} : { unsure: settling.unsure }),
 			...(settling?.asked === undefined ? {} : { asked: settling.asked }),
 			...(kept === undefined ? {} : { earlier: kept }),
@@ -389,6 +405,20 @@ function unmade(making: string): string | undefined {
 }
 
 /** Makes `folder` where nothing stands; whether this made it. */
+/**
+ * Whether `one` and `other` lead to the same folder, however each is
+ * reached; where either can't be looked at they are taken as one, so
+ * nothing is written on a guess.
+ */
+function sameFolder(one: string, other: string): boolean {
+	try {
+		const [a, b] = [statSync(one), statSync(other)];
+		return a.dev === b.dev && a.ino === b.ino;
+	} catch {
+		return true;
+	}
+}
+
 function makes(folder: string): boolean {
 	try {
 		mkdirSync(folder);

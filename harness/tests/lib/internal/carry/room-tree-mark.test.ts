@@ -161,18 +161,30 @@ describe("a tree an arrival makes as a folder's src on a room", () => {
 });
 
 describe("a tree an arrival makes right in a room's shared trees", () => {
-	it("is given no mark, in the trees or in itself", async () => {
-		const origin = await bareOrigin(made);
-		const room = await roomOf(made, origin);
-		const { from } = await carriedFrom(made, origin, ["world", "trees", "app"]);
+	// One named as a folder's tree is, too: the trees are no folder of its own.
+	it.each(["app", "src"])(
+		"is given no mark, in the trees or in itself, named %s",
+		async (name) => {
+			const origin = await bareOrigin(made);
+			const room = await roomOf(made, origin);
+			const { from } = await carriedFrom(made, origin, [
+				"world",
+				"trees",
+				name,
+			]);
 
-		const { whole, tree } = await arriveOn(made, room, from);
+			const { whole, tree } = await arriveOn(made, room, from);
 
-		expect(whole, "the arrival is whole").toBe(true);
-		expect(tree).toMatchObject({ did: "cloned" });
-		expect(existsSync(join(room.trees, ".quest")), "none in the trees").toBe(
-			false,
-		);
-		expect(existsSync(markOn(room)), "and none in the tree").toBe(false);
-	});
+			expect(whole, "the arrival is whole").toBe(true);
+			expect(tree).toMatchObject({ did: "cloned" });
+			expect(tree, "nothing is said unmarked").not.toHaveProperty("unmarked");
+			expect(existsSync(join(room.trees, ".quest")), "none in the trees").toBe(
+				false,
+			);
+			expect(
+				existsSync(join(room.trees, name, ".quest")),
+				"and none in the tree",
+			).toBe(false);
+		},
+	);
 });
