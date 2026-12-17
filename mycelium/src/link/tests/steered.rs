@@ -6,7 +6,9 @@
 //! surface is read as none, a node that lays no mark leaves the
 //! steer delivered without one, and one that answered nothing is
 //! asked of no steer for a minute after. A steer a page asked is
-//! held closer: unmarked it is refused and none of it written. And
+//! held closer: unmarked it is refused and none of it written,
+//! but for the person's bare words from a proved machine beside,
+//! which are written as that machine's page's. And
 //! the other end's half: the surface its node proved rides the
 //! frame, and none of the steer's own words, and a page's steer
 //! stays there where this end's hello says it reads no surface.
@@ -661,6 +663,52 @@ async fn a_proved_machine_beside_says_no_typed_line_and_nothing_unchecked_as_the
             lying(kept.path()),
             Vec::<String>::new(),
             "wanted nothing of {what} written"
+        );
+    }
+}
+
+// A page's words between two machines neither of which made the
+// other must not need the machine that made both, and no machine
+// but its maker says the person's own line to a session here. So
+// the person's bare words that a page asked on a proved machine
+// beside, whose node checked who asked, are written here as that
+// machine's page's, `page@wren`, by the name this end holds for
+// the machine it is linked with: a session reads them as asked by
+// that page and not by the person, answers them, and does nothing
+// in the person's name on them. The node is asked for no mark of
+// them and the answer names no surface, since nothing here says
+// the person asked.
+#[tokio::test]
+async fn a_pages_words_a_proved_machine_beside_checked_are_written_as_that_machines_pages() {
+    for from in [json!("joel"), json!("person"), json!(null)] {
+        let (skiff, kept) = (Memory::default(), tempfile::tempdir().expect("a folder"));
+        let mut asks = node_in(kept.path(), Node::Marks);
+        let linking = skiff_linking(&skiff, (kept.path(), true), BESIDE);
+        let (_end, mut lines, mut writing) = linking.await;
+        let mut said = json!({"text": "carry on", "at": "2026-12-17T05:00:00.000Z"});
+        if !from.is_null() {
+            said["from"] = from.clone();
+        }
+        let frame = crossing(7, &said, true, &json!({"surface": "page"}));
+        let answer = answered((&mut lines, &mut writing), 7, &frame).await;
+        assert_eq!(
+            answer.as_ref().map(|_| surface_answered(&answer)),
+            Ok(None),
+            "wanted a page's words said as from {from} delivered, the answer naming no surface"
+        );
+        let named: Vec<Value> = (held(kept.path()).into_iter())
+            .map(|(_, _, says)| says)
+            .collect();
+        assert_eq!(
+            named,
+            [json!({"text": "carry on", "at": "2026-12-17T05:00:00.000Z", "from": "page@wren"})],
+            "wanted the words said as from {from} written as the page's on wren, and \
+             nothing else of them changed"
+        );
+        assert_eq!(
+            asked_to_mark(&mut asks),
+            Vec::new(),
+            "wanted the node asked for no mark of words that claim nobody"
         );
     }
 }
