@@ -441,10 +441,10 @@ fn a_count_under_way_stands_down_as_the_machine_saves_power_or_leaves_its_charge
     // nothing.
     let kept = "keeping what it read";
     let afresh = "keeping what it read of a disk's trees, where a walk cut short starts again";
-    for (unpowered, walks, keeps) in [(saving, false, kept), (on_battery(100), true, afresh)] {
+    for (unpowered, asks, keeps) in [(saving, false, kept), (on_battery(100), true, afresh)] {
         let home = Home::new();
         let mut config = declaring(&home);
-        config.account.walks = walks;
+        config.account.walks = asks;
         let mut guard = home.guard(config);
         let asked = Arc::new(AtomicUsize::new(0));
         counting(&mut guard, &asked, true);
