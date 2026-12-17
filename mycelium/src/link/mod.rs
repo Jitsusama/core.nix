@@ -4230,7 +4230,7 @@ impl<S: Store> End<S> {
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
-            Frame::StartsOf { ask, act } => Some(self.starts_of_refused(*ask, *act)),
+            its @ Frame::StartsOf { .. } => self.starts_of_a_workers(its),
             Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),

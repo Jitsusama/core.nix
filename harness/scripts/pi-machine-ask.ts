@@ -10,7 +10,11 @@
  * The ask is read from stdin, at most 64 KiB of it. One line of JSON on
  * stdout says how it ended (state, exit, output with the value masked
  * where it shows as it is, cut, why), whatever went wrong on the way.
- * It exits 0 when the command ran, 1 when it didn't (refused here or by
+ * An ask that says a folder and a key runs on the machine it came
+ * from: nothing runs here, and on a yes the line says `sealed`, the
+ * value sealed to that key.
+ * It exits 0 when the command ran or its value went back sealed, 1
+ * when neither (refused here or by
  * Joel, expired, failed, unanswered, stopped) and 2 when it was asked
  * wrongly, saying why on stderr. `--help` says how to ask it, on stdout.
  *
@@ -121,4 +125,4 @@ if (release.made && asked.told !== undefined && item !== undefined) {
 		);
 	}
 }
-process.exit(answer.state === "ran" ? 0 : 1);
+process.exit(answer.state === "ran" || answer.state === "sealed" ? 0 : 1);

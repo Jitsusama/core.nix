@@ -23,7 +23,17 @@
 //! reads it, and nothing at their side says they answered. A session
 //! unheard or out of reach ends nothing (DM2UB0, 2026-12-17).
 
+use serde_json::Value;
+
 use super::{BACK_FOR_MS, Heard, Stood};
+
+/// Whether `answer`, as the launcher gives one, is a seen of a look
+/// and no answer to a gate: an approval's, bearing the one value a
+/// look takes. Read where no ask is at hand to say what it showed.
+pub(super) fn is_seen(answer: &Value) -> bool {
+    let want = answer["want"].as_str().unwrap_or("");
+    want.starts_with("approval@") && answer["value"] == crate::joels::SEEN
+}
 
 impl Stood {
     /// Whether what it asks is a gate, an approval that asks the
@@ -46,6 +56,21 @@ impl Stood {
         format!(
             "agents: {}'s look at {} that the person marked seen is shown no more by its \
              session, so the seen is let go",
+            self.address,
+            super::quoted(self.record["since"].as_str().unwrap_or(""))
+        )
+    }
+
+    /// The journal's line as that seen goes with its look for `why`,
+    /// the keep holding the look no more: it fell past the most
+    /// asks kept, or its session ended. A seen answered nothing, so
+    /// this line too says no answer and nothing never given, and no
+    /// record of an answer that reached nobody is made of it
+    /// (ungiven.rs; DM2UB0, 2026-12-17).
+    pub(super) fn seen_unkept(&self, why: &str) -> String {
+        format!(
+            "agents: {}'s look at {} that the person marked seen is kept no more, so the \
+             seen is let go: {why}",
             self.address,
             super::quoted(self.record["since"].as_str().unwrap_or(""))
         )

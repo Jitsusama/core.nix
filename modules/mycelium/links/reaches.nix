@@ -1,5 +1,5 @@
 # The options naming the machines a realm's node reaches through a
-# provider's program, and the providers that may make them (home.nix's
+# provider's program, and the providers that may make them (../home.nix's
 # `vias` and `providers`, for the home realm and each further one). They
 # change only when how a provider's program is named does, apart from how
 # the node is run.

@@ -309,6 +309,9 @@ pub enum Frame {
         ask: u64,
         /// What is asked of the starts there.
         act: crate::wire::StartsAct,
+        /// Whose starts, where a worker asks its maker of a machine's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        machine: Option<String>,
     },
     /// Say the entries of a session's log on the other end's machine
     /// ([`crate::wire::Entries`]), answered by [`Frame::Entered`] a

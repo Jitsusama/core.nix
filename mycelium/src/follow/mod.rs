@@ -51,7 +51,9 @@
 //!    machine holds reads the same list for most of each hour. A take
 //!    asked by hand is followed as ever (3), a build its node pointed
 //!    back from holds no build after it, and a harness is neither
-//!    slowed nor slows. Known wrong: a machine is so up to an hour
+//!    slowed nor slows. A run told a session of the machine asked
+//!    for it ([`follow_asked`]) holds no build so, and holds one by
+//!    all else here as ever. Known wrong: a machine is so up to an hour
 //!    behind the newest build its record names, and a mend of a build
 //!    that took and is bad waits out the hour as any other.
 //! 8. It was asked and refused, or not answered, less than a gap ago:
@@ -90,6 +92,7 @@ use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNP
 
 #[cfg(test)]
 mod apart;
+pub mod asked;
 pub mod laid;
 #[cfg(test)]
 mod tests;
@@ -123,6 +126,9 @@ pub const TAKES_WITHIN: Duration = Duration::from_secs(90 * 60);
 
 /// Why nothing is asked of a build its node may be on trial on.
 const WAITS: &str = "its node hasn't said how its start on it ended";
+
+/// Why nothing is asked of the build this machine's node runs.
+const STARTED_FROM: &str = "this machine's node is started from it";
 
 /// The endings a machine's `taken` fact says, each the last word on a
 /// path until its node says a newer: the follower never asks it again.
@@ -273,6 +279,11 @@ pub struct Line {
     /// didn't end as taken.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// Whether nothing was asked because its node may be on trial on
+    /// the build, which the line prints only as its `why`: a run a
+    /// session asked for ends by it, so the ask is kept for the next.
+    #[serde(skip)]
+    pub waits: bool,
 }
 
 impl Line {
@@ -295,6 +306,7 @@ impl Line {
             asks: None,
             ended: None,
             why: Some(why),
+            waits: false,
         }
     }
 
@@ -308,6 +320,7 @@ impl Line {
             asks: Some(followed.asks),
             ended: Some(followed.ended.clone()),
             why: followed.why.clone(),
+            waits: false,
         }
     }
 
@@ -321,6 +334,16 @@ impl Line {
             asks: kept.map(|kept| kept.asks),
             ended: kept.map(|kept| kept.ended.clone()),
             why: Some(why),
+            waits: false,
+        }
+    }
+
+    /// A line of a run that asked nothing of `record`'s path since
+    /// its node may be on trial on it ([`WAITS`]).
+    fn waiting(record: &Record, kept: Option<&Followed>) -> Self {
+        Self {
+            waits: true,
+            ..Self::nothing(record, kept, WAITS.to_owned())
         }
     }
 }
@@ -367,13 +390,29 @@ pub struct Ran {
 /// it stopped ([`Ran::stopped`]).
 pub fn follow(given: &Given, node: &mut dyn Node) -> Ran {
     let mut lines = Vec::new();
-    let stopped = reached(given, node, &mut lines).err();
+    let stopped = reached(given, false, node, &mut lines).err();
+    Ran { lines, stopped }
+}
+
+/// [`follow`], for a run a session of this machine asked for
+/// ([`asked`]): a build of mycelium is held by no take before it
+/// ([`TAKES_APART`]), since whoever asked meets the restart it asked
+/// for. All else that holds a build holds it as ever.
+pub fn follow_asked(given: &Given, node: &mut dyn Node) -> Ran {
+    let mut lines = Vec::new();
+    let stopped = reached(given, true, node, &mut lines).err();
     Ran { lines, stopped }
 }
 
 /// Follows each kind as [`follow`] does, adding what it did with each
-/// to `lines` as it goes, so a run that stops leaves those before.
-fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Result<()> {
+/// to `lines` as it goes, so a run that stops leaves those before. A
+/// run that was `asked` counts no take before it.
+fn reached(
+    given: &Given,
+    asked: bool,
+    node: &mut dyn Node,
+    lines: &mut Vec<Line>,
+) -> io::Result<()> {
     let mut here = None;
     for kind in [Kind::Mycelium, Kind::Harness] {
         let record = match record(&given.records, kind) {
@@ -396,7 +435,7 @@ fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Res
                 Ok(said) => here = Some(said),
                 // A node that restarts on this build is down a while.
                 Err(_) if on_trial(kept, given.now) => {
-                    lines.push(Line::nothing(&record, kept, WAITS.to_owned()));
+                    lines.push(Line::waiting(&record, kept));
                     break;
                 }
                 Err(error) => return Err(error),
@@ -406,7 +445,11 @@ fn reached(given: &Given, node: &mut dyn Node, lines: &mut Vec<Line>) -> io::Res
             continue;
         };
         let taken = taken.as_ref();
-        let took = last_took(held.as_ref(), taken, given.now);
+        let took = if asked {
+            None
+        } else {
+            last_took(held.as_ref(), taken, given.now)
+        };
         if !one(given, node, (machine, taken), (&record, kept, took), lines)? {
             break;
         }
@@ -471,21 +514,20 @@ fn one(
         lines.push(Line::of(Did::Settled, &followed));
         return Ok(true);
     }
+    let ended = kept.is_some_and(|kept| ENDINGS.contains(&kept.ended.as_str()));
+    if !ended && on_trial(kept, given.now) {
+        lines.push(Line::waiting(record, kept));
+        return Ok(false);
+    }
     let mut nothing = |why: String, on: bool| {
         lines.push(Line::nothing(record, kept, why));
         Ok(on)
     };
-    if let Some(kept) = kept {
-        if ENDINGS.contains(&kept.ended.as_str()) {
-            return nothing(format!("it {} here", kept.ended), true);
-        }
-        if on_trial(Some(kept), given.now) {
-            return nothing(WAITS.to_owned(), false);
-        }
+    if let Some(kept) = kept.filter(|_| ended) {
+        return nothing(format!("it {} here", kept.ended), true);
     }
     if record.kind == Kind::Mycelium && given.own.as_deref() == Some(record.path.as_path()) {
-        let why = "this machine's node is started from it";
-        return nothing(why.to_owned(), true);
+        return nothing(STARTED_FROM.to_owned(), true);
     }
     // A node restarts to take a build of mycelium, so it is asked for
     // one an hour after the last it took at the soonest. Nothing is

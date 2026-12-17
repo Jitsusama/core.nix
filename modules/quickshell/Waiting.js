@@ -15,6 +15,7 @@
 .pragma library
 .import "PiSource.js" as Pi
 .import "QuestId.js" as QuestId
+.import "WaitingWord.js" as Word
 
 // A quest's status that means it's over, so nothing of it waits.
 const ENDED = ["concluded", "retired"];
@@ -210,10 +211,10 @@ function identity(item) {
     return `${item.quest}:${item.id ?? item.title}`;
 }
 
-// What an item says, so one Joel put off comes back once its owner says
-// something new of it, and not when its file is rewritten for another.
-// The to-do daemon writes the same to tell a put-off one apart
-// (modules/to-do/src/stream.rs, `SAID`), so a field added here goes there.
+// What an item says, whole, as it is kept beside Joel's put-off on it,
+// which holds to what of this the item asks of him (WaitingWord.js). The
+// to-do daemon writes the same (modules/to-do/src/stream.rs, `SAID`), so
+// a field added here goes there.
 function said(item) {
     return JSON.stringify([item.title, item.why ?? null, item.detail ?? null, item.when ?? null,
         item.ready ?? null, item.minutes ?? null, item.window ?? null, item.steps ?? null,
@@ -281,8 +282,10 @@ function ended(known, quest) {
 // Everything that waits, in two lists: `now`, what Joel can do now; and
 // `later`, what he can't yet or has put off; each in the order he does
 // them (`before`). Joel's `settled` is { done: { identity: when }, notNow:
-// { identity: { said, when } } }: one done stays gone, and one put off
-// waits under Later until its owner says something new of it. The to do
+// { identity: { said, done, at } } }: one done stays gone, and one put off
+// waits under Later until it asks something else of him, or its owner
+// raises it anew after his done (WaitingWord.js); one that waits again
+// under his word says so (`back`). The to do
 // daemon's `verdicts` are { items: { identity: { state, at, how } } }: one
 // done is gone, one ready is for now.
 function sorted(items, known, settled, verdicts) {
@@ -293,26 +296,70 @@ function sorted(items, known, settled, verdicts) {
     const found = verdicts?.items ?? {};
     items.forEach((one, listed) => {
         const verdict = found[identity(one)] ?? null;
+        const word = Word.wordOn(one, done[identity(one)], notNow[identity(one)]);
         const gone = (QuestId.shaped(one.quest) && ended(known, one.quest))
-            || done[identity(one)] !== undefined || verdict?.state === "done";
+            || word.gone || verdict?.state === "done";
         if (gone) {
             return;
         }
         const item = Object.assign({}, one, { listed, ready: readyOf(one, verdict), verdict,
-            putOff: notNow[identity(one)]?.said === said(one) });
+            putOff: word.putOff, back: word.back });
         (item.ready && !item.putOff ? now : later).push(item);
     });
     return { now: now.sort(before), later: later.sort(before) };
 }
 
-// Joel's word on an item, added to what he's said: done, or not now.
+// Each of `asked` Joel's put-off holds on though it is said in other
+// words than it was given on, so the journal can be told his word
+// stands through them: its identity, which word, and what it says now,
+// whether he can do it now apart, since the harness turns that both
+// ways under one saying.
+function reworded(asked, settled) {
+    const done = settled?.done ?? {};
+    const notNow = settled?.notNow ?? {};
+    const held = one => {
+        const put = notNow[identity(one)];
+        return put !== undefined && Word.steady(put.said) !== Word.steady(said(one))
+            && Word.wordOn(one, done[identity(one)], put).putOff;
+    };
+    return asked.filter(held).map(one => ({ id: identity(one), how: "notNow",
+        says: Word.steady(said(one)), item: one }));
+}
+
+// His word on each of the folder's to-dos he has one on, by identity:
+// when he gave it (`at`, the later of his done and his put-off) and
+// whether it `stands` on that to-do as it is `asked` now. It is what
+// tells one back under his word that leaves For You as answered, as
+// under his word again, or as gone with no word of his (WaitingWord.js's
+// tended).
+function wordNow(asked, settled) {
+    const done = settled?.done ?? {};
+    const notNow = settled?.notNow ?? {};
+    const words = {};
+    for (const id of Object.keys(done).concat(Object.keys(notNow))) {
+        words[id] = { at: Math.max(done[id] ?? 0, notNow[id]?.at ?? 0), stands: false };
+    }
+    for (const one of asked) {
+        const id = identity(one);
+        if (words[id] !== undefined) {
+            const word = Word.wordOn(one, done[id], notNow[id]);
+            words[id].stands = word.gone || word.putOff;
+        }
+    }
+    return words;
+}
+
+// Joel's word on an item, added to what he's said: done, or not now, with
+// what the item says, whole, and how it is known done where it says.
 function settle(settled, item, how, at) {
     const next = { done: Object.assign({}, settled?.done ?? {}),
         notNow: Object.assign({}, settled?.notNow ?? {}) };
     if (how === "done") {
         next.done[identity(item)] = at;
     } else {
-        next.notNow[identity(item)] = { said: said(item), at };
+        const done = Word.doneWord(item);
+        next.notNow[identity(item)] = Object.assign({ said: said(item) },
+            done === null ? {} : { done }, { at });
     }
     return next;
 }

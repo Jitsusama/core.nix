@@ -20,10 +20,9 @@ const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there 
 
 /// What OTHER1, whom the book names of nothing, is refused of
 /// [`HELD`], whoever claims it.
-const NOT_ITS: &str = "7e7e7e7e is held on tern, and OTHER1 didn't start it through this node, \
-                       whose book names who did, nor is its end proved where both run: only the \
-                       person ends it from here, or its starter where no other session there \
-                       claims it";
+const NOT_ITS: &str = "7e7e7e7e is held on tern, and this node's book doesn't name OTHER1 its \
+                       starter: tell its session to end its own, or end the hypha, whose end \
+                       ends its holds; its starter or the person ends it too";
 
 /// What a hold one session claims is answered, sent to tern, which no
 /// link reaches in these tests.

@@ -17,12 +17,18 @@
 //! person's stop said here stands ([`super::machines_stopped::said_by`]).
 //! Its stop of starts found stopped already is kept as no agent's
 //! word, so whoever stopped them resumes them.
+//!
+//! A worker machine's session has no node socket to ask at. Its
+//! node hands the ask up the link to the machine that made it
+//! ([`super::worker`]), whose node takes it from the end of that
+//! link as an agent's, with all an agent's ask is held to
+//! ([`Shared::starts_for_a_worker`]).
 
-use super::asker::Processes;
+use super::asker::{self, Processes};
 use super::braked::ItsMakers;
 use super::machines_stopped::said_by::Of;
 use super::unfenced_asking::Asks;
-use super::{STARTS_LISTED, Shared};
+use super::{STARTS_LISTED, Shared, link_end};
 use crate::starts_of::{
     AN_OLDER_END_CANNOT, AN_OLDER_LINK_CARRIES_NO, Answered, Asked, Ended, word,
 };
@@ -57,16 +63,13 @@ impl<S: Store> Shared<S> {
         said!("starts asked of {named}: to {}, by {who}", word(act));
         let ended = if machine == self.machine {
             self.starts_here(act, from.as_deref()).await
-        } else if from.is_some() {
-            Ended::Refused {
-                why: format!(
-                    "a link's end asks of its own machine's starts alone, and this names \
-                     another than {}",
-                    self.machine
-                ),
-            }
+        } else if let Some(from) = from.as_deref() {
+            self.starts_for_a_worker(&machine, act, from).await
         } else {
-            self.starts_there(&machine, act).await
+            match self.person_or_unfenced(HAD).await {
+                Ok(by) => self.starts_there(&machine, (act, by)).await,
+                Err(why) => Ended::Unasked { why },
+            }
         };
         let how = ended
             .why()
@@ -114,19 +117,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// Asks `machine`, a room this machine made, to stop, resume or
-    /// list its starts, through the link that reaches it now, where
-    /// the asker is the person's own login or an agent shown
-    /// unfenced: a fenced agent that could ask it would stop
+    /// list its starts, through the link that reaches it now, for
+    /// `by`: the person's own login, or an agent shown unfenced or
+    /// taken as one, since a fenced agent that could ask it would stop
     /// whichever machine it chose, and read the folders of the sessions
     /// begun there. An agent's resume is taken only of starts an
     /// agent's word stopped by name, and never while the person's
-    /// stop said here stands. An asker or an ask it doesn't take is
-    /// answered before the link is tried ([`Ended::Unasked`]).
-    async fn starts_there(&self, machine: &str, act: StartsAct) -> Ended {
-        let by = match self.person_or_unfenced(HAD).await {
-            Ok(by) => by,
-            Err(why) => return Ended::Unasked { why },
-        };
+    /// stop said here stands. An ask it doesn't take is answered
+    /// before the link is tried ([`Ended::Unasked`]).
+    async fn starts_there(&self, machine: &str, (act, by): (StartsAct, Asks)) -> Ended {
         // On the machine's turn, so a word said of it by name and what
         // the person's stop said here asks of it never cross.
         let turn = self.machines_stopped.turn(machine);
@@ -154,6 +153,48 @@ impl<S: Store> Shared<S> {
         self.starts_word_kept(machine, (act, by), &ended);
         self.machine_said_by_name(machine, (act, by), &ended);
         ended
+    }
+
+    /// Has `machine`'s starts stopped, resumed or listed for a
+    /// session on `from`, a worker machine this one dialled, whose
+    /// node handed the ask up its link: taken as an agent's, so it
+    /// lifts no stop the person laid.
+    ///
+    /// The end of that link hands it on only for a worker this
+    /// machine dialled, and that worker's node only for a session it
+    /// started looser than strict itself, so this node judges one
+    /// thing more: that the asker is a link's end, as it judges one
+    /// that asks a session's entries. The machine that made this one
+    /// asks of this one's starts alone, as it did.
+    async fn starts_for_a_worker(&self, machine: &str, act: StartsAct, from: &str) -> Ended {
+        let here = &self.machine;
+        if self.unread_as_its_maker(from).is_none() {
+            return Ended::Refused {
+                why: format!(
+                    "a link's end asks of its own machine's starts alone, and this names \
+                     another than {here}"
+                ),
+            };
+        }
+        let speaks = match self.judged().await {
+            Err(_) => false,
+            Ok((_, claims)) if self.processes.is_unattended() => {
+                let (client, began) = (self.client, self.client_started);
+                self.starts_apart
+                    && link_end::speaks_for_a_link(client, began, &claims, &self.processes)
+            }
+            Ok((by, _)) => asker::relays(self.client, by),
+        };
+        if !speaks {
+            return Ended::Refused {
+                why: format!(
+                    "{here} takes a worker machine's ask of another machine's starts only \
+                     from the end of its link with that worker, and this asker isn't \
+                     proved that end; ask from a session on the worker machine"
+                ),
+            };
+        }
+        self.starts_there(machine, (act, Asks::Unfenced)).await
     }
 
     /// Keeps whose word stopped `machine`'s starts by name, as `by`
@@ -208,7 +249,7 @@ impl<S: Store> Shared<S> {
 /// node, of a link here that never said it carries one, or this
 /// machine's end of the link, of an end there that never said it
 /// takes one.
-fn from_before(machine: &str, why: &str) -> bool {
+pub(super) fn from_before(machine: &str, why: &str) -> bool {
     why == format!("{machine}'s link here is too old to carry {AN_OLDER_LINK_CARRIES_NO}")
         || why == format!("{machine}'s mycelium is too old to {AN_OLDER_END_CANNOT}")
 }

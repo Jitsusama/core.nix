@@ -19,7 +19,8 @@ asked for and whether each came up, for each harness laid
 outside the hosts, the readers a mycelium node runs for an ask it was
 sent, the word a desk's shell runs at a press to say the person is
 back, the void's door the launcher's agents daemon runs on each line
-said at the talk line (`void-line.ts`), and one-shot migrators of the
+said at the talk line (`void-line.ts`), the count of a day's overlaps
+between cells (`overlaps-day.ts`), and one-shot migrators of the
 hypha store. One folder,
 `ssh-guard/`, holds the stand-ins an agent's shell finds before ssh
 while the ssh guard is on, which its own README describes.

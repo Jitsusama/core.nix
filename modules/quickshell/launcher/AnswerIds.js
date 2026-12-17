@@ -2,7 +2,10 @@
 // one place the shell holds the agents daemon's rule for it (modules/agents/
 // src/receipts.rs's is_answers), so the id Agents mints and the one the talks
 // pass over can't part. No check holds it to the daemon's: change the two
-// together. Imported as AnswerIds.
+// together, and with them the daemon's own mint (receipts.rs's minted), which
+// names an answer it kept and hands later by the same shape, its second number
+// from two to the sixty-third, past any count a shell reaches. Imported as
+// AnswerIds.
 .pragma library
 
 // The most the agents daemon counts in, as its digits: 18446744073709551615,
