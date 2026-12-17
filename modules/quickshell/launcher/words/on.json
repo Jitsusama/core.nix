@@ -448,6 +448,7 @@
         "backChangedPutOff": "{changed} changed since you put it off",
         "backUnreadDone": "what it asked when you said done can't be read",
         "backUnreadPutOff": "what it asked when you put it off can't be read",
+        "backTurned": "its session turned your done back",
         "askTitle": "its title",
         "askSteps": "its steps",
         "askAt": "its time",

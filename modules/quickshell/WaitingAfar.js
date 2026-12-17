@@ -27,6 +27,15 @@
 //   under (`backOf`). The daemon keeps his word in memory alone, by its
 //   session's count, which moves each time the to-do is said: so it is
 //   asked again for each word its record doesn't say (`owed`).
+// - A done of his is handed to the to-do's session, which may turn it
+//   back: it has nothing waiting for it any more, couldn't write it
+//   down, or can't tell it is his. The daemon's record then says so
+//   (`turnedBack`, modules/to-do's acts/turned.rs), and a done he gave
+//   before that holds no longer: the row waits again under it, saying
+//   that its session didn't take it and why, and the daemon is asked
+//   nothing for it, which would only send the same done again. A done
+//   he gives on the row that came back is a new one, and holds (DM2UB0,
+//   2026-12-17: "handed is not taken").
 // - The daemon is told each one For You draws, once a saying (`shown`):
 //   it tells that session its to-do is laid at his side only on this
 //   word, never for having served it (0AC8C136 and DM2UB0, 2026-12-17).
@@ -79,6 +88,28 @@ function askOf(record, act) {
     return found === undefined ? null : found.ask;
 }
 
+// That its session turned his done back, as the daemon's `record` says
+// it: when it last did, in milliseconds, that session's own why and how
+// often; null where the record says none, or says when in no time that
+// can be read.
+function turnedOf(record) {
+    const mark = record.turnedBack;
+    const last = Date.parse(mark?.last ?? "");
+    if (Number.isNaN(last)) {
+        return null;
+    }
+    return { last, why: typeof mark.why === "string" ? mark.why : "",
+        times: typeof mark.times === "number" ? mark.times : 1 };
+}
+
+// Whether his `word` on `item` is a done its session turned back: one
+// given before the record's mark was last laid. One given since is his
+// answer to the row that came back.
+function turnedBack(word, item) {
+    const turned = item.far?.turned ?? null;
+    return turned !== null && word.how === "done" && word.at < turned.last;
+}
+
 // Each to-do a session on another machine says, from the daemon's
 // `to-do` records by key: its item as its session said it, with who
 // keeps it (`from`), whether the daemon finds it ready, and under `far`
@@ -105,7 +136,8 @@ function served(held) {
                 done: record.state === "done",
                 putOff: record.joel?.said === "not now" && record.joel.current === true,
                 asks: { done: askOf(record, "done"), notNow: askOf(record, "notNow") },
-                owed: record.owed ?? null
+                owed: record.owed ?? null,
+                turned: turnedOf(record)
             }
         }));
     }
@@ -136,9 +168,9 @@ function otherwise(word, item) {
 
 // Whether his `word` holds on `item` as it is now: raised when his word
 // was given and asking the same of him, in whatever words it says the
-// rest.
+// rest, and no done its session turned back since.
 function stands(word, item) {
-    if (word === undefined || word === null) {
+    if (word === undefined || word === null || turnedBack(word, item)) {
         return false;
     }
     const moved = otherwise(word, item);
@@ -148,11 +180,17 @@ function stands(word, item) {
 // What a row back under his `word` says of it, as WaitingWord.js's
 // wordOn says the folder's: { how, at, anew, changed }, which word and when he
 // gave it, whether its session raised it anew since, and else what of its
-// ask changed.
+// ask changed; and, for a done its session turned back, `turned`: that
+// session's why and how often.
 function backOf(word, item) {
     const anew = word.raised !== saying(item).raised;
-    return { how: word.how, at: word.at, anew,
+    const back = { how: word.how, at: word.at, anew,
         changed: anew ? [] : otherwise(word, item) ?? [] };
+    if (anew || !turnedBack(word, item)) {
+        return back;
+    }
+    const { why, times } = item.far.turned;
+    return Object.assign(back, { turned: { why, times } });
 }
 
 // His word `how`, "done" or "notNow", on `item` at `at`, added to the

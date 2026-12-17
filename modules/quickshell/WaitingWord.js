@@ -175,6 +175,13 @@ function backLine(name, item, told) {
         return `${name} ${waits}, raised anew since the person's ${wordSaid(back.how)} was`
             + ` given on it (${told.which}), ${bell}`;
     }
+    // Its session turned his done back: how often, and never that
+    // session's why, which is its own words.
+    if ((back.turned ?? null) !== null) {
+        const often = back.turned.times > 1 ? `, ${back.turned.times} times` : "";
+        return `${name} ${waits}, the person's done turned back by its session${often}`
+            + ` (${told.which}), ${bell}`;
+    }
     const asks = back.changed.length === 0 ? "what it asked then can't be read"
         : back.changed.map(one => ASKED[one] ?? one).join(", ");
     return `${name} ${waits}, asking otherwise than the person's ${wordSaid(back.how)} was`
