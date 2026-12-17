@@ -13,11 +13,17 @@
  * before it writes the inbox (mycelium's `link/asks/steered.rs`), so a
  * file anything else laid there has none.
  *
+ * A link's node that never answers is read as no node is, by the
+ * file's name, until that node has answered for one steer: from then
+ * it is known to hold the word, so a steer it says nothing of in time
+ * is asked again, and one still unanswered is not taken. Asked again
+ * first, since his own pick turned away on one slow answer is an
+ * answer of his not delivered.
+ *
  * Which steers are asked of is the session's to say too: one with no
  * screen of pi's asks of a move to plain pi as well.
  */
 
-import { setTimeout as later } from "node:timers/promises";
 import { drawsNothing } from "../../../lib/internal/session/no-screen.ts";
 import { NODE_PATIENCE_MS, nodeSocket } from "../../../lib/mesh/node.ts";
 import { wasSteeredAt } from "../../../lib/mesh/node-steered.ts";
@@ -27,6 +33,7 @@ import {
 	type AsksOnLink,
 	type AsksSteered,
 	asksVouch,
+	NOT_ANSWERED,
 	NOT_LAID,
 	type Vouching,
 } from "../../../lib/mesh/steer-vouch.ts";
@@ -40,6 +47,8 @@ const WHY: Record<
 > = {
 	nothing: (name) =>
 		`Read the steer ${name} as a writer's nobody vouches for, though its file claims the person: ${NOT_LAID}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
+	unanswered: (name) =>
+		`Read the steer ${name} as a writer's nobody vouches for, though its file claims the person: ${NOT_ANSWERED}. Its words reached the session under the harness's header, and an act it asked was not taken.`,
 	older: (name) =>
 		`Read the steer ${name} by the name its file claims, as every steer that claims the person is read here until a node answers for them: no node of this machine knows the word that says whether it laid a steer (it is from before the word, or there is none). Said once a session.`,
 	unreached: (name) =>
@@ -55,36 +64,80 @@ export interface Asking {
 	readonly workerLink: { readonly steered: AsksOnLink } | undefined;
 }
 
-/** `asking`, or no node answering once `patience` has run out. */
-function within(
-	asking: Promise<Vouching | undefined>,
-	patience: number,
-): Promise<Vouching | undefined> {
-	let timer: NodeJS.Timeout | undefined;
-	const late = new Promise<Vouching>((resolve) => {
-		timer = setTimeout(() => resolve({ kind: "unreached" }), patience);
+/** How often a link is asked of one steer once its node is known to hold the word. */
+const ASKS_OF_A_NODE_THAT_KNOWS = 3;
+
+/** How often one is asked where its node isn't: again only for an ask never said. */
+const ASKS_OF_A_NODE_UNKNOWN = 2;
+
+/** An ask of a link, and whether the link has said by now that it never said it. */
+interface Ask {
+	readonly heard: Promise<Vouching | undefined>;
+	unsaid: boolean;
+}
+
+/** `asked` put to the link `asks` it by. */
+function askOf(asks: AsksOnLink, asked: AskedOfNode): Ask {
+	const ask: Ask = {
+		// A link that throws said as little as one that dropped.
+		heard: asks(asked).catch((): Vouching => ({ kind: "unreached" })),
+		unsaid: false,
+	};
+	void ask.heard.then((heard) => {
+		ask.unsaid = heard === undefined;
 	});
-	return Promise.race([asking, late]).finally(() => clearTimeout(timer));
+	return ask;
+}
+
+/**
+ * The first answer a node gives to any of `said`, or no node
+ * answering once `patience` has run out. An ask said earlier counts:
+ * a node answers once for a steer, so its late answer to the first
+ * ask is the one that holds its vouch.
+ */
+function answerWithin(
+	said: readonly Ask[],
+	patience: number,
+): Promise<Vouching> {
+	return new Promise((resolve) => {
+		// Held by no session's end: the wait keeps no process alive.
+		const late = setTimeout(() => resolve({ kind: "unreached" }), patience);
+		late.unref();
+		for (const { heard } of said)
+			void heard.then((answer) => {
+				if (answer === undefined || answer.kind === "unreached") return;
+				clearTimeout(late);
+				resolve(answer);
+			});
+	});
 }
 
 /**
  * What a worker's node says of `asked` on the link `asks` it by, each
  * ask within `patience`. A link that holds no presence, as one does
  * while it opens at a start or after a drop, never said the ask, so it
- * is said once more after `patience`; one a node took is never said
- * again, since a node answers once for a steer, and a link that
- * still holds none reads as no node answering.
+ * is said once more after `patience`. Where the node isn't known to
+ * hold the word, an ask it took is never said again, and a link that
+ * answers nothing reads as no node answering. Where it `knows`, every
+ * ask left unanswered is said again, to a count, and one still
+ * unanswered is said so.
  */
 async function askedOnLink(
 	asks: AsksOnLink,
 	asked: AskedOfNode,
 	patience: number,
+	knows: boolean,
 ): Promise<Vouching> {
-	const first = await within(asks(asked), patience);
-	if (first !== undefined) return first;
-	// Held by no session's end: the wait keeps no process alive.
-	await later(patience, undefined, { ref: false });
-	return (await within(asks(asked), patience)) ?? { kind: "unreached" };
+	const said: Ask[] = [];
+	const most = knows ? ASKS_OF_A_NODE_THAT_KNOWS : ASKS_OF_A_NODE_UNKNOWN;
+	while (said.length < most) {
+		const ask = askOf(asks, asked);
+		said.push(ask);
+		const answer = await answerWithin(said, patience);
+		if (answer.kind !== "unreached") return answer;
+		if (!knows && !ask.unsaid) break;
+	}
+	return { kind: knows ? "unanswered" : "unreached" };
 }
 
 /**
@@ -103,8 +156,9 @@ export function steerAsks(
  * The asker a session's steering takes its inboxes with: `asks` put
  * to this machine's node at home, and the session's link asked on a
  * worker, each within `patience`. That no node here knows the word is
- * said once a session; a steer no node vouched for, and one no node
- * answered for, once a file.
+ * said once a session; a steer no node vouched for, one a node that
+ * knows the word left unanswered, and one no node answered for, once
+ * a file.
  */
 export function steerVouches(
 	m: Asking,
@@ -112,12 +166,15 @@ export function steerVouches(
 	patience: number = NODE_PATIENCE_MS,
 ): AsksSteered {
 	let byNameSaid = false;
+	let linkKnows = false;
 	return async (asked) => {
 		const link = m.workerLink;
 		const vouching =
 			link === undefined
 				? await asks(nodeSocket(m.env), asked, patience)
-				: await askedOnLink(link.steered, asked, patience);
+				: await askedOnLink(link.steered, asked, patience, linkKnows);
+		if (link !== undefined)
+			linkKnows ||= vouching.kind === "vouched" || vouching.kind === "nothing";
 		if (vouching.kind === "vouched") return vouching;
 		if (vouching.kind === "older") {
 			if (byNameSaid) return vouching;
@@ -127,7 +184,10 @@ export function steerVouches(
 			m.pi.appendEntry(STEER_UNVOUCHED, {
 				address: asked.address,
 				name: asked.name,
-				read: vouching.kind === "nothing" ? "unvouched" : "by-name",
+				read:
+					vouching.kind === "nothing" || vouching.kind === "unanswered"
+						? "unvouched"
+						: "by-name",
 				why: WHY[vouching.kind](asked.name),
 			});
 		} catch {

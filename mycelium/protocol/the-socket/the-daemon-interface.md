@@ -1045,7 +1045,12 @@ handover as it left, the mark there that the other machine started it,
 or that machine's own word of it standing there, each unless the
 session said something here later than one leaving by it could, an
 hour after the carry was ordered or a quarter of an hour after any of
-the others, as only one that came back does. What the node saw of a
+the others, as only one that came back does. Where sessions run as
+another account than the node's, a carry's order, a done file and the
+mark of a start each count only where written no earlier than the
+hold kept as the session's began. An older one is of a leaving the
+session came back from, into that hold, so the session's end there is
+an end. What the node saw of a
 leaving is kept with the ends, so a handover cleared away later makes
 no end of it. A node holds one presence a session, so one kept as
 ended that another machine then says anything of, by its own word or

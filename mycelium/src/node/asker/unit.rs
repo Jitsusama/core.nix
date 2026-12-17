@@ -1,8 +1,37 @@
 //! The unit of the person's service manager a process runs in, as
-//! the kernel's control group of that process names it, and whether
-//! a command had that manager start it.
+//! the kernel's control group of that process names it, whether it
+//! is one the machine runs its agents in, and whether a command had
+//! that manager start it.
 
 use std::path::Path;
+
+/// How the names of the units the machine runs its agents in begin,
+/// below the person's service manager's own unit: pi's hosts, the
+/// scope each held session runs in, the scope that holds each run an
+/// agent laid, and the queues agents' commands wait their turn in,
+/// here or for a builder elsewhere. The rest of `agents.slice` is
+/// the person's as much as theirs: their own terminals, the node and
+/// its links, and each run the person lays, whose scope is named
+/// `mycelium-run-` and its letters with no `a-` between, run there.
+const AGENTS_UNITS: [&str; 5] = [
+    "agents.slice/pi-host-",
+    "agents.slice/mycelium-pi-",
+    "agents.slice/mycelium-run-a-",
+    "jobs.slice/",
+    "offload.slice/",
+];
+
+/// The agent's unit a process runs in, as its `cgroup` file tells it, by
+/// the unit's own name, or none for any other.
+pub(super) fn agents_unit(cgroup: &str) -> Option<String> {
+    cgroup.lines().find_map(|line| {
+        let below = below_manager(line)?;
+        AGENTS_UNITS
+            .iter()
+            .any(|unit| below.starts_with(unit))
+            .then(|| below.rsplit('/').next().unwrap_or(below).to_owned())
+    })
+}
 
 /// What follows the person's service manager's own unit in one
 /// `line` of a process's `cgroup` file: the path of the unit the

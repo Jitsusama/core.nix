@@ -6,7 +6,9 @@
 # goes round, is out no longer so that another is asked in its place,
 # and is read back as any carry once it went; an order whose time
 # passed is asked anew; one that still stands as the run ends is taken
-# back, a quest once; a node whose answer says no time is asked each
+# back, a quest once; a session judged again at each look while its
+# order stands, and passed over by that judging, has its order taken
+# back then; a node whose answer says no time is asked each
 # time round as before, and nothing of it is taken back; and an
 # emptying called off takes back the order of each quest on the
 # machine left, saying what the node answered and ending 0 whatever
@@ -30,6 +32,11 @@ carry="--to osprey --why emptying a machine --stands 1200"
 back="--to osprey --withdrawn"
 stood="it refused its carry to osprey, and its order stands until"
 own="kestrel cordoned being emptied onto osprey"
+# A question standing to the person, laid over each session of the
+# list, and what the judge says of one onto a machine that says no
+# carry onto it lays that again.
+asks_them='.Ok.Sessions |= map(.presence.wanting = [{kind: "question", forPerson: true}])'
+barred="it has a question standing to the person, which osprey doesn't say it lays again"
 
 # The carries asked that are no taking back, counted.
 carries() {
@@ -149,6 +156,27 @@ before "passes over skiff: $stood" \
 	"passes over skiff: it refused its carry to osprey, and nothing moved: it is in a turn" \
 	"$case"
 taken_back 1 "$case"
+
+# One that has a question standing to the person once its order
+# stands is judged again at the look that finds it so: osprey says no
+# carry onto it lays that again, so the order is taken back then, not
+# as the run ends, and the session is passed over as the judge says.
+case="one that asks the person something while its order stands"
+fresh
+listing "$one"
+refuses_standing Q-ONE
+echo "$asks_them" >"$WORK/after-refusal.Q-ONE"
+run --all --again 180
+ends 0 "$case"
+carries 1 "$case"
+taken_back 1 "$case"
+says "passes over skiff: $barred, read again while its order stood" "$case"
+before "read again while its order stood" \
+	"takes back the order of Q-ONE to osprey: the node told skiff" "$case"
+never_says "its order is taken back as the run ends" "$case"
+closed="asked a carry of 1 of 1: 1 refused it themselves, the node refused it of 0; not asked 0"
+closes "$closed" "$case"
+never_says "STOPS" "$case"
 
 # A node whose answer says no time spends its order by a refusal, as
 # before: the session is asked each time round and nothing is taken

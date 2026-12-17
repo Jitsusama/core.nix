@@ -195,7 +195,12 @@ steer, or nothing. What the answer is read as:
 - **Nothing**, from a node that knows the word: its words reach the
   session under the harness's header, as a writer's nobody vouches
   for, and its act is not taken; the session is told which act lay
-  there. The log says so once a file, as `mesh-steer-unvouched`.
+  there. The log says so once a file, as `mesh-steer-unvouched`. An
+  answer so read is turned back as well: it may be his own pick, on
+  a steer whose mark was lost on its way, so its talk is marked
+  failed, with a why that says it still waits and to answer it
+  again, and his list never reads a pick as taken that no session
+  took. A close or a line so read is dropped, and only logged.
 - **The word refused as unknown**, by a node from before it, or a
   machine that names no node: the steer is read by the name its file
   claims, as before the word. The log says so once a session.
@@ -229,6 +234,18 @@ is nothing. A link that holds no presence yet, as while it opens at a
 start or after a drop, never said the ask, so the session says it
 once more a second later; a link that still holds none reads as no
 node answering.
+
+That holds only until the link's node has answered for one steer, with
+its vouch or with nothing. From then the node is known to hold the
+word, so its silence is no longer an older node's: a steer it doesn't
+answer for within a second is asked again, three times in all, and the
+first answer to any of those asks is the one read, since a node
+answers once for a steer and a late answer to the first ask holds its
+vouch. One still unanswered is not taken: its words go under the
+harness's header, which says the node didn't say, and the session is
+told which act lay there. It is asked again first because his own pick
+turned away on one slow answer is an answer of his not delivered. An
+answer so left is turned back as one the node says nothing for is.
 
 The mark a worker's node answers is laid by the end of its link with
 the machine that made the worker, for a steer that machine's node
