@@ -19,12 +19,16 @@
  * tie in the last day, which was heard along within `OWNER_TIE_AGE_MS`,
  * counts, so a record the node keeps after its session crashed stops
  * owning needs six hours after a tie's last message, and however much
- * others send to it, a day after its own. Ended means only that no
- * presence here lists it, so a cell still sending with none, as one on
- * a machine whose presence never reached this one, owns needs for as
- * long as it keeps sending and that long after. The realm's cells are
- * trusted to say their words honestly: one declaring broad subjects
- * could always draw needs, and, so ended, holds them back for as long.
+ * others send to it, a day after its own. Ended means that no presence
+ * here lists it, so a cell still sending with none, as one on a
+ * machine whose presence never reached this one, owns needs for as
+ * long as it keeps sending and that long after. A cell a presence
+ * lists is passed by as an ended one is, and owns nothing, where it is
+ * parked and sent nothing in the last day, by each tie's `today` and
+ * its own talk's, or its presence says its hypha is sealed
+ * (need-passes-by.ts). The realm's cells are trusted to say their
+ * words honestly: one declaring broad subjects could always draw
+ * needs, and, so ended, holds them back for as long.
  *
  * Each need is kept as one line in the day's file, in the shape the
  * scale run's judge reads (`judge.py needs`): who asked, its words,
@@ -67,6 +71,7 @@ import { isAddress } from "./address.ts";
 import { MOST_NOT_MINE } from "./need-onward.ts";
 import { serveNeed } from "./needs-served.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
+import { lists, recordsOf } from "./node-records.ts";
 import { MOST_SUBJECTS } from "./subjects.ts";
 
 /** A cell and the words of what it works on. */
@@ -142,7 +147,8 @@ export interface NeedRecord
 	readonly cells: number;
 	/**
 	 * Cells that work on it but were passed over because they have ended,
-	 * so the asker is told rather than left to wonder; left out when none.
+	 * or are at rest (need-passes-by.ts), so the asker is told rather than
+	 * left to wonder; left out when none.
 	 */
 	readonly ended?: readonly string[];
 	/**
@@ -235,9 +241,10 @@ export interface Reach {
 	readonly stopped?: (address: string) => boolean;
 	/**
 	 * Set where `ties` are only one machine's, as at a worker machine's
-	 * door: a need no hub or tie reaches then goes to the cell there to
-	 * take it that works on most of it, rather than being lost for a tie
-	 * kept elsewhere. Left out, such a need is lost.
+	 * door, or where the need passed by a cell that works on it
+	 * (need-passes-by.ts): a need no hub or tie reaches then goes to the
+	 * cell there to take it that works on most of it, rather than being
+	 * lost for a tie kept elsewhere. Left out, such a need is lost.
 	 */
 	readonly far?: true;
 }
@@ -1476,7 +1483,8 @@ export const NEED_AGAIN_MS = 10 * 60 * 1000;
  * A record the folder won't take is left unkept rather than refusing the send: the
  * measure misses one line, and the asker still reaches its cell. A
  * door that lists one kind and leaves its cells or ties unanswered is
- * asked once more before the need is given up there.
+ * asked once more before the need is given up there. `how.over` may
+ * narrow what it is routed over, given the ties as the node listed them.
  */
 export async function needAt(
 	socket: string | undefined,
@@ -1485,6 +1493,7 @@ export async function needAt(
 		readonly keep: string;
 		/** A worker machine's door for its sessions, asked first. */
 		readonly worker?: string | undefined;
+		readonly over?: (reach: Reach, ties: string) => Reach;
 	},
 ): Promise<NeedRecord | undefined> {
 	const keep = (record: NeedRecord) =>
@@ -1518,14 +1527,15 @@ export async function needAt(
 			if (workers) refused = cells !== undefined || ties !== undefined;
 			continue;
 		}
-		const routed = routeNeed(asked, {
+		const reach: Reach = {
 			foragers: foragersFrom(cells),
 			ties: tieGraphFrom(ties, asked.at),
 			hubs: hubs === undefined ? [] : hubsFrom(hubs),
 			live: how.live,
 			stopped: how.stopped,
 			...(workers ? { far: true as const } : {}),
-		});
+		};
+		const routed = routeNeed(asked, how.over?.(reach, ties) ?? reach);
 		const record: NeedRecord = workers ? { ...routed, door: "worker" } : routed;
 		await keep(record);
 		return record;
@@ -1622,29 +1632,4 @@ function keptLine(
 		// A torn or foreign line matches no ask.
 		return undefined;
 	}
-}
-
-/** Whether a node answered a list with its records, if none. */
-function lists(line: string | undefined): line is string {
-	if (line === undefined) return false;
-	try {
-		const answer: unknown = JSON.parse(line);
-		return isRecord(answer) && Array.isArray(answer.records);
-	} catch {
-		// Not an answer this reader knows: it listed nothing.
-		return false;
-	}
-}
-
-/** The records a node's list answers with, or none. */
-function recordsOf(line: string): Record<string, unknown>[] {
-	let answer: unknown;
-	try {
-		answer = JSON.parse(line);
-	} catch {
-		// Not a list this reader knows: it lists nothing.
-		return [];
-	}
-	if (!isRecord(answer) || !Array.isArray(answer.records)) return [];
-	return answer.records.filter(isRecord);
 }

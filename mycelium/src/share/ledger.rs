@@ -35,6 +35,7 @@ use super::tree::{Met, Quest, Shared};
 use super::version::Version;
 
 mod apart;
+mod bound;
 mod heard;
 mod lies;
 pub mod part;
@@ -42,6 +43,7 @@ mod read;
 pub(super) mod since;
 mod stamp;
 mod stopped;
+pub mod stretches;
 mod tried;
 mod workers;
 
@@ -50,6 +52,7 @@ pub use part::copied_here;
 use part::{Columns, Part, copy_of};
 use stamp::Stamp;
 pub use stopped::Stopped;
+use stretches::Stretches;
 use tried::tried_later;
 
 /// One file as this machine last saw it.
@@ -89,7 +92,7 @@ impl Entry {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ledger {
     /// Each file, by its key ([`key_of`]).
-    pub files: Part<BTreeMap<String, Entry>>,
+    pub files: Part<Stretches<Entry>>,
     /// The journey both ends last held, which a merge of two journeys
     /// written apart is taken against.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,8 +107,8 @@ pub struct Ledger {
     pub scratch: BTreeSet<String>,
     /// The git clones in those folders, by their paths in the scratch, as
     /// this machine last found them.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub clones: Part<BTreeMap<String, Clone>>,
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub clones: Part<Stretches<Clone>>,
     /// What each other machine last said it holds of the quest's files,
     /// or was seen to take, by machine and key: only those this machine
     /// holds too, and a file this machine holds deleted only while that
@@ -120,8 +123,8 @@ pub struct Ledger {
     /// after its deletion was forgotten is newer than that deletion,
     /// wherever it is still kept, and a copy that old or older offered
     /// later is refused ([`Self::forgotten_over`]).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub forgotten: Part<BTreeMap<String, Version>>,
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub forgotten: Part<Stretches<Version>>,
     /// Each file held here no longer since the named scratch folder it
     /// was in was taken away whole, by its key, at the state it was
     /// last held at ([`Self::scan_past`]): neither held nor held
@@ -134,8 +137,8 @@ pub struct Ledger {
     /// ([`Self::enter`]); and a copy that has not seen this state
     /// nor holds its content is never taken as the file
     /// ([`Self::kept_unseen`]), so none older comes back over it.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub away: Part<BTreeMap<String, State>>,
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub away: Part<Stretches<State>>,
     /// The machines named in `theirs` whose link carries the quest's
     /// README alone, so no deletion of another file waits on them.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
@@ -216,8 +219,8 @@ pub struct Ledger {
     /// for as long as its bytes stand as they landed. One whose bytes
     /// have changed since is read as any text, and is kept all the
     /// same, so the same bytes put back read as they crossed again.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub landed: Part<BTreeMap<String, Landed>>,
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub landed: Part<Stretches<Landed>>,
     /// The files of the record weighed once, as held here under
     /// another hash than an end that is no worker held them under
     /// ([`super::landed::Weighed`]), by the key they are held by, each
@@ -225,16 +228,18 @@ pub struct Ledger {
     /// weighed. A file is weighed once for as long as this ledger holds
     /// it or holds it deleted, whatever the weighing found, and through
     /// a person's stop of the quest ([`Self::resume`]). One found to be
-    /// a text as it
-    /// landed is entered at a lower count of this machine's, and the
-    /// next change this machine makes of it counts from above the one
-    /// kept here, so no version is said of two texts.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub weighed: Part<BTreeMap<String, u64>>,
+    /// a text as it landed is entered at a lower count of this machine's,
+    /// and the next change this machine makes of it counts from above
+    /// the one kept here, so no version is said of two texts.
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub weighed: Part<Stretches<u64>>,
     /// The count of this machine's that each file of the record only
     /// workers ever changed stood at as one last wrote it ([`workers`]).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub by_workers: Part<BTreeMap<String, u64>>,
+    #[serde(default, skip_serializing_if = "Stretches::is_empty")]
+    pub by_workers: Part<Stretches<u64>>,
+    /// What the ledger held as it was last bound, written in no file.
+    #[serde(skip)]
+    bound: bound::Bound,
 }
 
 /// A shared file's key in a ledger and on a link: its place and its path.
@@ -410,9 +415,8 @@ impl Ledger {
     /// at is kept ([`Self::away`]), and it comes back from a machine
     /// that may write it here and holds it, as that machine next says
     /// so, as one taken away while its quest was unshared does
-    /// ([`Self::resume`]). Whether a
-    /// folder is taken away is asked of the disk once a scan, so its
-    /// files are judged alike.
+    /// ([`Self::resume`]). Whether a folder is taken away is asked of the
+    /// disk once a scan, so its files are judged alike.
     pub fn scan_past(&mut self, quest: &Quest, machine: &str) -> io::Result<Scan> {
         let mut scan = Scan::default();
         let mut present = HashSet::new();
@@ -661,13 +665,12 @@ impl Ledger {
     /// is taken up as new and moved aside; and the state each file of
     /// a folder taken away whole was last held at ([`Self::away`]), so
     /// one written anew while the quest was unshared is newer too. A
-    /// file `here` says is gone is
-    /// left out, so one taken away while the quest was unshared is no
-    /// deletion said to the machines sharing it, and comes back from one
-    /// that holds it. What the other machines held isn't taken up: each
-    /// says it again. The count a file taken up was weighed at comes
-    /// with it ([`Self::weighed`]), so its next change still counts from
-    /// above the count said before the stop.
+    /// file `here` says is gone is left out, so one taken away while the
+    /// quest was unshared is no deletion said to the machines sharing it,
+    /// and comes back from one that holds it. What the other machines
+    /// held isn't taken up: each says it again. The count a file taken up
+    /// was weighed at comes with it ([`Self::weighed`]), so its next
+    /// change still counts from above the count said before the stop.
     pub fn resume(&mut self, kept: Self, here: impl Fn(&str) -> bool) {
         for (key, entry) in kept.files {
             if entry.hash.is_none() || here(&key) {
@@ -836,30 +839,6 @@ impl Ledger {
     pub fn sent_since(&self, worker: &str, key: &str, hash: &str) -> bool {
         let sent = self.sent.get(worker).and_then(|sent| sent.get(key));
         sent.is_some_and(|sent| sent.iter().any(|sent| sent == hash))
-    }
-
-    /// Keeps what the other machines hold, and what the workers given the
-    /// quest read and were sent, to the files this one holds, answering
-    /// whether any dropped out. Of a file this one holds deleted, another
-    /// machine's deletion is kept, so it is known when every machine
-    /// holds it deleted; so is the count it was weighed at
-    /// ([`Self::weighed`]), which goes only with the file's whole entry.
-    pub fn bound_theirs(&mut self) -> bool {
-        let files = &self.files;
-        let live = |key: &String| files.get(key).is_some_and(|entry| entry.hash.is_some());
-        let mut dropped = self.theirs.keep_only_in_each(|key, state| {
-            let held = files.get(key);
-            held.is_some_and(|entry| entry.hash.is_some() == state.hash.is_some())
-        });
-        let read = |key: &String, state: &State| state.hash.is_some() && live(key);
-        dropped |= self.read.keep_only_in_each(read);
-        dropped |= self.sent.keep_only_in_each(|key, _| live(key));
-        if self.sent.values().any(BTreeMap::is_empty) {
-            self.sent.retain(|_, sent| !sent.is_empty());
-        }
-        dropped |= self.weighed.keep_only(|key, _| files.contains_key(key));
-        dropped |= self.by_workers.keep_only(|key, _| live(key));
-        dropped
     }
 
     /// Every file's state, as the other end is told it.
@@ -1803,6 +1782,7 @@ mod tests {
     use super::*;
 
     mod cut_by;
+    mod in_stretches;
     pub(super) mod kept_apart;
     mod kept_since;
     mod written_within;
@@ -3179,7 +3159,7 @@ mod tests {
         );
         assert_eq!(
             ledger.read.get("wren"),
-            Some(&BTreeMap::new()),
+            Some(&Stretches::new()),
             "and kept holding nothing, so a wait for it waits for its files"
         );
         assert!(
@@ -3199,7 +3179,7 @@ mod tests {
         );
         assert_eq!(
             ledger.read.get("tern"),
-            Some(&BTreeMap::new()),
+            Some(&Stretches::new()),
             "a worker keeps none of what kestrel no longer holds"
         );
     }

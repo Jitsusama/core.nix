@@ -1,0 +1,7 @@
+{
+	"name": "NAMED_WAIT_MOST_SECONDS",
+	"where": "extensions/mesh-workflow/tools/sense-words.ts",
+	"number": 3300,
+	"unit": "s",
+	"why": "The longest a mesh_sense wait that names its time lasts: 55 minutes, so the turn its end starts finds the model's hour cache of the session still kept and reads its context where a wait of the whole hour wrote it again."
+}

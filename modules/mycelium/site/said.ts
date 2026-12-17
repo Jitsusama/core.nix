@@ -199,14 +199,13 @@ function onHair(naming: Naming, judged: Judged, asks: Asks, kept?: number): Name
   if (!may || off({ x0: gx, y0: gy, x1: gx, y1: gy }, judged, 0)) {
     return undefined;
   }
-  const others = judged.passed.filter(({ at: [x, y] }) => x !== gx || y !== gy);
   const stood = (at: number): Named | undefined => {
     const found = offSpot(naming, phone, at);
     const free =
       found?.lead !== undefined &&
       asks.wanted(found.box) &&
       (laid ? bare(found.box, judged, naming) : open(found.box, judged, naming)) &&
-      runsClear(found.lead, others, judged.shut);
+      runsClear(found.lead, judged.passed, judged.shut, naming.at);
     const named = free ? namedAt(naming, at + SPOTS, found) : undefined;
     return named !== undefined && asks.takes(named) ? named : undefined;
   };
@@ -243,7 +242,7 @@ function least(naming: Naming, among: Among, placed: readonly Named[]): Named | 
       const fewer = best === undefined || names < best.names;
       // Only a box over no more names than the best so far is worth counting the web under.
       const most = fewer ? Number.POSITIVE_INFINITY : (best?.web ?? 0);
-      const web = fewer || names === best?.names ? lying(found.box, among, most) : most;
+      const web = fewer || names === best?.names ? lying(found.box, judged.among, most) : most;
       if (best === undefined || fewer || (names === best.names && web < best.web)) {
         best = { named: namedAt(naming, spot, found), names, web };
       }

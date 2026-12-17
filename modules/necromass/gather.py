@@ -185,7 +185,10 @@ changes nothing here: a count that isn't there, fails or takes too long is left.
 The watch is held to what it may cost, and ends itself, 70, where that is passed, saying
 which: one machine's part of a pass whose asks took over sixty seconds or answered over a
 mebibyte, a run a machine's node or this one's refused, and a node that refuses the watch.
-Its unit starts it no more until someone has read why. Both bounds are many times what a
+A run refused for what its machine minds is none of these: the machine's own node says it
+in the words of a run refused, and it is asked again as tolerating that, or is out of
+reach where it names no key to tolerate. Its unit starts it no more until someone has
+read why. Both bounds are many times what a
 machine's part has been seen to take, seven lines of one machine in five seconds and
 fifteen kilobytes. The watch gives a machine thirty seconds of asks before the rest of its
 logs wait for the next pass, and gives each ask no longer than is left of them, five
@@ -462,6 +465,9 @@ ITS_END = "the end of what it said: "
 # checks.nix holds it to what core's mycelium says.
 MINDS = re.compile(r": ask again with((?: --tolerate [a-z0-9][a-z0-9-]{0,63})+)")
 MINDS_AT_MOST = 8
+# What every such word of the node's holds, whatever keys it names: a key the gatherer
+# can't read as one is a machine's state all the same, and no run refused for a fault.
+TOLERATING = ": ask again with --tolerate "
 # The key a machine being emptied refuses work by. The node tells no flag past it, since
 # a session told one would begin where every session is being moved off; it still takes
 # work that says it tolerates the key. So every ask says so unasked: the gatherer only
@@ -1089,10 +1095,14 @@ def unanswered(
 ) -> Exception:
     """Give what a run that never ended its answer is: its machine out of reach, and why.
 
-    Or the watch's end, where the last the run complained of is the node's word of a run
-    refused; or one that minds work, where it is the node's word of what the machine takes
-    only work tolerating. `late` is the seconds it was stopped here after, where it was.
-    Its last complaint is said whole, and of one too long the end, where the cause is.
+    Or one that minds work, where the last the run complained of is the node's word of
+    what the machine takes only work tolerating; or the watch's end, where it is the
+    node's word of a run refused. A machine's own node refuses a run for what it minds in
+    both words at once, and that is the machine's state, which asking again as tolerating
+    it answers: so it is read as minding first, and where it names nothing more to
+    tolerate the machine is out of reach, and ends no watch. `late` is the seconds it was
+    stopped here after, where it was. Its last complaint is said whole, and of one too
+    long the end, where the cause is.
     """
     # Stopped here for its time, which is no word of the machine's.
     if late is not None:
@@ -1101,10 +1111,10 @@ def unanswered(
     # A run that died mid-line says why itself, where it said anything.
     last = lines[-1] if lines else ""
     unended = ending(last) if lines else CUT_SHORT if cut else UNENDED
-    if ask.command == "watch" and REFUSED in last:
-        return StopsError(f"a run asked of {machine} was refused: {unended}")
     if keys := minded(last, ask.tolerates.get(machine, ())):
         return MindsError(unended, keys)
+    if ask.command == "watch" and REFUSED in last and TOLERATING not in last:
+        return StopsError(f"a run asked of {machine} was refused: {unended}")
     return UnreachedError(unended)
 
 

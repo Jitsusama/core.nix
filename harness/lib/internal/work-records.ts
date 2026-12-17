@@ -37,8 +37,9 @@ import {
 } from "../core/work/memory.ts";
 import { pinnedCommit } from "../core/work/tree.ts";
 import { isGone, isPassingFault } from "./files/errno.ts";
-import { stateDir, workDir } from "./paths.ts";
+import { stateDir } from "./paths.ts";
 import { processGlobal } from "./process/process-global.ts";
+import { workDir } from "./room/place.ts";
 
 /** The folder of the work broker's records of the trees it cut. */
 export function treeRecordDir(): string {

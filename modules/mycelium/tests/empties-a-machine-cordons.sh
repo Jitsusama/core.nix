@@ -205,7 +205,8 @@ kept=$(cat "$WORK/another")
 
 # Called off, it asks the act that lifts and takes its own line away,
 # no other machine's and no other's of this machine, and asks nothing
-# else of the node.
+# else of the node but its list of sessions, for the orders it takes
+# back (empties-a-machine-stands.sh).
 case="an emptying called off"
 fresh
 taints "$own" "osprey cordoned being emptied onto kestrel"
@@ -214,8 +215,9 @@ bash "$empties" --from kestrel --cordons "$file" --calls-off \
 	>"$WORK/out" 2>"$WORK/err" || ended=$?
 ends 0 "$case"
 first_asked "act uncordon --on kestrel" "$case"
-asks=$(wc -l <"$WORK/calls")
-((asks == 1)) || fail "$case: the node was asked more than the act"
+asks=$(tr '\n' '|' <"$WORK/calls")
+[[ "$asks" == "act uncordon --on kestrel|sessions -o json|" ]] ||
+	fail "$case: the node was asked «$asks», not the act and then its list"
 closes "$lifts, and $file names it no more" "$case"
 holds "$case" "$others" "osprey cordoned being emptied onto kestrel"
 

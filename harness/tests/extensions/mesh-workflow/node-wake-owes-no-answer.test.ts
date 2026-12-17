@@ -1,7 +1,9 @@
 /**
- * A question the machine's node signed is said to its session as a
+ * A question the machine's node said is told to its session as a
  * wake that owes no answer, and an answer that could reach nobody is
- * refused.
+ * refused. The node said it where the node vouches for it; one only
+ * signed with a node's name asks its answer as a peer's does, and an
+ * answer to it that names nobody is refused for the name alone.
  *
  * 16 December 2026: a node woke a parked session whose sense had
  * moved, by a question signed `mycelium@MACHINE`, since only a
@@ -13,10 +15,18 @@
  * and an answer left with nowhere to go is sent nowhere.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ASKS, noted } from "../../../extensions/mesh-workflow/delivery.ts";
 import { type Message, shortId } from "../../../lib/mesh/message.ts";
-import { fromElsewhere, onQuest, peer, startSession } from "./support/mesh.ts";
+import type { Said as Served } from "../../../lib/mesh/receptor.ts";
+import { daemon, onMachine, servedAs } from "./support/daemon.ts";
+import {
+	fromElsewhere,
+	noNode,
+	onQuest,
+	peer,
+	startSession,
+} from "./support/mesh.ts";
 
 const message = (over: Partial<Message> = {}): Message => ({
 	v: 1,
@@ -29,6 +39,10 @@ const message = (over: Partial<Message> = {}): Message => ({
 	pid: 1,
 	...over,
 });
+
+/** The same question, as a session reads one its node vouched for. */
+const vouched = (over: Partial<Message> = {}): Message =>
+	message({ saidByNode: true, ...over });
 
 /** What a delivery says under a node's own question. */
 const NO_ANSWER =
@@ -50,9 +64,34 @@ interface Said {
 	readonly to: unknown;
 }
 
-/** Answers `re` through the tool, to `to` where one is given. */
-async function answered(re: Message, to?: string): Promise<Said> {
-	const { tools } = await startSession();
+type Session = Awaited<ReturnType<typeof startSession>>;
+
+/** A session on osprey, whose node is found by `env`. */
+const onOsprey = (env: NodeJS.ProcessEnv) =>
+	startSession(onMachine(env, "osprey"), { isIdle: () => true });
+
+/** A session on osprey whose node serves what `served` holds. */
+const served = async (holds: ReadonlyMap<string, Served>) =>
+	onOsprey(await daemon({ served: holds }));
+
+/** `session`, once the one question put to it started its turn. */
+async function woken(session: Session): Promise<Session> {
+	await vi.waitFor(() =>
+		expect(
+			session.sent.filter(
+				(one) => JSON.stringify(one.options) === '{"triggerTurn":true}',
+			),
+		).toHaveLength(1),
+	);
+	return session;
+}
+
+/** Answers `re` through `session`'s tool, to `to` where one is given. */
+async function answered(
+	{ tools }: Session,
+	re: Message,
+	to?: string,
+): Promise<Said> {
 	const result = (await tools.get("mesh_send")?.execute("call-1", {
 		intent: "fyi",
 		text: "Awake, and reading what moved.",
@@ -77,12 +116,19 @@ function withAGroupToPick(): void {
 	peer("session-q", ["5GV2AH"], ["#quest/5gv2ah/7m6jkg"]);
 }
 
-describe("a question the machine's node signed, as its session reads it", () => {
+describe("a question the machine's node said, as its session reads it", () => {
 	it("is said as a wake that owes no answer", () => {
-		const delivery = noted([message()]);
+		const delivery = noted([vouched()]);
 
 		expect(delivery).toContain(NO_ANSWER);
 		expect(delivery).not.toContain(ASKS.question);
+	});
+
+	it("asks an answer, as a peer's does, where it is only signed with a node's name", () => {
+		const delivery = noted([message()]);
+
+		expect(delivery).toContain(ASKS.question);
+		expect(delivery).not.toContain(NO_ANSWER);
 	});
 
 	it("still asks an answer of a peer's question", () => {
@@ -94,7 +140,7 @@ describe("a question the machine's node signed, as its session reads it", () => 
 
 	it("says each where a node's question and a peer's come together", () => {
 		const delivery = noted([
-			message(),
+			vouched(),
 			message({ id: "01a16500-0000-7000-8000-000000000002", from: "WCJQSG" }),
 		]);
 
@@ -114,9 +160,12 @@ describe("a question the machine's node signed, as its session reads it", () => 
 describe("an answer that could reach nobody", () => {
 	it("is refused where it answers the node by the node's name", async () => {
 		withAGroupToPick();
+		const holds = new Map<string, Served>();
+		const session = await served(holds);
 		const woke = asked("mycelium@osprey");
+		holds.set(woke.id, servedAs(woke));
 
-		const said = await answered(woke, "mycelium@osprey");
+		const said = await answered(await woken(session), woke, "mycelium@osprey");
 
 		expect(said.text).toMatch(/^Not sent: /u);
 		expect(said.text).toContain(
@@ -127,12 +176,32 @@ describe("an answer that could reach nobody", () => {
 
 	it("is refused where it answers the node and names nowhere", async () => {
 		withAGroupToPick();
+		const holds = new Map<string, Served>();
+		const session = await served(holds);
 		const woke = asked("mycelium@osprey");
+		holds.set(woke.id, servedAs(woke));
 
-		const said = await answered(woke);
+		const said = await answered(await woken(session), woke);
 
 		expect(said.text).toMatch(/^Not sent: /u);
 		expect(said.text).toContain("which reads no answer, so none is owed");
+		expect(said.sent, "sent to nobody").toBe(false);
+	});
+
+	// The name is what an answer can't reach, whoever wrote it; that a
+	// node said the question is told only where a node vouches for it.
+	it("is refused for the name alone, and not as the node's word, where the question is only signed with a node's name", async () => {
+		withAGroupToPick();
+		const session = await onOsprey(noNode());
+		const signed = asked("mycelium@osprey");
+
+		const said = await answered(await woken(session), signed);
+
+		expect(said.text).toMatch(/^Not sent: /u);
+		expect(said.text).toContain(
+			`[${shortId(signed)}] is signed with a machine's own name, which no cell goes by, so an answer that names nobody else reaches nobody; name the peer it is for in to, or say nothing if it asked nothing of you.`,
+		);
+		expect(said.text).not.toContain("was said by a machine's node");
 		expect(said.sent, "sent to nobody").toBe(false);
 	});
 
@@ -141,7 +210,7 @@ describe("an answer that could reach nobody", () => {
 		peer("session-w", ["WCJQSG"], []);
 		const put = asked("WCJQSG");
 
-		const said = await answered(put, "#not a group");
+		const said = await answered(await startSession(), put, "#not a group");
 
 		expect(said.text).toContain(
 			"#not a group cannot be a group, so it was left out",

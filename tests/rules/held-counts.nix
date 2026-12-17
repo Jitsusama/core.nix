@@ -512,9 +512,9 @@
 # it. Whenever main counts more than 100 under the figure, the figure is
 # set to the count and 100, in the change that folds or one of the
 # reviewer's, so each fold repays the loan and the room never stands
-# past 100 again. What ends the race is the merge weighing a change by
-# its own rise against the main its gate was joined on, which is the
-# merge's to hold and no figure's.
+# past 100 again. The merge refuses a head whose merge would put a
+# count over its figure, whatever main its gate was joined on, and
+# lets through a head no higher than a main already over.
 # Later that day update-to-main's cases said each setup they had copied
 # once, in helpers they call, and main's 38110 at ee44fe6b7edb fell by
 # 263, to the 37847 counted with it. By the figure's reviewer the figure
@@ -536,6 +536,9 @@
 # 70, to 37900, until the folds those heads' writers owe land; each fold
 # takes the figure down by what it folds, and the loan ends at the first
 # fold that leaves main's count and 100 under it.
+# On 17 December six such folds had landed and main at 3066765c1cbd
+# counted 37764: the loan ends there, and the figure is set to that
+# count and 100, 37864.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -569,6 +572,13 @@
 # figure's reviewer VM tests' lines are held 217 higher, at 51631, the
 # one file of that test and no more, so the room main had stays what
 # it was.
+# What that carry is for comes after it, once their maker is started
+# again: it hears of the carry, gives the quest where the session
+# landed and takes what the session writes there. Those steps start
+# from the state that test ends in, which a test of their own would
+# boot three machines and carry a session to reach again, so they are
+# that file's last three: VM tests' lines are held 61 higher, at 51692,
+# what the steps add and no more.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -583,9 +593,9 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37900;
+    duplicated-lines = 37864;
     suppressions = 715;
-    vm-test-lines = 51631;
+    vm-test-lines = 51692;
   };
   setOn = {
     duplicated-lines = "2026-12-18";

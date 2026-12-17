@@ -19,11 +19,7 @@ import type {
 import { Type } from "@sinclair/typebox";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
-import {
-	ambientSession,
-	sessionKeyOf,
-	sessionSlot,
-} from "../../lib/core/session/index.ts";
+import { ambientSession, sessionKeyOf } from "../../lib/core/session/index.ts";
 import { askAuthored } from "../../lib/internal/session/authored.ts";
 import { noPersonRefusal } from "../../lib/internal/session/no-person.ts";
 import {
@@ -37,7 +33,6 @@ import {
 	LOOK_KINDS,
 	type Look,
 	looksToWithdraw,
-	pointAt,
 	refusalOf,
 	withdrawLook,
 } from "../../lib/mesh/looks/looks.ts";
@@ -57,17 +52,16 @@ import { commandTray, WAIT_MOST_SECONDS } from "../../lib/mesh/sensed.ts";
 import { leasesText } from "./leases.ts";
 import {
 	crossingRefusal,
-	listedSaid,
 	looksCross,
 	lowerLook,
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
 } from "./look-want.ts";
-import { sayLookCopy, sayLooks } from "./looks-clock.ts";
+import { sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
-import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
+import { looksTakenBack, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
 import { behindSaid } from "./tools/behind.ts";
 import { END_TOOL, type EndParams, end } from "./tools/end.ts";
@@ -80,6 +74,7 @@ import {
 	peersText,
 	tiesText,
 } from "./tools/groups.ts";
+import { layLook, showHeldReviews } from "./tools/held-review.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
 import {
 	asRead,
@@ -122,9 +117,9 @@ import {
 	sense,
 	takeUpWait,
 } from "./tools/sense.ts";
+import { keepStood, senseSlot } from "./tools/sense-carried.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { SETTLE_TOOL, settle } from "./tools/settle.ts";
-import { raisedShared } from "./tools/shared-look.ts";
 import {
 	type SproutParams,
 	seatOf,
@@ -136,9 +131,6 @@ import { SAID_AGAIN } from "./tools/wait-first-raised.ts";
 import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
-
-/** The slot keeping what a session's mesh_sense holds between its calls. */
-const SENSE_SLOT = "agentic-harness.mesh-workflow.sense.v1";
 
 /** A target a change's host could claim: a web address, not a file or a session. */
 const WEB_ADDRESS = /^https?:\/\//i;
@@ -166,6 +158,9 @@ export function registerTools(
 	atRunEnd: (run: () => void) => void = (run) => pi.on("agent_end", run),
 	// Where the quests keep what waits on the person, for person_needs.
 	asksFrom: () => AsksFrom | undefined = () => undefined,
+	// How something waits for this load's end, as `atRunEnd` for a run's.
+	atLoadEnd: (end: () => void) => void = (end) =>
+		pi.on("session_shutdown", end),
 ): void {
 	// A pick on a look raised before a reload is told through this load.
 	const tellPick = pickTeller(pi);
@@ -481,6 +476,11 @@ export function registerTools(
 		}, "kept"),
 	});
 
+	// A review the posting gate holds for the person's say is shown to
+	// them on a row the mesh words itself (tools/held-review.ts). It
+	// answers no more once this load ends, so a reload's next one does.
+	atLoadEnd(showHeldReviews(pi.events, local, tellPick));
+
 	pi.registerTool({
 		name: "show_person",
 		// Loaded on demand: on 16 December one cloud room's sessions read
@@ -622,26 +622,15 @@ export function registerTools(
 				const why = hollow ? `${windowed} ${NO_REAL_CHOICE}` : windowed;
 				return refusals.answer(why, at.quests, quest);
 			}
-			const now = new Date();
-			const pointer = {
-				session: at.peer.session,
-				address: at.peer.signature,
-				...(quest ? { quest } : {}),
-			};
-			// One that stood before this pointing is said again, not opened.
-			const stood = looksToWithdraw(at.looks, pointer, kind, target);
-			const dir = at.looks;
-			const look = pointAt(dir, pointing, pointer, now);
 			if (goByStake(pointing)) refusals.passedByStake(at.quests, quest);
-			sayLooks(at.peer, dir, pointer);
-			const again = stood.some((one) => one.id === look.id);
-			const told = await lookTold(at, look, again, now);
-			// A look to read can wait beneath what the session asks of him.
-			const where = looksCross()
-				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
-						sayLookCopy(at.peer, dir, pointer, look, copy),
-					)
-				: listedSaid(look);
+			const { look, told, where } = await layLook(
+				at,
+				at.looks,
+				pointing,
+				tellPick,
+				ctx,
+				signal,
+			);
 			return answer(
 				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${hollow ? ` ${NO_REAL_CHOICE} ${WENT_AS_READ}` : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },
@@ -674,13 +663,17 @@ export function registerTools(
 		// Named now: the wait reads the tray long after this call, when no
 		// session is the one running.
 		const session = ambientSession();
-		return takeUpWait(work, {
+		const state = senseSlot<SenseState>();
+		const taking = takeUpWait(work, {
 			tray: commandTray(
 				() => carriedCell(work),
 				() => session,
 			),
-			state: sessionSlot<SenseState>(SENSE_SLOT, undefined, () => ({})),
+			state,
 		});
+		// Bound once the wait gave what it had read: the log holds the same.
+		keepStood(state, pi);
+		return taking;
 	});
 
 	pi.registerTool({
@@ -724,7 +717,7 @@ export function registerTools(
 						() => cell,
 						() => session,
 					),
-					state: sessionSlot<SenseState>(SENSE_SLOT, ctx, () => ({})),
+					state: keepStood(senseSlot<SenseState>(ctx), pi, ctx),
 					hold: (label, carry) =>
 						findJobHost(pi.events)?.start({ kind: "sense", label, carry }),
 					watched: (id) => findSenseWatcher(pi.events)?.reads(id) ?? false,

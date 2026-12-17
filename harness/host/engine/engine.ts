@@ -216,12 +216,11 @@ export async function createEngine(
 	// V8 keeps the pages its collections free until a memory-reducing one, so the host collects once it goes quiet.
 	const quiet: QuietCollection =
 		options.collectWhenQuiet === false
-			? { stirred() {}, parked() {}, viewed() {}, stop() {} }
+			? { stirred() {}, building() {}, parked() {}, viewed() {}, stop() {} }
 			: quietCollection({
 					reading: quietReading,
 					report,
-					// A child's long pause holds only its own quiet conversation.
-					forgetsPaces: kept !== undefined,
+					oneConversation: kept !== undefined,
 				});
 	const builds = conversationBuilds({
 		parts: {
@@ -259,6 +258,7 @@ export async function createEngine(
 	): Promise<T> {
 		let counted = true;
 		buildsRunning++;
+		quiet.building();
 		const countOut = (): void => {
 			if (!counted) return;
 			counted = false;

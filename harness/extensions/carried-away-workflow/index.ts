@@ -69,6 +69,7 @@ import { followedFor } from "../../lib/internal/carry/crossing.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
 	LAID_LATE_TOLD,
+	LAYING_TOLD,
 	lateArchives,
 	toldLateIn,
 } from "../../lib/internal/carry/scratch-late.ts";
@@ -303,7 +304,9 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 		// A session that came on without its scratch's archive has it laid
 		// once it has landed, as a run begins, and a run is told what its
 		// arrival's record then says: an arrival waits a minute for it and
-		// nothing else looks after. Never in a pi that turned the session
+		// nothing else looks after. A run that goes on while it is still
+		// being laid is told that instead, under a type of its own, since it
+		// names no late reading. Never in a pi that turned the session
 		// away, whose copy runs elsewhere, nor told where the session was
 		// turned away, or the pi took another, while the run was held.
 		const late = lateArchives({
@@ -324,10 +327,10 @@ export function carriedAwayWorkflow(looking: CarriedLooking = {}) {
 			if (ctx.sessionManager.getSessionId() !== session) return undefined;
 			return {
 				message: {
-					customType: LAID_LATE_TOLD,
+					customType: told.at === undefined ? LAYING_TOLD : LAID_LATE_TOLD,
 					content: told.said,
 					display: true,
-					details: { late: told.at },
+					details: told.at === undefined ? {} : { late: told.at },
 				},
 			};
 		});

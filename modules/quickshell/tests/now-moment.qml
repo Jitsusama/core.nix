@@ -232,6 +232,9 @@ ShellRoot {
         // Why its session took nothing of an answer that went, said before the node's word of
         // it, which Agents' answerKept tells as refused with `put` true; "" where none did.
         property string untakes: ""
+        // Agents' word that a session turned back an answer the node had put, which a
+        // case says as Agents does on that session's receipt.
+        signal answerTurnedBack(string address, string want)
         // Whether, as Agents' answerKept, it takes no second answer to a session for `heldFor`
         // once one went there unheard, refusing it as answered already; and when each went.
         property bool holds: false
@@ -2223,6 +2226,33 @@ ShellRoot {
         expect("an answer his own Return sends is said a key of his",
             JSON.stringify(agents.answeredHis.slice(-1)) === "[true]",
             JSON.stringify(agents.answeredHis.slice(-1)));
+        // One the daemon kept, the node refusing to hand it its session just then (Agents'
+        // answerKept's held): owed its session, so the look reads as one that went, taken,
+        // and a second press on its row sends nothing. Read as one the node didn't take,
+        // its choices came back and each press laid another answer beside the one kept.
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const keptLook = reads()[0];
+        agents.keeps = true;
+        const fromKept = agents.answered.length;
+        now.answerLook(keptLook, seen);
+        const keptOnce = [sends(fromKept).length, now.lookAnswers[keptLook.id]?.taken === true,
+            now.lookAnswers[keptLook.id]?.failed ?? null];
+        now.answerLook(keptLook, seen);
+        expect("a look's answer the daemon kept for a session the node couldn't tell reads"
+            + " taken, and a second press on its row sends nothing",
+            JSON.stringify(keptOnce) === "[1,true,null]" && sends(fromKept).length === 1,
+            JSON.stringify([keptOnce, sends(fromKept), now.lookAnswers]));
+        // And one read while its machine was away, sent as its session is heard again and
+        // kept by the daemon then, the node not yet reaching it: owed no other try.
+        const keptBack = readAway();
+        const fromBack = agents.answered.length;
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        expect("and one sent back that the daemon kept is taken, and owed no other try",
+            JSON.stringify(sends(fromBack)) === once && now.looksBackOwed === false
+                && now.lookAnswers[keptBack.id]?.taken === true,
+            JSON.stringify([sends(fromBack), now.looksBackOwed, now.lookAnswers]));
+        agents.keeps = false;
         fresh();
         Sessions.wanting = [room("ROOMC1", "Room C")];
         const staleHere = reads()[0];
@@ -2446,6 +2476,30 @@ ShellRoot {
             JSON.stringify([sends(fromUntook), now.looksSeenAway, reads().length,
                 now.lookAnswers, theLauncher.toldShut.slice(toldAway)]));
         agents.untakes = "";
+
+        // One that went, which the node put and its session turned back after: nobody
+        // hears that but Agents, and held as taken its look read answered on, a press
+        // its session refused looking as one it took.
+        fresh();
+        Sessions.wanting = [room("ROOMC1", "Room C")];
+        const turnedBack = reads()[0];
+        const fromTurned = agents.answered.length;
+        now.answerLook(turnedBack, seen);
+        now.answerLook(turnedBack, seen);
+        const heldTaken = [now.lookAnswers[turnedBack.id]?.taken === true,
+            sends(fromTurned).length];
+        agents.answerTurnedBack("ROOMD1", turnedBack.want.asks);
+        agents.answerTurnedBack("ROOMC1", "approval@another");
+        const heldStill = turnedBack.id in now.lookAnswers;
+        agents.answerTurnedBack("ROOMC1", turnedBack.want.asks);
+        const letGo = !(turnedBack.id in now.lookAnswers);
+        now.answerLook(turnedBack, seen);
+        expect("a look he answered, its answer put, takes no second press while held as"
+            + " taken, through another session's and another want's being turned back, and"
+            + " is his to answer again once its own session turns that answer back",
+            JSON.stringify([heldTaken, heldStill, letGo, sends(fromTurned).length])
+                === "[[true,1],true,true,2]",
+            JSON.stringify([heldTaken, heldStill, now.lookAnswers, sends(fromTurned)]));
 
         fresh();
         Sessions.shownBeyondReach = [away(room("ROOMC1", "Room C")),
@@ -5242,6 +5296,23 @@ ShellRoot {
             [twinTaken, twinAnew, twinRefused.slice(1), twinUntaken.slice(2)],
             [[["want"], 1, [], ["stood:ROOMC1:r4"]], ["stood"], [0, ["stood"], []],
                 [["stood"], []]]);
+        // One the node took that its session turned back after, having lowered the want
+        // as it read it: what was kept off his list as answered by that answer stands
+        // again, his to answer, where nothing of the ask stood at all. Another session's
+        // turning back, or one of another want, lets nothing go.
+        Sessions.running = twinned(true, twinRaised);
+        Sessions.wanting = Sessions.running;
+        const twinWant = now.looks.waiting.find(one => one.title === "Read R4")?.want;
+        const twinLate = twinAnsweredAs();
+        agents.answerTurnedBack("ROOMD1", twinWant?.asks ?? "");
+        agents.answerTurnedBack("ROOMC1", "approval@another");
+        const twinHeld = [twinsListed(), Object.keys(now.looksAnsweredAs)];
+        agents.answerTurnedBack("ROOMC1", twinWant?.asks ?? "");
+        root.same("a look kept off his list as answered by an answer the node took stands "
+            + "again once its session turns that answer back, and stays off through another "
+            + "session's and another want's being turned back",
+            [twinLate.slice(2), twinHeld, twinsListed(), Object.keys(now.looksAnsweredAs)],
+            [[[], ["stood:ROOMC1:r4"]], [[], ["stood:ROOMC1:r4"]], ["stood"], []]);
         Sessions.running = ranBefore;
         now.lookAnswers = {};
         now.looksAnsweredAs = {};
@@ -5701,6 +5772,32 @@ ShellRoot {
             heardUnmarked.side === "needs your answer \u00b7 2 choices"
                 && !heardUnmarked.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([heardUnmarked.side, heardUnmarked.drawer().facts]));
+        // One the daemon let go says why it could not be given, in the daemon's own
+        // line (wants/kept.rs's `answerRefused`), at its side and whole in its drawer,
+        // read as lost with a daemon, he would give the same answer to an ask that had
+        // changed under it. It says no "answer again": the row standing is the asking,
+        // and under a why such as its session having ended a press would come back the
+        // same. A line break in the why is said as a space.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt,
+            answerRefused: "what it asks changed\nafter you answered" } };
+        const heardRefused = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const heardRefusedFacts = (heardRefused?.drawer().facts ?? [])
+            .map(one => [one.label, one.value]);
+        expect("a session heard again whose answer was let go says why it could not be given",
+            heardRefused !== heardLost
+                && heardRefused.side === "your answer could not be given: what it asks changed"
+                    + " after you answered"
+                && JSON.stringify(heardRefusedFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${heardLostSaid} \u00b7 could not be given: what it asks changed after`
+                        + " you answered"], ["Session", "Session B"]])
+                && JSON.stringify(actsOf(heardRefused)) === JSON.stringify(actsOf(heardAsking)),
+            JSON.stringify([heardRefused?.side, heardRefusedFacts, actsOf(heardRefused)]));
+        // A why that is no words is no why: the row reads as an answer lost.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt,
+            answerRefused: "  " } };
+        const heardWhyless = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("a why of no words reads as an answer lost with its daemon",
+            heardWhyless.side === heardLost.side, String(heardWhyless.side));
         agents.wants = {};
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
@@ -5937,6 +6034,33 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // One the daemon let go while its session is unheard says why it could not be
+        // given, as a heard session's row does, in place of that it was lost.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt,
+            answerRefused: "it was raised again after your yes, so it is asked again" })];
+        const refusedGone = goneRow();
+        const refusedFacts = (refusedGone?.drawer().facts ?? [])
+            .map(one => [one.label, one.value]);
+        expect("one whose answer was let go says why it could not be given",
+            refusedGone !== lostGone
+                && refusedGone.side === "your answer could not be given: it was raised again"
+                    + " after your yes, so it is asked again"
+                && JSON.stringify(refusedFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${lostSaid} \u00b7 could not be given: it was raised again after your`
+                        + " yes, so it is asked again"],
+                    ["Session", "its session isn't heard just now"]])
+                && JSON.stringify(actsOf(refusedGone)) === JSON.stringify(actsOf(gone)),
+            JSON.stringify([refusedGone?.side, refusedFacts, actsOf(refusedGone)]));
+        // A why with a mark that is no time still says why: the drawer says it as the
+        // side does, there being no moment to give.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: "soon",
+            answerRefused: "no reason was given" })];
+        const refusedUnmarked = goneRow();
+        expect("a why whose mark is no time is said all the same, with no moment",
+            refusedUnmarked.side === "your answer could not be given: no reason was given"
+                && refusedUnmarked.drawer().facts.some(one => one.label === "Your Answer"
+                    && one.value === refusedUnmarked.side),
+            JSON.stringify([refusedUnmarked.side, refusedUnmarked.drawer().facts]));
         // One its session holds for its wake says it is parked and that his answer
         // wakes it: at its side, in its drawer, on its words' prompt and on the foot
         // his answer leaves. On its way back it says it is waking. One whose record
@@ -7664,6 +7788,21 @@ ShellRoot {
             JSON.stringify([agents.answered, theLauncher.said, theLauncher.saidLoose]));
         agents.refuses = "";
         theLauncher.said = [];
+        // One that went and its session refused before the node spoke: its why comes
+        // after the node's answer, when the launcher may have shut, so it's told as an
+        // act's word is and never said outright, where shut it was lost.
+        agents.untakes = "Session E took nothing of your answer: gone";
+        const toldUntaken = theLauncher.toldShut.length;
+        inside[0].run();
+        const untakenTold = theLauncher.toldShut.slice(toldUntaken);
+        expect("a choice its session refused once it went is told as an act's word is, kept"
+            + " for the launcher's next opening where it has shut, and never said outright",
+            agents.answered.length === 2 && theLauncher.said.length === 0
+                && JSON.stringify(untakenTold) === JSON.stringify(
+                    [[[["Session E took nothing of your answer: gone", ""]], true, "WANTE"]]),
+            JSON.stringify([agents.answered.length, theLauncher.said, untakenTold]));
+        agents.untakes = "";
+        agents.answered = agents.answered.slice(0, 1);
         agents.puts = true;
         inside[0].run();
         const answered = agents.answered[1] ?? {};

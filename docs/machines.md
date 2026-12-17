@@ -127,7 +127,7 @@ rule sees a path that follows the input's own name, so `inputs` lists every
 name the repository takes core by, and a path built through another name is
 unseen.
 
-Eight things such lines have read are outputs already:
+Fourteen things such lines have read are outputs already:
 
 ```nix
 # The command that exits 0 while a call is on, 1 while none is and 69 when
@@ -158,6 +158,16 @@ boots = core.lib.pytestVmTest pkgs {
 # wording one anew fails that check when the lock moves. Read as
 # `core.lib.carryBrings or null`, a lock from before it reads as null:
 # build the unit to believe nothing then, never as if every word held.
+# It speaks for the harness this lock lays, and a session a pi runs is
+# carried by the harness that pi loaded. So what a session's own carry
+# leaves where it lies is its presence's `carryLeaves`, a list: `leaves`
+# names each word in it and `presence` the field. A unit reads it of a
+# session its own machine's node lists as running, and believes the
+# word `older-files` alone, a file never added older than the session,
+# and only of a checkout `says` has go as a tree of that session's own.
+# No list, a list without that word, a session parked or ended, or a
+# checkout `says` has go by the work tool's record, reads as a carry
+# that takes every file never added.
 brings = core.lib.carryBrings;
 # The shell's source, for a piece of the machine's own linted beside it as
 # an account's shell lays them out: its folder whole, and by name the
@@ -170,6 +180,23 @@ shell = core.lib.shellSource;
 keyTimesQml = "${core.lib.keyTimes pkgs}/lib/qt-6/qml";
 # qmllint printing every message it counts toward its exit.
 qmllint = lib.getExe (core.lib.qmllintCounted pkgs);
+# spend-watch, whose `contract check FILE` holds a feed of the machine's
+# own to the contract every feed's lines keep. It builds on Linux alone.
+spendWatch = lib.getExe (core.lib.spendWatch pkgs);
+# The program that empties a machine of its sessions, for a unit of the
+# machine's own. It asks the `mycelium` on the path of what runs it and
+# brings none, and builds on Linux alone.
+empties = lib.getExe (core.lib.emptiesAMachine pkgs);
+# The file core's held counts are kept in, by its path from core's top, for
+# a reader told a checkout of core: `core.lib.heldCounts` is what it held
+# at the core this lock holds.
+heldIn = core.lib.heldCountsLieIn;
+# Three files of core's read for their text: the script the Linux builder's
+# room job runs, the measure that files a stale list of machines, and the
+# shaper's lanes. Each holds the line core's own check finds in it.
+roomScript = builtins.readFile core.lib.builderRoomWrittenIn;
+staleList = builtins.readFile core.lib.staleListMeasureWrittenIn;
+lanes = builtins.readFile core.lib.shaperLanesWrittenIn;
 ```
 
 A unit that runs `gitUpkeep` gives it what `homeModules.git-upkeep` gave its

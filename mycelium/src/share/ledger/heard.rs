@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 use super::super::settle::State;
 use super::Ledger;
+use super::stretches::Stretches;
 
 impl Ledger {
     /// Enters what `machine` said it holds of `files`, answering whether
@@ -24,7 +25,7 @@ impl Ledger {
             .collect();
         let held = self.theirs.get(machine);
         let named = held.is_some();
-        let before = held.map_or(0, BTreeMap::len);
+        let before = held.map_or(0, Stretches::len);
         let known = |key: &String| held.is_some_and(|held| held.contains_key(key));
         let said =
             |(key, state): &(String, State)| held.and_then(|held| held.get(key)) != Some(state);
@@ -47,7 +48,7 @@ impl Ledger {
         let forgot = self.forget_deleted(&deleted);
         // A file it held that the bound let go is one fewer than it
         // held with those that came.
-        let lost = self.theirs.get(machine).map_or(0, BTreeMap::len) < before + come;
+        let lost = self.theirs.get(machine).map_or(0, Stretches::len) < before + come;
         forgot || !named || entered || lost
     }
 }

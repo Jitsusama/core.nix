@@ -1028,7 +1028,7 @@ QtObject {
     function stands(expect, now) {
         const said = more => Object.assign({ id: "5ae5c14b2d1778af", title: "World's branches",
             at: "2026-11-08T12:00:00.000Z", state: "waiting", asks: true, kind: "file",
-            target: "/world/trees/fold/night.md", thread: "first-night", raised: 2,
+            target: "/wharf/trees/fold/night.md", thread: "first-night", raised: 2,
             happened: "7,595 became\n6,595 overnight", matters: "Names you may want",
             copy: { quest: "QEST-20261201-2AF2DH", path: "attachments/looks/night.md",
                 sha256: "0".repeat(64) },

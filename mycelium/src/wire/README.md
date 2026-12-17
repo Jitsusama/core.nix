@@ -24,6 +24,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as it answers an ask for its business.
 - `by.rs`: who is behind an ask, as the node judges it: the person's
   own login, or an agent by how it is fenced.
+- `carry_asked.rs`: a carry of a machine's one session that a
+  program on the machine that made that one asks, and who asks it:
+  the unit the program runs in, why, and how long its order stands.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
   its own records, and how long a title a row says.
@@ -74,6 +77,10 @@ What `../wire.rs` keeps apart from itself for its length:
   wire's own such an ask names its view by.
 - `or_none.rs`: how a word said key by key is read where any other
   shape reads as none, which the words of who asked a start share.
+- `persons_model.rs`: the models a sprout's asker says the person
+  named, each with when they typed it, as a sprout says them and its
+  start's seed holds them, and how that word is read whole or
+  refused; a module of `sprout.rs`.
 - `ran.rs`: what a run says as it goes.
 - `uses.rs`: the ask a node takes what sessions use on a machine
   it names, and the openings its refusals are told apart by, which

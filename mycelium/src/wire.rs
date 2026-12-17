@@ -39,6 +39,8 @@ mod by;
 pub use by::By;
 mod business;
 pub use business::{Business, Linked};
+mod carry_asked;
+pub use carry_asked::{ByAProgram, CarryAsked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
 mod dial_turn;
@@ -91,7 +93,7 @@ pub use run::Run;
 mod saying;
 pub use saying::Saying;
 mod sprout;
-pub use sprout::{Screen, Sprout};
+pub use sprout::{PersonsModel, Screen, Sprout};
 mod stands;
 pub use stands::{Stands, StandsOn};
 mod start;
@@ -846,6 +848,13 @@ pub enum Request {
         /// handed none.
         #[serde(default)]
         regrows: bool,
+        /// Whether the link reads the line its node writes it as
+        /// what its machine says of itself moves
+        /// (`link/carried/moved.rs`), which one older than that
+        /// reads as none of a node's and ends its connection on;
+        /// a link that doesn't say is written none.
+        #[serde(default)]
+        machine_moved: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1130,33 +1139,6 @@ impl<'de> serde::de::Visitor<'de> for Said {
         }
         Ok(cell.filter(|_| keys == 1).map(Maker::Cell))
     }
-}
-
-/// Who asks a carry the person didn't: a program on the machine that
-/// made a room, by the unit it runs in, and why it asks.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ByAProgram {
-    /// The unit the program runs in, as its machine's node told it.
-    pub unit: String,
-    /// Why it asks, in its own words.
-    pub why: String,
-    /// How long its order stands, or that it takes one back.
-    #[serde(flatten)]
-    pub standing: crate::carry::Standing,
-}
-
-/// A carry a program on this machine's maker asks ([`Request::CarryAsked`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CarryAsked {
-    /// The quest whose seat is carried.
-    pub quest: String,
-    /// The room beside this one it goes to.
-    pub to: String,
-    /// The machine whose program asks, as its link's end here says.
-    pub from: String,
-    /// The unit that program runs in, why it asks and for how long.
-    #[serde(flatten)]
-    pub asked: ByAProgram,
 }
 
 /// A secret's value on its way to the one command the person

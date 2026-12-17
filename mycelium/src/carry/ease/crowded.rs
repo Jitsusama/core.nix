@@ -20,11 +20,13 @@
 //!
 //! A machine with more work than cores doesn't wait those minutes.
 //! Where its node judges its processors saturated, by a load of the
-//! last minute at its cores ([`crate::room::felt`]), at
-//! [`SATURATED_FOR`] looks on end, it carries one session the same
-//! way to a machine with the same space: the load is a minute's
-//! already, and a machine so far past its cores stalls what runs on
-//! it long before a pressure has held.
+//! last minute at its cores with work stalled through half of it
+//! ([`crate::room::felt`]), at [`SATURATED_FOR`] looks on end, it
+//! carries one session the same way to a machine with the same
+//! space: the load is a minute's already, and a machine so far past
+//! its cores stalls what runs on it long before a pressure has
+//! held. Where its kernel says no minute of its stalls the load is
+//! judged alone, and its line says so.
 //!
 //! The share busy is the node's own measure of its machine, taken as
 //! it looks, and no word of the reading's nor of its queue's record:
@@ -38,6 +40,7 @@ use super::{Cell, Choice, HOT_FOR, Here, History, carry, nothing, takes_from};
 use crate::balance::{Flag, ROOM_PROCESSOR, Reading};
 use crate::facts::Machine;
 use crate::placement;
+use crate::room::work_stalled;
 
 /// How many looks on end a node judges its machine's processors
 /// saturated before it carries a session for it.
@@ -54,6 +57,9 @@ pub(super) struct Crowd {
     /// How many looks on end, the latest among them, its node
     /// judged its processors saturated.
     saturated: u32,
+    /// Whether the latest look judged them so by its load alone,
+    /// its kernel saying no minute of its stalls.
+    alone: bool,
 }
 
 impl Crowd {
@@ -83,13 +89,15 @@ impl Crowd {
     }
 
     /// Takes in whether the look's node judged its processors
-    /// saturated: one that didn't starts the count of looks again.
-    fn judged(&mut self, saturated: bool) {
+    /// saturated, and whether by its load `alone`: one that didn't
+    /// starts the count of looks again.
+    fn judged(&mut self, saturated: bool, alone: bool) {
         self.saturated = if saturated {
             self.saturated.saturating_add(1)
         } else {
             0
         };
+        self.alone = saturated && alone;
     }
 
     /// Whether the machine carries a session for its cores as of
@@ -101,14 +109,15 @@ impl Crowd {
 
     /// What a carry's reason says of it, after the machine's load:
     /// since when it has been over, `hot_since`, and that it has
-    /// more work than cores where it goes for that; or, of one not
+    /// more work than cores where it goes for that, by its load
+    /// alone where its stalls were unsaid; or, of one not
     /// over, since when half its cores have been busy, and nothing
     /// where the latest look read fewer busy.
     pub(super) fn said(&self, hot_since: Option<Timestamp>) -> String {
-        let work = if self.saturated >= SATURATED_FOR {
-            " with more work than cores"
-        } else {
-            ""
+        let work = match (self.saturated >= SATURATED_FOR, self.alone) {
+            (true, true) => " with more work than cores by its load alone",
+            (true, false) => " with more work than cores",
+            (false, _) => "",
         };
         match (hot_since, self.since()) {
             (Some(since), _) => format!(" since {since}{work}"),
@@ -121,9 +130,10 @@ impl Crowd {
 impl History {
     /// Takes in `reading` ([`History::read`]) and, as of `now`,
     /// whether `here`'s node measured half its cores busy or more,
-    /// and whether it judged its processors saturated. Fewer where
-    /// it says no share, or one that is no number; not saturated
-    /// where it felt no room.
+    /// and whether it judged its processors saturated, by its load
+    /// alone where its room says no minute of its stalls. Fewer
+    /// where it says no share, or one that is no number; not
+    /// saturated where it felt no room.
     pub fn looked(&mut self, here: &Here, reading: &Reading, now: Timestamp) {
         self.read(here.name, reading);
         let own = here.machines.iter().find(|one| one.name == here.name);
@@ -131,8 +141,9 @@ impl History {
         self.crowd
             .note(share.is_some_and(|busy| busy >= ROOM_PROCESSOR), now);
         let room = own.and_then(|own| own.room.as_ref());
-        self.crowd
-            .judged(room.and_then(|room| room.saturated) == Some(true));
+        let saturated = room.and_then(|room| room.saturated) == Some(true);
+        let alone = room.is_some_and(|room| work_stalled(room).is_none());
+        self.crowd.judged(saturated, alone);
     }
 }
 
