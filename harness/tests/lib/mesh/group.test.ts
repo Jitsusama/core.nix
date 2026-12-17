@@ -135,6 +135,27 @@ describe("a group's name", () => {
 		expect(groupNamed("#global")).toBe(ALL);
 	});
 
+	// The groups of a hypha's work are kept as `#quest/…` in what is
+	// written, so a session that names one by the word hypha reaches
+	// the members it has, and joins no empty group of that name.
+	it("is a hypha's group as it is kept, where it is typed as #hypha/…", () => {
+		expect(
+			[
+				groupNamed("#hypha/5gv2ah"),
+				groupNamed(" #Hypha/WCJQSG/5gv2ah "),
+				groupNamed("#quest/5gv2ah"),
+			],
+			"the said word, however it is cased, and the kept one as it was",
+		).toEqual(["#quest/5gv2ah", "#quest/wcjqsg/5gv2ah", "#quest/5gv2ah"]);
+		expect(
+			[groupNamed("#hypha"), groupNamed("#hyphae/5gv2ah")],
+			"a group that only begins with the word is itself",
+		).toEqual(["#hypha", "#hyphae/5gv2ah"]);
+		expect(groupsNamed("#hypha/5gv2ah, #quest/5gv2ah")).toEqual([
+			"#quest/5gv2ah",
+		]);
+	});
+
 	it("is nothing for what cannot be one", () => {
 		expect(groupNamed("#two words")).toBeUndefined();
 		expect(groupNamed("#osprey//power")).toBeUndefined();
