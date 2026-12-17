@@ -206,3 +206,19 @@ fn no_session_goes_for_busy_cores_to_a_machine_without_space() {
         "a machine the reading says is over has no room, however few of its cores are taken"
     );
 }
+
+#[test]
+fn a_machine_whose_pressure_cant_be_felt_never_eases_itself_for_its_busy_cores() {
+    let mut unfelt = skiff(0.5);
+    unfelt.room = None;
+    let realm = [unfelt, tern()];
+    let kept = lines(&[(&realm, 10), (&realm, 0)]);
+    assert_eq!(
+        (carried_to(&kept), why(&kept)),
+        (
+            Vec::new(),
+            "skiff's own pressure can't be felt, so it never eases itself"
+        ),
+        "its node measured half its cores busy, which may be its host's work"
+    );
+}
