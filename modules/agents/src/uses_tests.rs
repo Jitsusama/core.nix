@@ -1,0 +1,322 @@
+//! The cases of `uses.rs`, in a file of their own: a reading read as
+//! its node says it, a rate made of two, what can be said of a cell
+//! with no reading, and the reader asking only while it's wanted.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::thread;
+
+use super::*;
+
+const NOON: &str = "2026-12-14T12:00:00Z";
+const SINCE: &str = "2026-12-14T08:00:00Z";
+
+/// What a node says a session uses, read `seconds` after noon, with
+/// its processor time, and the bytes it read and wrote, at `counts`.
+fn uses(seconds: u8, counts: [u64; 3]) -> Value {
+    json!({
+        "at": format!("2026-12-14T12:00:{seconds:02}.702963674Z"), "since": SINCE,
+        "cpu_usec": counts[0], "memory_bytes": 2_000_000_000_u64,
+        "memory_peak_bytes": 3_500_000_000_u64, "read_bytes": counts[1],
+        "written_bytes": counts[2], "processes": 19,
+    })
+}
+
+/// The session `id`'s record, held here, bearing `uses`.
+fn record(id: &str, uses: &Value) -> Value {
+    json!({"held": "h-1", "here": true, "machine": "harbour",
+        "presence": {"session": id}, "uses": uses})
+}
+
+/// A node's answer saying `uses` of the session `s-1`, heard at `heard`.
+fn answer(uses: &Value, heard: Instant) -> Answer {
+    let reply = json!({"Ok": {"Sessions": [record("s-1", uses)]}});
+    Answer::of(Some(&reply), heard)
+}
+
+/// What `s-1` uses once each of `said` was heard in turn.
+fn heard(said: &[Value]) -> Use {
+    let (mut told, now) = (Told::default(), Instant::now());
+    for uses in said {
+        told.hear(answer(uses, now));
+    }
+    told.used("s-1", now).expect("a reading of it is in hand")
+}
+
+#[test]
+fn a_reading_is_read_as_its_node_says_it_and_a_null_is_no_count() {
+    let said = Used::said(&record("s-1", &uses(0, [7, 8, 9]))).expect("its reading reads");
+    assert_eq!(
+        (said.cpu_usec, said.memory, said.peak, said.processes),
+        (Some(7), Some(2_000_000_000), Some(3_500_000_000), Some(19))
+    );
+    assert_eq!((said.read, said.written), (Some(8), Some(9)));
+    assert_eq!(said.since, SINCE, "when its hold began, as the node says it");
+    let mut older = uses(0, [7, 8, 9]);
+    older["memory_peak_bytes"] = Value::Null;
+    older.as_object_mut().expect("an object").remove("read_bytes");
+    let said = Used::said(&record("s-1", &older)).expect("a null is a reading still");
+    assert_eq!(
+        (said.peak, said.read, said.memory),
+        (None, None, Some(2_000_000_000)),
+        "a count the kernel says none of is none, never nought"
+    );
+    let unknown = [
+        json!({"uses": null}),
+        json!({}),
+        json!({"uses": {"at": 5, "since": SINCE}}),
+        json!({"uses": {"at": NOON}}),
+        json!({"uses": {"at": NOON, "since": SINCE, "cpu_usec": 1.5}}),
+        json!({"uses": {"at": NOON, "since": SINCE, "processes": "19"}}),
+    ];
+    for record in unknown {
+        assert_eq!(Used::said(&record), None, "{record} bears no reading");
+    }
+}
+
+#[test]
+fn a_rate_is_made_of_two_readings_and_the_time_between_them() {
+    let first = heard(&[uses(0, [1_000_000, 500, 900])]);
+    assert_eq!(
+        (first.memory, first.peak, first.processes),
+        (
+            Figure::Said(2_000_000_000),
+            Figure::Said(3_500_000_000),
+            Figure::Said(19)
+        ),
+        "its counts are said from the first reading"
+    );
+    assert_eq!(
+        (first.cores, first.read, first.written, first.span),
+        (Figure::Pending, Figure::Pending, Figure::Pending, None),
+        "one reading says no rate"
+    );
+    let both = heard(&[
+        uses(0, [1_000_000, 500, 900]),
+        uses(5, [11_000_000, 1_000_500, 250_900]),
+    ]);
+    assert_eq!(both.cores, Figure::Said(2.0), "ten seconds of processor in five");
+    assert_eq!(
+        (both.read, both.written),
+        (Figure::Said(12_000_000), Figure::Said(3_000_000)),
+        "a million bytes in five seconds is twelve a minute"
+    );
+    assert_eq!(both.span, Some(Duration::from_secs(5)));
+    assert_eq!(
+        both.hold(),
+        Some(Hold {
+            cores: 2.0,
+            memory: 2_000_000_000
+        })
+    );
+    assert_eq!(first.hold(), None, "no sum takes a cell with no rate yet");
+}
+
+#[test]
+fn a_reading_said_again_keeps_its_rate_and_one_of_another_hold_makes_none() {
+    let (once, twice) = (uses(0, [1_000_000, 0, 0]), uses(5, [11_000_000, 0, 0]));
+    let again = heard(&[once.clone(), twice.clone(), twice.clone()]);
+    assert_eq!(
+        again.cores,
+        Figure::Said(2.0),
+        "the node keeps a reading five seconds, and says it again inside them"
+    );
+    let mut began = uses(10, [500, 0, 0]);
+    began["since"] = json!("2026-12-14T12:00:07Z");
+    let anew = heard(&[once.clone(), twice.clone(), began]);
+    assert_eq!(
+        (anew.cores, anew.span),
+        (Figure::Pending, None),
+        "a hold begun since counts from nought, and is its own first reading"
+    );
+    let fell = heard(&[twice.clone(), uses(10, [500, 0, 0])]);
+    assert_eq!(
+        (fell.cores, fell.read),
+        (Figure::Pending, Figure::Said(0)),
+        "a count that fell says no rate, and one that stood says none moved"
+    );
+    let mut later = uses(0, [900_000_000, 0, 0]);
+    later["at"] = json!("2026-12-14T12:02:00Z");
+    let late = heard(&[once, later]);
+    assert_eq!(
+        late.cores,
+        Figure::Pending,
+        "over more than a minute it would be its average since, so it is none"
+    );
+    let mut bare = twice;
+    bare["cpu_usec"] = Value::Null;
+    let uncounted = heard(&[uses(0, [1, 0, 0]), bare]);
+    assert_eq!(
+        (uncounted.cores, uncounted.read),
+        (Figure::Uncounted, Figure::Said(0)),
+        "a count the kernel says none of is no rate to wait for"
+    );
+}
+
+#[test]
+fn what_was_heard_before_the_reader_rested_is_no_reading_of_now() {
+    let (mut told, now) = (Told::default(), Instant::now());
+    told.hear(answer(&uses(0, [1, 0, 0]), now));
+    let rested = now + WANTED_FOR + PACE + Duration::from_secs(1);
+    assert_eq!(told.used("s-1", rested), None);
+    assert_eq!(told.used("s-2", now), None, "nor is one never said");
+}
+
+#[test]
+fn a_cell_with_no_reading_says_why_it_has_none() {
+    let now = Instant::now();
+    let of = |told: &Told, record: &Value, mac: bool| told.of(Session(record), || 3, || mac, now);
+    let here = json!({"held": "h-2", "here": true, "machine": "harbour",
+        "presence": {"session": "s-2"}});
+    let far = json!({"held": "h-3", "here": false, "machine": "heron",
+        "presence": {"session": "s-3"}});
+    let unheld = json!({"here": true, "presence": {"session": "s-4"}});
+    let hosted = json!({"held": "h-5", "here": true, "host": "7f", "presence": {"session": "s-5"}});
+    let by_presence = json!({"here": false,
+        "presence": {"session": "s-6", "hosted": {"host": "7f"}}});
+    let unasked = Told::default();
+    assert_eq!(of(&unasked, &far, false), Uses::Unread(Unread::Far));
+    assert_eq!(of(&unasked, &here, false), Uses::Unread(Unread::Unanswered));
+    assert_eq!(of(&unasked, &unheld, false), Uses::Absent(Absent::Unheld));
+    for record in [&hosted, &by_presence] {
+        assert_eq!(
+            of(&unasked, record, false),
+            Uses::Absent(Absent::Hosted(3)),
+            "{record} runs in a pi host, wherever it is and whatever holds it"
+        );
+    }
+    let mut silent = Told::default();
+    silent.hear(Answer::of(None, now));
+    assert_eq!(
+        of(&silent, &here, false),
+        Uses::Unread(Unread::Unanswered),
+        "a node that didn't answer has said nothing yet"
+    );
+    silent.hear(Answer::of(Some(&json!({"Ok": {"Sessions": [here]}})), now));
+    assert_eq!(
+        of(&silent, &here, false),
+        Uses::Unread(Unread::Older),
+        "a node that says no session's may be from before it counted them"
+    );
+    assert_eq!(
+        of(&silent, &here, true),
+        Uses::Absent(Absent::Unscoped),
+        "but on a Mac no hold runs in a scope, whatever the node"
+    );
+    assert_eq!(
+        of(&silent, &far, false),
+        Uses::Unread(Unread::Far),
+        "and this machine's node says nothing of a cell elsewhere"
+    );
+    let mut says = Told::default();
+    says.hear(answer(&uses(0, [1, 0, 0]), now));
+    assert_eq!(
+        of(&says, &here, false),
+        Uses::Absent(Absent::Unscoped),
+        "a node that counts others and not this one has no scope of its to count"
+    );
+    let own = record("s-1", &Value::Null);
+    assert_eq!(
+        of(&says, &own, false).hold(),
+        None,
+        "one reading is said, and holds no rate to sum"
+    );
+    assert!(
+        matches!(of(&says, &own, false), Uses::Said(_)),
+        "a reading in hand is said whatever else its record says"
+    );
+    let mut brought = Told::default();
+    let mut answer = Answer::of(Some(&json!({"Ok": {"Sessions": []}})), now);
+    answer.machine = "heron".to_owned();
+    brought.hear(answer);
+    assert_eq!(
+        of(&brought, &far, false),
+        Uses::Unread(Unread::Older),
+        "an answer brought from its machine's node is read as this machine's is"
+    );
+}
+
+#[test]
+fn a_pi_hosts_sessions_are_counted_by_its_key_on_its_machine() {
+    let hosted = |id: &str, machine: &str, host: &str| {
+        json!({"machine": machine, "host": host, "presence": {"session": id}})
+    };
+    let records = [
+        hosted("s-1", "harbour", "7f"),
+        hosted("s-2", "harbour", "7f"),
+        hosted("s-3", "harbour", "9a"),
+        hosted("s-4", "heron", "7f"),
+        json!({"machine": "harbour", "presence": {"session": "s-5"}}),
+    ];
+    let all = || records.iter().map(Session);
+    assert_eq!(sharing(Session(&records[0]), all()), 2, "itself and one more");
+    assert_eq!(sharing(Session(&records[2]), all()), 1, "alone in its host");
+    assert_eq!(
+        sharing(Session(&records[4]), all()),
+        1,
+        "one whose record names no host is counted alone"
+    );
+}
+
+/// A node at a socket of its own, answering one line with `reply`, and
+/// what it was asked.
+fn node(name: &str, reply: String) -> (std::path::PathBuf, thread::JoinHandle<String>) {
+    let socket =
+        std::env::temp_dir().join(format!("agents-uses-{name}-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&socket);
+    let listener = UnixListener::bind(&socket).expect("a socket to stand in for the node");
+    let asked = thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("the node is asked");
+        let mut answering = stream.try_clone().expect("a stream to answer on");
+        let mut line = String::new();
+        BufReader::new(stream).read_line(&mut line).expect("a line");
+        writeln!(answering, "{reply}").expect("the node answers");
+        line
+    });
+    (socket, asked)
+}
+
+#[test]
+fn the_node_is_asked_for_its_sessions_once_a_place_shows_what_one_uses() {
+    let reply = json!({"Ok": {"Sessions": [record("s-1", &uses(0, [1, 2, 3]))]}});
+    let (socket, asked) = node("asked", reply.to_string());
+    let wanted = Arc::new(Wanted::default());
+    let (told, hears) = std::sync::mpsc::channel();
+    let reader = {
+        let (socket, wanted) = (socket.clone(), Arc::clone(&wanted));
+        thread::spawn(move || {
+            read_while_wanted(&socket, &wanted, |answer| {
+                let _ = told.send(answer);
+                false
+            });
+        })
+    };
+    // Long enough for a reader that didn't wait to have asked; one
+    // slow to start can only pass this, never fail it.
+    let unwanted = hears.recv_timeout(Duration::from_millis(100));
+    assert!(unwanted.is_err(), "nothing is asked while no place shows one");
+    wanted.want(Instant::now());
+    let answer = hears
+        .recv_timeout(Duration::from_secs(30))
+        .expect("it asks once a maker shows one");
+    assert_eq!(asked.join().expect("the node was asked"), "\"Sessions\"\n");
+    let said = answer.said.expect("the node answered");
+    assert_eq!(said["s-1"].cpu_usec, Some(1), "each session's, by pi's id");
+    assert_eq!(answer.machine, "", "said by this machine's own node");
+    reader.join().expect("the reader ends once its hearer has gone");
+    let _ = std::fs::remove_file(socket);
+}
+
+#[test]
+fn a_node_that_cant_be_reached_answers_nothing() {
+    let nowhere = std::env::temp_dir().join("agents-uses-no-such-node.sock");
+    let wanted = Arc::new(Wanted::default());
+    wanted.want(Instant::now());
+    let (told, hears) = std::sync::mpsc::channel();
+    read_while_wanted(&nowhere, &wanted, |answer| {
+        let _ = told.send(answer);
+        false
+    });
+    let answer = hears.try_recv().expect("an answer is told all the same");
+    assert_eq!(answer.said, None, "so its cells say the node is unread");
+}

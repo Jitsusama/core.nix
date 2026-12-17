@@ -6,6 +6,7 @@
 //! differs from the place as written.
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 use serde_json::{Value, json};
 
@@ -17,6 +18,7 @@ use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
 use crate::row::Words;
 use crate::starts_stopped::Stood;
+use crate::uses::{self, Answer, Used};
 
 /// The rows of every place, as the shell draws them.
 const PLACES: &str = include_str!("../contract/places.json");
@@ -165,8 +167,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         stopped: starts["stopped"] == true,
         newest: Vec::new(),
     });
-    // The machines as the node says them, and what another machine's
-    // node would say its cells hold of it, which none carries yet.
+    // The machines as the node says them, and what the agents' slice
+    // would take of another machine, which no node carries yet.
     let held =
         |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
     let measured = &mut inputs.measured;
@@ -187,11 +189,33 @@ fn inputs_of(realm: &Value) -> Inputs {
     measured.spec = headline("spec");
     measured.asked = headline("asked");
     measured.open_work = realm.get("open_work").cloned();
-    measured.told_holds = held("hold");
+    measured.uses = uses(realm);
     measured.told_slices = held("slice");
     measured.busy_shares =
         serde_json::from_value(realm["busy"].clone()).expect("the realm's busy shares read");
     inputs
+}
+
+/// What the nodes said the sessions of `realm` use: its `uses`, each
+/// answer in turn as a node says a session's, the earlier first, heard
+/// now. No ask reaches another machine's node yet, so what the realm
+/// says of a cell elsewhere is what an answer brought from there will
+/// say once one does.
+pub fn uses(realm: &Value) -> uses::Told {
+    let mut told = uses::Told::default();
+    for answer in realm["uses"].as_array().into_iter().flatten() {
+        let said = answer.as_object().into_iter().flatten();
+        let said = said.map(|(id, said)| {
+            let used = Used::said(&json!({ "uses": said })).expect("the realm's uses read");
+            (id.clone(), used)
+        });
+        told.hear(Answer {
+            machine: String::new(),
+            heard: Instant::now(),
+            said: Some(said.collect()),
+        });
+    }
+    told
 }
 
 /// The contract's realm's name.

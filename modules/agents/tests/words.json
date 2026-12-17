@@ -935,6 +935,7 @@
         "busyOf": "{busy} of {cores} cores",
         "busyToday": "{time} today",
         "cores": "{count} cores",
+        "countedWithOthers": "counted with others",
         "disk": "disk {share}%",
         "held": "{size} held",
         "lastHour": "{size} in the last hour",
@@ -951,6 +952,7 @@
         "nodesOver": "{count} over the bar",
         "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
+        "notCounted": "not counted",
         "of": "{used} of {all}",
         "readWritten": "{read} read · {written} written",
         "share": "{share}%",
@@ -958,6 +960,14 @@
         "short": "{count} short",
         "slice": "{cores} cores · {memory}",
         "two": "{first} · {second}",
+        "usesFar": "it runs on another machine, whose node isn't asked from here yet",
+        "usesHosted": "it runs in one process with others, which is counted as one",
+        "usesHostedWith": "it runs in one process with {count} more, which is counted as one",
+        "usesOlder": "its machine's node says no cell's, as one from before it counted them does",
+        "usesOnce": "a rate takes two readings, and this is the first",
+        "usesUnanswered": "its machine's node hasn't answered yet",
+        "usesUnheld": "it runs under nothing that counts it",
+        "usesUnscoped": "what holds it runs in no group of its own to count",
         "written": "{size} written"
       },
       "term": "Agents/footprint",
@@ -1000,6 +1010,11 @@
       "id": "agents:footprint:processes",
       "in": "agents:footprint",
       "name": "Processes"
+    },
+    {
+      "id": "agents:footprint:since",
+      "in": "agents:footprint",
+      "name": "Counted Since"
     },
     {
       "id": "agents:footprint:trees",
