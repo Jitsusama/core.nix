@@ -1,8 +1,9 @@
 /**
  * What pauses a shedding at a piece's end on the machine it runs on:
- * the kernel's reclaim having given up, the apps' memory stalling more
- * than a tenth of a second in a minute, or the apps waiting on the disk
- * past twice what they did before the run.
+ * the kernel's reclaim having given up or the apps' memory stalling
+ * more than a tenth of a second in a minute; and what it rests for, the
+ * apps waiting on the disk past twice what they did before the run,
+ * weighed over the run's own last ten seconds.
  */
 
 import { describe, expect, it } from "vitest";
@@ -92,28 +93,43 @@ describe("what pauses a shedding", () => {
 		expect(stops.pause()).toBeUndefined();
 	});
 
-	it("is the apps waiting on the disk past twice what they did before the run", () => {
-		const { state, stops } = machine({ appsIo: pressure(1, 2, 0) });
-		state.appsIo = pressure(3.9, 2, 0);
-		expect(stops.pause()).toBeUndefined();
+	it("rests, and ends nothing, while the apps wait on the disk past twice what they did before the run", () => {
+		const { state, stops } = machine({ appsIo: pressure(0, 2, 0) });
+		state.now = 5000;
+		state.appsIo = pressure(0, 2, 150_000);
+		expect(stops.waits()).toBeUndefined();
 
-		state.appsIo = pressure(4.5, 2.1, 0);
+		state.now = 10_000;
+		state.appsIo = pressure(0, 2.1, 450_000);
 
-		expect(stops.pause()).toBe(
+		expect(stops.waits()).toBe(
 			"The apps' disk wait reads 4.5%, past twice the 2% before the run.",
+		);
+		expect(stops.pause()).toBeUndefined();
+		expect(stops.reads()).toMatchObject({ appsDiskWait: [2, 4.5] });
+	});
+
+	it("takes a quiet disk's wait before the run as one percent, and weighs the last ten seconds alone", () => {
+		const { state, stops } = machine({ appsIo: pressure(0, 0, 0) });
+		state.now = 10_000;
+		state.appsIo = pressure(0, 0, 150_000);
+		expect(stops.waits()).toBeUndefined();
+
+		state.now = 20_000;
+		state.appsIo = pressure(0, 0, 400_000);
+
+		expect(stops.waits()).toBe(
+			"The apps' disk wait reads 2.5%, past twice the 1% before the run.",
 		);
 	});
 
-	it("takes a quiet disk's wait before the run as one percent", () => {
-		const { state, stops } = machine({ appsIo: pressure(0, 0, 0) });
-		state.appsIo = pressure(1.5, 0, 0);
-		expect(stops.pause()).toBeUndefined();
+	it("leaves out what the apps waited before the run began, whatever the kernel still averages of it", () => {
+		const { state, stops } = machine({ appsIo: pressure(9, 0, 1_000_000) });
 
-		state.appsIo = pressure(2.5, 0, 0);
+		state.now = 5000;
 
-		expect(stops.pause()).toBe(
-			"The apps' disk wait reads 2.5%, past twice the 1% before the run.",
-		);
+		expect(stops.waits()).toBeUndefined();
+		expect(stops.reads()).toMatchObject({ appsDiskWait: [0, 0] });
 	});
 
 	it("says the apps' memory stall since it began, for a shrink to be weighed by", () => {
