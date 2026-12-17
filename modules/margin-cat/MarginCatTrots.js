@@ -111,10 +111,15 @@ function wrapped(stride) {
 }
 
 // How far from a stand each of its paces goes, the last without end, where it's at
-// its gallop from `runs` off; and which of them it has that far `off` one.
-function banded(runs) {
-    return [NEAR + EASE, runs, runs + SLOWS, runs + FURTHER - FAR,
-        runs + FURTHER - FAR + QUICKENS];
+// its gallop from `runs` off; and which of them it has that far `off` one. Told the
+// ground it has `within` which to be at its bolt, as her top's end is where it bounds
+// off it or lands on it, its run is so much the shorter, so it's at the pace it
+// flies at there and neither surges off the top nor brakes on it (2026-12-17).
+function banded(runs, within) {
+    const run = Math.max(0, Math.min(FURTHER - FAR - SLOWS,
+        (within ?? Number.POSITIVE_INFINITY) - runs - SLOWS - QUICKENS));
+    return [NEAR + EASE, runs, runs + SLOWS, runs + SLOWS + run,
+        runs + SLOWS + run + QUICKENS];
 }
 function band(off, runs) {
     const reach = banded(runs);
@@ -160,7 +165,7 @@ function far(from, to, how) {
     // a frame's ground at it, and the ground a drawing covers at it.
     const clocked = frame => ({ frame, drawing: frame * TURNS });
     const runs = hurries?.from ?? FAR;
-    const reach = banded(runs);
+    const reach = banded(runs, hurries?.within);
     const paces = [
         { frame: 1, drawing: 2 * STEP },
         { frame: fast, drawing: gait.stride * MarginCat.FINE },
@@ -336,6 +341,27 @@ function way(from, to, at) {
         y: 0,
         facing
     }));
+}
+
+// How high off the ground it lands on it is through each of a long
+// bound's `frames`, and what share of the bound its peak is at: a thing
+// thrown that tops out `high`, at `how.gravity`. Where that's lower than
+// so long a fall rises, as right under the screen's top, it starts low
+// rather than fly flat (2026-12-17, the first real pictures: flat, it
+// hung at one height and slid): from under that ground, up to its peak
+// late and down onto it; no further under than `how.low`, past which it
+// falls the lighter. Where it `how.falls` it's the same turned about:
+// off the ground, its peak early, and away down under it.
+function arcs(frames, high, how) {
+    const span = frames / 60;
+    const even = (8 * high) / (span * span);
+    const light = Math.pow((Math.sqrt(2 * (how.low + high)) + Math.sqrt(2 * high)) / span, 2);
+    const gravity = even >= how.gravity ? even : Math.min(how.gravity, light);
+    const down = Math.sqrt((2 * high) / gravity);
+    const top = span - down;
+    const ys = Array.from({ length: frames }, (_, frame) =>
+        Math.round(high - (gravity * Math.pow((frame + 0.5) / 60 - top, 2)) / 2));
+    return { ys: how.falls ? ys.reverse() : ys, peak: (how.falls ? down : top) / span };
 }
 
 // How long a way takes, in ms.
