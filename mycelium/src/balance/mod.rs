@@ -1721,56 +1721,6 @@ mod tests {
     }
 
     #[test]
-    fn the_session_it_would_move_is_idle_and_leads_no_other() {
-        let moved =
-            |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");
-        let waits = [
-            waiting("B", "osprey", "23:10"),
-            waiting("C", "osprey", "22:50"),
-        ];
-        let mut lane = session("L", "kestrel", "busy");
-        lane.orchestrated_by = Some("c".to_owned());
-        let led = |lane: &Session| [waits.as_slice(), std::slice::from_ref(lane)].concat();
-        assert_eq!(
-            moved(&led(&lane)),
-            json!({"session": "B", "to": "kestrel"}),
-            "C leads a lane that runs, so it stays"
-        );
-        lane.state = State::Ended;
-        assert_eq!(
-            moved(&led(&lane)),
-            json!({"session": "C", "to": "kestrel"}),
-            "a lane that has ended is led by nobody"
-        );
-        let mut own = waiting("C", "osprey", "22:50");
-        own.orchestrated_by = Some("C".to_owned());
-        assert_eq!(
-            moved(&[waiting("B", "osprey", "23:10"), own]),
-            json!({"session": "C", "to": "kestrel"}),
-            "and one naming itself leads nobody"
-        );
-        assert_eq!(
-            moved(&[waiting("B", "osprey", ""), waiting("C", "osprey", "23:30")]),
-            json!({"session": "C", "to": "kestrel"}),
-            "one that says no time waits behind one that says its own"
-        );
-        assert_eq!(
-            moved(&[waiting("C", "osprey", ""), waiting("B", "osprey", "")]),
-            json!({"session": "B", "to": "kestrel"}),
-            "and those that say none go by address"
-        );
-        assert_eq!(
-            moved(&[
-                session("A", "osprey", "busy"),
-                session("E", "osprey", "ended"),
-                waiting("D", "kestrel", "20:00"),
-            ]),
-            json!({"to": "kestrel"}),
-            "none in a turn, none ended and none of another machine"
-        );
-    }
-
-    #[test]
     fn the_session_it_would_move_is_idle_longest() {
         let moved =
             |sessions: &[Session]| would_move(&read(&osprey_over(), sessions, now()), "osprey");

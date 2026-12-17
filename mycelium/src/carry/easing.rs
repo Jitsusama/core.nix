@@ -19,7 +19,6 @@ use jiff::{SignedDuration, Timestamp};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use super::chain::Orchestrations;
 use super::ease::{self, Busy, Cell, Choice, Here, History, Moved, empties};
 use super::kept::{self, Kept};
 use crate::balance::{Reading, Watch};
@@ -93,16 +92,9 @@ pub struct Looked<'a> {
     pub unparked: &'a BTreeSet<String>,
     /// The size of each session's log, by its id.
     pub sizes: &'a BTreeMap<String, u64>,
-    /// The sessions that orchestrate others, by id, as [`orchestrators`]
-    /// tells them; none where that can't be told.
-    pub orchestrators: Option<&'a BTreeSet<String>>,
     /// The machine's boot, which a session parked in another can't be
     /// started again from.
     pub boot: Option<&'a str>,
-    /// When the machine's boot began, in milliseconds since the epoch,
-    /// where the system says: on a machine naming no boot, as a Mac names
-    /// none, a lane is judged parked this boot by it.
-    pub began: Option<i64>,
     /// When.
     pub now: Timestamp,
 }
@@ -116,36 +108,16 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
         .sessions
         .iter()
         .filter(|session| session.machine == here)
-        .map(|session| {
-            let recorded = looked
-                .orchestrators
-                .map(|named| named.contains(id(session)) || named.contains(&session.id));
-            // The record names who it can, and a lane's word only adds
-            // to it, so a lane where the record can't be read still says
-            // the session orchestrates, and one whose standing can't be
-            // told leaves it untold, which keeps it here.
-            let word = match recorded {
-                Some(true) => None,
-                _ => leads(here, looked, session),
-            };
-            let (orchestrates, lane) = match word {
-                Some(Word::Counts(_, lane)) => (Some(true), Some(lane)),
-                Some(Word::Untold(lane)) => (None, Some(lane)),
-                None => (recorded, None),
-            };
-            Cell {
-                session: session.clone(),
-                fence: looked.fences.get(id(session)).copied(),
-                alone: alone(here, looked.sessions, session),
-                on_screen: on_screen(session, looked),
-                driven: session.presence.get("driven").and_then(Value::as_bool),
-                asleep: super::parked(session, looked.boot),
-                orchestrates,
-                lane,
-                busy: busy(session, looked),
-                size: looked.sizes.get(id(session)).copied(),
-                said_ahead: refused::said_ahead(session),
-            }
+        .map(|session| Cell {
+            session: session.clone(),
+            fence: looked.fences.get(id(session)).copied(),
+            alone: alone(here, looked.sessions, session),
+            on_screen: on_screen(session, looked),
+            driven: session.presence.get("driven").and_then(Value::as_bool),
+            asleep: super::parked(session, looked.boot),
+            busy: busy(session, looked),
+            size: looked.sizes.get(id(session)).copied(),
+            said_ahead: refused::said_ahead(session),
         })
         .collect()
 }
@@ -176,55 +148,16 @@ pub fn felt_here(mut machines: Vec<Machine>, here: &str, felt: Option<Room>) -> 
     machines
 }
 
-/// The sessions, by id, that orchestrate others: each that this node's
-/// `record` of orchestrations holds a claim for, and each the quests'
-/// records, `quests`, name over another quest.
-///
-/// # Errors
-///
-/// Why, where the node's record or the quests' can't be read, since then
-/// who orchestrates can't be told.
-pub fn orchestrators(
-    record: Result<&Orchestrations, String>,
-    quests: Result<&[Value], String>,
-) -> Result<BTreeSet<String>, String> {
-    let mut named = super::ordered::orchestrating(quests?);
-    // A claim naming no quest orchestrates nobody: any session may make
-    // one, and would stay put by it for good.
-    named.extend(
-        record?
-            .sessions
-            .iter()
-            .filter(|(_, claim)| !claim.quests.is_empty())
-            .map(|(session, _)| session.clone()),
-    );
-    Ok(named)
-}
+/// Why the look of a node that serves no list of hyphae puts no
+/// session to sleep: a machine another made serves none, and its
+/// node wakes a parked session for fewer lines than one of the
+/// person's own machines does.
+pub const SLEEPS_NONE: &str = "as its node serves no list of hyphae";
 
-/// What a look's line says it told who orchestrates by
-/// (`orchestrators_by`) on a room, a node that serves no quests'
-/// record, reads for itself the machine that made it and runs its
-/// sessions as another account: its own record of orchestrations
-/// and what its lanes say, and no quest's record.
-pub const BY_CLAIMS: &str =
-    "this node's own claims and its lanes' words alone, as it serves no list of hyphae";
-
-/// Why a look that tells who orchestrates by [`BY_CLAIMS`] puts no
-/// session to sleep: a session only a quest's record names as
-/// leading others is told from no other there, and a room's node
-/// wakes a parked seat for fewer lines than a person's machine
-/// wakes one.
-pub const SLEEPS_NONE: &str = "as it tells who orchestrates by its node's own claims and its \
-                               lanes' words alone, and can't tell a session that only a \
-                               hypha's record names as leading others";
-
-/// What a look reads of the node's own records, to tell who orchestrates,
-/// how many sessions it carried and which of its carries failed.
+/// What a look reads of the node's own records, to tell how many
+/// sessions it carried and which of its carries failed.
 #[derive(Debug)]
 pub struct Records {
-    /// The sessions that orchestrate others, as [`orchestrators`] tells
-    /// them, or why that can't be told.
-    pub orchestrators: Result<BTreeSet<String>, String>,
     /// How many carries the record of carries holds as this node's within
     /// the day, as [`eased`] counts them, or why that can't be told.
     pub kept_eases: Result<usize, String>,
@@ -236,19 +169,10 @@ pub struct Records {
 }
 
 /// The [`Records`] `here`'s node reads at `now`: its record of
-/// orchestrations at `orchestrations`, the quests' records it serves,
-/// `quests` (or why it has none read whole), and its record of carries
-/// at `carries`, read once for both its count and its failures.
+/// carries at `carries`, read once for both its count and its
+/// failures.
 #[must_use]
-pub fn records(
-    orchestrations: &Path,
-    quests: Result<&[Value], String>,
-    carries: &Path,
-    here: &str,
-    now: Timestamp,
-) -> Records {
-    let record = Orchestrations::read(orchestrations)
-        .map_err(|error| format!("the node's record of orchestrations can't be read ({error})"));
+pub fn records(carries: &Path, here: &str, now: Timestamp) -> Records {
     let read = kept::read_failed(carries, now - ease::DAY).map_err(|error| {
         format!(
             "the carries kept on {here} can't be read ({error}), so how many it carried \
@@ -260,7 +184,6 @@ pub fn records(
         .map(|(kept, said)| failed(kept, said, here))
         .unwrap_or_default();
     Records {
-        orchestrators: orchestrators(record.as_ref().map_err(Clone::clone), quests),
         kept_eases: read.map(|(kept, _)| eased(&kept, here, now)),
         failed,
     }
@@ -444,121 +367,6 @@ fn alone(here: &str, sessions: &[Session], session: &Session) -> Option<bool> {
     Some(super::runs_on(sessions, quest).is_ok_and(|on| on == here))
 }
 
-/// Another of the realm's sessions that says in its presence that
-/// `session` orchestrates it, by an address `session` goes by, in any
-/// case, as the reason line names it: its address, and where it stands if
-/// it doesn't run. The records of who orchestrates name only the quests an
-/// orchestrator claims, so a lane it started for a quest of the lane's own
-/// is told only by the lane.
-///
-/// A lane counts while it runs, while it waits parked here this boot, as
-/// its orchestrator is no less one for a lane at rest, and for
-/// [`OUT_OF_REACH_LEADS`] of this node seeing its machine out of reach,
-/// which says nothing of whether it still runs. A lane parked elsewhere
-/// never reaches this node, whose links send only the sessions that
-/// live. Of several lanes, one that runs is named first, then one parked,
-/// then one out of reach, as the likeliest to be so.
-///
-/// Parked this boot is told by the boot its presence names, where both it
-/// and the machine name one; otherwise by whether its machine wrote it
-/// since the boot began, as the node's standing of each session judges a
-/// park on a Mac. Out of reach is timed as [`OUT_OF_REACH_LEADS`] says,
-/// by times this node's store writes on its own clock, never by when the
-/// lane's machine says it last wrote it, whose clock may be another's and
-/// which an idle lane leaves old. Where a lane's standing can't be
-/// told, and no other lane counts, its word is [`Word::Untold`], which
-/// keeps its orchestrator here as anything unknown of a cell does.
-///
-/// The lane's word is believed though nothing proves it, as every reason
-/// a presence gives to keep a session here is, because all it can do is
-/// keep one here: a lane naming the wrong session costs its machine an
-/// easing, never the session its place. A claim naming no quest is
-/// refused because any session may make one of itself, where a lane's
-/// word is another session's, and one naming itself leads nobody.
-fn leads(here: &str, looked: &Looked, session: &Session) -> Option<Word> {
-    looked
-        .sessions
-        .iter()
-        .filter(|other| other.id != session.id)
-        .filter(|other| {
-            other
-                .orchestrated_by
-                .as_deref()
-                .is_some_and(|said| session.goes_by(said))
-        })
-        .filter_map(|other| lane_word(here, looked, other))
-        // Any lane that counts before one untold, and the first of the
-        // likeliest.
-        .min_by_key(|word| match word {
-            Word::Counts(likely, _) => *likely,
-            Word::Untold(_) => u8::MAX,
-        })
-}
-
-/// What a lane's word says of the session it names, as [`leads`] weighs
-/// it.
-#[derive(Debug, PartialEq, Eq)]
-enum Word {
-    /// It leads the lane, as likely as the rank says (0 running, 1 parked,
-    /// 2 out of reach), named as the reason line names it.
-    Counts(u8, String),
-    /// It may lead the lane named, whose standing can't be told.
-    Untold(String),
-}
-
-/// The word of `lane`, one of the realm's sessions saying it answers to
-/// another, or none where its word doesn't count.
-fn lane_word(here: &str, looked: &Looked, lane: &Session) -> Option<Word> {
-    let who = &lane.address;
-    match lane.state {
-        State::Busy | State::Idle => Some(Word::Counts(0, who.clone())),
-        State::Ended if lane.machine != here => None,
-        State::Ended => match parked_this_boot(lane, looked) {
-            Some(true) => Some(Word::Counts(1, format!("{who}, parked"))),
-            Some(false) => None,
-            None => Some(Word::Untold(format!(
-                "{who}, parked, though whether in this boot can't be told"
-            ))),
-        },
-        // No link of this machine's goes to itself, so one out of reach
-        // under its own name is out of no link's reach, and the marks
-        // its drop is timed by go unread with its body
-        // ([`crate::mesh::session`]): untold, it would keep the session
-        // it names here for as long as it stood.
-        State::Unreachable if lane.machine == here => None,
-        State::Unreachable => {
-            let away = format!("{who}, out of reach on {}", lane.machine);
-            let out = seen_out_of_reach(&lane.presence, looked.now.as_millisecond());
-            // A drop this node's clock has since set behind it is recent.
-            match out.map(SignedDuration::from_millis) {
-                Some(out) if out < OUT_OF_REACH_LEADS => Some(Word::Counts(2, away)),
-                Some(_) => None,
-                None => Some(Word::Untold(format!(
-                    "{away}, though since when can't be told"
-                ))),
-            }
-        }
-    }
-}
-
-/// How long after this node lost the link to its machine a lane out of
-/// reach still says its orchestrator leads it. A link drops for minutes,
-/// as a machine's network moves, and that is what the lane's word is kept
-/// through; a machine gone for longer, closed or retired, may never leave
-/// the realm's records, so without a bound its lane would keep its
-/// orchestrator here for good.
-///
-/// The hour is of time a running node here has seen the machine gone, as
-/// [`seen_out_of_reach`] reads it, never of time the node was down: a node
-/// started after longer down marks each machine no link carries out of
-/// reach since it was last linked, hours back, though it saw none of that.
-/// What earlier runs saw is kept, so a node restarted again and again
-/// still lets a gone machine's lanes go once it has seen them gone an hour
-/// in all. A node killed rather than stopped can't put its time seen
-/// away, so the time it is down counts as seen, as does a sleep of this
-/// machine while the link is down.
-pub const OUT_OF_REACH_LEADS: SignedDuration = SignedDuration::from_hours(1);
-
 /// How long, in milliseconds, this node has seen a lane's machine out of
 /// reach by `now`, from the marks its store keeps in the lane's presence:
 /// what earlier runs saw, `unreachableSeenFor`, and since when this run has
@@ -591,30 +399,6 @@ pub(crate) fn seen_out_of_reach(presence: &Value, now: i64) -> Option<i64> {
             .map(|since| now.saturating_sub(since))
             .max(earlier),
     }
-}
-
-/// Whether `session` is parked and was parked in the machine's present
-/// boot, by the boot its presence names or else by when its machine last
-/// wrote it; none where it is parked but neither can be told.
-fn parked_this_boot(session: &Session, looked: &Looked) -> Option<bool> {
-    if !super::parked(session, None) {
-        return Some(false);
-    }
-    let named = session
-        .presence
-        .pointer("/owner/bootId")
-        .and_then(Value::as_str);
-    if let (Some(now), Some(began)) = (looked.boot, named) {
-        return Some(now == began);
-    }
-    let began = looked.began?;
-    written(session).map(|at| at.as_millisecond() >= began)
-}
-
-/// When the session's machine last wrote its presence, where its record
-/// says.
-fn written(session: &Session) -> Option<Timestamp> {
-    session.at.parse().ok()
 }
 
 /// How long a window out of the person's focus still counts as on their
@@ -861,13 +645,9 @@ pub struct Easing {
     /// Why the carries on their way couldn't be read, while they
     /// couldn't, as [`Easing::on_way`] was last told.
     on_way_unread: Option<String>,
-    /// The reason of the last line kept for doing nothing, with the doubt
-    /// it said, whether it said its machine is told to empty, and when.
+    /// The reason of the last line kept for doing nothing, whether it
+    /// said its machine is told to empty, and when.
     said: said::Said,
-    /// Why who orchestrates can't be told, while it can't.
-    doubt: Option<String>,
-    /// Whether who orchestrates is told by [`BY_CLAIMS`].
-    by_claims: bool,
 }
 
 impl Easing {
@@ -921,8 +701,6 @@ impl Easing {
             refused: BTreeMap::new(),
             on_way_unread: None,
             said: said::Said::default(),
-            doubt: None,
-            by_claims: false,
         }
     }
 
@@ -980,21 +758,12 @@ impl Easing {
         self.history.still_short()
     }
 
-    /// Takes `why` who orchestrates can't be told, or none once it can,
-    /// for the lines that follow to say.
-    pub fn doubt(&mut self, why: Option<String>) {
-        self.doubt = why;
-    }
-
-    /// Takes whether who orchestrates is told with no quests' record
-    /// ([`BY_CLAIMS`]), for the lines that follow to say. It changes
-    /// what the looks that follow do as well: where it is, they put
-    /// no session to sleep ([`SLEEPS_NONE`]), until it is told
-    /// otherwise.
-    pub fn by_claims(&mut self, alone: bool) {
-        self.by_claims = alone;
+    /// Takes whether its node serves a list of hyphae, for the looks
+    /// that follow, until it is told again: where it serves none,
+    /// they put no session to sleep ([`SLEEPS_NONE`]).
+    pub fn serves_hyphae(&mut self, serves: bool) {
         self.history
-            .sleeps_none(alone.then(|| SLEEPS_NONE.to_owned()));
+            .sleeps_none((!serves).then(|| SLEEPS_NONE.to_owned()));
     }
 
     /// Takes where its node carries which session no more to ease the
@@ -1183,15 +952,14 @@ impl Easing {
         let choice = ease::choose(here, &cells, &reading, &self.history, now);
         match &choice {
             Choice::Nothing { why } => {
-                if self.said.lately(why, self.doubt.as_deref(), emptying, now) {
+                if self.said.lately(why, emptying, now) {
                     return emptying.then_some(line);
                 }
             }
             Choice::Sleep { sessions, why } => {
                 // A sleep that says why no carry went has said it, as a
                 // line doing nothing for that reason would have.
-                self.said
-                    .slept(why.as_deref(), self.doubt.as_deref(), emptying, now);
+                self.said.slept(why.as_deref(), emptying, now);
                 self.asleep.extend(sessions.iter().cloned());
                 if !self.acts_on_sleep {
                     self.history.slept(sessions.len(), now);
@@ -1217,17 +985,6 @@ impl Easing {
         {
             line.extend(chose);
             line.entry("reading").or_insert_with(|| json!(reading));
-        }
-        // A cell says only that who orchestrates can't be told; the line
-        // says why, for whoever reads it to put right.
-        if let Some(why) = &self.doubt {
-            line["orchestrators_unknown"] = json!(why);
-        }
-        // And what it told them by, where that is less than the
-        // quests' record: a session only that record names stays
-        // nowhere by it.
-        if self.by_claims {
-            line["orchestrators_by"] = json!(BY_CLAIMS);
         }
         Some(line)
     }
@@ -1287,7 +1044,6 @@ mod tests {
 
     use super::*;
     use crate::balance::{self, Flag};
-    use crate::carry::chain;
     use crate::carry::ease::tests::{
         NOW, a_made, ago, cell, declaring, measured, now, realm, short_realm,
     };
@@ -1403,17 +1159,6 @@ mod tests {
         );
     }
 
-    /// Two hours before [`NOW`], an hour before the boot [`began`].
-    const EARLIER: &str = "2026-11-16T06:00:00Z";
-
-    /// When the machine's boot began: an hour before [`NOW`].
-    fn began() -> i64 {
-        "2026-11-16T07:00:00Z"
-            .parse::<Timestamp>()
-            .expect("a time")
-            .as_millisecond()
-    }
-
     fn session(id: &str, machine: &str, more: &Value) -> Session {
         let mut said = json!({
             "id": id, "address": id.to_uppercase(), "machine": machine,
@@ -1426,13 +1171,6 @@ mod tests {
             }
         }
         serde_json::from_value(said).expect("a session")
-    }
-
-    /// A presence of `id`'s as this node's store marks it once the link to
-    /// its machine dropped `mins` minutes before [`NOW`], while it ran.
-    fn dropped(id: &str, mins: i64) -> Value {
-        let at = ago(mins).as_millisecond();
-        json!({"session": id, "unreachableSince": at, "unreachableSeen": at})
     }
 
     fn told(id: &str) -> Value {
@@ -1471,9 +1209,7 @@ mod tests {
             queued: &["s6".to_owned()].into(),
             unparked: &BTreeSet::new(),
             sizes: &[("s2".to_owned(), 512)].into(),
-            orchestrators: None,
             boot: None,
-            began: None,
             now: now(),
         };
         let cells = cells("skiff", &looked);
@@ -1525,529 +1261,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_cell_orchestrates_where_its_session_is_named_by_either_id() {
-        let sessions = [
-            session("s1", "skiff", &json!({})),
-            session("s2", "skiff", &json!({"presence": {"session": "pi-s2"}})),
-            session("s3", "skiff", &json!({"presence": {"session": "pi-s3"}})),
-        ];
-        let orchestrating = |orchestrators: Option<&BTreeSet<String>>| {
-            let looked = Looked {
-                sessions: &sessions,
-                fences: &BTreeMap::new(),
-                holdings: &[],
-                queued: &BTreeSet::new(),
-                unparked: &BTreeSet::new(),
-                sizes: &BTreeMap::new(),
-                orchestrators,
-                boot: None,
-                began: None,
-                now: now(),
-            };
-            cells("skiff", &looked)
-                .iter()
-                .map(|cell| cell.orchestrates)
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            orchestrating(Some(&["pi-s2".to_owned(), "s3".to_owned()].into())),
-            [Some(false), Some(true), Some(true)],
-            "s2 by its session's own id, s3 by the mesh's"
-        );
-        assert_eq!(
-            orchestrating(None),
-            [None, None, None],
-            "where who orchestrates can't be told, of none"
-        );
-    }
-
-    // A lane started for a quest of its own is in no orchestrator's claim
-    // and no quest's record of orchestration, yet says whose it is: two
-    // orchestrators would have been put to sleep in shadow for want of it.
-    #[test]
-    fn a_cell_orchestrates_where_another_session_says_it_answers_to_it() {
-        let sessions = vec![
-            session("s1", "skiff", &json!({"address": "OSPREY"})),
-            session(
-                "s2",
-                "skiff",
-                &json!({"presence": {"session": "s2", "addresses": ["S2", "STEWARD"]}}),
-            ),
-            session("s3", "skiff", &json!({"orchestrated_by": "osprey"})),
-            session(
-                "s4",
-                "skiff",
-                &json!({"orchestrated_by": "steward", "state": "ended",
-                        "presence": {"session": "s4", "state": "parked",
-                                     "owner": {"bootId": "b2"}}}),
-            ),
-            session("s5", "skiff", &json!({"orchestrated_by": "S5"})),
-            session("s6", "skiff", &json!({})),
-            session(
-                "s7",
-                "tern",
-                &json!({"orchestrated_by": "S6", "state": "ended"}),
-            ),
-            session("s8", "skiff", &json!({})),
-            session(
-                "s9",
-                "tern",
-                &json!({"orchestrated_by": "S8", "state": "unreachable",
-                        "presence": dropped("s9", 10)}),
-            ),
-            session("s10", "skiff", &json!({})),
-            session(
-                "s11",
-                "skiff",
-                &json!({"orchestrated_by": "S10", "state": "ended",
-                        "presence": {"session": "s11", "state": "parked",
-                                     "owner": {"bootId": "b1"}}}),
-            ),
-            session("s12", "skiff", &json!({"address": "WREN"})),
-            session("s13", "skiff", &json!({"orchestrated_by": "s12"})),
-        ];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
-            boot: Some("b2"),
-            began: Some(began()),
-            now: now(),
-        };
-        let lane = |id: &str, said: &str| (id.to_owned(), Some(true), Some(said.to_owned()));
-        assert_eq!(
-            leading(&looked),
-            [
-                lane("s1", "S3"),
-                lane("s2", "S4, parked"),
-                lane("s8", "S9, out of reach on tern"),
-            ],
-            "s1 by its address in any case; s2 by another it goes by, from a lane parked \
-             here this boot; s8 by a lane out of reach lately. None for s6, whose lane \
-             ended, s10, whose lane parked before this boot, s12, named by its id and not \
-             its address, or s5, which names itself"
-        );
-    }
-
-    // A machine closed or retired stays in the realm's records, and a Mac
-    // names no boot, so a lane counts only where it can be told live, and a
-    // running one is named before the rest, then a parked one.
-    #[test]
-    fn a_lane_counts_only_where_it_can_be_told_live() {
-        let sessions = vec![
-            session("s14", "skiff", &json!({})),
-            // Written just now, by its machine's clock, but its link
-            // dropped two hours since by this node's.
-            session(
-                "s15",
-                "tern",
-                &json!({"orchestrated_by": "S14", "state": "unreachable",
-                        "presence": dropped("s15", 120)}),
-            ),
-            session("s27", "skiff", &json!({})),
-            session(
-                "s28",
-                "tern",
-                &json!({"orchestrated_by": "S27", "state": "unreachable",
-                        "presence": dropped("s28", 59)}),
-            ),
-            session(
-                "s29",
-                "skiff",
-                &json!({"orchestrated_by": "S27", "state": "ended",
-                        "presence": {"session": "s29", "state": "parked",
-                                     "owner": {"bootId": "b2"}}}),
-            ),
-            session("s30", "skiff", &json!({})),
-            session(
-                "s31",
-                "tern",
-                &json!({"orchestrated_by": "S30", "state": "unreachable",
-                        "presence": dropped("s31", 61)}),
-            ),
-            session("s16", "skiff", &json!({})),
-            session(
-                "s17",
-                "tern",
-                &json!({"orchestrated_by": "S16", "state": "ended",
-                        "presence": {"session": "s17", "state": "parked",
-                                     "owner": {"bootId": "b2"}}}),
-            ),
-            session("s18", "skiff", &json!({})),
-            session(
-                "s19",
-                "skiff",
-                &json!({"orchestrated_by": "S18", "state": "ended",
-                        "presence": {"session": "s19", "state": "parked"}}),
-            ),
-            session("s20", "skiff", &json!({})),
-            session(
-                "s21",
-                "skiff",
-                &json!({"orchestrated_by": "S20", "state": "ended", "at": EARLIER,
-                        "presence": {"session": "s21", "state": "parked"}}),
-            ),
-            session("s22", "skiff", &json!({})),
-            session(
-                "s23",
-                "tern",
-                &json!({"orchestrated_by": "S22", "state": "unreachable"}),
-            ),
-            session("s24", "tern", &json!({"orchestrated_by": "S22"})),
-            session("s25", "skiff", &json!({})),
-            session("s26", "skiff", &json!({"orchestrated_by": "S25"})),
-        ];
-        let recorded = BTreeSet::from(["s25".to_owned()]);
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&recorded),
-            boot: Some("b2"),
-            began: Some(began()),
-            now: now(),
-        };
-        let lane = |id: &str, said: &str| (id.to_owned(), Some(true), Some(said.to_owned()));
-        assert_eq!(
-            leading(&looked),
-            [
-                lane("s27", "S29, parked"),
-                lane("s18", "S19, parked"),
-                lane("s22", "S24"),
-                ("s25".to_owned(), Some(true), None),
-            ],
-            "s27 by its lane parked here before its lane out of reach 59 minutes; s18 by a \
-             lane parked here, naming no boot, since the boot began; s22 by its running \
-             lane on tern before its lane out of reach since a time not said; s25 by the \
-             record, which names no lane. None for s14 and s30, whose lanes' links \
-             dropped two hours and 61 minutes since, s16, whose lane parked on tern names \
-             this machine's boot, or s20, whose lane naming no boot was parked before the \
-             boot began"
-        );
-    }
-
-    // Our council, round 1 of #393 (2026-11-23): a Mac names no boot, so
-    // whether a lane parked there this boot is told by when it was written.
-    #[test]
-    fn a_node_naming_no_boot_tells_a_parked_lane_by_when_it_was_written() {
-        let parked = |id: &str, by: &str, more: &Value| {
-            let mut presence = json!({"session": id, "state": "parked"});
-            if let (Value::Object(presence), Value::Object(more)) = (&mut presence, more) {
-                presence.extend(more.clone());
-            }
-            json!({"orchestrated_by": by, "state": "ended", "presence": presence})
-        };
-        let with_at = |mut said: Value, at: &str| {
-            said["at"] = json!(at);
-            said
-        };
-        let sessions = vec![
-            session("s40", "skiff", &json!({})),
-            session("s41", "skiff", &parked("s41", "S40", &json!({}))),
-            session("s42", "skiff", &json!({})),
-            session(
-                "s43",
-                "skiff",
-                &with_at(parked("s43", "S42", &json!({})), EARLIER),
-            ),
-            session("s44", "skiff", &json!({})),
-            session(
-                "s45",
-                "skiff",
-                &parked("s45", "S44", &json!({"owner": {"bootId": "b1"}})),
-            ),
-            session("s46", "skiff", &json!({})),
-            session(
-                "s47",
-                "skiff",
-                &with_at(
-                    parked("s47", "S46", &json!({"owner": {"bootId": "b1"}})),
-                    EARLIER,
-                ),
-            ),
-        ];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
-            boot: None,
-            began: Some(began()),
-            now: now(),
-        };
-        let lane = |id: &str, said: &str| (id.to_owned(), Some(true), Some(said.to_owned()));
-        assert_eq!(
-            leading(&looked),
-            [lane("s40", "S41, parked"), lane("s44", "S45, parked")],
-            "s40 and s44 by lanes written since the boot began, whatever boot a lane names \
-             where the machine names none. None for s42 or s46, whose lanes were written \
-             before it"
-        );
-    }
-
-    // Each cell on skiff that orchestrates or can't be told not to, with
-    // the lane its reason line would name.
-    fn leading(looked: &Looked<'_>) -> Vec<(String, Option<bool>, Option<String>)> {
-        cells("skiff", looked)
-            .iter()
-            .filter(|cell| cell.orchestrates != Some(false))
-            .map(|cell| {
-                (
-                    cell.session.id.clone(),
-                    cell.orchestrates,
-                    cell.lane.clone(),
-                )
-            })
-            .collect()
-    }
-
-    // Our council, round 2 of #393 (2026-11-23): an idle lane's own time is
-    // as old as its last change, so only when its link dropped bounds it.
-    #[test]
-    fn an_idle_lane_out_of_reach_counts_by_when_its_link_dropped() {
-        let away = |id: &str, by: &str, dropped_mins: i64| {
-            json!({"orchestrated_by": by, "state": "unreachable", "at": EARLIER,
-                   "presence": dropped(id, dropped_mins)})
-        };
-        let sessions = [
-            session("s1", "skiff", &json!({})),
-            session("s2", "tern", &away("s2", "S1", 10)),
-            session("s3", "skiff", &json!({})),
-            session("s4", "tern", &away("s4", "S3", 90)),
-        ];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
-            boot: Some("b2"),
-            began: Some(began()),
-            now: now(),
-        };
-        assert_eq!(
-            leading(&looked),
-            [(
-                "s1".to_owned(),
-                Some(true),
-                Some("S2, out of reach on tern".to_owned())
-            )],
-            "both lanes were last written two hours since, but only s4's link dropped \
-             more than the hour before"
-        );
-    }
-
     // Our council, on #393's fix-forward and on #401 and #408 (2026-11-23):
     // a node back from long down marks a machine out of reach since it was
     // last linked, hours back, though it saw that machine gone only from
     // its start; a node restarted again and again must not see it gone
     // afresh each time, or a gone machine's lanes would hold for good; and
     // the time a node was stopped is not time it saw.
-    #[test]
-    fn a_lane_counts_by_how_long_this_node_has_seen_its_machine_gone() {
-        // Out of reach since `since` minutes back, seen so by this run from
-        // `seen` minutes back, and by earlier runs for `earlier` minutes.
-        let lane = |since: i64, seen: Option<i64>, earlier: Option<i64>| {
-            let mut presence = json!({"session": "s2",
-                                      "unreachableSince": ago(since).as_millisecond()});
-            if let Some(mins) = seen {
-                presence["unreachableSeen"] = json!(ago(mins).as_millisecond());
-            }
-            if let Some(mins) = earlier {
-                presence["unreachableSeenFor"] = json!(mins * 60_000);
-            }
-            session(
-                "s2",
-                "tern",
-                &json!({"orchestrated_by": "S1", "state": "unreachable",
-                        "presence": presence}),
-            )
-        };
-        let (fences, sizes) = (BTreeMap::new(), BTreeMap::new());
-        let (queued, orchestrators) = (BTreeSet::new(), BTreeSet::new());
-        let leads = |lane: Session| {
-            let sessions = [session("s1", "skiff", &json!({})), lane];
-            let looked = Looked {
-                sessions: &sessions,
-                fences: &fences,
-                holdings: &[],
-                queued: &queued,
-                unparked: &BTreeSet::new(),
-                sizes: &sizes,
-                orchestrators: Some(&orchestrators),
-                boot: Some("b2"),
-                began: Some(began()),
-                now: now(),
-            };
-            leading(&looked)
-        };
-        // Counted as out of reach within the hour, not kept as untold.
-        let counts = [(
-            "s1".to_owned(),
-            Some(true),
-            Some("S2, out of reach on tern".to_owned()),
-        )];
-        assert_eq!(
-            leads(lane(120, Some(10), None)),
-            counts,
-            "dropped two hours since, while this node was down, but seen gone ten minutes"
-        );
-        assert!(
-            leads(lane(120, Some(61), None)).is_empty(),
-            "seen gone over the hour, whatever restarts came after"
-        );
-        assert_eq!(
-            leads(lane(10, Some(10), None)),
-            counts,
-            "dropped and seen ten minutes since, while this node ran"
-        );
-        assert_eq!(
-            leads(lane(300, Some(2), Some(55))),
-            counts,
-            "seen 55 minutes before a stop and 2 since the start: the stop's hours aren't seen"
-        );
-        assert!(
-            leads(lane(300, Some(10), Some(55))).is_empty(),
-            "and 55 before with 10 since is over the hour in all"
-        );
-        assert!(
-            leads(lane(120, Some(60), None)).is_empty(),
-            "seen gone the whole hour is no longer within it"
-        );
-        assert!(
-            leads(lane(300, None, Some(55))).is_empty(),
-            "put away by a stop and not seen again by a start: from the drop, so it goes"
-        );
-        assert!(
-            leads(lane(70, None, Some(5))).is_empty(),
-            "not seen again after a stop that saw five minutes: an hour since the drop"
-        );
-        assert_eq!(
-            leads(lane(-5, None, None)),
-            counts,
-            "a drop the clock has since set behind reads as within the hour"
-        );
-        assert!(
-            leads(lane(120, Some(-5), Some(61))).is_empty(),
-            "a clock set behind this run's sight takes nothing from what earlier runs saw"
-        );
-        assert!(
-            leads(lane(10, None, Some(61))).is_empty(),
-            "and seen over the hour before the stop, however recent the drop says"
-        );
-        assert_eq!(
-            leads(lane(10, None, None)),
-            counts,
-            "marked by an older node with no time seen: by when it dropped"
-        );
-        assert!(
-            leads(lane(120, None, None)).is_empty(),
-            "and over the hour since it dropped, it no longer leads"
-        );
-    }
-
-    // The security read of #2540 (2026-12-11): what earlier runs saw was
-    // added whole, so a figure below nothing, which only a hand lays in a
-    // presence file, took from what this run saw, and one far enough
-    // below held the lane, and the names kept for it, past any hour.
-    #[test]
-    fn a_time_seen_laid_below_nothing_takes_nothing_from_what_this_run_saw() {
-        const MINUTE: i64 = 60_000;
-        let at = now().as_millisecond();
-        let seen = |mins: i64, earlier: i64| {
-            seen_out_of_reach(
-                &json!({"unreachableSince": at - 300 * MINUTE,
-                        "unreachableSeen": at - mins * MINUTE,
-                        "unreachableSeenFor": earlier}),
-                at,
-            )
-        };
-        assert_eq!(
-            seen(10, 55 * MINUTE),
-            Some(65 * MINUTE),
-            "what earlier runs saw joins what this run sees, as it did"
-        );
-        for below in [-1, -55 * MINUTE, -1_000_000_000_000_000, i64::MIN] {
-            assert_eq!(
-                seen(61, below),
-                Some(61 * MINUTE),
-                "{below} laid of earlier runs takes nothing from this run's 61 minutes"
-            );
-        }
-        let unseen = |marks: Value| seen_out_of_reach(&marks, at);
-        assert_eq!(
-            unseen(json!({"unreachableSince": at - 120 * MINUTE, "unreachableSeenFor": -5})),
-            Some(120 * MINUTE),
-            "not seen by this run: from its drop, as it was"
-        );
-        assert_eq!(
-            unseen(json!({"unreachableSeenFor": -5})),
-            Some(0),
-            "and with no drop told, seen for no time, never for less"
-        );
-    }
-
-    #[test]
-    fn a_lane_seen_gone_over_the_hour_leads_nobody_whatever_is_laid_of_earlier_runs() {
-        let lane = |seen: i64, earlier: i64| {
-            session(
-                "s2",
-                "tern",
-                &json!({"orchestrated_by": "S1", "state": "unreachable",
-                        "presence": {"session": "s2",
-                                     "unreachableSince": ago(300).as_millisecond(),
-                                     "unreachableSeen": ago(seen).as_millisecond(),
-                                     "unreachableSeenFor": earlier}}),
-            )
-        };
-        let (fences, sizes) = (BTreeMap::new(), BTreeMap::new());
-        let (queued, orchestrators) = (BTreeSet::new(), BTreeSet::new());
-        let leads = |lane: Session| {
-            let sessions = [session("s1", "skiff", &json!({})), lane];
-            let looked = Looked {
-                sessions: &sessions,
-                fences: &fences,
-                holdings: &[],
-                queued: &queued,
-                unparked: &BTreeSet::new(),
-                sizes: &sizes,
-                orchestrators: Some(&orchestrators),
-                boot: Some("b2"),
-                began: Some(began()),
-                now: now(),
-            };
-            leading(&looked)
-        };
-        assert_eq!(
-            leads(lane(10, -1_000_000_000_000_000)),
-            [(
-                "s1".to_owned(),
-                Some(true),
-                Some("S2, out of reach on tern".to_owned())
-            )],
-            "seen gone ten minutes, it still leads"
-        );
-        for below in [-120_000, -1_000_000_000_000_000, i64::MIN] {
-            assert!(
-                leads(lane(61, below)).is_empty(),
-                "seen gone 61 minutes by this run, with {below} laid of earlier runs"
-            );
-        }
-    }
-
     #[test]
     fn a_machine_is_seen_gone_for_as_long_as_this_node_has_seen_it_gone() {
         // Out of reach since `since` minutes back, seen so by this run from
@@ -2111,109 +1330,44 @@ mod tests {
         }
     }
 
-    /// The lane S4, parked in a boot that can't be told, as a reason names it.
-    const PARKED_UNTOLD: &str = "S4, parked, though whether in this boot can't be told";
-
-    // Our council, round 1 of #393 (2026-11-23): a lane whose standing
-    // can't be told counted as no lane, so its orchestrator could be
-    // carried or slept where the record names none.
+    // The security read of #2540 (2026-12-11): what earlier runs saw was
+    // added whole, so a figure below nothing, which only a hand lays in a
+    // presence file, took from what this run saw, and one far enough
+    // below held the lane, and the names kept for it, past any hour.
     #[test]
-    fn a_lane_that_cant_be_told_keeps_its_orchestrator_here() {
-        let sessions = [
-            session("s1", "skiff", &json!({})),
-            session("s2", "skiff", &json!({"orchestrated_by": "S1"})),
-            session("s3", "skiff", &json!({})),
-            session(
-                "s4",
-                "skiff",
-                &json!({"orchestrated_by": "S3", "state": "ended",
-                        "presence": {"session": "s4", "state": "parked",
-                                     "owner": {"bootId": "b2"}}}),
-            ),
-            session("s5", "skiff", &json!({})),
-            session(
-                "s6",
-                "tern",
-                &json!({"orchestrated_by": "S5", "state": "unreachable"}),
-            ),
-        ];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
-            boot: None,
-            began: None,
-            now: now(),
+    fn a_time_seen_laid_below_nothing_takes_nothing_from_what_this_run_saw() {
+        const MINUTE: i64 = 60_000;
+        let at = now().as_millisecond();
+        let seen = |mins: i64, earlier: i64| {
+            seen_out_of_reach(
+                &json!({"unreachableSince": at - 300 * MINUTE,
+                        "unreachableSeen": at - mins * MINUTE,
+                        "unreachableSeenFor": earlier}),
+                at,
+            )
         };
-        let untold = |id: &str, said: &str| (id.to_owned(), None, Some(said.to_owned()));
         assert_eq!(
-            leading(&looked),
-            [
-                ("s1".to_owned(), Some(true), Some("S2".to_owned())),
-                untold("s3", PARKED_UNTOLD),
-                untold(
-                    "s5",
-                    "S6, out of reach on tern, though since when can't be told"
-                ),
-            ],
-            "though the record names none, s3's lane is parked in a boot this machine \
-             can't tell, and s5's out of reach since a drop no store marked, so neither \
-             is told not to orchestrate"
+            seen(10, 55 * MINUTE),
+            Some(65 * MINUTE),
+            "what earlier runs saw joins what this run sees, as it did"
         );
-    }
-
-    #[test]
-    fn a_node_that_cant_tell_its_boot_or_its_record_still_believes_a_lane() {
-        let sessions = [
-            session("s1", "skiff", &json!({})),
-            session("s2", "skiff", &json!({"orchestrated_by": "S1"})),
-            session("s3", "skiff", &json!({})),
-            session(
-                "s4",
-                "skiff",
-                &json!({"orchestrated_by": "S3", "state": "ended",
-                        "presence": {"session": "s4", "state": "parked",
-                                     "owner": {"bootId": "b2"}}}),
-            ),
-            session("s5", "skiff", &json!({})),
-        ];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: None,
-            boot: None,
-            began: None,
-            now: now(),
-        };
-        let told: Vec<_> = cells("skiff", &looked)
-            .iter()
-            .map(|cell| {
-                (
-                    cell.session.id.clone(),
-                    cell.orchestrates,
-                    cell.lane.clone(),
-                )
-            })
-            .collect();
+        for below in [-1, -55 * MINUTE, -1_000_000_000_000_000, i64::MIN] {
+            assert_eq!(
+                seen(61, below),
+                Some(61 * MINUTE),
+                "{below} laid of earlier runs takes nothing from this run's 61 minutes"
+            );
+        }
+        let unseen = |marks: Value| seen_out_of_reach(&marks, at);
         assert_eq!(
-            told,
-            [
-                ("s1".to_owned(), Some(true), Some("S2".to_owned())),
-                ("s2".to_owned(), None, None),
-                ("s3".to_owned(), None, Some(PARKED_UNTOLD.to_owned())),
-                ("s4".to_owned(), None, None),
-                ("s5".to_owned(), None, None),
-            ],
-            "s1 orchestrates by its running lane though the record can't be read; s3's \
-             lane s4 is parked in a boot this machine can't tell, so it can't be told"
+            unseen(json!({"unreachableSince": at - 120 * MINUTE, "unreachableSeenFor": -5})),
+            Some(120 * MINUTE),
+            "not seen by this run: from its drop, as it was"
+        );
+        assert_eq!(
+            unseen(json!({"unreachableSeenFor": -5})),
+            Some(0),
+            "and with no drop told, seen for no time, never for less"
         );
     }
 
@@ -2240,9 +1394,7 @@ mod tests {
             queued: &BTreeSet::new(),
             unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
             boot: None,
-            began: None,
             now: now(),
         };
         let driven: Vec<_> = cells("skiff", &looked)
@@ -2276,9 +1428,7 @@ mod tests {
             queued: &BTreeSet::new(),
             unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
             boot: None,
-            began: None,
             now: now(),
         };
         cells("skiff", &looked)
@@ -2475,52 +1625,6 @@ mod tests {
         );
     }
 
-    // Our council on the mend that lists a presence naming its reader
-    // with nothing of its body (000259, 10 December 2026): the marks a
-    // drop is timed by are words of that body, so a lane out of reach
-    // under this machine's own name would read as out of reach since a
-    // time not said, and keep the session it names here for as long as
-    // it stood. On main it kept it for the hour. No link of a machine's
-    // goes to itself, so such a lane leads nobody.
-    #[test]
-    fn a_lane_out_of_reach_under_this_machines_own_name_leads_nobody() {
-        let mut body = dropped("s2", 10);
-        body["addresses"] = json!(["S2"]);
-        body["orchestratedBy"] = json!("S1");
-        body["at"] = json!(EARLIER);
-        let read = crate::store::Presence {
-            session: "s2".to_owned(),
-            unreachable_since: body["unreachableSince"].as_i64(),
-            body: std::sync::Arc::new(body),
-            elsewhere: Some("skiff".to_owned()),
-            lives: true,
-        };
-        let lane = crate::mesh::session(&read, "skiff").expect("a session of skiff's");
-        assert_eq!(
-            (lane.state, lane.orchestrated_by.as_deref()),
-            (State::Unreachable, Some("S1")),
-            "listed out of reach, naming who leads it"
-        );
-        let sessions = [session("s1", "skiff", &json!({})), lane];
-        let looked = Looked {
-            sessions: &sessions,
-            fences: &BTreeMap::new(),
-            holdings: &[],
-            queued: &BTreeSet::new(),
-            unparked: &BTreeSet::new(),
-            sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
-            boot: Some("b2"),
-            began: Some(began()),
-            now: now(),
-        };
-        let led = leading(&looked);
-        assert!(
-            led.is_empty(),
-            "s1 is kept here by no word of a lane under skiff's own name: {led:?}"
-        );
-    }
-
     #[test]
     fn what_a_session_says_of_its_screen_goes_before_its_holders_count() {
         let old = ago(600).to_string();
@@ -2672,9 +1776,7 @@ mod tests {
             queued: &BTreeSet::new(),
             unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
-            orchestrators: Some(&BTreeSet::new()),
             boot: None,
-            began: None,
             now: now(),
         };
         let mut machines = short_realm();
@@ -2801,66 +1903,14 @@ mod tests {
     }
 
     #[test]
-    fn the_nodes_record_and_the_quests_each_name_orchestrators() {
-        let claim = |quests: &[&str]| chain::Claim {
-            address: "STEWARD".to_owned(),
-            heads: "QEST-20261007-WCJQSG".to_owned(),
-            quests: quests.iter().map(|quest| (*quest).to_owned()).collect(),
-            at: now(),
-        };
-        // A claim naming no quest orchestrates none: any session may make
-        // one, and would stay put by it for good.
-        let record = Orchestrations {
-            sessions: [
-                ("s-told".to_owned(), claim(&["QEST-20261115-HARBOR"])),
-                ("s-idle".to_owned(), claim(&[])),
-            ]
-            .into(),
-        };
-        let quests = [
-            json!({"id": "QEST-20261007-WCJQSG", "address": "WCJQSG", "sessions": ["s-named"]}),
-            json!({"id": "QEST-20261115-HARBOR", "orchestrator": "WCJQSG",
-                   "sessions": ["s-harbour"]}),
-        ];
-        assert_eq!(
-            orchestrators(Ok(&record), Ok(&quests)),
-            Ok(["s-named".to_owned(), "s-told".to_owned()].into()),
-            "the node's claim to a quest and the quests' orchestrator each"
-        );
-        assert_eq!(
-            orchestrators(Err("its record is cut short".to_owned()), Ok(&quests)),
-            Err("its record is cut short".to_owned()),
-            "the node's record unread tells nothing, saying why"
-        );
-        assert_eq!(
-            orchestrators(Ok(&record), Err("no list of hyphae".to_owned())),
-            Err("no list of hyphae".to_owned()),
-            "no quests' record read tells nothing, saying why"
-        );
-    }
-
-    #[test]
     fn a_look_reads_the_nodes_records_and_says_why_one_cant_be_read() {
         let state = tempfile::tempdir().expect("the node's state");
-        let (orchestrations, carries) = (
-            state.path().join("orchestrations.json"),
-            state.path().join("carries.jsonl"),
-        );
-        let none = records(&orchestrations, Ok(&[]), &carries, "skiff", now());
+        let carries = state.path().join("carries.jsonl");
         assert_eq!(
-            (none.orchestrators, none.kept_eases),
-            (Ok(BTreeSet::new()), Ok(0)),
-            "neither kept yet: none orchestrates, none was carried"
+            records(&carries, "skiff", now()).kept_eases,
+            Ok(0),
+            "none kept yet: none was carried"
         );
-        fs::write(
-            &orchestrations,
-            serde_json::to_string(&json!({"sessions": {"s-told": {
-                "address": "STEWARD", "heads": "QEST-20261007-WCJQSG",
-                "quests": ["QEST-20261115-HARBOR"], "at": NOW,
-            }}}))
-            .expect("json"),
-        )
-        .expect("kept");
         let carry = |by: &str, hours: i64| {
             json!({"id": format!("s-{hours}:then"), "at": ago(hours * 60).to_string(),
                    "by": by, "session": format!("s-{hours}"), "from": "skiff", "to": "tern"})
@@ -2876,31 +1926,19 @@ mod tests {
             text
         });
         fs::write(&carries, text).expect("kept");
-        let read = records(&orchestrations, Ok(&[]), &carries, "skiff", now());
         assert_eq!(
-            (read.orchestrators, read.kept_eases),
-            (Ok(["s-told".to_owned()].into()), Ok(1)),
-            "the claim, and skiff's node's one carry within the day"
+            records(&carries, "skiff", now()).kept_eases,
+            Ok(1),
+            "skiff's node's one carry within the day"
         );
-        assert_eq!(
-            records(
-                &orchestrations,
-                Err("unserved".to_owned()),
-                &carries,
-                "skiff",
-                now()
-            )
-            .orchestrators,
-            Err("unserved".to_owned())
-        );
-        fs::write(&orchestrations, "{").expect("kept");
-        let unread = records(&orchestrations, Ok(&[]), &carries, "skiff", now());
+        fs::remove_file(&carries).expect("taken away");
+        fs::create_dir(&carries).expect("a folder in its place");
+        let unread = records(&carries, "skiff", now()).kept_eases;
         assert!(
-            unread.orchestrators.as_ref().is_err_and(
-                |why| why.starts_with("the node's record of orchestrations can't be read (")
-            ),
-            "a record half kept tells nothing, saying why: {:?}",
-            unread.orchestrators
+            unread
+                .as_ref()
+                .is_err_and(|why| why.starts_with("the carries kept on skiff can't be read (")),
+            "a record that can't be read tells nothing, saying why: {unread:?}"
         );
     }
 
@@ -3058,39 +2096,6 @@ mod tests {
             Ok(vec!["s-yesterday".to_owned()]),
             "a name that isn't a day, and a day before yesterday, are passed over"
         );
-    }
-
-    #[test]
-    fn a_new_doubt_of_who_orchestrates_or_its_clearing_is_said() {
-        let machines: Vec<Machine> = realm();
-        let declared = declaring(&[Kind::Fence]);
-        let here = Here {
-            guarded: &crate::guarded::Guarded::of(&[]),
-            name: "skiff",
-            declared: Some(&declared),
-            machines: &machines,
-            loads: &Loads::new(),
-            workers: &BTreeSet::new(),
-        };
-        let look = |easing: &mut Easing| {
-            let reading = balance::read(&machines, &[], now());
-            easing
-                .look(&here, reading, Vec::new(), &BTreeMap::new(), Ok(0), now())
-                .map(|line| line.get("orchestrators_unknown").cloned())
-        };
-        let mut easing = Easing::default();
-        assert_eq!(look(&mut easing), Some(None), "the first look is said");
-        assert_eq!(look(&mut easing), None, "looked again the same, nothing is");
-        let why = "the quest records have not been read yet";
-        easing.doubt(Some(why.to_owned()));
-        assert_eq!(
-            look(&mut easing),
-            Some(Some(json!(why))),
-            "a doubt arising is said, though nothing else changed"
-        );
-        assert_eq!(look(&mut easing), None, "once");
-        easing.doubt(None);
-        assert_eq!(look(&mut easing), Some(None), "and so is its clearing");
     }
 
     #[test]
@@ -3789,135 +2794,9 @@ mod tests {
         );
     }
 
-    // A room's node tells who orchestrates by its own claims and its
-    // lanes' words alone, and wakes a parked seat for fewer lines
-    // than a person's machine wakes one: a seat only a quest's record
-    // names as leading others would be put to sleep there as any
-    // seat, and sleep through a line that wakes it at home. So a look
-    // told who orchestrates that way chooses no session for a sleep,
-    // and says why, again ten minutes on while it is so.
-    #[test]
-    fn a_look_told_who_orchestrates_by_claims_alone_puts_none_to_sleep() {
-        let waiting = Cell {
-            asleep: false,
-            ..cell("s1")
-        };
-        let mut alone = short_realm();
-        alone.truncate(1);
-        for (by_claims, sleeps) in [(false, 1), (true, 0)] {
-            let mut easing = Easing::default();
-            easing.by_claims(by_claims);
-            let lines = looks_in(&alone, &mut easing, std::slice::from_ref(&waiting), &Ok(0));
-            let slept = lines
-                .iter()
-                .filter(|line| line["choice"] == "sleep")
-                .count();
-            assert_eq!(slept, sleeps, "by claims alone {by_claims}: {lines:?}");
-            let said = lines
-                .iter()
-                .filter(|line| {
-                    line["choice"] == "nothing"
-                        && line["why"].as_str().is_some_and(|why| {
-                            why.contains("skiff puts no session to sleep")
-                                && why.contains("its lanes' words alone")
-                        })
-                })
-                .count();
-            assert_eq!(
-                said,
-                usize::from(by_claims) * 2,
-                "said, and ten minutes on, where it is so, {by_claims}: {lines:?}"
-            );
-        }
-    }
-
-    // And a carry is judged as it was: with a machine beside that has
-    // room, a session waiting is chosen to carry, never having slept.
-    #[test]
-    fn a_look_that_puts_none_to_sleep_still_chooses_a_carry() {
-        let waiting = Cell {
-            asleep: false,
-            ..cell("s1")
-        };
-        let mut easing = Easing::default();
-        easing.by_claims(true);
-        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
-        assert!(
-            lines.iter().all(|line| line["choice"] != "sleep"),
-            "no sleep: {lines:?}"
-        );
-        assert!(
-            lines
-                .iter()
-                .any(|line| line["choice"] == "carry" && line["session"] == "s1"),
-            "and the session is chosen to carry to the machine with room: {lines:?}"
-        );
-    }
-
-    // Our council on a room's look putting none to sleep (10 December
-    // 2026) found two of its arms held by no test: the reason joined
-    // to a carry's where the carry is refused, and a look told
-    // otherwise again putting sessions to sleep as before.
-    #[test]
-    fn a_look_that_puts_none_to_sleep_says_so_after_why_no_carry_went() {
-        let waiting = Cell {
-            asleep: false,
-            ..cell("s1")
-        };
-        let mut easing = Easing::default();
-        easing.by_claims(true);
-        easing.carries_none(Some("agents' starts are stopped".to_owned()));
-        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
-        let last = lines.last().expect("a line");
-        assert_eq!(
-            (&last["choice"], &last["why"]),
-            (
-                &json!("nothing"),
-                &json!(format!(
-                    "agents' starts are stopped; and skiff puts no session to sleep, {SLEEPS_NONE}"
-                ))
-            ),
-            "the carry's reason first, then the sleep's: {lines:?}"
-        );
-    }
-
-    #[test]
-    fn a_look_told_by_claims_no_more_puts_sessions_to_sleep_again() {
-        let waiting = Cell {
-            asleep: false,
-            ..cell("s1")
-        };
-        let mut alone = short_realm();
-        alone.truncate(1);
-        let cells = std::slice::from_ref(&waiting);
-        let mut easing = Easing::default();
-        let looks_over = |easing: &mut Easing, minutes: std::ops::RangeInclusive<i64>| {
-            minutes
-                .filter_map(|minute| look_at(&alone, easing, cells, &Ok(0), ago(20 - minute)))
-                .collect::<Vec<Value>>()
-        };
-        easing.by_claims(true);
-        let by_claims = looks_over(&mut easing, 0..=12);
-        assert!(
-            by_claims.iter().any(|line| {
-                let why = line["why"].as_str().unwrap_or_default();
-                line["choice"] == "nothing" && why.contains(SLEEPS_NONE)
-            }) && by_claims.iter().all(|line| line["choice"] != "sleep"),
-            "told by claims, its looks say why they put none to sleep: {by_claims:?}"
-        );
-        easing.by_claims(false);
-        let by_record = looks_over(&mut easing, 13..=20);
-        assert!(
-            by_record
-                .iter()
-                .any(|line| line["choice"] == "sleep" && line["sessions"] == json!(["s1"])),
-            "told otherwise after those looks, it sleeps as before: {by_record:?}"
-        );
-    }
-
     /// Tells `easing` whether its node `serves` a list of hyphae.
     fn node_serves(easing: &mut Easing, serves: bool) {
-        easing.by_claims(!serves);
+        easing.serves_hyphae(serves);
     }
 
     // A node that serves no list of hyphae, as one on a machine
@@ -3959,6 +2838,56 @@ mod tests {
                 "said, and ten minutes on, where it serves none, {serves}: {lines:?}"
             );
         }
+    }
+
+    // And a carry is judged as it was: with a machine beside that has
+    // room, a session waiting is chosen to carry, never having slept.
+    #[test]
+    fn a_look_that_puts_none_to_sleep_still_chooses_a_carry() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.serves_hyphae(false);
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        assert!(
+            lines.iter().all(|line| line["choice"] != "sleep"),
+            "no sleep: {lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line["choice"] == "carry" && line["session"] == "s1"),
+            "and the session is chosen to carry to the machine with room: {lines:?}"
+        );
+    }
+
+    // Our council on a room's look putting none to sleep (10 December
+    // 2026) found two of its arms held by no test: the reason joined
+    // to a carry's where the carry is refused, and a look told
+    // otherwise again putting sessions to sleep as before.
+    #[test]
+    fn a_look_that_puts_none_to_sleep_says_so_after_why_no_carry_went() {
+        let waiting = Cell {
+            asleep: false,
+            ..cell("s1")
+        };
+        let mut easing = Easing::default();
+        easing.serves_hyphae(false);
+        easing.carries_none(Some("agents' starts are stopped".to_owned()));
+        let lines = looks(&mut easing, std::slice::from_ref(&waiting));
+        let last = lines.last().expect("a line");
+        assert_eq!(
+            (&last["choice"], &last["why"]),
+            (
+                &json!("nothing"),
+                &json!(format!(
+                    "agents' starts are stopped; and skiff puts no session to sleep, {SLEEPS_NONE}"
+                ))
+            ),
+            "the carry's reason first, then the sleep's: {lines:?}"
+        );
     }
 
     #[test]
@@ -4746,23 +3675,13 @@ mod tests {
         let machines: Vec<Machine> = short_realm();
         let declared = declaring(&[Kind::Fence]);
         let mut easing = Easing::default();
-        let doubt = "the quest records have not been read yet";
         let cooldown = ease::COOLDOWN.as_mins();
         // One more goes idle each minute until the 30th, listed newest
-        // first so one never slept would be the first carried, and who
-        // orchestrates comes into doubt once none has gone idle for a few
-        // minutes, halfway through the first cooldown begun from then.
+        // first so one never slept would be the first carried.
         // The first carry is at the 15th, and one follows each cooldown.
-        let first_carried = 15;
-        let doubted = first_carried
-            + cooldown * ((30 - first_carried + cooldown - 1) / cooldown)
-            + (cooldown + 1) / 2;
         let lines: Vec<Value> = (0..=50)
             .filter_map(|minute: i64| {
                 let at = ago(50 - minute);
-                if minute == doubted {
-                    easing.doubt(Some(doubt.to_owned()));
-                }
                 let cells = (0..=minute.min(30))
                     .rev()
                     .map(|one| Cell {
@@ -4837,36 +3756,8 @@ mod tests {
         );
         assert!(
             said_again.is_empty(),
-            "within the first cooldown, with no doubt, each line is a sleep: {cooling:?}"
+            "within the first cooldown each line is a sleep: {cooling:?}"
         );
-        let held = cooldown_holding(&lines, &carries, doubt);
-        assert_eq!(
-            held.iter()
-                .filter(|line| line["choice"] != "sleep")
-                .map(|line| (&line["at"], &line["orchestrators_unknown"]))
-                .collect::<Vec<_>>(),
-            [(&json!(ago(50 - doubted).to_string()), &json!(doubt))],
-            "nothing says a sleep's why again until a doubt arises: {held:?}"
-        );
-    }
-
-    /// The lines after the carry before the first saying `doubt`, up to
-    /// the next carry or the end.
-    fn cooldown_holding<'a>(lines: &'a [Value], carries: &[usize], doubt: &str) -> &'a [Value] {
-        let doubting = lines
-            .iter()
-            .position(|line| line["orchestrators_unknown"] == json!(doubt))
-            .expect("a line saying the doubt");
-        let since = carries
-            .iter()
-            .rev()
-            .find(|&&carry| carry < doubting)
-            .expect("a carry before the doubt");
-        let until = carries
-            .iter()
-            .find(|&&carry| carry > doubting)
-            .map_or(lines.len(), |&carry| carry);
-        &lines[since + 1..until]
     }
 
     #[test]
