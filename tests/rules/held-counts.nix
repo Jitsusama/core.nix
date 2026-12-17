@@ -521,6 +521,9 @@
 # follows this fold down by 263, to 38152; the loan of 300 stands until
 # the merge judges a head by its own rise, and the figure drops to main's
 # count and 100 in the first fold after that.
+# Then nix-offload's cases of `there` said theirs once the same way, and
+# the 37847 fell by 330, to the 37517 counted with them; the figure
+# follows that fold down by 330, to 37822, on the same term.
 # The same day suppressions rose by 1, to the 672 counted, for the record
 # of open work running the node's command to ask which cells are there,
 # by the store path its unit names to it and with words it wrote: the
@@ -547,7 +550,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 38152;
+    duplicated-lines = 37822;
     suppressions = 695;
     vm-test-lines = 51414;
   };
