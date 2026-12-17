@@ -199,6 +199,7 @@ jq -se --argjson sessions "${sessions}" 'all(.[]; .facts.system == "linux" and .
   and .facts.declared.costs_money == true and .facts.declared.arrives_fenced == true and .facts.declared.reach == ["made-up-network", "model-gateway"]
   and .facts.declared.sessions_at_most == $sessions
   and (.facts.declared.trees.cut | test("^/nix/store/[a-z0-9]{32}-cut-a-tree/bin/cut-a-tree$"))
+  and (.facts.declared.trees.repository | test("^/nix/store/[a-z0-9]{32}-cut-a-repositorys-tree/bin/cut-a-repositorys-tree$"))
   and (.facts.declared.fence | keys) == ["fence", "none", "strict"]
   and (.facts.declared.fence.none | del(.runs, .runs_beside)) == {builders: [], forges: [], secrets: []}
   and (.facts.declared.fence.strict.runs_beside[0] | test("^/nix/store/[a-z0-9]{32}-run-as-worker-beside$"))

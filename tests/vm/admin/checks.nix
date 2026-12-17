@@ -81,6 +81,10 @@ onLinux {
   # harness, the portal, the agents daemon and a sprout shows only with
   # the account's own systemd starting each from what core gives.
   vm-a-machine-of-core-alone-runs-the-mycelium = import ./core-alone.nix { inherit self pkgs; };
+  # Whether a machine a cloud provider makes starts its node shows only
+  # with tmpfiles, the node's account's manager at boot, this core's
+  # mycelium given the start's own words and a metadata server to ask.
+  vm-a-made-machine-starts-its-node = import ./made-node.nix { inherit self pkgs; };
   # Whether a machine updates itself to signed main, and goes back when it
   # isn't whole, shows only with systemd, a real switch and Nix building.
   vm-updates-itself-to-signed-main = import ./update-to-main.nix {

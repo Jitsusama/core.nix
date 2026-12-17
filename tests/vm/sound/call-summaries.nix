@@ -19,8 +19,9 @@
 # call from looking. The fourth finds the larger's asks for cache
 # spent and must be the smaller's. The fifth, within the half hour
 # that round is followed by none, must not start the larger at all,
-# and with the smaller short must wait, a notice saying its summary
-# waits for memory.
+# and with the smaller short must wait, the journal saying so and no
+# notice, which comes only once a call has rested for memory half an
+# hour (summarizer.rs's cases hold that).
 # The tests are call-summaries-vm-test.py, which pytest runs inside the
 # driver.
 { self, pkgs }:

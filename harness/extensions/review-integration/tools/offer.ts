@@ -55,7 +55,12 @@ import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { awaitingAsk } from "../runs-yet.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
+import {
+	hostedSize,
+	type ReadySize,
+	readySize,
+	whyKeptOn,
+} from "./change-size.ts";
 import {
 	proposalSize,
 	proposingElsewhere,
@@ -646,16 +651,7 @@ function sizedForReady(
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
 ): Promise<ReadySize> {
-	const remarks = bound.provider.conversation;
-	return readySize(
-		() => bound.diffModel(),
-		remarks && {
-			head: async () =>
-				(await bound.provider.changes?.fetch(change))?.headCommit,
-			remarks: async () =>
-				(await remarks.messages(change)).map((said) => said.body),
-		},
-	);
+	return readySize(() => bound.diffModel(), whyKeptOn(bound, change));
 }
 
 /**

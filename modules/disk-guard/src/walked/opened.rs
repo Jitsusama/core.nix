@@ -94,6 +94,11 @@ impl Folders for Here {
         reader::list(folder, room)
     }
 
+    #[cfg(target_os = "macos")]
+    fn mounted(&self, parent: &Folder, name: &OsStr) -> io::Result<Option<u64>> {
+        reader::mounted(parent, name)
+    }
+
     fn says(&self) -> &'static str {
         reader::SAYS
     }
@@ -184,6 +189,49 @@ mod tests {
             (Err(wide.to_owned()), Ok(3)),
             "a folder of three wasn't refused a listing in room for two with the room \
              said, or wasn't listed whole in room for three"
+        );
+    }
+
+    // Only a Mac's kernel says which folder its listing calls mounted
+    // on, so the reading is held on mounts every Mac has: its devices'
+    // filesystem on `/dev`, a disk of its own, and its data volume, on
+    // the root's disk. The data volume's folder is named in another
+    // case than the disk's where the filesystem tells none apart,
+    // since a mount is looked for by the kernel's spelling of it.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn this_mac_s_listing_says_which_folder_is_mounted_on() {
+        use crate::walked::Kind;
+        use std::path::Path;
+        let root = Here.root(Path::new("/")).unwrap();
+        let listed = Here.list(&root, 4096).unwrap();
+        let kind = |name: &str| {
+            let named = listed.iter().find(|entry| entry.name == name);
+            named.map(|entry| entry.kind)
+        };
+        let volumes = Here.root(Path::new("/SYSTEM/VOLUMES"));
+        let volumes = volumes.or_else(|_| Here.root(Path::new("/System/Volumes")));
+        let dir = tempfile::tempdir().unwrap();
+        let path = std::fs::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir(path.join("plain")).unwrap();
+        let unmounted = Here.root(&path).unwrap();
+        assert_eq!(
+            (
+                (kind("dev"), kind("usr")),
+                Here.mounted(&root, "dev".as_ref()).ok(),
+                Here.mounted(&volumes.unwrap(), "Data".as_ref()).ok(),
+                Here.mounted(&unmounted, "plain".as_ref()).is_err(),
+            ),
+            (
+                (Some(Kind::Mounted), Some(Kind::Folder)),
+                Some(None),
+                Some(Some(Here.disk(&root).unwrap())),
+                true,
+            ),
+            "the root's listing didn't say its devices' folder mounted on, or said it of \
+             a plain folder; or the kernel's mounts weren't read as naming a disk of \
+             its own there, or the root's own disk at the data volume; or a mount was \
+             named on a folder nothing is mounted on"
         );
     }
 }

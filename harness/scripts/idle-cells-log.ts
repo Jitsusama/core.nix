@@ -574,7 +574,11 @@ function reachOf(to: readonly string[]): Reach {
 /** What a mesh message is to the cell it reached. */
 type MeshSaid = Pick<Waker, "kind" | "reach" | "meant" | "sent">;
 
-/** One mesh message judged: context sent to more than the cell and answering nothing isn't meant for it. */
+/**
+ * One mesh message judged: context sent to more than the cell isn't
+ * meant for it unless it `answers`, which news the mesh gave a turn as
+ * the word the cell rests on does too, though it names no thread.
+ */
 function judged(
 	intent: string,
 	to: readonly string[],
@@ -611,14 +615,14 @@ function meshSaid(
 	const each = messages.map((message, index) => {
 		const sent = Date.parse(String(message.at));
 		const intent = String(message.intent ?? "");
-		const answers = typeof message.re === "string";
+		const awaited = AWAITED.has(why[index] ?? "");
 		return {
-			starts: !CONTEXT_ONLY.has(intent) || AWAITED.has(why[index] ?? ""),
+			starts: !CONTEXT_ONLY.has(intent) || awaited,
 			said: {
 				...judged(
 					intent,
 					Array.isArray(message.to) ? message.to.map(String) : [],
-					answers,
+					awaited || typeof message.re === "string",
 				),
 				...(Number.isFinite(sent) ? { sent } : {}),
 			},
