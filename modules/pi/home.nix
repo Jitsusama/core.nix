@@ -449,6 +449,11 @@ in
         })
       ]
       ++ [ piCarry ]
+      # A session's carry reads each file never added with gitleaks
+      # before the file goes, and finds it by the path
+      # (harness/lib/internal/carry/credential-files.ts): with none there,
+      # every such file stays where it lies.
+      ++ [ pkgs.gitleaks ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [
         pkgs.landrun
         pkgs.bubblewrap
