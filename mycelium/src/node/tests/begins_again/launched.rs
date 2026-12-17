@@ -68,3 +68,30 @@ async fn a_hold_begun_within_a_declared_launcher_is_told_where_it_is_declared() 
         given[0]
     );
 }
+
+// A pi that fences its own commands runs within no launcher its
+// machine declares: the words it is begun within are the node's own,
+// which name its fence, and no file says them anew. Its holder is
+// told nothing to follow, and starts it within those words each time.
+#[tokio::test]
+async fn a_hold_of_a_pi_that_fences_itself_is_told_nothing_to_follow() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = booted(dir.path());
+    let rows = json!({"ran": "fence"});
+    left_by_a_boot(&skiff, dir.path(), "t1", ("s-rows", "ROWS01"), &rows);
+
+    skiff.settle_carries();
+    let (given, _let_go) = begun(dir.path(), 1).await;
+
+    assert!(
+        given_after(&given[0], "--within").contains("\"PI_SANDBOX=fence\""),
+        "its start goes within the words that have pi fence itself: {:?}",
+        given[0]
+    );
+    assert_eq!(
+        follows(&given[0]),
+        None,
+        "and its holder is told of no launcher to follow: {:?}",
+        given[0]
+    );
+}

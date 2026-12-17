@@ -202,6 +202,32 @@ fn a_program_begun_again_runs_within_the_launcher_its_machine_declares_by_then()
     );
 }
 
+// A holder told nothing of where its launcher is declared follows
+// none, as a hold from a terminal and one a pi fences for itself are:
+// each start of its program runs within the words it was begun with,
+// whatever a file beside it declares.
+#[test]
+fn a_program_whose_holder_follows_nothing_starts_within_the_words_it_was_begun_with() {
+    let home = short_home();
+    let first = launcher(home.path(), "first");
+    declares(home.path(), &launcher(home.path(), "second"));
+    let program = beginning_again(home.path(), 1);
+    let _holder = holder(home.path(), &first, &[], &program);
+    assert_eq!(
+        launched(home.path(), 1),
+        ["first"],
+        "its first start runs within the words its hold was begun with"
+    );
+
+    begins_again(home.path());
+
+    assert_eq!(
+        launched(home.path(), 2),
+        ["first", "first"],
+        "and so does its next, told nothing to follow"
+    );
+}
+
 /// The lines the holder in `home` said of a start that ran within the
 /// launcher its last start ran within, for want of one it could read.
 fn said_it_kept_its_last(home: &Path) -> Vec<String> {
