@@ -41,6 +41,7 @@ import {
 	type WaitReason,
 } from "./queue.ts";
 import { type Handed, handedOf } from "./sent-to.ts";
+import { withKindRead } from "./walk-kind.ts";
 
 /** What ran beside a job, the most at once while it ran. */
 export interface Beside {
@@ -703,7 +704,7 @@ function outcomesOf(content: string): Outcome[] {
 		if (!line) return [];
 		try {
 			const outcome = JSON.parse(line) as Outcome;
-			return outcome?.v === 1 && outcome.beside ? [outcome] : [];
+			return outcome?.v === 1 && outcome.beside ? [withKindRead(outcome)] : [];
 		} catch {
 			return [];
 		}

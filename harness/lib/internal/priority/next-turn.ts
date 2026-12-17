@@ -45,6 +45,7 @@ import {
 	WALKS_AT_ONCE,
 	walksAtOnce,
 } from "./needs.ts";
+import { WALK } from "./walk-kind.ts";
 import { walksLeadingFirst } from "./walk-order.ts";
 
 /** How far apart two turns are given. */
@@ -130,7 +131,7 @@ function memoryHolder(jobs: readonly Job[], room: Room): (job: Job) => boolean {
 	// The machine itself stalling holds walks too, as it shuts the lane.
 	const thrashing = (room.memoryFullMinute ?? 0) >= MOST_MEMORY_STALL_FOR_ONE;
 	return (job) => {
-		if (job.kind === "world-walk" && walks !== undefined) {
+		if (job.kind === WALK && walks !== undefined) {
 			return (walks || thrashing) && !startsPressed(job);
 		}
 		return pressed && !startsPressed(job) && !(lane && !isVm(job));
@@ -659,7 +660,7 @@ function walkWaits(
 	fetching: boolean,
 	room: Room,
 ): boolean {
-	if (job.kind !== "world-walk") return false;
+	if (job.kind !== WALK) return false;
 	const allowed = walks.settling ? 1 : walksAtOnce(room.memoryFullMinute);
 	return walks.running >= allowed || (job.walk === "main-fetch" && fetching);
 }
@@ -765,8 +766,7 @@ function standing(
 	// World's push gate's own turn; one holding the gate's turn that no
 	// job here runs walks all the same (gate-line.ts).
 	const walking = running.filter(
-		(job) =>
-			job.kind === "world-walk" && !isQuick(job) && job.inGateLine !== true,
+		(job) => job.kind === WALK && !isQuick(job) && job.inGateLine !== true,
 	);
 	const beside = running.filter(
 		(job) => job.kind === "build" && !stillQuick(job),

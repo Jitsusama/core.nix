@@ -28,6 +28,7 @@ import {
 import { isAbsolute, join } from "node:path";
 import { startTicksFromProcSync } from "../process-ticks.ts";
 import type { Job, Room } from "./job.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** The gate's queue folder, in the account's runtime folder. */
 export const GATE_QUEUE = "world-walk-queue";
@@ -234,7 +235,7 @@ export function placedInGateLine(
 	read: LineReaders,
 ): { readonly jobs: Job[]; readonly heldOutside: number } {
 	const walking = jobs.flatMap((job) => {
-		if (job.kind !== "world-walk" || job.started === undefined) return [];
+		if (job.kind !== WALK || job.started === undefined) return [];
 		if (job.answered) return [];
 		const shell = read.shellOf(job.id);
 		return shell === undefined ? [] : [{ id: job.id, shell }];

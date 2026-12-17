@@ -59,6 +59,7 @@ import {
 	turnedAwayCommand,
 	turnedAwayLine,
 } from "./turned-away.ts";
+import { WALK } from "./walk-kind.ts";
 
 /** What a session's queue is kept with, set while the session runs. */
 export interface Queueing {
@@ -267,15 +268,15 @@ export function queuedCommand(
 	const offered = offeredShellEnvironment();
 	const quest = offered[QUEST_VARIABLE];
 	const sent =
-		kind !== "world-walk" &&
+		kind !== WALK &&
 		cwd !== undefined &&
 		(queueing.sendsWholeRun?.(command, cwd) ?? false);
-	const walk = kind === "world-walk" ? walkOf(command, where) : undefined;
+	const walk = kind === WALK ? walkOf(command, where) : undefined;
 	// The class the checkout's push gate will rank it by, so it waits among the
 	// walks by the same: from the command, else the environment its shell
 	// starts with, pi's own with what extensions offer laid over it.
 	const pushClass =
-		kind === "world-walk"
+		kind === WALK
 			? pushClassOf(
 					command,
 					where,
@@ -303,7 +304,7 @@ export function queuedCommand(
 	// least, since earlier runs may have stopped short of them.
 	const needsGib = Math.max(
 		leastGibOfCommand(command, told),
-		kind === "world-walk"
+		kind === WALK
 			? walkGib
 			: sent
 				? Math.min(seen ?? CHANGED_CHECKS_SENT_GIB, CHANGED_CHECKS_SENT_GIB)
@@ -374,7 +375,7 @@ export function queuedCommand(
 	// (no slice named, no systemd to reach, or a form too long), or where
 	// the queue couldn't take it, above.
 	const run =
-		kind === "world-walk"
+		kind === WALK
 			? inSharedSlice(wrap(own), SYSTEM_ENVIRONMENT, Buffer.byteLength(before))
 			: wrap(own);
 	return `${before}${run}`;
