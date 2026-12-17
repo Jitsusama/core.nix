@@ -8,7 +8,7 @@
 //! to at the machine's own screen and keys, in words and for no
 //! cell.
 
-use super::super::sprout_said::surface::{UNIT, grouped, handed};
+use super::super::sprout_said::surface::{UNIT, grouped, handed, skiff_proving};
 use super::steered::{PI, skiff_listening};
 use super::*;
 
@@ -16,6 +16,10 @@ use super::*;
 /// scope the machine made for that login, outside the tree of the
 /// manager that starts their services.
 const LOGIN: &str = "/user.slice/user-1000.slice/session-3.scope";
+
+/// The control group of the manager that starts the person's
+/// services, which each unit of theirs runs below.
+const MANAGED: &str = "/user.slice/user-1000.slice/user@1000.service";
 
 /// What the machine keeps of a session the person signed in to at
 /// its own screen and keys, among what else it keeps of one.
@@ -60,6 +64,11 @@ const TYPED_UNREAD: &str = "`typed_here` says the person typed a sprout's words 
                             asked, which only the person's own login says, and the node \
                             can't see that login ask this one, so nothing was started: leave \
                             `typed_here` out";
+
+/// An agent's sprout that says its words were typed.
+const TYPED_AN_AGENTS: &str = "`typed_here` says the person typed a sprout's words where it was \
+                               asked, which only the person's own login says, and an agent \
+                               asks this one, so nothing was started: leave `typed_here` out";
 
 /// The person's sprout of new work on skiff, begun in `dir`'s
 /// harbour, as the line a client writes says it, saying `more` too.
@@ -435,6 +444,84 @@ async fn a_login_says_its_words_were_typed_only_where_the_machine_keeps_it_as_ma
         kept_of_the_login(&dir, says);
         refused(&sprouted(&skiff, typed.clone()).await, of);
     }
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}
+
+// It is taken of the proof and of nothing the ask says. A surface
+// named in the command's own word, which any process of the
+// person's says, or in no word a surface is named by, is proved of
+// no such program; a session's command runs in a unit the machine
+// runs its agents in, whatever surface it names; another program
+// may run in the proving unit; and a machine no person works on
+// sees no login of theirs. Each is refused whole, in the words an
+// unseen login is refused in, and a link alone as it ever was.
+#[tokio::test]
+async fn a_sprout_says_a_surfaces_words_were_typed_only_as_the_program_proved_to_ask() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_listening(&dir);
+    let typed_at =
+        |surface: &str| sprout_saying(&dir, &json!({"surface": surface, "typed_here": true}));
+    let refused = |answer: &Value, why: &str, of: &str| {
+        let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
+        assert_eq!(
+            said,
+            Some(&json!(why)),
+            "wanted a sprout that says its words were typed refused {of}: {answer}"
+        );
+    };
+    for surface in ["command", "Launcher!"] {
+        let answer = sprouted(&skiff, typed_at(surface)).await;
+        refused(&answer, TYPED_UNREAD, &format!("of the surface {surface}"));
+    }
+    let mut a_link = typed_at("launcher");
+    a_link["words"] = json!(["https://forge.example/rows/pull/7"]);
+    refused(&sprouted(&skiff, a_link).await, TYPED_A_LINK, "of a link");
+    let mut unattended = skiff.clone();
+    unattended.processes = Arc::new(Processes::clone(&skiff.processes).unattended());
+    let answer = sprouted(&unattended, typed_at("launcher")).await;
+    refused(&answer, TYPED_UNREAD, "on a machine no person works on");
+    // A command of a session's, which names the surface all the same.
+    grouped(&dir, &format!("{MANAGED}/jobs.slice/jobs-run-7.scope"));
+    let answer = sprouted(&skiff, typed_at("launcher")).await;
+    refused(&answer, TYPED_UNREAD, "of a session's command");
+    // Another program, in the unit declared for the one that proves.
+    grouped(&dir, &format!("{MANAGED}/{UNIT}"));
+    let runs = group_told(&skiff, &dir).with_file_name("exe");
+    fs::remove_file(&runs).expect("the program told of before is named no more");
+    let another = dir.join("another-in-the-store");
+    fs::write(&another, "").expect("another program is laid");
+    std::os::unix::fs::symlink(another, runs).expect("its program is named");
+    let answer = sprouted(&skiff, typed_at("launcher")).await;
+    refused(&answer, TYPED_UNREAD, "of another program in that unit");
+    assert!(
+        !dir.join("given").exists(),
+        "wanted no holder started for a sprout refused"
+    );
+}
+
+// An agent's asker is refused the word in its own sentence,
+// whatever surface it names and whatever its process is proved.
+#[tokio::test]
+async fn an_agents_sprout_says_its_words_were_typed_of_no_surface() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Agent(crate::declared::Kind::Fence));
+    // An agent's folders are told as its process sees the disk.
+    let sees = group_told(&skiff, &dir);
+    std::os::unix::fs::symlink("/", sees.with_file_name("root")).expect("its root is named");
+    std::os::unix::fs::symlink(&dir, sees.with_file_name("cwd")).expect("where it is is named");
+    let typed = json!({"surface": "launcher", "typed_here": true});
+    let answer = sprouted(&skiff, sprout_saying(&dir, &typed)).await;
+    let said = answer.pointer("/Refused/why").or_else(|| answer.get("Err"));
+    assert_eq!(
+        said,
+        Some(&json!(TYPED_AN_AGENTS)),
+        "wanted an agent's sprout that says its words were typed refused so: {answer}"
+    );
     assert!(
         !dir.join("given").exists(),
         "wanted no holder started for a sprout refused"
