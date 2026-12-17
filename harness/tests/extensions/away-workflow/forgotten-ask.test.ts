@@ -302,13 +302,17 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 	/**
 	 * A session of the extension itself on a log whose absence kept the
 	 * ask, on a machine its person sits at: what it lists, sends and
-	 * writes down as `events` reach it, ending as it shuts down.
+	 * writes down as `events` reach it, ending as it shuts down. Each
+	 * is a session of its own, so none takes up what another listed.
 	 */
+	let sessions = 0;
 	const live = async (
 		events: readonly (readonly [name: string, event: unknown])[],
 	): Promise<{ said: unknown[]; sent: unknown[]; entries: unknown[] }> => {
 		vi.stubEnv("MYCELIUM_WORKER_SOCKET", undefined);
 		forgetWants();
+		sessions += 1;
+		const session = `live-${sessions}`;
 		const entries: unknown[] = log();
 		const bus = createEventBus();
 		const said: unknown[] = [];
@@ -331,12 +335,12 @@ describe("a session that starts on a log whose absence kept an ask", () => {
 		};
 		const ctx = {
 			hasUI: true,
-			cwd: "/work/live",
+			cwd: `/work/${session}`,
 			isIdle: () => true,
 			sessionManager: {
 				getBranch: () => entries,
 				getEntries: () => entries,
-				getSessionId: () => "live",
+				getSessionId: () => session,
 			},
 			ui: { setStatus: () => {}, notify: () => {}, theme: { fg: () => "" } },
 		};
