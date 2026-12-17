@@ -1811,14 +1811,17 @@ the node's own record, never from what a session says of itself:
   `system`: one that names none is a node from before this, and what
   can't be told can't be judged. Each system's strict fence reads
   and writes its own way: a Mac's reads more of the home folder than
-  Linux's. Between two systems that differ, a strict session's own
-  ask is refused, since a session that read a stranger's text may
-  choose itself no fence that reads more; the refusal ends on what
-  the session can do: ask the cell that started it to start the work
-  there, or the person where none did. A carry it didn't ask, such
-  as the node's own, to ease its machine, goes all the same. Known
-  wrong: the session then lands under the other system's own strict
-  fence, and nothing weighs that difference.
+  Linux's. Between two systems that differ, only the carry a node
+  makes by itself, to ease its machine, takes a strict session
+  across. Every carry asked is refused: the session's own, since a
+  session that read a stranger's text may choose itself no fence
+  that reads more, and one a program asks by its machine's unit with
+  it: the judge refuses whatever is asked, so a way of asking it
+  knows nothing of is shut too. The refusal ends on what works: ask
+  the cell that started the session to start the work there, or the
+  person where none did. Known wrong: under the node's own carry the
+  session lands under the other system's own strict fence, and
+  nothing weighs that difference.
 
 A carry a node takes is told with `by` and `from` as the node proved
 them, whatever the client gave, so none reads as the person's.
@@ -3114,9 +3117,12 @@ session goes only to a machine that says its `system`, from one that
 says its own: one that names none is a node from before this, and
 what can't be told can't be judged. It goes to a machine of another
 system as to one of its own, though a Mac's strict fence reads more
-of the home folder than Linux's. Known wrong: it lands under that
-machine's own strict fence, and nothing weighs the difference (see A
-Carry an Orchestrator Orders).
+of the home folder than Linux's. A made machine's node takes a
+session by the session's own word, so its carry is judged as one
+asked and goes only within its system. Known wrong: a session
+carried to another system lands under that machine's own strict
+fence, and nothing weighs the difference (see A Carry an
+Orchestrator Orders).
 Nor does anything go to a machine whose facts are too old to place by
 (the `stale` flag: past 150 seconds, or saying no time they were
 measured at or one further ahead than that), since it may have filled
