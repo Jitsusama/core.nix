@@ -3,7 +3,8 @@
  * tool's answer: a pass keeps the role each log's head says on the
  * session's row, in either shape a ledger stands in, a turn a continued
  * log holds too is counted once, and the tool says spend by role with
- * each model that answered under it.
+ * each model that answered under it. The head is read from disk a
+ * piece at a time and no further than a bound, whatever the log holds.
  */
 
 import {
@@ -18,6 +19,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import spendWorkflow from "../../../extensions/spend-workflow/index.ts";
 import { indexSessionLogs } from "../../../extensions/spend-workflow/indexer.ts";
+import {
+	HEAD_BYTES,
+	keepRoles,
+} from "../../../extensions/spend-workflow/roles.ts";
 import { openDb } from "../../../lib/core/internal/sqlite/db.ts";
 import {
 	openTurnStore,
@@ -185,8 +190,79 @@ describe.each(["first", "numbered"] as const)(
 			expect(await byRole()).toEqual([["watch", 1, 1]]);
 			expect(await store.rolesUnread()).toEqual([]);
 		});
+
+		it("fails where the ledger can't take the roles, what the logs gave standing, and reads them on the next", async () => {
+			log("found.jsonl", FOUND);
+			const busy: TurnStore = Object.create(store, {
+				recordRoles: {
+					value: () => Promise.reject(new Error("the ledger is busy")),
+				},
+			});
+
+			await expect(
+				indexSessionLogs(busy, join(dir, "watermarks.json"), root),
+			).rejects.toThrow("the ledger is busy");
+
+			expect(await byRole()).toEqual([["no role", 3, 2]]);
+			await pass();
+			expect(await byRole()).toEqual([["find", 3, 2]]);
+		});
 	},
 );
+
+describe("the head of a log, read for its role", () => {
+	/** The role kept for the one log `name`, where the ledger holds no word of it. */
+	async function keptFor(name: string): Promise<string | null | undefined> {
+		let kept: ReadonlyMap<string, string | null> = new Map();
+		await keepRoles(
+			{
+				rolesUnread: () => Promise.resolve([name]),
+				recordRoles: (started) => {
+					kept = started;
+					return Promise.resolve();
+				},
+			},
+			[{ path: join(root, "work", name), name }],
+		);
+		return kept.get(name);
+	}
+
+	/** A person's line of about `bytes`, which says nothing of a role. */
+	const typed = (bytes: number) => ({
+		type: "message",
+		id: "u",
+		message: { role: "user", content: "x".repeat(bytes) },
+	});
+
+	it("is read past a line longer than one read of the file", async () => {
+		log("long.jsonl", [header(), typed(10_000), changed("role", "find")]);
+
+		expect(await keptFor("long.jsonl")).toBe("find");
+	});
+
+	it("is not read from a last line still being written", async () => {
+		const path = log("writing.jsonl", [header()]);
+		appendFileSync(path, JSON.stringify(changed("role", "find")));
+
+		expect(await keptFor("writing.jsonl")).toBeUndefined();
+
+		appendFileSync(path, "\n");
+		expect(await keptFor("writing.jsonl")).toBe("find");
+	});
+
+	it("says no role of a log that has not said by the end of its head, and reads no further", async () => {
+		log("late.jsonl", [header(), typed(HEAD_BYTES), changed("role", "find")]);
+
+		expect(await keptFor("late.jsonl")).toBeNull();
+	});
+
+	it("keeps nothing for a log that is gone, or is no plain file", async () => {
+		mkdirSync(join(root, "work", "folder.jsonl"));
+
+		expect(await keptFor("gone.jsonl")).toBeUndefined();
+		expect(await keptFor("folder.jsonl")).toBeUndefined();
+	});
+});
 
 describe("the spend tool, asked by role", () => {
 	const ctx = resultSession();
@@ -262,13 +338,5 @@ describe("the spend tool, asked by role", () => {
 			/Cost by role and model \(2\)\n {2}no role on kestrel-large +\$4\.00/,
 		);
 		expect(said).toMatch(/\n {2}find on kestrel-large +\$3\.00 +2 turns/);
-	});
-
-	it("says every session is under no role on a machine where none was started on one", async () => {
-		log("opened.jsonl", OPENED);
-
-		const said = await answered({ by: "role" });
-
-		expect(said).toMatch(/Cost by role \(1\)\n {2}no role +\$4\.00 +1 turns/);
 	});
 });

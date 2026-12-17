@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { openDb } from "../../../../lib/core/internal/sqlite/db.ts";
 import {
 	numberLedger,
 	openTurnStore,
@@ -57,6 +58,16 @@ const kept = () =>
 		path,
 		"SELECT session_id, role FROM sessions ORDER BY session_id",
 	);
+
+/**
+ * Take the role's column from the ledger under the store that holds
+ * it open, as a harness from before roles does in writing it anew.
+ */
+async function losesRoles(): Promise<void> {
+	const under = await openDb(path);
+	await under.exec("ALTER TABLE sessions DROP COLUMN role");
+	await under.close();
+}
 
 /** Spend by a way, as a key and its cost and turns. */
 const spent = async (...by: Parameters<TurnStore["costBy"]>) =>
@@ -168,9 +179,11 @@ describe.each(["first", "numbered"] as const)(
 			]);
 		});
 
-		it("counts once, under one role, a turn that a log continuing another's holds too", async () => {
+		it("counts a turn two sessions gave once, under the role of the one that gave it first", async () => {
 			// The first log gives its turns; the log that continues it gives
-			// them again, as a rolled log and a fork do, and then its own.
+			// them again, as a rolled log and a fork do, and then its own. A
+			// log says its history's role, so the two don't differ as here:
+			// this is what the ledger does where they would.
 			await store.recordTurns([
 				turnAged("past-1", 2, 1, { sessionId: "first" }),
 				turnAged("past-2", 2, 2, { sessionId: "first" }),
@@ -184,11 +197,14 @@ describe.each(["first", "numbered"] as const)(
 			await store.recordRoles(
 				new Map([
 					["first", "find"],
-					["continued", "find"],
+					["continued", "build"],
 				]),
 			);
 
-			expect(await spent("role")).toEqual([["find", 7, 3]]);
+			expect(await spent("role")).toEqual([
+				["build", 4, 1],
+				["find", 3, 2],
+			]);
 			expect((await store.total()).cost).toBe(7);
 		});
 
@@ -230,6 +246,24 @@ describe.each(["first", "numbered"] as const)(
 
 			expect(await spent("role")).toEqual([["no role", 1, 1]]);
 			expect(await store.rolesUnread()).toEqual(["opened"]);
+		});
+
+		it("is read, kept and reported by a store that held the ledger open while it lost the column", async () => {
+			await store.recordSession(session("finding"));
+			await store.recordTurns([
+				turnAged("t1", 1, 1, { sessionId: "finding", model: "kestrel-large" }),
+			]);
+
+			await losesRoles();
+			expect(await store.rolesUnread()).toEqual(["finding"]);
+			await losesRoles();
+			expect(await spent("model", "role")).toEqual([
+				["kestrel-large on no role", 1, 1],
+			]);
+			await losesRoles();
+			await store.recordRoles(new Map([["finding", "find"]]));
+
+			expect(await spent("role")).toEqual([["find", 1, 1]]);
 		});
 	},
 );

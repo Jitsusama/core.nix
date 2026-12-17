@@ -293,7 +293,12 @@ ledger, as `sessions.role` ([`roles.ts`](roles.ts), over
   of a role: up to the first `model_change`, or the first answer where
   one comes before any. What they say is kept and never changed, so a
   log is read for it once. A log that says neither yet is read again
-  by the next pass.
+  by the next pass, and so is one with a line before them that will
+  not read, which may have been the start itself.
+- **No further than the head.** A head is a log's first 64 KiB, read
+  four at a time, and pi writes what a session was started on within
+  the first of them. A log that has not said by the end of its head
+  was started under no role, so no pass reads a log whole for this.
 - **Three things a row can say.** A role's name; the empty string for
   a session started under none, as one a person opens on a model by
   name is; and null where no log was read for it. Spend by role says
@@ -319,6 +324,13 @@ Where it stops:
 
 - A copy started on another role than its history's is counted under
   its history's role, its own turns too.
+- A log whose history held an answer before any `model_change`, as a
+  pi from before the start was written leaves it, and named a role
+  later, rolls into a log that opens on that role. Its own turns are
+  counted under it, and its history's under none.
+- A ledger that can't take the roles fails the pass, as one that can't
+  take a turn does. What the logs gave stands, and the next pass reads
+  the roles again.
 - A session whose log is gone before any pass read its head stays
   under `no role`.
 - A ledger numbered, or taken back, by a harness from before this

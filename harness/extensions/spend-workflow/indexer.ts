@@ -156,7 +156,9 @@ function stopIfAsked(signal: AbortSignal | undefined): void {
  * so a call of one is counted under the tool it ran as well.
  *
  * Once the logs are read, each session the ledger holds no role for is
- * given the one its log's head says (roles.ts).
+ * given the one its log's head says (roles.ts). A ledger that can't
+ * take them fails the pass as one that can't take a turn does: what
+ * the logs gave stands, and the next pass reads the roles again.
  */
 export async function indexSessionLogs(
 	store: TurnStore,
@@ -271,7 +273,7 @@ export async function indexSessionLogs(
 
 	saveWatermarks(watermarkPath, marks);
 	pruneCarried(folder);
-	await keepRoles(store, logs, signal);
+	await keepRoles(store, logs);
 	return {
 		files,
 		scanned,

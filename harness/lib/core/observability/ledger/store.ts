@@ -33,7 +33,7 @@ import {
 	total,
 	verifierOutcomes,
 } from "./reports.ts";
-import { shapeLedger } from "./shape.ts";
+import { addColumns, SESSION_COLUMNS, shapeLedger } from "./shape.ts";
 import { type ShedMarks, shedMarks } from "./shed.ts";
 import { type LedgerPages, LOG_BYTES } from "./shrink.ts";
 import type {
@@ -585,7 +585,18 @@ class SqliteTurnStore implements TurnStore {
 		]);
 	}
 
+	/**
+	 * See that the ledger holds a session's role before it is read or
+	 * written. A harness from before roles may write the ledger anew
+	 * under a store that holds it open, and the new file's sessions
+	 * have no such column.
+	 */
+	private async holdsRoles(): Promise<void> {
+		await addColumns(this.db, "sessions", SESSION_COLUMNS);
+	}
+
 	async rolesUnread(): Promise<string[]> {
+		await this.holdsRoles();
 		const rows = await this.db.all<{ session_id: string }>(
 			"SELECT session_id FROM sessions WHERE role IS NULL ORDER BY session_id",
 		);
@@ -597,6 +608,7 @@ class SqliteTurnStore implements TurnStore {
 	): Promise<void> {
 		// The same statement in either shape: a session's row is a table
 		// under its own name in both, and a numbered one numbers itself.
+		await this.holdsRoles();
 		await this.eachWritten([...started], async ([sessionId, role]) => {
 			const { changes } = await this.db.run(
 				`INSERT INTO sessions (session_id, role) VALUES (?, ?)
@@ -612,6 +624,7 @@ class SqliteTurnStore implements TurnStore {
 		dimension: CostDimension,
 		within?: CostDimension,
 	): Promise<CostSlice[]> {
+		if (dimension === "role" || within === "role") await this.holdsRoles();
 		return await costBy(this.db, dimension, within);
 	}
 
