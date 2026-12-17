@@ -63,6 +63,10 @@ export function createIssueGuardian(
 			return isIssueCommand(command);
 		},
 
+		unreadHolds() {
+			return "`gh issue create` or `gh issue edit`, whose title and description it reads";
+		},
+
 		parse(command, ctx) {
 			// A body in a file is read too, so the gates see it.
 			return parseIssueCommand(command, ctx && bodyReader(ctx));

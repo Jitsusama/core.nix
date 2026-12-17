@@ -27,7 +27,13 @@
  * reaches the fail-closed check that asks for a simpler form. A line
  * in such a shape runs where it asks nobody (asksNobodyUnread): a loop
  * over `gh pr view` is a read, and refusing it gave the person
- * nothing. Not
+ * nothing. One whose every `gh` stands where a command starts is read
+ * as a line in a simple form is (readsEveryGh), whatever stands beside
+ * it: 81 of the 88 lines one machine's sessions had refused for their
+ * shape in thirteen days were refused by this guard, none for a `gh`
+ * that asked anybody, each for a `cd`, a `git` or a variable beside a
+ * `gh` that only read. A refusal for a line's shape says where the `gh`
+ * it can't read stands (ghHeldUnread). Not
  * read: `gh api` calls that request reviewers, which name an endpoint
  * rather than a move; a command inside a quoted string handed to
  * another shell (`bash -c '...'`); and gh aliases.
@@ -311,16 +317,33 @@ function asks(words: readonly string[], command: string): PeopleAsked | null {
 	}
 }
 
-/** The first `gh pr` in a command line that asks people to look. */
+/** Words a command may stand behind in a loop or a test. */
+const OPENERS = new Set(["do", "then", "else", "while", "until", "if", "elif"]);
+
+/** `words` past the loop and test words a command may stand behind. */
+function pastOpeners(words: readonly string[]): readonly string[] {
+	let at = 0;
+	while (OPENERS.has(words[at] ?? "") || words[at] === "!") at++;
+	return words.slice(at);
+}
+
+/**
+ * The first `gh pr` in a command line that asks people to look. A
+ * command behind a loop's or a test's word (`do gh pr ready`) is read
+ * as the command it is.
+ */
 export function peopleAsked(command: string): PeopleAsked | null {
 	const line = tokenize(command);
 	for (const one of line.commands) {
 		const written = line.source.slice(one.span.start, one.span.end);
-		const asked = asks(wordsOf(one), written);
+		const asked = asks(pastOpeners(wordsOf(one)), written);
 		if (asked) return asked;
 	}
 	return null;
 }
+
+/** `gh` as a word of its own, or the end of a path to it. */
+const GH = /(?:^|[^\w.-])gh(?:$|[^\w.-])/;
 
 /**
  * Whether a command line, with its quoted data stripped as the gate
@@ -329,16 +352,11 @@ export function peopleAsked(command: string): PeopleAsked | null {
  * quoted, has to reach the fail-closed check rather than slip past it.
  */
 export function mightAskPeople(stripped: string): boolean {
-	return (
-		/(?:^|[^\w.-])gh(?:$|[^\w.-])/.test(stripped) &&
-		/\bpr\b|''|""/.test(stripped)
-	);
+	return GH.test(stripped) && /\bpr\b|''|""/.test(stripped);
 }
 
 /** A `gh pr` verb that only reads. */
 const READS = new Set(["view", "list", "diff", "checks", "status"]);
-/** Words a command may stand behind in a loop or a test. */
-const OPENERS = new Set(["do", "then", "else", "while", "until", "if", "elif"]);
 const BRACES = new Set(["!", "{"]);
 /** Words that end a loop, a test or a group, with only redirects after. */
 const CLOSERS = new Set(["done", "fi", "}"]);
@@ -365,6 +383,99 @@ const REPO_JOINED = new RegExp(`^(?:-R|--repo=)${REPO}$`);
 const opened = (text: string) => text.split(/\$\(|`/).length;
 
 /**
+ * Whether a quoted word may hold what the stripping doesn't show: a
+ * substitution, or a dollar-quoted word's escapes.
+ */
+const quotesHide = (stripped: string, command: string) =>
+	command.includes("$'") || opened(command) !== opened(stripped);
+
+/** How many times `text` names gh. */
+const named = (text: string) => text.split(/(?<![\w.-])gh(?![\w.-])/).length;
+
+/** What a group, a substitution or a function is written with. */
+const STRUCTURE = /[(){}`]/;
+/** A word of gh's own that is written out: its command, or a verb. */
+const WRITTEN_OUT = /^[a-z][a-z-]*$/;
+/**
+ * A variable being set that says which gh runs, or with whose
+ * settings and aliases.
+ */
+const CHOOSES_GH =
+	/(?:^|\W)(?:PATH|HOME|ENV|BASH_ENV|XDG_CONFIG_HOME|GH_\w+)\+?=/;
+
+/**
+ * Whether one command of a stripped line that names gh is one the
+ * reading reads: gh is its program, past a loop's word or a wrapper,
+ * with nothing set ahead of it, no group or substitution among its
+ * words, and its command and a `gh pr`'s verb written out.
+ */
+function standsPlain(one: SimpleCommand, text: string): boolean {
+	if (STRUCTURE.test(text) || one.assignments.length > 0) return false;
+	const words = pastOpeners(one.argv.map((word) => word.text));
+	const start = ghStart(words);
+	const kind = words[start] ?? "";
+	if (start < 0 || !WRITTEN_OUT.test(kind)) return false;
+	return kind !== "pr" || WRITTEN_OUT.test(subcommandOf(words)?.sub ?? "");
+}
+
+/** Each command of a stripped line, with its words as written. */
+function commandsOf(stripped: string): { one: SimpleCommand; text: string }[] {
+	return tokenize(stripped).commands.map((one) => ({
+		one,
+		text: stripped.slice(one.span.start, one.span.end),
+	}));
+}
+
+/**
+ * Whether the reading reads every gh on a line the gate can't read:
+ * each stands where a command starts, between the line's `;`, `&&`,
+ * `||`, `|` and line ends, inside a loop or out of one, so the reading
+ * that splits a line there finds each and reads it as it reads a line
+ * in a simple form. What stands beside them is then held to no more
+ * than it is on such a line. Not so, and left to `asksNobodyUnread`: a
+ * gh inside a group or a substitution, behind a variable or a program
+ * that is no wrapper, or with its command or verb not written out; a
+ * line with a backslash outside its quotes or a line joined by one,
+ * which may spell gh in two parts; one that sets a variable choosing
+ * which gh runs (`PATH`, `GH_CONFIG_DIR`); a dollar-quoted word; and
+ * a quoted word or a heredoc holding a substitution on a line whose
+ * quoted words, heredocs or comments name gh, since the substitution
+ * may be what names it.
+ */
+export function readsEveryGh(stripped: string, command: string): boolean {
+	if (command.includes("$'") || CHOOSES_GH.test(stripped)) return false;
+	if (stripped.includes("\\") || command.includes("\\\n")) return false;
+	const hidden = opened(command) !== opened(stripped);
+	if (hidden && named(command) !== named(stripped)) return false;
+	return commandsOf(stripped).every(
+		({ one, text }) => !GH.test(text) || standsPlain(one, text),
+	);
+}
+
+/** The most of a command a refusal quotes. */
+const QUOTED_AT_MOST = 60;
+
+/**
+ * What the refusal of a line for its shape says this guard holds: gh,
+ * and the first command where the reading can't read it, as the gate
+ * sees it, its quoted words emptied.
+ */
+export function ghHeldUnread(stripped: string): string {
+	const unread = commandsOf(stripped).find(
+		({ one, text }) => GH.test(text) && !standsPlain(one, text),
+	);
+	if (!unread) {
+		return "`gh`, on a line where a quoted word, a backslash or a variable being set (`PATH`, `GH_HOST`) may change what runs";
+	}
+	const shown = unread.text.replace(/\s+/g, " ").replaceAll("`", "'");
+	const cut =
+		shown.length > QUOTED_AT_MOST
+			? `${shown.slice(0, QUOTED_AT_MOST)}…`
+			: shown;
+	return `\`gh\`, which it can't read where it stands in \`${cut}\``;
+}
+
+/**
  * Whether a line the gate can't read holds nothing that asks people:
  * each command on it is a `gh pr` that only reads, a `gh` of another
  * kind, or one that runs nothing it is given. Read by each command's
@@ -379,8 +490,7 @@ const opened = (text: string) => text.split(/\$\(|`/).length;
  * another shell.
  */
 export function asksNobodyUnread(stripped: string, command: string): boolean {
-	if (command.includes("$'") || opened(command) !== opened(stripped))
-		return false;
+	if (quotesHide(stripped, command)) return false;
 	return (
 		stripped
 			// A redirect to a descriptor, where the digits end the word: with
@@ -438,6 +548,8 @@ function refusal(asked: PeopleAsked): GuardianBlock {
 export const councilFirstGuardian: CommandGuardian<PeopleAsked> = {
 	detect: mightAskPeople,
 	unreadGoes: asksNobodyUnread,
+	unreadIsRead: readsEveryGh,
+	unreadHolds: ghHeldUnread,
 	parse: peopleAsked,
 	review: async (asked) =>
 		refusalUnder(
