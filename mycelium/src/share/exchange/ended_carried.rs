@@ -102,6 +102,8 @@ impl Places {
     fn landed_on_a_word(&self, id: &str) -> bool {
         let made = |from: &String| {
             let mark = self.carry_from(from, id).join(ON_ITS_WORD);
+            // No mark is no word made here, and one that can't be
+            // read holds nothing off: the end then stops as it did.
             let said = fs::read_to_string(mark).ok();
             said.and_then(|said| said.trim().parse::<u128>().ok())
         };
