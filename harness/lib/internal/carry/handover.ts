@@ -384,13 +384,13 @@ export function isPlace(value: unknown): value is string {
 	return !value.split("/").includes("..");
 }
 
-/** A branch's name, as git could take it, climbing nowhere. */
+/** A branch's name, as git could take it, climbing nowhere and holding no control character. */
 export function isBranch(value: unknown): value is string {
 	return (
 		typeof value === "string" &&
 		value !== "" &&
 		!value.split("/").includes("..") &&
-		!/[\s~^:?*[\\]/.test(value)
+		!/[\s~^:?*[\\\p{Cc}]/u.test(value)
 	);
 }
 

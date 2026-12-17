@@ -15,29 +15,39 @@
  * The second bundle leaves out only what the tree's own branch holds,
  * which is what the machine it arrives on is sure to have once the
  * tree stands: a remote's commits a room's store lacks would refuse
- * the whole bundle there. A branch whose tip a remote holds goes by
- * its name and commit alone, and is made where that commit is. So a
- * branch cut from a newer trunk than the tree's own brings that
- * trunk's commits between with it, which is why what a bundle may
- * hold is bounded ({@link BOUNDS}), and by what the share carries.
+ * the whole bundle there. A branch whose tip origin holds, as the
+ * tree last saw it, goes by its name and commit alone, and is made
+ * where that commit is; one only another remote holds is bundled,
+ * since an arrival is given origin alone. So a branch cut from a
+ * newer trunk than the tree's own brings that trunk's commits between
+ * with it, which is why what a bundle may hold is bounded
+ * ({@link BOUNDS}), and by what the share carries. Past the bound on
+ * commits the branches holding the fewest go, for as many as fit,
+ * so one far branch keeps only itself here.
+ *
+ * A branch a linked worktree of the checkout is on is left out, and
+ * not said: it is that tree's to carry, and a copy made of it where
+ * this one arrives would stand in that tree's way when it comes.
  *
  * Nothing here refuses a tree: it leaves on the branch it is on
  * whatever becomes of the others. Each branch that doesn't go is
- * counted and named in the done file's `stayed`, which the arrival
- * passes on to the session, so none stays unsaid.
+ * counted and named in the done file's `stayed`, which the carry says
+ * where it left (stayed-said.ts) and the arrival passes on to the
+ * session, so none stays unsaid.
  *
  * What it doesn't do: take the branches of a tree cut from a checkout
  * or a store, which are that checkout's and each another tree's to
- * carry; take a branch's upstream, a tag or a stash; or run for a
- * tree carried by its folder inside a fence (start-fenced.ts), whose
- * bundle is made there.
+ * carry; take a branch's upstream, a tag or a stash; tell a branch
+ * origin dropped since the tree last fetched from one it holds; or
+ * run for a tree carried by its folder inside a fence
+ * (start-fenced.ts), whose bundle is made there.
  */
 
 import { existsSync, lstatSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
-import { whyNot } from "../../core/work/carry-store.ts";
-import { cutMiddle } from "../../mesh/one-line.ts";
+import { ORIGIN, whyNot } from "../../core/work/carry-store.ts";
+import { codesShown, cutMiddle, plainQuotes } from "../../mesh/one-line.ts";
 import { count } from "../../ui/count.ts";
 import {
 	COMMIT,
@@ -78,10 +88,18 @@ export const BRANCHES_BUNDLE = ".branches.bundle";
 const HEADS = "refs/heads/";
 
 /** The most branches a sentence names; the rest it counts. */
-const MOST_NAMED = 10;
+const MOST_NAMED = 8;
 
 /** The most of one branch's name a sentence says. */
-const MOST_OF_NAME = 80;
+const MOST_OF_NAME = 60;
+
+/**
+ * A branch's name as a sentence says it: cut, what could break a
+ * line written as its code, and in quotes it can't close, since a
+ * done file's names are said on the machine it arrives on.
+ */
+const named = (branch: string): string =>
+	`"${plainQuotes(codesShown(cutMiddle(branch, MOST_OF_NAME)))}"`;
 
 /** Whether `path` holds a `.git` folder of its own, borrowing no other's branches. */
 function ownCheckout(path: string): boolean {
@@ -96,16 +114,16 @@ function ownCheckout(path: string): boolean {
 
 /** The first of `branches` by name, and how many more there are. */
 export function namesOf(branches: readonly OtherBranch[], note = ""): string {
-	const named = branches
+	const first = branches
 		.slice(0, MOST_NAMED)
 		.map(({ branch, head }) =>
 			note === ""
-				? cutMiddle(branch, MOST_OF_NAME)
-				: `${cutMiddle(branch, MOST_OF_NAME)} (${note} ${head.slice(0, 12)})`,
+				? named(branch)
+				: `${named(branch)} (${note} ${head.slice(0, 12)})`,
 		)
 		.join(", ");
 	const more = branches.length - MOST_NAMED;
-	return more > 0 ? `${named} and ${more} more` : named;
+	return more > 0 ? `${first} and ${more} more` : first;
 }
 
 /** That `branches` stayed, and `why`, as a done file says it. */
@@ -134,16 +152,28 @@ export async function branchesAlong(
 		"--format=%(objectname) %(refname)",
 		HEADS,
 	);
-	if (listed.code !== 0) {
+	// Each a linked worktree is on is that tree's to carry, not this one's.
+	const trees = await git("worktree", "list", "--porcelain");
+	const unread = [listed, trees].find(({ code }) => code !== 0);
+	if (unread !== undefined) {
 		return {
 			branches: [],
-			stayed: `git couldn't list its other local branches, so any it has stayed on the machine it left: ${whyNot(listed)}`,
+			stayed: `git couldn't list its other local branches, so any it has stayed on the machine it left: ${whyNot(unread)}`,
 		};
 	}
+	const theirs = new Set(
+		trees.stdout
+			.split("\n")
+			.filter((line) => line.startsWith(`branch ${HEADS}`))
+			.map((line) => line.slice(`branch ${HEADS}`.length)),
+	);
 	const all = listed.stdout.split("\n").flatMap((line): OtherBranch[] => {
 		const [head = "", ref = ""] = line.split(" ");
 		const branch = ref.slice(HEADS.length);
-		return ref.startsWith(HEADS) && branch !== on && COMMIT.test(head)
+		return ref.startsWith(HEADS) &&
+			branch !== on &&
+			!theirs.has(branch) &&
+			COMMIT.test(head)
 			? [{ branch, head }]
 			: [];
 	});
@@ -183,8 +213,37 @@ interface Held {
 }
 
 /**
+ * Those of `ahead` that go where together they hold more commits the
+ * tree's own branch doesn't than `most`: each counted alone, the
+ * fewest first, for as long as their counts fit together. A commit
+ * two of them share is counted twice, so what goes never holds more
+ * than `most`, and one git a branch is spent only past the bound.
+ */
+async function fewest(
+	git: (...args: string[]) => ReturnType<Exec>,
+	ahead: readonly OtherBranch[],
+	most: number,
+): Promise<readonly OtherBranch[]> {
+	const counted: [OtherBranch, number][] = [];
+	for (const one of ahead) {
+		const alone = await git("rev-list", "--count", one.head, "--not", "HEAD");
+		if (alone.code !== 0 || !/^\d+$/.test(alone.stdout.trim())) continue;
+		counted.push([one, Number(alone.stdout)]);
+	}
+	counted.sort(([, one], [, other]) => one - other);
+	const go = new Set<OtherBranch>();
+	let held = 0;
+	for (const [one, commits] of counted) {
+		if (held + commits > most) break;
+		held += commits;
+		go.add(one);
+	}
+	return ahead.filter((one) => go.has(one));
+}
+
+/**
  * Bundles those of `read` that hold a commit neither the tree's own
- * branch nor a remote does, leaving out what its own branch holds.
+ * branch nor origin does, leaving out what its own branch holds.
  */
 async function bundled(
 	git: (...args: string[]) => ReturnType<Exec>,
@@ -202,28 +261,47 @@ async function bundled(
 		...tips,
 		"--not",
 		"HEAD",
-		"--remotes",
+		`--remotes=${ORIGIN}`,
 	);
 	const own = new Set(walked.stdout.split("\n").filter((line) => line !== ""));
 	if (walked.code !== 0 || own.size > bounds.walked) {
-		// Which of them a remote holds isn't known, so none is named as held.
+		// Which of them origin holds isn't known, so only those the tree's
+		// own branch holds, which need no walk to tell, are named as held.
 		const why =
 			walked.code !== 0
-				? `since git couldn't say which of them a remote holds: ${whyNot(walked)}`
-				: `since they hold more than the ${bounds.walked} commits no remote has that a carry walks`;
-		return { branches: [], stayed: [stayedFor(read, why)] };
+				? `since git couldn't say which of them origin holds: ${whyNot(walked)}`
+				: `since they hold more than the ${bounds.walked} commits origin doesn't that a carry walks`;
+		const merged = await git(
+			"for-each-ref",
+			"--merged",
+			"HEAD",
+			"--format=%(refname)",
+			HEADS,
+		);
+		const within = new Set(merged.code === 0 ? merged.stdout.split("\n") : []);
+		const known = read.filter(({ branch }) => within.has(HEADS + branch));
+		const unknown = read.filter((one) => !known.includes(one));
+		return {
+			branches: known,
+			stayed: unknown.length === 0 ? [] : [stayedFor(unknown, why)],
+		};
 	}
-	const ahead = read.filter(({ head }) => own.has(head));
+	const unheld = read.filter(({ head }) => own.has(head));
 	const rest = read.filter(({ head }) => !own.has(head));
-	if (ahead.length === 0) return { branches: rest, stayed: [] };
-	const no = (why: string): Held => ({
+	if (unheld.length === 0) return { branches: rest, stayed: [] };
+	const stay = (
+		branches: readonly OtherBranch[],
+		why: string,
+		over: readonly string[] = [],
+	): Held => ({
 		branches: rest,
-		stayed: [stayedFor(ahead, why)],
+		stayed: [stayedFor(branches, why), ...over],
 	});
+	const no = (why: string): Held => stay(unheld, why);
 	const counted = await git(
 		"rev-list",
 		"--count",
-		...ahead.map(({ head }) => head),
+		...unheld.map(({ head }) => head),
 		"--not",
 		"HEAD",
 	);
@@ -233,11 +311,22 @@ async function bundled(
 		);
 	}
 	const commits = Number(counted.stdout);
-	if (commits > bounds.commits) {
-		return no(
-			`since they hold ${count(commits, "commit")} its own branch doesn't, more than the ${bounds.commits} a carry bundles beside a tree`,
-		);
-	}
+	const ahead =
+		commits > bounds.commits
+			? await fewest(git, unheld, bounds.commits)
+			: unheld;
+	const far = unheld.filter((one) => !ahead.includes(one));
+	const over =
+		far.length === 0
+			? []
+			: [
+					stayedFor(
+						far,
+						`since with them its other branches hold ${count(commits, "commit")} its own branch doesn't, more than the ${bounds.commits} a carry bundles beside a tree, and these hold the most`,
+					),
+				];
+	if (ahead.length === 0) return { branches: rest, stayed: over };
+	const unsent = (why: string): Held => stay(ahead, why, over);
 	const bundle = name + BRANCHES_BUNDLE;
 	const file = join(into, bundle);
 	mkdirSync(into, { recursive: true });
@@ -251,14 +340,18 @@ async function bundled(
 	);
 	if (made.code !== 0) {
 		rmSync(file, { force: true });
-		return no(`since git couldn't bundle them: ${whyNot(made)}`);
+		return unsent(`since git couldn't bundle them: ${whyNot(made)}`);
 	}
 	const size = statSync(file).size;
 	if (size > bounds.largest) {
 		rmSync(file, { force: true });
-		return no(
+		return unsent(
 			`since their bundle is ${sized(size)}, over the ${sized(bounds.largest)} the share carries`,
 		);
 	}
-	return { bundle, branches: read, stayed: [] };
+	return {
+		bundle,
+		branches: read.filter((one) => !far.includes(one)),
+		stayed: over,
+	};
 }

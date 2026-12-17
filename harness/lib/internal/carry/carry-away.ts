@@ -403,7 +403,9 @@ function filesOf(trees: readonly TreeCarried[]): string[] {
 /**
  * A carried tree whose bundle or patch the share would refuse, refused
  * here instead, with both taken out of the staging folder `into`, so
- * nothing closes for a carry the share then fails.
+ * nothing closes for a carry the share then fails. The bundle of its
+ * other branches never refuses it: that one is held to what the share
+ * carries as it is made (branches-along.ts), and goes out with them.
  */
 function withinShare(
 	one: TreeCarried,
@@ -411,7 +413,8 @@ function withinShare(
 	largest: number,
 ): TreeCarried {
 	if (one.kind !== "carried") return one;
-	for (const name of treeFiles(one.tree)) {
+	for (const name of [one.tree.bundle, one.tree.patch]) {
+		if (name === undefined) continue;
 		const size = statSync(join(into, name)).size;
 		if (size > largest) {
 			for (const left of treeFiles(one.tree)) {

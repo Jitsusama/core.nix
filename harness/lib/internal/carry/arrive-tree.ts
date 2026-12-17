@@ -22,7 +22,11 @@ import { existsSync, realpathSync, renameSync } from "node:fs";
 import type { Exec, ExecResult } from "../../core/exec/index.ts";
 import { within } from "../sandbox/tree-git.ts";
 import { placeJudged, placeRefused } from "./arrival-place.ts";
-import { type BranchesCame, branchesArrive } from "./arrive-branches.ts";
+import {
+	type BranchesCame,
+	branchesArrive,
+	branchesStayed,
+} from "./arrive-branches.ts";
 import { andLeft, claimed, letGoOf } from "./clone-aside.ts";
 import { type Cut, cutFrom, holderOf, uncut } from "./cut.ts";
 import { flagIn, type HandedTree, helperIn, underHome } from "./handover.ts";
@@ -220,7 +224,10 @@ export async function arriveTree(
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
 			here.inTurn,
 		);
-		return { ...line, ...made };
+		// One found standing there is only read, so all it says of the tree's
+		// other branches is what its done file says stayed.
+		const stayed = made.did === "fetched" ? branchesStayed(tree) : {};
+		return { ...line, ...stayed, ...made };
 	}
 	const readied = await readyTree(exec, git, tree, from, path, here);
 	if (readied.kind === "refused") {

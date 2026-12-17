@@ -118,6 +118,7 @@ import { goesWith, tellOfStart } from "../../lib/internal/carry/start-taken.ts";
 import {
 	saidOnScreen,
 	saidUnseen,
+	stayedOf,
 } from "../../lib/internal/carry/stayed-said.ts";
 import { scratchOf } from "../../lib/internal/carry/stays-scratch.ts";
 import { tellOfUnnamedBy } from "../../lib/internal/carry/stays-unnamed.ts";
@@ -663,13 +664,9 @@ async function carriedOnceTold(
 	);
 	// What stays now: its quest's trees left here, one of those refused
 	// as it was carried, and a skipped tree: on no branch, gone from
-	// here, or a snapshot whose checkout is gone.
-	const stayed = [
-		...gathered.left,
-		...carried.trees.flatMap((one) =>
-			one.kind === "carried" ? [] : [{ path: one.path, why: one.why }],
-		),
-	];
+	// here, or a snapshot whose checkout is gone; and of one that went,
+	// its other local branches that didn't.
+	const stayed = [...gathered.left, ...stayedOf(carried.trees)];
 	if (stayed.length > 0) {
 		const seen = saidOnScreen(ctx, to, stayed);
 		// A host's screen may have nobody at it, and it goes with the
