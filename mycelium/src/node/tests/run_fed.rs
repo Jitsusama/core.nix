@@ -475,6 +475,27 @@ async fn a_fed_run_that_names_an_act_a_second_command_or_too_many_bytes_starts_n
     );
 }
 
+// A fed run reaches its node by a road of its own, so one that says
+// a commit too is refused there as it is where no run is fed: which
+// was meant is not the node's to choose, and nothing is laid.
+#[tokio::test]
+async fn a_fed_run_that_says_a_commit_too_starts_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let _running = alone(&Memory::default(), "skiff", &socket);
+    asks_as_person(&socket);
+    let mut at = json!(fed_run_of("skiff", "cat", 4));
+    at["folder"] = json!(null);
+    let id = "0123456789abcdef0123456789abcdef01234567";
+    at["commit"] = json!({"repository": "nest", "id": id, "command": ["true"]});
+    let answered = refused(&socket, json!({"Run": at})).await;
+    let why = answered["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("says it is fed its asker's input too, so nothing was laid and nothing ran"),
+        "a run at a commit is fed nothing, and says so: {answered}"
+    );
+}
+
 // A run that says it came from another machine is what a link's end
 // asks its node at this socket. Until a link carried a run's input
 // such a run was refused where it was fed; it is fed now as any
