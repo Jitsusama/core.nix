@@ -307,6 +307,8 @@ mod tests {
     use crate::group::Group;
     use crate::record::State as Standing;
 
+    mod kept;
+
     /// Times a second apart, the first at index one.
     const AT: [&str; 5] = [
         "2026-10-26T20:00:00Z",
