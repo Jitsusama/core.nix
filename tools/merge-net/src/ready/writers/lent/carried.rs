@@ -1,5 +1,20 @@
 //! What a second step lent to a head carries of the lender's `needs`:
-//! which of the files main has moved since the step is lent across.
+//! which of the files main's moves since reach the step is lent
+//! across.
+//!
+//! On 17 December 2026 a head of 136 notes, 29 of them moved by
+//! main, was lent its gate and its step and then refused for want of
+//! a `needs`, which asked at it evaluated the tree for 448 seconds
+//! to name none. So a head lent its second step takes the lender's
+//! `needs` with it where main's moves since the lender's base reach,
+//! of its change's files, only those the step is lent across
+//! ([`beyond`]): its change holds no file the lender's doesn't, so
+//! no VM test moves with it that didn't with the lender's, but one
+//! main has since added or turned to read a file of the change,
+//! which no earlier run names for a head main moved nothing of
+//! either. Where they reach any other file of the change, or code of
+//! a crate it has a file in, `needs` is asked of the head and says
+//! which file (`earlier/reads.rs`).
 
 use super::{LENT, Lent};
 use crate::ready::which;
@@ -12,8 +27,13 @@ use crate::ready::which;
 /// second as that merge, byte for byte; and across a note that is
 /// apart or left out of both. A note git merged is not one: Rust
 /// that takes it in makes it code, which is read only for a note
-/// apart. Where none of `shared` is left, what `lender`'s run named
-/// as moved is the head's to be read (`earlier/mod.rs`).
+/// apart. A page is across by its name alone, which holds while no
+/// machine's build reads one: mycelium's package is built from the
+/// code alone, as `mycelium/nix/checks.nix` asserts. Of two steps
+/// one head lent, the one that leaves the fewest files speaks, each
+/// being a lend that stands. Where none of `shared` is left, what
+/// `lender`'s run named as moved is the head's to be read
+/// (`earlier/reads.rs`).
 pub fn beyond(lender: &str, shared: &[String]) -> Option<Vec<String>> {
     LENT.with_borrow(|kept| {
         let steps = kept
@@ -76,36 +96,70 @@ mod tests {
         );
 
         let shares = |by: &str, files: &[&str]| Before::Shares(by.to_owned(), change(files));
-        let said = |before: &Before| crate::earlier::unlent("aaaabbbbccccddddeeee", before);
+        let said = |before: &Before, by_ready: bool| {
+            let read = crate::earlier::reads::read(before)?;
+            read.withheld("aaaabbbbccccddddeeee", by_ready)
+        };
         assert_eq!(
             [
-                said(&shares(stepped, &[page, code, other])).as_deref(),
-                said(&shares(stepped, &[other])).as_deref(),
-                said(&shares(stepped, &[page, note])).as_deref(),
-                said(&shares(gated, &[code])).as_deref(),
-                said(&Before::Clean(stepped.to_owned())).as_deref(),
+                said(&shares(stepped, &[page, code, other]), true).as_deref(),
+                said(&shares(stepped, &[other]), false).as_deref(),
+                said(&shares(stepped, &[page, note]), true).as_deref(),
+                said(&shares(gated, &[code]), false).as_deref(),
+                said(&Before::Clean(stepped.to_owned()), false).as_deref(),
             ],
             [
                 Some(
                     "merge-net: aaaabbbbcccc is lent 0123456789ab's second step and not its \
-                     `needs`: since that head's base origin's main has moved \
+                     `needs`: what origin's main moved since that head's base reaches \
                      mycelium/src/lib.rs and 1 more, which the step isn't lent across, so \
                      what moved is evaluated at aaaabbbbcccc, which `ready` never starts: \
                      ask `merge-net needs` at the head, then `ready` again"
                 ),
                 Some(
                     "merge-net: aaaabbbbcccc is lent 0123456789ab's second step and not its \
-                     `needs`: since that head's base origin's main has moved \
-                     mycelium/tests/README.md, which the step isn't lent across, so what \
-                     moved is evaluated at aaaabbbbcccc, which `ready` never starts: ask \
-                     `merge-net needs` at the head, then `ready` again"
+                     `needs`: what origin's main moved since that head's base reaches \
+                     mycelium/tests/README.md, which the step isn't lent across, so this \
+                     ask evaluates what moved at aaaabbbbcccc: let it answer, then ask \
+                     `ready`"
                 ),
                 None,
                 None,
                 None,
             ],
             "a head lent a step and not its needs wasn't told which file the step isn't \
-             lent across, or one lent both, lent a gate alone or lent nothing was told so"
+             lent across, in the words its asker can act on: ready's own ask, which is \
+             refused, or one that goes on to evaluate; or one lent both, lent a gate \
+             alone or lent nothing was told so"
+        );
+    }
+
+    #[test]
+    fn of_two_steps_one_head_lent_the_one_across_the_most_speaks() {
+        let (note, other) = ("mycelium/src/README.md", "mycelium/tests/README.md");
+        let lent = |lender: &str, notes: &[&str]| Lent {
+            log: None,
+            lender: lender.to_owned(),
+            pages: Vec::new(),
+            notes: change(notes),
+            own: None,
+            rows: Vec::new(),
+        };
+        // Kept in either order, so no place in the list picks the one
+        // that speaks.
+        for (lender, order) in [
+            ("first", [&[note, other][..], &[note][..]]),
+            ("last", [&[note][..], &[note, other][..]]),
+        ] {
+            for notes in order {
+                keep(lent(lender, notes));
+            }
+        }
+        let rest = |lender: &str| beyond(lender, &change(&[note, other]));
+        assert_eq!(
+            [rest("first"), rest("last")],
+            [Some(Vec::new()), Some(Vec::new())],
+            "a head lent two steps by one head wasn't read as across what either is"
         );
     }
 }

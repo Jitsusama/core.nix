@@ -28,7 +28,10 @@
  * It then writes the counts a run asked from another machine may
  * read, a file a section, into the `counts` folder of the package's
  * state, and says which it wrote and which it left out
- * (counts-shared.ts). A
+ * (counts-shared.ts). Run by its timer, a day's measure then ends
+ * on the realm's waits on one named cell or machine for that day,
+ * each machine its node lists as ready asked for its own count
+ * (waits-of-realm.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -124,6 +127,7 @@ import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
+import { realmSection } from "./waits-of-realm.ts";
 import { waitsOfSpan } from "./waits-on-one.ts";
 import { leftOfDay } from "./what-left.ts";
 
@@ -153,6 +157,12 @@ export async function measure(opts: {
 	 * figures waits on no machine.
 	 */
 	nodes?: Ask;
+	/**
+	 * What reads a day's waits on one named cell or machine from every
+	 * machine of the realm; a day's measure ends on it only where given,
+	 * so a measure made for its other figures asks no machine a run.
+	 */
+	realm?: (day: string) => Promise<string>;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -294,7 +304,9 @@ export async function measure(opts: {
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? await daysEnd(opts.now, waits.counted) : []),
+		...(opts.span === "day"
+			? await daysEnd(opts.now, waits.counted, opts.realm)
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -310,10 +322,13 @@ export async function measure(opts: {
  * and the counts written where a run from another machine may read
  * them, each section offered there by the count it is of: `waits`
  * is the waits on one named cell or machine, counted further up.
+ * Where `realm` is given it ends on the realm's waits, read after
+ * this machine's own are written, so its own day is among them.
  */
 async function daysEnd(
 	now: number,
 	waits: Counted | LeftOut,
+	realm?: (day: string) => Promise<string>,
 ): Promise<string[]> {
 	const day = lastWholeDay(now);
 	const runs = runsOfDay(now);
@@ -335,6 +350,7 @@ async function daysEnd(
 			runs.machines,
 		).trimEnd(),
 		"",
+		...(realm === undefined ? [] : [(await realm(day)).trimEnd(), ""]),
 	];
 }
 
@@ -503,6 +519,7 @@ async function main(): Promise<void> {
 			now: Date.now(),
 			span,
 			nodes: ask,
+			realm: realmSection,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),

@@ -6038,6 +6038,31 @@ ShellRoot {
                 && misparked?.verbs()[2]?.ask
                     === "your answer \u00b7 kept until its session is heard again",
             JSON.stringify([misparked?.side, misparked?.verbs()[2]?.ask]));
+        // One whose machine is out of reach (Sessions.qml's unheardAsks marks it) says
+        // that, at its side and in its drawer, whatever its record reads of its session:
+        // heard still by the daemon's word and not parked, as the daemon says one for
+        // the minute before it reads it unheard, it is no session waking. His answer is
+        // asked kept as an unheard one's is, and the foot says where it goes.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk,
+            { beyondReach: true, unheard: false, parked: false })];
+        const beyond = goneRow();
+        const beyondFacts = (beyond?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        beyond?.verbs()[0].run();
+        const beyondSaid = [beyond?.side, beyondFacts.slice(-1), beyond?.verbs()[2]?.ask,
+            theLauncher.said[0][0], Sessions.unheardAnswered,
+            actsOf(beyond ?? { verbs: () => [] })];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an ask whose machine is out of reach says so on its row and in its drawer, "
+            + "offers what an unheard one does, and his answer is asked kept",
+            JSON.stringify(beyondSaid) === JSON.stringify(["out of reach",
+                [["Session", "out of reach"]],
+                "your answer \u00b7 kept until its session is heard again",
+                "North kept \u00b7 it's given once its session is heard again",
+                [["GONEA", { want: `question@${goneAt}`, value: "north" }]], actsOf(gone)]),
+            JSON.stringify(beyondSaid));
         // As Super+N's letter it is said from that record too, the only place it
         // stands: named for its session, saying its line and what led to it, each
         // answer below saying what follows it, and held still, with no session

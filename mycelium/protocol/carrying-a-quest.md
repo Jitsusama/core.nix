@@ -1791,6 +1791,18 @@ of another act that names it is refused, so the person's `carry`
 never says it. Every ordered carry a node tells a session says it,
 asked, eased or a session's of itself.
 
+The steer says too, as `bulk`, that this node sends the parts of the
+session's scratch to the machine it goes to (The Bulk Road): `true`,
+only where that machine declares `takes_bulk` (The Socket) and a way
+this node keeps to it carries a bulk stream as the carry is judged,
+and nothing otherwise: a `bulk` the client gave is dropped. It is
+for the session's harness, which packs a scratch past one archive
+in parts only where it reads it. An ordered carry with no `bulk`
+was ordered by a node from before the field or by one that keeps no
+such way, and goes with one archive. Only an ordered carry carries
+`bulk`: on a steer of another act, and in any shape but `true`, it
+is passed over and refuses nothing.
+
 `mycelium carry QEST-... --to <machine> --why <reason>`, typed where
 every session of the quest that runs or is parked is on one other
 machine, or on this one where no session runs the command (no pi

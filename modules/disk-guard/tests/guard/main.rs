@@ -136,6 +136,7 @@ mod pace;
 #[cfg(target_os = "linux")]
 mod pain;
 mod parked;
+mod parked_boot;
 mod parked_wakes;
 mod pass;
 #[cfg(target_os = "linux")]

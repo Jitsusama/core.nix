@@ -9,13 +9,19 @@
  * this way says what it would have drawn, whole, where the node reads
  * it, and takes each answer back by its id (lib/ui/panel/panel-said.ts).
  *
- * What is said so far is one question (extensions/ask-workflow). Every
- * gate still answers as it did with no interface: most decide on that
- * before they reach a prompt, and a prompt that names no choices is
- * not said. A session on a quest kept home says no word of its want
- * past its machine (lib/mesh/peer.ts), its panel and its choices among
- * them, so a question asked there waits unanswered until its asker
- * takes it back.
+ * What is said so far is one question (extensions/ask-workflow). A
+ * gate is not said: most decide on having no interface before they
+ * reach a prompt, and a prompt that names no choices is not said. So a
+ * gate that refuses for want of a screen says that it could not ask
+ * (`CANT_ASK_HERE`), never that nobody is there or that its person
+ * cancelled, and one that lets its call through reports what it would
+ * have shown, as a guard out of block mode does, for the person to read
+ * in the transcript.
+ *
+ * A session on a quest kept home says no word of its want past its
+ * machine (lib/mesh/peer.ts), its panel and its choices among them, so
+ * a question asked there waits unanswered until its asker takes it
+ * back.
  *
  * Only its host says so, as it binds the conversation
  * (host/engine/headless.ts). A session with no interface for another
@@ -40,6 +46,13 @@ export function boundWithNoScreen(ref?: SessionRef): void {
 export function drawsNothing(ref?: SessionRef): boolean {
 	return sessionCell<true>(BOUND, ref).get() === true;
 }
+
+/**
+ * Why a session bound with no screen can't put a gate to its person,
+ * as the clause a refusal carries after what waits on them.
+ */
+export const CANT_ASK_HERE =
+	"this session has no screen of pi's to ask it on: so far only a question with its choices is answered from the window that reads it";
 
 /** Forget how the session was bound. For tests. */
 export function forgetNoScreen(): void {

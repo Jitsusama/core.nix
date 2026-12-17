@@ -4092,6 +4092,11 @@ Provider {
     // the wake can't happen the record says no `parked`, and the row is
     // as any unheard one.
     //
+    // One whose session's machine is out of reach (`beyondReach`, which
+    // Sessions.qml's unheardAsks marks) says that, in the words a look
+    // out of reach is said by, whatever its record reads of its session:
+    // no wake is coming, and nothing reaches it until its machine does.
+    //
     // One the daemon let go, in place of losing it, says why it could not
     // be given in the daemon's own line (gaveBefore).
     function unheardRow(record) {
@@ -4137,8 +4142,9 @@ Provider {
         const known = String(record.known ?? "");
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
-        const wakes = record.parked === true || record.parked === false;
-        const stands = (record.parked === true ? said.sessionParked
+        const beyond = record.beyondReach === true;
+        const wakes = !beyond && (record.parked === true || record.parked === false);
+        const stands = (beyond ? said.outOfReach : record.parked === true ? said.sessionParked
             : wakes ? said.sessionWaking : said.sessionUnheard) ?? "";
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.

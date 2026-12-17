@@ -17,6 +17,8 @@
 //!   says in the handover of each session's done file.
 //! - `dated_before.rs`: what is told of a told session at rest here
 //!   whose done file is dated before its carry was ordered.
+//! - `judged.rs`: the words a node lays on what a session is told as
+//!   its carry is ordered, its own to say whatever the asker gave.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
@@ -45,6 +47,7 @@ mod back;
 pub(super) mod counted;
 mod dated_before;
 mod failed;
+pub(super) mod judged;
 mod kept;
 mod looked_at;
 mod moved;

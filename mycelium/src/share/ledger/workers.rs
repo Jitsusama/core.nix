@@ -39,62 +39,98 @@ impl Ledger {
     /// cut to nothing ([`Ledger::cut_by`]), until it says the file
     /// under another hash: bounded as the rest, by this machine's own
     /// files.
-    pub fn read_by(&mut self, worker: &str, files: BTreeMap<String, State>) -> bool {
-        let before = self.said_by(worker);
+    ///
+    /// A worker says so once a file as it takes a quest, and each of
+    /// its columns holds every file of the quest by then, so a column
+    /// is taken to change only where the word changes it: one it
+    /// leaves as it was is neither copied nor compared.
+    pub fn read_by(&mut self, worker: &str, files: Files) -> bool {
         let nothing = content(b"").hash;
-        let mut behind = false;
-        let read = self.read.entry(worker.to_owned()).or_default();
+        let mut changed = !self.read.contains_key(worker);
+        if changed {
+            self.read.insert(worker.to_owned(), Files::new());
+        }
         for (key, state) in files {
-            // A copy sent it before the one it names is behind what it
-            // holds now, so one it names after is its own writing.
-            let sent = self
-                .sent
-                .get_mut(worker)
-                .and_then(|sent| sent.get_mut(&key));
-            let held = sent.as_ref().and_then(|sent| {
-                let named = |hash: &String| Some(hash) == state.hash.as_ref();
-                sent.iter().position(named)
-            });
-            if let (Some(sent), Some(held @ 1..)) = (sent, held) {
-                sent.drain(..held);
-                behind = true;
-            }
-            let cut_by = self.cut_by.entry(worker.to_owned()).or_default();
-            match self.files.get(&key) {
-                Some(ours) if ours.hash.is_some() && ours.hash == state.hash => {
-                    if let Some(hash) = &ours.hash {
-                        self.held_by
+            changed |= self.sent_behind(worker, &key, &state);
+            let ours = self.files.get(&key);
+            let ours = ours.and_then(|ours| Some((ours.hash.clone()?, ours.state())));
+            match ours {
+                Some((hash, ours)) if Some(&hash) == state.hash.as_ref() => {
+                    if self.built_on(worker, &key) != Some(hash.as_str()) {
+                        let held_by = self.held_by.entry(worker.to_owned()).or_default();
+                        held_by.insert(key.clone(), hash);
+                    }
+                    changed |= self.uncut(worker, &key);
+                    if self.read.get(worker).and_then(|read| read.get(&key)) != Some(&ours) {
+                        self.read
                             .entry(worker.to_owned())
                             .or_default()
-                            .insert(key.clone(), hash.clone());
+                            .insert(key, ours);
+                        changed = true;
                     }
-                    cut_by.remove(&key);
-                    read.insert(key, ours.state());
                 }
                 ours => {
-                    let built_on = self.held_by.get(worker).and_then(|held| held.get(&key));
-                    let cut = ours.and_then(|ours| ours.hash.as_ref()).filter(|ours| {
-                        state.hash.as_ref() == Some(&nothing) && built_on == Some(*ours)
+                    let cut = ours.map(|(hash, _)| hash).filter(|ours| {
+                        state.hash.as_ref() == Some(&nothing)
+                            && self.built_on(worker, &key) == Some(ours.as_str())
                     });
-                    match cut {
-                        Some(ours) => cut_by.insert(key.clone(), ours.clone()),
-                        None => cut_by.remove(&key),
+                    changed |= match cut {
+                        Some(ours) => self.cut_from_copy(worker, &key, ours),
+                        None => self.uncut(worker, &key),
                     };
-                    read.remove(&key);
+                    let read = self.read.get(worker);
+                    if read.is_some_and(|read| read.contains_key(&key)) {
+                        self.read.entry(worker.to_owned()).or_default().remove(&key);
+                        changed = true;
+                    }
                 }
             }
         }
-        self.cut_by.retain(|_, cut| !cut.is_empty());
-        behind || self.said_by(worker) != before
+        if self.cut_by.values().any(BTreeMap::is_empty) {
+            self.cut_by.retain(|_, cut| !cut.is_empty());
+        }
+        changed
     }
 
-    /// What the ledger keeps of what `worker` said it holds: the files
-    /// it holds as this machine does, and those it holds cut to nothing.
-    fn said_by(&self, worker: &str) -> (Option<Files>, Option<BTreeMap<String, String>>) {
-        (
-            self.read.get(worker).cloned(),
-            self.cut_by.get(worker).cloned(),
-        )
+    /// Lets go the copies of file `key` sent `worker` before the one
+    /// it names in `state`, answering whether any went: a copy sent
+    /// it before the one it names is behind what it holds now, so one
+    /// it names after is its own writing.
+    fn sent_behind(&mut self, worker: &str, key: &str, state: &State) -> bool {
+        let sent = self.sent.get(worker).and_then(|sent| sent.get(key));
+        let named = |hash: &String| Some(hash) == state.hash.as_ref();
+        let Some(held @ 1..) = sent.and_then(|sent| sent.iter().position(named)) else {
+            return false;
+        };
+        if let Some(sent) = self.sent.get_mut(worker).and_then(|sent| sent.get_mut(key)) {
+            sent.drain(..held);
+        }
+        true
+    }
+
+    /// Keeps `worker` as holding file `key` cut to nothing from the
+    /// copy of this machine's that hashes to `ours`, answering
+    /// whether it wasn't kept so.
+    fn cut_from_copy(&mut self, worker: &str, key: &str, ours: String) -> bool {
+        if self.cut_from(worker, key) == Some(ours.as_str()) {
+            return false;
+        }
+        let cut_by = self.cut_by.entry(worker.to_owned()).or_default();
+        cut_by.insert(key.to_owned(), ours);
+        true
+    }
+
+    /// Keeps `worker` as holding file `key` cut to nothing no longer,
+    /// answering whether it was kept so.
+    fn uncut(&mut self, worker: &str, key: &str) -> bool {
+        let cut = self.cut_from(worker, key).is_some();
+        if cut {
+            self.cut_by
+                .entry(worker.to_owned())
+                .or_default()
+                .remove(key);
+        }
+        cut
     }
 
     /// The hash of the copy of this machine's that `worker` cut file
