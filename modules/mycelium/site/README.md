@@ -42,6 +42,7 @@ that day, in the look he took for Code (the web-design skill's
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
 | `clear.ts`     | whether a place is clear for a name, and what it keeps off  |
+| `grid.ts`      | the marks and lines near a box, from a grid laid once       |
 | `own.ts`       | where the name the keys are on stands, the one always said  |
 | `alike.ts`     | names cut to the same words, each cut to what sets it apart |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |

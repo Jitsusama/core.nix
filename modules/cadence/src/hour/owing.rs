@@ -1001,30 +1001,29 @@ fn routed(m: &Measure) -> bool {
 
 /// Whether `m` is a clean measure none of whose lines names an owner:
 /// code-health gave no one a file of it, or its lines are the changes
-/// behind the median of files, said bare (`measures::written`). The
+/// behind a median of the merges, said bare (`measures::written`). The
 /// hour asks its one owner of the whole, under the measure's own key.
 fn whole_clean(m: &Measure) -> bool {
     m.class == Class::Clean && !m.behind.iter().any(|line| line.contains(" · "))
 }
 
-/// Code-health's median whose changes are each its writer's: the
-/// minutes from a change's last commit to its merge.
-pub(super) const OF_WRITERS: &str = "edit-to-merge";
+/// Code-health's median of the minutes from a change's last commit to
+/// its merge.
+pub(super) const MINUTES_TO_MERGE: &str = "edit-to-merge";
 
-/// Code-health's median whose changes are its keeper's, whole: the
-/// files of behaviour the middle change touched.
-pub(super) const OF_ITS_KEEPER: &str = "files-per-change";
+/// Code-health's median of the files of behaviour a change touched.
+pub(super) const FILES_PER_CHANGE: &str = "files-per-change";
 
 /// Code-health's two medians of the merges, by the last part of a clean
 /// measure's key: those of its `merges::MEASURES` whose lines are
-/// changes. A slow change is its writer's where a landing names one,
-/// and the wide ones are their measure's keeper's, whole, said with no
-/// owner of their own (`measures::written`, which reads the two names
-/// from here). The second stays named here for the whole ask's due
-/// (`Filed::due_in`) and for the hour's lines that say an owner beside
-/// a wide change, as an ask filed with a writer before that was so
-/// does: it closes once the measure names none of theirs.
-const OF_CHANGES: [&str; 2] = [OF_WRITERS, OF_ITS_KEEPER];
+/// changes. The slow ones and the wide ones are each their measure's
+/// own, whole, said with no owner to ask beside them
+/// (`measures::written`, which reads the two names from here). Both
+/// stay named here for the whole ask's due (`Filed::due_in`) and for
+/// the lines that say an owner beside a change, as an ask filed with a
+/// writer or a folder's owner before that was so does: it closes once
+/// the measure names none of theirs.
+const OF_CHANGES: [&str; 2] = [MINUTES_TO_MERGE, FILES_PER_CHANGE];
 
 /// How the ask about an owner's changes behind a median closes.
 const CHANGES_CLOSE: &str =

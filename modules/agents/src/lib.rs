@@ -224,6 +224,7 @@ pub mod typed;
 pub mod unjoined;
 pub mod unreached;
 pub mod uses;
+pub mod uses_far;
 pub mod void;
 pub mod wants;
 pub mod watching;

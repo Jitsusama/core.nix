@@ -184,6 +184,7 @@ mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
+mod others;
 mod recall;
 /// A recall's bounds, as PROTOCOL.md says them in numbers laid by
 /// hand, for a test outside the crate to hold the document to.
@@ -254,6 +255,7 @@ mod unbegun;
 mod uncounted;
 mod unfenced_asking;
 mod waiting_here;
+mod watched;
 mod watches;
 mod weighed;
 use weighed::{Ask, Owing};
@@ -7743,18 +7745,6 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl MadeOf {
-    /// Whether all `other` is made of but its sessions and teams is
-    /// what this is: the weaving, the networks formed and the
-    /// machines', the receptors' and the builders' records.
-    fn but_from(&self, other: &Self) -> bool {
-        // The very weaving is the same networks, with none of them read.
-        let woven =
-            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        woven && self.formed == other.formed && self.records == other.records
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(
@@ -9795,17 +9785,6 @@ impl Inner {
     }
 }
 
-/// The file that says whether the person is at this machine, where
-/// the node is told one, watched from here on so that a change of it
-/// has each link the node keeps say this machine anew at once
-/// ([`link::here_watch`]) rather than at its next keep.
-fn watched_here(file: Option<PathBuf>, asks: &Asks) -> Option<PathBuf> {
-    if let Some(file) = &file {
-        tokio::spawn(link::here_watch::keep(file.clone(), asks.clone()));
-    }
-    file
-}
-
 /// This machine's own health, kept as its health daemon at `socket`, if
 /// it has one, says it.
 fn keep_own_health(socket: Option<PathBuf>) -> own_health::Slot {
@@ -10157,11 +10136,11 @@ impl<S: Store> Shared<S> {
             realm: hello.realm.clone(),
             starter: starter.map(Arc::new),
             fences_held,
-            here_mark: watched_here(here_mark, &asks),
+            here_mark: watched::here(here_mark, &asks),
             holds_kept,
             after_boot,
             counts_busy,
-            queue_record: queue_record.map(|file| {
+            queue_record: watched::lacks(queue_record, &asks).map(|file| {
                 Arc::new(ToldQueue {
                     file,
                     fault: Mutex::default(),
@@ -11515,6 +11494,7 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
+        self.stand_again(&stand, now);
         self.takes_leavings(&gone, &|one| seen(one, None), now);
         let rules: &[&str] = if has_sessions {
             &every::SEATED
@@ -11548,8 +11528,7 @@ impl<S: Store> Shared<S> {
     /// it went to started it, which alone names that machine; and
     /// another machine's own word of it standing there, as `stands`
     /// says. The first three count only where written no earlier
-    /// than `since`, when the hold the session is kept in began
-    /// ([`ended::signs`]).
+    /// than `since`, what the session is held to ([`ended::signs`]).
     fn left_for(
         &self,
         (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),
@@ -13562,52 +13541,6 @@ impl<S: Store> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(here.clone());
         self.said.machines_moved();
         here.power
-    }
-
-    /// Each other machine of the realm that hasn't left, as its links last
-    /// carried it, held for agents where this node names it a room
-    /// ([`made::Book::agent_machines`]), reaching and refusing as its maker
-    /// marked it ([`demand::Demand::mark`]), and tainted as its taints
-    /// file and the cordons it hears say (`demand/heard.rs`). One stopped
-    /// reads so only where [`Shared::stop_stands`], else out of reach, so
-    /// placement and a start waiting for a redial judge a stop as health
-    /// does. One no way in names any more ([`given::Unnamed`]) is left
-    /// out, so it reads out of reach on no run after its way went,
-    /// unless the book holds a make of it, may have lost one, or names
-    /// it a room.
-    fn others(&self) -> Vec<facts::Machine> {
-        let now = jiff::Timestamp::now();
-        let shared = self.book.agent_machines();
-        let made::Ends { until, doubt } = self.book.ends();
-        let booked =
-            |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
-        let mut unnamed = self.run.unnamed(&self.store);
-        // Its own and those that left are the store's to leave out,
-        // which copies no row it doesn't answer.
-        let (staying, tainted) = self.tainted(self.store.machines_staying(&self.machine, now));
-        (staying.into_iter())
-            .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
-            .map(|mut one| {
-                // Held as the node names it, set both ways, so a carry
-                // takes a room as placement does and nothing a machine
-                // says of itself counts.
-                one.held_for = if shared.contains(&one.name) {
-                    facts::HeldFor::Agents
-                } else {
-                    facts::HeldFor::AsBooked
-                };
-                // How much its cells talked orders this node's hubs
-                // ([`Self::talk_said`]) and is served to nobody.
-                one.talked = None;
-                self.unless_stop_stands(&mut one);
-                self.demand.mark(&mut one, &doubt);
-                // After its marks, so a `world` taint the file gives never
-                // joins those the marks keep till the machine is let go:
-                // the file's taints last only while it names them.
-                demand::taint(&mut one, &tainted);
-                one
-            })
-            .collect()
     }
 
     /// What health says of `machine`, another machine of the realm, as a
@@ -18043,9 +17976,9 @@ impl<S: Store> Shared<S> {
             Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         let (store, logs) = (self.store.clone(), self.logs.clone());
-        let (orchestrations, carries) = (self.orchestrations.clone(), self.carries.clone());
-        // What tells who orchestrates is read off the node's thread
-        // ([`Self::looks_by`]), with each seat's fence on a room.
+        let carries = self.carries.clone();
+        // What the look goes by is read off the node's thread
+        // ([`Self::looks_by`]).
         let here_cloned: Vec<Session> = here.iter().copied().cloned().collect();
         let machine = self.machine.clone();
         let node = self.clone();
@@ -18055,18 +17988,8 @@ impl<S: Store> Shared<S> {
         let bound = self.eased_bound(&here, &machines);
         let read = tokio::task::spawn_blocking(move || {
             let unparked = unparked_among(&parks, &hold::held(&node.held));
-            let (quests, by_hold) = node.looks_by(&here_cloned);
-            let easing::Records {
-                orchestrators,
-                kept_eases,
-                failed,
-            } = easing::records(
-                &orchestrations,
-                quests.as_deref().map_err(Clone::clone),
-                &carries,
-                &machine,
-                now,
-            );
+            let (serves, by_hold) = node.looks_by(&here_cloned);
+            let easing::Records { kept_eases, failed } = easing::records(&carries, &machine, now);
             let holdings = store.holdings();
             let queued = place::queue()
                 .map(|queue| room::queued_by(&queue, now.as_second()))
@@ -18078,8 +18001,9 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let kept_from = node.eased_to_no_more(&bound, &full, by_hold.is_some());
-            let looked = (holdings, queued, sizes, (orchestrators, by_hold), unparked);
+            let for_agents = matches!(by_hold, Ok(Some(_)));
+            let kept_from = node.eased_to_no_more(&bound, &full, for_agents);
+            let looked = (holdings, queued, sizes, (serves, by_hold), unparked);
             let kept = (kept_eases, kept_from, failed);
             (looked, holds, kept, on_way, sampler)
         })
@@ -18087,8 +18011,12 @@ impl<S: Store> Shared<S> {
         let Ok((looked, holds, (kept_eases, kept_from, failed), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
-        let (holdings, queued, sizes, (orchestrators, by_hold), unparked) = looked;
-        easing.by_claims(by_hold.is_some());
+        let (holdings, queued, sizes, (serves, by_hold), unparked) = looked;
+        easing.serves_hyphae(serves);
+        let (by_hold, carries_none) = match by_hold {
+            Ok(by_hold) => (by_hold, None),
+            Err(why) => (None, Some(why)),
+        };
         let fences = by_hold.unwrap_or(fences);
         let looked = easing::Looked {
             sessions: &sessions,
@@ -18097,9 +18025,7 @@ impl<S: Store> Shared<S> {
             queued: &queued,
             unparked: &unparked,
             sizes: &sizes,
-            orchestrators: orchestrators.as_ref().ok(),
             boot: self.boot.id.as_deref(),
-            began: self.boot.began,
             now,
         };
         let cells = easing::cells(&self.machine, &looked);
@@ -18110,15 +18036,16 @@ impl<S: Store> Shared<S> {
             machines.retain(|one| one.name == self.machine || only.contains(&one.name));
         }
         let here = ease::Here::of(&self.machine, &machines, &loads, onto, self.guarded.word());
-        easing.doubt(orchestrators.err());
         easing.on_way(on_way, now);
         easing.kept_from(kept_from);
         easing.failed(failed);
         // Its own carry is refused whole while the person's stop of
         // agents' starts stands, so its look is told and chooses none.
         // One that shares no quest refuses each too, and its look
-        // isn't told: such a node isn't run to carry.
-        easing.carries_none(self.starts_as_an_agent().err());
+        // isn't told: such a node isn't run to carry. So does one
+        // that can take no session by its hypha
+        // ([`Self::looks_by`]), and its look is told.
+        easing.carries_none(self.starts_as_an_agent().err().or(carries_none));
         let line = easing.look(&here, reading, cells, &holds, kept_eases, now);
         self.lock().turns.short(easing.still_short());
         (line, sampler)
@@ -18128,7 +18055,7 @@ impl<S: Store> Shared<S> {
     /// it reads for itself the machine that made it
     /// ([`Self::unread_as_its_maker`]) and its sessions run as an
     /// account of their own. Its maker starts a room serving none,
-    /// so who holds or orchestrates its seats is told here by less
+    /// so who holds its sessions is told here by less
     /// than that record. A machine nobody made that serves none is
     /// one set up short, and is told nothing by this.
     ///
@@ -18167,32 +18094,40 @@ impl<S: Store> Shared<S> {
         Ok(true)
     }
 
-    /// What a look on this node tells who orchestrates by: the
-    /// quests' records it serves, read whole, or why it can't tell.
-    /// One that serves none can't, as before, but a room
-    /// ([`Self::made_serving_none`]), whose look until then chose
-    /// nobody: it is told by this node's own record of
-    /// orchestrations and its lanes' words alone
-    /// ([`easing::BY_CLAIMS`]), so by no quest's record, and with
-    /// that comes the fence each of `seats`, its sessions here, is
-    /// carried in ([`Self::sessions_fences`]), in place of what a
-    /// process shows. What it costs: a seat only the quests' record
-    /// at home names as orchestrating is chosen on a room as any
-    /// seat is, to be carried, and so a room's look puts no seat to
-    /// sleep ([`easing::SLEEPS_NONE`]). It reads files, so it is
-    /// asked off the node's thread.
-    fn looks_by(
-        &self,
-        sessions: &[Session],
-    ) -> (Result<Vec<serde_json::Value>, String>, Option<FencesById>) {
+    /// What a look on this node goes by: whether it serves a list
+    /// of hyphae, and then the fence each of `sessions`, those
+    /// here, is carried in where a process doesn't show it, or why
+    /// its node carries no session at all to ease the machine, as
+    /// the carry itself would refuse each ([`Self::eases_by`]). A
+    /// node that serves the list takes a session by the hypha the
+    /// list holds it in, so it carries none while the list can't
+    /// be read whole. One that serves none carries none either,
+    /// but a machine another made ([`Self::made_serving_none`]):
+    /// there a session is taken by what it says of itself, in the
+    /// fence its hold was started in ([`Self::sessions_fences`]).
+    /// A look on a node serving none puts no session to sleep
+    /// ([`easing::SLEEPS_NONE`]). It reads files, so it is asked
+    /// off the node's thread.
+    fn looks_by(&self, sessions: &[Session]) -> (bool, Result<Option<FencesById>, String>) {
+        let here = &self.machine;
         if let Some(read) = self.served.records_whole("quest") {
-            return (read.map(|quests| quests.into_values().collect()), None);
+            let read = read.map(|_| None).map_err(|why| {
+                format!(
+                    "the harness's list of hyphae can't be read ({why}), so {here} carries \
+                     no session to ease itself"
+                )
+            });
+            return (true, read);
         }
-        match self.made_serving_none() {
-            Ok(true) => (Ok(Vec::new()), Some(self.sessions_fences(sessions))),
-            Ok(false) => (Err("this node serves no list of hyphae".to_owned()), None),
-            Err(why) => (Err(why), None),
-        }
+        let by = match self.made_serving_none() {
+            Ok(true) => Ok(Some(self.sessions_fences(sessions))),
+            Ok(false) => Err(format!(
+                "this node serves no list of hyphae, so {here} carries no session to ease \
+                 itself"
+            )),
+            Err(why) => Err(format!("{here} carries no session to ease itself: {why}")),
+        };
+        (false, by)
     }
 
     /// The fence each of `seats`, a room's sessions, is carried in
@@ -56016,10 +55951,6 @@ esac
             "a lone machine has nowhere to ease to: {line}"
         );
         assert!(line["reading"]["held"].is_array(), "{line}");
-        assert_eq!(
-            line["orchestrators_unknown"], "this node serves no list of hyphae",
-            "a node serving no quests' record can't tell who orchestrates: {line}"
-        );
         stop.send(()).expect("the node still runs");
         node.await.expect("the node ends").expect("the node ran");
         assert!(

@@ -285,6 +285,13 @@ function answerOf(
  * Ask on screen: one question as a list, several as tabs. Answers what
  * was picked, or nothing when the person cancelled or `closer` closed it.
  */
+/** What a question's record says where its call was stopped while it stood. */
+const STOPPED_VERDICT = "taken back, its call stopped";
+
+/** What the model is told of questions whose call was stopped while they stood. */
+const STOPPED_SAID =
+	"Not answered: the call that asked was stopped while its questions stood, so they were taken back and the user is asked nothing. Ask again if they are still wanted.";
+
 async function answersOnScreen(
 	ctx: ExtensionContext,
 	questions: Question[],
@@ -392,7 +399,7 @@ export default function ask(pi: ExtensionAPI) {
 			"Ask the user one or more questions. Use for clarifying requirements, getting preferences, or confirming decisions. For single questions, shows a simple option list. For multiple questions, shows a tab-based interface. Give each question the context it needs to be answered cold and a recommended option; while the user is away the recommendation is taken without asking.",
 		parameters: AskParams,
 
-		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			// Ahead of an absence: a recommendation taken there is kept for
 			// a return, and a session started with no person has none.
 			if (noPersonHere()) return errorResult(noPersonSaid("asked"));
@@ -446,9 +453,16 @@ export default function ask(pi: ExtensionAPI) {
 					absent: () => absence(runtimeDir()),
 				},
 			);
+			// A call stopped asks nobody: its questions come down with it,
+			// as a script stopped in the background takes back what it asked.
+			const callStopped = (): void => closing.abort();
+			if (signal?.aborted) closing.abort();
+			else signal?.addEventListener("abort", callStopped, { once: true });
 			const closer: PromptCloser = {
 				signal: closing.signal,
-				verdict: `${OUTCOME_GLYPH.cancelled} ${PARKED_SAID}`,
+				get verdict() {
+					return `${OUTCOME_GLYPH.cancelled} ${signal?.aborted && !parkedFor ? STOPPED_VERDICT : PARKED_SAID}`;
+				},
 			};
 			try {
 				const answers = await answersOnScreen(ctx, questions, closer);
@@ -457,13 +471,19 @@ export default function ask(pi: ExtensionAPI) {
 				}
 				if (!answers) {
 					return {
-						content: [{ type: "text", text: "User cancelled" }],
+						content: [
+							{
+								type: "text",
+								text: signal?.aborted ? STOPPED_SAID : "User cancelled",
+							},
+						],
 						details: { questions, answers: [], cancelled: true },
 					};
 				}
 				return answered(questions, answers);
 			} finally {
 				stopWatching();
+				signal?.removeEventListener("abort", callStopped);
 			}
 		},
 

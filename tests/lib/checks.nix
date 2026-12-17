@@ -396,32 +396,52 @@ in
     script = ./macos-tools-test.sh;
   };
 }
-# Held where Nix lays a flake's tree in the store before it evaluates it, as
-# the cloud machines' does, whose roots the second copies filled. The Mac's
-# reads a tree lazily (its `lazy-trees` read true on 17 December 2026), and
-# a tree read so need not lie in the store at all, so the first line below
-# is promised of no head there.
+# Among Linux's checks, since it was the cloud machines' roots the second
+# copies filled.
 // onLinux {
   # A check that reads the whole tree reads the copy its flake made
   # (tests/rules/as-stored.nix), where a path put in a string writes a
   # second. Each line is one way the helper could go wrong: handing over
   # another copy, handing a build a path it was never told to read first,
-  # renaming a folder's copy, building what it was only to pass on, or
-  # changing a word. Without it a helper that stopped finding the tree's
-  # entry would cost each head its tree twice again with nothing to say so.
-  # Decided as it is evaluated, so a head it holds of builds nothing.
+  # renaming a folder's copy, taking a set that reads as a store entry for
+  # a tree, or changing a word. Without it a helper that stopped finding
+  # the tree's entry would cost each head its tree twice again with nothing
+  # to say so. Decided as it is evaluated, so a head it holds of builds
+  # nothing. The tree is held to the one copy the store makes of it whole
+  # under its entry's name, and not to the path it says it lies at, since
+  # the Nix that evaluates Linux's checks may be a Mac's, which reads a tree
+  # lazily and says it lies at a store path of its own making. Determinate
+  # Nix 3.20.0 with `lazy-trees` on, evaluating this check on 17 December
+  # 2026, said so, and gave that one copy the path any other Nix lays the
+  # tree at; a copy cut or filtered under the same name comes to another.
   a-tree-read-whole-is-in-the-store-once =
     let
       asStored = import ../rules/as-stored.nix;
       whole = "${asStored ../..}";
       came = builtins.unsafeDiscardStringContext whole;
       lies = toString ../..;
-      unbuilt = pkgs.writeText "handed-on-unbuilt" "";
+      # Whether the tree lies in the store as a whole entry, told by the
+      # folder it lies in and not by the helper's own pattern, so that the
+      # two can disagree; and that entry's name, past its hash and a dash.
+      inStore = dirOf lies == builtins.storeDir;
+      name = builtins.substring 33 (-1) (baseNameOf lies);
+      # The one copy the store makes of the whole tree under that name.
+      once = builtins.unsafeDiscardStringContext (
+        builtins.path {
+          path = ../..;
+          inherit name;
+        }
+      );
+      # What reads as a store entry and is no path, as a build's result does.
+      result.outPath = lies;
       said = {
-        "the whole tree comes to ${lies}, where it lies, not ${came}" = came == lies;
-        "a build handed the tree is told to read it first" = builtins.hasContext whole;
+        "the whole tree, at ${lies}, comes as the one copy the store holds of it, not as ${came}" =
+          if inStore then came == once else asStored ../.. == ../..;
+        "a build handed the tree is told to read it first" = builtins.hasAttr came (
+          builtins.getContext whole
+        );
         "a folder inside the tree is copied under its own name" = "${asStored ./.}" == "${./.}";
-        "a derivation is handed on as it came, unbuilt" = asStored unbuilt == unbuilt;
+        "a set that reads as a store entry is handed on as it came" = asStored result == result;
         "a word that is no path is handed on as it came" = asStored "a word" == "a word";
       };
       untrue = builtins.filter (thing: !said.${thing}) (builtins.attrNames said);

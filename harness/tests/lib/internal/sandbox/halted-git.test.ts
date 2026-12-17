@@ -37,6 +37,7 @@ import {
 	git,
 	withoutGitSettings,
 } from "../../../support/git-fixture.ts";
+import { roomAt } from "../../../support/room-disk.ts";
 
 let home: string;
 let trees: string;
@@ -87,7 +88,7 @@ const fenced = (): GitRules => ({
 	home,
 	fenced: true,
 	trees,
-	room: join(home, "no-room"),
+	room: roomAt(join(home, "no-room")),
 });
 
 /** Whether the planted program ran. */
@@ -356,12 +357,12 @@ describe("a series of picks, reverts or patches kept where a sandboxed command w
 describe("a halted rebase kept in a room's repository, which every lane there writes", () => {
 	it("isn't carried on past a step that runs a program", async () => {
 		const room = join(home, "room");
-		mkdirSync(join(room, "world.git", "objects"), { recursive: true });
-		const world = join(room, "home", "world", "git");
+		mkdirSync(join(room, "reef.git", "objects"), { recursive: true });
+		const world = join(room, "home", "basin", "git");
 		mkdirSync(world, { recursive: true });
 		cpSync(template, world, { recursive: true });
 		await halt(world);
-		const onARoom = { ...fenced(), room };
+		const onARoom = { ...fenced(), room: roomAt(room) };
 		const before = gitRun(world, ["rebase", "--continue"], onARoom);
 		appendFileSync(
 			join(world, ".git", "rebase-merge", "git-rebase-todo"),

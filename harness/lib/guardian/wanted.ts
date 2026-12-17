@@ -136,6 +136,7 @@ import {
 	readKeptRows,
 	sweepKeptRows,
 	takeKeptRows,
+	touchKeptRows,
 	writeKeptRows,
 } from "./kept-rows.ts";
 
@@ -439,6 +440,11 @@ export function tellHeldThrough(
  * stood under that one's start, and keeps it once that one is gone.
  * Where `kept` says the count they answered it under (`past`), it
  * is said a start's count past that one.
+ * One raised again `through` a start has its want begin when `kept`
+ * says though another approval of this process began it first, as a
+ * look laid on disk does where its extension starts before this
+ * one: the park named the row by that start, and so does the answer
+ * that woke the session.
  * Answers what reads its name beside what lowers it.
  */
 function raiseRow(
@@ -448,6 +454,7 @@ function raiseRow(
 	at: number,
 	row: HeldRow,
 	kept: Pick<KeptRow, "raised" | "began"> & { readonly past?: number } = {},
+	through = false,
 ): Pick<Held, "lower" | "named"> {
 	const now = row.now ?? Date.now;
 	const wants = row.wants ?? sessionWants();
@@ -526,15 +533,25 @@ function raiseRow(
 		`${changed}A session holds this for your word, since ${row.since ?? "no line you typed asks for it"}: ${what}. "${named}" is your word for it, good for half an hour, and the session does it at once.${row.more === undefined ? "" : ` ${row.more}`} "${leave}" leaves it undone and tells the session so.`,
 		false,
 		false,
-		moreOf(kept),
+		moreOf(kept, through),
 	);
 	return { lower, named: () => wants.namedAs?.(lower) };
 }
 
-/** The count a row is said under again, or past, as `kept` says one. */
-function moreOf(kept: { readonly raised?: number; readonly past?: number }) {
+/**
+ * The count a row is said under again, or past, as `kept` says one,
+ * and that it is raised `through` a start where `kept` says the
+ * start its want was kept under.
+ */
+function moreOf(
+	kept: Pick<KeptRow, "raised" | "began"> & { readonly past?: number },
+	through: boolean,
+) {
 	if (kept.past !== undefined) return { past: kept.past };
-	return kept.raised === undefined ? undefined : { raised: kept.raised };
+	if (kept.raised === undefined) return undefined;
+	return through && kept.began !== undefined
+		? { raised: kept.raised, through: true as const }
+		: { raised: kept.raised };
 }
 
 /**
@@ -676,7 +693,10 @@ function standChanged(
  * onto a fresh one, takes that one's rows first, named by `before`.
  * The file is written only where what stands differs from what it
  * said, so one that couldn't be read is left as it lies, and so is
- * one a row of which couldn't be said: the next start says it. A
+ * one a row of which couldn't be said: the next start says it. One
+ * left unwritten is dated from this start all the same, since a
+ * file goes by how long nothing wrote to it and a session that
+ * still starts is not gone. A
  * row this process held before keeps the time it has stood from, so
  * a park taken back holds the next park no longer. `row` gives
  * the wants and the clock, where they are not the session's own. The
@@ -732,6 +752,7 @@ function raiseKept(
 				at,
 				{ ...words, typed, ...row, ...byLine },
 				kept,
+				true,
 			);
 			state.held.set(key, {
 				what,
@@ -755,6 +776,8 @@ function raiseKept(
 	}
 	const stands = rowsOf(state);
 	if (!unsaid && !isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
+	// Nothing written: the file is still of a session that started now.
+	else touchKeptRows(id, now);
 	sweepKeptRows(now, GONE_FOR_MS, id);
 }
 

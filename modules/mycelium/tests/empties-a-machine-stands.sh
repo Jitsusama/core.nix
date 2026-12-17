@@ -9,7 +9,9 @@
 # back, a quest once; a session judged again at each look while its
 # order stands, and passed over by that judging, has its order taken
 # back then; a node whose answer says no time is asked each
-# time round as before, and nothing of it is taken back; and an
+# time round as before, and nothing of it is taken back; a mycelium
+# that takes no `--stands` is said so once and asked each carry
+# without it; and an
 # emptying called off takes back the order of each quest on the
 # machine left, saying what the node answered and ending 0 whatever
 # that was. How a session is moved is held in empties-a-machine.sh.
@@ -191,6 +193,26 @@ carries 2 "$case"
 taken_back 0 "$case"
 never_says "its order stands" "$case"
 
+# A mycelium from before a carry's order stood refuses `--stands` on
+# its own usage: that is no refusal of the carry, so it is said once
+# and each carry is asked without the word, that one again and every
+# one after it.
+case="a mycelium that takes no --stands"
+fresh
+listing "$one" "$other"
+touch "$WORK/no-stands"
+run --all
+ends 0 "$case"
+asked "carry Q-ONE $carry" "$case"
+asked "carry Q-ONE --to osprey --why emptying a machine" "$case"
+asked "carry Q-TWO --to osprey --why emptying a machine" "$case"
+carries 3 "$case"
+said_times "this machine's mycelium takes no --stands" 1 "$case"
+says "moved skiff to osprey" "$case"
+says "moved tern to osprey" "$case"
+never_says "its carry was refused" "$case"
+taken_back 0 "$case"
+
 # A taking back the node refuses is said and ends no run otherwise.
 case="a taking back the node refuses"
 fresh
@@ -253,6 +275,14 @@ echo "skiff takes back only a carry that a program in an agents' unit asked" \
 calls_off "$own"
 ends 0 "$case"
 says "the order of Q-ONE to osprey isn't taken back, and lapses at its time: skiff takes back only" \
+	"$case"
+case="called off beside a mycelium that takes no --withdrawn"
+fresh
+listing "$one"
+touch "$WORK/no-stands"
+calls_off "$own"
+ends 0 "$case"
+says "the order of Q-ONE to osprey isn't taken back, and lapses at its time: this machine's mycelium takes no --withdrawn" \
 	"$case"
 
 echo "empties-a-machine-stands: every case held"
