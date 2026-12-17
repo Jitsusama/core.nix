@@ -615,12 +615,16 @@ async function dispatch(
 			// Whether a row stands for their word is read, not taken from the call.
 			keepAskedAtSeal(state, before, keptRowOf(row));
 			if (held) return held;
+			const session = currentSessionId(ctx, undefined);
 			const sealed = await concludeOrRetire(
 				state,
 				params.action,
 				params,
 				signal,
 				rewordedAtSeal(state, ctx, params.action, params),
+				// Where this session's commands start, so a carried tree's git
+				// runs where they do.
+				session ? { session, cwd: ctx.cwd } : undefined,
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
