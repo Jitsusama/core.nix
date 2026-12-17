@@ -14,6 +14,14 @@ What `../acts.rs` keeps apart from itself:
   what refuses a session of another, one the node holds no hypha of,
   and every asker of a row that names none or what is no id. Its
   cases are in `names_hyphae.rs` and with the node's.
+- `input.rs`: the input an act is fed of whoever asks it where its
+  machine says it is fed any (`takes.input`). The most bytes a row
+  may name, what holds the count an ask says to them, and what
+  refuses input for an act that is fed none, more than its row's
+  most, a strictly fenced asker's, one the judge of what leaves a
+  machine keeps, every asker of a row that names no such count,
+  and a node from before the key. Its cases are in
+  `takes_input.rs` and with the node's.
 - `left_out.rs`: the cases of a row left out for a cause its node
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, what whoever

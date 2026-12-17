@@ -35,6 +35,7 @@ pub mod handed;
 #[cfg(test)]
 mod hands_a_file;
 pub mod hyphae;
+pub mod input;
 #[cfg(test)]
 mod left_out;
 pub mod most_a_line;
@@ -135,8 +136,8 @@ pub struct Act {
     /// any ([`hyphae`]): left out, it runs for any session.
     #[serde(default)]
     pub hyphae: Option<Vec<String>>,
-    /// The one word it takes of whoever asks, where it takes one
-    /// ([`takes`]): left out, it takes none.
+    /// The one word it takes of whoever asks ([`takes`]) and the
+    /// input it is fed ([`input`]): left out, it takes neither.
     #[serde(default, deserialize_with = "takes::declared")]
     pub takes: Option<takes::Takes>,
     /// Whether it hands its asker a file ([`handed`]): written as
@@ -220,8 +221,8 @@ pub fn asked(file: &Path, name: &str, declarers: &[u32], machine: &str) -> Resul
     if act.hyphae.as_deref().is_some_and(hyphae::unnamed) {
         return Err(hyphae::refuses_all(machine, name));
     }
-    if (act.takes.as_ref()).is_some_and(|takes| takes.https.is_empty()) {
-        return Err(takes::refuses_all(machine, name));
+    if let Some(why) = (act.takes.as_ref()).and_then(|takes| takes.unread(machine, name)) {
+        return Err(why);
     }
     Ok(act.clone())
 }

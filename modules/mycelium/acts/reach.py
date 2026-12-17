@@ -101,8 +101,10 @@ async def outside(hosts: frozenset[str], words: list[str]) -> int:
         # What is started holds their end by the same number: a
         # descriptor passed on is one it inherits.
         handed = {**os.environ, HANDS: str(theirs.fileno())}
+        # Its standard input is this program's own: nothing where the
+        # act is fed none, and what its node feeds it where it is.
         started = await asyncio.create_subprocess_exec(
-            *words, env=handed, pass_fds=[theirs.fileno()], stdin=asyncio.subprocess.DEVNULL
+            *words, env=handed, pass_fds=[theirs.fileno()]
         )
         theirs.close()
         loop = asyncio.get_running_loop()

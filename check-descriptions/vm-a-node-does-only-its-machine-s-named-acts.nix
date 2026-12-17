@@ -8,5 +8,6 @@
   the account's home or the machine's /tmp and sees no network but a loopback of its own;
   and one that takes a word and reaches a host is handed the word whole, sees of the
   account's home only what it names, and is joined to port 443 of that host and to no other
-  host, port or plain page
+  host, port or plain page; and one that is fed reads its asker's input behind that fence,
+  while one that is fed nothing reads none of it
 ''
