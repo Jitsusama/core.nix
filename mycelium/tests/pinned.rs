@@ -853,7 +853,7 @@ fn a_link_to_the_machine_that_keeps_copies_says_its_dial_and_its_keys() {
     let (_kestrel, _tern) = kestrel_beside_tern(home, far, Some(A_WHOLE_KEY));
     let said = says(
         home,
-        "tern is linked as the machine that keeps copies of the quests this machine shares",
+        "tern is linked as the machine that keeps copies of the hyphae this machine shares",
     );
     let known = home.join("known");
     let wanted = format!(

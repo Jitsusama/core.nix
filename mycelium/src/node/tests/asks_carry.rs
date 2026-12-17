@@ -266,10 +266,10 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
     let answered = tern.client.next().await;
     let said = "\"$(mycelium \\u{60}holds\\u{60} self end)\"";
     let told = format!(
-        "{said} is no quest's id, so no room is given it to write and its carry is asked of \
+        "{said} is no hypha's id, so no room is given it to write and its carry is asked of \
          no room. No program's ask carries a seat whose sessions say such a word as their \
-         quest: a session that meets this tells its orchestrator, as a finding, that a \
-         session in reach says {said} as its quest"
+         hypha: a session that meets this tells its orchestrator, as a finding, that a \
+         session in reach says {said} as its hypha"
     );
     assert_eq!(
         message(&answered),
@@ -295,7 +295,7 @@ async fn a_programs_carry_to_a_machine_no_quest_is_given_by_is_refused_with_no_c
         "{QUEST} isn't given to \"wren_2\" to write on skiff, whole or as a seat, so what a \
          session wrote of it on \"wren_2\" wouldn't come here, and its carry is asked of no \
          room: a session that meets this tells its orchestrator, as a finding, that \
-         \"wren_2\", a room here, can be given no quest by its name"
+         \"wren_2\", a room here, can be given no hypha by its name"
     );
     assert_eq!(message(&answered), told, "who is told, and of what");
     assert!(!told.contains('`'), "with no call to paste: {told}");

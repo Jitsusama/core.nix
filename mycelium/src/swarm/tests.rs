@@ -903,7 +903,7 @@ fn a_name_a_quest_gave_and_that_is_held_back_says_why_it_reaches_no_team() {
     assert_eq!(
         team(&held, "tide;plan", &look()),
         Err(
-            "no team is named tide;plan: Harbour's quest gives it that name, held back as it \
+            "no team is named tide;plan: Harbour's hypha gives it that name, held back as it \
              can't be typed as it's drawn; ask for it by its address, HARBOR"
                 .to_owned()
         ),
@@ -940,7 +940,7 @@ fn a_held_back_team_whose_title_holds_its_name_is_reached_by_its_address() {
     assert_eq!(
         team(&held, "tide;plan", &look()),
         Err(format!(
-            "no team is named tide;plan: Tide;plan's quest gives it that name, {UNTYPABLE}; \
+            "no team is named tide;plan: Tide;plan's hypha gives it that name, {UNTYPABLE}; \
              ask for it by its address, HARBOR"
         )),
         "a held-back name named no way to reach its team"
@@ -985,7 +985,7 @@ fn a_name_a_quest_gave_and_that_is_refused_keeps_any_drawn_alike_from_another() 
             assert_eq!(
                 team(&twins, asked, &look()),
                 Err(format!(
-                    "no team is named {asked}: the quests of Reef and Harbour each give their \
+                    "no team is named {asked}: the hyphae of Reef and Harbour each give their \
                      team that name, held back for Reef {DRAWN_ALIKE}, and for Harbour {why}; \
                      ask for one by its address, REEF01 or HARBOR"
                 )),
@@ -1005,7 +1005,7 @@ fn a_name_a_quest_gave_and_that_is_refused_keeps_any_drawn_alike_from_another() 
     assert_eq!(
         team(&drawn, "kelp", &look()),
         Err(format!(
-            "no team is named kelp: Harbour's quest gives it that name, {UNTYPABLE}; ask for \
+            "no team is named kelp: Harbour's hypha gives it that name, {UNTYPABLE}; ask for \
              it by its address, HARBOR"
         )),
         "kelp reached Kelp beside ke\u{1C0}p"

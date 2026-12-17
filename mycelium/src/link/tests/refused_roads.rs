@@ -43,7 +43,7 @@ fn gate_saying(more: Value) -> Start {
 #[tokio::test]
 async fn a_gate_refused_for_how_it_was_asked_says_how_the_same_gate_is_asked_again() {
     let quest = "QEST-20261124-SKIFF1";
-    let shaped = "ask it again with a quest's id and then forty lowercase hex digits, and \
+    let shaped = "ask it again with a hypha's id and then forty lowercase hex digits, and \
                   nothing after them";
     let asked = vec![
         gate_saying(json!({"command": ["nix-offload", "answer", quest]})),
@@ -53,7 +53,7 @@ async fn a_gate_refused_for_how_it_was_asked_says_how_the_same_gate_is_asked_aga
     ];
     let said = [
         format!(
-            "a gate takes a quest and a commit, a lend a quest and an id (arguments): {shaped}"
+            "a gate takes a hypha and a commit, a lend a hypha and an id (arguments): {shaped}"
         ),
         format!("that names no quest (quest): {shaped}"),
         format!("a commit or a lend's id is forty lowercase hex digits (commit): {shaped}"),
@@ -78,8 +78,8 @@ async fn a_gate_of_a_quest_not_given_says_that_no_ask_does_it_and_whom_its_asker
     assert_eq!(
         starts_of_tern(Some("tern\n"), vec![ungiven]).await,
         vec![Err(format!(
-            "{STARTS_NONE}that quest wasn't given to it here (not-given): {NO_WORKERS}tern \
-             asked skiff a gate or a lend of a quest it wasn't given"
+            "{STARTS_NONE}that hypha wasn't given to it here (not-given): {NO_WORKERS}tern \
+             asked skiff a gate or a lend of a hypha it wasn't given"
         ))],
         "a gate of a quest skiff never gave tern is refused in words that leave tern's \
          session to ask again, or to ask the person"
@@ -170,7 +170,7 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     assert_eq!(
         (asks.entries("tern", entries, Some(by)).await).map(|_| ()),
         Err(format!(
-            "{}: {tells}; until then ask the quest of the session they are of",
+            "{}: {tells}; until then ask the hypha of the session they are of",
             too_old_to(cannot)
         )),
         "a session's ask is put to no end that would pass over which session asks"
@@ -320,7 +320,7 @@ async fn an_ask_that_says_no_cell_made_it_of_an_end_too_old_for_it_is_told_why_a
             Ok(asks
                 .hypha("tern", "20KSI7", Some(view), "the worker's session in h1")
                 .await),
-            "answer a quest's view",
+            "answer a hypha's view",
         ),
     ];
     for (reply, cannot) in said {
@@ -646,8 +646,8 @@ async fn a_start_refused_a_worker_where_gates_are_answered_is_counted_by_why() {
             "it may ask only `nix-offload answer` or `nix-offload lend` (program): {for_a_start}"
         ),
         format!(
-            "that quest wasn't given to it here (not-given): {NO_WORKERS}tern asked skiff a \
-             gate or a lend of a quest it wasn't given"
+            "that hypha wasn't given to it here (not-given): {NO_WORKERS}tern asked skiff a \
+             gate or a lend of a hypha it wasn't given"
         ),
         "a gate runs in no folder of the asker's (folder): ask it again naming no folder"
             .to_owned(),
@@ -687,7 +687,7 @@ async fn a_run_refused_a_worker_for_its_input_or_its_folder_is_counted() {
                     itself";
     let no_folder = "skiff runs what a worker it dialled asks only where its own node puts it, \
                      and this names a folder: ask it again naming none, and it begins in a \
-                     scratch skiff keeps for its quest or for tern";
+                     scratch skiff keeps for its hypha or for tern";
     let refused: Vec<Reply> = [no_input, no_folder]
         .iter()
         .map(|why| Err((*why).to_owned()))

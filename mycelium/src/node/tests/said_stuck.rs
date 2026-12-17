@@ -190,7 +190,7 @@ async fn what_it_is_stuck_on_is_cut_to_one_short_line() {
     carried(&skiff, "0a52", "kestrel\nand a second line", 40);
     looks(&skiff);
     let whole =
-        format!("neither it nor its quest seen running on {far} 30 minutes after it was ordered");
+        format!("neither it nor its hypha seen running on {far} 30 minutes after it was ordered");
     assert!(
         whole.chars().count() > 120,
         "the case's line is longer than is said: {whole}"

@@ -16,7 +16,7 @@ use super::*;
 /// s-apart, where pi's folder is not believed.
 fn unread_quests(tree: &Path) -> Result<Ground, String> {
     Err(format!(
-        "{} held by s-apart, whose quests skiff's node does not read, pi's records of its \
+        "{} held by s-apart, whose hyphae skiff's node does not read, pi's records of its \
          sessions not being believed there. What mends it is skiff's node reading those \
          records again, which is for whoever keeps skiff to bring about. No run tern asks \
          is let into that work tree until then: {}",
@@ -193,7 +193,7 @@ fn a_folder_laid_as_a_link_is_not_read() {
         "pi's records behind a link name no quest, which the refusal says"
     );
     let link = "it can't be opened with no link followed at its name: ";
-    let told = said_since(before, "reads no session's quest");
+    let told = said_since(before, "reads no session's hypha");
     let opens = format!(
         "skiff's node reads no session's quest under {}: {link}",
         sessions.display()
@@ -238,7 +238,7 @@ fn pis_records_in_a_folder_its_group_may_write_name_no_quest_and_the_log_says_so
     let reason = "its group or anyone may write it, as its mode 0775 says, so what lies there \
                   is no one account's word";
     assert_eq!(
-        said_since(before, "reads no session's quest"),
+        said_since(before, "reads no session's hypha"),
         [unquested_for(&sessions, reason)],
         "and the log is told why once"
     );
@@ -273,7 +273,7 @@ fn pis_records_in_a_folder_another_account_owns_name_no_quest() {
     let reason = "an account other than the one that owns the folder of the work trees' \
                   records owns it, so what lies there is not that account's word";
     assert_eq!(
-        said_since(before, "reads no session's quest"),
+        said_since(before, "reads no session's hypha"),
         [unquested_for(theirs, reason)],
         "and the log is told whose the folder is"
     );

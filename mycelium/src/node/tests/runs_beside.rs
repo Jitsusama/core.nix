@@ -363,7 +363,7 @@ async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
         (
             "for what is no quest's id",
             |run| run.quest = Some("../../home".to_owned()),
-            "names no quest's scratch",
+            "names no hypha's scratch",
         ),
     ];
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -565,7 +565,7 @@ impl Met {
             self.opening += 1;
         } else if why.contains("can't be opened to be judged") {
             self.judging += 1;
-        } else if why.contains("isn't the scratch of its quest itself") {
+        } else if why.contains("isn't the scratch of its hypha itself") {
             self.read_back += 1;
         } else {
             self.otherwise += 1;
@@ -607,7 +607,7 @@ async fn a_machine_besides_run_begins_in_no_work_tree() {
     .expect("its holder's quest");
     let why = refused(&link, handed_on(BESIDE, SAYS_ITS_FENCE)).await;
     assert!(
-        why.contains("begins nowhere") && why.contains("isn't the scratch of its quest itself"),
+        why.contains("begins nowhere") && why.contains("isn't the scratch of its hypha itself"),
         "in a work tree, though shared with the room that asks, it runs nothing: {why}"
     );
 }

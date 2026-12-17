@@ -267,7 +267,7 @@ fn a_record_names_a_bound_of_sessions_each_once_by_an_id_of_a_bound() {
     assert_eq!(
         judged(&machine, &trees, &apart),
         Err(format!(
-            "{} held by s-apart, {longest}, where pi keeps no quest for s-apart, {longest}",
+            "{} held by s-apart, {longest}, where pi keeps no hypha for s-apart, {longest}",
             lies(&apart)
         )),
         "an id named twice, in one record or two, is one holder; one of 128 bytes is \
@@ -341,8 +341,8 @@ fn a_tree_more_sessions_hold_than_the_bound_is_refused_with_none_of_pis_records_
         judged(&machine, &found(&harness), &apart),
         Err(format!(
             "{} held by s-00, s-01, s-02, s-03, s-04, s-05, s-06, s-07 and 57 more, more \
-             sessions than the 64 whose quests skiff's node reads as it judges one run, so \
-             what quest each works isn't known. No run tern asks is let into that work \
+             sessions than the 64 whose hyphae skiff's node reads as it judges one run, so \
+             what hypha each works isn't known. No run tern asks is let into that work \
              tree while so many hold it: {}",
             lies(&apart),
             crate::acts::TELLS
@@ -365,7 +365,7 @@ fn a_refusal_by_anothers_records_says_eight_ids_of_a_kind_and_how_many_more() {
     assert_eq!(
         judged(&machine, &trees, &apart),
         Err(format!(
-            "{} held by {eight}, where pi keeps no quest for {eight}",
+            "{} held by {eight}, where pi keeps no hypha for {eight}",
             lies(&apart)
         )),
         "eight are each said"
@@ -374,7 +374,7 @@ fn a_refusal_by_anothers_records_says_eight_ids_of_a_kind_and_how_many_more() {
     assert_eq!(
         judged(&machine, &trees, &apart),
         Err(format!(
-            "{} held by {eight} and 1 more, where pi keeps no quest for {eight} and 1 more",
+            "{} held by {eight} and 1 more, where pi keeps no hypha for {eight} and 1 more",
             lies(&apart)
         )),
         "and of nine the first eight, and that there is one more"
