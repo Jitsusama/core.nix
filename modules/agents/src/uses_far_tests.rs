@@ -76,7 +76,10 @@ fn a_refusal_is_kept_in_the_nodes_words_on_one_line_and_no_reply_is_no_answer() 
     let refused = answer("heron", &ids(&["s-3"]), Some(&json!({"Err": why})), now);
     assert_eq!(refused.refused.as_deref(), Some(why), "as it was said");
     assert_eq!(refused.said, None, "and it says no session's");
-    let long = format!("heron answered\n\u{1b}[31m{}", "x".repeat(2 * WORDS_MOST));
+    // The escape is made rather than spelled: commands-agree reads this
+    // file as the command's own source, which draws no colour itself.
+    let escape = char::from(0x1b);
+    let long = format!("heron answered\n{escape}[31m{}", "x".repeat(2 * WORDS_MOST));
     let cut = answer("heron", &ids(&["s-3"]), Some(&json!({"Err": long})), now);
     let cut = cut.refused.expect("a refusal");
     assert!(
