@@ -33,7 +33,8 @@ of every session is here.
 - `wrote-on-hypha.ts`: whether the person wrote in a session on a
   hypha, read as it closes: the closing session's own log, then
   the logs of the sessions its record lists, without the lines
-  that only answered what a session asked them.
+  that only answered what a session asked them, which its Journey
+  names as it closes.
 - `held-as-theirs.ts`: the words a held close says of why the hypha
   is read as the person's, and what a hypha that stays open with
   no row is told: one nobody is named for, and one they may have

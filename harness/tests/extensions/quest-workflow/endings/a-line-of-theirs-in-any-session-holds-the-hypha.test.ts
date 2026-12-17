@@ -36,7 +36,7 @@ import { steerJudged } from "../../../../lib/mesh/steer-vouch.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
-import { refused, succeeded } from "../_helpers.ts";
+import { journeyOf, refused, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
 /** Why a session says it closes a hypha with something open. */
@@ -143,6 +143,9 @@ function alsoOnFromAfar(readme: string, id: string = ANOTHER) {
 const logOf = (id: string) =>
 	join(sessionsDir(), sessionFileName(id, new Date(1_796_763_809_000)));
 
+/** When a kept log's first line was written; each after it a second on. */
+const LOGGED_AT = Date.parse("2026-12-17T21:10:00Z");
+
 /** What a session's reply said, as a log's line that is no user's. */
 type Replied = { readonly replied: string };
 
@@ -159,6 +162,7 @@ const said = (content: string | Replied, at: number) =>
 	`${JSON.stringify({
 		type: "message",
 		id: `m${at}`,
+		timestamp: new Date(LOGGED_AT + at * 1000).toISOString(),
 		parentId: at === 0 ? null : `m${at - 1}`,
 		message:
 			typeof content === "string"
@@ -390,39 +394,78 @@ describe("a cell's hypha with another session the person wrote nothing in", () =
 	});
 });
 
-// A maybe is no reason to ask them: a row for a log nobody here can
-// read rang the person for nothing (VV0WMB's ruling, 17 December).
+// A pick, or a plain yes or no to what a session asked, takes nothing
+// up; any other words after an ask are their writing and hold the
+// close on a row that says so (VV0WMB's ruling, 17 December).
 describe("a cell's hypha whose other session the person only answered", () => {
-	it("retires on the session's word where their one line there followed what it asked them", async () => {
-		const { state, row, readme, retire } = await aCellsHypha();
+	it.each(["yes, do it", "no, leave it"])(
+		"retires on the session's word where their one line there is «%s» to what it asked, and its Journey says the line left out",
+		async (answer) => {
+			const { state, row, readme, retire } = await aCellsHypha();
+			alsoOn(readme);
+			logged([HARNESS_SAID, ASKED_THEM, answer]);
+
+			succeeded(await retire());
+
+			expect(state.questStatus).toBe("retired");
+			expect(row(), "a row was raised on an answer").toBeUndefined();
+			const journey = journeyOf(dirname(readme));
+			expect(journey).toContain(
+				"with 1 of the person's lines left out as answers to what a session asked",
+			);
+			expect(journey).toContain(
+				`to what it asked in session ${ANOTHER}, at 2026-12-17T21:10:02Z`,
+			);
+			expect(journey, "the Journey holds their words").not.toContain(answer);
+		},
+	);
+
+	it("is held on a row by other words there after it asked, which says so and the second of the line, never its words", async () => {
+		const { row, readme, retire } = await aCellsHypha();
 		alsoOn(readme);
 		logged([HARNESS_SAID, ASKED_THEM, "the near one"]);
 
+		const held = await retire();
+
+		expect(refused(held).guidance).toContain(
+			"The person wrote in the session of the hypha Calm Water after it asked them something, in a line written at 2026-12-17T21:10:02Z",
+		);
+		expect(row()?.asked).toContain(
+			"since you wrote in its session after it asked you something, at 2026-12-17T21:10:02Z",
+		);
+		expect(row()?.asked, "the row shows their words").not.toContain("near");
+	});
+
+	it("is held as one they wrote in by a plain yes there that no ask stood before", async () => {
+		const { row, readme, retire } = await aCellsHypha();
+		alsoOn(readme);
+		logged([{ replied: "I could mend the far gate too." }, "yes, do it"]);
+
+		const held = await retire();
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("since you wrote in its session");
+		expect(row()?.asked).not.toContain("after it asked");
+	});
+
+	it("retires on the session's word where their one line in the session that closes it is a plain yes to what it asked", async () => {
+		const { state, row, retire, closingSaid } = await aCellsHypha();
+		closingSaid([ASKED_THEM, "yes"]);
+
 		succeeded(await retire());
 
 		expect(state.questStatus).toBe("retired");
 		expect(row(), "a row was raised on an answer").toBeUndefined();
 	});
 
-	it("retires on the session's word where their one line there is a plain yes", async () => {
-		const { state, row, readme, retire } = await aCellsHypha();
-		alsoOn(readme);
-		logged([{ replied: "The merge is held on a row." }, "yes, do it"]);
-
-		succeeded(await retire());
-
-		expect(state.questStatus).toBe("retired");
-		expect(row(), "a row was raised on a yes").toBeUndefined();
-	});
-
-	it("retires on the session's word where their one line in the session that closes it followed what it asked them", async () => {
-		const { state, row, retire, closingSaid } = await aCellsHypha();
+	it("is held by other words in the session that closes it after it asked", async () => {
+		const { row, retire, closingSaid } = await aCellsHypha();
 		closingSaid([ASKED_THEM, "the near one"]);
 
-		succeeded(await retire());
+		const held = await retire();
 
-		expect(state.questStatus).toBe("retired");
-		expect(row(), "a row was raised on an answer").toBeUndefined();
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(row()?.asked).toContain("after it asked you something, at ");
 	});
 
 	it("is held by a line of theirs in the session that closes it, no ask standing", async () => {
@@ -458,6 +501,8 @@ describe("a cell's hypha whose other session the person only answered", () => {
 	});
 });
 
+// A maybe is no reason to ask them: a row for a log nobody here can
+// read rang the person for nothing (VV0WMB's ruling, 17 December).
 describe("a cell's hypha with a session whose log is not on this machine", () => {
 	it("stays open at a retire with no row, told they may have written in it", async () => {
 		const { state, row, readme, retire } = await aCellsHypha();

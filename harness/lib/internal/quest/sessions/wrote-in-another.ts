@@ -46,15 +46,30 @@ import { sessionsDir } from "../../paths.ts";
 import { isRecord } from "../../record.ts";
 import { personWroteIn, START_HANDED } from "../../session/person-behind.ts";
 import { ROLLOVER_RECORD } from "../../session/rollover.ts";
-import { replyOnAsk, withoutAnswers } from "./only-answered.ts";
+import {
+	type AfterAsk,
+	type LeftOut,
+	newerAsk,
+	readForClose,
+	replyOnAsk,
+	wroteBy,
+} from "./only-answered.ts";
 import { readSeatSessions } from "./seat-sessions.ts";
 import { indexSessionFiles } from "./session-liveness.ts";
 
 /**
  * What a hypha's other sessions say of the person: they `wrote` in
- * one, or one is `unread`, its log not on this machine to say.
+ * one; or wrote in one only words after it asked them something; or
+ * one is `unread`, its log not on this machine to say.
  */
-export type WroteInAnother = "wrote" | "unread";
+export type WroteInAnother = "wrote" | "unread" | AfterAsk;
+
+/** What a log said of the person when it was last read whole. */
+interface LogSaid {
+	readonly wrote: "wrote" | AfterAsk | undefined;
+	/** The lines of theirs left out as answers to its session. */
+	readonly leftOut: readonly LeftOut[];
+}
 
 /** What starts and ends the name of a file a machine keeps its sessions in. */
 const KEPT_BESIDE = { opens: "sessions-from-", ends: ".json" } as const;
@@ -90,7 +105,7 @@ const REPLY = {
 const LINE_END = 0x0a;
 
 /** What a log said when this process last read it whole, and its length then. */
-const READ = new Map<string, { readonly bytes: number; wrote: boolean }>();
+const READ = new Map<string, LogSaid & { readonly bytes: number }>();
 
 /**
  * The ids of the sessions other machines keep beside the README at
@@ -210,13 +225,14 @@ function entriesIn(path: string): unknown[] | undefined {
 }
 
 /**
- * Whether the log at `path` holds a line of the person's own that
- * did more than answer its session, or nothing where it can't be read. Read whole the first time, and
+ * How the log at `path` holds a line of the person's own that did
+ * more than answer its session, with the lines left out as answers,
+ * or nothing where it can't be read. Read whole the first time, and
  * after that only once it has grown.
  */
-function wroteIn(path: string): boolean | undefined {
+function wroteIn(path: string): LogSaid | undefined {
 	const kept = READ.get(path);
-	if (kept?.wrote === true) return true;
+	if (kept?.wrote === "wrote") return kept;
 	let bytes: number;
 	try {
 		const stats = statSync(path);
@@ -226,29 +242,37 @@ function wroteIn(path: string): boolean | undefined {
 		// Gone since it was listed: it says nothing now.
 		return undefined;
 	}
-	if (kept?.bytes === bytes) return kept.wrote;
+	if (kept?.bytes === bytes) return kept;
 	const entries = entriesIn(path);
 	if (entries === undefined) return undefined;
 	// No words this process's start was handed are another session's.
 	// Where this session has a node to ask of a start, a log that keeps
 	// no start says nothing by its first line, as its own would not.
-	const wrote = personWroteIn(withoutAnswers(entries), []);
-	READ.set(path, { bytes, wrote });
-	return wrote;
+	const read = readForClose(entries);
+	const said = {
+		bytes,
+		wrote: wroteBy(read, (log) => personWroteIn(log, [])),
+		leftOut: read.leftOut,
+	};
+	READ.set(path, said);
+	return said;
 }
 
 /**
  * What the sessions on the hypha at `questDir` other than `closing`
  * say of the person: that they wrote in one, by its log on this
- * machine; else that one can't be read, its log not here or not to be
- * read, or a file naming another machine's sessions not to be opened;
- * else nothing. `listed` is its record's sessions as this machine
- * reads them.
+ * machine; else that they wrote in one only words after it asked
+ * them, with when the newest was written; else that one can't be
+ * read, its log not here or not to be read, or a file naming another
+ * machine's sessions not to be opened; else nothing. `listed` is its
+ * record's sessions as this machine reads them. `leftOut` is told
+ * the lines left out as answers in each log read, by its session.
  */
 export function wroteInAnother(
 	questDir: string,
 	listed: readonly QuestSession[],
 	closing: string | undefined,
+	leftOut?: (session: string, lines: readonly LeftOut[]) => void,
 ): WroteInAnother | undefined {
 	const beside = keptBeside(questDir);
 	const others = new Set(
@@ -259,11 +283,17 @@ export function wroteInAnother(
 	let unread = beside === undefined;
 	if (others.size === 0) return unread ? "unread" : undefined;
 	const logs = indexSessionFiles(sessionsDir());
+	let after: AfterAsk | undefined;
 	for (const id of others) {
 		const log = logs.get(id);
-		const wrote = log === undefined ? undefined : wroteIn(log);
-		if (wrote === true) return "wrote";
-		if (wrote === undefined) unread = true;
+		const said = log === undefined ? undefined : wroteIn(log);
+		if (said === undefined) {
+			unread = true;
+			continue;
+		}
+		if (said.leftOut.length > 0) leftOut?.(id, said.leftOut);
+		if (said.wrote === "wrote") return "wrote";
+		if (said.wrote !== undefined) after = newerAsk(after, said.wrote);
 	}
-	return unread ? "unread" : undefined;
+	return after ?? (unread ? "unread" : undefined);
 }

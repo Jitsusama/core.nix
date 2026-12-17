@@ -1157,10 +1157,17 @@ while it waits its turn leaves without running.
   (`lib/internal/quest/sessions/wrote-in-another.ts`): each
   its record lists and each another machine keeps beside its
   README. A line that only answered what its session asked them
-  takes nothing up and holds no close: one that follows a reply
-  marked `Needs you:` or a run ended `Blocked:`, an answer
-  picked from their look list, and a plain yes
-  (`lib/internal/quest/sessions/only-answered.ts`). One whose
+  takes nothing up and holds no close: an answer picked from
+  their look list, and a plain yes or a plain no said while an
+  ask of the session's stood, which a reply marked `Needs you:`
+  or a run ended `Blocked:` is
+  (`lib/internal/quest/sessions/only-answered.ts`). Each line
+  so left out is written in the hypha's Journey as it closes, by
+  its session and the second it was written, never its words.
+  Any other words after an ask are their writing: they hold the
+  close on a row that says they wrote there after it asked, and
+  the second of that line. A plain yes no ask stood before is a
+  line like any other. One whose
   log this machine can't read may hold a line of theirs, and a
   maybe is no reason to ask them: the hypha neither closes nor
   raises a row, and its session is told to have it closed by a

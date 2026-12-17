@@ -194,7 +194,7 @@ import {
 	leftRefused,
 	yesForWhatItShowed,
 } from "../sessions/left-close.ts";
-import { wroteOnHypha } from "../sessions/wrote-on-hypha.ts";
+import { heldByWriting, journalLeftOut } from "../sessions/wrote-on-hypha.ts";
 import type { QuestState } from "../state.ts";
 import { ownDraftsToClose } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
@@ -661,6 +661,7 @@ export function sealHeld(
 	// other act's with it: the hypha closes on no word of theirs, and
 	// no row is left standing over one that is closed.
 	const goesOn = () => {
+		journalLeftOut(state, quest);
 		dropWanted(session, key);
 		dropWanted(session, other);
 		return undefined;
@@ -673,17 +674,15 @@ export function sealHeld(
 	// while its record named the person: but not one whose start they
 	// may have asked, or one they wrote in a session of, since work they
 	// took up is not closed without them. The logs are read last.
-	const written = () => {
-		const by = wroteOnHypha(state, quest, session, onIt);
-		return by === undefined ? undefined : HELD_AS_THEIRS[by];
-	};
+	const written = () => heldByWriting(state, quest, session, onIt);
+	const unsaid = (by = written()) => !by || by === HELD_AS_THEIRS.unread;
 	// One that names nobody is theirs only by a line of theirs that can
 	// be read: its node was asked, and didn't say they asked its start.
-	const nobodys = start === "nobodys" && written() !== HELD_AS_THEIRS.wrote;
+	const nobodys = start === "nobodys" && unsaid();
 	const why = nobodys
 		? undefined
 		: start === "nobodys"
-			? HELD_AS_THEIRS.wrote
+			? written()
 			: askedByPerson(state.questsRoot, quest)
 				? HELD_AS_THEIRS.asked
 				: start === "theirs"

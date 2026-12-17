@@ -9,6 +9,44 @@
  */
 
 import { saidSeal } from "../../../lib/core/quest/said.ts";
+import type { AfterAsk } from "../../../lib/internal/quest/sessions/only-answered.ts";
+
+/** Why a hypha is held as the person's: how its refusal opens, and its row's «since». */
+export interface HeldAsTheirs {
+	readonly opens: (named: string) => string;
+	readonly since: string;
+}
+
+/**
+ * When a line was written, to the second, as a row and a record say
+ * it in place of the line's words, which neither shows.
+ */
+export function stampOf(at: number | undefined): string {
+	return at === undefined
+		? "at a time its log doesn't say"
+		: `at ${new Date(at).toISOString().slice(0, 19)}Z`;
+}
+
+/**
+ * Why a hypha is held as the person's by what its sessions' logs say
+ * of them, `by`, or nothing where they say nothing. Where only words
+ * said after a session asked them something hold it, the refusal and
+ * the row say so and the second of the newest such line: a row for
+ * words that only answered costs them one press, and is counted by
+ * that sentence (VV0WMB's ruling, 17 December).
+ */
+export function heldByLine(
+	by: "wrote" | "unread" | AfterAsk | undefined,
+): HeldAsTheirs | undefined {
+	if (by === undefined) return undefined;
+	if (typeof by === "string") return HELD_AS_THEIRS[by];
+	const when = stampOf(by.afterAsk);
+	return {
+		opens: (named) =>
+			`${HELD_AS_THEIRS.wrote.opens(named)} after it asked them something, in a line written ${when}`,
+		since: `${HELD_AS_THEIRS.wrote.since} after it asked you something, ${when}`,
+	};
+}
 
 /**
  * How nobody's hypha is named to the session that would close it:
