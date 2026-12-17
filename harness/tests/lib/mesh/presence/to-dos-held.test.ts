@@ -17,8 +17,8 @@ import {
 	waitingFile,
 } from "../../../../lib/mesh/waiting.ts";
 import { session, surroundingsAt } from "./support/presences.ts";
+import { item, loadQuest, QUEST } from "./support/to-dos.ts";
 
-const QUEST = "QEST-20261025-QCXZEB";
 const OTHER_QUEST = "QEST-20261021-5GV2AH";
 
 let root: string;
@@ -28,16 +28,7 @@ beforeEach(() => {
 	root = mkdtempSync(join(tmpdir(), "mesh-to-dos-held-"));
 	folder = join(root, "waiting");
 	// This session has the quest loaded, as its record says.
-	mkdirSync(join(root, "sessions"), { recursive: true });
-	writeFileSync(
-		join(root, "sessions", `${session}.json`),
-		JSON.stringify({ quest: QUEST }),
-	);
-	mkdirSync(join(root, "quests", QUEST), { recursive: true });
-	writeFileSync(
-		join(root, "quests", QUEST, "README.md"),
-		`---\nid: ${QUEST}\nkind: quest\nparent: null\nstatus: active\npriority: active\nrank: 1\nstarted: 2026-10-25\nupdated: 2026-10-25\n---\n# ${QUEST}\n`,
-	);
+	loadQuest(root);
 });
 
 afterEach(() => {
@@ -46,23 +37,6 @@ afterEach(() => {
 
 /** This session's surroundings, its waiting folder among them. */
 const here = (): Surroundings => ({ ...surroundingsAt(root), waiting: folder });
-
-/** An item this session raised, as its quest's file keeps it. */
-function item(over: Partial<WaitingItem> = {}): WaitingItem {
-	return {
-		id: "eero-login",
-		title: "Log in to eero",
-		why: "Only he has the account",
-		minutes: 2,
-		window: null,
-		quest: QUEST,
-		ready: true,
-		doneWhen: { by: "person" },
-		owner: { session, address: "QCXZEB" },
-		said: 1,
-		...over,
-	};
-}
 
 /** Lay `one` in its quest's file and say this session's to-dos, as a raise does. */
 function raise(peer: ReturnType<typeof localPeer>, one: WaitingItem): void {
