@@ -684,6 +684,38 @@ ShellRoot {
         root.acts(laptop, prompt);
     }
 
+    // With two realms linked each row that starts a session says first the
+    // realm it starts in, as Sessions gives it to draw, and hands the start
+    // what it showed as his Return took it, by which the start says he
+    // chose that realm (Sessions.qml's chose). A machine that can't take
+    // one starts none and draws none, and the quest's own row, its words
+    // the daemon's, hands none. With one linked, as the cases around this
+    // one stand, no note changes.
+    function realmsDrawn(prompt) {
+        Sessions.drawn = "harbour";
+        const start = prompt.verbs()[0];
+        const [here, away, other, , , anywhere] = start.verbs();
+        const notes = [start, here, away, other, anywhere].map(row => row.note).join(" | ");
+        expect("with two realms linked Start Here, each machine that can take a session and"
+            + " Wherever It Fits say the realm first, and one that can't says none",
+            notes === "harbour \u00b7 this machine | harbour \u00b7 this machine | out of reach | "
+            + "harbour \u00b7 ready \u00b7 on battery 40% | harbour \u00b7 on alpha", notes);
+        const press = { noted: "harbour \u00b7 this machine" };
+        const handed = [start, here, other, anywhere, prompt].map(row => {
+            Sessions.pressed = null;
+            row.run(press);
+            return Sessions.pressed === press;
+        });
+        expect("Start Here, a machine and Wherever It Fits each hand the start the press they"
+            + " were run with, and the quest's own row hands none",
+            handed.join() === "true,true,true,true,false", handed.join());
+        Sessions.places = [];
+        const alone = prompt.verbs()[0];
+        expect("with this machine alone Start Here says the realm alone",
+            alone.note === "harbour" && alone.verbs === null, alone.note);
+        Sessions.drawn = "";
+    }
+
     // How many answers Quests had said dropped once the cases above had read theirs.
     property int droppedByThen: 0
 
@@ -790,6 +822,7 @@ ShellRoot {
                     ["delta", "QEST-20261003-PROMPT", ""],
                     ["epsilon", "QEST-20261003-PROMPT", tree],
                     ["", "QEST-20261003-PROMPT", tree]]), JSON.stringify(asked));
+            root.realmsDrawn(prompt);
             Sessions.places = [];
 
             // A session with it loaded, as the node tells its sessions and

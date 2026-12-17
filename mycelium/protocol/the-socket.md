@@ -7364,7 +7364,13 @@ next look. What the other node answers decides what is told:
   this node runs. The log says once `MACHINE's node says the
   session ID runs there, so its lane, held HELD, is told as ended
   to nobody`, or `is parked there`, or `was carried on to OTHER`.
-- `ended`: told as a loss that machine confirms, the line saying
+- `ended` whose `how` is `asked`, or `exited` with `code` 0: told
+  to nobody, as a lane held here that ended so is. The log says
+  once, in the place of `runs there` in the line above, `was ended
+  there as asked, by WHO`, the asker left out where that node says
+  none, or `ended there as its program exited 0`.
+- any other `ended`, one that says `exited` and no `code` among
+  them: told as a loss that machine confirms, the line saying
   `it ended, as MACHINE's node confirms: its session is` `` `ended`
   `` `there since TIME`, the time left out where what that node
   said reads as none.

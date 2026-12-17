@@ -18,6 +18,7 @@ import {
 	type HeldAsk,
 } from "../../../lib/mesh/liveness.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import type { AtRest } from "../../../lib/mesh/need-passes-by.ts";
 import type { NeedAsked, NeedRecord } from "../../../lib/mesh/need-route.ts";
 import type { Tie } from "../../../lib/mesh/node.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
@@ -50,12 +51,14 @@ export interface Local {
 	 * no node answers. `live` names every present cell, those that stopped
 	 * this peer among them, since a need goes to its fit alone and may be
 	 * found through one. `stopped` is always said, as it alone keeps such a
-	 * cell from being taken or named as ended.
+	 * cell from being taken or named as ended. `rest` names the present
+	 * cells a need may pass by (lib/mesh/need-passes-by.ts).
 	 */
 	readonly need?: (
 		asked: NeedAsked,
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
+		rest: AtRest,
 	) => Promise<NeedRecord | undefined>;
 	/**
 	 * Keep a need's line where it went by no routing: straight to the

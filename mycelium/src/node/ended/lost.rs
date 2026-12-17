@@ -77,9 +77,9 @@
 //!
 //! Before a lane held elsewhere is told, the node of its machine is
 //! asked how its session stands there, where a link reaches it
-//! ([`super::confirmed`]): a session it says runs, is parked or was
-//! carried on is told to nobody, and what it said of any other is
-//! told with the lane ([`Lost::there`]).
+//! ([`super::confirmed`]): a session it says runs, is parked, was
+//! carried on or ended well is told to nobody, and what it said of
+//! any other is told with the lane ([`Lost::there`]).
 //!
 //! What a cell is told of its lanes, and how many a notice lists, is
 //! [`super::finding`]'s.
