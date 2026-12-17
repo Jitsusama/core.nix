@@ -6,7 +6,9 @@
 //! wake to what a pass over every session says: a session that
 //! begins and one that ends are said, a lease taken goes at once,
 //! and a word of the other end's own session moves what that end
-//! reads of this machine's.
+//! reads of this machine's. And they hold such a wake to weighing
+//! the session that moved and no other, of this machine's own and
+//! of those living elsewhere that the link tells as stubs.
 
 use super::*;
 
@@ -73,6 +75,52 @@ async fn one_says_another_title(
 ) {
     skiff.start_here("cell00", cell(0, "another title"), true);
     heard_until(lines, |frame| titled(frame, "cell00", "another title")).await;
+}
+
+// A change to one session's presence wakes every link of a node,
+// and each weighed every session it tells of to find all but that
+// one as it had judged them: a node of many links spent most of
+// what its links cost it so.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_one_session_here_has_a_link_weigh_that_one_alone() {
+    let skiff = Memory::default();
+    let (_skiff_end, _far_writing, mut lines) = linked_with_a_worker(&skiff).await;
+    built::taken("weighed");
+
+    one_says_another_title(&skiff, &mut lines).await;
+
+    let weighed = built::taken("weighed");
+    assert_eq!(
+        weighed, 1,
+        "one of {SESSIONS} sessions moved, and the link weighed {weighed} to say it"
+    );
+}
+
+// A session living on another machine is told to each worker's
+// link as a stub, so its word wakes them all and moves one stub of
+// each.
+#[tokio::test(start_paused = true)]
+async fn a_word_of_a_session_living_elsewhere_has_a_link_weigh_its_stub_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = home_of_workers(8);
+    let (_skiff_end, _far_writing, mut lines) =
+        home_with_a_made(&skiff, dir.path(), "wren007").await;
+    // The link forgot which stubs it chose as it first told of each,
+    // and chooses them anew at its next pass, which this tick brings.
+    tern_ticks(&skiff, 0).await;
+    time_passes(paced::PACE).await;
+    built::taken("weighed");
+
+    let retitled = json!({"session": "tern01", "addresses": [], "groups": [],
+                          "title": "another title"});
+    (skiff.put_presence("tern01", "tern", &retitled)).expect("a session kept");
+    heard_until(&mut lines, |frame| titled(frame, "tern01", "another title")).await;
+
+    let weighed = built::taken("weighed");
+    assert_eq!(
+        weighed, 1,
+        "one of nine sessions living elsewhere moved, and the link weighed {weighed} to say it"
+    );
 }
 
 // A session that begins is one no pass has said, and one that ends
