@@ -299,19 +299,33 @@ How this repository keeps Joel's repository standard:
   as a known wrong that red-first and the rest of the gate did not
   run on that tree: the checks left for main judge it there, and a
   red is the lander's to mend or take back ahead of its other work.
-  A file's id that moves, a conflict, or a red on that tree, and
-  the head is remade on main and gated again. Where main moves once
-  more before the merge, the ids are remade once more, and the run
-  is asked again only where main moved a file the head touches, or
-  the old-words list and a file its lines count are moved one by
-  each, below.
+  A file's id that moves is made once more with no lines around its
+  change, by the same call with `--unified=0` added to `git diff`:
+  git reads three lines around each change, so a line main lays
+  beside a line of the head's moves the first id though none of the
+  head's own lines differ. This holds for every file under this
+  folder, code, note and page alike. Where git merges the two with
+  no conflict and that second id is the same at the head and over
+  the merge, the head keeps its gate and its second step, and no
+  owner's read is asked. What main laid beside the change is judged
+  by the terms that stand below for a file main moved: a line of
+  main's ten lines or fewer from one of the head's asks the
+  library's tests whole on the newer merge's tree, a page asks its
+  programs, and `cargo check --all-targets` runs on that tree. The
+  landing line says both ids both ways. A second id that moves, a
+  conflict, or a red on that tree, and the head is remade on main
+  and gated again. Where main moves once more before the merge, the
+  ids are remade once more, and the run is asked again only where
+  main moved a file the head touches, or the old-words list and a
+  file its lines count are moved one by each, below.
   Where main moves a file the head touches after that run is green,
   the run still stands, and no new one is asked, where the landing
   line says all of these raw: the run was the library's tests
   whole, green, its build's log holding `Compiling mycelium v`, on
   a merge of the head as it stands; git merges the head with the
   newer main with no conflict and each file's id over that merge is
-  its id at the head; in each file both moved since the run that is
+  its id at the head, the id made with `--unified=0` where the
+  first moved; in each file both moved since the run that is
   no page, no line main changed lies ten lines or fewer from one the
   head changed; a page under this folder is set aside from that
   reading, and where both moved one a case reads (`PROTOCOL.md`,
@@ -353,11 +367,10 @@ How this repository keeps Joel's repository standard:
   merge by `merge-net ready` itself. Where main moved such a note and
   another file of the head, the other file says the runs as above and
   those two go with them. Where such a note's id moves, `ready` reads
-  it once more with no lines around its change (`--unified=0`), which
-  it does only where main took no line out of the note: the same both
-  ways then, the head keeps its road, and otherwise it is remade. The
-  landing line says the trees' ids, the mains and what `ready` said
-  of the note.
+  it once more with no lines around its change (`--unified=0`), as
+  it does any file of this folder: the same both ways then, the head
+  keeps its road, and otherwise it is remade. The landing line says
+  the trees' ids, the mains and what `ready` said of the note.
   Where main moved `tests/old-words.txt` and the head moves it too,
   the head's writer runs `cargo test --test sources` on the newest
   merge's tree before what its other files ask, and nothing more
@@ -379,18 +392,17 @@ How this repository keeps Joel's repository standard:
   one made since main last moved the list or one of those files, and
   nothing more where main moved no file of the head's. The landing line
   says that tree's id, its main and the program's counts.
-  Where a code file's id moves over the merge with no conflict and
-  its id made with `--unified=0` is the same both ways, lines around
-  the change moved and none of the change's own. The gate and step
-  two then stand where each owner of that file has read the merge's
-  hunk and says yes again by the merge's tree, the writer's own read
-  where the file is its own, and the run on that tree is as above
-  for a code file main moved. It is a remake where a moved line is
-  one the change's own lines read or are read by, as a condition, a
-  signature, a `match` head or a type the added lines name, and a
-  doubt is a remake. `merge-net ready` reads no hunk and hears no
-  yes: those are people's. The landing line says both ids both ways
-  and quotes the lines that moved.
+  Where a file's id moves over the merge with no conflict and its
+  id made with `--unified=0` is the same both ways, lines around the
+  change moved and none of the change's own. The gate and step two
+  then stand: no owner reads the merge's hunk and none says yes
+  again, and the run on that tree is as above for a file of its
+  kind that main moved, a code file, a page, a folder's note or the
+  old-words list. Whether the change's own lines read a line that
+  moved beside them, or are read by it, is judged by that run and
+  by the terms above, and by no read: a red there is a remake.
+  `merge-net ready` makes both ids both ways for each such file and
+  says them, and the landing line says both ids both ways.
   Each commit of a head bears the one address main's commits do,
   author's and committer's alike. The writers' gate holds a head to
   that before its first step, and the landing line says what
