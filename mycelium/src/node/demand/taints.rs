@@ -267,6 +267,36 @@ mod tests {
         }
     }
 
+    /// The taints `name` carries, each as its key, effect and why,
+    /// once it is given what a taints file saying `said` gives it.
+    fn given(said: &str, name: &str) -> Vec<(String, Effect, String)> {
+        let mut machine = declaring(name);
+        taint(&mut machine, &taints_said(said));
+        (machine.declared.into_iter())
+            .flat_map(|declared| declared.taints)
+            .map(|taint| (taint.key, taint.effect, taint.why))
+            .collect()
+    }
+
+    /// The why of a line that gives none.
+    const NAMED: &str = "the taints file names it";
+
+    #[test]
+    fn a_line_that_says_prefer_not_anywhere_but_third_refuses_as_before() {
+        let said = "wren unshown not prefer_not yet\nwren prefer_not\nwren proof never again\n";
+        let never = |key: &str, why: &str| (key.to_owned(), Effect::Never, why.to_owned());
+        assert_eq!(
+            given(said, "wren"),
+            [
+                never("unshown", "not prefer_not yet"),
+                never("prefer_not", NAMED),
+                never("proof", "never again"),
+            ],
+            "each refuses, its why whole: the word later in a why is the why's, as a \
+             line's second it is a key, and a why may open with any other word"
+        );
+    }
+
     #[test]
     fn the_taints_file_keeps_work_off_each_machine_it_names() {
         let tainted = taints_said(
