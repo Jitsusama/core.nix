@@ -18,6 +18,6 @@
   name ? "every-suppression-says-why",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./every-suppression-says-why.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-suppression-says-why.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

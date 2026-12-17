@@ -62,6 +62,6 @@ runCommandLocal name { } ''
     cat heard >&2
     exit 1
   fi
-  ${lib.getExe python3} ${rule}/every-fixed-wait-says-why.py ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${rule}/every-fixed-wait-says-why.py ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

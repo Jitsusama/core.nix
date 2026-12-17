@@ -24,7 +24,7 @@
 }:
 runCommandLocal name { } ''
   ${lib.getExe bash} ${./core-is-read-by-its-outputs.sh} ${lib.getExe python3} \
-    ${./core-is-read-by-its-outputs.py} ${import ../lib/as-stored.nix src} \
+    ${./core-is-read-by-its-outputs.py} ${import ./as-stored.nix src} \
     ${writeText "settings.json" (builtins.toJSON { inherit inputs waiting; })}
   touch $out
 ''

@@ -18,6 +18,6 @@
   name ? "every-test-runs-or-fails",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./every-test-runs-or-fails.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-test-runs-or-fails.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

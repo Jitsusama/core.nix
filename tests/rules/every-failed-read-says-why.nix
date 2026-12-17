@@ -60,6 +60,6 @@ runCommandLocal name { } ''
     exit 1
   fi
   diff ${said} heard
-  ${lib.getExe python3} ${./every-failed-read-says-why.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-failed-read-says-why.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''

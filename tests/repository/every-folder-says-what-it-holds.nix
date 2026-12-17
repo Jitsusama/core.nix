@@ -16,6 +16,6 @@
   name ? "every-folder-says-what-it-holds",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe bash} ${./every-folder-says-what-it-holds.sh} ${import ../lib/as-stored.nix src} ${writeText "waiting" (lib.concatLines waiting)}
+  ${lib.getExe bash} ${./every-folder-says-what-it-holds.sh} ${import ../rules/as-stored.nix src} ${writeText "waiting" (lib.concatLines waiting)}
   touch $out
 ''

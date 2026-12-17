@@ -22,6 +22,6 @@
   name ? "every-script-meets-shellcheck-at-its-strictest",
 }:
 runCommandLocal name { nativeBuildInputs = [ shellcheck ]; } ''
-  ${lib.getExe python3} ${./every-script-meets-shellcheck-at-its-strictest.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)} ${lib.escapeShellArgs includes}
+  ${lib.getExe python3} ${./every-script-meets-shellcheck-at-its-strictest.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)} ${lib.escapeShellArgs includes}
   touch $out
 ''

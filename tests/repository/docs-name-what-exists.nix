@@ -16,6 +16,6 @@
   name ? "docs-name-what-exists",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe bash} ${./docs-name-what-exists.sh} ${import ../lib/as-stored.nix src} ${writeText "exempt" (lib.concatLines exempt)}
+  ${lib.getExe bash} ${./docs-name-what-exists.sh} ${import ../rules/as-stored.nix src} ${writeText "exempt" (lib.concatLines exempt)}
   touch $out
 ''

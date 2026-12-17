@@ -64,7 +64,7 @@ let
 in
 pkgs.runCommandLocal "stands-alone-holds" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
   ${lib.getExe pkgs.bash} ${./stands-alone-holds-test.sh} ${./stands-alone-holds.sh}
-  ${lib.getExe pkgs.bash} ${./stands-alone-holds.sh} ${import ../lib/as-stored.nix ../..} \
+  ${lib.getExe pkgs.bash} ${./stands-alone-holds.sh} ${import ../rules/as-stored.nix ../..} \
     ${pkgs.writeText "stands-alone-holds-names" (lib.concatLines patterns)} ${rows}
   touch $out
 ''

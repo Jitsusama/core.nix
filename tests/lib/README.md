@@ -40,7 +40,6 @@ For other checks:
 | `shell-says.sh`              | a check's wait for what the shell it started says, or says again  |
 | `nested-niri.sh`             | a command run on a real niri, nested in a headless sway           |
 | `page.nix`                   | the smallest PDF a viewer opens, for checks that open documents   |
-| `as-stored.nix`              | the tree a check reads whole, as the copy its flake made of it    |
 | `bare-nixos.nix`             | the least NixOS machine, as a module a check adds others to       |
 | `bare-darwin.nix`            | the least nix-darwin machine, as a module a check adds others to  |
 | `evaluates.nix`              | the check that a machine evaluates and no module warns            |

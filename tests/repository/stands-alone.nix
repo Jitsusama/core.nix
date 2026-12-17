@@ -151,7 +151,7 @@ let
   standsAlone =
     name: asked: src: listed:
     pkgs.runCommandLocal name { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${lib.getExe pkgs.bash} ${./stands-alone.sh} ${import ../lib/as-stored.nix src} \
+      ${lib.getExe pkgs.bash} ${./stands-alone.sh} ${import ../rules/as-stored.nix src} \
         ${pkgs.writeText "stands-alone-patterns" (lib.concatLines asked)} \
         ${lib.escapeShellArgs (
           [
@@ -168,7 +168,7 @@ let
   datedOver =
     name: src: path: lines:
     pkgs.runCommandLocal name { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
-      ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${import ../lib/as-stored.nix src} \
+      ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${import ../rules/as-stored.nix src} \
         ${pkgs.writeText "planted-rows" "2000-01-02\t${toString lines}\ta planted head\t${path}\n"} \
         2000-01-01 ${lib.escapeShellArgs patterns}
       touch $out
@@ -350,7 +350,7 @@ in
       ''
         test -e ${shown}
         ${lib.getExe pkgs.bash} ${./stands-alone-dated-test.sh} ${./stands-alone-dated.sh}
-        ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${import ../lib/as-stored.nix ../..} ${rows} "$(date --utc +%F)" \
+        ${lib.getExe pkgs.bash} ${./stands-alone-dated.sh} ${import ../rules/as-stored.nix ../..} ${rows} "$(date --utc +%F)" \
           ${lib.escapeShellArgs patterns}
         touch $out
       '';

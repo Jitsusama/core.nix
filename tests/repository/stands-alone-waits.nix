@@ -50,7 +50,7 @@ pkgs.runCommandLocal "stands-alone-waits"
   }
   ''
     ${lib.getExe pkgs.bash} ${./stands-alone-waits-test.sh} ${./stands-alone-waits.sh}
-    ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${import ../lib/as-stored.nix ../..} ${kept} \
+    ${lib.getExe pkgs.bash} ${./stands-alone-waits.sh} ${import ../rules/as-stored.nix ../..} ${kept} \
       ${lib.escapeShellArgs leaving}
     touch $out
   ''

@@ -18,6 +18,6 @@
   name ? "every-test-function-lives-once",
 }:
 runCommandLocal name { } ''
-  ${lib.getExe python3} ${./every-test-function-lives-once.py} ${import ../lib/as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
+  ${lib.getExe python3} ${./every-test-function-lives-once.py} ${import ./as-stored.nix src} ${writeText "waiting.json" (builtins.toJSON waiting)}
   touch $out
 ''
