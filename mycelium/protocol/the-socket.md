@@ -7486,7 +7486,7 @@ on the machine it went to.
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
 become the session's first words; `from` the cell it comes from, by
-its address or its quest's id: one to forty letters, digits and
+its address or its hypha's id: one to forty letters, digits and
 dashes, opening with no dash, so it is never a flag in a command
 that names it; `on` the machine; `needs`,
 a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
@@ -7883,7 +7883,7 @@ and says so in the session.
 Named beside `quest` it is refused `not_a_cell`, ``MACHINE takes
 `quest` or `quest_as` on a sprout, never both, so nothing was
 started: leave one out``; written otherwise it is refused
-`not_a_cell` too, ``MACHINE makes no quest under "ID", so nothing
+`not_a_cell` too, ``MACHINE makes no hypha under "ID", so nothing
 was started: `quest_as` is one to 40 letters, digits and dashes, no
 dash first. Name one so written, or leave it out and the session
 mints its own``, `MACHINE` the node's own and `"ID"` the first
@@ -8084,8 +8084,8 @@ any start is asked, is said by one line and no id,
 refusal's own words for the taints it names and for one that failed,
 as an agent's whose folders can't be read or whose machine's declared
 file has given no answer. For any other it is a clause that stands for
-the refusal, and no letter of what its asker named: `the quest it
-names isn't a quest's id` for a quest that is no id, and else the
+the refusal, and no letter of what its asker named: `the hypha it
+names isn't a hypha's id` for a hypha that is no id, and else the
 clause of the refusal's code,
 `the cell it says its work comes from isn't a cell`,
 `it says no work`, `the folder it names is a home folder`,
@@ -8199,7 +8199,7 @@ none, as one asked `none` does, in a folder of its own on whichever
 machine placement chooses, its session told that it has no
 repository, that it was asked to work in `<host>/<owner>/<repo>`, in
 small letters, which no checkout on the machine it was asked on is
-of, and to clone that into its quest's own folders first and work in
+of, and to clone that into its hypha's own folders first and work in
 the clone: said plainly, since its asker named the repository, and
 the node clones nothing. A node from before this refuses it as
 `no_such_place` where none is. `mycelium sprout` asks its node for
@@ -8241,7 +8241,7 @@ none begin as words do.
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
 `no_work` (`say what the work is: a link or words`), `not_a_cell`
-(`"<from>" isn't a cell: give its address or its quest's id`, a
+(`"<from>" isn't a cell: give its address or its hypha's id`, a
 backtick in `<from>` said as its code point, `\u{60}`, as one in a
 quest's word is; or, of a `quest` that is no quest's id, the words
 above),

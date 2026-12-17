@@ -72567,7 +72567,7 @@ esac
                 refused,
                 flow::Refusal::new(
                     flow::Code::NotACell,
-                    format!("{from:?} isn't a cell: give its address or its quest's id"),
+                    format!("{from:?} isn't a cell: give its address or its hypha's id"),
                 ),
                 "refused as no cell, in the words the protocol gives: {from:?}"
             );
