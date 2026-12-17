@@ -200,8 +200,8 @@ fn a_part_no_file_says_keeps_its_carrys_own_step() {
 fn a_made_machines_line_is_read_where_its_outbox_came_home() {
     let dir = tempfile::tempdir().expect("a folder");
     let mut laid = line("node@skiff", &[moved("01b2")]);
-    laid["from"] = json!("optimus");
-    laid["to"] = json!("optimus");
+    laid["from"] = json!("kestrel");
+    laid["to"] = json!("kestrel");
     let earlier = json!({
         "at": "2026-11-28T19:40:00Z", "act": "carry", "subject": QUEST, "from": "skiff",
         "to": "tern", "ms": 9_000, "steps": six(),
@@ -220,7 +220,7 @@ fn a_made_machines_line_is_read_where_its_outbox_came_home() {
         &arrived.to_string(),
     );
 
-    let moves = moves(&[], dir.path(), "optimus");
+    let moves = moves(&[], dir.path(), "kestrel");
 
     assert_eq!(moves.len(), 2, "each line laid inside the hour is a move");
     let froms: Vec<&str> = moves.iter().map(|one| one.from.as_str()).collect();
@@ -236,7 +236,7 @@ fn a_made_machines_line_is_read_where_its_outbox_came_home() {
             moves[1].landed,
             moves[1].software
         ),
-        ("01b2", "optimus", Landed::Whole, true),
+        ("01b2", "kestrel", Landed::Whole, true),
         "one that landed here is read from this machine's own record, and the node began it"
     );
     assert_eq!(
@@ -329,7 +329,7 @@ fn another_machines_claim_is_said_on_only_in_plain_names() {
     put(&taken, "carried.jsonl", &lines.join("\n"));
     put(&dir.path().join("QEST-20261128-OTHER"), "stray", "");
 
-    let moves = moves(&[], dir.path(), "optimus");
+    let moves = moves(&[], dir.path(), "kestrel");
 
     assert_eq!(
         moves.len(),
@@ -380,7 +380,7 @@ fn only_the_hours_carries_are_moves_and_only_a_files_newest() {
         &many.join("\n"),
     );
 
-    let moves = moves(&own, dir.path(), "optimus");
+    let moves = moves(&own, dir.path(), "kestrel");
 
     let ats: Vec<&str> = moves.iter().map(|one| one.at.as_str()).collect();
     assert_eq!(
@@ -417,16 +417,16 @@ fn a_line_laid_as_the_answer_began_is_a_move_whose_end_wasnt_said() {
     let moves = moves(&own, dir.path(), "skiff");
 
     assert_eq!(moves[0].end, End::Unsaid);
+    let line_unsaid = moves[0].said();
     assert!(
-        moves[0]
-            .said()
-            .ends_with(" end=unsaid by=software landed=unknown")
+        line_unsaid.ends_with(" end=unsaid by=software landed=unknown"),
+        "its line says its end wasn't said: {line_unsaid}"
     );
     assert_eq!(moves[1].end, End::Failed("share".to_owned()));
+    let line_failed = moves[1].said();
     assert!(
-        moves[1]
-            .said()
-            .ends_with(" end=failed:share by=asked landed=unknown")
+        line_failed.ends_with(" end=failed:share by=asked landed=unknown"),
+        "a carry that failed says the step it failed at: {line_failed}"
     );
     assert_eq!(
         said(&moves, 1).as_deref(),

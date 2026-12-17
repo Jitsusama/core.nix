@@ -30,7 +30,7 @@ fn line(from: &str, by: &str, session: &str, minutes: i64) -> Value {
     })
 }
 
-/// Lays under `home` what the machine optimus holds: `own` in today's
+/// Lays under `home` what the machine kestrel holds: `own` in today's
 /// file of its timings, and `laid` as the file skiff's outbox of
 /// [`QUEST`] came home as.
 fn held(home: &Path, own: &Value, laid: &Value) {
@@ -47,7 +47,7 @@ fn held(home: &Path, own: &Value, laid: &Value) {
 }
 
 /// What `mycelium timings --moves` prints of the last `hours` on the
-/// machine optimus, whose folders lie under `home`.
+/// machine kestrel, whose folders lie under `home`.
 fn asked(home: &Path, hours: &str) -> Output {
     Command::new(env!("CARGO_BIN_EXE_mycelium"))
         .args([
@@ -58,7 +58,7 @@ fn asked(home: &Path, hours: &str) -> Output {
             "--hours",
             hours,
             "--machine",
-            "optimus",
+            "kestrel",
             "--state",
         ])
         .arg(home.join("state"))
@@ -84,7 +84,7 @@ fn the_hours_moves_are_said_in_one_line_and_a_line_a_move() {
     let home = tempfile::tempdir().expect("a folder");
     held(
         home.path(),
-        &line("optimus", "7KX2QD", "01b2", 20),
+        &line("kestrel", "7KX2QD", "01b2", 20),
         &line("elsewhere", "node@skiff", "01b3", 5),
     );
 
@@ -120,7 +120,7 @@ fn an_hour_with_no_move_prints_nothing() {
     let home = tempfile::tempdir().expect("a folder");
     held(
         home.path(),
-        &line("optimus", "7KX2QD", "01b2", 150),
+        &line("kestrel", "7KX2QD", "01b2", 150),
         &line("skiff", "node@skiff", "01b3", 90),
     );
 
@@ -131,5 +131,9 @@ fn an_hour_with_no_move_prints_nothing() {
     );
     let two = lines(&asked(home.path(), "2"));
     assert_eq!(two.len(), 2, "the one that ended inside two hours: {two:?}");
-    assert!(two[0].starts_with("1 move in the last 2 hours, 1 begun by software and 0 asked: "));
+    assert!(
+        two[0].starts_with("1 move in the last 2 hours, 1 begun by software and 0 asked: "),
+        "and its one line counts it over the two hours: {}",
+        two[0]
+    );
 }
