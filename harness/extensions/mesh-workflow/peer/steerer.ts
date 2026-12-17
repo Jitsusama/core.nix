@@ -297,7 +297,7 @@ export function createSteerer(m: MeshState) {
 		// person's, and the frame they come under says what they were
 		// written to and what is asked now in its place.
 		const answers = to === undefined || to.asking === "again";
-		const gaveWay = to && !answers && to.asking !== "over";
+		const gaveWay = to && !answers && "kind" in to;
 		const stands = gaveWay ? m.wanting.get(to.kind) : undefined;
 		const asks = stands?.ask === undefined ? undefined : stands.said;
 		// What stands was said in the minute before words naming no ask.

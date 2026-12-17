@@ -40,16 +40,20 @@ const KIND_VERB: Record<GuardReport["kind"], string> = {
 	asked: "asked you",
 	approved: "approved by you",
 	rejected: "rejected by you",
+	answered: "answered by you",
 	refused: "refused",
 };
 
 /**
  * The report an entry's data holds, when the transcript draws it. A
  * refusal is already in the tool's result the person sees, so its
- * report is kept only to count what each guard stopped.
+ * report is kept only to count what each guard stopped; and a panel
+ * that stood on the screen left its own record there, so the report
+ * of how it was answered is kept to be counted too.
  */
 export function drawnReport(data: unknown): GuardReport | undefined {
-	return isGuardReport(data) && data.kind !== "refused" ? data : undefined;
+	if (!isGuardReport(data) || data.kind === "refused") return undefined;
+	return data.counted === true ? undefined : data;
 }
 
 /**
@@ -162,6 +166,7 @@ const COUNT_WORD = {
 	asked: "asked",
 	approved: "approved",
 	rejected: "rejected",
+	answered: "answered",
 } as const satisfies Record<GuardReportKind, string>;
 
 const COUNT_KINDS = Object.keys(COUNT_WORD).filter(isGuardReportKind);

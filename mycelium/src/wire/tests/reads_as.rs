@@ -30,6 +30,25 @@ fn the_ask_is_written_with_a_session_only_where_one_is_said() {
     }
 }
 
+// A conversation a pi host runs is in no hold, so its node says the
+// session alone: the line bears no hold at all, and is the ask it
+// reads back as.
+#[test]
+fn the_ask_of_a_session_in_no_hold_is_written_with_no_hold() {
+    let asked = Request::ReadsAsHere(ReadsAsHere {
+        machine: "tern".to_owned(),
+        held: String::new(),
+        session: Some("s-oar1".to_owned()),
+    });
+    let line = json!({"ReadsAsHere": {"machine": "tern", "session": "s-oar1"}});
+
+    let written = serde_json::to_value(&asked).expect("an ask is JSON");
+    let read = serde_json::from_value::<Request>(line.clone()).map_err(|error| error.to_string());
+
+    assert_eq!(written, line, "the line as it is written");
+    assert_eq!(read, Ok(asked), "and the ask it reads back as");
+}
+
 // A word the reader can't weigh may be what the asker rests on,
 // so the ask is refused whole, and the refusal names the word.
 #[test]

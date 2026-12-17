@@ -2,7 +2,8 @@
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
 // Reopening.js, GivingBack.js, HeldListing.js, Viewers.js, SessionLines.js,
-// SessionReturns.js, SessionStarts.js, StartRealm.js, WantMoves.js and WantRaisings.js
+// SessionReturns.js, SessionStarts.js, StartRealm.js, WantMoves.js, WantRaisings.js and
+// WantTurns.js
 // beside this file and runs `qml -platform offscreen places.qml`. Each case
 // is one a boot or a dock can make: the same monitor on another connector,
 // a screen gone, and a place kept before screens were named by what they
@@ -22,6 +23,7 @@ import "StartRealm.js" as StartRealm
 import "Viewers.js" as Viewers
 import "WantMoves.js" as WantMoves
 import "WantRaisings.js" as WantRaisings
+import "WantTurns.js" as WantTurns
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -2039,6 +2041,161 @@ QtObject {
                 ["", rangBy, true, rangBy]]
                 .map(([was, rung, stood, kept]) => WantRaisings.wantBack(was, rung, stood, kept)),
             [true, true, true, false, false, false, false, false, false, true]);
+        // An answer of his that its session took nothing of waits, by
+        // the want it was to, for that ask to stand: whatever raising
+        // it stands at then, since its session says it again at a
+        // start or raises it anew. One more to a want that waits is
+        // counted with it, and the oldest go past the newest few.
+        const carried = { why: " it is moving ", open: false };
+        const twiceHeard = [carried, { why: "", open: true }].reduce((turns, word) =>
+            WantTurns.heard(turns, "nw0krt", "approval@kept", word), undefined);
+        const manyHeard = Array.from({ length: 70 }, (_one, at) => `approval@${at}`)
+            .reduce((turns, want) => WantTurns.heard(turns, "NW0KRT", want, carried), twiceHeard);
+        expect("an answer turned back waits under its session and want with the why its "
+            + "session gave and whether the launcher said it, a second to that want counted "
+            + "with it; none waits for a want that names none or at no address, and the "
+            + "newest sixty-four wait",
+            [twiceHeard, WantTurns.heard(twiceHeard, "NW0KRT", "", carried) === twiceHeard,
+                WantTurns.heard(undefined, "a/b", "approval@kept", carried),
+                Object.keys(manyHeard).length, manyHeard["NW0KRT approval@kept"],
+                manyHeard["NW0KRT approval@5"], manyHeard["NW0KRT approval@6"]],
+            [{ "NW0KRT approval@kept": { why: "", open: true, times: 2 } }, true, {}, 64,
+                undefined, undefined, { why: "it is moving", open: false, times: 1 }]);
+        expect("the answer turned back that waits for a thing is the one to its want, at "
+            + "whatever count it stands, and none for another want, another session or a "
+            + "thing that names no want; met, it waits no more",
+            [[twiceHeard, "nw0krt", summed(restarted, other)],
+                [twiceHeard, "NW0KRT", summed(restarted, other, "approval@other")],
+                [twiceHeard, "OTHER1", summed(restarted, other)], [twiceHeard, "NW0KRT", {}],
+                [undefined, "NW0KRT", summed(restarted, other)]]
+                .map(([turns, address, one]) => WantTurns.turnOf(turns, address, one))
+                .concat([WantTurns.without(twiceHeard, "nw0krt", summed(started, other)),
+                    WantTurns.without(twiceHeard, "OTHER1", summed(started, other))]),
+            [{ why: "", open: true, times: 2 }, null, null, null, null, {}, twiceHeard]);
+        // Its row is its session, its want and when it began, as the
+        // file keeps it: raised anew under another start it is
+        // another row.
+        const asksFrom = { since: "2026-12-17T10:30:00.000Z" };
+        expect("a row is kept by its session, its want and when it began, by its want alone "
+            + "where it says no start, and by nothing where it names no want",
+            [WantTurns.rowOf("nw0krt", Object.assign(summed(started, other), asksFrom)),
+                WantTurns.rowOf("NW0KRT", summed(started, other)),
+                WantTurns.rowOf("NW0KRT", asksFrom), WantTurns.rowOf("a/b", summed(1, other))],
+            [`NW0KRT approval@kept ${asksFrom.since}`, "NW0KRT approval@kept", "", ""]);
+        // An ask raised anew as its session turns his answer back
+        // comes to the bell by itself, sometimes before the word of
+        // the answer: the bell was asked for that very raising, so
+        // the answer asks no second.
+        const askedAt = WantTurns.asked(sumsBelled, "nw0krt", summed(wentAt, other));
+        expect("the bell is known to have been asked for the very raising it was asked for, "
+            + "and for no other of its want, none of a want nothing went by, and none that "
+            + "says no count",
+            [askedAt["NW0KRT approval@kept"].asked, askedAt["NW0KRT approval@kept"].belled,
+                WantTurns.asked(sumsBelled, "NW0KRT", summed(1, other, "approval@new"))
+                    === sumsBelled,
+                WantTurns.asked(sumsBelled, "NW0KRT", summed(undefined, other)) === sumsBelled,
+                WantTurns.asked(undefined, "NW0KRT", summed(1, other))]
+                .concat([[askedAt, summed(wentAt, sameSum)], [askedAt, summed(restarted, other)],
+                    [sumsBelled, summed(wentAt, other)], [askedAt, summed(undefined, other)],
+                    [undefined, summed(wentAt, other)]]
+                    .map(([heard, one]) => WantTurns.rangSince(heard, "nw0krt", one))),
+            [wentAt, wentAt, true, true, {}, true, false, false, false, false]);
+        // He was at its session since: what the bell asked him then is
+        // met, so the ask he answered, back at the count it had, is one
+        // the bell has not been asked for.
+        const metAt = WantTurns.visited(askedAt, "nw0krt");
+        expect("a bell asked for is met once he was at its session: no ask of that session "
+            + "is marked then, what else is kept of it stands, and the asks of another "
+            + "session, or of none, keep their mark",
+            [metAt["NW0KRT approval@kept"].asked, metAt["NW0KRT approval@kept"].belled,
+                WantTurns.rangSince(metAt, "NW0KRT", summed(wentAt, other)),
+                WantTurns.visited(askedAt, "NW0") === askedAt,
+                WantTurns.visited(askedAt, "a/b") === askedAt,
+                WantTurns.visited(sumsBelled, "NW0KRT") === sumsBelled,
+                WantTurns.visited(undefined, "NW0KRT")],
+            [undefined, wentAt, false, true, true, true, {}]);
+        // Once for the first of a row. A later one never rings; an ask
+        // the bell was asked for already has had its bell; one the
+        // launcher said at its foot, open then, or that the window
+        // with his keys shows, he has before him. The window is asked
+        // only where all else would ring, being a file's read.
+        let looked = 0;
+        const shows = shown => () => {
+            looked += 1;
+            return shown;
+        };
+        const shut = { why: "", open: false, times: 1 };
+        const open = { why: "", open: true, times: 1 };
+        expect("an answer turned back asks the bell once, where its row met none before, the "
+            + "bell was not asked for that raising, the launcher was shut and the window "
+            + "with his keys shows another; the window is looked at only then",
+            [[0, shut, false, shows(false)], [1, shut, false, shows(false)],
+                [0, shut, true, shows(false)], [0, open, false, shows(false)],
+                [0, shut, false, shows(true)], [2, open, true, shows(true)]]
+                .map(([times, turn, rang, shown]) => WantTurns.weighed(times, turn, rang, shown))
+                .concat([looked]),
+            ["bell", "twice", "rang", "foot", "shown", "twice", 2]);
+        // The file's rows, read as it says them and no further.
+        expect("the rows kept are read as the file says them, each with a whole count above "
+            + "nothing, and none from a file that says anything else; a row met again "
+            + "counts on, and no row is kept for no row",
+            [WantTurns.read('{"A b c":1,"D e f":3,"g":0,"h":"2","i":1.5,"j":-1}'),
+                WantTurns.read(""), WantTurns.read("[1]"), WantTurns.read("null"),
+                WantTurns.read('"A b c"'), WantTurns.again({ "A b c": 1 }, "A b c", 2),
+                WantTurns.again(undefined, "A b c", 1), WantTurns.again({ "A b c": 1 }, "", 1)],
+            [{ "A b c": 1, "D e f": 3 }, {}, {}, {}, {}, { "A b c": 3 }, { "A b c": 1 },
+                { "A b c": 1 }]);
+        // The journal's count, by which they are read from a desktop:
+        // each heard, each bell rung or held, and each past the first
+        // of its row.
+        const counts = [["bell", 1], ["twice", 1], ["bell", 3], ["twice", 2], ["foot", 1]]
+            .reduce((so, [what, times]) => WantTurns.tallied(WantTurns.told(so), what, times),
+                WantTurns.none());
+        const bells = ["rung", "held", "locked", "stilled", "hushed", "called", ""]
+            .reduce((so, bell) => WantTurns.belled(so, bell), counts);
+        expect("the journal counts each answer turned back, those the bell rang for, those "
+            + "it was held for and each past the first of its row",
+            [counts, bells, WantTurns.countsSaid(bells)],
+            [{ all: 5, rang: 0, held: 0, twice: 5 }, { all: 5, rang: 1, held: 5, twice: 5 },
+                "sessions: answers turned back: 5; rang: 1; held and spent: 5; "
+                + "turned back twice: 5"]);
+        const turnedOf = what => WantTurns.weighedSaid("NW0KRT",
+            { wants: "approval" }, 80, what);
+        const turnedSaid = "sessions: an answer of his to NW0KRT (approval) was turned back "
+            + "by its session: ";
+        expect("the journal says what came of each answer turned back, by its session and "
+            + "the kind of its ask, outside words kept in the line",
+            [turnedOf("bell"), turnedOf("twice"), turnedOf("rang"), turnedOf("foot"),
+                turnedOf("shown"), turnedOf("no such"),
+                WantTurns.weighedSaid(outside, { wants: outside }, 80, "bell").includes("\n"),
+                WantTurns.weighedSaid("NW0KRT", {}, 80, "shown")],
+            [`${turnedSaid}its ask stands again, so the want bell is asked for it once`,
+                `${turnedSaid}not the first answer to that ask it turned back, so no want `
+                + "bell is asked",
+                `${turnedSaid}its ask, raised anew, came to the want bell by itself, so no `
+                + "second is asked",
+                `${turnedSaid}the launcher, open then, said so at its foot, so no want bell `
+                + "is asked",
+                `${turnedSaid}the window with his keys shows it, so no want bell is asked`,
+                `${turnedSaid}its ask stands again, so the want bell is asked for it once`,
+                false, "sessions: an answer of his to NW0KRT (a want) was turned back by its "
+                + "session: the window with his keys shows it, so no want bell is asked"]);
+        // Its notice, in the shell's words, with the why its session
+        // gave whole and as it said it: a why is a session's words, so
+        // nothing in one is read as a pattern.
+        const backWords = { askBack: "back \u00b7 it took nothing of your answer",
+            askBackBecause: "back \u00b7 it took nothing of your answer: {why}" };
+        expect("the notice of an ask back for an answer turned back says so, with the why "
+            + "its session gave where it gave one, whole, and nothing where the shell has "
+            + "no words for it",
+            [WantTurns.cardSaid(backWords, ""), WantTurns.cardSaid(backWords, " it moved "),
+                WantTurns.cardSaid(backWords, "cost $& and $1 {why}"),
+                WantTurns.cardSaid(backWords, undefined), WantTurns.cardSaid({}, "it moved"),
+                WantTurns.cardSaid(undefined, "")],
+            ["back \u00b7 it took nothing of your answer",
+                "back \u00b7 it took nothing of your answer: it moved",
+                "back \u00b7 it took nothing of your answer: cost $& and $1 {why}",
+                "back \u00b7 it took nothing of your answer", "", ""]);
         // What is kept of asks no record asks now is bounded, the
         // newest staying, and what one asks now is kept whatever its
         // age and put last: an ask whose record leaves for a moment,

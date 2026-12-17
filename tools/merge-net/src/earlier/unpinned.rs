@@ -94,20 +94,25 @@ fn marks(line: &[u8]) -> bool {
 /// reach a merge. A `diff` does where it is set with nothing named
 /// or unset, and git reads a mark as unset by the `-` before it
 /// whatever is written after its name. Where the name ends is looked
-/// for only as far as the longest name reaches, so a word costs no
-/// more to weigh for being long, nor a line for its quotes (council
-/// 000076, B).
+/// for only as far as the longest name reaches ([`near`]), so a word
+/// costs no more to weigh for being long, nor a line for its quotes
+/// (council 000076, B).
 fn reaches(word: &[u8]) -> bool {
     let (sign, word) = match word {
         [sign @ (b'!' | b'-'), rest @ ..] => (*sign, rest),
         word => (b'+', word),
     };
-    let near = &word[..word.len().min(LONGEST + 1)];
-    let ends = near.iter().position(|byte| *byte == b'=');
+    let ends = near(word).iter().position(|byte| *byte == b'=');
     let name = ends.map_or(word, |ends| &word[..ends]);
     let unset = sign == b'-' && name == b"diff";
     let bare = sign == b'+' && word == b"diff";
     matches!(name, b"merge" | b"binary" | b"conflict-marker-size") || unset || bare
+}
+
+/// As much of `word`, past its sign, as is looked through for where
+/// a mark's name ends: the longest name and the byte after it.
+fn near(word: &[u8]) -> &[u8] {
+    &word[..word.len().min(LONGEST + 1)]
 }
 
 /// Why no plain merge is made in the repository at `repo`, where none
@@ -165,7 +170,7 @@ mod tests {
     use std::fs;
     use std::path::PathBuf;
 
-    use super::{marks, refused};
+    use super::{LONGEST, marks, near, refused};
     use crate::gits::{asked_tree, plain};
     use crate::tests::{commit, git_in, scratch};
 
@@ -234,7 +239,7 @@ mod tests {
         (
             "unpinned-unmerged",
             (&[], "# by no line\nw -merge\n"),
-            Some("info/attributes"),
+            Some("in line 2 of its own list of attributes"),
         ),
         // Council 000071, D: a mark that stands for `-merge`, and one
         // the list makes of its own, reach a merge as `-merge` does.
@@ -429,6 +434,25 @@ mod tests {
         );
     }
 
+    // Councils 000076, B, and 000077, C: a word is weighed again from
+    // after each quote in it, and each weighing looked the whole rest
+    // through for where a name ends, so a list with one long word of
+    // quotes held every plain merge for as long as its writer liked.
+    // The looks are counted, not timed: a builder that stalls decides
+    // no case.
+    #[test]
+    fn where_a_name_ends_is_looked_for_no_further_in_a_longer_word() {
+        let word = "\"".repeat(1000);
+        let after = (1..=word.len()).map(|quote| near(&word.as_bytes()[quote..]).len());
+        assert_eq!(
+            (marks(word.as_bytes()), after.max()),
+            (false, Some(LONGEST + 1)),
+            "a word of a thousand quotes was read as a mark, or what follows one of \
+             its quotes was looked through further than the longest name reaches, \
+             which is the whole of it once more for each quote"
+        );
+    }
+
     // Council 000074, C: a file marked as no text is weighed with its
     // carriage returns where a merge looks for what a renamed file
     // was, so the mark has the plain merge make another tree. Main
@@ -477,10 +501,22 @@ mod tests {
         // show a file by, or the one git shows every other file by,
         // which the config says is no text, is read by no merge: the
         // rename is seen all the same, so such a line refuses nothing.
+        // Council 000077, C: with no line at all, so that the driver
+        // for every other file is the one asked; and what follows a
+        // NUL, which git reads none of, held to git as what stands
+        // before one is.
         git_in(&repo, &["config", "diff.count.binary", "true"]);
         git_in(&repo, &["config", "diff.default.binary", "true"]);
-        fs::write(&list, "w diff=count\nv diff=count\n").unwrap();
-        let named = (merged(plain(&repo)), refused(&repo));
+        let lets = [
+            "",
+            "w diff=count\nv diff=count\n",
+            "w\0 -diff\nv\0 -diff\n",
+            "\0w -diff\n\0v -diff\n",
+        ];
+        let named = lets.map(|lines| {
+            fs::write(&list, lines).unwrap();
+            (merged(plain(&repo)), refused(&repo))
+        });
         let marked = hides.into_iter().zip(unguarded).map(|(lines, git)| {
             fs::write(&list, lines).unwrap();
             (merged(git), refused(&repo).is_err())
@@ -489,11 +525,12 @@ mod tests {
         let refusal = refused(&repo).err();
         fs::remove_dir_all(&repo).unwrap();
         assert_eq!(
-            named,
-            (Some(0), Ok(())),
-            "a driver a line names to show a file by, said to be no text in the config, \
-             hid a rename from the plain merge, so its line reaches a merge and must \
-             refuse; or the line was refused though it reaches none"
+            named.to_vec(),
+            vec![(Some(0), Ok(())); 4],
+            "a driver said to be no text in the config, the one git shows every file by \
+             or one a line names, or a mark written after a NUL, hid a rename from the \
+             plain merge, so it reaches a merge and must refuse; or one of those lists \
+             was refused though it reaches none"
         );
         assert_eq!(
             (unmarked, marked),

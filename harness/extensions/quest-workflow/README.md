@@ -981,7 +981,13 @@ while it waits its turn leaves without running.
   `show` call that answers it (`quest-document-read`, in
   redirect: asked again, it goes through). A codemode
   script's read goes through at once, since only what the
-  script returns reaches the context.
+  script returns reaches the context. The tool's own answers
+  say the road where they name a document, so a session meets
+  it before the refusal: `colonise` answers every line of the
+  document it made with the verbs that write and read it, an
+  outline says how to search for either of two words, and a
+  hypha's list of its documents says each is read by `show`
+  with its id.
 - A hypha a room wasn't given (`verbs/far.ts`): a room's own
   files are the hyphae it was given, and any other is kept by
   the machine the room hangs from. Where the machine names a
@@ -1267,7 +1273,16 @@ while it waits its turn leaves without running.
   no second row is raised. A session that puts a hypha down, or
   takes up another in its place, lowers the row it raised and
   is told so, and a row they answered Keep It Open stays
-  (`sessions/put-down.ts`).
+  (`sessions/put-down.ts`). A session with no window has no typed
+  yes, so where they answer it in a line of their own, it says
+  the close again with `answered: true`. Their newest line in
+  its log since the row rose is then read, the launcher's frame
+  taken off, as a window reads a typed line: a plain yes closes,
+  a plain no is kept as Keep It Open, and any other line answers
+  nothing, so the call is refused and the row stands, as where
+  no line of theirs does. The answer and the hypha's Journey
+  quote their yes and say when it was written
+  (`sessions/answered-in-log.ts`).
 - A session on screen ends itself once its hypha has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

@@ -5,18 +5,24 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 
 /// Unix nanoseconds for a moment: `now`, a time of day today (`09:01`,
-/// `09:01:57`, `09:01:57.7`) or a date with it (`2026-10-31 09:01:57`).
+/// `09:01:57`, `09:01:57.7`) or a date with it (`2026-10-31 09:01:57`),
+/// each in the machine's zone; or a date and time that names its own, as
+/// a span's does (`2026-10-31T13:01:57Z`, `2026-10-31 14:01:57+01:00`).
 ///
 /// # Errors
 ///
 /// When it's none of those.
 pub fn moment(text: &str, zone: &TimeZone, now: Timestamp) -> Result<i64, String> {
     let unreadable = || format!("{text:?} isn't now, a time like 09:01:57 or a date and time");
-    // A date and time is tried first, since jiff reads a time of day out of
-    // one too and would drop its date.
+    let dated = text.replacen(' ', "T", 1);
+    // A moment naming its zone is tried first, since jiff reads a date and
+    // time out of one too and would drop its zone; then a date and time,
+    // since it reads a time of day out of that and would drop its date.
     let zoned = if text == "now" {
         now.to_zoned(zone.clone())
-    } else if let Ok(datetime) = text.replacen(' ', "T", 1).parse::<DateTime>() {
+    } else if let Ok(named) = dated.parse::<Timestamp>() {
+        named.to_zoned(zone.clone())
+    } else if let Ok(datetime) = dated.parse::<DateTime>() {
         datetime.to_zoned(zone.clone()).map_err(|_| unreadable())?
     } else {
         let time = text.parse::<Time>().map_err(|_| unreadable())?;
@@ -104,6 +110,18 @@ mod tests {
             refused.contains("teatime"),
             "a moment not read didn't name what was given: {refused}"
         );
+    }
+
+    // A span says its times in UTC, and the recorders beside the
+    // collector stamp theirs so: on 17 December a moment copied from one,
+    // 17:45:20, was read as Toronto's and answered for five hours later.
+    #[test]
+    fn a_moment_that_names_its_own_zone_is_read_in_it_not_the_machines() {
+        let utc = moment("2026-10-31T13:01:57.7Z", &toronto(), noon()).unwrap();
+        let offset = moment("2026-10-31 14:01:57.7+01:00", &toronto(), noon()).unwrap();
+
+        assert_eq!(shown(utc, &toronto()), "2026-10-31 09:01:57.700");
+        assert_eq!(offset, utc);
     }
 
     #[test]

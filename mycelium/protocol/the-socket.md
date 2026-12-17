@@ -77,7 +77,7 @@ keyed, and costs its ask that word alone.
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
 | `{"TakenUp": {}}` | `{"TakenUp": {"made", "quests": {ID: {"began_on", "taken_up", "last_write", "named_by"}}}}`, the hyphae the node took up from the workers that began them, an empty `"quests"` where it shares none |
-| `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
+| `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine, or that session where no `held` is said, reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"Chemosense": {"words", "most", "of_realm"?}}` | `{"Chemosense": {"machines": [{"machine", "said"}]}}`, which of this node's quests say the words, of its own machine's records, and of each machine its links reach for a session in a hold where the node hangs from none; only of the quests that name its realm where `of_realm` says so: at most `most` rows a machine, one a quest, each with a document's name and a passage, and refused whole past a bound ([Chemosense](the-socket/chemosense.md#chemosense)) |
@@ -2899,10 +2899,10 @@ That start, or a carried session's arrival word for word, starts with
 `PI_SANDBOX` set to its fence, beside the fence `PI_FENCE_DECLARED=1`,
 so pi fences its commands so. On a machine whose `declared` says
 `pi_fences_itself`, a sprout's own command, word for word, starts so
-too, as the `pi` it runs: within that machine's launcher its login
-shell reads no profile of the home and finds no `pi`. On every other
-machine a sprout's own command starts within the launcher. Where the
-node's sessions run as an
+too, as the `pi` it runs: within that machine's launcher the command's
+login shell reads no profile of the home and finds no `pi`. On every
+other machine a sprout's own command starts within the launcher. Where
+the node's sessions run as an
 account of its own (`--worker-uid`, The Worker Socket), as a worker
 machine's do, pi fencing itself would run as the node's account, which
 opens the node's socket; so there every start held in a fence its
@@ -7931,8 +7931,9 @@ leave `typed_here` out ``; one an agent asks is refused
 asked, which only the person's own login says, and an agent asks
 this one, so nothing was started: leave `typed_here` out ``; and one
 whose asker the node can't see as the person's own login, asking
-from a session signed in to at the machine's own screen and keys
-(The Person's Marks), is refused
+from a session signed in to at the machine's own screen and keys or
+as the program proved to ask for the surface it names (The Person's
+Marks), is refused
 `` `typed_here` says the person typed a sprout's words where it was
 asked, which only the person's own login says, and the node can't
 see that login ask this one, so nothing was started: leave
@@ -8491,10 +8492,20 @@ Its asker is answered no more than 240 letters of it: the refusal's own
 words give way where it would run past, cut at the last of their clauses
 that fits, and the log's line of a start begun nowhere keeps them whole.
 So on one of the person's own machines outside the cloud, with a cloud
-machine in its node's reach, a program that asks again without the need
-begins nothing: to begin there it names the machine. Only
-the person's sprout that needs the
-cloud and names no machine is refused so: an agent's, refused
+machine in its node's reach, an agent's program that asks again without
+the need begins nothing: to begin there it names the machine.
+A sprout the node judges the person's own login asks is never left
+refused so. The node asks it again itself, naming the machine it was
+asked at, as the way says, and answers as that ask is answered: the
+sprout begins there, which `machine` in its `Started` says, or
+whatever refuses that ask is answered as it is. The log says so in
+a line of its own, after the line of the start begun nowhere and
+before the second start's:
+`the person's own sprout, which no cloud machine took, is asked again
+naming HERE, where it was asked`.
+A sprout that asks for `cloud` itself is asked again by no node, and
+only the person's such sprout that names no machine is refused under
+the code. An agent's, refused
 `nowhere:` with no word of a provider, stays `{"Err": why}`, as
 does whatever else a start refuses, and a node from before this
 says these words so, with no code. A
@@ -9932,12 +9943,34 @@ than its node's could begin none, so a stop said at home held no session
 on any made machine. It is asked and judged as a brake is (`"Stays"`,
 above), with three things of its own.
 
-It is the person's alone to ask. A node asked for another machine
-hands the ask to the link that reaches that machine only where the
-asker is judged the person, as a steer's sender is; any other is
-ended `unasked`, `only the person has a stop's record kept or
-dropped on a room, and this asks as` what it was judged, with
+It is the person's to ask, and an unfenced agent's. A node asked for
+another machine hands the ask to the link that reaches that machine
+only where the asker is the person's own login, or an agent the
+judge names short of strictly fenced that the second reading shows
+unfenced, as a bearing is laid (`"LayBearing"`); any other is ended
+`unasked`, `only the person or an unfenced agent has a stop's
+record kept or dropped on a machine, and` why this asker is neither,
+`this asks as a strictly fenced agent` or `the agent that asks isn't
+shown unfenced, by each session claiming it and by the kernel`,
+ending `; ask from a session begun outside every fence`, with
 nothing handed on.
+
+An agent lifts no stop the person laid. The node keeps whose word
+kept each record it handed on, `person` or `agent`, then `stop
+MACHINE ID`, a line each in `stopped-by-name.whose` in its state
+folder; the person's word stands over an agent's, and a drop that
+ended `dropped` takes the line away. An agent's drop of a record no
+line says an agent's word kept is ended `unasked`, `HOME keeps no
+agent's word as what kept that record on MACHINE, so it is held as
+the person's, which no agent lifts; keep what you need under another
+id`. An agent's keep under an id the person's word kept is ended
+`unasked` too, since a copy can say the stop resumed: `HOME keeps
+the person's word as what kept that record on MACHINE, and an agent
+writes over no stop the person laid; keep it under another id`.
+
+Known wrong: a record the person's word kept through a node that
+kept no such line, or by a command run on the machine itself, has no
+line, so an agent that names its id keeps a copy over it.
 
 It dials nothing and is asked once. Whatever else is asked of a
 machine dials it where its link rests, and waits for a link that
@@ -10116,12 +10149,34 @@ node from before a field reads past it, and would stop its own
 starts for an ask that named another machine's. It is asked and
 judged as a stop's record is (`"Stops"`, above).
 
-It is the person's alone to ask, a list too, since a list names the
-folders of the sessions begun there. A node asked for another
-machine hands the ask to the link that reaches that machine only
-where the asker is judged the person; any other is ended `unasked`,
-`only the person has a room's starts stopped, resumed or listed, and
-this asks as` what it was judged, with nothing handed on.
+It is the person's to ask, and an unfenced agent's, a list too,
+since a list names the folders of the sessions begun there. A node
+asked for another machine hands the ask to the link that reaches
+that machine only where the asker is the person's own login or an
+agent shown unfenced, as a stop's record is asked; any other is
+ended `unasked`, `only the person or an unfenced agent has a
+machine's starts stopped, resumed or listed, and` why this asker is
+neither, as above, with nothing handed on.
+
+An agent lifts no stop the person laid. The node keeps whose word
+stopped a machine's starts by name, `person` or `agent`, then
+`starts MACHINE`, a line in `stopped-by-name.whose`; the person's
+word stands over an agent's, and a resume by name that let them go
+takes the line away. An agent's `stop` asks the machine a `list`
+first, and where its starts are stopped already the stop is handed
+on and kept as no agent's word: whoever stopped them resumes them.
+Where that `list` ends otherwise, no stop is handed on and the ask
+ends as the list did.
+An agent's `resume` is handed on only where a line says an agent's
+word stopped them, and else ended `unasked`, `HOME keeps no agent's
+word as what stopped MACHINE's starts by name, so the stop is held
+as the person's, which no agent lifts; list them to see how they
+stand`. While the person's stop said at that node
+stands, no agent's `resume` by name is handed on: `HOME's stop of
+agents' starts, which the person said, stands and reaches MACHINE,
+and an agent lifts no stop the person laid; ask again once it is
+resumed`. Nothing resumes a machine's starts but the word of whoever
+asks it.
 
 It dials nothing and is asked once: it goes to the link that is up
 as it is asked, or ends `unreached`, `no link reaches MACHINE now`.
@@ -10160,7 +10215,8 @@ one itself. Each ending is said in the node's log, `starts
 of MACHINE stopped with HOME's, which the person stopped`, `starts
 of MACHINE resumed with HOME's, which stopped them`, and where a
 machine isn't known stopped, `so agents there may start sessions
-still`, with how its ask ended.
+still`, with how its ask ended. A word said of a machine by name
+is said with whose it was, the person's or an unfenced agent's.
 
 A node reads that record from
 `starts.stopped.machines` where that file stands and from

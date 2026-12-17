@@ -1408,10 +1408,10 @@ by its own book of starts for the hold the session runs in
 is asked for and laid on no disk, and the node asks of itself for
 none. Where such a machine's node serves no worker socket, its
 sessions ask the node's own socket, which has the same machines
-asked for a session in a hold there
+asked for a session in a hold there, or one it proves in none
 ([One Document of a Quest](hyphae.md#one-document-of-a-quest)). Known
-wrong: a process in no hold on such a machine, as a person's own
-shell is, is read its node's own index alone.
+wrong: a process on such a machine that no one session is proved
+of, as a person's own shell is, is read its node's own index alone.
 
 A quest another machine answered says which:
 `{"Ok": {"Hypha": {"record", "from"}}}`, `from` the machine's name as
@@ -2331,12 +2331,15 @@ starter chose its realm runs a sprout's own command below its
 asker's hold too, handed no seed where it names the `quest` it
 works, which sets
 `PI_REALM_CHOSEN_BY=sprout` last before `pi` (`"Sprout"`). A known
-wrong: on a machine whose pi lays its own fence, a bare `pi` begins
+wrong: on a machine whose pi lays its own fence and whose `declared`
+says no `pi_fences_itself`, as on Linux, a bare `pi` begins
 told that fence and a sprout's own command begins within the
-launcher the machine declares for it, so there a lane that names
+launcher the machine declares for it. So there a lane that names
 the `quest` it works, its asker's realm chosen by no starter, runs
 as a pi fencing itself where every other lane runs within the
-strict fence's launcher.
+strict fence's launcher. On a machine whose `declared` says
+`pi_fences_itself`, a bare `pi` and a sprout's own command each
+begin as a pi fencing itself.
 No refusal comes of it: a machine that can run no such launcher is
 placed no lane, whichever it names. A node from
 before it took the key refuses a sprout that says it, as it does

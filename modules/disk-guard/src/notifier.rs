@@ -1,7 +1,9 @@
 //! A Mac's desktop: whether the person has asked to save power, through
 //! pmset, and the notice the user daemon keeps them told with, through
 //! osascript. macOS keeps what it showed, so a notice once shown can't be
-//! withdrawn, only followed by the next.
+//! withdrawn, only followed by the next. The machine's guard, which has
+//! no desktop, asks pmset where power comes from through the bounded
+//! runner kept here.
 
 use crate::commands::{Job, Ran};
 use crate::notices::{Change, Urgency};
@@ -32,8 +34,10 @@ pub struct Desktop {
     profile: Option<(Instant, bool)>,
 }
 
-/// What a command printed, or why it failed.
-fn ran(argv: &[&str]) -> Result<String, String> {
+/// What a command printed, or why it failed, a command that runs
+/// past `PATIENCE` among them. The step's reading of where power
+/// comes from asks through it too, to be held no longer.
+pub(crate) fn ran(argv: &[&str]) -> Result<String, String> {
     let job = Job {
         argv: argv.iter().map(OsString::from).collect(),
         cwd: None,

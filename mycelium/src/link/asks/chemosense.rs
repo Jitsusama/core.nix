@@ -50,7 +50,8 @@ impl<S: Store> End<S> {
     /// one realm, and one asks the others only while that maker
     /// says nothing. Any other end a link proves
     /// ([`Beside::Proved`]), the machine that made this one among
-    /// them, is answered for a hold its ask names too, by the same
+    /// them, is answered for a session its ask names too, by its
+    /// hold or, where it runs in none, by its id alone, by the same
     /// book: this machine gave it nothing, so its node is asked of
     /// the hyphae whose README names this machine's realm alone
     /// ([`Stands::of_realm`]), as such an end is read a hypha by its
@@ -68,8 +69,8 @@ impl<S: Store> End<S> {
         };
         let unanswered = if matches!(beside, Beside::Neither) {
             Some(format!(
-                "{here} answers {other} a chemosense only over a link it proves, for a hold \
-                 the ask names: ask from a session its node holds"
+                "{here} answers {other} a chemosense only over a link it proves, for a \
+                 session the ask names: ask from a session its node holds"
             ))
         } else {
             no_quest_beside(beside, matches!(self.homed.here, Here::Held), here, other)

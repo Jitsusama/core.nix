@@ -54,6 +54,16 @@ on it acts on the network.
   short curved hypha out of its mark's lower right edge that ends
   round. It stays for the first ten minutes after the cell began, and
   opened, where nothing names its maker, the cell says how long ago.
+- **Two small ember chevrons on a line** point into a cell put more
+  this hour than one cell can take: sixty messages or more from five
+  cells or more, no one cell counted past twelve, and four times what
+  the median other cell was put, the bar a cell's own harness reads
+  itself by. They stand on each tie that put it something, past any
+  ring, so many lines pressing on one show where flow piles up. Opened,
+  and to a screen reader, the cell says how many messages from how many
+  cells. A tie counts every message one end sent the other, so the map
+  may read a little more than the harness, which counts only those put
+  by address.
 - **The map can be opened on one network,** at `#network=` and the
   network's name, as the launcher opens it: the view is fitted to that
   network's cells, every other cell and tie is dimmed, the keys stand on
@@ -246,7 +256,6 @@ plans, whole.
 
 ## Not Drawn Yet
 
-Ember on an overloaded tie; and a line
-from a receptor to each cell that holds a sense on what it reads, which
-waits on the node saying which cell does: until then a receptor's lines
-run to the cells on its network and to those it fed.
+A line from a receptor to each cell that holds a sense on what it
+reads, which waits on the node saying which cell does: until then a
+receptor's lines run to the cells on its network and to those it fed.

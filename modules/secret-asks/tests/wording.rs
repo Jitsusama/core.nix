@@ -71,6 +71,7 @@ fn held(state: State) -> Held {
             given: "KILN_TOKEN".to_owned(),
             minutes: 3,
             from: None,
+            sealed_to: None,
         },
         tree: Tree {
             commit: Some("4f2a91c03b1d7e6a5b4c3d2e1f0a9b8c7d6e5f4a".to_owned()),
@@ -188,6 +189,24 @@ fn no_line_carries_the_words_of_1passwords_prompt() {
     let mut said = Vec::new();
     drawn(&row::row(&held_elsewhere(), HOME, &words, true), &mut said);
     assert_eq!(prompting(&said), [], "the line of another machine's ask");
+    // One whose command runs on that machine, waiting and once sealed.
+    let mut there = held_elsewhere();
+    there.ask.tree = "/world/trees/core.nix".to_owned();
+    there.ask.sealed_to = Some("QxDul9iMwfCIpVdsd6sM9cOseX89lROcbIS1QpxZZio".to_owned());
+    for state in [State::Waiting, State::Sealed] {
+        there.state = state.clone();
+        let mut said = Vec::new();
+        drawn(&row::row(&there, HOME, &words, true), &mut said);
+        assert!(
+            said.iter().any(|line| line.contains("kiln-shed")),
+            "the line names no machine, {state:?}: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|line| line.contains('{')),
+            "a word was left unfilled, {state:?}: {said:?}"
+        );
+        assert_eq!(prompting(&said), [], "the line to run there, {state:?}");
+    }
 }
 
 /// The waiting ask, asked on another machine, so with no tree here.

@@ -14,9 +14,12 @@ import {
  * characters on 11 November 2026, when they ran to 8,411, the largest
  * of the 31 tools a session declares. What a parameter says beyond what
  * the agent acts on belongs in the tool's answers, which say it only
- * when it applies. Lower this as the declaration shrinks.
+ * when it applies. Lower this as the declaration shrinks. It rose
+ * by 130 on 16 December for `answered`, a parameter of its own since
+ * no other says the person answered: how to use it is said by the
+ * refusal that holds a close, where it applies.
  */
-const MOST_DECLARED = 6_300;
+const MOST_DECLARED = 6_430;
 
 /** What the declaration says of the argument `name`. */
 function said(name: keyof typeof QUEST_PARAMETERS.properties): string {

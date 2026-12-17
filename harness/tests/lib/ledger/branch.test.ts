@@ -147,6 +147,30 @@ describe("what came before a turn", () => {
 		});
 	});
 
+	it("counts a system message's own words and a loaded tool's declaration as new", () => {
+		// Its declaration is 4,000 characters as the log holds it.
+		const loaded = { name: "jobs", description: "d".repeat(4000 - 32) };
+		const turns = facts(
+			new Log()
+				.typed("u1")
+				.turn("a1", { output: 250 })
+				.message("s1", {
+					role: "system",
+					content: "",
+					sections: { skills: "s".repeat(8000), gone: null },
+					toolsAdded: [loaded],
+					toolsRemoved: ["quest"],
+				})
+				.turn("a2"),
+		);
+
+		expect(turns.get("a2")?.facts).toMatchObject({
+			precededBy: "tools",
+			// The section said anew, the tool's declaration and the turn before.
+			newTokens: 2000 + 1000 + 250,
+		});
+	});
+
 	it("names the most telling of what stood in between", () => {
 		const log = new Log()
 			.typed("u1")

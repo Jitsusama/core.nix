@@ -38,7 +38,7 @@
  */
 
 import type { ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
-import { asksGiver, givenAtWindow } from "../../internal/session/given-by.ts";
+import { givenAtWindow } from "../../internal/session/given-by.ts";
 import { panelSaid } from "../../internal/session/said-panel.ts";
 import { TAKEN, UNREAD, UNVOUCHED } from "../../internal/session/took.ts";
 import {
@@ -46,7 +46,6 @@ import {
 	sessionWants,
 	type WantAsk,
 	type Wants,
-	wantId,
 } from "../../internal/session/wants.ts";
 import { optionValue } from "../option-list.ts";
 import { ENTER_ACTION } from "../prompt/prompt-single.ts";
@@ -135,7 +134,6 @@ export function approvalSaid(
 			return { type: "action", key };
 		},
 		vouched: givenAtWindow,
-		raised: asksGiver,
 	});
 }
 
@@ -149,8 +147,6 @@ interface Saying {
 	readonly picked: (given: GivenAnswer) => PromptResult | undefined;
 	/** Whether the answer being taken was given where this prompt takes one. */
 	readonly vouched: () => boolean;
-	/** Told the want's id and the raising's count, once it is raised. */
-	readonly raised?: (id: string, raised: number) => void;
 }
 
 /** Raise `config` as the want `saying` describes, with its panel whole. */
@@ -158,7 +154,7 @@ function said(
 	ctx: ExtensionContext,
 	config: SinglePromptConfig,
 	wants: Wants,
-	{ kind, ask, asked, picked, vouched, raised }: Saying,
+	{ kind, ask, asked, picked, vouched }: Saying,
 ): Promise<PromptResult | null> {
 	const stop = AbortSignal.any(
 		[ctx.signal, config.closer?.signal].filter(
@@ -196,8 +192,6 @@ function said(
 			},
 			asked,
 		);
-		const name = wants.namedAs?.(lower);
-		if (name) raised?.(wantId(kind, name.since), name.raised);
 		config.closer?.shown?.();
 	});
 }
