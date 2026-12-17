@@ -2008,16 +2008,18 @@ names, and each it goes to is a peer by address or a group of the
 mesh's, written as the mesh writes one however the session spelled
 it and at most 128 bytes long, a longer one refused naming that
 bound, as a longer address is, and at most 64 of them, each once:
-any but the machine's, a whole kind named alone (`#quest`, `#repo`,
-`#orchestration`, `#peer`), which every group of its kind is within,
-or the receptors' network (`#outside` and each source's under it),
-where only a receptor speaks. A lane works with cells of other
-quests, so it says to their groups as any session does: a root
-quest's, which every quest under it hears, and a group of one part
-such as `#harness` are reached on purpose. Its intent is none,
-`fyi`, `question` or `finding`, so it holds and pivots none; it ends
-no hold, invites only to a group it may say to, never a peer by
-address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
+any but the receptors' network (`#outside` and each source's under
+it), where only a receptor speaks, and the machine's, where it says
+only a hold or the end of one. A lane works with cells of other
+quests, so it says to their groups as any session does: a whole kind
+named alone (`#quest`, `#repo`, `#orchestration`, `#peer`), which
+every group of its kind is within, a root quest's, which every quest
+under it hears, and a group of one part such as `#harness` are
+reached on purpose. Its intent is none, `fyi`, `question`, `finding`
+or `hold`, so it pivots none; it holds, and ends a hold (`endsHold`),
+as a session on a machine made for the person does, invites only to
+a group it may say to, never the machine's or a peer by address,
+refused in the words its `to` is, and withdraws (`supersedes`) only a message
 whose id names its own sender, the name it is from. It names no
 `program`, which only a node writes, on a line it says under its own
 name for a process that is no session
@@ -2063,7 +2065,7 @@ as `null` is none, kept by neither its node nor the
 home end of its link; a node built before an `omni` was kept lets
 one go unsaid, so the `Sent` message carries none.
 The home end of a worker's link
-judges it, a whole kind, the receptors' network and what a message
+judges it, the receptors' network and what a message
 withdraws the same way, and lets go one its node should have
 refused, as it comes and before it could wait for its sender's
 presence. Its log says why and nothing goes back over the link: a
@@ -2075,9 +2077,21 @@ passed on as kept. So the bounds hold of every `omni` a home end took
 since it was built to judge one, and of none it took before. Only
 `omni` is held so: another name a worker's node adds at a message's
 top is kept as sent, held to no length until a link's line is. What
-the machine's group says it hears, and can answer only by a message of
-its own, by address, naming none it answers: one naming what the
-machine's group said is the machine's too, and refused. Its `pid` is
+the machine's group says it hears. A hold said there it answers by
+`re`: to that group only to end it (`endsHold`), and to any other as
+it likes. Its own hold to that group, the end of one and an answer
+to one stay on this machine, as they do on any. Anything else said
+there it can answer only by a message of its own, by address, naming
+none it answers: one naming it is the machine's too, and refused, as
+is an end said there that names no hold said there. A node from
+before a worker's session said these refuses a hold as
+`a worker can't say a hold`, the end of one as
+`a worker can't end a hold`, and a line to a whole kind as
+``TARGET is every group of its kind at once, which a worker can't
+say to: name one of them``. The home end of a link from before lets
+go a hold, the end of one and a line to a whole kind that a worker's
+node took, its log saying why, and the session hears nothing of it.
+Its `pid` is
 the connection's process as this machine's kernel names it, whatever
 its id or its own `pid` says: a fenced session numbers its processes
 in a namespace of its own, where every lane's harness has the same

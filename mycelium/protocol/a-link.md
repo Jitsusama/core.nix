@@ -6072,9 +6072,10 @@ Three seams shape a link:
   before comes all at once as the link catches up, and is told once
   for each such name while the link stands, as is what comes past the
   64 and a message whose id isn't as the mesh writes ids. A message is
-  never kept when it
-  steers this machine's sessions: a hold, a pivot, the end of a hold,
-  or anything to the machine-wide group or answering what was. Nor is
+  never kept when it is a pivot, which turns this machine's sessions,
+  or anything to the machine-wide group or answering what was, which
+  is its own machine's alone. A hold and the end of one are kept as a
+  session's here are; an end from before this kept neither. Nor is
   one kept unless its `intent` is one of the mesh's five, exactly, and
   any `to` is a list of words, `endsHold` true or false, and `re` and
   `supersedes` words, so no reader can take it for a steer where the
