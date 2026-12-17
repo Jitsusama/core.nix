@@ -22,7 +22,7 @@ committed and files never added, all through real git.
 - `laid-from.ts`: such a session with its scratch laid from the
   archive, which stands beside its done file, for the tests of what
   takes that archive away.
-- `resting.ts`: a quest resting on a machine and its carry, for the
+- `resting.ts`: a hypha resting on a machine and its carry, for the
   tests of what `pi-carry` carries once its sessions have carried
   their own.
 - `room.ts`: a room to arrive on, with the trees its sessions share,

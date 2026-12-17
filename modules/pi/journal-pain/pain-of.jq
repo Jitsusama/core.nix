@@ -13,7 +13,8 @@
 # the journal says no place for it. Any other is the first row of the
 # table whose process the journal says wrote it, in the row's unit and
 # that unit's own place in the row's slice, and whose opening and every
-# word its MESSAGE holds, or of kind `none`. A row that says its line
+# word its MESSAGE holds and none of the words the row says it lacks,
+# or of kind `none`. A row that says its line
 # names what it is about takes the one word after its opening, where it
 # is a name's letters, the row's words follow it and the line ends as the
 # row says, and tells it before its own words. A plain line is asked its
@@ -62,6 +63,7 @@ def among($parts): . as $place | any($parts[]; . as $part | $place | contains("/
           and (.slice as $slice | $placed | endswith("/" + $slice + ".slice/" + $unit))
           and ((.opens // "") as $opens | $said | startswith($opens))
           and all(.holds[]; . as $held | $said | contains($held))
+          and all((.lacks // [])[]; . as $lacked | $said | contains($lacked) | not)
         )
       | if .named == true then
           (.opens // "") as $opens

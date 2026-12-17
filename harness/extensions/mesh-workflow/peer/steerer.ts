@@ -26,6 +26,7 @@ import {
 	type Earlier,
 } from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
+import { raiseHeldAsks } from "../../../lib/internal/session/held-asks.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
@@ -329,6 +330,12 @@ export function createSteerer(m: MeshState) {
 		// What his list says of an answer nothing took, where what it
 		// answers gave words of its own.
 		let why: string | undefined;
+		// An act held on a row is an approval, and a session their pick
+		// woke may read its inbox before whoever keeps its rows has
+		// started: so what rests is raised now, and the answer finds it.
+		if (m.ctx !== undefined && one.want?.startsWith(LOOK_WANT)) {
+			raiseHeldAsks(m.pi.events, sessionKeyOf(m.ctx));
+		}
 		// Read before the answer is given, which lowers what it answers.
 		const looked =
 			m.ctx !== undefined && answersLook(one, m.ctx, m.paths.looks);

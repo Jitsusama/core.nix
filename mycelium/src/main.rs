@@ -10575,7 +10575,7 @@ fn answered_below(
 
 /// What the node at `socket` answers the sprout `asked`. Where it
 /// says what was typed, that the person is behind its asker, which
-/// surface asks, its name or the id its hypha is made under, and that
+/// surface asks and that it was typed there, its name or its hypha's id, and that
 /// node is from before a sprout said so, it refuses the ask as one it
 /// can't read, naming that key, so nothing began: it is asked once
 /// more without the key, and that is said ([`sprouting::before_word`]).

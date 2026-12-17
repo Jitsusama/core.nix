@@ -54,6 +54,7 @@ let
       machineType
       tunnelGcloud
       iapTunnel
+      apiToken
       gcloudPath
       ;
     # Where the realm's necromass gatherer is linked below, run before
@@ -340,6 +341,17 @@ in
       description = ''
         A lighter program that holds the tunnel, taking gcloud's own
         words, for a place whose `tunnel` file names it.
+      '';
+    };
+    apiToken = mkOption {
+      type = types.nullOr types.package;
+      default = null;
+      description = ''
+        The program that says the token of `actsAs` for Compute
+        Engine's API, asked as `auth print-access-token
+        --impersonate-service-account=NAME`: a start and a stop then
+        ask the cloud over HTTPS, and start no gcloud. None leaves
+        every call to gcloud.
       '';
     };
     gcloudPath = mkOption {

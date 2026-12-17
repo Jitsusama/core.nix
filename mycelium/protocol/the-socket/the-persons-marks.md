@@ -3,9 +3,10 @@
 A session's own files say a line was typed in it, and a steer's file
 says who asked it, and any process of the person's account can write
 either. So a node keeps marks of its own, in its memory alone: one of
-each line a pi says the person typed at its own terminal, and one of
-each steer it delivered for an asker it saw was the person's own
-login. Whoever would treat words as the person's asks the node
+each line a pi says the person typed at its own terminal, one of each
+steer it delivered for an asker it saw was the person's own login,
+and one of each start it began here for such an asker. Whoever would
+treat words as the person's asks the node
 whether it holds their mark. No words reach a node: a mark is named
 by the SHA-256 of the words, written as 64 lowercase hex digits, and
 no file carries one.
@@ -85,6 +86,32 @@ session here that goes by `address`; at a worker socket, only on the
 connection that holds a presence that goes by it. A refusal drops no
 mark.
 
+A session asks of the first words it was handed as it started with
+`{"WasStarted": {"session", "sha"}}`: its own id, and the SHA-256 of
+the value of `QUEST_WORKFLOW_FIRST_TEXT` as its start handed it,
+whole. It is answered `{"WasStarted": {"surface", "at", "typed"}}`
+or `{"WasStarted": null}`. A start's command says who sprouted it,
+and any process of the person's account starts a pi handed words
+that say the person did. So the node marks a start as it begins a
+sprout asked at its own socket, before it asks the start, where it
+saw the person's own login ask the sprout: `surface` is the surface
+it proved asked, as a steer's is; `at` is when, on the node's clock;
+`typed` is whether the sprout said its words were typed where it was
+asked (`"Sprout"`'s `typed_here`), which is that surface's word of
+its own prompt and another thing than a steer's `typed`, the node's
+word that the steer's line says the person typed it. The mark is
+taken back where the start began nothing on this machine: one
+refused, one that failed, and one a link took to another machine,
+whose node holds no mark of it. A start the node asks itself, as a
+feeding's, bears none. A mark is answered once and then dropped, so
+a second pi handed the same words is vouched by no mark of the
+first; two starts of the same words keep a mark each, the older
+answered first. At the node's own socket it is answered only to the
+process the node proves owns `session`, as a line said typed is
+taken; at a worker socket, only on the connection that holds that
+session's presence. A refusal drops no mark, and a node from before
+`WasStarted` refuses it as a word it doesn't know.
+
 A steer that crossed a link is written into its inbox by the link's
 end, which may run apart from the node. That end asks its node to lay
 the mark first, with
@@ -116,10 +143,10 @@ stands for no file until the bounds below drop it. One function
 makes the sum both writers say (`steer::sum`), so they can't come
 to differ.
 
-The node keeps 4096 marks at most, of both kinds together, and 256
+The node keeps 4096 marks at most, of every kind together, and 256
 at most of one share: the typed lines of one session at its own
-socket, those of one hold at a worker socket, and the steers of one
-address. A session's line said again under the same sum takes the
+socket, those of one hold at a worker socket, the steers of one
+address, and the starts the node began. A session's line said again under the same sum takes the
 place of its mark. Past a share's bound that share's oldest mark goes
 first, so no session, hold or address spends another's; past the
 whole bound the oldest of all goes first, whichever kind. Nothing
@@ -138,13 +165,13 @@ its control characters escaped.
 | Asked | Where | Refused as |
 | --- | --- | --- |
 | `Typed` | either | `` `Typed` names a session, a sha and a time, as {"session", "sha", "at"}, and this doesn't: say all three `` |
-| `Typed`, `WasTyped` | either | `` `session` is a session's id in 1 to 256 bytes, and this isn't one: say the id its presence says `` |
+| `Typed`, `WasTyped`, `WasStarted` | either | `` `session` is a session's id in 1 to 256 bytes, and this isn't one: say the id its presence says `` |
 | any | either | `` `sha` is a SHA-256 in 64 lowercase hex digits, and this isn't one: say the SHA-256 of the words' bytes in lowercase hex `` |
 | `Typed` | either | `` `at` is when the line was typed, in whole milliseconds since 1970 and within 60 seconds of this node's clock, and this isn't: say `Typed` as the line is typed `` |
 | `Typed` | own | `the node can't tell which process is at the other end, so it marks no line typed: say it from the session's own pi on this machine` |
 | `Typed` | own | `` process PID isn't the pi this node proves owns SESSION, so it marks no line typed for it: only that session's own pi says `Typed`, never a command it runs `` |
-| `Typed`, `WasSteered` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
-| `Typed`, `WasSteered` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
+| `Typed`, `WasSteered`, `WasStarted` | own | `the process that asked can't be told from one that took its number since: say it again on a new connection` |
+| `Typed`, `WasSteered`, `WasStarted` | own | `this node's look at its processes gave no answer in time, so who asks isn't proved: ask again` |
 | `Typed` | worker | `` a line is said typed on the connection that holds its session's presence, and this one holds none: say `Typed` after that session's `Presence` `` |
 | `Typed` | worker | `` SESSION isn't the session this connection holds, so no line is marked typed for it: say `Typed` on the connection that holds its presence `` |
 | `WasTyped` | either | `` `WasTyped` names a sha, as {"sha"}, and a session beside it or none, and this doesn't: say the sum asked of `` |
@@ -155,6 +182,10 @@ its control characters escaped.
 | `WasSteered` | own | `the node can't tell which process is at the other end, so it is told nothing of a steer: ask from the session's own pi on this machine` |
 | `WasSteered` | own | `process PID isn't the pi this node proves goes by ADDRESS, so it is told nothing of a steer sent there: ask from that session's own pi` |
 | `WasSteered` | worker | `this connection holds no presence that goes by ADDRESS, so it is told nothing of a steer sent there: ask on the connection that holds that session's presence` |
+| `WasStarted` | either | `` `WasStarted` names a session and a sha, as {"session", "sha"}, and this doesn't: say both `` |
+| `WasStarted` | own | `the node can't tell which process is at the other end, so it is told nothing of a start: ask from the session's own pi on this machine` |
+| `WasStarted` | own | `process PID isn't the pi this node proves owns SESSION, so it is told nothing of its start: ask from that session's own pi` |
+| `WasStarted` | worker | `SESSION isn't the session this connection holds, so it is told nothing of its start: ask on the connection that holds its presence` |
 | `SteerCrossed` | own | `` `SteerCrossed` names where a steer crossed from, its address, its name, its sha and whether it was typed, and this doesn't: say all five `` |
 | `SteerCrossed` | own | `` `from` is the machine a steer crossed from, by its name, and this is no machine's name: say the machine at the link's other end `` |
 | `SteerCrossed` | own | `` HERE takes no such `surface`: it is which of the person's surfaces asked a steer, in 1 to 32 lowercase letters. Say the word its node proved, or leave it out `` |
@@ -180,10 +211,20 @@ end of that link is from before the word. A worker's mark is always
 `fenced: false`. A Mac's node says `fenced: false` of every line: its
 kernel counts no start the node reads. A steer between two of the
 person's machines neither of which made the other is not marked. A
+start's mark is named by the sum of its first words alone: which
+session a start made the node can't tell before that session stands,
+so the first pi it proves owns a session here and asks of that sum
+is told, whichever start made it. One whose session never asks stays
+until the bounds drop it, and would vouch the next pi handed the same
+first words, so a reader holds its `at` to when its own session
+began. At a worker socket a command the session runs can hold a
+presence of its own and be told the mark first; its pi then reads
+`null`. A start's `typed: false` says its surface didn't say the
+words were typed there, not that they weren't. A start a link took
+to another machine is not marked. A
 sum of few words can be guessed, so whoever may ask `WasTyped` can
 learn that words it already holds were typed, in which session and
 when; no words leave the node.
 
-A node does not ask another machine's node for a mark, and marks no
-line it handed a session itself, as a start's first words: each is a
+A node does not ask another machine's node for a mark: that is a
 word still to come.
