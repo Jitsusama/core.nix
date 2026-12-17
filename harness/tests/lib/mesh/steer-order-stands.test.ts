@@ -32,6 +32,9 @@ describe("an ordered carry that says how long it stands", () => {
 		["words that are no time", { standsUntil: "a while" }],
 		["a number", { standsUntil: 1_797_493_320_000 }],
 		["true", { standsUntil: true }],
+		["a year alone", { standsUntil: "2027" }],
+		["a date in words", { standsUntil: "17 December 2026 07:42 UTC" }],
+		["a time with no zone", { standsUntil: "2026-12-17T07:42:00" }],
 	])(
 		"is read as an order a refusal spends where it names %s",
 		(_what, over) => {
@@ -95,13 +98,14 @@ describe("the steer that takes an ordered carry back", () => {
 		["a writer other than who it says ordered it", { from: "WCJQSG" }],
 		["no machine", { to: "../skiff" }],
 	])(
-		"is no withdrawal of this machine's node's where it names %s",
+		"is no withdrawal that names this machine's node where it names %s",
 		(_what, over) => {
 			const steer = read({ ...WITHDRAWN, ...over });
 
+			// Its `by` is all the ordering matches a kept order's against.
 			expect(
 				steer?.ordered?.withdrawn === true &&
-					steer.ordered.refused === undefined,
+					steer.ordered.by === "node@kestrel",
 				JSON.stringify(steer),
 			).toBe(false);
 		},

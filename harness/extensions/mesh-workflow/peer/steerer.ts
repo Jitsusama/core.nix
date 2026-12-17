@@ -542,11 +542,12 @@ export function createSteerer(m: MeshState) {
 				// never left lets that go only as its mark is looked at: so it
 				// is looked at here, before the carry its node tries again.
 				if (one.ordered?.withdrawn) {
-					// It takes back an order kept, and one turned down as it was
-					// taken, which no node here wrote, takes back nothing.
-					if (one.ordered.refused === undefined) {
-						m.ordering.withdrawn(one.ordered);
-					}
+					// It takes back an order kept or in hand, and only one of the
+					// same node's for the same machine: so one turned down as it
+					// was taken is handed on too, since this machine's record
+					// unread would else lose its own node's word, and another
+					// machine's node names no order kept here.
+					m.ordering.withdrawn(one.ordered);
 					return;
 				}
 				if (one.ordered || one.act === "carry") takesNothing();

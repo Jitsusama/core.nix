@@ -166,8 +166,9 @@ export function keepLooksClock(
 					});
 			}
 			// An ordered carry kept through its refusal goes once nothing
-			// holds it (order-stands.ts); it throws nothing.
-			void m.ordering.look();
+			// holds it (order-stands.ts); it throws nothing. A mesh made
+			// in part, as a test's is, keeps none.
+			void m.ordering?.look();
 			// How the quest's own changes stand, for the count on its strip.
 			askAboutThisQuests(m, asking);
 			// A change of the quest's found on trunk that nobody said landed.

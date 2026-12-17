@@ -2,8 +2,10 @@
  * An ordered carry that stands, through a whole session: the time it
  * stands until reaches the ordering only through the steer the session
  * takes, its withdrawal only through the same inbox, and the look
- * again only through the turn's end and the looks' clock. With any of
- * those dropped, every part still passes on its own.
+ * again only through the looks' clock. With any of those dropped,
+ * every part still passes on its own. What a look then does is the
+ * parts' to say (order-stands.test.ts): a session's clock ticks once a
+ * minute, which no case here waits out.
  */
 
 import { join } from "node:path";
@@ -14,7 +16,6 @@ import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { keepLooksClock } from "../../../extensions/mesh-workflow/peer/start-looks.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
-import { endTurn } from "../../support/turn-end.ts";
 import { until } from "../../support/until.ts";
 import { fixture } from "./support/mesh.ts";
 import {
@@ -36,8 +37,8 @@ afterEach(() => {
 });
 
 /**
- * The session a window views, which a test closes, and what puts its
- * node's steers in its inbox.
+ * The session a window views and what puts its node's steers in its
+ * inbox.
  */
 async function viewedAndSeated() {
 	const one = await seated(QUEST);
@@ -59,59 +60,43 @@ async function viewedAndSeated() {
 			10_000,
 		);
 	};
-	return { ...one, steered, ordered };
+	/** How often it was told an order stands through its refusal. */
+	const stands = () =>
+		one.told.filter((text) => text.includes("stands through this refusal"))
+			.length;
+	return { ...one, steered, ordered, stands };
 }
 
 // Given 30 s, so one that hangs says so soon: a session first looks at
 // its inbox three seconds after it starts, as it does for a person.
 describe("an ordered carry that stands, of a session a window views", () => {
-	it("is taken up again at the first turn end after the window closes", async () => {
-		const one = await viewedAndSeated();
-		await one.ordered(true);
-
-		one.window.open = false;
-		await endTurn(one.fire);
-
-		// Whether its work then goes is the carry's own to say: it is
-		// taken up again where the window refuses it no more.
-		await until(
-			"its order to be taken up again",
-			() =>
-				one.told.some((text) => text.includes("Carried to")) ||
-				refusedFor()?.includes(WINDOW) === false,
-			10_000,
-		);
-	}, 30_000);
-
-	it("is left where it was refused once its order said no time it stands until", async () => {
+	it("is kept only where its steer names a time it stands until", async () => {
 		const one = await viewedAndSeated();
 		await one.ordered(false);
-		const said = one.told.length;
 
-		one.window.open = false;
-		await endTurn(one.fire);
-		await endTurn(one.fire);
+		// The order after it is the thing waited on: by the time it is
+		// said to stand, the one that named no time has long been judged.
+		await one.ordered(true);
+		await until("the order that names a time to stand", () => one.stands() > 0);
 
-		expect(refusedFor()).toContain(WINDOW);
-		expect(one.told.slice(said).join("\n")).not.toContain("Carried to");
+		expect(one.stands(), "the one that named none was spent").toBe(1);
 	}, 30_000);
 
-	it("is let go where its node withdraws it, and no turn end takes it up", async () => {
+	it("is let go where its node withdraws it through the same inbox", async () => {
 		const one = await viewedAndSeated();
 		await one.ordered(true);
+		await until("its order to stand", () => one.stands() > 0);
 
 		one.steered({ act: "ordered-carry-withdrawn" });
+
 		await until(
 			"its withdrawal to be said",
-			() => one.told.some((text) => text.includes("was withdrawn")),
+			() =>
+				one.told.some((text) =>
+					text.includes("was withdrawn, so this session stays here"),
+				),
 			10_000,
 		);
-		one.window.open = false;
-		await endTurn(one.fire);
-		await endTurn(one.fire);
-
-		expect(refusedFor()).toContain(WINDOW);
-		expect(one.told.join("\n")).not.toContain("Carried to");
 	}, 30_000);
 });
 

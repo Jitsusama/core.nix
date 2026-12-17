@@ -19,6 +19,7 @@ import {
 	thisMachineRead,
 } from "../internal/machine/machine.ts";
 import { FROM_MACHINE, FROM_PERSON, isAddress } from "./address.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
 
 // Kept where steers are read, as readers of a steer's writer look for
 // them here; address.ts holds them since no address may be either, and
@@ -205,10 +206,11 @@ export function orderedFrom(
 	if (by === undefined) return undefined;
 	// It takes an order back and gives none, whatever else it says.
 	if (withdrawn) return { to, why: "", by, withdrawn: true };
-	const stands =
-		"standsUntil" in parsed && typeof parsed.standsUntil === "string"
-			? Date.parse(parsed.standsUntil)
-			: Number.NaN;
+	// Only a date and time with its zone: a year alone, or a time with
+	// no zone, would stand until another instant than its node waits.
+	const stands = zonedTimeOf(
+		"standsUntil" in parsed ? parsed.standsUntil : undefined,
+	);
 	return {
 		to,
 		why,
@@ -217,7 +219,7 @@ export function orderedFrom(
 		...("endedRun" in parsed && parsed.endedRun === true
 			? { endedRun: true as const }
 			: {}),
-		...(Number.isNaN(stands) ? {} : { standsUntil: new Date(stands) }),
+		...(stands === undefined ? {} : { standsUntil: new Date(stands) }),
 	};
 }
 

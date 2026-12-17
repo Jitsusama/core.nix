@@ -97,23 +97,37 @@ a refusal written then would read as the carry before it's; such
 a refusal's `at` is the moment it was asked for.
 
 A refusal spends an order, unless the order names a time it
-stands until (`"standsUntil"`, an ISO time, which its node
-writes and waits out). Such an order is kept where it is refused
-(`peer/order-stands.ts`): the session asks again what holds it as
-each turn ends and at each tick of its looks' clock, writing and
-saying nothing, and the first look that finds nothing takes the
-same order up again, so its done file is that carry's. Its node
-is told each reason once. It is let go at its time, by a later
-order, by a carry that goes, and by
+stands until (`"standsUntil"`, a date and time with its zone, as
+`toISOString` writes, which its node writes and waits out; any
+other word is read as none). Such an order is kept where it is
+refused (`peer/order-stands.ts`), and the session is told it
+stands: it asks again what holds it at each tick of its looks'
+clock, writing and saying nothing, and the first look that finds
+nothing takes the same order up again, so its done file is that
+carry's. Taken up and refused again, it rests one tick, then
+two, then four, then eight between takings up, since each may
+end a run. Its node is told the reasons a taking up meets, and
+none that says what the refusal written before it said. It is
+let go, and said to be, at its time, which is never later than
+an hour after its steer was put; by a later order that is
+judged; by a carry that goes; and by
 `{"act": "ordered-carry-withdrawn", "to", "by"}` from who ordered
-it for the machine it named, which wakes no parked session.
+it for the machine it named, put after the order, which wakes no
+parked session and counts for an order still being taken up as
+for one at rest, and is taken though this machine's record can't
+be read.
 Known wrongs: it is kept in the session's memory alone, so a
 reload, a park or a start again lets it go, but for a seat that
-puts it back to start again first; a withdrawal that comes while
-a look has taken it up again doesn't stop that carry; a carry
-that fails is tried again at each look; and a harness from
-before this reads the order as one a refusal spends and the
-withdrawal as no steer it knows.
+puts it back to start again first; a withdrawal doesn't stop a
+carry already under way; a look that begins before its time may
+carry after it, by as long as a run is waited on; a refusal for
+what a look can't read, as a harness too far behind its install,
+is said on screen at each taking up; the refusal's file and the
+session's presence keep the last reason written, though what
+holds the session has changed; a refusal may lie beside the done
+file of the taking up that went, where the done file is the
+later word; and a harness from before this reads the order as
+one a refusal spends and the withdrawal as no steer it knows.
 
 On arrival, `pi-carry arrive --by --why` tells the session by a
 steer from the machine's pi-carry who carried it and why, never
