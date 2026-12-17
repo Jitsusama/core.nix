@@ -17,7 +17,7 @@ import type { ViewGit } from "./origin-view.ts";
  * The bundle is unpacked, not fetched from. A fetch ends by walking
  * every file of the commits the tree already holds, to be sure what
  * came joins them: five seconds for a bundle of one commit in a tree
- * of a store the size of a monorepo's, where unpacking it takes less
+ * of a very large repository's store, where unpacking it takes less
  * than a tenth of one. Unpacking still refuses a bundle that stands
  * on a commit the tree lacks, and one whose bytes aren't the pack
  * they say they are; the head is looked for after, as it was; and

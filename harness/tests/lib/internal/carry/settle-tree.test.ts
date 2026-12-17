@@ -4,7 +4,7 @@
  * A bundle holds the commits no remote has, and the tree it arrives in
  * already holds all they stand on. Fetched from, git walks every file
  * of what the tree holds to be sure the bundle joins it: in a tree of
- * a store the size of a monorepo's that took five seconds an arrival
+ * a very large repository's store that took five seconds an arrival
  * on 17 December, for a bundle of one commit. Unpacked, the bundle's
  * own check of what it stands on is all git makes, so the cases here
  * keep how git is asked beside what the tree then holds, and that a
