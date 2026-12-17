@@ -89,7 +89,7 @@ describe("tree-add writes the tree down", () => {
 			cwd: repoRoot,
 		});
 		if (!added.ok) throw new Error(added.guidance);
-		const { path } = added.details?.tree as { path: string };
+		const { path } = (added.details ?? {}).tree as { path: string };
 
 		const held = await treesHeldByNow(id);
 		expect(held.map((tree) => realpathSync(tree))).toEqual([

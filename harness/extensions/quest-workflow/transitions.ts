@@ -41,6 +41,7 @@ import {
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
+import { withAddedHeld } from "../../lib/internal/quest/workspace/added-tree.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
@@ -701,11 +702,13 @@ async function dispatch(
 			return reclassify(state, params);
 		case "tree":
 			return tree(state, params);
-		case "tree-add":
-			return withRepoRules(
-				await treeAdd(state, { ...params, cwd: params.cwd ?? ctx.cwd }, signal),
-				ctx,
-			);
+		case "tree-add": {
+			const cwd = params.cwd ?? ctx.cwd;
+			const added = await treeAdd(state, { ...params, cwd }, signal);
+			// Written down for this session, so its carry takes the tree.
+			const session = currentSessionId(ctx, undefined);
+			return withRepoRules(await withAddedHeld(added, session), ctx);
+		}
 		case "tree-adopt": {
 			const cwd = params.cwd ?? ctx.cwd;
 			const asks = state.questDir !== undefined && params.force !== true;

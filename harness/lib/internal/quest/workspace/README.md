@@ -8,4 +8,7 @@ whose (`scratch-count.ts`, which counts and removes none), the git
 checks the write classifier makes, and where a carry lays the
 READMEs of the hyphae above the one it brought (`above.ts`): beside
 the scratches, never in the hyphae root, which a machine that holds
-those hyphae owns.
+those hyphae owns. A tree a hypha adds is written down in the work
+tool's records for the session that added it
+(`harness/lib/internal/quest/workspace/added-tree.ts`), so that
+session's carry takes it.

@@ -198,7 +198,7 @@ export interface Holding {
  * unsaid: the broker's memory then writes a tree down for the session
  * alone, naming no process.
  */
-const NO_PROCESS: ProcessFacts = {
+export const NO_PROCESS: ProcessFacts = {
 	...systemFacts,
 	startedAt: async () => undefined,
 };
@@ -225,9 +225,10 @@ const PRINT_LENGTH = 32;
  * broker makes for a tree of its own. A done file names the place,
  * and a fenced command can write one: the print is long enough that
  * none can be found whose key is another tree's, which would keep
- * that tree from ever being written down.
+ * that tree from ever being written down. It opens with who the
+ * record says cut the tree, `by`: a carry, unless another is named.
  */
-function keyOf(path: string, home: string): string {
+export function keyOf(path: string, home: string, by = CARRIED): string {
 	const named = withinHome(path, home)
 		.replace(/^~\//, "")
 		.replace(UNSAFE_IN_KEY, "-")
@@ -236,7 +237,7 @@ function keyOf(path: string, home: string): string {
 		.update(path)
 		.digest("hex")
 		.slice(0, PRINT_LENGTH);
-	return `carried-${named}-${print}`;
+	return `${by}-${named}-${print}`;
 }
 
 /** A memory of the work tool's records, as an arrival reads and writes them. */

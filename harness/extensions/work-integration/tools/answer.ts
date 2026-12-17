@@ -14,12 +14,13 @@ import { createGitRebaser } from "../../../lib/core/work/rebase.ts";
 import { createGitStacks } from "../../../lib/core/work/stacks.ts";
 import { heldNames } from "../../../lib/core/work/survey.ts";
 import { unattendedExec } from "../../../lib/internal/sandbox/unattended-exec.ts";
+import { ADDED } from "../../../lib/internal/work-records.ts";
 import { treeBroker, treeExec } from "../broker.ts";
 import { GLYPH } from "../render.ts";
 import { makeBranch, record } from "./author.ts";
 import { carryHome } from "./carry.ts";
 import { cutTree } from "./cut.ts";
-import { claimedTree, heldByName, ownWorktrees } from "./held.ts";
+import { addedTree, claimedTree, heldByName, ownWorktrees } from "./held.ts";
 import { datedHeld, listHeld, releaseTree } from "./listing.ts";
 import { publish } from "./push.ts";
 import { replay } from "./replay.ts";
@@ -117,7 +118,12 @@ export async function answerWork(
 		// where a listing names every one and uses none. Only this
 		// session's own: dating holds a tree, and another session's or a
 		// quest's is theirs to hold.
-		const named = heldByName(args.tree === undefined ? own : held, inPlay.key);
+		const filed = heldByName(args.tree === undefined ? own : held, inPlay.key);
+		// A tree a hypha added is the hypha's to hold, so never dated here,
+		// and worked in at the checkout git runs in, which its record's
+		// folder may only hold.
+		const added = filed?.providerId === ADDED ? addedTree(filed) : undefined;
+		const named = added === undefined ? filed : undefined;
 		if (
 			named !== undefined &&
 			(await datedHeld(broker, [named])).length === 0
@@ -126,7 +132,7 @@ export async function answerWork(
 				`${GLYPH.refused} ${inPlay.key} isn't where it was: a sweep may have taken it after it went unused. Ask for it again with action 'tree' or 'snapshot', which finds it if it stands.`,
 			);
 		}
-		const found = named ?? (await claimedTree(pi, inPlay.key, signal));
+		const found = named ?? added ?? (await claimedTree(pi, inPlay.key, signal));
 		if (!found) {
 			// Naming what is held turns a typo into a correction
 			// rather than a second guess.

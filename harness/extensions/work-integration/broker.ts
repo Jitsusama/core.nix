@@ -70,6 +70,7 @@ import {
 } from "../../lib/internal/sandbox/tree-git.ts";
 import { UNATTENDED_LIMIT_MS } from "../../lib/internal/sandbox/unattended-exec.ts";
 import {
+	ADDED,
 	CARRIED,
 	cutTreeDir,
 	treeRecordDir,
@@ -346,8 +347,9 @@ export function treeBroker(): TreeBroker {
 			// them either.
 			memory: createTreeMemory(treeRecordDir(), {
 				// A record whose path doesn't read is its provider's to judge,
-				// and a carried tree's, which none cut, its folder's.
-				stands: standsBy(() => listTreeProviders(), [CARRIED]),
+				// and a carried tree's or one a hypha added, which none of
+				// them cut, its folder's.
+				stands: standsBy(() => listTreeProviders(), [CARRIED, ADDED]),
 				sessions: () => ours.sessions,
 				own: () => ours.own,
 				aside: (path, row) => logAside(ours, path, row),
