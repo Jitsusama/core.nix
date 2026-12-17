@@ -1327,23 +1327,72 @@ same at both. While main stays over, a later round finds the check
 failing at its base too: it tells none of its own merges for it, holds
 nothing and lists the check as quarantined by nothing.
 
+That holds only while the head fails as the base did. Where a later
+head counts over a figure main wasn't over at the base, or fails the
+check another way, the base's failure isn't the head's, so the search
+doesn't end at it: it looks among the merges since for the one that
+crossed the second figure or broke the check, a merge where the check
+fails only as it did at the base counting as one that passes it. The
+merge that crossed a second figure is told as the first was, of that
+count alone; the one that broke the check is held. Without that, the
+second figure's merge was told to nobody and its count said to be from
+the first, and a break of the check at a main over a figure was listed
+as one no merge made.
+
+Which counts main was over at a head is read from the check's log
+there, which the net removes within three days, so the names are kept
+in `over.json` too, for the newest thirty-two heads read so: a main
+that stands over a figure through a quiet stretch is still read as
+over it. Where neither says what the check failed for at the base,
+that is said, and the check is listed as any that failed before a
+round's merges.
+
+The line for the figure's keeper is said before the mark that it was
+said is kept, so a net stopped between the finding and the line says it
+when the search settles again: the keeper may be told twice, never not
+at all.
+
 A head that passed but for such a count is never said to have passed,
 or to be green, bare. The round's line and the green's each end in the
-words the merge was told in: the count, its figure, how far over it
-main stands, the merge it is from, or that the search hasn't named the
-merge yet, and that nothing is held. What each of the
+words the merge was told in: each count, its figure, how far over it
+main stands, the merge it is from, or that no search has named the
+merge at this head, and that nothing is held; where two figures are
+over, that each figure's keeper is told. `merge-net status` says
+the same after the head on its `passed` and `green` lines, so the
+head is still the line's second word. What each of the
 newest eight such heads' lines say is kept in
 `~/.local/state/net/over.json`, and the merge is carried to the next
-head only while main stayed over from one round's head to the next.
+head only while main stayed over in that count from one round's head
+to the next. A merge named after a head's round ended is named for
+that head and for each kept since that carried the count from it.
+
+Whether anything is held is read as the line is said. A round reads
+the hold on the check as it ends, not as it began, so a hold its own
+search made meanwhile fails the round; and where the search holds
+after the round ended, the lines said of that head from then on end
+with the hold, not with nothing being held.
 
 Nothing else is loosened. The check failing any other way, a merge the
 check failed at another way, and a file that can't be kept each hold as
-any broken check. A hold that already stands on the check, as one an
+any broken check: where the head fails for a count over alone and its
+merge is held all the same, a line says which of those it was. A hold
+that already stands on the check, as one an
 earlier build made or one a search that couldn't tell which merge left,
 stands until the check passes, and under it the check fails its rounds
 as before. A finding names the pull that crossed and no keeper: who
 keeps a figure is read from no file, so the keeper learns of it from
-the net's log.
+the net's log. An `over.json` that doesn't read is said as it is
+written anew.
+
+Known, and left as they are. A later merge that raises a count main
+is already over is told nothing, and the head's line says the whole
+of it is from the merge that crossed: `ready` merges no rise where
+main has no room, so only a merge it didn't weigh adds one. A head
+whose round ended while another head's search held the check's place
+says for good that no search named its merge there, though one was
+told. The line that main stood over before a round's merges is said
+at every look while it does. A run of the check that never came to
+build it, written after one that did, is read as the run before it.
 
 ## Flaky Tests and Quarantine
 
