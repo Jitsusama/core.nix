@@ -243,6 +243,19 @@ describe("a need carrying a pain's key", () => {
 			expect(said).not.toMatch(/^Not sent/);
 		});
 
+		it("goes its way where the about says the key bare and the text says when", async () => {
+			hypha(GATE, HELD, "", "status: concluded\nupdated: 2026-12-16");
+
+			const said = await sending(await besideCell("Carry a Session"), {
+				to: "need",
+				intent: "finding",
+				text: `It hurt again (${KEY} met 2026-12-17T14:02Z).`,
+				about: `carry ${KEY}`,
+			});
+
+			expect(said).not.toMatch(/^Not sent/);
+		});
+
 		it("is sent to nobody where the hypha ended on the day the pain was met", async () => {
 			hypha(GATE, HELD, "", "status: retired\nupdated: 2026-12-17");
 
